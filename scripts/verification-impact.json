@@ -318,6 +318,7 @@
         "frontend/src/ui-pages/Enrichment/"
       ],
       "backend": [
+        "backend/tests/test_enrichment_diagnostics_unit.py",
         "backend/tests/test_enrichment_management.py",
         "backend/tests/test_enrichment_sources.py",
         "backend/tests/test_native_range_enrichment.py",
@@ -327,6 +328,7 @@
         "backend/tests/test_reference_index.py"
       ],
       "integration": [
+        "backend/tests/integration/test_enrichment_diagnostics.py",
         "backend/tests/integration/test_enrichment_management.py",
         "backend/tests/integration/test_enrichment_sources.py",
         "backend/tests/integration/test_native_range_enrichment.py",

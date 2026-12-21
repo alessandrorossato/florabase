@@ -21,11 +21,13 @@ from florabase.core.logging import configure_logging
 from florabase.core.request_id import RequestIdMiddleware, UnhandledErrorMiddleware
 from florabase.enrichment_sources.service import (
     default_background_session,
+    schedule_unavailable_dataset_rerun,
     shutdown_online_worker,
 )
 from florabase.external_botany.legacy_cleanup import cleanup_legacy_tile_cache
 from florabase.native_range_enrichment.source import WcvpSource
 from florabase.reference_setup.runner import ReferenceSetupCoordinator
+from florabase.reference_setup.state import ReferenceIndexKey
 from florabase.taxonomy.auto_refresh import run_auto_refresh
 from florabase.taxonomy.source import WfoSource
 
@@ -43,15 +45,22 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         verify_demo_marker(settings.attachment_storage_root)
         logger.warning(DEMO_STARTUP_WARNING)
 
-    def refresh_taxonomy_links() -> None:
-        run_auto_refresh(
+    def on_reference_index_ready(index_key: ReferenceIndexKey) -> None:
+        wfo_source = WfoSource.from_settings(settings)
+        wcvp_source = WcvpSource.from_settings(settings, "16")
+        if index_key == "wfo":
+            run_auto_refresh(default_background_session, wfo_source, wcvp_source)
+        schedule_unavailable_dataset_rerun(
+            index_key,
             default_background_session,
-            WfoSource.from_settings(settings),
-            WcvpSource.from_settings(settings, "16"),
+            wfo_source,
+            wcvp_source,
+            settings=settings,
         )
 
     coordinator = ReferenceSetupCoordinator(
-        settings, on_wfo_ready=None if settings.demo_readonly else refresh_taxonomy_links
+        settings,
+        on_index_ready=None if settings.demo_readonly else on_reference_index_ready,
     )
     application.state.reference_setup = coordinator
     coordinator.start()

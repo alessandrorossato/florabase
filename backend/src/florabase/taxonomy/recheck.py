@@ -60,6 +60,7 @@ from florabase.taxonomy import service as taxonomy_service
 from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.schemas import (
     RecheckActionItem,
+    RecheckActionOutcome,
     RecheckApplyEntry,
     RecheckCandidateHint,
     RecheckCounts,
@@ -563,6 +564,26 @@ def _relaxed_wfo_candidate(match: IdentityMatchResult) -> CandidateEvidence | No
     return candidate
 
 
+def _relaxed_wcvp_candidate(match: IdentityMatchResult) -> CandidateEvidence | None:
+    """Cultivars link to their exact accepted species in WCVP just like WFO (ENRICHMENT-008)."""
+    v16 = match.wcvp_v16
+    if match.disagreements:
+        return None
+    candidate = v16.selected_candidate
+    if (
+        v16.outcome == "review_required"
+        and set(v16.reason_codes) == {"cultivar_species_anchor"}
+        and candidate is not None
+        and candidate.authorship_relation != "mismatch"
+        and candidate.taxonomic_status.casefold() == "accepted"
+        and candidate.match_basis == "exact_literal"
+        and candidate.provider_eligible
+        and not is_synthetic_golden_candidate(candidate)
+    ):
+        return candidate
+    return None
+
+
 def _excluded_sources(database: Session, identity_ids: Sequence[UUID]) -> set[tuple[UUID, str]]:
     from florabase.enrichment_sources.model import EnrichmentSourceState
 
@@ -762,6 +783,11 @@ def preview_recheck(
                     and not is_synthetic_golden_candidate(cand)
                     and not match.disagreements
                 )
+                if not can_link_wcvp:
+                    relaxed_wcvp = _relaxed_wcvp_candidate(match)
+                    if relaxed_wcvp is not None:
+                        cand = relaxed_wcvp
+                        can_link_wcvp = True
                 if can_link_wcvp and cand is not None:
                     counts.wcvp += 1
                     actions.append(
@@ -968,7 +994,7 @@ def apply_recheck(
 ) -> TaxonomyRecheckApplyResponse:
     """Revalidate token and commit each selected recheck action per identity."""
     wfo_metadata = wfo_source.metadata()
-    wcvp_metadata, wcvp_available, _ = probe_wcvp(wcvp_source)
+    wcvp_metadata, _wcvp_available, _ = probe_wcvp(wcvp_source)
     wcvp_checksum = wcvp_metadata.checksum if wcvp_metadata else None
 
     if not verify_confirmation_token(
@@ -983,12 +1009,35 @@ def apply_recheck(
             "Run preview again."
         )
 
-    selected_outcomes = set(payload.outcomes)
-    selected_ids = set(payload.identity_ids) if payload.identity_ids is not None else None
+    return apply_recheck_actions(
+        database,
+        payload.actions,
+        payload.outcomes,
+        wfo_source,
+        wcvp_source,
+        identity_ids=payload.identity_ids,
+    )
+
+
+def apply_recheck_actions(
+    database: Session,
+    actions: Sequence[RecheckActionItem],
+    outcomes: Sequence[RecheckActionOutcome],
+    wfo_source: WfoSource,
+    wcvp_source: WcvpSource | None,
+    *,
+    identity_ids: Sequence[UUID] | None = None,
+) -> TaxonomyRecheckApplyResponse:
+    """Commit pre-computed recheck actions per identity (internal; HTTP uses apply_recheck)."""
+    wfo_metadata = wfo_source.metadata()
+    wcvp_metadata, wcvp_available, _ = probe_wcvp(wcvp_source)
+
+    selected_outcomes = set(outcomes)
+    selected_ids = set(identity_ids) if identity_ids is not None else None
     results: list[RecheckApplyEntry] = []
     newly_linked: list[tuple[UUID, str]] = []
 
-    for action in payload.actions:
+    for action in actions:
         if action.outcome not in selected_outcomes:
             continue
         if selected_ids is not None and action.identity_id not in selected_ids:

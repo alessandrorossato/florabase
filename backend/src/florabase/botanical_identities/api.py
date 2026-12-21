@@ -71,6 +71,7 @@ from florabase.enrichment_sources.registry import RunContext
 from florabase.enrichment_sources.service import (
     SessionFactory,
     background_session_factory_dependency,
+    default_background_session,
     online_transport_dependency,
     request_delay_dependency,
     run_sources,
@@ -438,6 +439,17 @@ def update(
     payload: BotanicalIdentityUpdate,
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    background_tasks: BackgroundTasks = None,  # type: ignore[assignment]
+    wfo: Annotated[WfoSource | None, Depends(wfo_source_dependency)] = None,
+    wcvp: Annotated[WcvpSource | None, Depends(wcvp_v16_source_dependency)] = None,
+    settings: Annotated[Settings | None, Depends(get_settings)] = None,
+    online_transport: Annotated[
+        httpx.AsyncBaseTransport | None, Depends(online_transport_dependency)
+    ] = None,
+    session_factory: Annotated[
+        SessionFactory | None, Depends(background_session_factory_dependency)
+    ] = None,
+    request_delay: Annotated[float, Depends(request_delay_dependency)] = 0.0,
 ) -> BotanicalIdentityResponse:
     require_owner(actor)
     botanical_identity = get_botanical_identity(database, botanical_identity_id)
@@ -449,6 +461,11 @@ def update(
                 "message": "Botanical identity not found",
             },
         )
+    before_name = (
+        botanical_identity.scientific_name,
+        botanical_identity.authorship,
+        botanical_identity.cultivar_name,
+    )
     try:
         updated = update_botanical_identity(database, botanical_identity, payload)
     except BotanicalIdentityMergedError as error:
@@ -465,6 +482,36 @@ def update(
             status_code=status.HTTP_409_CONFLICT,
             detail=_conflict_detail(error.existing_id),
         ) from error
+    after_name = (
+        updated.scientific_name,
+        updated.authorship,
+        updated.cultivar_name,
+    )
+    if after_name != before_name and wfo is not None and wcvp is not None:
+        # ENRICHMENT-008 Q3: re-run local enrichment (which runs TAXONOMY-005 auto-refresh
+        # first) and schedule online enrichment only when scientific_name, authorship or
+        # cultivar_name changed.
+        database.commit()
+        context = RunContext(
+            database=database,
+            actor=actor,
+            wfo_source=wfo,
+            wcvp_source=wcvp,
+            settings=settings,
+            online_transport=online_transport,
+            request_delay_seconds=request_delay,
+        )
+        try:
+            run_sources(context, updated.id, kinds=("local",))
+            schedule_online_sources(
+                background_tasks,
+                context,
+                updated.id,
+                session_factory=session_factory or default_background_session,
+            )
+        except Exception:
+            database.rollback()
+            logger.exception("Automatic enrichment after rename failed for identity %s", updated.id)
     return BotanicalIdentityResponse.from_model(
         updated,
         synonyms=_get_identity_synonyms(database, updated),

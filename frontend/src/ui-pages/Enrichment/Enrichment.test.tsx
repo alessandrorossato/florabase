@@ -790,4 +790,320 @@ describe("Enrichment page", () => {
     expect(overviewTab).toHaveAttribute("tabindex", "-1");
     expect(window.location.hash).toBe("#/enrichment?tab=review");
   });
+
+  it("opens an accessible popover on non-linked cells with translated reason and Retry now action", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    const row = makeRow(
+      "01960000-0000-7000-8000-000000000099",
+      "Abelmoschus esculentus",
+      {
+        wfo: {
+          status: "linked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        wcvp: {
+          status: "unavailable",
+          excluded: false,
+          pending: false,
+          reason_code: "preparing",
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        gbif: {
+          status: "not_found",
+          excluded: false,
+          pending: false,
+          reason_code: "no_match_found",
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        wikidata: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        wikipedia: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        commons: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+      },
+    );
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = urlOf(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      calls.push(`${method} ${url}`);
+      if (url.includes("/enrichment-sources/wcvp/retry")) {
+        return Promise.resolve(
+          jsonResponse({
+            identity_id: row.id,
+            species_level: false,
+            online_pending: false,
+            sources: [],
+          }),
+        );
+      }
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      return Promise.resolve(
+        jsonResponse([row], 200, { "X-Total-Count": "1" }),
+      );
+    });
+
+    await renderEnrichment();
+    const table = await screen.findByRole("table");
+    const unavailableBtn = within(table).getByRole("button", {
+      name: /Kew WCVP: Not available/,
+    });
+    await user.click(unavailableBtn);
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Kew WCVP: Not available",
+    });
+    expect(
+      within(dialog).getByText(
+        "The local reference dataset is still being prepared.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Retry now" }));
+    await waitFor(() => {
+      expect(calls).toContain(
+        `POST /api/v1/botanical-identities/${row.id}/enrichment-sources/wcvp/retry`,
+      );
+    });
+  });
+
+  it("moves keyboard focus into the popover on Enter, reaches action via Tab, and restores focus on Escape", async () => {
+    const user = userEvent.setup();
+    const row = makeRow(
+      "01960000-0000-7000-8000-000000000101",
+      "Abelmoschus esculentus",
+      {
+        wfo: {
+          status: "linked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        wcvp: {
+          status: "unavailable",
+          excluded: false,
+          pending: false,
+          reason_code: "preparing",
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        gbif: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        wikidata: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        wikipedia: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        commons: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+      },
+    );
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      return Promise.resolve(
+        jsonResponse([row], 200, { "X-Total-Count": "1" }),
+      );
+    });
+
+    await renderEnrichment();
+    const table = await screen.findByRole("table");
+    const chip = within(table).getByRole("button", {
+      name: /Kew WCVP: Not available/,
+    });
+    chip.focus();
+    await user.keyboard("{Enter}");
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Kew WCVP: Not available",
+    });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    // Tab moves through close button to the Retry now action button inside the dialog
+    const retryBtn = within(dialog).getByRole("button", { name: "Retry now" });
+    await user.tab();
+    if (document.activeElement !== retryBtn) {
+      await user.tab();
+    }
+    expect(document.activeElement).toBe(retryBtn);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Kew WCVP: Not available" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it("focuses the popover surface only after position is computed (not while visibility is hidden)", async () => {
+    const user = userEvent.setup();
+    const row = makeRow(
+      "01960000-0000-7000-8000-000000000102",
+      "Abelmoschus esculentus",
+      {
+        wfo: {
+          status: "linked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        wcvp: {
+          status: "unavailable",
+          excluded: false,
+          pending: false,
+          reason_code: "preparing",
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        gbif: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        wikidata: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        wikipedia: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        commons: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+      },
+    );
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      return Promise.resolve(
+        jsonResponse([row], 200, { "X-Total-Count": "1" }),
+      );
+    });
+
+    const focusObservations: {
+      visibility: string;
+      left: string;
+      top: string;
+    }[] = [];
+    const originalFocus = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "focus",
+    )?.value as ((options?: FocusOptions) => void) | undefined;
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      if (this.getAttribute("role") === "dialog") {
+        focusObservations.push({
+          visibility: this.style.visibility,
+          left: this.style.left,
+          top: this.style.top,
+        });
+      }
+      originalFocus?.call(this, options);
+    });
+
+    await renderEnrichment();
+    const table = await screen.findByRole("table");
+    const chip = within(table).getByRole("button", {
+      name: /Kew WCVP: Not available/,
+    });
+    await user.click(chip);
+
+    await screen.findByRole("dialog", { name: "Kew WCVP: Not available" });
+    expect(focusObservations.length).toBeGreaterThanOrEqual(1);
+    for (const obs of focusObservations) {
+      expect(obs.visibility).not.toBe("hidden");
+      expect(obs.left).not.toBe("");
+      expect(obs.top).not.toBe("");
+    }
+  });
 });

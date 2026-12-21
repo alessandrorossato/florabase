@@ -20,6 +20,29 @@
   opt-in cover removal, and inline duplicate merge. Status `implemented`; proposed release class
   `best-effort`.
 
+## 2026-12-20 — Enrichment diagnostics and fix in place (`ENRICHMENT-008`)
+
+- Every non-linked enrichment source on the Enrichment page (accessible keyboard/touch popover) and
+  identity Sources panel now shows a translated reason derived from `reason_code` plus any distinct
+  free-text reason and one next action in place (Retry now, Open Data sources, Review WFO link,
+  Review GBIF match, Edit name with suggestion, Review native range, or Review photo).
+- Added single-source retry (`POST /api/v1/botanical-identities/{id}/enrichment-sources/{key}/retry`,
+  cascading WCVP and online sources when WFO links; manual WFO confirmation also cascades),
+  owner-only diagnostics (`GET .../enrichment-sources/diagnostics`) with deterministic name-split
+  suggestions surfaced in a collapsible "Why not linked?" panel, dataset-ready automatic re-run in
+  `ReferenceSetupCoordinator` using a system actor (`user_id=None`), automatic enrichment re-run on
+  `PUT /botanical-identities/{id}` when `scientific_name`, `authorship`, or `cultivar_name` changes,
+  name-only `WcvpLink` staleness (ignoring `updated_at` and `common_name`), `auto_refresh_safe_links`
+  before the source loop in `run_sources`, and cultivar species-anchor relaxation for WCVP
+  (`_relaxed_wcvp_candidate`, matching WFO's guards). Dataset-ready auto re-run schedules online
+  sources when the online switch is on, and runs only when `references_setup` is `AUTO` (manual
+  offline reference installs clear stale rows on the next restart or via Refresh/Retry). No
+  migration; proposed release class `best-effort`.
+- Checks: `make check` (doc-links, format-check, lint, typecheck, api-check, full backend unit and
+  frontend suites), targeted PostgreSQL integration tests (including end-to-end
+  `"Abelmoschus esculentus L. 'Okra Burgundy'"` diagnosis, split, save, and linking without
+  re-creation, plus system-actor `applied_by_user_id=None`), and real-browser keyboard/UAT check.
+
 ## 2026-12-20 — Batch beta.15 C (`ci/batch-beta15-c`)
 
 - Integrated four sources on `origin/main` `e56c7e28`, in merge order: `UI-FOUNDATIONS-001`

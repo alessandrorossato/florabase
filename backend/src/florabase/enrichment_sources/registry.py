@@ -42,7 +42,7 @@ from florabase.native_range_enrichment.source import SourcePreparingError as Wcv
 from florabase.native_range_enrichment.source import SourceUnavailableError as WcvpUnavailable
 from florabase.native_range_enrichment.source import WcvpSource
 from florabase.taxonomy.model import WfoLink
-from florabase.taxonomy.recheck import apply_recheck, preview_recheck
+from florabase.taxonomy.recheck import apply_recheck, apply_recheck_actions, preview_recheck
 from florabase.taxonomy.schemas import (
     RecheckActionOutcome,
     TaxonomyRecheckApplyRequest,
@@ -57,13 +57,17 @@ from florabase.taxonomy.source import WfoSource
 @dataclass(slots=True)
 class RunContext:
     database: Session
-    actor: AuthenticatedActor
+    actor: AuthenticatedActor | None
     wfo_source: WfoSource
     wcvp_source: WcvpSource
     settings: Settings | None = None
     online_transport: httpx.AsyncBaseTransport | None = None
     request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS
     _http_client: OnlineHttpClient | None = field(default=None, init=False, repr=False)
+
+    @property
+    def actor_user_id(self) -> UUID | None:
+        return self.actor.user_id if self.actor is not None else None
 
     def wfo(self) -> WfoSource:
         return self.wfo_source
@@ -101,21 +105,30 @@ def _apply(
     wcvp: WcvpSource | None,
 ) -> SourceResult | None:
     """Apply the preview's actions of these kinds; None when there was nothing to apply."""
-    if preview.confirmation_token is None or not any(
-        action.outcome in outcomes for action in preview.actions
-    ):
+    if not any(action.outcome in outcomes for action in preview.actions):
         return None
-    result = apply_recheck(
-        context.database,
-        TaxonomyRecheckApplyRequest(
-            confirmation_token=preview.confirmation_token,
-            outcomes=outcomes,
-            actions=preview.actions,
-        ),
-        context.wfo(),
-        wcvp,
-        context.actor,
-    )
+    if context.actor is not None:
+        if preview.confirmation_token is None:
+            return None
+        result = apply_recheck(
+            context.database,
+            TaxonomyRecheckApplyRequest(
+                confirmation_token=preview.confirmation_token,
+                outcomes=outcomes,
+                actions=preview.actions,
+            ),
+            context.wfo(),
+            wcvp,
+            context.actor,
+        )
+    else:
+        result = apply_recheck_actions(
+            context.database,
+            preview.actions,
+            outcomes,
+            context.wfo(),
+            wcvp,
+        )
     failed = next((entry for entry in result.results if entry.status != "applied"), None)
     if failed is not None:
         return SourceResult("failed", "apply_failed", failed.message)
@@ -221,7 +234,7 @@ class WcvpLocalSource:
         try:
             with database.begin_nested():
                 apply_wcvp_origin_distribution_if_empty(
-                    database, identity_id, wcvp, actor_user_id=context.actor.user_id
+                    database, identity_id, wcvp, actor_user_id=context.actor_user_id
                 )
             database.commit()
         except ProfileEnrichmentConflictError:
