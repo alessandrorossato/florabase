@@ -143,6 +143,7 @@
     "frontend/src/collection/OverviewCacheFollowup.test.tsx",
     "frontend/src/components/BotanicalName.test.tsx",
     "frontend/src/components/PageFrame.test.tsx",
+    "frontend/src/components/form/Form.test.tsx",
     "frontend/src/components/useUnsavedChangesGuard.test.tsx",
     "frontend/src/components/detail/RecordFrame.test.tsx",
     "frontend/src/components/detail/RecordResetNoRemount.test.tsx",

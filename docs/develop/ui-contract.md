@@ -47,7 +47,7 @@ Every project stylesheet lives inside an explicit `@layer`. The layer order is d
 > (the two `legacy-*` files were renamed in place). Cross-domain rules still live in `@layer components` inside
 > those three `*-layout.css` files so their cascade order against `normalization.css` stays stable; moving each
 > block into its owning feature folder is tracked by wave:
-> - **Wave 2 (forms):** form grids, fieldsets, validation/error blocks, picker layout, and create/edit action footers in `shell-layout.css` and `collection-layout.css`.
+> - **Wave 2 (forms, `FORM-VALIDATION-001`):** the form layout, fields, errors and action bar live in `components/form/form.css`; the old section, tab and footer rules of the moved forms are deleted.
 > - **Wave 3 (settings, loading, and remaining domain blocks):** Settings/Account/Import-Export layout rules in `shell-layout.css`; botanical-identity/reference workspace blocks in `reference-layout.css`; remaining SeedLot/Sowing/Plant/Harvest/Location/Supplier/Order/Dashboard/History/Map blocks in `shell-layout.css` and `collection-layout.css`.
 
 Lazily loaded feature stylesheets never declare a `@layer` order statement; they only open
@@ -210,6 +210,29 @@ optional secondary detail, and direct view links / first action.
   controls (tabs, text links, dark navigation rail) keep a transparent background with muted text
   and `not-allowed`.
 
+## Forms (`FORM-VALIDATION-001`)
+
+Create and edit use the same form: one page, every section visible, no tabs. The parts live in
+`frontend/src/components/form/`.
+
+- **`FormLayout`** owns the `<form noValidate>`, the errors, focus and the action bar. Pass `errors` (`FormError[]`),
+  `pending`, `cancel` and `submit`. The bar is sticky on phones, stays above the on-screen keyboard, and shows Cancel
+  first and the primary submit last. With two submits, put the primary first in the source: Enter uses the first one.
+- **`Field`** renders the label, required mark, help and error of one control, and gives it `id`, `name`,
+  `aria-invalid` and `aria-describedby`. `FieldGroup` does the same for a set of controls. Pickers and date fields take
+  `fieldName`.
+- **Names are request paths**, such as `quantity.value` or `materials.0.unit`. A server error on a path without its own
+  control goes to the nearest parent; one without any field is shown at the top.
+- **`FormSection`** groups fields. `<details>` is only for "More details" and opens by itself on an error.
+- **`FormSteps`** is for flows that are really sequential. Each step checks its own fields.
+- **Client checks** run on submit: `collectErrors(form)` reads the native constraints and unfinished dates; add rules
+  across fields next to it. A field's error clears when its value changes.
+- **Server errors** go through `formErrorsFrom(error, spec)`. The spec maps error **codes** to fields and messages.
+  Never match the words of a message (ESLint refuses `match: /.../`).
+- **Focus** goes to the first invalid field in page order. From two errors up a summary lists the fields as links; each
+  message is written once, at its field.
+- **Tests** use `expectInvalidField(control, message)` from `formTestHelpers.ts`.
+
 ## Use this, not that
 
 | Need | Use this | Not that |
@@ -218,6 +241,9 @@ optional secondary detail, and direct view links / first action.
 | Non-record page shell | `<section className="workspace ui-page">` + `PageFrame` (or `DirectoryPage`) | `Page`, `ActivityPage` (retired) |
 | Record detail page | `RecordFrame` (`components/detail/RecordFrame.tsx`) | `RecordHeader`, `DetailHeader`, `DetailPage` (retired) |
 | Record or flow tabs | `RecordTabs` (`components/detail/RecordTabs.tsx`) | `DetailTabs` (retired) or hand-written `role="tablist"` |
+| Create or edit form | `FormLayout`, `FormSection`, `Field` (`components/form/`) | `FormSections`, `role="tablist"` in a form, an error list above the form |
+| Error from the server | `formErrorsFrom(error, spec)` with codes | Matching the words of a message |
+| Steps of a flow | `FormSteps` (`components/form/FormSteps.tsx`) | A custom step list or progress text |
 | Primary action button / link | `ActionButton` / `ActionLink` (`variant="primary"`) or `.button--primary` | Unstyled `<button>` or `.button-link` relying on default green |
 | Secondary button | `ActionButton` (`variant="secondary"`) or `.button--secondary` | `.secondary` (retired) |
 | Scientific name | `BotanicalName` (`inline`, `title`, or `label`) | Ad-hoc `<i>` or custom botanical class families |
