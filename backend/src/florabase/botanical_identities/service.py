@@ -1,3 +1,4 @@
+import re
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Literal, cast
@@ -18,17 +19,32 @@ from florabase.botanical_identities.schemas import (
     BotanicalIdentityCommonNameWrite,
     BotanicalIdentityCreate,
     BotanicalIdentityUpdate,
+    BotanicalIdentityUsageResponse,
     IdentityCollectionCounts,
+    IdentityMergeCandidate,
+    IdentityMergeCandidateRank,
+    IdentityUsageBlocker,
+    IdentityUsageGroup,
+    IdentityUsageItem,
     OperatorSynonymCreate,
     OperatorSynonymUpdate,
     UnlabelledCommonNamesPreview,
+    format_identity_display_label,
 )
+from florabase.botanical_matching.normalizer import analyze_identity_name, normalize_whitespace
 from florabase.cuttings.model import PropagationAttempt, VegetativeLot
 from florabase.plants.model import Plant, PlantGroup
 from florabase.seed_lots.model import SeedLot
 from florabase.sowings.model import Sowing
 
 UNIQUE_IDENTITY_CONSTRAINT = "uq_botanical_identities_name_cultivar_ci"
+USAGE_ITEM_LIMIT = 50
+_INLINE_QUOTED_CULTIVAR_EXTRACT_RE = re.compile(
+    r"(?:\s+(?:cv\.?\s+)?['\u2018]([^'\u2019]+)['\u2019]"
+    r"|\s+(?:cv\.?\s+)?[\"\u201c]([^\"\u201d]+)[\"\u201d])\s*$",
+    flags=re.IGNORECASE,
+)
+_INLINE_CV_EXTRACT_RE = re.compile(r"\s+\bcv\.?\s+(.+)$", flags=re.IGNORECASE)
 
 
 class BotanicalIdentityNotFoundError(Exception):
@@ -74,11 +90,15 @@ class BotanicalIdentityMergedError(Exception):
 
 
 class BotanicalIdentityReferencedError(Exception):
-    pass
+    def __init__(self, blockers: Sequence[IdentityUsageBlocker] = ()) -> None:
+        self.blockers = list(blockers)
+        super().__init__("Botanical identity is still referenced")
 
 
 class BotanicalIdentityCoverReferencedError(Exception):
-    pass
+    def __init__(self, blockers: Sequence[IdentityUsageBlocker] = ()) -> None:
+        self.blockers = list(blockers)
+        super().__init__("Botanical identity has a cover image")
 
 
 def find_duplicate(
@@ -299,11 +319,623 @@ def update_botanical_identity(
     raise BotanicalIdentityConflictError(None)  # pragma: no cover
 
 
-def delete_botanical_identity(database: Session, botanical_identity: BotanicalIdentity) -> None:
-    lock_identity_writes(database)
-    identity_id = botanical_identity.id
+def _extract_inline_cultivar(raw_name: str) -> str | None:
+    normalized = normalize_whitespace(raw_name)
+    quoted = _INLINE_QUOTED_CULTIVAR_EXTRACT_RE.search(normalized)
+    if quoted is not None:
+        extracted = quoted.group(1) or quoted.group(2)
+        if extracted:
+            cleaned = normalize_whitespace(extracted)
+            return cleaned or None
+    cv_match = _INLINE_CV_EXTRACT_RE.search(normalized)
+    if cv_match is not None:
+        cleaned = normalize_whitespace(cv_match.group(1)).strip("'\"\u2018\u2019\u201c\u201d")
+        return cleaned or None
+    return None
+
+
+def _normalized_identity_match_key(
+    scientific_name: str, cultivar_name: str | None
+) -> tuple[str, str]:
+    analysis = analyze_identity_name(scientific_name, cultivar_name)
+    stem = analysis.canonical_stem.casefold()
+    cultivar = cultivar_name or _extract_inline_cultivar(scientific_name)
+    return stem, normalize_whitespace(cultivar).casefold() if cultivar else ""
+
+
+def _rank_merge_candidates(
+    database: Session, identity: BotanicalIdentity
+) -> list[IdentityMergeCandidate]:
+    if identity.merged_into_id is not None:
+        return []
+    source_stem, source_cultivar = _normalized_identity_match_key(
+        identity.scientific_name, identity.cultivar_name
+    )
+    active_rows = list(
+        database.scalars(
+            select(BotanicalIdentity).where(
+                BotanicalIdentity.merged_into_id.is_(None),
+                BotanicalIdentity.id != identity.id,
+            )
+        )
+    )
+    ranked: list[tuple[int, str, str, UUID, IdentityMergeCandidate]] = []
+    for candidate in active_rows:
+        cand_stem, cand_cultivar = _normalized_identity_match_key(
+            candidate.scientific_name, candidate.cultivar_name
+        )
+        if cand_stem == source_stem and source_cultivar and cand_cultivar == source_cultivar:
+            tier = 0
+            match_rank: IdentityMergeCandidateRank = "exact_name_and_cultivar"
+        elif cand_stem == source_stem:
+            tier = 1
+            match_rank = "same_scientific_name"
+        else:
+            tier = 2
+            match_rank = "other"
+        ranked.append(
+            (
+                tier,
+                candidate.scientific_name.casefold(),
+                (candidate.cultivar_name or "").casefold(),
+                candidate.id,
+                IdentityMergeCandidate(
+                    id=candidate.id,
+                    scientific_name=candidate.scientific_name,
+                    cultivar_name=candidate.cultivar_name,
+                    common_name=candidate.common_name,
+                    display_label=format_identity_display_label(
+                        candidate.scientific_name,
+                        candidate.cultivar_name,
+                        candidate.cultivar_group,
+                    ),
+                    updated_at=candidate.updated_at,
+                    match_rank=match_rank,
+                ),
+            )
+        )
+    ranked.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+    return [item[4] for item in ranked]
+
+
+def _short_record_label(label: str | None, record_id: UUID) -> str:
+    return label if label else f"#{str(record_id)[:8]}"
+
+
+def inspect_botanical_identity_usage(
+    database: Session,
+    identity_id: UUID,
+    *,
+    include_items: bool = True,
+    include_merge_candidates: bool = True,
+    item_limit: int = USAGE_ITEM_LIMIT,
+) -> BotanicalIdentityUsageResponse:
+    """Single source of truth for every dependency and delete blocker of a BotanicalIdentity."""
+    identity = database.get(BotanicalIdentity, identity_id)
+    if identity is None:
+        raise BotanicalIdentityNotFoundError
+
     from florabase.botanical_profiles.model import BotanicalProfileFieldApplication
     from florabase.collection_photos.model import BotanicalIdentityCoverImage
+    from florabase.crosses.model import ExternalParent
+    from florabase.enrichment_sources.model import EnrichmentSourceState
+    from florabase.external_botany.model import ExternalTaxonLink
+    from florabase.identifications.model import Identification
+    from florabase.native_range_enrichment.model import NativeRangeApplication, WcvpLink
+    from florabase.schedule.model import ScheduledActivity
+    from florabase.taxonomy.model import WfoLink
+
+    groups: list[IdentityUsageGroup] = []
+
+    # 1. Collection dependencies (all lifecycles; ON DELETE RESTRICT)
+    seed_lot_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(SeedLot)
+            .where(SeedLot.botanical_identity_id == identity_id)
+        )
+        or 0
+    )
+    if seed_lot_count:
+        items = (
+            [
+                IdentityUsageItem(
+                    kind="seed_lots",
+                    id=row.id,
+                    display_label=_short_record_label(row.label, row.id),
+                    link_path=f"#/seeds/{row.id}",
+                )
+                for row in database.scalars(
+                    select(SeedLot)
+                    .where(SeedLot.botanical_identity_id == identity_id)
+                    .order_by(SeedLot.created_at.desc(), SeedLot.id.desc())
+                    .limit(item_limit)
+                )
+            ]
+            if include_items
+            else []
+        )
+        groups.append(
+            IdentityUsageGroup(
+                kind="seed_lots",
+                category="collection",
+                disposition="blocks",
+                count=seed_lot_count,
+                truncated=include_items and seed_lot_count > len(items),
+                items=items,
+            )
+        )
+
+    plant_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(Plant)
+            .where(Plant.botanical_identity_id == identity_id)
+        )
+        or 0
+    )
+    if plant_count:
+        items = (
+            [
+                IdentityUsageItem(
+                    kind="plants",
+                    id=row.id,
+                    display_label=_short_record_label(row.label, row.id),
+                    link_path=f"#/plants/{row.id}",
+                )
+                for row in database.scalars(
+                    select(Plant)
+                    .where(Plant.botanical_identity_id == identity_id)
+                    .order_by(Plant.created_at.desc(), Plant.id.desc())
+                    .limit(item_limit)
+                )
+            ]
+            if include_items
+            else []
+        )
+        groups.append(
+            IdentityUsageGroup(
+                kind="plants",
+                category="collection",
+                disposition="blocks",
+                count=plant_count,
+                truncated=include_items and plant_count > len(items),
+                items=items,
+            )
+        )
+
+    plant_group_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(PlantGroup)
+            .where(PlantGroup.botanical_identity_id == identity_id)
+        )
+        or 0
+    )
+    if plant_group_count:
+        items = (
+            [
+                IdentityUsageItem(
+                    kind="plant_groups",
+                    id=row.id,
+                    display_label=_short_record_label(row.label, row.id),
+                    link_path=f"#/plant-groups/{row.id}",
+                )
+                for row in database.scalars(
+                    select(PlantGroup)
+                    .where(PlantGroup.botanical_identity_id == identity_id)
+                    .order_by(PlantGroup.created_at.desc(), PlantGroup.id.desc())
+                    .limit(item_limit)
+                )
+            ]
+            if include_items
+            else []
+        )
+        groups.append(
+            IdentityUsageGroup(
+                kind="plant_groups",
+                category="collection",
+                disposition="blocks",
+                count=plant_group_count,
+                truncated=include_items and plant_group_count > len(items),
+                items=items,
+            )
+        )
+
+    vegetative_lot_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(VegetativeLot)
+            .where(VegetativeLot.botanical_identity_id == identity_id)
+        )
+        or 0
+    )
+    if vegetative_lot_count:
+        items = (
+            [
+                IdentityUsageItem(
+                    kind="vegetative_lots",
+                    id=row.id,
+                    display_label=_short_record_label(row.label, row.id),
+                    link_path=f"#/cuttings/{row.id}",
+                )
+                for row in database.scalars(
+                    select(VegetativeLot)
+                    .where(VegetativeLot.botanical_identity_id == identity_id)
+                    .order_by(VegetativeLot.created_at.desc(), VegetativeLot.id.desc())
+                    .limit(item_limit)
+                )
+            ]
+            if include_items
+            else []
+        )
+        groups.append(
+            IdentityUsageGroup(
+                kind="vegetative_lots",
+                category="collection",
+                disposition="blocks",
+                count=vegetative_lot_count,
+                truncated=include_items and vegetative_lot_count > len(items),
+                items=items,
+            )
+        )
+
+    identification_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(Identification)
+            .where(Identification.botanical_identity_id == identity_id)
+        )
+        or 0
+    )
+    if identification_count:
+        id_items: list[IdentityUsageItem] = []
+        if include_items:
+            for ident in database.scalars(
+                select(Identification)
+                .where(Identification.botanical_identity_id == identity_id)
+                .order_by(Identification.created_at.desc(), Identification.id.desc())
+                .limit(item_limit)
+            ):
+                if ident.plant_id is not None:
+                    target_path: str | None = f"#/plants/{ident.plant_id}"
+                elif ident.plant_group_id is not None:
+                    target_path = f"#/plant-groups/{ident.plant_group_id}"
+                elif ident.seed_lot_id is not None:
+                    target_path = f"#/seeds/{ident.seed_lot_id}"
+                elif ident.vegetative_lot_id is not None:
+                    target_path = f"#/cuttings/{ident.vegetative_lot_id}"
+                else:
+                    target_path = None
+                label = (
+                    f"{ident.basis} · #{str(ident.id)[:8]}"
+                    if ident.basis
+                    else f"#{str(ident.id)[:8]}"
+                )
+                id_items.append(
+                    IdentityUsageItem(
+                        kind="identifications",
+                        id=ident.id,
+                        display_label=label,
+                        link_path=target_path,
+                    )
+                )
+        groups.append(
+            IdentityUsageGroup(
+                kind="identifications",
+                category="collection",
+                disposition="blocks",
+                count=identification_count,
+                truncated=include_items and identification_count > len(id_items),
+                items=id_items,
+            )
+        )
+
+    scheduled_activity_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(ScheduledActivity)
+            .where(ScheduledActivity.botanical_identity_id == identity_id)
+        )
+        or 0
+    )
+    if scheduled_activity_count:
+        items = (
+            [
+                IdentityUsageItem(
+                    kind="scheduled_activities",
+                    id=row.id,
+                    display_label=row.title,
+                    link_path="#/schedule",
+                )
+                for row in database.scalars(
+                    select(ScheduledActivity)
+                    .where(ScheduledActivity.botanical_identity_id == identity_id)
+                    .order_by(ScheduledActivity.due_on.desc(), ScheduledActivity.id.desc())
+                    .limit(item_limit)
+                )
+            ]
+            if include_items
+            else []
+        )
+        groups.append(
+            IdentityUsageGroup(
+                kind="scheduled_activities",
+                category="collection",
+                disposition="blocks",
+                count=scheduled_activity_count,
+                truncated=include_items and scheduled_activity_count > len(items),
+                items=items,
+            )
+        )
+
+    external_parent_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(ExternalParent)
+            .where(ExternalParent.botanical_identity_id == identity_id)
+        )
+        or 0
+    )
+    if external_parent_count:
+        items = (
+            [
+                IdentityUsageItem(
+                    kind="external_parents",
+                    id=row.id,
+                    display_label=row.name,
+                    link_path="#/crosses",
+                )
+                for row in database.scalars(
+                    select(ExternalParent)
+                    .where(ExternalParent.botanical_identity_id == identity_id)
+                    .order_by(ExternalParent.created_at.desc(), ExternalParent.id.desc())
+                    .limit(item_limit)
+                )
+            ]
+            if include_items
+            else []
+        )
+        groups.append(
+            IdentityUsageGroup(
+                kind="external_parents",
+                category="collection",
+                disposition="blocks",
+                count=external_parent_count,
+                truncated=include_items and external_parent_count > len(items),
+                items=items,
+            )
+        )
+
+    # 2. Media dependency (removable on confirm)
+    cover_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(BotanicalIdentityCoverImage)
+            .where(BotanicalIdentityCoverImage.botanical_identity_id == identity_id)
+        )
+        or 0
+    )
+    if cover_count:
+        cover_items = (
+            [
+                IdentityUsageItem(
+                    kind="cover_image",
+                    id=cover_id,
+                    display_label=format_identity_display_label(
+                        identity.scientific_name,
+                        identity.cultivar_name,
+                        identity.cultivar_group,
+                    ),
+                    link_path=f"#/identities/{identity_id}?tab=photos",
+                )
+                for cover_id in database.scalars(
+                    select(BotanicalIdentityCoverImage.id)
+                    .where(BotanicalIdentityCoverImage.botanical_identity_id == identity_id)
+                    .limit(1)
+                )
+            ]
+            if include_items
+            else []
+        )
+        groups.append(
+            IdentityUsageGroup(
+                kind="cover_image",
+                category="media",
+                disposition="remove_on_confirm",
+                count=cover_count,
+                truncated=False,
+                items=cover_items,
+            )
+        )
+
+    # 3. History & reconciliation dependencies (block permanent delete)
+    merged_into_item: IdentityUsageItem | None = None
+    if identity.merged_into_id is not None:
+        survivor = database.get(BotanicalIdentity, identity.merged_into_id)
+        survivor_label = (
+            format_identity_display_label(
+                survivor.scientific_name, survivor.cultivar_name, survivor.cultivar_group
+            )
+            if survivor is not None
+            else str(identity.merged_into_id)
+        )
+        merged_into_item = IdentityUsageItem(
+            kind="merged_into",
+            id=identity.merged_into_id,
+            display_label=survivor_label,
+            link_path=f"#/identities/{identity.merged_into_id}",
+        )
+        groups.append(
+            IdentityUsageGroup(
+                kind="merged_into",
+                category="history",
+                disposition="blocks",
+                count=1,
+                truncated=False,
+                items=[merged_into_item] if include_items else [],
+            )
+        )
+
+    merged_identities_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(BotanicalIdentity)
+            .where(BotanicalIdentity.merged_into_id == identity_id)
+        )
+        or 0
+    )
+    if merged_identities_count:
+        items = (
+            [
+                IdentityUsageItem(
+                    kind="merged_identities",
+                    id=row.id,
+                    display_label=format_identity_display_label(
+                        row.scientific_name, row.cultivar_name, row.cultivar_group
+                    ),
+                    link_path=f"#/identities/{row.id}",
+                )
+                for row in database.scalars(
+                    select(BotanicalIdentity)
+                    .where(BotanicalIdentity.merged_into_id == identity_id)
+                    .order_by(BotanicalIdentity.created_at.desc(), BotanicalIdentity.id.desc())
+                    .limit(item_limit)
+                )
+            ]
+            if include_items
+            else []
+        )
+        groups.append(
+            IdentityUsageGroup(
+                kind="merged_identities",
+                category="history",
+                disposition="blocks",
+                count=merged_identities_count,
+                truncated=include_items and merged_identities_count > len(items),
+                items=items,
+            )
+        )
+
+    reconciliation_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(BotanicalIdentityReconciliation)
+            .where(
+                or_(
+                    BotanicalIdentityReconciliation.identity_id == identity_id,
+                    BotanicalIdentityReconciliation.duplicate_identity_id == identity_id,
+                )
+            )
+        )
+        or 0
+    )
+    if reconciliation_count:
+        groups.append(
+            IdentityUsageGroup(
+                kind="reconciliation_history",
+                category="history",
+                disposition="blocks",
+                count=reconciliation_count,
+                truncated=False,
+                items=[],
+            )
+        )
+
+    historical_origin_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(BotanicalIdentityName)
+            .where(BotanicalIdentityName.origin_identity_id == identity_id)
+        )
+        or 0
+    )
+    if historical_origin_count:
+        groups.append(
+            IdentityUsageGroup(
+                kind="historical_names_origin",
+                category="history",
+                disposition="blocks",
+                count=historical_origin_count,
+                truncated=False,
+                items=[],
+            )
+        )
+
+    # 4. Enrichment evidence & cached links (auto-purged on delete)
+    enrichment_counts: tuple[int | None, ...] = (
+        database.scalar(
+            select(func.count())
+            .select_from(NativeRangeApplication)
+            .where(NativeRangeApplication.identity_id == identity_id)
+        ),
+        database.scalar(
+            select(func.count())
+            .select_from(BotanicalProfileFieldApplication)
+            .where(BotanicalProfileFieldApplication.botanical_identity_id == identity_id)
+        ),
+        database.scalar(
+            select(func.count())
+            .select_from(EnrichmentSourceState)
+            .where(EnrichmentSourceState.identity_id == identity_id)
+        ),
+        database.scalar(
+            select(func.count()).select_from(WfoLink).where(WfoLink.identity_id == identity_id)
+        ),
+        database.scalar(
+            select(func.count()).select_from(WcvpLink).where(WcvpLink.identity_id == identity_id)
+        ),
+        database.scalar(
+            select(func.count())
+            .select_from(ExternalTaxonLink)
+            .where(ExternalTaxonLink.botanical_identity_id == identity_id)
+        ),
+    )
+    enrichment_count = sum(int(value or 0) for value in enrichment_counts)
+    if enrichment_count:
+        groups.append(
+            IdentityUsageGroup(
+                kind="enrichment_evidence",
+                category="enrichment",
+                disposition="auto_purge",
+                count=enrichment_count,
+                truncated=False,
+                items=[],
+            )
+        )
+
+    blocking_groups = [group for group in groups if group.disposition == "blocks"]
+    cover_groups = [group for group in groups if group.disposition == "remove_on_confirm"]
+    can_delete = not blocking_groups and not cover_groups
+    can_delete_if_cover_removed = not blocking_groups and bool(cover_groups)
+    merge_candidates = (
+        _rank_merge_candidates(database, identity) if include_merge_candidates else []
+    )
+
+    return BotanicalIdentityUsageResponse(
+        identity_id=identity_id,
+        can_delete=can_delete,
+        can_delete_if_cover_removed=can_delete_if_cover_removed,
+        can_merge=identity.merged_into_id is None,
+        merged_into=merged_into_item,
+        groups=groups,
+        merge_candidates=merge_candidates,
+    )
+
+
+def delete_botanical_identity(
+    database: Session,
+    botanical_identity: BotanicalIdentity,
+    *,
+    remove_cover: bool = False,
+) -> None:
+    lock_identity_writes(database)
+    identity_id = botanical_identity.id
+    from florabase.botanical_profiles.model import (
+        BotanicalProfileFieldApplication,
+        BotanicalProfileFieldAttribution,
+    )
+    from florabase.collection_photos.model import BotanicalIdentityCoverImage, MediaAsset
     from florabase.native_range_enrichment.model import NativeRangeApplication
 
     # Serialize deletion with proposal Apply and duplicate merges before checking references.
@@ -317,82 +949,65 @@ def delete_botanical_identity(database: Session, botanical_identity: BotanicalId
         is None
     ):
         return
-    if botanical_identity.merged_into_id is not None:
-        raise BotanicalIdentityReferencedError
-    cover_count = database.scalar(
-        select(func.count())
-        .select_from(BotanicalIdentityCoverImage)
-        .where(BotanicalIdentityCoverImage.botanical_identity_id == identity_id)
-    )
-    if cover_count:
-        raise BotanicalIdentityCoverReferencedError
-    from florabase.schedule.service import retained_reference
 
-    if retained_reference(database, "botanical_identity", identity_id):
-        raise BotanicalIdentityReferencedError
-    references = (
-        database.scalar(
-            select(func.count())
-            .select_from(NativeRangeApplication)
-            .where(NativeRangeApplication.identity_id == identity_id)
-        ),
-        database.scalar(
-            select(func.count())
-            .select_from(BotanicalProfileFieldApplication)
-            .where(BotanicalProfileFieldApplication.botanical_identity_id == identity_id)
-        ),
-        database.scalar(
-            select(func.count())
-            .select_from(BotanicalIdentityReconciliation)
-            .where(
-                or_(
-                    BotanicalIdentityReconciliation.identity_id == identity_id,
-                    BotanicalIdentityReconciliation.duplicate_identity_id == identity_id,
-                )
+    usage = inspect_botanical_identity_usage(
+        database,
+        identity_id,
+        include_items=False,
+        include_merge_candidates=False,
+    )
+    blockers = [
+        IdentityUsageBlocker(kind=group.kind, category=group.category, count=group.count)
+        for group in usage.groups
+        if group.disposition == "blocks"
+        or (group.disposition == "remove_on_confirm" and not remove_cover)
+    ]
+    if blockers:
+        if len(blockers) == 1 and blockers[0].kind == "cover_image":
+            raise BotanicalIdentityCoverReferencedError(blockers=blockers)
+        raise BotanicalIdentityReferencedError(blockers=blockers)
+
+    if remove_cover:
+        cover = database.scalar(
+            select(BotanicalIdentityCoverImage)
+            .where(BotanicalIdentityCoverImage.botanical_identity_id == identity_id)
+            .with_for_update(of=BotanicalIdentityCoverImage)
+        )
+        if cover is not None:
+            database.scalar(
+                select(MediaAsset.id).where(MediaAsset.id == cover.media_asset_id).with_for_update()
             )
-        ),
-        database.scalar(
-            select(func.count())
-            .select_from(BotanicalIdentityName)
-            .where(BotanicalIdentityName.origin_identity_id == identity_id)
-        ),
-        database.scalar(
-            select(func.count())
-            .select_from(BotanicalIdentity)
-            .where(BotanicalIdentity.merged_into_id == identity_id)
-        ),
-        database.scalar(
-            select(func.count())
-            .select_from(SeedLot)
-            .where(SeedLot.botanical_identity_id == identity_id)
-        ),
-        database.scalar(
-            select(func.count())
-            .select_from(Plant)
-            .where(Plant.botanical_identity_id == identity_id)
-        ),
-        database.scalar(
-            select(func.count())
-            .select_from(PlantGroup)
-            .where(PlantGroup.botanical_identity_id == identity_id)
-        ),
-    )
-    from florabase.identifications.model import Identification
+            database.delete(cover)
+            database.flush()
 
-    if (
-        any(references)
-        or database.scalar(
-            select(VegetativeLot.id)
-            .where(VegetativeLot.botanical_identity_id == identity_id)
-            .limit(1)
+    # Purge source-derived enrichment provenance in the same transaction.
+    # Attributions referencing this identity's applications must be removed first (FK RESTRICT).
+    database.execute(
+        delete(BotanicalProfileFieldAttribution).where(
+            BotanicalProfileFieldAttribution.botanical_identity_id == identity_id
         )
-        or database.scalar(
-            select(Identification.id)
-            .where(Identification.botanical_identity_id == identity_id)
-            .limit(1)
+    )
+    uses_pg = _uses_postgresql(database)
+    if uses_pg:
+        database.execute(
+            text(
+                "SELECT set_config('florabase.allow_identity_evidence_purge', :identity_id, true)"
+            ),
+            {"identity_id": str(identity_id)},
         )
-    ):
-        raise BotanicalIdentityReferencedError
+    database.execute(
+        delete(NativeRangeApplication).where(NativeRangeApplication.identity_id == identity_id)
+    )
+    database.execute(
+        delete(BotanicalProfileFieldApplication).where(
+            BotanicalProfileFieldApplication.botanical_identity_id == identity_id
+        )
+    )
+    if uses_pg:
+        database.execute(
+            text("SELECT set_config('florabase.allow_identity_evidence_purge', '', true)")
+        )
+
     database.delete(botanical_identity)
     database.flush()
 

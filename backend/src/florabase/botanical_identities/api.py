@@ -31,6 +31,7 @@ from florabase.botanical_identities.schemas import (
     BotanicalIdentityCreate,
     BotanicalIdentityResponse,
     BotanicalIdentityUpdate,
+    BotanicalIdentityUsageResponse,
     DuplicateIdentityMergeWrite,
     HistoricalNameStatusKind,
     IdentityHistoricalNameResponse,
@@ -53,6 +54,7 @@ from florabase.botanical_identities.service import (
     create_botanical_identity,
     delete_botanical_identity,
     get_botanical_identity,
+    inspect_botanical_identity_usage,
     list_botanical_identity_directory,
     list_common_names_for_identities,
     list_identity_synonyms,
@@ -571,15 +573,48 @@ def merge_duplicate(
         _reconciliation_fail(error)
 
 
+@router.get(
+    "/{botanical_identity_id}/usage",
+    response_model=BotanicalIdentityUsageResponse,
+    operation_id="getBotanicalIdentityUsage",
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
+        status.HTTP_404_NOT_FOUND: {"description": "Botanical identity not found"},
+    },
+)
+def read_usage(
+    botanical_identity_id: UUID,
+    _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
+    database: Annotated[Session, Depends(get_database_session, scope="function")],
+) -> BotanicalIdentityUsageResponse:
+    try:
+        return inspect_botanical_identity_usage(database, botanical_identity_id)
+    except BotanicalIdentityNotFoundError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "botanical_identity_not_found",
+                "message": "Botanical identity not found",
+            },
+        ) from error
+
+
 @router.delete(
     "/{botanical_identity_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="deleteBotanicalIdentity",
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
+        status.HTTP_403_FORBIDDEN: {"description": "Request forbidden"},
+        status.HTTP_404_NOT_FOUND: {"description": "Botanical identity not found"},
+        status.HTTP_409_CONFLICT: {"description": "Botanical identity is still referenced"},
+    },
 )
 def delete(
     botanical_identity_id: UUID,
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    remove_cover: bool = False,
 ) -> Response:
     require_owner(actor)
     botanical_identity = get_botanical_identity(database, botanical_identity_id)
@@ -592,7 +627,7 @@ def delete(
             },
         )
     try:
-        delete_botanical_identity(database, botanical_identity)
+        delete_botanical_identity(database, botanical_identity, remove_cover=remove_cover)
     except BotanicalIdentityCoverReferencedError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -601,6 +636,7 @@ def delete(
                 "message": (
                     "Remove this botanical identity's cover image before deleting the identity."
                 ),
+                "blockers": [blocker.model_dump() for blocker in error.blockers],
             },
         ) from error
     except BotanicalIdentityReferencedError as error:
@@ -608,10 +644,8 @@ def delete(
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "code": "botanical_identity_referenced",
-                "message": (
-                    "This botanical identity has collection records or retained native-range "
-                    "source applications and cannot be deleted."
-                ),
+                "message": ("This botanical identity is still referenced and cannot be deleted."),
+                "blockers": [blocker.model_dump() for blocker in error.blockers],
             },
         ) from error
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -2,6 +2,24 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-20 — Botanical identity usage & safe delete (`IDENTITY-USAGE-001`)
+
+- Added `GET /api/v1/botanical-identities/{id}/usage` (authenticated owner and read roles) powered
+  by a single shared helper (`inspect_botanical_identity_usage`) also used by
+  `delete_botanical_identity`, returning every dependency grouped by kind and category (`collection`,
+  `media`, `history`, `enrichment`), capped item links (50 per kind), and ranked active merge
+  candidates via `analyze_identity_name`.
+- `DELETE /api/v1/botanical-identities/{id}` now returns structured `409` `blockers[]` (keeping
+  `botanical_identity_has_cover` when only the cover blocks), supports `?remove_cover=true`
+  atomically without deleting `MediaAsset`, reports `external_parents` as a collection blocker
+  (repointed in `merge_duplicate_identity`), keeps merge/reconciliation history blocking, and
+  auto-purges source-derived enrichment provenance via migration
+  `20261220_0062_allow_identity_delete_evidence_purge.py` ([ADR 0026](decisions/0026-botanical-identity-usage-and-delete.md)).
+- Added a collapsible **Where it's used** section on the identity Overview tab and replaced the
+  delete dialog with `BotanicalIdentityDeleteDialog` showing exact blockers, auto-purge notice,
+  opt-in cover removal, and inline duplicate merge. Status `implemented`; proposed release class
+  `best-effort`.
+
 ## 2026-12-20 — Batch beta.15 C (`ci/batch-beta15-c`)
 
 - Integrated four sources on `origin/main` `e56c7e28`, in merge order: `UI-FOUNDATIONS-001`

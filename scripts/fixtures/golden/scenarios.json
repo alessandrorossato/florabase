@@ -442,7 +442,7 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261214_0061",
+          "schema_revision": "20261220_0062",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
           "canonical_sha256": "ecaaa978a3c587502d2c33e96d6e185b7361d63531908246a8586ece5879dd5b",

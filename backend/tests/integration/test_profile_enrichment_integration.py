@@ -20,7 +20,6 @@ from florabase.botanical_identities.schemas import (
     DuplicateIdentityMergeWrite,
 )
 from florabase.botanical_identities.service import (
-    BotanicalIdentityReferencedError,
     create_botanical_identity,
     delete_botanical_identity,
 )
@@ -403,11 +402,12 @@ def test_wcvp_enrichment_preview_apply_replace_stale_and_attribution_lifecycle(
                     {"id": app_id},
                 )
 
-            # Deleting an identity with profile field application history is blocked (R6).
+            # IDENTITY-USAGE-001 / ADR 0026: unused identity with only profile field
+            # application provenance deletes cleanly and purges its applications.
             identity = db.get(BotanicalIdentity, identity_id)
             assert identity is not None
-            with pytest.raises(BotanicalIdentityReferencedError):
-                delete_botanical_identity(db, identity)
+            delete_botanical_identity(db, identity)
+            assert db.get(BotanicalIdentity, identity_id) is None
     finally:
         if previous_settings is not None:
             app.dependency_overrides[get_settings] = previous_settings
