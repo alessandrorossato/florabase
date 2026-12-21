@@ -26,4 +26,5 @@ Documentation is organized by audience and topic. Agents should start with [`age
 
 - [`archive/`](archive/) — per-increment handoffs, design notes, audits, and evidence (`docs/archive/<FEATURE-ID>/`).
 - [`archive/review/`](archive/review/) — historical visual-review captures and fixtures (new screenshots are not committed; only curated images under `docs/assets/` are committed).
-- [`design/`](design/) — UI design records, including Gate A/B system history and [UI-FOUNDATIONS-001](design/ui-foundations-001/README.md) (CSS layers, `PageFrame`, `RecordFrame`).
+- [`design/`](design/) — UI design records, including Gate A/B system history and [UI-FOUNDATIONS-001](design/ui-foundations-001/README.md) (CSS layers, `PageFrame`, `RecordFrame`) and
+  [FORM-VALIDATION-001](design/form-validation-001/README.md) (one form contract, proposal).
