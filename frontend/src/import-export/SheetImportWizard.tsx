@@ -1,3 +1,4 @@
+import { FormSteps } from "../components/form/FormSteps";
 import { useEffect, useState } from "react";
 
 import {
@@ -350,21 +351,11 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
       <h3 id="sheet-import-heading">
         {t("sheetImportWizard.importASpreadsheet")}
       </h3>
-      <ol
-        className="import-progress import-progress--sheet"
-        aria-label={t("sheetImportWizard.spreadsheetImportSteps")}
-      >
-        {steps.map((item, index) => (
-          <li
-            key={item.id}
-            aria-current={index === stepIndex ? "step" : undefined}
-            className={index < stepIndex ? "is-complete" : undefined}
-          >
-            <span className="import-progress__number">{index + 1}</span>
-            {item.label}
-          </li>
-        ))}
-      </ol>
+      <FormSteps
+        label={t("sheetImportWizard.spreadsheetImportSteps")}
+        steps={steps.map((item) => item.label)}
+        current={stepIndex}
+      />
 
       {step === "upload" && (
         <>

@@ -8,10 +8,13 @@ const t = getT(componentsCatalog);
 export function FormSteps({
   steps,
   current,
+  label = t("form.steps"),
 }: {
   steps: string[];
   /** Zero-based index of the open step. */
   current: number;
+  /** Names the list where a page has more than one. */
+  label?: string;
 }) {
   return (
     <div className="form-steps">
@@ -21,7 +24,7 @@ export function FormSteps({
           total: String(steps.length),
         })}
       </p>
-      <ol aria-label={t("form.steps")}>
+      <ol aria-label={label}>
         {steps.map((step, index) => (
           <li key={step} aria-current={index === current ? "step" : undefined}>
             {step}

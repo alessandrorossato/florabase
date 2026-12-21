@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../auth/api";
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import {
   listBotanicalIdentities,
@@ -372,6 +373,65 @@ describe("FieldCaptureScreen", () => {
     });
     const [, secondKey] = vi.mocked(createFieldCapture).mock.calls[1];
     expect(secondKey).not.toBe(firstKey);
+  });
+
+  it("marks what is missing or refused at its field (FORM-VALIDATION-001)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(createFieldCapture).mockRejectedValueOnce(
+      new ApiError(422, "invalid", {
+        detail: [
+          {
+            type: "string_too_long",
+            loc: ["body", "identity", "new", "cultivar_name"],
+            msg: "String should have at most 255 characters",
+            ctx: { max_length: 255 },
+          },
+          {
+            type: "string_too_long",
+            loc: ["body", "position", "site_name"],
+            msg: "String should have at most 255 characters",
+            ctx: { max_length: 100 },
+          },
+        ],
+      }),
+    );
+    renderScreen();
+    const save = await screen.findByRole("button", {
+      name: /save field capture/i,
+    });
+    await user.click(screen.getByRole("button", { name: /edit coordinates/i }));
+    await user.clear(screen.getByLabelText(/^Longitude/));
+    await user.click(
+      screen.getByRole("button", { name: /hide coordinate editor/i }),
+    );
+    await user.click(save);
+    await expectInvalidField(
+      screen.getByRole("combobox", { name: /scientific name/i }),
+      "Enter a scientific name.",
+    );
+    // The half-entered position opens its editor again.
+    await expectInvalidField(
+      screen.getByLabelText(/^Longitude/),
+      /Enter both latitude/,
+      { focused: false },
+    );
+    expect(createFieldCapture).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(/^Longitude/), "7.5");
+    await user.type(
+      screen.getByRole("combobox", { name: /scientific name/i }),
+      "Iris pallida",
+    );
+    await user.click(save);
+    await expectInvalidField(
+      screen.getByLabelText("Cultivar"),
+      "Use at most 255 characters.",
+    );
+    await expectInvalidField(
+      screen.getByLabelText(/site name/i),
+      "Use at most 100 characters.",
+      { focused: false },
+    );
   });
 
   it.each([
