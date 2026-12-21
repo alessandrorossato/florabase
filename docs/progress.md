@@ -2,6 +2,16 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-21 — Batch beta.15 D (`ci/batch-beta15-d`)
+
+- Integrated four sources on `origin/main` `30b2c265`, in merge order: `IDENTITY-USAGE-001`
+  (`feat/identity-usage-001` `86cb5a9a`, migration `20261220_0062`), `ENRICHMENT-008`
+  (`feat/enrichment-008` `212dfb5e`), `ORDER-002` phase 1 (`feat/order-002` `a3fca46e`, stacked on
+  the first, migration `20261220_0063`) and the comprehensive golden pin, a usage-inspector unit
+  test and the CHANGELOG entries (`fix/order-002-golden-pin` `e3772e1b`, batch label
+  `ORDER-GOLDEN-1`, not a backlog identifier). Only `docs/progress.md` conflicted, additively.
+- Operators run `make dev-upgrade` (or the guarded production start) for `0062` and `0063`.
+
 ## 2026-12-21 — Order shipping cost backend (`ORDER-002` phase 1) and comprehensive golden pin
 
 - `ORDER-002` phase 1 (`feat/order-002` `a3fca46e`, stacked on `IDENTITY-USAGE-001` `86cb5a9a`):
