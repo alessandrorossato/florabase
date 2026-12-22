@@ -191,6 +191,18 @@ export function SettingRowsSkeleton({ rows = 1 }: { rows?: number }) {
   ));
 }
 
+/** The frame of a list of devices or tokens that is still loading. */
+export function SettingsListSkeleton() {
+  return (
+    <div className="device-sessions-item">
+      <div className="device-sessions-meta device-sessions-meta--loading">
+        <SkeletonText />
+        <SkeletonText size="long" />
+      </div>
+    </div>
+  );
+}
+
 /** The on/off control of a `toggle` row. */
 export function SettingToggle({
   control,

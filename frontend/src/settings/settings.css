@@ -319,6 +319,9 @@
     gap: var(--space-1);
     min-width: 0;
   }
+  .device-sessions-meta--loading {
+    flex: 1;
+  }
   .device-sessions-title {
     display: flex;
     flex-wrap: wrap;
