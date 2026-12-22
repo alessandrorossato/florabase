@@ -149,14 +149,17 @@ test("a year is read on its own, says what it leaves out and explains missing to
     expect.any(AbortSignal),
   );
   expect(
-    screen.getByText("3 records without a date are not counted in 2025."),
+    screen.getByText("3 items without a date are not counted in 2025."),
   ).toBeVisible();
   expect(screen.queryByText("Total spent")).toBeNull();
   expect(screen.queryByRole("region", { name: "Top suppliers" })).toBeNull();
 });
 
-test("the block disappears when spending was never read", async () => {
-  read.mockRejectedValue(new Error("offline"));
+test.each([
+  ["fails", () => read.mockRejectedValue(new Error("offline"))],
+  ["is incomplete", () => read.mockResolvedValue({})],
+])("the block disappears when its first read %s", async (_, answer) => {
+  answer();
   const { container } = show();
   expect(screen.getByRole("status")).toHaveTextContent("Loading spending…");
   await vi.waitFor(() => {

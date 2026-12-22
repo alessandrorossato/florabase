@@ -209,7 +209,7 @@
   "labelSettingsScreen.saved": "QR destination saved.",
   "labelSettingsScreen.printLabels": "Print labels",
   "recordingDefaultsScreen.title": "Recording defaults",
-  "recordingDefaultsScreen.description": "What Florabase fills in when you add new records. Existing records never change.",
+  "recordingDefaultsScreen.description": "What Florabase fills in when you add new items. Existing items never change.",
   "recordingDefaultsScreen.loading": "Loading recording defaults…",
   "recordingDefaultsScreen.couldNotLoad": "Could not load the recording defaults.",
   "recordingDefaultsScreen.defaultCurrency": "Default currency",

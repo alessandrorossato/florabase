@@ -222,5 +222,5 @@
   "sectionDescriptions.paletteAndLightOrDark": "Colour palette, and light or dark.",
   "workbenchShell.allSettings": "All settings",
   "navigation.recordingDefaults": "Recording defaults",
-  "sectionDescriptions.defaultCurrencyAndAccession": "Default currency and accession numbers for new records."
+  "sectionDescriptions.defaultCurrencyAndAccession": "Default currency and accession numbers for new items."
 }

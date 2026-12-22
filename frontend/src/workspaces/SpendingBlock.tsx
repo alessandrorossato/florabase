@@ -240,6 +240,10 @@ export function SpendingBlock() {
       cachedWorkspaceExtras(owner, "sourcing")?.spending?.[year],
     load: async (owner, signal) => {
       const value = await getSourcingSummary(year, owner, signal);
+      // An answer without its parts counts as unavailable, not a crash of the whole page.
+      const partial = value as Partial<SourcingSummary> | null;
+      if (partial?.period == null || partial.spend == null)
+        throw new Error("incomplete sourcing summary");
       if (!signal.aborted) {
         rememberWorkspaceExtras(owner, "sourcing", {
           spending: {

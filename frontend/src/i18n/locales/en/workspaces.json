@@ -55,7 +55,7 @@
   "spending.spending": "Spending",
   "spending.topSuppliers": "Top suppliers",
   "spending.totalSpent": "Total spent",
-  "spending.undated": "{count, plural, one {# record without a date is not counted in {year}.} other {# records without a date are not counted in {year}.}}",
+  "spending.undated": "{count, plural, one {# item without a date is not counted in {year}.} other {# items without a date are not counted in {year}.}}",
   "spending.wild": "Collected in the wild",
   "spending.wildAcquisitions": "{count, plural, one {# wild acquisition} other {# wild acquisitions}}",
   "spending.wildLots": "seed and cuttings lots you collected",
