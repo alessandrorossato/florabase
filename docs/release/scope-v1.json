@@ -135,6 +135,7 @@
     "TAXONOMY-003": "baseline",
     "TAXONOMY-004": "best-effort",
     "TAXONOMY-005": "best-effort",
+    "TAXONOMY-006": "best-effort",
     "IDENTITY-USAGE-001": "best-effort",
     "CATALOG-001": "best-effort",
     "PHYLOGENY-001": "post-1.0",

@@ -2288,6 +2288,20 @@
       "status": "implemented"
     },
     {
+      "id": "TAXONOMY-006",
+      "category": "taxonomy",
+      "description": "The taxonomy review panel scrolls to its last candidate",
+      "acceptance_criteria": [
+        "On screens wider than 850 px, in tree and list view, a review longer than the workspace scrolls inside its own panel, so every candidate and Confirm can be reached with the wheel and the keyboard",
+        "The panel beside it keeps its own scroll, and the phone layout is unchanged"
+      ],
+      "dependencies": [
+        "TAXONOMY-005"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "IDENTITY-USAGE-001",
       "category": "taxonomy",
       "description": "Show every dependency of a BotanicalIdentity in one place, return structured delete blockers, auto-purge source-derived enrichment provenance on delete, allow opt-in cover removal on delete, and offer duplicate merge from the delete dialog",

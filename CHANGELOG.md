@@ -66,6 +66,11 @@ to know.
   pinned in `.8`, so the image is rebuilt with `krb5-libs` `1.22.5-r0`. Same PostgreSQL 18.6 and
   data layout; it is pulled with the release, without dump or restore.
 
+### Fixed
+
+- **Choosing a taxon in Taxonomy (`TAXONOMY-006`):** the review panel scrolls again, so every
+  candidate can be reached.
+
 ## v0.1.0-beta.14 — 2026-12-19
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.13`. Six database migrations
