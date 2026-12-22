@@ -73,10 +73,10 @@ import { useDirectoryView } from "../saved-views/useDirectoryView";
 import { PartialDateField } from "../seed-lots/PartialDateField";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import type { PartialDate } from "../seed-lots/api";
-import { getApplicationSettings } from "../settings/api";
 import { listSuppliers, type SupplierListResponse } from "../suppliers/api";
 
 import { LinkExistingSeedLot } from "./PurchaseContext";
+import { useDefaultCurrency } from "./useDefaultCurrency";
 import {
   deleteOrder,
   getOrder,
@@ -161,26 +161,6 @@ function seedLotTitle(lot: {
   botanical_identity: { display_label: string };
 }): string {
   return lot.label ?? lot.botanical_identity.display_label;
-}
-
-/** The server's default currency for a new Order; without an answer there is simply none. */
-function useDefaultCurrency(enabled: boolean): string {
-  const { capability } = useAuth();
-  const [currency, setCurrency] = useState("");
-  useEffect(() => {
-    if (!enabled || !capability.isAuthorized()) return;
-    const controller = new AbortController();
-    void getApplicationSettings(capability, controller.signal)
-      .then((settings) => {
-        if (!controller.signal.aborted)
-          setCurrency(settings.default_currency ?? "");
-      })
-      .catch(() => undefined);
-    return () => {
-      controller.abort();
-    };
-  }, [capability, enabled]);
-  return currency;
 }
 
 /** Previous and next page of the lots an Order links, only when they do not fit one page. */

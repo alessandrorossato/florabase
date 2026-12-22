@@ -46,6 +46,7 @@ Acquisition itself does not.
 - **Form:** Goods total and Shipping share one Currency, required as soon as either has a value. On a
   new Order the default currency (**Settings → Recording defaults**) appears with the first amount and
   leaves with it, so an Order without amounts is saved without a currency. Editing never applies it.
+  A new Order inside **+ Record** follows the same rule.
 - **Detail:** the overview lists Goods, Shipping and Order total, with an inline action for a part
   that is not recorded. Seed lots and Cuttings have a tab each. An Order with linked lots of either
   kind cannot be deleted.

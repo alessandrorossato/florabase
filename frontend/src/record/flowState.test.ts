@@ -10,6 +10,7 @@ import {
   buildAcquirePayload,
   createInitialAcquireState,
   locationScopeForAcquireFlow,
+  newOrderCurrencyOf,
   validateAcquireStep,
 } from "./flowState";
 import {
@@ -149,6 +150,40 @@ describe("ENTRY-FLOW-001 step-flow reducer, validation, payload & Save and recor
         message: "Enter a valid positive number for quantity.",
       },
     ]);
+  });
+
+  it("uses the default currency for a new order only with an amount and until one is typed (ORDER-002)", () => {
+    const patch = (
+      from: ReturnType<typeof createInitialAcquireState>,
+      changes: Partial<typeof from>,
+    ) => acquireReducer(from, { type: "PATCH", patch: changes });
+    const order = (from: ReturnType<typeof createInitialAcquireState>) =>
+      buildAcquirePayload(from, "GBP").order;
+    const empty = patch(createInitialAcquireState("got-seeds", {}), {
+      speciesName: "Acer palmatum",
+      orderMode: "new",
+    });
+    expect(newOrderCurrencyOf(empty, "GBP")).toBe("");
+    expect(order(empty)).toMatchObject({
+      new: { total_price: null, currency: null },
+    });
+
+    const priced = patch(empty, { newOrderPrice: "15.00" });
+    expect(newOrderCurrencyOf(priced, "GBP")).toBe("GBP");
+    expect(validateAcquireStep(priced, "source", "GBP")).toEqual([]);
+    expect(order(priced)).toMatchObject({
+      new: { total_price: "15.00", currency: "GBP" },
+    });
+    // Without a default the currency is still asked for.
+    expect(validateAcquireStep(priced, "source")).toHaveLength(1);
+
+    expect(order(patch(priced, { newOrderCurrency: "usd" }))).toMatchObject({
+      new: { currency: "USD" },
+    });
+    // A cleared currency is a choice: the default does not come back.
+    const cleared = patch(priced, { newOrderCurrency: "" });
+    expect(newOrderCurrencyOf(cleared, "GBP")).toBe("");
+    expect(validateAcquireStep(cleared, "source", "GBP")).toHaveLength(1);
   });
 
   it("builds atomic seed-lot payload with new species, supplier, order and acquisition (R3)", () => {
