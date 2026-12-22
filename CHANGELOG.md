@@ -33,6 +33,10 @@ to know.
 - **One way to fill in forms (`FORM-VALIDATION-001`):** create and edit forms work the same
   everywhere: all sections on one page, each error next to its field with a summary, and one action
   bar that stays in reach on phones.
+- **Natural relief on the maps (`MAPS-BASEMAP-001`):** Collection origins, provenance sites and
+  Species distribution show mountains, seas, rivers, borders and country names, in light and dark.
+  The background is part of Florabase (about 0.7 MB, loaded only when a map opens) and makes no
+  request to other servers.
 - **Consistent pages and record headers (`UI-FOUNDATIONS-001`):** every directory and every record
   page now uses one shared page header and one record frame, so titles, breadcrumbs, tabs and the
   Actions menu sit in the same place everywhere and the record header keeps its height when you
@@ -68,6 +72,14 @@ to know.
 - **PostgreSQL image `18.6-alpine-florabase.9`:** Alpine withdrew the `krb5-libs` package version
   pinned in `.8`, so the image is rebuilt with `krb5-libs` `1.22.5-r0`. Same PostgreSQL 18.6 and
   data layout; it is pulled with the release, without dump or restore.
+- **Lineage as a photo tree (`LINEAGE-005`):** the lineage of a botanical identity shows one recorded
+  line at a time as a tree of round photos, with the details of the selected item below it. Items
+  without their own photo show the species photo, marked as such. No migration.
+
+### Fixed
+
+- **Choosing a taxon in Taxonomy (`TAXONOMY-006`):** the review panel scrolls again, so every
+  candidate can be reached.
 
 ## v0.1.0-beta.14 — 2026-12-19
 

@@ -10,6 +10,7 @@ import { IdentityLineage } from "./IdentityLineage";
 import { LineageHome } from "./LineageHome";
 import {
   buildForest,
+  recordedLines,
   type GraphNode,
   type IdentityLineageGraph,
 } from "./identityForest";
@@ -38,9 +39,15 @@ function node(
     lifecycle?: string;
     in_identity?: boolean;
     origin?: GraphNode["origin"];
+    photo?: GraphNode["photo"];
   } = {},
 ): GraphNode {
-  const { lifecycle = "active", in_identity = true, origin = null } = extra;
+  const {
+    lifecycle = "active",
+    in_identity = true,
+    origin = null,
+    photo = null,
+  } = extra;
   const identity = in_identity ? basil : other;
   const record = (
     kind === "sowing" || kind === "propagation_attempt"
@@ -53,16 +60,19 @@ function node(
     harvest_conversion: null,
     descendant_count: 0,
     in_identity,
+    photo,
   };
 }
 const edge = (
   parent: GraphNode,
   child: GraphNode,
+  role: "seed" | "pollen" | null = null,
 ): IdentityLineageGraph["edges"][number] => ({
   parent_kind: parent.record.kind,
   parent_id: parent.record.id,
   child_kind: child.record.kind,
   child_id: child.record.id,
+  role,
 });
 
 const packet = node("seed_lot", "Packet A", { origin: "purchased" });
@@ -122,7 +132,34 @@ test("forest still shows records caught in a cycle", () => {
   expect(forest.independent).toEqual([]);
 });
 
-test("identity lineage draws only recorded relationships and marks other identities", async () => {
+test("each line is complete, and a selfed plant is one relationship", () => {
+  const left = node("plant", "Left");
+  const right = node("plant", "Right");
+  const shared = node("seed_lot", "Shared");
+  const selfed = node("seed_lot", "Selfed");
+  const forest = buildForest(
+    graph({
+      nodes: [left, right, shared, selfed],
+      edges: [
+        edge(left, shared, "seed"),
+        edge(right, shared, "pollen"),
+        edge(left, selfed, "seed"),
+        edge(left, selfed, "pollen"),
+      ],
+    }),
+  );
+  expect(
+    recordedLines(forest).map((line) => line.nodes.map((n) => n.record.id)),
+  ).toEqual([
+    ["Left", "Shared", "Selfed"],
+    ["Right", "Shared"],
+  ]);
+  expect(forest.parents.get("seed_lot:Selfed")).toEqual([
+    { node: left, roles: ["seed", "pollen"] },
+  ]);
+});
+
+test("one recorded line is shown at a time with the selected item described", async () => {
   request.mockResolvedValue(graph());
   renderWithAuth(<IdentityLineage identityId="basil" />);
   const lineageTitle = await screen.findByRole("heading", {
@@ -135,46 +172,77 @@ test("identity lineage draws only recorded relationships and marks other identit
     "/api/v1/lineage/identities/basil/graph",
     expect.anything(),
   );
-  const counts = screen.getByLabelText("Identity lineage counts");
-  expect(counts).toHaveTextContent("6 items");
-  expect(counts).toHaveTextContent("4 Recorded relationships");
-  expect(counts).toHaveTextContent("1 Without relationships");
-
-  const lines = screen.getByRole("region", { name: "Recorded lines" });
-  expect(within(lines).getByText("sown as")).toBeInTheDocument();
-  expect(within(lines).getByText("grown into")).toBeInTheDocument();
-  expect(within(lines).getAllByText("produced")).toHaveLength(2);
   expect(
-    within(lines).getByText(
-      "Purchased. Independently acquired; no earlier collection item.",
-    ),
+    screen.getByText("6 items · 2 recorded lines · 1 on their own"),
   ).toBeInTheDocument();
-  // The foreign parent is shown with its own identity, flagged.
-  const thai = within(lines)
-    .getAllByRole("article")
-    .find((card) => card.textContent.includes("Thai mother"));
-  expect(thai).toHaveAttribute("data-outside", "true");
-  expect(thai).toHaveTextContent("Ocimum thyrsiflorum");
-  expect(
-    within(lines).getByRole("link", {
-      name: "Explore ancestry from Mother plant",
-    }),
-  ).toHaveAttribute("href", "#/lineage/plant/Mother plant");
-
-  const independent = screen.getByRole("region", {
-    name: "Without recorded relationships",
-  });
-  expect(
-    within(independent).getByRole("link", { name: "Gifted plant" }),
-  ).toHaveAttribute("href", "#/plants/Gifted plant");
-  expect(within(lines).queryByText("Gifted plant")).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open identity" })).toHaveAttribute(
     "href",
     "#/identities/basil",
   );
+
+  // The first line opens on its root, nested as recorded.
+  const line = screen.getByRole("group", { name: "Packet A" });
+  expect(
+    within(line)
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label")),
+  ).toEqual([
+    "Packet A, Seed lot",
+    "Packet A sowing, Sowing",
+    "Mother plant, Plant, Dead",
+    "Own seed, Seed lot",
+  ]);
+  // The status is a visible word, not only a colour or a label.
+  expect(within(line).getByText("Dead")).toBeInTheDocument();
+  const selected = screen.getByRole("region", { name: "Selected item" });
+  expect(selected).toHaveTextContent(
+    "Purchased. Independently acquired; no earlier collection item.",
+  );
+
+  await userEvent.click(
+    within(line).getByRole("button", { name: /^Mother plant/ }),
+  );
+  expect(selected).toHaveTextContent("Packet A sowing: grown into this");
+  expect(selected).toHaveTextContent("Source recorded on this plant");
+  expect(
+    within(selected).getByRole("link", {
+      name: "Explore ancestry from Mother plant",
+    }),
+  ).toHaveAttribute("href", "#/lineage/plant/Mother plant");
+  expect(
+    within(selected).getByRole("link", { name: "Open Mother plant" }),
+  ).toHaveAttribute("href", "#/plants/Mother plant");
 });
 
-test("a record with two recorded parents is drawn once and referenced after", async () => {
+test("other identities are marked and unrelated items stay on their own", async () => {
+  request.mockResolvedValue(graph());
+  renderWithAuth(<IdentityLineage identityId="basil" />);
+  const lines = await screen.findByRole("list", { name: "Recorded lines" });
+  await userEvent.click(
+    within(lines).getByRole("button", { name: /Thai mother/ }),
+  );
+  const thai = within(
+    screen.getByRole("group", { name: "Thai mother" }),
+  ).getByRole("button", { name: "Thai mother, Plant, Outside this identity" });
+  expect(thai).toHaveAttribute("data-outside", "true");
+  expect(
+    screen.getByRole("region", { name: "Selected item" }),
+  ).toHaveTextContent("Outside this identity: Ocimum thyrsiflorum");
+
+  await userEvent.click(
+    within(lines).getByRole("button", { name: /On their own/ }),
+  );
+  const alone = screen.getByRole("group", { name: "On their own" });
+  expect(alone).toHaveTextContent(
+    "No relationship was recorded for these items.",
+  );
+  expect(within(alone).getAllByRole("button")).toHaveLength(1);
+  expect(
+    screen.getByRole("link", { name: "Open Gifted plant" }),
+  ).toHaveAttribute("href", "#/plants/Gifted plant");
+});
+
+test("a record with two recorded parents is in both lines and names each parent", async () => {
   const left = node("plant", "Left");
   const right = node("plant", "Right");
   const shared = node("seed_lot", "Shared");
@@ -182,13 +250,75 @@ test("a record with two recorded parents is drawn once and referenced after", as
     graph({
       total: 3,
       nodes: [left, right, shared],
-      edges: [edge(left, shared), edge(right, shared)],
+      edges: [edge(left, shared, "seed"), edge(right, shared, "pollen")],
     }),
   );
   renderWithAuth(<IdentityLineage identityId="basil" />);
-  expect(await screen.findByText("(shown above)")).toBeInTheDocument();
-  expect(screen.getAllByRole("link", { name: "Shared" })).toHaveLength(2);
-  expect(screen.getAllByRole("article")).toHaveLength(3);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Shared, Seed lot, 2 parents" }),
+  );
+  const parents = screen.getByRole("list", { name: "Recorded parents" });
+  expect(parents).toHaveTextContent("Left: produced this");
+  expect(parents).toHaveTextContent("Right: pollen parent");
+  // Following a parent into its own line keeps keyboard focus on it.
+  await userEvent.click(within(parents).getByRole("button", { name: "Right" }));
+  expect(screen.getByRole("group", { name: "Right" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Right, Plant" })).toHaveFocus();
+});
+
+test("a record reached twice in one line is drawn once and referenced after", async () => {
+  const start = node("plant", "Start");
+  const left = node("seed_lot", "Left");
+  const right = node("seed_lot", "Right");
+  const shared = node("seed_lot", "Shared");
+  request.mockResolvedValue(
+    graph({
+      total: 4,
+      nodes: [start, left, right, shared],
+      edges: [
+        edge(start, left),
+        edge(start, right),
+        edge(left, shared, "seed"),
+        edge(right, shared, "pollen"),
+      ],
+    }),
+  );
+  renderWithAuth(<IdentityLineage identityId="basil" />);
+  await screen.findByRole("group", { name: "Start" });
+  expect(
+    screen
+      .getAllByRole("button", { name: /^Shared/ })
+      .map((button) => button.getAttribute("aria-label")),
+  ).toEqual([
+    "Shared, Seed lot, 2 parents",
+    "Shared, Seed lot, Also shown in this line, 2 parents",
+  ]);
+});
+
+test("a species photo is never presented as the item's own", async () => {
+  const thumbnail_url = "/api/v1/media-assets/a/thumbnail";
+  request.mockResolvedValue(
+    graph({
+      total: 2,
+      nodes: [
+        node("plant", "Own", { photo: { thumbnail_url, source: "record" } }),
+        node("plant", "Borrowed", {
+          photo: { thumbnail_url, source: "identity_cover" },
+        }),
+      ],
+      edges: [],
+    }),
+  );
+  renderWithAuth(<IdentityLineage identityId="basil" />);
+  expect(
+    await screen.findByRole("button", { name: "Own, Plant" }),
+  ).toBeInTheDocument();
+  const selected = screen.getByRole("region", { name: "Selected item" });
+  expect(selected).not.toHaveTextContent("Species photo");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Borrowed, Plant, Species photo" }),
+  );
+  expect(selected).toHaveTextContent("Species photo");
 });
 
 test("truncated, empty, missing and failed graphs say so", async () => {

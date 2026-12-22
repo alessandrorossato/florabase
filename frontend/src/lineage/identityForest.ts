@@ -8,14 +8,20 @@ const keyOf = (kind: string, id: string) => `${kind}:${id}`;
 export const nodeKey = (node: GraphNode) =>
   keyOf(node.record.kind, node.record.id);
 
+export interface RecordedParent {
+  node: GraphNode;
+  /** "seed" and "pollen" for a seed lot's parents; both when the plant was selfed. */
+  roles: string[];
+}
+
 export interface LineageForest {
   /** Records that start a recorded chain, in response order (identity records first). */
   roots: GraphNode[];
   /** Identity records with no recorded relationship at all. */
   independent: GraphNode[];
   children: Map<string, GraphNode[]>;
-  /** Number of recorded parents per record; more than one is shown once, then referenced. */
-  parents: Map<string, number>;
+  /** Recorded parents per record; two for a cross made with a collection plant. */
+  parents: Map<string, RecordedParent[]>;
 }
 
 /**
@@ -25,13 +31,23 @@ export interface LineageForest {
 export function buildForest(graph: IdentityLineageGraph): LineageForest {
   const byKey = new Map(graph.nodes.map((node) => [nodeKey(node), node]));
   const children = new Map<string, GraphNode[]>();
-  const parents = new Map<string, number>();
+  const parents = new Map<string, RecordedParent[]>();
   for (const edge of graph.edges) {
-    const parent = keyOf(edge.parent_kind, edge.parent_id);
+    const key = keyOf(edge.parent_kind, edge.parent_id);
+    const parent = byKey.get(key);
     const child = byKey.get(keyOf(edge.child_kind, edge.child_id));
-    if (!child || !byKey.has(parent)) continue;
-    children.set(parent, [...(children.get(parent) ?? []), child]);
-    parents.set(nodeKey(child), (parents.get(nodeKey(child)) ?? 0) + 1);
+    if (!child || !parent) continue;
+    const siblings = children.get(key) ?? [];
+    const recorded = parents.get(nodeKey(child)) ?? [];
+    const roles = edge.role ? [edge.role] : [];
+    const known = recorded.find((entry) => entry.node === parent);
+    if (known) {
+      // A selfed plant is both seed and pollen parent: two edges, one drawn relationship.
+      known.roles.push(...roles);
+      continue;
+    }
+    children.set(key, [...siblings, child]);
+    parents.set(nodeKey(child), [...recorded, { node: parent, roles }]);
   }
   const ordered = [...graph.nodes].sort(
     (a, b) => Number(b.in_identity) - Number(a.in_identity),
@@ -62,34 +78,41 @@ export function buildForest(graph: IdentityLineageGraph): LineageForest {
 
 export interface LineItem {
   node: GraphNode;
-  parentKind?: GraphNode["record"]["kind"];
-  /** Already drawn under an earlier parent: shown as a reference, not again. */
+  parent?: GraphNode;
+  /** Already drawn in this line under an earlier parent: a reference, not drawn again. */
   reference: boolean;
   children: LineItem[];
 }
 
+export interface RecordedLine {
+  key: string;
+  root: LineItem;
+  /** Every record of the line once, in reading order. */
+  nodes: GraphNode[];
+}
+
 /**
- * The drawn lines, computed fresh from the forest so rendering stays pure: each record is
- * drawn once, at its first recorded parent in reading order, and referenced afterwards.
+ * One line per recorded start, computed fresh from the forest so rendering stays pure. Lines
+ * are viewed one at a time, so each is complete: a record with parents in two lines is in
+ * both. Within a line it is drawn once, at its first parent in reading order.
  */
-export function forestLines(forest: LineageForest): LineItem[] {
-  const drawn = new Set<string>();
-  const item = (
-    node: GraphNode,
-    parentKind?: GraphNode["record"]["kind"],
-  ): LineItem => {
-    const key = nodeKey(node);
-    if (drawn.has(key))
-      return { node, parentKind, reference: true, children: [] };
-    drawn.add(key);
-    return {
-      node,
-      parentKind,
-      reference: false,
-      children: (forest.children.get(key) ?? []).map((child) =>
-        item(child, node.record.kind),
-      ),
+export function recordedLines(forest: LineageForest): RecordedLine[] {
+  return forest.roots.map((root) => {
+    const drawn = new Map<string, GraphNode>();
+    const item = (node: GraphNode, parent?: GraphNode): LineItem => {
+      const key = nodeKey(node);
+      if (drawn.has(key))
+        return { node, parent, reference: true, children: [] };
+      drawn.set(key, node);
+      return {
+        node,
+        parent,
+        reference: false,
+        children: (forest.children.get(key) ?? []).map((child) =>
+          item(child, node),
+        ),
+      };
     };
-  };
-  return forest.roots.map((root) => item(root));
+    return { key: nodeKey(root), root: item(root), nodes: [...drawn.values()] };
+  });
 }

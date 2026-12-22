@@ -74,7 +74,7 @@ export function OriginNote({
 }
 
 /** The evidence that owns the edge from this record's recorded source to it. */
-function Evidence({
+export function Evidence({
   node,
   parentKind,
 }: {

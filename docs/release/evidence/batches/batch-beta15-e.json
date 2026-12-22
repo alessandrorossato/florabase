@@ -1,0 +1,73 @@
+{
+  "base": "1d300a495260119dd4e0341c6354a6c3fcd0fae2",
+  "bootstrap": "1d300a495260119dd4e0341c6354a6c3fcd0fae2",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta15-e",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones, which are kept intact."
+  },
+  "sources": [
+    {
+      "base": "1d300a495260119dd4e0341c6354a6c3fcd0fae2",
+      "branch": "fix/taxonomy-006-main",
+      "claim": "52cb443b67e0",
+      "commits": [
+        "a1dd9be9c0869242cd310a8c0d7c51588ae698bf",
+        "cd80dba2d6fa5e5bd055a208ca5ad4d67e1c7f17"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "TAXONOMY-006",
+      "merge": "733e4c964fbe674d01e312a51475b829f566c336",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "cd80dba2d6fa5e5bd055a208ca5ad4d67e1c7f17",
+      "writer": "claude-uat-review"
+    },
+    {
+      "base": "1d300a495260119dd4e0341c6354a6c3fcd0fae2",
+      "branch": "feat/maps-basemap-001-main",
+      "claim": "31643847ca09",
+      "commits": [
+        "7d3d22ac8c8e3cbc2cb43cfbc42ba979416c8de1",
+        "b795b58bdc097ee5390a88b9cf083ed8f5d15cda"
+      ],
+      "evidence": [
+        "docs/operate/deployment.md"
+      ],
+      "id": "MAPS-BASEMAP-001",
+      "merge": "7a9df1b0b3195ef3b233225e3b69d96c98fe695d",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-independent-review",
+      "tip": "b795b58bdc097ee5390a88b9cf083ed8f5d15cda",
+      "writer": "claude-uat-review"
+    },
+    {
+      "base": "1d300a495260119dd4e0341c6354a6c3fcd0fae2",
+      "branch": "feat/lineage-005-main",
+      "claim": "e6d6c889eb8b",
+      "commits": [
+        "77d488e2702b90e93d635012e06e4fa9860a551d",
+        "8eb01f1044f3abdcb53f13e0b4a7de13ba369494",
+        "96cc5ea89a8136cffdc3bf2f04d3ab603b110439",
+        "d15da813f94019d2191d63b849643d2ed4649964"
+      ],
+      "evidence": [
+        "docs/features/explore/lineage-explorer.md"
+      ],
+      "id": "LINEAGE-005",
+      "merge": "410a1425df2e187db395255710c2b7136225cdef",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-independent-review",
+      "tip": "d15da813f94019d2191d63b849643d2ed4649964",
+      "writer": "claude-uat-review"
+    }
+  ],
+  "summary": "Taxonomy review scroll, map relief, lineage photo tree",
+  "version": 1
+}

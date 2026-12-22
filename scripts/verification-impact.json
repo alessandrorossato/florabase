@@ -843,6 +843,7 @@
         "backend/tests/integration/test_lineage_integrity.py",
         "backend/tests/integration/test_lineage_integrity_migration.py",
         "backend/tests/integration/test_lineage_migration.py",
+        "backend/tests/integration/test_lineage_photos.py",
         "backend/tests/integration/test_material_deletion.py",
         "backend/tests/integration/test_cascade_deletion.py"
       ],
