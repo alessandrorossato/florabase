@@ -9,7 +9,7 @@ packets of the same BotanicalIdentity. Linking never combines lots or changes in
 ## Recorded knowledge
 
 Orders use UUIDv7 identifiers and UTC creation/update timestamps. Every descriptive field is
-optional: Supplier, `ordered_on`, order reference, total price/currency and notes. An empty Order
+optional: Supplier, `ordered_on`, order reference, goods total, shipping, currency and notes. An empty Order
 is valid when its transaction details are unknown.
 
 `ordered_on` reuses PartialDate (year, month or complete valid date). Null means unknown. It is
@@ -37,7 +37,23 @@ owner-writable) pre-fills the currency on new Orders and orders that currency fi
 Sourcing summary (`GET /api/v1/sourcing/summary?year=<int>`). The Sourcing summary derives all
 spend, supplier, supplier-kind, free-acquisition, wild-collected and unlinked-purchase indicators
 strictly from recorded fields, excluding reversed and derived records from material counts, with
-undated records counted in All time and reported in `undated_records` for year views.
+undated records counted in All time and reported in `undated_records` for year views. An Acquisition
+only dates its Plants and Plant groups, so each undated Plant or Plant group counts once and the
+Acquisition itself does not.
+
+## Amounts on screen
+
+- **Form:** Goods total and Shipping share one Currency, required as soon as either has a value. On a
+  new Order the default currency (**Settings → Recording defaults**) appears with the first amount and
+  leaves with it, so an Order without amounts is saved without a currency. Editing never applies it.
+  A new Order inside **+ Record** follows the same rule.
+- **Detail:** the overview lists Goods, Shipping and Order total, with an inline action for a part
+  that is not recorded. Seed lots and Cuttings have a tab each. An Order with linked lots of either
+  kind cannot be deleted.
+- **Directory and purchase context** show the Order total.
+- `formatMoney` (`frontend/src/i18n/format.ts`) writes amounts from their decimal text: it never
+  rounds, drops only trailing zeros past the currency's own decimals, and shows the currency code when
+  there is no unambiguous symbol.
 
 References trim surrounding whitespace, permit Unicode, reject control characters and have a
 255-character bound. References need not be unique. Notes normalize line endings, trim surrounding
@@ -115,11 +131,12 @@ All endpoints require the existing owner session. Mutations retain exact Origin 
 
 - `GET /api/v1/orders`: `q` (200 characters), optional exact `supplier_id`, offset and limit.
 - `POST /api/v1/orders`: create a transaction, returning 201 and its Location.
-- `GET /api/v1/orders/{id}`: transaction plus bounded linked SeedLots; accepts `seed_lots_offset`
-  and `seed_lots_limit`.
+- `GET /api/v1/orders/{id}`: transaction plus bounded linked SeedLots and vegetative lots; accepts
+  `seed_lots_offset`, `seed_lots_limit`, `vegetative_lots_offset` and `vegetative_lots_limit`.
 - `PATCH /api/v1/orders/{id}`: omitted fields remain unchanged; explicit null clears knowledge.
-  The complete resulting state is validated, including the price/currency pair.
-- `DELETE /api/v1/orders/{id}`: 204 only when no SeedLots reference it; otherwise typed 409.
+  The complete resulting state is validated, including the amounts and their currency.
+- `DELETE /api/v1/orders/{id}`: 204 only when no SeedLots or vegetative lots reference it; otherwise
+  typed 409.
 - `POST /api/v1/orders/{id}/purchase-context/preview`: authenticated read-only acquisition preview;
   existing form drafts carry expected SeedLot version, reverse selection reads stored context.
 - `POST /api/v1/orders/{id}/purchase-context/apply`: owner/Origin/CSRF-protected resolution;
@@ -163,5 +180,5 @@ Existing SeedLots remain unchanged and unlinked. Supplier/date/listing and SeedL
 indexes support actual access paths. Downgrade locks affected tables and refuses while any Order or
 Order Saved View exists. Explicit removal permits downgrade/re-upgrade without deleting old lots.
 
-Plant/general purchases, order lines, FX, financial summaries and invoice files are deferred. The
+Plant/general purchases, order lines, FX and invoice files are deferred. The
 approved navigation reorganization does not implement Species distribution, Native ranges or Schedule.

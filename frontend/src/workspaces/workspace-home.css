@@ -141,4 +141,92 @@
     color: var(--text-muted);
     font: var(--type-small);
   }
+
+  /* Sourcing spending below the indicators (ORDER-002). */
+  .workspace-home__spending-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    margin-block-end: var(--space-2);
+  }
+  .workspace-home__spending-header h2 {
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--type-label);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .workspace-home__spending-header label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font: var(--type-small);
+  }
+  .workspace-home__spending dd strong {
+    overflow-wrap: anywhere;
+  }
+  .workspace-home__spending dd strong.workspace-home__amounts {
+    font-size: 1.5rem;
+    line-height: 1.35;
+  }
+  .workspace-home__spending-note {
+    margin: var(--space-3) 0 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .workspace-home__breakdowns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-3);
+    margin-block-start: var(--space-3);
+  }
+  .workspace-home__breakdowns > section {
+    min-inline-size: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+  }
+  .workspace-home__breakdowns h3 {
+    margin: 0;
+    font: var(--type-small);
+    font-weight: 600;
+  }
+  .workspace-home__breakdowns ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .workspace-home__breakdowns li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-3);
+    align-items: center;
+    padding-block: var(--space-2);
+    font: var(--type-small);
+  }
+  .workspace-home__breakdowns li + li {
+    border-block-start: 1px solid var(--border);
+  }
+  .workspace-home__breakdowns li > :first-child {
+    overflow-wrap: anywhere;
+  }
+  .workspace-home__breakdowns li > strong {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .workspace-home__breakdowns li > small {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .workspace-home__breakdowns a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--control-height-touch);
+    }
+  }
 }

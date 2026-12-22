@@ -488,6 +488,15 @@
     border-radius: var(--radius-normal);
     font: var(--type-body);
   }
+  .label-qr-destination > .ui-skeleton {
+    flex: 1;
+  }
+  .label-picker-skeleton {
+    display: block;
+    block-size: var(--control-height);
+    border-radius: var(--radius-small);
+    background: var(--border);
+  }
   .label-qr-destination--unset {
     background: var(--warning-subtle);
     border-color: var(--warning);

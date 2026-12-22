@@ -873,11 +873,7 @@ export function LocationScreen({
                 />
               }
               savedViews={
-                <SavedViews
-                  presentation="dialog"
-                  surface="locations"
-                  state={view.savedState}
-                />
+                <SavedViews surface="locations" state={view.savedState} />
               }
               filters={
                 <>

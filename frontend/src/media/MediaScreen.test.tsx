@@ -8,9 +8,11 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
+import * as savedViewsApi from "../saved-views/api";
 import { acquireTestAuth } from "../test/auth";
+import { tileRatio } from "./gallery";
 import { MediaScreen } from "./MediaScreen";
 import { MediaPicker } from "./MediaPicker";
 import { MediaLinker } from "./MediaLinker";
@@ -31,6 +33,8 @@ const recordId = "01900000-0000-7000-8000-000000000911";
 const linkId = "01900000-0000-7000-8000-000000000912";
 let auth: AuthContextValue;
 beforeEach(async () => {
+  // The row of saved views loads with the page; these tests answer only the page's own requests.
+  vi.spyOn(savedViewsApi, "listSavedViews").mockResolvedValue([]);
   auth = (
     await acquireTestAuth({
       session: {
@@ -161,16 +165,18 @@ test("Gallery distinguishes source and references, uses thumbnails and filters/p
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
     "2 of 30 items",
   );
-  const thumbImg = await screen.findByRole("img", { name: "Garden image" });
-  expect(thumbImg.getAttribute("src")).toMatch(/^blob:/);
+  const local = screen.getByRole("link", { name: "Garden image" });
+  await waitFor(() => {
+    expect(local.querySelector("img")?.getAttribute("src")).toMatch(/^blob:/);
+  });
   expect(fetch).toHaveBeenCalledWith(
     `/api/v1/media-assets/${assetId}/thumbnail`,
     expect.objectContaining({ credentials: "same-origin" }),
   );
-  expect(
-    screen.queryByRole("img", { name: "Remote reference" }),
-  ).not.toBeInTheDocument();
-  expect(screen.getByText(/1 cover reference/)).toBeVisible();
+  const remote = screen.getByRole("link", {
+    name: "Remote reference Not stored locally",
+  });
+  expect(remote.querySelector("img")).toBeNull();
   await user.click(screen.getByRole("link", { name: /Garden image/ }));
   expect(
     screen.getByRole("link", { name: "Open media details" }),
@@ -184,14 +190,13 @@ test("Gallery distinguishes source and references, uses thumbnails and filters/p
     );
   });
   expect(await screen.findByText("1 of 30 items")).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Next media" }));
+  await user.click(screen.getByRole("button", { name: "Show more" }));
   await waitFor(() => {
     expect(fetch).toHaveBeenLastCalledWith(
       expect.stringContaining("offset=24"),
       expect.anything(),
     );
   });
-  expect(await screen.findByText("1 of 30 items")).toBeVisible();
   expect(
     fetch.mock.calls.every(([input]) => requestUrl(input).startsWith("/api/")),
   ).toBe(true);
@@ -895,7 +900,6 @@ test("Gallery and Quick Preview use only the protected snapshot of an external a
     stored.content_url,
     expect.objectContaining({ credentials: "same-origin" }),
   );
-  expect(screen.getAllByRole("img")[0]?.getAttribute("src")).toMatch(/^blob:/);
   expect(globalThis.fetch).toHaveBeenCalledWith(
     stored.thumbnail_url,
     expect.objectContaining({ credentials: "same-origin" }),
@@ -904,8 +908,8 @@ test("Gallery and Quick Preview use only the protected snapshot of an external a
     screen.queryByRole("button", { name: "Preview once" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.getAllByText("External reference · local copy saved"),
-  ).toHaveLength(2);
+    within(preview).getByText("External reference · local copy saved"),
+  ).toBeVisible();
 });
 
 test("Target presets compose with source/search/pagination and keep explicit shared contexts", async () => {
@@ -1336,7 +1340,7 @@ test("detail return preserves filters and page, restores initiating card and fal
   });
   expect(screen.getByRole("searchbox")).toHaveValue("leaf");
   expect(window.location.hash).toBe(directory);
-  expect(screen.getByText("25–25 of 25")).toBeVisible();
+  expect(screen.getByText("1 of 25 items")).toBeVisible();
   exists = false;
   view.unmount();
   mount(<MediaScreen />);
@@ -1507,9 +1511,9 @@ test("closing a loading preview aborts its request and ignores a late detail res
     expect(screen.queryByRole("dialog")).toBeNull();
   });
   expect(card).toHaveFocus();
-  expect((await screen.findByRole("img")).getAttribute("src")).toMatch(
-    /^blob:/,
-  );
+  await waitFor(() => {
+    expect(card.querySelector("img")?.getAttribute("src")).toMatch(/^blob:/);
+  });
 });
 
 test("Open original image streams protected blob to synchronous popup, handles blocker, and closes tab on 401 failure", async () => {
@@ -1654,4 +1658,141 @@ test("MediaEditor provides Take photo environment capture input and refuses unsu
   expect(within(editor).getByRole("alert")).toHaveTextContent(
     /JPEG, PNG, and WebP/i,
   );
+});
+
+describe("MEDIA-GALLERY-001", () => {
+  const photo = (n: number, value: Partial<MediaAsset> = {}) =>
+    asset({
+      id: `01900000-0000-7000-8000-${String(n).padStart(12, "0")}`,
+      title: `Photo ${String(n)}`,
+      created_at: "2026-12-10T12:00:00Z",
+      thumbnail_url: null,
+      ...value,
+    });
+  const library = Array.from({ length: 60 }, (_, index) => photo(index + 1));
+  /** Answers like the API: a slice of the library. */
+  function serve(items = library) {
+    return vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = new URL(requestUrl(input), "http://localhost");
+      if (!url.pathname.endsWith("/media-assets"))
+        return Promise.resolve(json([]));
+      const offset = Number(url.searchParams.get("offset"));
+      const limit = Number(url.searchParams.get("limit"));
+      return Promise.resolve(
+        json(page(items.slice(offset, offset + limit), items.length, offset)),
+      );
+    });
+  }
+  const listCalls = (fetch: ReturnType<typeof serve>) =>
+    fetch.mock.calls
+      .map(([input]) => requestUrl(input))
+      .filter((url) => url.includes("/media-assets?"));
+
+  test("photos sit under the month they were added, and in one list when sorted by name", async () => {
+    serve([
+      photo(1),
+      photo(2, { created_at: "2026-12-01T12:00:00Z" }),
+      photo(3, { created_at: "2026-11-20T12:00:00Z" }),
+    ]);
+    const user = userEvent.setup();
+    mount(<MediaScreen />);
+    const december = await screen.findByRole("list", {
+      name: "Added in December 2026",
+    });
+    expect(within(december).getAllByRole("link")).toHaveLength(2);
+    expect(
+      within(
+        screen.getByRole("list", { name: "Added in November 2026" }),
+      ).getAllByRole("link"),
+    ).toHaveLength(1);
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Sort by" }),
+      "name",
+    );
+    const all = await screen.findByRole("list", { name: "Media assets" });
+    expect(within(all).getAllByRole("link")).toHaveLength(3);
+    expect(screen.queryByText(/^Added in/)).toBeNull();
+  });
+
+  test("Show more continues the open month, keeps one history entry and ends on the first new photo", async () => {
+    const fetch = serve();
+    const user = userEvent.setup();
+    const entries = window.history.length;
+    mount(<MediaScreen />);
+    const month = await screen.findByRole("list", {
+      name: "Added in December 2026",
+    });
+    expect(within(month).getAllByRole("link")).toHaveLength(24);
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(() => {
+      expect(within(month).getAllByRole("link")).toHaveLength(48);
+    });
+    expect(screen.getByRole("button", { name: "Show more" })).toHaveFocus();
+    expect(window.location.hash).toBe("#/media?offset=24");
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(() => {
+      expect(within(month).getAllByRole("link")).toHaveLength(60);
+    });
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Photo 49" })).toHaveFocus();
+    expect(window.history.length).toBe(entries);
+    expect(listCalls(fetch)).toHaveLength(3);
+  });
+
+  test("a restored address shows every photo up to its page", async () => {
+    window.history.replaceState(null, "", "#/media?offset=24");
+    const fetch = serve();
+    mount(<MediaScreen />);
+    expect(await screen.findByRole("link", { name: "Photo 48" })).toBeVisible();
+    expect(screen.getAllByRole("link", { name: /^Photo / })).toHaveLength(48);
+    expect(listCalls(fetch)).toEqual([
+      "/api/v1/media-assets?limit=48&association=all&offset=0",
+    ]);
+  });
+
+  test("an address past the end returns to the last page", async () => {
+    window.history.replaceState(null, "", "#/media?offset=240");
+    serve();
+    mount(<MediaScreen />);
+    expect(await screen.findByRole("link", { name: "Photo 60" })).toBeVisible();
+    expect(window.location.hash).toBe("#/media?offset=48");
+  });
+
+  test("a photo that comes back twice is shown once", async () => {
+    const fetch = serve();
+    const user = userEvent.setup();
+    mount(<MediaScreen />);
+    await screen.findByRole("link", { name: "Photo 24" });
+    // One photo was added meanwhile, so the second page starts one photo earlier.
+    fetch.mockResolvedValueOnce(json(page(library.slice(23, 47), 61, 24)));
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    await screen.findByRole("link", { name: "Photo 47" });
+    expect(screen.getAllByRole("link", { name: "Photo 24" })).toHaveLength(1);
+  });
+
+  test("a failed Show more keeps the photos and can be tried again", async () => {
+    const fetch = serve();
+    const user = userEvent.setup();
+    mount(<MediaScreen />);
+    await screen.findByRole("link", { name: "Photo 24" });
+    fetch.mockResolvedValueOnce(json({}, 503));
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not load more photos.",
+    );
+    expect(screen.getByRole("link", { name: "Photo 1" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByRole("link", { name: "Photo 48" })).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("tiles take the photo's shape, within limits, and a square without one", () => {
+    const shape = (width: number | null, height: number | null) =>
+      tileRatio(photo(1, { width, height, thumbnail_url: "/thumbnail" }));
+    expect(shape(1600, 1200)).toBeCloseTo(4 / 3);
+    expect(shape(6000, 1000)).toBe(3);
+    expect(shape(200, 1000)).toBe(0.5);
+    expect(shape(null, null)).toBe(1);
+    expect(tileRatio(photo(1, { width: 1600, height: 1200 }))).toBe(1);
+  });
 });

@@ -1,0 +1,102 @@
+{
+  "base": "cf28c5440f3683fa8f11a4c48330d9bbda6c8892",
+  "bootstrap": "cf28c5440f3683fa8f11a4c48330d9bbda6c8892",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta15-i2",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones, which are kept intact."
+  },
+  "sources": [
+    {
+      "base": "cf28c5440f3683fa8f11a4c48330d9bbda6c8892",
+      "branch": "feat/order-002-ui-main",
+      "claim": "dce98116fe52",
+      "commits": [
+        "5ed2dbe8087b2091b4dc3218a11dae71e403547e",
+        "0847dd010320ca5bc4c60e7fa607fdbb99e06540",
+        "7989f8b8708ac8700042a37508c7ac9387ced5e6",
+        "fa4c3b7022605150b7150347eb41229be5611321",
+        "cdbf3a30fd4fa32a9e1173b382c570862aca43e5",
+        "0a5afcde3d1420cbbabd1b9a67d90b0ed9380b92",
+        "e34dcecfa08b2a938c07b0329e375e7621c21186",
+        "188eb94347c58f159ff39789e5630c147cf57ca6",
+        "dfb3fa2319f7bd42f7cb18f11be4dfbc34be99a7",
+        "93a3b93753fa1ff2ae39591825d060e30cfbaa47",
+        "386ad5e1a61d6fa00455d627e48086182b65ce5d"
+      ],
+      "evidence": [
+        "docs/features/sourcing/orders.md"
+      ],
+      "id": "ORDER-002",
+      "merge": "02a26319e22613ab6315c95c15a4c0fe9716d19b",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "386ad5e1a61d6fa00455d627e48086182b65ce5d",
+      "writer": "claude-batch-i-order"
+    },
+    {
+      "base": "cf28c5440f3683fa8f11a4c48330d9bbda6c8892",
+      "branch": "feat/saved-views-001-main",
+      "claim": "39ee5cba2648",
+      "commits": [
+        "188af4f34d0573439c059d0f7eb233d29ca1f1f5",
+        "5ed2dbe8087b2091b4dc3218a11dae71e403547e",
+        "0847dd010320ca5bc4c60e7fa607fdbb99e06540",
+        "7989f8b8708ac8700042a37508c7ac9387ced5e6",
+        "fa4c3b7022605150b7150347eb41229be5611321",
+        "cdbf3a30fd4fa32a9e1173b382c570862aca43e5",
+        "0a5afcde3d1420cbbabd1b9a67d90b0ed9380b92",
+        "e34dcecfa08b2a938c07b0329e375e7621c21186",
+        "188eb94347c58f159ff39789e5630c147cf57ca6",
+        "dfb3fa2319f7bd42f7cb18f11be4dfbc34be99a7",
+        "93a3b93753fa1ff2ae39591825d060e30cfbaa47",
+        "386ad5e1a61d6fa00455d627e48086182b65ce5d",
+        "0b78869a51d0b173667e1f7ebdf389cf0ca0d79d"
+      ],
+      "evidence": [
+        "docs/features/tools/saved-views.md"
+      ],
+      "id": "SAVED-VIEWS-001",
+      "merge": "cb6c20f40141e0af1b8d0c66ad0359e7a0d3a7c5",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "0b78869a51d0b173667e1f7ebdf389cf0ca0d79d",
+      "writer": "claude-batch-i-views"
+    },
+    {
+      "base": "cf28c5440f3683fa8f11a4c48330d9bbda6c8892",
+      "branch": "feat/media-gallery-001-main",
+      "claim": "6eaea5d85361",
+      "commits": [
+        "c4d19f7e7bd08995a0068999520df5a252733d28",
+        "188af4f34d0573439c059d0f7eb233d29ca1f1f5",
+        "5ed2dbe8087b2091b4dc3218a11dae71e403547e",
+        "0847dd010320ca5bc4c60e7fa607fdbb99e06540",
+        "7989f8b8708ac8700042a37508c7ac9387ced5e6",
+        "fa4c3b7022605150b7150347eb41229be5611321",
+        "cdbf3a30fd4fa32a9e1173b382c570862aca43e5",
+        "0a5afcde3d1420cbbabd1b9a67d90b0ed9380b92",
+        "e34dcecfa08b2a938c07b0329e375e7621c21186",
+        "188eb94347c58f159ff39789e5630c147cf57ca6",
+        "dfb3fa2319f7bd42f7cb18f11be4dfbc34be99a7",
+        "93a3b93753fa1ff2ae39591825d060e30cfbaa47",
+        "386ad5e1a61d6fa00455d627e48086182b65ce5d",
+        "0b78869a51d0b173667e1f7ebdf389cf0ca0d79d",
+        "1d96fd02e37e03e70bf7d3f47bb4d192609921b9",
+        "c8842bc2175df369c561b351fe0c85981969cec3",
+        "729ec773f9accbccaf69f19f192fc029468ce729"
+      ],
+      "evidence": [
+        "docs/features/explore/media-library.md"
+      ],
+      "id": "MEDIA-GALLERY-001",
+      "merge": "fd94823616379bf5d045069dd84e37d72f4ca43a",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "729ec773f9accbccaf69f19f192fc029468ce729",
+      "writer": "claude-batch-i-media"
+    }
+  ],
+  "summary": "Order spending, saved views above lists, Media gallery",
+  "version": 1
+}

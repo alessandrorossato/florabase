@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { LoadingRegion } from "../components/async/Skeleton";
 import { ActionButton, ActionLink } from "../components/Action";
 import { TaskDialog } from "../components/TaskDialog";
 import { getT } from "../i18n";
@@ -76,7 +77,9 @@ export function LabelQrDialog({
     >
       <h3>{t("labelQrDialog.qrCode")}</h3>
       {destination.status === "loading" && (
-        <p role="status">{t("labelQrDialog.loading")}</p>
+        <LoadingRegion label={t("labelQrDialog.loading")}>
+          <span className="label-qr-dialog__skeleton" />
+        </LoadingRegion>
       )}
       {destination.status === "error" && (
         <div role="alert">

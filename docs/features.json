@@ -1134,7 +1134,7 @@
         "ACQUISITION-001"
       ],
       "priority": "P2",
-      "status": "in_progress"
+      "status": "implemented"
     },
     {
       "id": "EVENT-003",
@@ -1283,6 +1283,24 @@
       ],
       "priority": "P1",
       "status": "verified"
+    },
+    {
+      "id": "SAVED-VIEWS-001",
+      "category": "search",
+      "description": "Saved views as a row above each list instead of toolbar dialog and side panel",
+      "acceptance_criteria": [
+        "Every supported directory shows one row of links above its results: the default list with a label that says what it contains, then each view; the matching entry has aria-current",
+        "Save as view appears only while the filters differ from the default and from every view; with no views and no filters there is no row",
+        "The view in use can be renamed, updated with changed filters or deleted from the row menu, and Manage views lists every view including those this version cannot open",
+        "Saved views are not in the side panel, the phone strip or a toolbar dialog; Search and commands still opens them by name",
+        "The row scrolls sideways inside itself at every width, and focus returns to it after a save"
+      ],
+      "dependencies": [
+        "VIEW-001",
+        "UI-FOUNDATIONS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     },
     {
       "id": "BULK-001",
@@ -2753,6 +2771,24 @@
         "CONTROLS-001"
       ],
       "priority": "P1",
+      "status": "implemented"
+    },
+    {
+      "id": "MEDIA-GALLERY-001",
+      "category": "media",
+      "description": "Media list as whole photos in rows by month added",
+      "acceptance_criteria": [
+        "Photos keep their proportions in rows that fill the width, the last row of a month is not stretched and space is reserved before images load",
+        "By date, photos are grouped under the month they were added in the reader's time zone; by name there are no months",
+        "No text is shown under photos; the name appears on hover and keyboard focus and is always the accessible name, and an icon marks a reference that is not stored locally",
+        "Show more adds 24 photos and continues the open month; Back and refresh return to the same photos and to the photo that was opened",
+        "Assets without dimensions or a thumbnail are a square tile with an icon and a visible name; very wide and very tall photos stay whole"
+      ],
+      "dependencies": [
+        "ATTACHMENT-005",
+        "ASYNC-STATE-001"
+      ],
+      "priority": "P2",
       "status": "implemented"
     },
     {

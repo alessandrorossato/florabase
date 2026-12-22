@@ -605,9 +605,13 @@ test("desktop rail opens workspaces; the panel hides and reopens without remount
     expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
       "true",
     );
-    // Following the rail item again reopens the panel on the same, still mounted page.
+    // Following the rail item again reopens the panel on the same, still mounted page. A late
+    // render on a loaded runner can move focus, so activate the rail item itself and wait.
+    explore.focus();
     await user.keyboard("{Enter}");
-    expect(shell).not.toHaveClass("wb-shell--collapsed");
+    await waitFor(() => {
+      expect(shell).not.toHaveClass("wb-shell--collapsed");
+    });
     expect(window.location.hash).toBe("#/explore");
     expect(screen.getByRole("heading", { name: "Explore", level: 1 })).toBe(
       home,
@@ -3474,10 +3478,7 @@ test("Saved Stored material view opens the actual peer directory and survives re
   const view = render(<App />);
   // This focused test starts with the Harvest workspace's cold lazy import.
   await screen.findByLabelText("Search stored material", {}, { timeout: 5000 });
-  await user.click(await screen.findByRole("button", { name: "Saved views" }));
-  await user.click(
-    await screen.findByRole("button", { name: "Open Coffee storage" }),
-  );
+  await user.click(await screen.findByRole("link", { name: "Coffee storage" }));
   expect(await screen.findByLabelText("Search stored material")).toHaveValue(
     "coffee",
   );
@@ -4071,8 +4072,8 @@ test.each([
     });
     expect(within(tools).getByRole("searchbox")).toBeVisible();
     expect(
-      within(tools).getByRole("button", { name: "Saved views" }),
-    ).toBeVisible();
+      screen.queryByRole("navigation", { name: `Saved views: ${toolbar}` }),
+    ).toBeNull();
     await user.click(within(tools).getByRole("button", { name: /^Filters/ }));
     const drawer = screen.getByRole("dialog", { name: `${toolbar} filters` });
     expect(within(drawer).getAllByRole("combobox")).toHaveLength(labels.length);

@@ -215,11 +215,6 @@
   .directory-tools .directory-sort select:not(:disabled):hover {
     background: var(--surface-hover);
   }
-  .directory-tools .saved-views,
-  .directory-tools .saved-views__controls {
-    margin: 0;
-    gap: var(--space-2);
-  }
   .directory-filter-summary {
     display: flex;
     flex-wrap: wrap;
@@ -380,16 +375,6 @@
   .app-content .order-list li {
     padding: var(--space-3) var(--space-4);
     margin: 0;
-  }
-  .app-content .media-grid > button {
-    border-color: var(--border-strong);
-    border-radius: var(--radius-normal);
-    background: var(--surface);
-    color: var(--text);
-  }
-  .app-content .media-grid > button[aria-pressed="true"] {
-    border-color: var(--primary);
-    background: var(--primary-subtle);
   }
   /* Bounded, grouped task forms; the tabbed workflow remains unchanged. */
   .app-content .operational-layout .collection-form,

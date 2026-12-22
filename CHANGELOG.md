@@ -24,9 +24,14 @@ to know.
   panel explain why each source has no link and offer the next step in place, such as retrying one
   source, opening Data sources or editing a name that cannot match. Sources run again on their own
   when a reference dataset becomes ready or the name changes. No migration.
-- **Order shipping cost, server side (`ORDER-002`, first part):** orders can record a shipping cost,
-  Settings keeps a default currency, and the API offers a sourcing spend summary. The screens follow
-  in a later release. Migration `20261220_0063`.
+- **Order shipping and spending (`ORDER-002`):** an order records its goods total and its shipping
+  apart, and shows both with their sum; the amount recorded until now is the goods total. An order
+  also lists its cuttings lots. Sourcing shows what you spent per currency, by supplier and by kind of
+  supplier, with free and wild-collected material, for all time or one year. The new page
+  **Settings → Recording defaults** holds the default currency of new orders and the accession number
+  template, which moved there from Acquisitions. Only the owner can save the settings that apply to
+  the whole server: `PUT /api/v1/application-settings` now refuses everyone else, for every field.
+  Migration `20261220_0063`.
 - **Your own contact for online sources (`ONLINE-CONTACT-001`):** Florabase now introduces itself to
   GBIF, Wikidata, Wikipedia and Wikimedia Commons with `https://florabase.eu`. You can add your own
   email or web address with the optional `FLORABASE_ONLINE_CONTACT`; it is then sent to those services
@@ -88,6 +93,14 @@ to know.
 - **Lineage as a photo tree (`LINEAGE-005`):** the lineage of a botanical identity shows one recorded
   line at a time as a tree of round photos, with the details of the selected item below it. Items
   without their own photo show the species photo, marked as such. No migration.
+- **Media as a photo gallery (`MEDIA-GALLERY-001`):** Media shows whole photos in rows, grouped by
+  the month they were added, without text below them. The name appears when you point at a photo,
+  and the other information is in the preview and details. **Show more** replaces the pages. No
+  migration.
+- **Saved views above each list (`SAVED-VIEWS-001`):** your views are now a row above the list they
+  belong to, starting with the list without filters. **Save as view** appears when you filter, and
+  the view in use can be renamed, updated or deleted from the same row. Views are no longer in the
+  side menu; Search and commands still finds them. No migration.
 
 ### Fixed
 

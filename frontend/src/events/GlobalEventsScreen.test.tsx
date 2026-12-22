@@ -83,9 +83,6 @@ test("Journal uses compact header and toolbar with authored content and source l
     within(toolbar).getByRole("button", { name: "Filters" }),
   ).toBeVisible();
   expect(
-    within(toolbar).getByRole("button", { name: "Saved views" }),
-  ).toBeVisible();
-  expect(
     screen.getByRole("link", { name: "+ Record" }).closest("header"),
   ).not.toBeNull();
   expect(screen.queryByText(/How Event corrections/)).not.toBeInTheDocument();
@@ -181,9 +178,8 @@ test("legacy Journal Saved Views and Event kind memberships stay valid", async (
   const user = userEvent.setup();
   mount();
   await screen.findByText("Observation");
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
   await user.click(
-    await screen.findByRole("button", { name: "Open Lifecycle journal" }),
+    await screen.findByRole("link", { name: "Lifecycle journal" }),
   );
   expect(window.location.hash).toBe("#/events?category=status");
   await waitFor(() => {

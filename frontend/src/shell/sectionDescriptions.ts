@@ -33,6 +33,7 @@ export const sectionDescriptions: Partial<Record<string, string>> = {
   account: t("sectionDescriptions.yourPasswordAndTheDevices"),
   settings: t("sectionDescriptions.paletteAndLightOrDark"),
   "media-settings": t("sectionDescriptions.photoSizeAndExternalImages"),
+  "recording-defaults": t("sectionDescriptions.defaultCurrencyAndAccession"),
   "label-settings": t("sectionDescriptions.addressQrCodesOpen"),
   labels: t("sectionDescriptions.printedLabelsAndQrCodes"),
   "import-export": t("sectionDescriptions.bringRecordsInFromCsv"),

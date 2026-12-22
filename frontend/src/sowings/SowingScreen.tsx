@@ -1911,11 +1911,7 @@ export function SowingScreen({
                   />
                 }
                 savedViews={
-                  <SavedViews
-                    presentation="dialog"
-                    surface="sowings"
-                    state={view.savedState}
-                  />
+                  <SavedViews surface="sowings" state={view.savedState} />
                 }
                 filters={
                   <>

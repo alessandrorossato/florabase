@@ -150,7 +150,7 @@ test.each([
     expect(screen.getByRole("searchbox", { name: search })).toHaveValue(value);
     expect(screen.getByRole("button", { name: /Filters/ })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Saved views" }),
+      screen.getByRole("button", { name: "Save as view" }),
     ).toBeInTheDocument();
     if (label === "Native ranges")
       expect(

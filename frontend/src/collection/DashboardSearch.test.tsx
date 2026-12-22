@@ -182,7 +182,6 @@ test("Dashboard identity and all search tools share the PageHeader grammar", asy
     screen.getByRole("group", { name: "Collection search" }),
   );
   expect(tools.getByRole("button", { name: "Filters" })).toBeVisible();
-  expect(tools.getByRole("button", { name: "Saved views" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "New record" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Quick add plant" })).toBeNull();
   expect(search.closest(".page-tools")).toBeInTheDocument();
@@ -765,7 +764,7 @@ test("Today toolbar keeps compact controls and the Workbench New menu supports k
     within(toolbar)
       .getAllByRole("button")
       .map((item) => item.textContent),
-  ).toEqual(["Filters", "Saved views"]);
+  ).toEqual(["Filters"]);
   expect(
     screen.queryByRole("heading", { name: "Record in your collection" }),
   ).toBeNull();

@@ -465,7 +465,6 @@ export function SpeciesDistributionScreen() {
               <SavedViews
                 surface="species_distribution"
                 state={view.savedState}
-                presentation="dialog"
               />
             }
             activeFilters={

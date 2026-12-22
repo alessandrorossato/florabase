@@ -6,6 +6,7 @@ import {
   type ProtectedRequestCapability,
 } from "../auth/api";
 import { getT } from "../i18n";
+import { formatMoney } from "../i18n/format";
 import { ordersCatalog } from "../i18n/catalogs/orders";
 const t = getT(ordersCatalog);
 
@@ -37,11 +38,15 @@ export function getOrder(
   offset = 0,
   capability: ProtectedRequestCapability,
   signal?: AbortSignal,
+  cuttingsOffset = 0,
 ): Promise<OrderDetail> {
-  return requestJson(
-    `/api/v1/orders/${encodeURIComponent(id)}?seed_lots_offset=${String(offset)}`,
-    { capability, signal },
-  );
+  const params = new URLSearchParams({ seed_lots_offset: String(offset) });
+  if (cuttingsOffset)
+    params.set("vegetative_lots_offset", String(cuttingsOffset));
+  return requestJson(`/api/v1/orders/${encodeURIComponent(id)}?${params}`, {
+    capability,
+    signal,
+  });
 }
 export function saveOrder(
   id: string | undefined,
@@ -73,12 +78,13 @@ export function deleteOrder(
 export function orderTitle(order: Pick<Order, "order_reference">): string {
   return order.order_reference ?? t("api.purchaseOrder");
 }
-export function orderPrice(
-  order: Pick<Order, "total_price" | "currency">,
+/** Goods plus shipping, or whichever of the two is recorded. */
+export function orderTotal(
+  order: Pick<Order, "order_total" | "currency">,
 ): string {
-  return order.total_price !== null
-    ? `${order.currency ?? ""} ${order.total_price ?? ""}`
-    : t("api.priceUnknown");
+  return order.order_total == null
+    ? t("api.priceUnknown")
+    : formatMoney(order.order_total, order.currency ?? null);
 }
 export function orderDate(date: Order["ordered_on"]): string {
   if (!date) return t("api.dateUnknown");

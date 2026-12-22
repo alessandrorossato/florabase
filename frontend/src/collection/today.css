@@ -324,13 +324,14 @@
     }
     .workspace--dashboard:has(.today)
       .dashboard-toolbar
-      :is(.saved-views, .dashboard-search-controls > button) {
+      .dashboard-search-controls
+      > button {
       flex: none;
     }
     /* Icon-only like directory tools. */
     .workspace--dashboard:has(.today)
       .dashboard-toolbar
-      :is(.dashboard-search-controls, .saved-views > .saved-views__controls)
+      .dashboard-search-controls
       > .control-action:has(> svg) {
       min-inline-size: var(--control-height);
       padding-inline: 0;
@@ -340,7 +341,7 @@
     /* Visually hidden, not zero-sized, so the label remains the button's accessible name. */
     .workspace--dashboard:has(.today)
       .dashboard-toolbar
-      :is(.dashboard-search-controls, .saved-views > .saved-views__controls)
+      .dashboard-search-controls
       > .control-action
       > span {
       position: absolute;
@@ -352,7 +353,7 @@
     }
     .workspace--dashboard:has(.today)
       .dashboard-toolbar
-      :is(.dashboard-search-controls, .saved-views > .saved-views__controls)
+      .dashboard-search-controls
       > .control-action
       > svg {
       inline-size: 1.25rem;
