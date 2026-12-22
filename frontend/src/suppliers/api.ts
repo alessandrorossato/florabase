@@ -1,9 +1,6 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 import type { components } from "../api/schema";
-import {
-  ApiError,
-  requestJson,
-  type ProtectedRequestCapability,
-} from "../auth/api";
+import { requestJson, type ProtectedRequestCapability } from "../auth/api";
 import { getT } from "../i18n";
 import { suppliersCatalog } from "../i18n/catalogs/suppliers";
 const t = getT(suppliersCatalog);
@@ -15,46 +12,11 @@ export type SupplierListResponse =
   components["schemas"]["SupplierListResponse"];
 export type SupplierUpdate = components["schemas"]["SupplierUpdate"];
 export type SupplierResponse = components["schemas"]["SupplierResponse"];
-type HTTPValidationError = components["schemas"]["HTTPValidationError"];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-const labels: Record<string, string> = {
-  name: t("api.name"),
-  kind: t("api.kind"),
-  website: t("api.website"),
-  email: t("api.email"),
-  phone: t("api.phone"),
-  geographic_place_id: t("supplierScreen.geographicPlace"),
-  notes: t("api.notes"),
+export const supplierErrorSpec: FormErrorSpec = {
+  codes: { geographic_place_not_found: "geographic_place_id" },
+  forbidden: t("supplierScreen.florabaseCouldNotAuthorizeThis"),
+  fallback: t("supplierScreen.florabaseCouldNotSaveOr"),
 };
-
-export function supplierValidationMessages(error: ApiError): string[] {
-  if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return [t("api.checkTheSupplierDetailsAnd")];
-  const detail = error.body as HTTPValidationError;
-  return Array.from(
-    new Set(
-      (detail.detail ?? []).map((item) => {
-        const field = item.loc.at(-1);
-        const label = typeof field === "string" ? labels[field] : undefined;
-        if (item.msg.toLowerCase().includes("not be blank"))
-          return t("api.cannotBeBlank", { value: label ?? t("api.thisField") });
-        if (item.msg.toLowerCase().includes("control character"))
-          return t("api.containsAnUnsupportedCharacter", {
-            value: label ?? t("api.thisField"),
-          });
-        if (item.type === "string_too_long")
-          return t("api.isTooLong", { value: label ?? t("api.thisField") });
-        return label
-          ? t("api.checkAndTryAgain", { lowerCase: label.toLowerCase() })
-          : t("api.checkTheSupplierDetailsAnd");
-      }),
-    ),
-  );
-}
 
 export function listSuppliers(
   capability: ProtectedRequestCapability,

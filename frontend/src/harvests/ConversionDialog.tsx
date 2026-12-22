@@ -7,7 +7,13 @@ import {
 import { useAuth } from "../auth/context";
 import { EditWorkspace } from "../components/EditWorkspace";
 import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
-import { FormSections } from "../components/FormSections";
+import { Field } from "../components/form/Field";
+import { FormLayout, FormSection } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import {
   listBotanicalIdentities,
   type BotanicalIdentityResponse,
@@ -24,7 +30,7 @@ import { formatPartialDate } from "../events/eventData";
 import { getHarvest, type Harvest } from "./api";
 import { QuantityFields } from "./InventoryDialog";
 import {
-  inventoryError,
+  inventoryErrorSpec,
   remainingLabel,
   type Inventory,
   type Quantity,
@@ -60,7 +66,6 @@ export function ConversionDialog({
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const id = useId();
-  const alert = useRef<HTMLParagraphElement>(null);
   const [harvest, setHarvest] = useState(initialHarvest);
   const [choices, setChoices] = useState<{
     identities: BotanicalIdentityResponse[];
@@ -88,7 +93,7 @@ export function ConversionDialog({
   const [pending, setPending] = useState(false);
   const [crosses, setCrosses] = useState<Cross[]>([]);
   const [crossId, setCrossId] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormError[]>([]);
   const draft = JSON.stringify({
     identity,
     location,
@@ -171,11 +176,21 @@ export function ConversionDialog({
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+    const found = collectErrors(
+      event.currentTarget,
+      quantity?.unit === "kg"
+        ? [
+            {
+              field: "quantity.unit",
+              message: t("conversionDialog.recordACurrentMeasurementIn"),
+            },
+          ]
+        : [],
+    );
+    setErrors(found);
+    if (found.length) return;
     setPending(true);
-    setError(null);
     try {
-      if (quantity?.unit === "kg")
-        throw new Error(t("conversionDialog.recordACurrentMeasurementIn"));
       const target: ConversionCreate["quantity"] = quantity
         ? {
             ...quantity,
@@ -204,14 +219,7 @@ export function ConversionDialog({
       if (isExpectedAuthCancellation(failure)) return;
       if (failure instanceof ApiError && failure.status === 401)
         sessionExpired();
-      else {
-        setError(
-          failure instanceof Error && !(failure instanceof ApiError)
-            ? failure.message
-            : inventoryError(failure),
-        );
-        requestAnimationFrame(() => alert.current?.focus());
-      }
+      else setErrors(formErrorsFrom(failure, inventoryErrorSpec));
     } finally {
       setPending(false);
     }
@@ -225,301 +233,285 @@ export function ConversionDialog({
         title={t("conversionDialog.createSeedLotFromStored")}
         onClose={dismiss}
       >
-        <form
+        <FormLayout
           className="collection-form inventory-form harvest-conversion-form"
-          onSubmit={(e) => {
-            void submit(e);
-          }}
+          errors={errors}
+          pending={pending}
+          onSubmit={(event) => void submit(event)}
+          header={<h2>{t("conversionDialog.createSeedLotFromStored")}</h2>}
+          submit={
+            <button
+              type="submit"
+              disabled={pending || !choices || !harvest || !identity}
+            >
+              {pending
+                ? t("conversionDialog.creating")
+                : t("conversionDialog.createSeedLot")}
+            </button>
+          }
+          cancel={
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={pending}
+              onClick={dismiss}
+            >
+              {t("conversionDialog.cancel")}
+            </button>
+          }
         >
-          <h3>{t("conversionDialog.createSeedLotFromStored")}</h3>
-          <FormSections
-            mode="page"
-            panels={[
-              {
-                id: "source",
-                label: t("conversionDialog.sourceStoredMaterial"),
-                content: (
-                  <>
-                    {" "}
-                    <section
-                      aria-label={t("conversionDialog.sourceSeedMaterial")}
-                    >
-                      <dl className="conversion-source-facts">
-                        <div>
-                          <dt>{t("conversionDialog.harvest")}</dt>
-                          <dd>{inventory.harvest_title}</dd>
-                        </div>
-                        <div>
-                          <dt>{t("conversionDialog.producer")}</dt>
-                          <dd>
-                            {inventory.source.type === "plant_group"
-                              ? t("conversionDialog.plantGroup")
-                              : t("conversionDialog.plant")}{" "}
-                            · {inventory.source.display_name}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t("conversionDialog.botanicalIdentity")}</dt>
-                          <dd>
-                            {inventory.source.botanical_identity.display_label}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t("conversionDialog.remainingNow")}</dt>
-                          <dd>{remainingLabel(inventory)}</dd>
-                        </div>
-                        <div>
-                          <dt>{t("conversionDialog.storage")}</dt>
-                          <dd>
-                            {inventory.location?.display_path ??
-                              t("conversionDialog.notRecorded")}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t("conversionDialog.harvestDate")}</dt>
-                          <dd>
-                            {harvest
-                              ? formatPartialDate(harvest.occurred_on)
-                              : t("conversionDialog.loading")}
-                          </dd>
-                        </div>
-                      </dl>
-                    </section>
-                    <div className="field">
-                      <label htmlFor={`${id}-mode`}>
-                        {t("conversionDialog.materialLeavingStock")}
-                      </label>
-                      <select
-                        id={`${id}-mode`}
-                        value={mode}
-                        disabled={pending}
-                        onChange={(e) => {
-                          const next = e.currentTarget
-                            .value as ConversionCreate["mode"];
-                          setMode(next);
-                          if (next === "use_all" && exact)
-                            setQuantity(inventory.quantity);
-                          else if (mode === "use_all" && exact)
-                            setQuantity(
-                              inventory.quantity
-                                ? { ...inventory.quantity, value: "" }
-                                : null,
-                            );
-                        }}
-                      >
-                        <option value="partial">
-                          {t("conversionDialog.partialAmount")}
-                        </option>
-                        <option value="use_all">
-                          {t("conversionDialog.useAllRemaining")}
-                        </option>
-                      </select>
-                    </div>
-                  </>
-                ),
-              },
-              {
-                id: "target",
-                label: t("conversionDialog.resultingSeedLot"),
-                content: (
-                  <>
-                    {choices ? (
-                      <>
-                        <ReferencePicker
-                          label={t("conversionDialog.botanicalIdentity")}
-                          choices={choices.identities.map((i) =>
-                            botanicalIdentityChoice(i),
-                          )}
-                          value={identity}
-                          onChange={setIdentity}
-                          disabled={pending}
-                          required
-                        />
-                        <ReferencePicker
-                          label={t("conversionDialog.seedLotLocation")}
-                          choices={choices.locations.map((l) => ({
-                            id: l.id,
-                            label: l.display_path,
-                            retired: Boolean(l.retired_at),
-                          }))}
-                          value={location}
-                          onChange={setLocation}
-                          disabled={pending}
-                          help={t(
-                            "conversionDialog.remainingMaterialStaysInIts",
-                          )}
-                        />
-                        {location && (
-                          <button
-                            type="button"
-                            className="button--secondary"
-                            disabled={pending}
-                            onClick={() => {
-                              setLocation("");
-                            }}
-                          >
-                            {t("conversionDialog.clearSeedLotLocation")}
-                          </button>
-                        )}
-                      </>
-                    ) : loadingError ? (
-                      <p role="alert">
-                        {t("conversionDialog.couldNotLoadCreationChoices")}{" "}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAttempt((v) => v + 1);
-                          }}
-                        >
-                          {t("conversionDialog.retryChoices")}
-                        </button>
-                      </p>
-                    ) : (
-                      <p role="status">
-                        {t("conversionDialog.loadingCreationChoices")}
-                      </p>
-                    )}
-                    {crosses.length > 0 && (
-                      <div className="field">
-                        <label htmlFor={`${id}-cross`}>
-                          {t("conversionDialog.fromACross")}
-                        </label>
-                        <select
-                          id={`${id}-cross`}
-                          value={crossId}
-                          disabled={pending}
-                          aria-describedby={`${id}-cross-help`}
-                          onChange={(e) => {
-                            setCrossId(e.currentTarget.value);
-                          }}
-                        >
-                          <option value="">
-                            {t("conversionDialog.noRecordedCross")}
-                          </option>
-                          {crosses.map((cross) => (
-                            <option key={cross.id} value={cross.id}>
-                              {crossName(cross)} ·{" "}
-                              {formatPartialDate(cross.occurred_on)} ·{" "}
-                              {crossStatusLabels[cross.status]}
-                            </option>
-                          ))}
-                        </select>
-                        <p id={`${id}-cross-help`} className="field-help">
-                          {t("conversionDialog.linksTheSeedLotTo")}
-                        </p>
-                      </div>
-                    )}
-                    <div className="field">
-                      <label htmlFor={`${id}-label`}>
-                        {t("conversionDialog.seedLotLabel")}
-                      </label>
-                      <input
-                        id={`${id}-label`}
-                        value={label}
-                        maxLength={255}
-                        disabled={pending}
-                        onChange={(e) => {
-                          setLabel(e.currentTarget.value);
-                        }}
-                      />
-                    </div>
-                    <PartialDateField
-                      id={`${id}-viability`}
-                      label={t("conversionDialog.expectedViabilityUntil")}
-                      hidePrecisionLabel
-                      showHelp={false}
-                      value={viability ?? null}
-                      onChange={setViability}
-                      disabled={pending}
-                    />
-                    <div className="field">
-                      <label htmlFor={`${id}-notes`}>
-                        {t("conversionDialog.seedLotNotes")}
-                      </label>
-                      <textarea
-                        id={`${id}-notes`}
-                        value={notes}
-                        maxLength={20000}
-                        disabled={pending}
-                        onChange={(e) => {
-                          setNotes(e.currentTarget.value);
-                        }}
-                      />
-                    </div>
-                  </>
-                ),
-              },
-              {
-                id: "quantity",
-                label: t("conversionDialog.conversionQuantities"),
-                content: (
-                  <>
-                    {" "}
-                    <QuantityFields
-                      hidePrecisionLabel
-                      label={t("conversionDialog.seedLotQuantity")}
-                      value={quantity}
-                      onChange={setQuantity}
-                      disabled={pending || (mode === "use_all" && exact)}
-                      weightUnits={["mg", "g"]}
-                    />
-                    {mode === "partial" &&
-                      inventory.quantity?.is_approximate && (
-                        <QuantityFields
-                          label={t("conversionDialog.confirmedRemainingNow")}
-                          value={remainder}
-                          onChange={setRemainder}
-                          disabled={pending}
-                          approximateOnly
-                        />
-                      )}
-                    <p role="status" className="field-help">
-                      {inventory.quantity?.unit === "kg" &&
-                        t("conversionDialog.correctTheCurrentStockMeasurement")}
-                      {mode === "use_all"
-                        ? t("conversionDialog.allRemainingSourceMaterialWill")
-                        : !inventory.quantity
-                          ? t("conversionDialog.theSourceRemainderStaysUnknown")
-                          : inventory.quantity.is_approximate
-                            ? t(
-                                "conversionDialog.confirmTheApproximateSourceRemainder",
-                              )
-                            : t(
-                                "conversionDialog.theExactTargetAmountWill",
-                              )}{" "}
-                      {t("conversionDialog.oneNewCollectionProducedSeed")}
-                    </p>
-                    {error && (
-                      <p role="alert" ref={alert} tabIndex={-1}>
-                        {error}
-                      </p>
-                    )}
-                  </>
-                ),
-              },
-            ]}
-            submit={
-              <button
-                type="submit"
-                disabled={pending || !choices || !harvest || !identity}
+          <FormSection
+            id="source"
+            title={t("conversionDialog.sourceStoredMaterial")}
+          >
+            {" "}
+            <section aria-label={t("conversionDialog.sourceSeedMaterial")}>
+              <dl className="conversion-source-facts">
+                <div>
+                  <dt>{t("conversionDialog.harvest")}</dt>
+                  <dd>{inventory.harvest_title}</dd>
+                </div>
+                <div>
+                  <dt>{t("conversionDialog.producer")}</dt>
+                  <dd>
+                    {inventory.source.type === "plant_group"
+                      ? t("conversionDialog.plantGroup")
+                      : t("conversionDialog.plant")}{" "}
+                    · {inventory.source.display_name}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("conversionDialog.botanicalIdentity")}</dt>
+                  <dd>{inventory.source.botanical_identity.display_label}</dd>
+                </div>
+                <div>
+                  <dt>{t("conversionDialog.remainingNow")}</dt>
+                  <dd>{remainingLabel(inventory)}</dd>
+                </div>
+                <div>
+                  <dt>{t("conversionDialog.storage")}</dt>
+                  <dd>
+                    {inventory.location?.display_path ??
+                      t("conversionDialog.notRecorded")}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("conversionDialog.harvestDate")}</dt>
+                  <dd>
+                    {harvest
+                      ? formatPartialDate(harvest.occurred_on)
+                      : t("conversionDialog.loading")}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+            <Field
+              name="mode"
+              id={`${id}-mode`}
+              label={t("conversionDialog.materialLeavingStock")}
+            >
+              {(control) => (
+                <select
+                  {...control}
+                  value={mode}
+                  disabled={pending}
+                  onChange={(e) => {
+                    const next = e.currentTarget
+                      .value as ConversionCreate["mode"];
+                    setMode(next);
+                    if (next === "use_all" && exact)
+                      setQuantity(inventory.quantity);
+                    else if (mode === "use_all" && exact)
+                      setQuantity(
+                        inventory.quantity
+                          ? { ...inventory.quantity, value: "" }
+                          : null,
+                      );
+                  }}
+                >
+                  <option value="partial">
+                    {t("conversionDialog.partialAmount")}
+                  </option>
+                  <option value="use_all">
+                    {t("conversionDialog.useAllRemaining")}
+                  </option>
+                </select>
+              )}
+            </Field>
+          </FormSection>
+          <FormSection
+            id="target"
+            title={t("conversionDialog.resultingSeedLot")}
+          >
+            {choices ? (
+              <>
+                <ReferencePicker
+                  fieldName="botanical_identity_id"
+                  label={t("conversionDialog.botanicalIdentity")}
+                  choices={choices.identities.map((i) =>
+                    botanicalIdentityChoice(i),
+                  )}
+                  value={identity}
+                  onChange={setIdentity}
+                  disabled={pending}
+                  required
+                />
+                <ReferencePicker
+                  fieldName="location_id"
+                  label={t("conversionDialog.seedLotLocation")}
+                  choices={choices.locations.map((l) => ({
+                    id: l.id,
+                    label: l.display_path,
+                    retired: Boolean(l.retired_at),
+                  }))}
+                  value={location}
+                  onChange={setLocation}
+                  disabled={pending}
+                  help={t("conversionDialog.remainingMaterialStaysInIts")}
+                />
+                {location && (
+                  <button
+                    type="button"
+                    className="button--secondary"
+                    disabled={pending}
+                    onClick={() => {
+                      setLocation("");
+                    }}
+                  >
+                    {t("conversionDialog.clearSeedLotLocation")}
+                  </button>
+                )}
+              </>
+            ) : loadingError ? (
+              <p role="alert">
+                {t("conversionDialog.couldNotLoadCreationChoices")}{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttempt((v) => v + 1);
+                  }}
+                >
+                  {t("conversionDialog.retryChoices")}
+                </button>
+              </p>
+            ) : (
+              <p role="status">
+                {t("conversionDialog.loadingCreationChoices")}
+              </p>
+            )}
+            {crosses.length > 0 && (
+              <Field
+                name="cross_id"
+                label={t("conversionDialog.fromACross")}
+                help={t("conversionDialog.linksTheSeedLotTo")}
               >
-                {pending
-                  ? t("conversionDialog.creating")
-                  : t("conversionDialog.createSeedLot")}
-              </button>
-            }
-            cancel={
-              <button
-                type="button"
-                className="button--secondary"
+                {(control) => (
+                  <select
+                    {...control}
+                    value={crossId}
+                    disabled={pending}
+
+                    onChange={(e) => {
+                      setCrossId(e.currentTarget.value);
+                    }}
+                  >
+                    <option value="">
+                      {t("conversionDialog.noRecordedCross")}
+                    </option>
+                    {crosses.map((cross) => (
+                      <option key={cross.id} value={cross.id}>
+                        {crossName(cross)} ·{" "}
+                        {formatPartialDate(cross.occurred_on)} ·{" "}
+                        {crossStatusLabels[cross.status]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            )}
+            <Field
+              name="label"
+              id={`${id}-label`}
+              label={t("conversionDialog.seedLotLabel")}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  value={label}
+                  maxLength={255}
+                  disabled={pending}
+                  onChange={(e) => {
+                    setLabel(e.currentTarget.value);
+                  }}
+                />
+              )}
+            </Field>
+            <PartialDateField
+              id={`${id}-viability`}
+              fieldName="expected_viability_until"
+              label={t("conversionDialog.expectedViabilityUntil")}
+              hidePrecisionLabel
+              showHelp={false}
+              value={viability ?? null}
+              onChange={setViability}
+              disabled={pending}
+            />
+            <Field
+              name="notes"
+              id={`${id}-notes`}
+              label={t("conversionDialog.seedLotNotes")}
+            >
+              {(control) => (
+                <textarea
+                  {...control}
+                  value={notes}
+                  maxLength={20000}
+                  disabled={pending}
+                  onChange={(e) => {
+                    setNotes(e.currentTarget.value);
+                  }}
+                />
+              )}
+            </Field>
+          </FormSection>
+          <FormSection
+            id="quantity"
+            title={t("conversionDialog.conversionQuantities")}
+          >
+            {" "}
+            <QuantityFields
+              name="quantity"
+              hidePrecisionLabel
+              label={t("conversionDialog.seedLotQuantity")}
+              value={quantity}
+              onChange={setQuantity}
+              disabled={pending || (mode === "use_all" && exact)}
+              weightUnits={["mg", "g"]}
+            />
+            {mode === "partial" && inventory.quantity?.is_approximate && (
+              <QuantityFields
+                name="resulting_quantity"
+                label={t("conversionDialog.confirmedRemainingNow")}
+                value={remainder}
+                onChange={setRemainder}
                 disabled={pending}
-                onClick={dismiss}
-              >
-                {t("conversionDialog.cancel")}
-              </button>
-            }
-          />
-        </form>
+                approximateOnly
+              />
+            )}
+            <p role="status" className="field-help">
+              {inventory.quantity?.unit === "kg" &&
+                t("conversionDialog.correctTheCurrentStockMeasurement")}
+              {mode === "use_all"
+                ? t("conversionDialog.allRemainingSourceMaterialWill")
+                : !inventory.quantity
+                  ? t("conversionDialog.theSourceRemainderStaysUnknown")
+                  : inventory.quantity.is_approximate
+                    ? t("conversionDialog.confirmTheApproximateSourceRemainder")
+                    : t("conversionDialog.theExactTargetAmountWill")}{" "}
+              {t("conversionDialog.oneNewCollectionProducedSeed")}
+            </p>
+          </FormSection>
+        </FormLayout>
       </EditWorkspace>
       {unsavedGuard.dialog}
     </>

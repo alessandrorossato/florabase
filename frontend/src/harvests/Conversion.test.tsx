@@ -1,3 +1,4 @@
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import {
   cleanup,
   render,
@@ -449,6 +450,48 @@ it("retains a conversion dialog on conflict and moves focus to the explanation",
     "Stock changed. Refresh and retry.",
   );
   expect(screen.getByRole("dialog")).toBeInTheDocument();
+});
+
+it("shows several refusals next to the fields they name", async () => {
+  vi.mocked(conversionApi.convertSeeds).mockRejectedValueOnce(
+    new ApiError(422, null, {
+      detail: [
+        {
+          loc: ["body", "label"],
+          msg: "String should have at most 255 characters",
+          type: "string_too_long",
+          ctx: { max_length: 255 },
+        },
+        {
+          loc: ["body", "quantity", "value"],
+          msg: "Input should be greater than 0",
+          type: "greater_than",
+          ctx: { gt: 0 },
+        },
+      ],
+    }),
+  );
+  const user = userEvent.setup();
+  wrap(
+    <ConversionDialog
+      inventory={inventory}
+      harvest={harvest}
+      onClose={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  );
+  await screen.findByRole("combobox", { name: "Botanical identity" });
+  await user.type(screen.getByLabelText("Seed lot quantity amount"), "3");
+  await user.click(screen.getByRole("button", { name: "Create Seed lot" }));
+  await expectInvalidField(
+    screen.getByLabelText("Seed lot label"),
+    "Use at most 255 characters.",
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Seed lot quantity amount"),
+    "Enter a value greater than 0.",
+    { focused: false },
+  );
 });
 
 it("protects a changed conversion on Escape and Cancel while pristine dismissal is immediate", async () => {

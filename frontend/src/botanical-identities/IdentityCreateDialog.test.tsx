@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError } from "../auth/api";
 import { AuthContext, type AuthContextValue } from "../auth/context";
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { acquireTestAuth } from "../test/auth";
 import {
   createBotanicalIdentity,
@@ -119,10 +120,51 @@ test("validation errors stay in the dialog and Cancel closes it", async () => {
   const { onCreated, onClose } = open();
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Create identity" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Scientific name cannot be blank.",
+  await expectInvalidField(
+    screen.getByLabelText(/Scientific name/),
+    "must not be blank",
   );
   expect(onCreated).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(onClose).toHaveBeenCalled();
+});
+
+test("a blank name and every refused value are shown at their fields (FORM-VALIDATION-001)", async () => {
+  vi.mocked(createBotanicalIdentity).mockRejectedValue(
+    new ApiError(422, null, {
+      detail: [
+        {
+          loc: ["body", "cultivar_group"],
+          msg: "String should have at most 120 characters",
+          type: "string_too_long",
+          ctx: { max_length: 120 },
+        },
+        {
+          loc: ["body", "common_names", 0, "name"],
+          msg: "Value error, Common name must not be blank",
+          type: "value_error",
+        },
+      ],
+    }),
+  );
+  open();
+  const user = userEvent.setup();
+  const name = screen.getByLabelText(/Scientific name/);
+  await user.clear(name);
+  await user.click(screen.getByRole("button", { name: "Create identity" }));
+  await expectInvalidField(name, "Enter a value.");
+  expect(createBotanicalIdentity).not.toHaveBeenCalled();
+
+  await user.type(name, "Ocimum");
+  await user.type(screen.getByLabelText("Common name"), "x");
+  await user.click(screen.getByRole("button", { name: "Create identity" }));
+  await expectInvalidField(
+    screen.getByLabelText(/cultivar group/i),
+    "Use at most 120 characters.",
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Common name"),
+    "Common name must not be blank",
+    { focused: false },
+  );
 });

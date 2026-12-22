@@ -34,9 +34,13 @@ import {
   DirectoryTools,
 } from "../components/DirectoryTools";
 import { EditWorkspace } from "../components/EditWorkspace";
-import { FieldLabel } from "../components/FieldLabel";
-import { FormSections } from "../components/FormSections";
-import { firstValidationField } from "../components/formValidation";
+import { Field } from "../components/form/Field";
+import { FormLayout, FormSection } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import {
   usePublishRecordIdentities,
   useRecordName,
@@ -162,11 +166,7 @@ import {
   type ProvenanceSiteResponse,
 } from "../provenance-sites/api";
 import { PartialDateField } from "../seed-lots/PartialDateField";
-import {
-  hasDateDraft,
-  invalidDateControls,
-  invalidDateErrorField,
-} from "../seed-lots/dateControls";
+import { hasDateDraft } from "../seed-lots/dateControls";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import { listSowings, type SowingResponse } from "../sowings/api";
 import { listSuppliers, type SupplierResponse } from "../suppliers/api";
@@ -181,7 +181,7 @@ import {
   getPlantReintegrationEligibility,
   listPlantGroups,
   listPlants,
-  plantValidationMessages,
+  plantErrorSpec,
   reintegratePlant,
   transferPlant,
   transferPlantGroup,
@@ -221,7 +221,7 @@ type SaveState =
   | { status: "idle" }
   | { status: "saving" }
   | { status: "success"; message: string }
-  | { status: "error"; messages: string[]; field?: string };
+  | { status: "error"; errors: FormError[] };
 type QuantityKind = "unknown" | "exact" | "approximate";
 type OriginMode = "direct" | "sowing";
 type TransferState =
@@ -1564,7 +1564,6 @@ export function PlantScreen({
     setLocationCorrection(false);
     setIdentityDraft(null);
   }
-  const feedback = useRef<HTMLDivElement>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const extractionTrigger = useRef<HTMLButtonElement | null>(null);
@@ -2070,10 +2069,6 @@ export function PlantScreen({
     }
   }, [reintegrationOpen]);
 
-  useEffect(() => {
-    if (save.status === "error") feedback.current?.focus();
-  }, [save]);
-
   useRecordDetailFocus({
     recordKey: mobileDetail ? selectedKey : null,
     detailReady:
@@ -2572,19 +2567,28 @@ export function PlantScreen({
       )
     : form.provenanceAnswer === "wild";
 
-  function validate(): string[] {
-    const errors: string[] = [];
+  function validate(): FormError[] {
+    const errors: FormError[] = [];
     if (!form.botanicalIdentityId)
-      errors.push(t("plantScreen.chooseABotanicalIdentity"));
+      errors.push({
+        field: "botanical_identity_id",
+        message: t("plantScreen.chooseABotanicalIdentity"),
+      });
     if (form.originMode === "sowing" && !form.sowingId)
-      errors.push(t("plantScreen.chooseAnOriginatingSowing"));
+      errors.push({
+        field: "originating_sowing_id",
+        message: t("plantScreen.chooseAnOriginatingSowing"),
+      });
     if (
       form.directOriginKind === "other" &&
       form.originMode === "direct" &&
       !form.directOriginDetail.trim() &&
       !wildOrigin
     )
-      errors.push(t("plantScreen.describeTheOtherDirectOrigin"));
+      errors.push({
+        field: "direct_origin_detail",
+        message: t("plantScreen.describeTheOtherDirectOrigin"),
+      });
     if (formKind === "group" && form.quantityKind !== "unknown") {
       const quantity = Number(form.quantityValue);
       if (
@@ -2592,14 +2596,23 @@ export function PlantScreen({
         !Number.isInteger(quantity) ||
         quantity < 0
       )
-        errors.push(t("plantScreen.groupCountMustBeZero"));
+        errors.push({
+          field: "quantity.value",
+          message: t("plantScreen.groupCountMustBeZero"),
+        });
       else if (form.quantityKind === "approximate" && quantity === 0)
-        errors.push(t("plantScreen.approximateGroupCountMustBe"));
+        errors.push({
+          field: "quantity.value",
+          message: t("plantScreen.approximateGroupCountMustBe"),
+        });
       else if (
         quantity === 0 &&
         !["completed", "dead", "discarded"].includes(form.lifecycle)
       )
-        errors.push(t("plantScreen.exactZeroIsOnlyValid"));
+        errors.push({
+          field: "quantity.value",
+          message: t("plantScreen.exactZeroIsOnlyValid"),
+        });
     }
     return errors;
   }
@@ -2609,14 +2622,9 @@ export function PlantScreen({
     const another = addAnother.current;
     addAnother.current = false;
     if (pending || !formKind || !csrfToken) return;
-    const errors = [
-      ...validate(),
-      ...invalidDateControls(event.currentTarget).map(
-        (control) => control.validationMessage,
-      ),
-    ];
+    const errors = collectErrors(event.currentTarget, validate());
     if (errors.length) {
-      setSave({ status: "error", messages: errors });
+      setSave({ status: "error", errors });
       return;
     }
     const wasCreating = !selected;
@@ -2792,12 +2800,6 @@ export function PlantScreen({
       } else if (error instanceof ApiError && error.status === 401) {
         setSave({ status: "idle" });
         sessionExpired();
-      } else if (error instanceof ApiError && error.status === 422) {
-        setSave({
-          status: "error",
-          messages: plantValidationMessages(error),
-          field: firstValidationField(error),
-        });
       } else if (
         extractionSource &&
         error instanceof ApiError &&
@@ -2823,18 +2825,18 @@ export function PlantScreen({
         } finally {
           setSave({
             status: "error",
-            messages: [t("plantScreen.thePlantGroupChangedBefore")],
+            errors: [
+              {
+                field: null,
+                message: t("plantScreen.thePlantGroupChangedBefore"),
+              },
+            ],
           });
         }
-      } else if (error instanceof ApiError && error.status === 403)
+      } else
         setSave({
           status: "error",
-          messages: [t("plantScreen.florabaseCouldNotAuthorizeThis")],
-        });
-      else
-        setSave({
-          status: "error",
-          messages: [t("plantScreen.florabaseCouldNotSaveOr")],
+          errors: formErrorsFrom(error, plantErrorSpec),
         });
     }
   }
@@ -2871,6 +2873,7 @@ export function PlantScreen({
           <div className="field--full">
             <ReferencePicker
               key={`new-${formKind ?? ""}-sowing`}
+              name="originating_sowing_id"
               label={t("plantScreen.originatingSowing")}
               placeholder={t("plantScreen.notRecorded")}
               help={t("plantScreen.optionalChooseTheSowingThis")}
@@ -2897,24 +2900,28 @@ export function PlantScreen({
           </div>
         ),
         detail: (
-          <div className="field">
-            <FieldLabel htmlFor="plant-origin-detail" required>
-              {t("plantScreen.otherOriginDetail")}
-            </FieldLabel>
-            <input
-              id="plant-origin-detail"
-              aria-required="true"
-              value={form.directOriginDetail}
-              disabled={pending}
-              onChange={(event) => {
-                updateForm("directOriginDetail", event.currentTarget.value);
-              }}
-            />
-          </div>
+          <Field
+            name="direct_origin_detail"
+            id="plant-origin-detail"
+            label={t("plantScreen.otherOriginDetail")}
+            required
+          >
+            {(control) => (
+              <input
+                {...control}
+                value={form.directOriginDetail}
+                disabled={pending}
+                onChange={(event) => {
+                  updateForm("directOriginDetail", event.currentTarget.value);
+                }}
+              />
+            )}
+          </Field>
         ),
         supplier: (
           <ReferencePicker
             id="plant-supplier"
+            name="supplier_id"
             label={t("plantScreen.supplier")}
             help={t("plantScreen.supplierDoesNotEstablishBiological")}
             placeholder={t("plantScreen.notRecorded")}
@@ -2934,6 +2941,7 @@ export function PlantScreen({
           <>
             <ReferencePicker
               id="plant-provenance"
+              name="material_provenance_place_id"
               label={t("plantScreen.materialProvenance")}
               help={t("plantScreen.whereTheMaterialOriginatedOr")}
               placeholder={t("plantScreen.notRecorded")}
@@ -2950,6 +2958,7 @@ export function PlantScreen({
             />
             <ReferencePicker
               id="plant-provenance-site"
+              name="provenance_site_id"
               label={t("plantScreen.preciseProvenanceSite")}
               placeholder={t("plantScreen.notRecorded")}
               disabled={pending}
@@ -3013,8 +3022,8 @@ export function PlantScreen({
         </div>
       </div>
     ) : formKind ? (
-      <form
-        ref={formElement}
+      <FormLayout
+        formRef={formElement}
         className="seed-form plant-form collection-form"
         onClickCapture={(event) => {
           if (!selected || !(event.target instanceof Element)) return;
@@ -3033,606 +3042,545 @@ export function PlantScreen({
             });
           }
         }}
+        errors={save.status === "error" ? save.errors : undefined}
+        pending={pending}
+        resetKey={`${
+          selectedKey ??
+          extractionSource?.id ??
+          `new:${creationRouteKey ?? formKind}`
+        }:${String(formResetVersion)}`}
         onSubmit={(event) => void submit(event)}
-        noValidate
-      >
-        <Breadcrumbs
-          items={[
-            { label: t("plantScreen.plants"), href: "#/plants" },
-            ...(extractionSource
-              ? [
-                  {
-                    label: recordName(
-                      extractionSource,
-                      t("plantScreen.sourcePlantGroup"),
-                    ),
-                    href: `#/plant-groups/${extractionSource.id}`,
-                  },
-                ]
-              : []),
-            {
-              label: extractionSource
-                ? t("plantScreen.extractPlant")
-                : selected
-                  ? t("plantScreen.editRecord")
-                  : t("plantScreen.newRecord"),
-            },
-          ]}
-        />
-        <PageFrame
-          headerOnly
-          keepMobileTitle
-          eyebrow={
-            formKind === "plant"
-              ? t("plantScreen.plantCapitalized")
-              : t("plantScreen.plantGroupCapitalized")
-          }
-          headingLevel={isEditModal ? 2 : 1}
-          title={
-            extractionSource
-              ? t("plantScreen.extractPlant")
-              : selected
-                ? formKind === "plant"
-                  ? t("plantScreen.editPlant")
-                  : t("plantScreen.editPlantGroup")
-                : formKind === "plant"
-                  ? t("plantScreen.recordPlant")
-                  : t("plantScreen.recordPlantGroup")
-          }
-          headingRef={editorHeading}
-          description={
-            selected && (
-              <DetailContext
-                items={[
-                  {
-                    label: t("plantScreen.record"),
-                    value: recordName(
-                      selected.value,
-                      t("plantScreen.unlabelledRecord"),
-                    ),
-                  },
-                  {
-                    label: t("plantScreen.botanicalIdentity"),
-                    value: formatQualifiedName(
-                      selected.value.botanical_identity.display_label,
-                      selected.value.identification_qualifier,
-                    ),
-                  },
-                ]}
-              />
-            )
-          }
-        />
-        {extractionSource && (
-          <dl
-            className="extraction-source-summary"
-            aria-label={t("plantScreen.extractionSummary")}
-          >
-            <div>
-              <dt>{t("plantScreen.from")}</dt>
-              <dd>
-                <a href={`#/plant-groups/${extractionSource.id}`}>
-                  {recordName(
-                    extractionSource,
-                    t("plantScreen.unlabelledPlantGroupCapitalized"),
-                  )}
-                </a>
-              </dd>
-            </div>
-            <div>
-              <dt>{t("plantScreen.result")}</dt>
-              <dd>{t("plantScreen.individualPlant")}</dd>
-            </div>
-            <div>
-              <dt>{t("plantScreen.groupQuantity")}</dt>
-              <dd>{extractionQuantityExplanation(extractionSource)}</dd>
-            </div>
-          </dl>
-        )}
-        <p className="field-help plant-task-hint">
-          {formKind === "plant"
-            ? t("plantScreen.oneIndividuallyTrackedSpecimenNo")
-            : t("plantScreen.multipleIndividualsOfOneBotanical")}
-        </p>
-        <FormSections
-          resetKey={`${
-            selectedKey ??
-            extractionSource?.id ??
-            `new:${creationRouteKey ?? formKind}`
-          }:${String(formResetVersion)}`}
-          mode={selected && !extractionSource ? "edit" : "page"}
-          disabled={pending}
-          error={save.status === "error" ? save : undefined}
-          errorFields={[
-            invalidDateErrorField,
-            { match: /supplier/i, selector: "#plant-supplier" },
-            { match: /location/i, selector: "#plant-location" },
-            {
-              match: /provenance site/i,
-              selector: "#plant-provenance-site",
-            },
-            { match: /provenance/i, selector: "#plant-provenance" },
-            { match: /identity/i, selector: '[role="combobox"]' },
-            {
-              match: /sowing/i,
-              selector: '[data-form-panel="origin"] [role="combobox"]',
-            },
-            {
-              match: /origin detail|other direct origin/i,
-              selector: "#plant-origin-detail",
-            },
-            {
-              match: /count|quantity|exact zero/i,
-              selector: "#plant-quantity-value",
-            },
-            { match: /notes/i, selector: "#plant-notes" },
-            {
-              match: /collection entry/i,
-              selector: "#plant-entry-date-year",
-            },
-            { match: /label/i, selector: "#plant-label" },
-            { match: /lifecycle/i, selector: "#plant-lifecycle" },
-          ]}
-          panels={[
-            {
-              id: "essentials",
-              label: t("plantScreen.essentials"),
-              content: (
-                <>
-                  {selected && !extractionSource ? (
-                    <ReadOnlyIdentityField
-                      displayLabel={formatQualifiedName(
-                        selected.value.botanical_identity.display_label,
-                        selected.value.identification_qualifier,
+        header={
+          <>
+            <Breadcrumbs
+              items={[
+                { label: t("plantScreen.plants"), href: "#/plants" },
+                ...(extractionSource
+                  ? [
+                      {
+                        label: recordName(
+                          extractionSource,
+                          t("plantScreen.sourcePlantGroup"),
+                        ),
+                        href: `#/plant-groups/${extractionSource.id}`,
+                      },
+                    ]
+                  : []),
+                {
+                  label: extractionSource
+                    ? t("plantScreen.extractPlant")
+                    : selected
+                      ? t("plantScreen.editRecord")
+                      : t("plantScreen.newRecord"),
+                },
+              ]}
+            />
+            <PageFrame
+              headerOnly
+              keepMobileTitle
+              eyebrow={
+                formKind === "plant"
+                  ? t("plantScreen.plantCapitalized")
+                  : t("plantScreen.plantGroupCapitalized")
+              }
+              headingLevel={isEditModal ? 2 : 1}
+              title={
+                extractionSource
+                  ? t("plantScreen.extractPlant")
+                  : selected
+                    ? formKind === "plant"
+                      ? t("plantScreen.editPlant")
+                      : t("plantScreen.editPlantGroup")
+                    : formKind === "plant"
+                      ? t("plantScreen.recordPlant")
+                      : t("plantScreen.recordPlantGroup")
+              }
+              headingRef={editorHeading}
+              description={
+                selected && (
+                  <DetailContext
+                    items={[
+                      {
+                        label: t("plantScreen.record"),
+                        value: recordName(
+                          selected.value,
+                          t("plantScreen.unlabelledRecord"),
+                        ),
+                      },
+                      {
+                        label: t("plantScreen.botanicalIdentity"),
+                        value: formatQualifiedName(
+                          selected.value.botanical_identity.display_label,
+                          selected.value.identification_qualifier,
+                        ),
+                      },
+                    ]}
+                  />
+                )
+              }
+            />
+            {extractionSource && (
+              <dl
+                className="extraction-source-summary"
+                aria-label={t("plantScreen.extractionSummary")}
+              >
+                <div>
+                  <dt>{t("plantScreen.from")}</dt>
+                  <dd>
+                    <a href={`#/plant-groups/${extractionSource.id}`}>
+                      {recordName(
+                        extractionSource,
+                        t("plantScreen.unlabelledPlantGroupCapitalized"),
                       )}
-                      disabled={
-                        pending || selected.value.lifecycle === "reversed"
+                    </a>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("plantScreen.result")}</dt>
+                  <dd>{t("plantScreen.individualPlant")}</dd>
+                </div>
+                <div>
+                  <dt>{t("plantScreen.groupQuantity")}</dt>
+                  <dd>{extractionQuantityExplanation(extractionSource)}</dd>
+                </div>
+              </dl>
+            )}
+            <p className="field-help plant-task-hint">
+              {formKind === "plant"
+                ? t("plantScreen.oneIndividuallyTrackedSpecimenNo")
+                : t("plantScreen.multipleIndividualsOfOneBotanical")}
+            </p>
+          </>
+        }
+        submit={
+          <>
+            <button
+              type="submit"
+              disabled={
+                pending ||
+                (extractionSource !== null &&
+                  extractionSource.lifecycle !== "active")
+              }
+            >
+              {pending
+                ? t("plantScreen.saving")
+                : extractionSource
+                  ? t("plantScreen.extractPlant")
+                  : selected
+                    ? t("plantScreen.saveChanges")
+                    : formKind === "plant"
+                      ? t("plantScreen.recordPlant")
+                      : t("plantScreen.recordPlantGroup")}
+            </button>
+            {!selected && !extractionSource && (
+              <button
+                type="submit"
+                className="button--secondary"
+                disabled={pending}
+                onClick={() => {
+                  addAnother.current = true;
+                }}
+              >
+                {t("plantScreen.saveAndAddAnother")}
+              </button>
+            )}
+          </>
+        }
+        cancel={
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={pending}
+            onClick={cancelEditor}
+          >
+            {t("plantScreen.cancel")}
+          </button>
+        }
+      >
+        <FormSection id="essentials" title={t("plantScreen.essentials")}>
+          {selected && !extractionSource ? (
+            <ReadOnlyIdentityField
+              displayLabel={formatQualifiedName(
+                selected.value.botanical_identity.display_label,
+                selected.value.identification_qualifier,
+              )}
+              disabled={pending || selected.value.lifecycle === "reversed"}
+              onReidentify={() => {
+                const target = selected;
+                cancelEditor();
+                setReidentifying(target);
+              }}
+            />
+          ) : (
+            <>
+              <ReferencePicker
+                name="botanical_identity_id"
+                label={t("plantScreen.botanicalIdentity")}
+                help={t("plantScreen.aSharedBotanicalIdentityKeeps")}
+                required
+                disabled={pending}
+                value={form.botanicalIdentityId}
+                onChange={(value) => {
+                  updateForm("botanicalIdentityId", value);
+                }}
+                choices={references.identities.map((identity) =>
+                  botanicalIdentityChoice(identity),
+                )}
+                onCreate={(query) => {
+                  setIdentityDraft(query);
+                }}
+                createLabel={t("plantScreen.createIdentity")}
+              />
+              {identityDraft !== null && (
+                <IdentityCreateDialog
+                  initialName={identityDraft}
+                  onClose={() => {
+                    setIdentityDraft(null);
+                  }}
+                  onCreated={(identity) => {
+                    setReferences(
+                      (current) =>
+                        current && {
+                          ...current,
+                          identities: [
+                            ...current.identities.filter(
+                              (item) => item.id !== identity.id,
+                            ),
+                            identity,
+                          ],
+                        },
+                    );
+                    updateForm("botanicalIdentityId", identity.id);
+                    setIdentityDraft(null);
+                  }}
+                />
+              )}
+            </>
+          )}
+          <PlantEssentialsFields
+            form={form}
+            updateForm={(key, value) => {
+              setForm((current) => ({
+                ...current,
+                [key]: value,
+              }));
+            }}
+            pending={pending}
+            locations={references.locations}
+            kind={formKind}
+            locationField={
+              selected && !extractionSource
+                ? (picker) => (
+                    <ReadOnlyLocationField
+                      label={t("plantScreen.currentLocation")}
+                      displayLabel={
+                        selected.value.location?.display_path ?? null
                       }
-                      onReidentify={() => {
-                        const target = selected;
-                        cancelEditor();
-                        setReidentifying(target);
+                      disabled={pending}
+                      onMove={
+                        selected.value.lifecycle === "active"
+                          ? () => {
+                              setMoving(selected);
+                            }
+                          : undefined
+                      }
+                      correcting={locationCorrection}
+                      onCorrectingChange={(open) => {
+                        setLocationCorrection(open);
+                        if (!open)
+                          setForm((current) => ({
+                            ...current,
+                            locationId: selected.value.location_id ?? "",
+                          }));
                       }}
-                    />
-                  ) : (
-                    <>
-                      <ReferencePicker
-                        label={t("plantScreen.botanicalIdentity")}
-                        help={t("plantScreen.aSharedBotanicalIdentityKeeps")}
-                        required
+                    >
+                      {picker}
+                    </ReadOnlyLocationField>
+                  )
+                : undefined
+            }
+          />
+        </FormSection>
+        <FormSection id="origin" title={t("plantScreen.origin")}>
+          {!selected && !extractionSource ? (
+            createOrigin
+          ) : !cuttingEdit && !extractionSource && !extractedEdit ? (
+            <>
+              <fieldset className="origin-mode-field field--full">
+                <legend className="sr-only">{t("plantScreen.origin")}</legend>
+                <label className="checkbox-label">
+                  <input
+                    type="radio"
+                    name="origin-mode"
+                    checked={form.originMode === "direct"}
+                    disabled={pending}
+                    onChange={() => {
+                      setForm((current) => ({
+                        ...current,
+                        originMode: "direct",
+                        sowingId: "",
+                      }));
+                    }}
+                  />
+                  {t("plantScreen.directOriginNotTrackedThrough")}
+                </label>
+                <label className="checkbox-label">
+                  <input
+                    type="radio"
+                    name="origin-mode"
+                    checked={form.originMode === "sowing"}
+                    disabled={pending}
+                    onChange={() => {
+                      setForm((current) => ({
+                        ...current,
+                        originMode: "sowing",
+                        directOriginKind: "unknown",
+                        directOriginDetail: "",
+                        supplierId: "",
+                        provenanceId: "",
+                      }));
+                    }}
+                  />
+                  {t("plantScreen.knownSowing")}
+                </label>
+              </fieldset>
+              {form.originMode === "sowing" ? (
+                <div className="field--full">
+                  <ReferencePicker
+                    name="originating_sowing_id"
+                    label={t("plantScreen.originatingSowing")}
+                    required
+                    disabled={pending}
+                    value={form.sowingId}
+                    onChange={(value) => {
+                      updateForm("sowingId", value);
+                    }}
+                    choices={references.sowings
+                      .filter(
+                        (sowing) =>
+                          sowing.lifecycle !== "reversed" ||
+                          sowing.id === form.sowingId,
+                      )
+                      .map((sowing) => ({
+                        id: sowing.id,
+                        label: sowingChoice(sowing),
+                      }))}
+                  />
+                  <small>
+                    {t("plantScreen.activeAndHistoricalSowingsAre")}
+                  </small>
+                </div>
+              ) : (
+                <>
+                  <Field
+                    name="direct_origin_kind"
+                    id="plant-direct-origin"
+                    label={t("plantScreen.directOrigin")}
+                  >
+                    {(control) => (
+                      <select
+                        {...control}
+                        value={form.directOriginKind}
                         disabled={pending}
-                        value={form.botanicalIdentityId}
-                        onChange={(value) => {
-                          updateForm("botanicalIdentityId", value);
+                        onChange={(event) => {
+                          const directOriginKind = event.currentTarget
+                            .value as DirectOriginKind;
+                          setForm((current) => ({
+                            ...current,
+                            directOriginKind,
+                            directOriginDetail:
+                              directOriginKind === "other"
+                                ? current.directOriginDetail
+                                : "",
+                          }));
                         }}
-                        choices={references.identities.map((identity) =>
-                          botanicalIdentityChoice(identity),
+                      >
+                        {(Object.keys(originLabels) as DirectOriginKind[]).map(
+                          (kind) => (
+                            <option key={kind} value={kind}>
+                              {kind === "other" && wildOrigin
+                                ? t("plantScreen.collectedInTheWild")
+                                : originLabels[kind]}
+                            </option>
+                          ),
                         )}
-                        onCreate={(query) => {
-                          setIdentityDraft(query);
-                        }}
-                        createLabel={t("plantScreen.createIdentity")}
-                      />
-                      {identityDraft !== null && (
-                        <IdentityCreateDialog
-                          initialName={identityDraft}
-                          onClose={() => {
-                            setIdentityDraft(null);
-                          }}
-                          onCreated={(identity) => {
-                            setReferences(
-                              (current) =>
-                                current && {
-                                  ...current,
-                                  identities: [
-                                    ...current.identities.filter(
-                                      (item) => item.id !== identity.id,
-                                    ),
-                                    identity,
-                                  ],
-                                },
+                      </select>
+                    )}
+                  </Field>
+                  {form.directOriginKind === "other" && !wildOrigin && (
+                    <Field
+                      name="direct_origin_detail"
+                      id="plant-origin-detail"
+                      label={t("plantScreen.otherOriginDetail")}
+                      required
+                    >
+                      {(control) => (
+                        <input
+                          {...control}
+                          value={form.directOriginDetail}
+                          disabled={pending}
+                          onChange={(event) => {
+                            updateForm(
+                              "directOriginDetail",
+                              event.currentTarget.value,
                             );
-                            updateForm("botanicalIdentityId", identity.id);
-                            setIdentityDraft(null);
                           }}
                         />
                       )}
-                    </>
+                    </Field>
                   )}
-                  <PlantEssentialsFields
-                    form={form}
-                    updateForm={(key, value) => {
-                      setForm((current) => ({
-                        ...current,
-                        [key]: value,
-                      }));
+                  <ReferencePicker
+                    id="plant-supplier"
+                    name="supplier_id"
+                    label={t("plantScreen.supplier")}
+                    help={t("plantScreen.supplierDoesNotEstablishBiological")}
+                    placeholder={t("plantScreen.notRecorded")}
+                    disabled={pending}
+                    choices={references.suppliers.map((supplier) => ({
+                      id: supplier.id,
+                      label: supplier.name,
+                      retired: Boolean(supplier.retired_at),
+                    }))}
+                    value={form.supplierId}
+                    onChange={(id) => {
+                      updateForm("supplierId", id);
                     }}
-                    pending={pending}
-                    locations={references.locations}
-                    kind={formKind}
-                    locationField={
-                      selected && !extractionSource
-                        ? (picker) => (
-                            <ReadOnlyLocationField
-                              label={t("plantScreen.currentLocation")}
-                              displayLabel={
-                                selected.value.location?.display_path ?? null
-                              }
-                              disabled={pending}
-                              onMove={
-                                selected.value.lifecycle === "active"
-                                  ? () => {
-                                      setMoving(selected);
-                                    }
-                                  : undefined
-                              }
-                              correcting={locationCorrection}
-                              onCorrectingChange={(open) => {
-                                setLocationCorrection(open);
-                                if (!open)
-                                  setForm((current) => ({
-                                    ...current,
-                                    locationId:
-                                      selected.value.location_id ?? "",
-                                  }));
-                              }}
-                            >
-                              {picker}
-                            </ReadOnlyLocationField>
-                          )
-                        : undefined
-                    }
+                  />
+                  <ReferencePicker
+                    id="plant-provenance"
+                    name="material_provenance_place_id"
+                    label={t("plantScreen.materialProvenance")}
+                    help={t("plantScreen.whereTheMaterialOriginatedOr")}
+                    placeholder={t("plantScreen.notRecorded")}
+                    disabled={pending}
+                    choices={references.places.map((place) => ({
+                      id: place.id,
+                      label: place.display_path,
+                      retired: Boolean(place.retired_at),
+                    }))}
+                    value={form.provenanceId}
+                    onChange={(id) => {
+                      updateForm("provenanceId", id);
+                    }}
+                  />
+                  <ReferencePicker
+                    id="plant-provenance-site"
+                    name="provenance_site_id"
+                    label={t("plantScreen.preciseProvenanceSite")}
+                    placeholder={t("plantScreen.notRecorded")}
+                    disabled={pending}
+                    choices={references.sites.map((site) => ({
+                      id: site.id,
+                      label: `${site.geographic_place_path ? `${site.geographic_place_path} → ` : ""}${site.name}`,
+                    }))}
+                    value={form.provenanceSiteId}
+                    onChange={(id) => {
+                      updateForm("provenanceSiteId", id);
+                    }}
                   />
                 </>
-              ),
-            },
-            {
-              id: "origin",
-              label: t("plantScreen.origin"),
-              content: (
-                <>
-                  {!selected && !extractionSource ? (
-                    createOrigin
-                  ) : !cuttingEdit && !extractionSource && !extractedEdit ? (
-                    <>
-                      <fieldset className="origin-mode-field field--full">
-                        <legend className="sr-only">
-                          {t("plantScreen.origin")}
-                        </legend>
-                        <label className="checkbox-label">
-                          <input
-                            type="radio"
-                            name="origin-mode"
-                            checked={form.originMode === "direct"}
-                            disabled={pending}
-                            onChange={() => {
-                              setForm((current) => ({
-                                ...current,
-                                originMode: "direct",
-                                sowingId: "",
-                              }));
-                            }}
-                          />
-                          {t("plantScreen.directOriginNotTrackedThrough")}
-                        </label>
-                        <label className="checkbox-label">
-                          <input
-                            type="radio"
-                            name="origin-mode"
-                            checked={form.originMode === "sowing"}
-                            disabled={pending}
-                            onChange={() => {
-                              setForm((current) => ({
-                                ...current,
-                                originMode: "sowing",
-                                directOriginKind: "unknown",
-                                directOriginDetail: "",
-                                supplierId: "",
-                                provenanceId: "",
-                              }));
-                            }}
-                          />
-                          {t("plantScreen.knownSowing")}
-                        </label>
-                      </fieldset>
-                      {form.originMode === "sowing" ? (
-                        <div className="field--full">
-                          <ReferencePicker
-                            label={t("plantScreen.originatingSowing")}
-                            required
-                            disabled={pending}
-                            value={form.sowingId}
-                            onChange={(value) => {
-                              updateForm("sowingId", value);
-                            }}
-                            choices={references.sowings
-                              .filter(
-                                (sowing) =>
-                                  sowing.lifecycle !== "reversed" ||
-                                  sowing.id === form.sowingId,
-                              )
-                              .map((sowing) => ({
-                                id: sowing.id,
-                                label: sowingChoice(sowing),
-                              }))}
-                          />
-                          <small>
-                            {t("plantScreen.activeAndHistoricalSowingsAre")}
-                          </small>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="field">
-                            <label htmlFor="plant-direct-origin">
-                              {t("plantScreen.directOrigin")}
-                            </label>
-                            <select
-                              id="plant-direct-origin"
-                              value={form.directOriginKind}
-                              disabled={pending}
-                              onChange={(event) => {
-                                const directOriginKind = event.currentTarget
-                                  .value as DirectOriginKind;
-                                setForm((current) => ({
-                                  ...current,
-                                  directOriginKind,
-                                  directOriginDetail:
-                                    directOriginKind === "other"
-                                      ? current.directOriginDetail
-                                      : "",
-                                }));
-                              }}
-                            >
-                              {(
-                                Object.keys(originLabels) as DirectOriginKind[]
-                              ).map((kind) => (
-                                <option key={kind} value={kind}>
-                                  {kind === "other" && wildOrigin
-                                    ? t("plantScreen.collectedInTheWild")
-                                    : originLabels[kind]}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                          {form.directOriginKind === "other" && !wildOrigin && (
-                            <div className="field">
-                              <FieldLabel
-                                htmlFor="plant-origin-detail"
-                                required
-                              >
-                                {t("plantScreen.otherOriginDetail")}
-                              </FieldLabel>
-                              <input
-                                id="plant-origin-detail"
-                                aria-required="true"
-                                value={form.directOriginDetail}
-                                disabled={pending}
-                                onChange={(event) => {
-                                  updateForm(
-                                    "directOriginDetail",
-                                    event.currentTarget.value,
-                                  );
-                                }}
-                              />
-                            </div>
-                          )}
-                          <ReferencePicker
-                            id="plant-supplier"
-                            label={t("plantScreen.supplier")}
-                            help={t(
-                              "plantScreen.supplierDoesNotEstablishBiological",
-                            )}
-                            placeholder={t("plantScreen.notRecorded")}
-                            disabled={pending}
-                            choices={references.suppliers.map((supplier) => ({
-                              id: supplier.id,
-                              label: supplier.name,
-                              retired: Boolean(supplier.retired_at),
-                            }))}
-                            value={form.supplierId}
-                            onChange={(id) => {
-                              updateForm("supplierId", id);
-                            }}
-                          />
-                          <ReferencePicker
-                            id="plant-provenance"
-                            label={t("plantScreen.materialProvenance")}
-                            help={t("plantScreen.whereTheMaterialOriginatedOr")}
-                            placeholder={t("plantScreen.notRecorded")}
-                            disabled={pending}
-                            choices={references.places.map((place) => ({
-                              id: place.id,
-                              label: place.display_path,
-                              retired: Boolean(place.retired_at),
-                            }))}
-                            value={form.provenanceId}
-                            onChange={(id) => {
-                              updateForm("provenanceId", id);
-                            }}
-                          />
-                          <ReferencePicker
-                            id="plant-provenance-site"
-                            label={t("plantScreen.preciseProvenanceSite")}
-                            placeholder={t("plantScreen.notRecorded")}
-                            disabled={pending}
-                            choices={references.sites.map((site) => ({
-                              id: site.id,
-                              label: `${site.geographic_place_path ? `${site.geographic_place_path} → ` : ""}${site.name}`,
-                            }))}
-                            value={form.provenanceSiteId}
-                            onChange={(id) => {
-                              updateForm("provenanceSiteId", id);
-                            }}
-                          />
-                        </>
-                      )}
-                    </>
-                  ) : (
-                    <div className="field--full inherited-origin">
-                      <strong>{t("plantScreen.originIsReadOnly")}</strong>{" "}
-                      {cuttingEdit
-                        ? t("plantScreen.thisSpecimenWasEstablishedFrom")
-                        : extractionSource
-                          ? t("plantScreen.inheritedFrom", {
-                              name: recordName(
-                                extractionSource,
-                                t("plantScreen.unlabelledPlantGroup"),
-                              ),
-                            })
-                          : t("plantScreen.extractedFrom", {
-                              name:
-                                selected?.kind === "plant"
-                                  ? recordName(
-                                      selected.value.originating_plant_group,
-                                      t("plantScreen.unlabelledPlantGroup"),
-                                    )
-                                  : t("plantScreen.itsPlantGroup"),
-                            })}
-                    </div>
-                  )}
-                  {selected && !extractionSource && (
-                    <LinkedAcquisition
-                      kind={selected.kind === "plant" ? "plant" : "plant_group"}
-                      recordId={selected.value.id}
-                      acquisition={selected.value.acquisition}
-                      disabled={pending}
-                      onChanged={() => {
-                        void refreshEventTarget(
-                          selected.kind,
-                          selected.value.id,
-                        ).catch(() => undefined);
-                      }}
-                    />
-                  )}
-                  <PlantEntryDateField
-                    form={form}
-                    updateForm={(key, value) => {
-                      setForm((current) => ({
-                        ...current,
-                        [key]: value,
-                      }));
-                    }}
-                    pending={pending}
-                  />
-                </>
-              ),
-            },
-            {
-              id: "lifecycle",
-              label: t("plantScreen.lifecycleNotes"),
-              content: (
-                <>
-                  {!extractionSource && (
-                    <div className="field">
-                      <label htmlFor="plant-lifecycle">
-                        {t("plantScreen.lifecycle")}
-                      </label>
-                      <select
-                        id="plant-lifecycle"
-                        value={form.lifecycle}
-                        disabled={pending}
-                        onChange={(event) => {
-                          updateForm(
-                            "lifecycle",
-                            event.currentTarget.value as FormState["lifecycle"],
-                          );
-                        }}
-                      >
-                        {Object.entries(
-                          formKind === "plant"
-                            ? plantLifecycleLabels
-                            : groupLifecycleLabels,
-                        )
-                          .filter(
-                            ([value]) =>
-                              (value !== "reversed" ||
-                                selected?.value.lifecycle === "reversed") &&
-                              (value !== "reintegrated" ||
-                                (selected?.kind === "plant" &&
-                                  selected.value.lifecycle === "reintegrated")),
-                          )
-                          .map(([value, label]) => (
-                            <option key={value} value={value}>
-                              {label}
-                            </option>
-                          ))}
-                      </select>
-                    </div>
-                  )}
-                  <PlantNotesField
-                    form={form}
-                    updateForm={(key, value) => {
-                      setForm((current) => ({
-                        ...current,
-                        [key]: value,
-                      }));
-                    }}
-                    pending={pending}
-                  />
-                </>
-              ),
-            },
-          ]}
-          submit={
-            <>
-              <button
-                type="submit"
-                disabled={
-                  pending ||
-                  (extractionSource !== null &&
-                    extractionSource.lifecycle !== "active")
-                }
-              >
-                {pending
-                  ? t("plantScreen.saving")
-                  : extractionSource
-                    ? t("plantScreen.extractPlant")
-                    : selected
-                      ? t("plantScreen.saveChanges")
-                      : formKind === "plant"
-                        ? t("plantScreen.recordPlant")
-                        : t("plantScreen.recordPlantGroup")}
-              </button>
-              {!selected && !extractionSource && (
-                <button
-                  type="submit"
-                  className="button--secondary"
-                  disabled={pending}
-                  onClick={() => {
-                    addAnother.current = true;
-                  }}
-                >
-                  {t("plantScreen.saveAndAddAnother")}
-                </button>
               )}
             </>
-          }
-          cancel={
-            <button
-              type="button"
-              className="button--secondary"
+          ) : (
+            <div className="field--full inherited-origin">
+              <strong>{t("plantScreen.originIsReadOnly")}</strong>{" "}
+              {cuttingEdit
+                ? t("plantScreen.thisSpecimenWasEstablishedFrom")
+                : extractionSource
+                  ? t("plantScreen.inheritedFrom", {
+                      name: recordName(
+                        extractionSource,
+                        t("plantScreen.unlabelledPlantGroup"),
+                      ),
+                    })
+                  : t("plantScreen.extractedFrom", {
+                      name:
+                        selected?.kind === "plant"
+                          ? recordName(
+                              selected.value.originating_plant_group,
+                              t("plantScreen.unlabelledPlantGroup"),
+                            )
+                          : t("plantScreen.itsPlantGroup"),
+                    })}
+            </div>
+          )}
+          {selected && !extractionSource && (
+            <LinkedAcquisition
+              kind={selected.kind === "plant" ? "plant" : "plant_group"}
+              recordId={selected.value.id}
+              acquisition={selected.value.acquisition}
               disabled={pending}
-              onClick={cancelEditor}
+              onChanged={() => {
+                void refreshEventTarget(selected.kind, selected.value.id).catch(
+                  () => undefined,
+                );
+              }}
+            />
+          )}
+          <PlantEntryDateField
+            form={form}
+            updateForm={(key, value) => {
+              setForm((current) => ({
+                ...current,
+                [key]: value,
+              }));
+            }}
+            pending={pending}
+          />
+        </FormSection>
+        <FormSection id="lifecycle" title={t("plantScreen.lifecycleNotes")}>
+          {!extractionSource && (
+            <Field
+              name="lifecycle"
+              id="plant-lifecycle"
+              label={t("plantScreen.lifecycle")}
             >
-              {t("plantScreen.cancel")}
-            </button>
-          }
-        />
-        {save.status === "error" && (
-          <div
-            className="notice notice--error"
-            role="alert"
-            tabIndex={-1}
-            ref={feedback}
-          >
-            <ul>
-              {save.messages.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </form>
+              {(control) => (
+                <select
+                  {...control}
+                  value={form.lifecycle}
+                  disabled={pending}
+                  onChange={(event) => {
+                    updateForm(
+                      "lifecycle",
+                      event.currentTarget.value as FormState["lifecycle"],
+                    );
+                  }}
+                >
+                  {Object.entries(
+                    formKind === "plant"
+                      ? plantLifecycleLabels
+                      : groupLifecycleLabels,
+                  )
+                    .filter(
+                      ([value]) =>
+                        (value !== "reversed" ||
+                          selected?.value.lifecycle === "reversed") &&
+                        (value !== "reintegrated" ||
+                          (selected?.kind === "plant" &&
+                            selected.value.lifecycle === "reintegrated")),
+                    )
+                    .map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                </select>
+              )}
+            </Field>
+          )}
+          <PlantNotesField
+            form={form}
+            updateForm={(key, value) => {
+              setForm((current) => ({
+                ...current,
+                [key]: value,
+              }));
+            }}
+            pending={pending}
+          />
+        </FormSection>
+      </FormLayout>
     ) : null
   ) : null;
 

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AuthContext, type AuthContextValue } from "../../auth/context";
-import { FormSections } from "../FormSections";
+import { FormLayout } from "../form/FormLayout";
 import { CreationReversal } from "../../propagation/CreationReversal";
 import { PartialDateField } from "../../seed-lots/PartialDateField";
 import { ReferencePicker } from "../../seed-lots/ReferencePicker";
@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe("KPI-NO-REMOUNT-001: explicit record-change resets without remounting", () => {
-  it("resets FormSections active panel, PartialDateField incomplete draft, and ReferencePicker query without remounting", async () => {
+  it("resets the PartialDateField incomplete draft, and ReferencePicker query without remounting", async () => {
     const formMounts = vi.fn();
 
     function TrackedHarness({ recordKey }: { recordKey: string }) {
@@ -25,43 +25,28 @@ describe("KPI-NO-REMOUNT-001: explicit record-change resets without remounting",
         formMounts();
       }, []);
       return (
-        <FormSections
+        <FormLayout
           resetKey={recordKey}
-          mode="edit"
+          onSubmit={() => undefined}
           submit={<button type="submit">Save</button>}
-          cancel={<button type="button">Cancel</button>}
-          panels={[
-            {
-              id: "first",
-              label: "First",
-              content: (
-                <>
-                  <ReferencePicker
-                    label="Identity"
-                    value={identityId}
-                    onChange={setIdentityId}
-                    choices={[
-                      { id: "id-1", label: "Hoya bella" },
-                      { id: "id-2", label: "Monstera deliciosa" },
-                    ]}
-                  />
-                  <PartialDateField
-                    id="entry-date"
-                    label="Entry date"
-                    value={null}
-                    onChange={() => undefined}
-                    disabled={false}
-                  />
-                </>
-              ),
-            },
-            {
-              id: "second",
-              label: "Second",
-              content: <p>Second section content</p>,
-            },
-          ]}
-        />
+        >
+          <ReferencePicker
+            label="Identity"
+            value={identityId}
+            onChange={setIdentityId}
+            choices={[
+              { id: "id-1", label: "Hoya bella" },
+              { id: "id-2", label: "Monstera deliciosa" },
+            ]}
+          />
+          <PartialDateField
+            id="entry-date"
+            label="Entry date"
+            value={null}
+            onChange={() => undefined}
+            disabled={false}
+          />
+        </FormLayout>
       );
     }
 
@@ -69,8 +54,7 @@ describe("KPI-NO-REMOUNT-001: explicit record-change resets without remounting",
     const view = render(<TrackedHarness recordKey="record-a" />);
     expect(formMounts).toHaveBeenCalledTimes(1);
 
-    // Dirty the picker query, create an incomplete date draft (emitted value stays null),
-    // and switch to the second tab.
+    // Dirty the picker query, create an incomplete date draft (emitted value stays null).
     const picker = screen.getByRole("combobox", { name: /Identity/i });
     await user.type(picker, "Monst");
     expect(picker).toHaveValue("Monst");
@@ -83,19 +67,9 @@ describe("KPI-NO-REMOUNT-001: explicit record-change resets without remounting",
     await user.type(yearInput, "2024");
     expect(yearInput).toHaveValue(2024);
 
-    await user.click(screen.getByRole("tab", { name: "Second" }));
-    expect(screen.getByRole("tab", { name: "Second" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-
-    // Switching recordKey resets panel, picker query, and incomplete date draft WITHOUT remounting.
+    // Switching recordKey resets the picker query and incomplete date draft WITHOUT remounting.
     view.rerender(<TrackedHarness recordKey="record-b" />);
     expect(formMounts).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("tab", { name: "First" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
     expect(screen.getByRole("combobox", { name: /Identity/i })).toHaveValue("");
     expect(screen.getByLabelText("Entry date precision")).toHaveValue("");
   });

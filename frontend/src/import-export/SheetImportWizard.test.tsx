@@ -233,6 +233,7 @@ test("walks every step from an Italian sheet to a created record", async () => {
     preview: () => jsonResponse(previewBody(ready)),
   });
   const steps = await openWizard(user);
+  expect(screen.getByText("Step 1 of 6")).toBeVisible();
 
   await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
   await user.selectOptions(await screen.findByLabelText("Sheet"), "Piante");

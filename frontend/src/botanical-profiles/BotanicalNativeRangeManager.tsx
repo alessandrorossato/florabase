@@ -1,6 +1,11 @@
-import { ActionButton } from "../components/Action";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from "react";
 
 import {
   ApiError,
@@ -9,7 +14,14 @@ import {
   isPresentationRetainedState,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
-import { FieldHelp, InfoDisclosure } from "../components/ContextualHelp";
+import { InfoDisclosure } from "../components/ContextualHelp";
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+  type FormErrorSpec,
+} from "../components/form/formErrors";
 import { NativeRangeEnrichmentPanel } from "./NativeRangeEnrichmentPanel";
 import {
   listGeographicPlaces,
@@ -24,6 +36,20 @@ import {
 import { getT } from "../i18n";
 import { botanicalProfilesCatalog } from "../i18n/catalogs/botanicalProfiles";
 const t = getT(botanicalProfilesCatalog);
+
+const rangeErrorSpec: FormErrorSpec = {
+  codes: {
+    botanical_native_range_exists: "geographic_place_id",
+    geographic_place_not_found: "geographic_place_id",
+  },
+  codeMessages: {
+    botanical_native_range_exists: t(
+      "botanicalNativeRangeManager.thatGeographicPlaceIsAlready",
+    ),
+  },
+  forbidden: t("botanicalNativeRangeManager.florabaseCouldNotAuthorizeThis"),
+  fallback: t("botanicalNativeRangeManager.florabaseCouldNotAddThis"),
+};
 
 type LoadState =
   | {
@@ -49,6 +75,7 @@ export function BotanicalNativeRangeManager({
     auth.state.status === "authenticated" && capability.isAuthorized();
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [mutation, setMutation] = useState<MutationState>({ status: "idle" });
+  const [errors, setErrors] = useState<FormError[]>([]);
   const [selectedPlaceId, setSelectedPlaceId] = useState("");
   const [managing, setManaging] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -105,9 +132,12 @@ export function BotanicalNativeRangeManager({
   const csrfToken = activeCsrfToken(auth.state);
   const pending = mutation.status === "saving";
 
-  async function addRange() {
-    if (!selectedPlaceId || pending || load.status !== "ready" || !csrfToken)
-      return;
+  async function addRange(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || load.status !== "ready" || !csrfToken) return;
+    const found = collectErrors(event.currentTarget);
+    setErrors(found);
+    if (found.length) return;
     setMutation({ status: "saving" });
     try {
       const added = await addBotanicalNativeRange(
@@ -135,28 +165,9 @@ export function BotanicalNativeRangeManager({
         }),
       });
     } catch (error: unknown) {
-      if (error instanceof ApiError && error.status === 401) {
-        setMutation({ status: "idle" });
-        sessionExpired();
-      } else if (error instanceof ApiError && error.status === 409)
-        setMutation({
-          status: "error",
-          message: t(
-            "botanicalNativeRangeManager.thatGeographicPlaceIsAlready",
-          ),
-        });
-      else if (error instanceof ApiError && error.status === 403)
-        setMutation({
-          status: "error",
-          message: t(
-            "botanicalNativeRangeManager.florabaseCouldNotAuthorizeThis",
-          ),
-        });
-      else
-        setMutation({
-          status: "error",
-          message: t("botanicalNativeRangeManager.florabaseCouldNotAddThis"),
-        });
+      setMutation({ status: "idle" });
+      if (error instanceof ApiError && error.status === 401) sessionExpired();
+      else setErrors(formErrorsFrom(error, rangeErrorSpec));
     }
   }
 
@@ -283,11 +294,50 @@ export function BotanicalNativeRangeManager({
             </button>
           ) : (
             <>
-              <div className="native-range-add">
+              <FormLayout
+                errors={errors}
+                pending={pending}
+                onSubmit={(event) => void addRange(event)}
+                cancel={
+                  <button
+                    className="button--secondary"
+                    type="button"
+                    ref={doneButtonRef}
+                    disabled={pending}
+                    onClick={() => {
+                      setSelectedPlaceId("");
+                      setErrors([]);
+                      setMutation({ status: "idle" });
+                      setManaging(false);
+                      requestAnimationFrame(() =>
+                        manageTriggerRef.current?.focus(),
+                      );
+                    }}
+                  >
+                    {t("botanicalNativeRangeManager.done")}
+                  </button>
+                }
+                submit={
+                  <button
+                    className="button--primary"
+                    type="submit"
+                    disabled={pending || availablePlaces.length === 0}
+                  >
+                    {pending
+                      ? t("botanicalNativeRangeManager.saving")
+                      : t("botanicalNativeRangeManager.addPlace")}
+                  </button>
+                }
+              >
                 <ReferencePicker
                   id={`native-range-place-${identityId}`}
+                  fieldName="geographic_place_id"
                   label={t("botanicalNativeRangeManager.geographicPlace")}
-                  describedBy={`native-range-help-${identityId}`}
+                  help={t.rich(
+                    "botanicalNativeRangeManager.selectAnExactNamedArea",
+                    { a: (chunks) => <a href="#/geography">{chunks}</a> },
+                  )}
+                  required
                   openOnFocus={false}
                   placeholder={t(
                     "botanicalNativeRangeManager.chooseAnExactNamedArea",
@@ -303,42 +353,7 @@ export function BotanicalNativeRangeManager({
                     setMutation({ status: "idle" });
                   }}
                 />
-                <div className="actions">
-                  <ActionButton
-                    variant="secondary"
-                    className="button--secondary"
-                    type="button"
-                    ref={doneButtonRef}
-                    disabled={pending}
-                    onClick={() => {
-                      setSelectedPlaceId("");
-                      setMutation({ status: "idle" });
-                      setManaging(false);
-                      requestAnimationFrame(() =>
-                        manageTriggerRef.current?.focus(),
-                      );
-                    }}
-                  >
-                    {t("botanicalNativeRangeManager.done")}
-                  </ActionButton>
-                  <button
-                    type="button"
-                    disabled={pending || !selectedPlaceId}
-                    onClick={() => {
-                      void addRange();
-                    }}
-                  >
-                    {pending
-                      ? t("botanicalNativeRangeManager.saving")
-                      : t("botanicalNativeRangeManager.addPlace")}
-                  </button>
-                </div>
-              </div>
-              <FieldHelp id={`native-range-help-${identityId}`}>
-                {t.rich("botanicalNativeRangeManager.selectAnExactNamedArea", {
-                  a: (chunks) => <a href="#/geography">{chunks}</a>,
-                })}
-              </FieldHelp>
+              </FormLayout>
             </>
           )}
           <InfoDisclosure

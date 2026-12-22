@@ -267,7 +267,6 @@
   .app-content
     :is(
       .overview-grid h4,
-      .form-group-heading,
       .quick-preview h3,
       .native-panel h3,
       .taxonomy-panel h2
@@ -402,30 +401,11 @@
     border-radius: var(--radius-normal);
     background: var(--surface);
   }
-  .app-content .form-section-panel:not([hidden]),
   .task-dialog .form-grid {
     gap: var(--space-4) var(--space-6);
   }
-  .app-content .collection-form .form-section-panel .field {
-    align-content: start;
-    margin: 0;
-  }
-  .app-content .collection-form .form-section-panel .partial-date .field {
-    max-width: 16rem;
-  }
-  .app-content
-    .collection-form
-    .form-section-panel
-    :is(.quantity-controls, .temperature-controls) {
-    max-width: 32rem;
-  }
   .app-content .collection-form select[name="lifecycle"] {
     max-width: 18rem;
-  }
-  .form-section-tabs [role="tab"][aria-selected="true"] {
-    color: var(--primary);
-    background: var(--primary-subtle);
-    border-color: var(--border-strong);
   }
   .task-dialog {
     padding: var(--space-6);
@@ -663,25 +643,8 @@
     width: 100%;
     min-width: 0;
   }
-  /* Scientific names need a readable full row; cultivars and common names share the next row. */
-  .task-dialog .identity-form .form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .task-dialog .identity-form .form-grid > .field--full {
-    grid-column: 1 / -1;
-  }
-  .task-dialog .identity-form .form-section {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
   .task-dialog .supplier-form > h4 {
     grid-column: 1 / -1;
-  }
-  @media (max-width: 48rem) {
-    .task-dialog .identity-form .form-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 
   .app-content .taxonomy-panel {

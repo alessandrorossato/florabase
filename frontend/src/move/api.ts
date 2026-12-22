@@ -1,6 +1,11 @@
+import { getT } from "../i18n";
+import { moveCatalog } from "../i18n/catalogs/move";
+import type { FormErrorSpec } from "../components/form/formErrors";
 /** MOVE-001: one dated Move for every material record (single record, bulk, QR scan). */
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+
+const t = getT(moveCatalog);
 
 export type MoveKind = components["schemas"]["BulkReference"]["kind"];
 export interface MoveTarget {
@@ -111,3 +116,9 @@ export function locationEdit<T extends { location_id?: string | null }>(
   delete rest.location_id;
   return { ...rest, location_correction: false };
 }
+
+export const moveErrorSpec: FormErrorSpec = {
+  codes: { target_location_not_found: "target_location_id" },
+  forbidden: t("moveDialog.sessionProtectionChangedNoRecords"),
+  fallback: t("moveDialog.couldNotCompleteTheMove"),
+};

@@ -1,3 +1,4 @@
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { pickReference } from "../test/referencePicker";
 import type { ComponentProps } from "react";
 import {
@@ -148,38 +149,31 @@ test("creates, edits, and deletes a path-aware ProvenanceSite", async () => {
   render(siteManagerElement({ places: [world], csrfToken: "csrf" }));
   await screen.findByText("No provenance sites recorded.");
   await user.click(screen.getByRole("button", { name: "New provenance site" }));
-  await user.click(screen.getByRole("tab", { name: "Essentials" }));
   await user.type(
     screen.getByLabelText("Provenance site name"),
     "Monte Pellegrino",
   );
-  await user.click(screen.getByRole("tab", { name: "Essentials" }));
   await pickReference(
     user,
     screen.getByLabelText("Geographic place"),
     world.display_path,
   );
-  await user.click(screen.getByRole("tab", { name: "Coordinates" }));
   await user.type(
     screen.getByLabelText("Latitude (WGS84 decimal)"),
     "38.166667",
   );
-  await user.click(screen.getByRole("tab", { name: "Coordinates" }));
   await user.type(
     screen.getByLabelText("Longitude (WGS84 decimal)"),
     "13.350000",
   );
-  await user.click(screen.getByRole("tab", { name: "Coordinates" }));
   await user.type(
     screen.getByLabelText("Coordinate accuracy in metres"),
     "25.5",
   );
-  await user.click(screen.getByRole("tab", { name: "Notes" }));
   await user.type(
     screen.getByLabelText("Notes", { selector: "textarea" }),
     "Historical label",
   );
-  await user.click(screen.getByRole("tab", { name: "Notes" }));
   await user.click(
     screen.getByRole("button", { name: "Save provenance site" }),
   );
@@ -198,14 +192,11 @@ test("creates, edits, and deletes a path-aware ProvenanceSite", async () => {
   expect(new Headers(post?.init?.headers).get("X-CSRF-Token")).toBe("csrf");
 
   await user.click(screen.getByRole("button", { name: "Edit" }));
-  await user.click(screen.getByRole("tab", { name: "Essentials" }));
   await user.clear(screen.getByLabelText("Provenance site name"));
-  await user.click(screen.getByRole("tab", { name: "Essentials" }));
   await user.type(
     screen.getByLabelText("Provenance site name"),
     "Monte Pellegrino ridge",
   );
-  await user.click(screen.getByRole("tab", { name: "Notes" }));
   await user.click(
     screen.getByRole("button", { name: "Save provenance site" }),
   );
@@ -242,8 +233,15 @@ test("shows an actionable coordinate-pair validation error", async () => {
           {
             detail: [
               {
-                loc: ["body", "longitude"],
-                msg: "Longitude is required with latitude",
+                loc: ["body", "name"],
+                msg: "Value error, Name must not contain control characters",
+                type: "value_error",
+              },
+              {
+                loc: ["body", "notes"],
+                msg: "String should have at most 20000 characters",
+                type: "string_too_long",
+                ctx: { max_length: 20000 },
               },
             ],
           },
@@ -257,34 +255,41 @@ test("shows an actionable coordinate-pair validation error", async () => {
   render(siteManagerElement({ places: [world], csrfToken: "csrf" }));
   await screen.findByText("No provenance sites recorded.");
   await user.click(screen.getByRole("button", { name: "New provenance site" }));
-  await user.click(screen.getByRole("tab", { name: "Essentials" }));
   await user.type(
     screen.getByLabelText("Provenance site name"),
     "Half coordinate",
   );
-  await user.click(screen.getByRole("tab", { name: "Coordinates" }));
   await user.type(screen.getByLabelText("Latitude (WGS84 decimal)"), "38");
-  await user.click(screen.getByRole("tab", { name: "Notes" }));
   await user.click(
     screen.getByRole("button", { name: "Save provenance site" }),
   );
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "Latitude and longitude must be entered together",
+  await expectInvalidField(
+    screen.getByLabelText("Longitude (WGS84 decimal)"),
+    "Latitude and longitude must be entered together.",
   );
-  await waitFor(() => {
-    expect(screen.getByRole("tab", { name: "Coordinates" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByLabelText("Longitude (WGS84 decimal)")).toHaveFocus();
-  });
-  expect(screen.getByLabelText("Latitude (WGS84 decimal)")).toHaveValue(38);
-  await user.click(screen.getByRole("tab", { name: "Essentials" }));
+  await user.clear(screen.getByLabelText("Latitude (WGS84 decimal)"));
+  await user.type(screen.getByLabelText("Coordinate accuracy in metres"), "5");
+  await user.click(
+    screen.getByRole("button", { name: "Save provenance site" }),
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Coordinate accuracy in metres"),
+    "Coordinate accuracy needs a latitude and a longitude.",
+  );
+  await user.clear(screen.getByLabelText("Coordinate accuracy in metres"));
+  await user.click(
+    screen.getByRole("button", { name: "Save provenance site" }),
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Provenance site name"),
+    "Name must not contain control characters",
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Notes", { selector: "textarea" }),
+    "Use at most 20000 characters.",
+    { focused: false },
+  );
   await user.type(screen.getByLabelText("Provenance site name"), " corrected");
-  expect(screen.getByRole("tab", { name: "Essentials" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
   expect(screen.getByLabelText("Provenance site name")).toHaveFocus();
 });
 

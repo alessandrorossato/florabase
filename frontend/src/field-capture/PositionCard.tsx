@@ -107,6 +107,8 @@ export function PositionCard({
   const hasCoords = Boolean(latitude.trim() && longitude.trim());
   const latNum = Number(latitude);
   const lonNum = Number(longitude);
+  // A half-entered position is something to correct, so its fields stay on the page.
+  const partial = Boolean(latitude.trim()) !== Boolean(longitude.trim());
   const validPair =
     hasCoords &&
     Number.isFinite(latNum) &&
@@ -254,7 +256,7 @@ export function PositionCard({
         </div>
       )}
 
-      {editing && (
+      {(editing || partial) && (
         <CoordinateFields
           latitude={latitude}
           longitude={longitude}

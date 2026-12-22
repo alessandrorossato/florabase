@@ -132,61 +132,6 @@
     max-width: none;
     padding: var(--space-4) var(--space-6);
   }
-  .supplier-form .form-section-tabs {
-    margin-block: var(--space-3);
-  }
-  .app-content .suppliers-workspace .form-sections--page {
-    display: block;
-  }
-  .app-content .suppliers-workspace .form-sections--page > .form-section-panel {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: var(--space-3) var(--space-6);
-    margin: 0;
-    padding: var(--space-6) 0;
-    border-top: 1px solid var(--border);
-  }
-  .app-content
-    .suppliers-workspace
-    .form-sections--page
-    .form-section-panel
-    > h3 {
-    grid-column: 1 / -1;
-    margin: 0;
-    font: var(--type-h3);
-  }
-  .app-content
-    .suppliers-workspace
-    .form-sections--page
-    [data-form-panel="contact"]
-    > .field:last-child {
-    grid-column: 1 / -1;
-  }
-  .app-content
-    .suppliers-workspace
-    .form-sections--page
-    > .form-section-footer {
-    grid-column: 1 / -1;
-    position: static;
-    margin: 0;
-    padding: var(--space-3) 0;
-    border-top: 1px solid var(--border);
-    background: transparent;
-  }
-  .app-content .suppliers-workspace .edit-workspace-modal .form-section-footer {
-    position: static;
-    background: var(--surface);
-  }
-  @media (min-height: 40rem) and (min-width: 48.01rem) {
-    .app-content
-      .suppliers-workspace
-      .supplier-form
-      .form-sections--edit
-      :is(input, select, textarea) {
-      scroll-margin-block-end: 6rem;
-    }
-  }
 
   /* Full-width dashboard detail: one state band, then semantic sections. */
   .app-content .suppliers-workspace .supplier-detail .detail-header {
@@ -257,12 +202,6 @@
       gap: var(--space-2);
       padding-inline: var(--space-2);
       grid-template-columns: minmax(0, 1fr) minmax(5rem, 0.65fr);
-    }
-    .app-content
-      .suppliers-workspace
-      .form-sections--page
-      > .form-section-panel {
-      grid-template-columns: minmax(0, 1fr);
     }
     .app-content .suppliers-workspace .supplier-overview {
       grid-template-columns: minmax(0, 1fr);

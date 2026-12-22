@@ -1,9 +1,6 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 import type { components } from "../api/schema";
-import {
-  ApiError,
-  requestJson,
-  type ProtectedRequestCapability,
-} from "../auth/api";
+import { requestJson, type ProtectedRequestCapability } from "../auth/api";
 import { getT } from "../i18n";
 import { sowingsCatalog } from "../i18n/catalogs/sowings";
 const t = getT(sowingsCatalog);
@@ -182,77 +179,19 @@ export function createPlantGroupFromSowing(
   );
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-const fieldLabels: Record<string, string> = {
-  seed_lot_id: t("api.seedLot"),
-  label: t("api.sowingLabel"),
-  sowing_date: t("api.sowingDate"),
-  quantity: t("api.quantitySown"),
-  germinated_count: t("api.germinatedCount"),
-  location_id: t("api.currentLocation"),
-  substrate: t("api.substrate"),
-  method_container: t("api.methodOrContainer"),
-  pretreatment: t("api.pretreatment"),
-  temperature_min_c: t("api.minimumTemperature"),
-  temperature_max_c: t("api.maximumTemperature"),
-  environment: t("api.environment"),
-  lifecycle: t("api.lifecycle"),
-  notes: t("api.notes"),
+export const sowingErrorSpec: FormErrorSpec = {
+  codes: {
+    seed_lot_not_found: "seed_lot_id",
+    seed_lot_reversed: "seed_lot_id",
+    location_not_found: "location_id",
+    location_scope_not_supported: "location_id",
+    observations_exceed_seeds: "quantity.value",
+    sowing_after_observation: "sowing_date",
+  },
+  codeMessages: {
+    observations_exceed_seeds: t("api.theExactSeedCountCannot"),
+    sowing_after_observation: t("api.theExactSowingDateCannot"),
+  },
+  forbidden: t("sowingScreen.florabaseCouldNotAuthorizeThis"),
+  fallback: t("sowingScreen.florabaseCouldNotSaveOr"),
 };
-
-export function sowingValidationMessages(error: ApiError): string[] {
-  if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return [t("api.checkTheSowingDetailsAnd")];
-  return Array.from(
-    new Set(
-      error.body.detail.map((item: unknown) => {
-        if (!isRecord(item)) return t("api.checkTheSowingDetailsAnd");
-        const location: unknown[] = Array.isArray(item.loc)
-          ? (item.loc as unknown[])
-          : [];
-        const field = [...location]
-          .reverse()
-          .find(
-            (part): part is string =>
-              typeof part === "string" && part in fieldLabels,
-          );
-        const label = field ? fieldLabels[field] : undefined;
-        const message = typeof item.msg === "string" ? item.msg : "";
-        const lower = message.toLocaleLowerCase();
-        if (lower.includes("germinated") && lower.includes("quantity"))
-          return t("api.germinatedCountCannotExceedAn");
-        if (lower.includes("temperature"))
-          return t("api.minimumTemperatureCannotBeGreater");
-        if (lower.includes("not found"))
-          return t("api.noLongerExistsRefreshThe", {
-            value: label ?? t("api.aSelectedReference"),
-          });
-        if (
-          lower.includes("greater than 0") ||
-          lower.includes("greater than zero")
-        )
-          return t("api.mustBeGreaterThanZero", {
-            value: label ?? t("api.quantity"),
-          });
-        return label
-          ? t("api.checkAndTryAgain", {
-              localeLowerCase: label.toLocaleLowerCase(),
-            })
-          : t("api.checkTheSowingDetailsAnd");
-      }),
-    ),
-  );
-}
-
-export function sowingConflictMessage(error: ApiError): string | null {
-  if (!isRecord(error.body) || !isRecord(error.body.detail)) return null;
-  const code = error.body.detail.code;
-  if (code === "observations_exceed_seeds")
-    return t("api.theExactSeedCountCannot");
-  if (code === "sowing_after_observation")
-    return t("api.theExactSowingDateCannot");
-  return null;
-}

@@ -5,6 +5,7 @@ import {
   type CoordinateAxis,
   type DmsCoordinate,
 } from "./coordinates";
+import { Field, FieldGroup } from "../components/form/Field";
 import { getT } from "../i18n";
 import { provenanceSitesCatalog } from "../i18n/catalogs/provenanceSites";
 const t = getT(provenanceSitesCatalog);
@@ -106,94 +107,107 @@ export function CoordinateFields({
               ? t("coordinateFields.latitude")
               : t("coordinateFields.longitude");
           return mode === "decimal" ? (
-            <div className="field" key={axis}>
-              <label htmlFor={`site-${axis}`}>
-                {t("coordinateFields.wgs84Decimal", { title })}
-              </label>
-              <input
-                id={`site-${axis}`}
-                type="number"
-                step="any"
-                min={axis === "latitude" ? -90 : -180}
-                max={axis === "latitude" ? 90 : 180}
-                disabled={disabled}
-                value={axis === "latitude" ? latitude : longitude}
-                onChange={(event) => {
-                  onChange(
-                    axis === "latitude" ? event.currentTarget.value : latitude,
-                    axis === "longitude"
-                      ? event.currentTarget.value
-                      : longitude,
-                  );
-                }}
-              />
-            </div>
+            <Field
+              key={axis}
+              name={axis}
+              id={`site-${axis}`}
+              label={t("coordinateFields.wgs84Decimal", { title })}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  type="number"
+                  step="any"
+                  min={axis === "latitude" ? -90 : -180}
+                  max={axis === "latitude" ? 90 : 180}
+                  disabled={disabled}
+                  value={axis === "latitude" ? latitude : longitude}
+                  onChange={(event) => {
+                    onChange(
+                      axis === "latitude"
+                        ? event.currentTarget.value
+                        : latitude,
+                      axis === "longitude"
+                        ? event.currentTarget.value
+                        : longitude,
+                    );
+                  }}
+                />
+              )}
+            </Field>
           ) : (
-            <fieldset className="dms-coordinate" key={axis}>
-              <legend>{title}</legend>
+            <FieldGroup
+              key={axis}
+              name={axis}
+              label={title}
+              help={t("coordinateFields.minutes059Seconds0")}
+              className="dms-coordinate"
+            >
               <div className="dms-parts">
                 {(["degrees", "minutes", "seconds"] as const).map((key) => (
-                  <div className="field" key={key}>
-                    <label htmlFor={`site-${axis}-${key}`}>
-                      {key[0].toUpperCase() + key.slice(1)}
-                    </label>
-                    <input
-                      id={`site-${axis}-${key}`}
-                      ref={
-                        key === "degrees"
-                          ? axis === "latitude"
-                            ? lat
-                            : lon
-                          : undefined
-                      }
-                      aria-describedby={`site-${axis}-dms-help`}
-                      type="number"
-                      min={0}
-                      max={
-                        key === "degrees"
-                          ? axis === "latitude"
-                            ? 90
-                            : 180
-                          : key === "minutes"
-                            ? 59
-                            : undefined
-                      }
-                      step={key === "seconds" ? "any" : "1"}
-                      disabled={disabled}
-                      value={parts[axis][key]}
-                      onChange={(event) => {
-                        update(axis, key, event.currentTarget.value);
-                      }}
-                    />
-                  </div>
-                ))}
-                <div className="field">
-                  <label htmlFor={`site-${axis}-direction`}>
-                    {t("coordinateFields.hemisphere")}
-                  </label>
-                  <select
-                    id={`site-${axis}-direction`}
-                    disabled={disabled}
-                    value={parts[axis].direction}
-                    onChange={(event) => {
-                      update(axis, "direction", event.currentTarget.value);
-                    }}
+                  <Field
+                    key={key}
+                    name={`${axis}.${key}`}
+                    id={`site-${axis}-${key}`}
+                    label={key[0].toUpperCase() + key.slice(1)}
                   >
-                    {(axis === "latitude" ? ["N", "S"] : ["E", "W"]).map(
-                      (value) => (
-                        <option key={value} value={value}>
-                          {value}
-                        </option>
-                      ),
+                    {(control) => (
+                      <input
+                        {...control}
+                        ref={
+                          key === "degrees"
+                            ? axis === "latitude"
+                              ? lat
+                              : lon
+                            : undefined
+                        }
+                        type="number"
+                        min={0}
+                        max={
+                          key === "degrees"
+                            ? axis === "latitude"
+                              ? 90
+                              : 180
+                            : key === "minutes"
+                              ? 59
+                              : undefined
+                        }
+                        step={key === "seconds" ? "any" : "1"}
+                        disabled={disabled}
+                        value={parts[axis][key]}
+                        onChange={(event) => {
+                          update(axis, key, event.currentTarget.value);
+                        }}
+                      />
                     )}
-                  </select>
-                </div>
+                  </Field>
+                ))}
+                <Field
+                  name={`${axis}.direction`}
+                  id={`site-${axis}-direction`}
+                  label={t("coordinateFields.hemisphere")}
+                >
+                  {(control) => (
+                    <select
+                      {...control}
+                      disabled={disabled}
+                      value={parts[axis].direction}
+                      onChange={(event) => {
+                        update(axis, "direction", event.currentTarget.value);
+                      }}
+                    >
+                      {(axis === "latitude" ? ["N", "S"] : ["E", "W"]).map(
+                        (value) => (
+                          <option key={value} value={value}>
+                            {value}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  )}
+                </Field>
               </div>
-              <p className="field-help" id={`site-${axis}-dms-help`}>
-                {dmsToDecimal(parts[axis], axis).error ??
-                  t("coordinateFields.minutes059Seconds0")}
-              </p>
-            </fieldset>
+            </FieldGroup>
           );
         })}
       </div>

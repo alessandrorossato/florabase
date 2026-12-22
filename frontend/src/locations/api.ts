@@ -1,3 +1,4 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 import type { components } from "../api/schema";
 import {
   ApiError,
@@ -13,54 +14,29 @@ export type LocationCreate = components["schemas"]["LocationCreate"];
 export type LocationUpdate = components["schemas"]["LocationUpdate"];
 export type LocationResponse = components["schemas"]["LocationResponse"];
 export type LocationUsageScope = components["schemas"]["LocationUsageScope"];
-type HTTPValidationError = components["schemas"]["HTTPValidationError"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-export function locationValidationMessages(error: ApiError): string[] {
-  if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return [t("api.checkTheLocationDetailsAnd")];
-  const detail = error.body as HTTPValidationError;
-  return Array.from(
-    new Set(
-      (detail.detail ?? []).map((item) => {
-        const field = item.loc.at(-1);
-        if (field === "name" && item.msg.toLowerCase().includes("blank"))
-          return t("api.nameCannotBeBlank");
-        if (
-          field === "name" &&
-          item.msg.toLowerCase().includes("control character")
-        )
-          return t("api.nameContainsAnUnsupportedCharacter");
-        if (field === "name" && item.type === "string_too_long")
-          return t("api.nameIsTooLong");
-        return t("api.checkTheLocationDetailsAnd");
-      }),
-    ),
-  );
-}
-
-export function locationConflictMessage(error: ApiError): string | null {
-  if (!isRecord(error.body) || !isRecord(error.body.detail)) return null;
-  const code = error.body.detail.code;
-  if (code === "location_cycle") return t("api.thatParentWouldCreateA");
-  if (code === "location_active_descendants")
-    return t("api.retireActiveDescendantsBeforeRetiring");
-  if (code === "location_retired_ancestor")
-    return t("api.reactivateRetiredAncestorsBeforeMaking");
-  if (code === "location_parent_not_found")
-    return t("api.theSelectedParentNoLonger");
-  if (code === "location_scope_in_use")
-    return typeof error.body.detail.message === "string"
-      ? error.body.detail.message
-      : t("api.thatScopeIsStillUsed");
-  if (code === "location_has_children")
-    return t("api.moveOrDeleteChildLocations");
-  if (code === "location_in_use") return t("api.thisLocationIsRetainedBy");
-  return null;
-}
+export const locationErrorSpec: FormErrorSpec = {
+  codes: {
+    location_parent_not_found: "parent_id",
+    location_cycle: "parent_id",
+    location_retired_ancestor: "parent_id",
+    location_scope_in_use: "usage_scopes",
+  },
+  codeMessages: {
+    location_cycle: t("api.thatParentWouldCreateA"),
+    location_active_descendants: t("api.retireActiveDescendantsBeforeRetiring"),
+    location_retired_ancestor: t("api.reactivateRetiredAncestorsBeforeMaking"),
+    location_parent_not_found: t("api.theSelectedParentNoLonger"),
+    location_has_children: t("api.moveOrDeleteChildLocations"),
+    location_in_use: t("api.thisLocationIsRetainedBy"),
+  },
+  forbidden: t("locationScreen.florabaseCouldNotAuthorizeThis"),
+  fallback: t("locationScreen.florabaseCouldNotSaveOr"),
+};
 
 const blockerMeta: Partial<
   Record<string, { format: (count: number) => string; href: string }>

@@ -24,7 +24,9 @@ import { PasswordChangeContext, useAuth } from "../auth/context";
 import { isNativeBearerTransport } from "../auth/transport";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
-import { FieldLabel } from "../components/FieldLabel";
+import { Field } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import type { FormError } from "../components/form/formErrors";
 
 import { isRecordTaskNavigation } from "../components/recordNavigation";
 import { isNativeShell } from "../mobile/runtime";
@@ -51,12 +53,6 @@ interface BrowserNavigateEvent extends Event {
   navigationType: string;
 }
 
-type ErrorField = "current" | "new" | "confirm";
-interface FormError {
-  message: string;
-  field?: ErrorField;
-}
-
 function changeError(error: unknown): FormError {
   if (error instanceof ApiError) {
     const body = error.body as { detail?: { code?: string } } | null;
@@ -65,18 +61,19 @@ function changeError(error: unknown): FormError {
       body?.detail?.code === "invalid_current_password"
     ) {
       return {
-        field: "current",
+        field: "current_password",
         message: t("accountScreen.currentPasswordIsIncorrect"),
       };
     }
     if (error.status === 403) {
       return {
+        field: null,
         message: t("accountScreen.refreshThisPageToRestore"),
       };
     }
     if (error.status === 422) {
       return {
-        field: "new",
+        field: "new_password",
         message:
           body?.detail?.code === "password_unchanged"
             ? t("accountScreen.chooseADifferentPassword")
@@ -86,6 +83,7 @@ function changeError(error: unknown): FormError {
     if (error.status === 429) {
       const seconds = Number(error.retryAfter);
       return {
+        field: null,
         message:
           Number.isSafeInteger(seconds) && seconds > 0
             ? t("accountScreen.tooManyAttemptsTryAgain", {
@@ -96,6 +94,7 @@ function changeError(error: unknown): FormError {
     }
   }
   return {
+    field: null,
     message: t("accountScreen.thePasswordChangeCouldNot"),
   };
 }
@@ -130,10 +129,9 @@ export function AccountScreen({
   const newInput = useRef<HTMLInputElement>(null);
   const confirmInput = useRef<HTMLInputElement>(null);
   const revokeTokensInput = useRef<HTMLInputElement>(null);
-  const notice = useRef<HTMLParagraphElement>(null);
   const dirty = useRef(false);
   const submitting = useRef(false);
-  const [error, setError] = useState<FormError>();
+  const [errors, setErrors] = useState<FormError[]>([]);
   const [success, setSuccess] = useState(false);
   const [devices, setDevices] = useState<DeviceSessionItem[]>([]);
   const [devicesLoadedKey, setDevicesLoadedKey] = useState<number | null>(null);
@@ -283,13 +281,12 @@ export function AccountScreen({
     };
   }, [hasInput, pending]);
 
-  useEffect(() => {
-    if (!error) return;
-    if (error.field === "current") currentInput.current?.focus();
-    else if (error.field === "new") newInput.current?.focus();
-    else if (error.field === "confirm") confirmInput.current?.focus();
-    else notice.current?.focus();
-  }, [error]);
+  function noteInput() {
+    dirty.current = [currentInput, newInput, confirmInput].some((input) =>
+      Boolean(input.current?.value),
+    );
+    setHasInput(dirty.current);
+  }
 
   async function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
@@ -297,35 +294,31 @@ export function AccountScreen({
     const current = currentInput.current?.value ?? "";
     const next = newInput.current?.value ?? "";
     const revokeApiTokens = revokeTokensInput.current?.checked ?? false;
+    const found: FormError[] = [];
     const currentLength = Array.from(current).length;
-    if (currentLength < 1 || currentLength > 1024) {
-      setError({
-        field: "current",
+    if (currentLength < 1 || currentLength > 1024)
+      found.push({
+        field: "current_password",
         message: t("accountScreen.enterYourCurrentPassword"),
       });
-      return;
-    }
     const newLength = Array.from(next).length;
-    if (newLength < 12 || newLength > 1024) {
-      setError({
-        field: "new",
+    if (newLength < 12 || newLength > 1024)
+      found.push({
+        field: "new_password",
         message: t("accountScreen.use12To1024Characters"),
       });
-      return;
-    }
-    if (next !== confirmInput.current?.value) {
-      setError({
-        field: "confirm",
+    if (next !== confirmInput.current?.value)
+      found.push({
+        field: "confirm_password",
         message: t("accountScreen.theNewPasswordsDoNot"),
       });
-      return;
-    }
+    setErrors(found);
+    if (found.length) return;
     submitting.current = true;
     event.currentTarget.reset();
     dirty.current = false;
     setHasInput(false);
     clearFormChanged();
-    setError(undefined);
     setSuccess(false);
     try {
       const changed = await passwordChange.submit({
@@ -338,7 +331,7 @@ export function AccountScreen({
         setDevicesReload((count) => count + 1);
       }
     } catch (failure: unknown) {
-      setError(changeError(failure));
+      setErrors([changeError(failure)]);
     } finally {
       submitting.current = false;
     }
@@ -427,73 +420,72 @@ export function AccountScreen({
             ) : (
               <>
                 <p>{t("accountScreen.otherBrowserSessionsAndConnected")}</p>
-                <form
+                <FormLayout
                   aria-labelledby="change-password-heading"
-                  aria-busy={pending}
-                  noValidate
+                  errors={errors}
+                  pending={pending}
                   onSubmit={(event) => void submit(event)}
-                  onChange={() => {
-                    dirty.current = [currentInput, newInput, confirmInput].some(
-                      (input) => Boolean(input.current?.value),
-                    );
-                    setHasInput(dirty.current);
-                  }}
+                  submit={
+                    <button
+                      className="button--primary"
+                      type="submit"
+                      disabled={pending}
+                    >
+                      {pending
+                        ? t("accountScreen.changingPassword")
+                        : t("accountScreen.changePassword")}
+                    </button>
+                  }
                 >
                   {(
                     [
                       [
                         "current",
+                        "current_password",
                         t("accountScreen.currentPassword"),
                         currentInput,
                         "current-password",
                       ],
                       [
                         "new",
+                        "new_password",
                         t("accountScreen.newPassword"),
                         newInput,
                         "new-password",
                       ],
                       [
                         "confirm",
+                        "confirm_password",
                         t("accountScreen.confirmNewPassword"),
                         confirmInput,
                         "new-password",
                       ],
                     ] as const
-                  ).map(([field, label, ref, autoComplete]) => (
-                    <div className="field" key={field}>
-                      <FieldLabel
-                        required
-                        htmlFor={`account-password-${field}`}
-                      >
-                        {label}
-                      </FieldLabel>
-                      <input
-                        id={`account-password-${field}`}
-                        ref={ref}
-                        name={`account-password-${field}`}
-                        type="password"
-                        autoComplete={autoComplete}
-                        disabled={pending}
-                        required
-                        aria-invalid={error?.field === field || undefined}
-                        aria-describedby={
-                          [
-                            field === "new" ? "account-password-policy" : "",
-                            error?.field === field
-                              ? "account-password-error"
-                              : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" ") || undefined
-                        }
-                      />
-                      {field === "new" && (
-                        <p id="account-password-policy">
-                          {t("accountScreen.n12To1024Characters")}
-                        </p>
+                  ).map(([field, name, label, ref, autoComplete]) => (
+                    <Field
+                      key={field}
+                      name={name}
+                      id={`account-password-${field}`}
+                      label={label}
+                      required
+                      help={
+                        field === "new"
+                          ? t("accountScreen.n12To1024Characters")
+                          : undefined
+                      }
+                    >
+                      {(control) => (
+                        <input
+                          {...control}
+                          ref={ref}
+                          name={`account-password-${field}`}
+                          type="password"
+                          autoComplete={autoComplete}
+                          disabled={pending}
+                          onChange={noteInput}
+                        />
                       )}
-                    </div>
+                    </Field>
                   ))}
                   <div className="field">
                     <label className="checkbox-label">
@@ -510,26 +502,10 @@ export function AccountScreen({
                       {t("accountScreen.apiTokensKeepWorking")}
                     </p>
                   </div>
-                  {error && (
-                    <p
-                      id="account-password-error"
-                      className="notice notice--error"
-                      role="alert"
-                      ref={notice}
-                      tabIndex={-1}
-                    >
-                      {error.message}
-                    </p>
-                  )}
                   {success && (
                     <p role="status">{t("accountScreen.passwordChanged")}</p>
                   )}
-                  <button type="submit" disabled={pending}>
-                    {pending
-                      ? t("accountScreen.changingPassword")
-                      : t("accountScreen.changePassword")}
-                  </button>
-                </form>
+                </FormLayout>
               </>
             )}
           </section>

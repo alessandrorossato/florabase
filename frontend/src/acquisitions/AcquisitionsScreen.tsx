@@ -1,3 +1,10 @@
+import { Field, FieldGroup } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import { PageFrame } from "../components/PageFrame";
 /**
  * ACQUISITION-001: acquisitions list and detail. An acquisition groups the materials received
@@ -27,7 +34,6 @@ import {
   DirectoryFilterSelect,
   DirectoryTools,
 } from "../components/DirectoryTools";
-import { FieldHelp } from "../components/ContextualHelp";
 import { DirectorySearch, OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { setRecordRoute } from "../components/recordNavigation";
@@ -60,6 +66,7 @@ import {
   provenanceTypes,
   unlinkMaterial,
   updateAcquisition,
+  acquisitionErrorSpec,
   type AcquisitionCreate,
   type AcquisitionDetail,
   type AcquisitionList,
@@ -613,7 +620,7 @@ function AcquisitionFormDialog({
   const { capability, sessionExpired } = auth;
   const id = useId();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<FormError[]>([]);
   const [next, setNext] = useState<string | null>(null);
 
   useEffect(() => {
@@ -652,8 +659,20 @@ function AcquisitionFormDialog({
     };
     if (initial?.received_on && year === String(initial.received_on.year))
       body.received_on = initial.received_on;
+    const found = collectErrors(
+      event.currentTarget,
+      year && !/^[0-9]{4}$/.test(year)
+        ? [
+            {
+              field: "received_on.year",
+              message: t("acquisitionsScreen.enterFourDigits"),
+            },
+          ]
+        : [],
+    );
+    setErrors(found);
+    if (found.length) return;
     setBusy(true);
-    setError("");
     (initial
       ? updateAcquisition(initial.id, body, token, capability)
       : createAcquisition(body, token, capability)
@@ -663,10 +682,7 @@ function AcquisitionFormDialog({
         if (isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else
-          setError(
-            detailMessage(failure, t("acquisitionsScreen.couldNotSaveRetry")),
-          );
+        else setErrors(formErrorsFrom(failure, acquisitionErrorSpec));
       })
       .finally(() => {
         setBusy(false);
@@ -681,103 +697,13 @@ function AcquisitionFormDialog({
         if (!busy) onCancel();
       }}
     >
-      <h2>{title}</h2>
-      <form className="acquisition-form" onSubmit={submit}>
-        <div className="field">
-          <label htmlFor={`${id}-number`}>
-            {t("acquisitionsScreen.accessionNumber")}
-          </label>
-          <input
-            id={`${id}-number`}
-            name="accession_number"
-            maxLength={64}
-            defaultValue={initial?.accession_number ?? ""}
-            placeholder={
-              next
-                ? t("acquisitionsScreen.next", { next })
-                : t("acquisitionsScreen.notRecorded")
-            }
-            disabled={busy}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-type`}>
-            {t("acquisitionsScreen.itf2ProvenanceType")}
-          </label>
-          <select
-            id={`${id}-type`}
-            name="provenance_type"
-            defaultValue={initial?.provenance_type ?? "U"}
-            disabled={busy}
-          >
-            {provenanceTypes.map((value) => (
-              <option key={value} value={value}>
-                {provenanceTypeLabels[value]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-year`}>
-            {t("acquisitionsScreen.yearReceived")}
-          </label>
-          <input
-            id={`${id}-year`}
-            name="year"
-            inputMode="numeric"
-            pattern="[0-9]{4}"
-            defaultValue={initial?.received_on?.year ?? ""}
-            disabled={busy}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-collector`}>
-            {t("acquisitionsScreen.collector")}
-          </label>
-          <input
-            id={`${id}-collector`}
-            name="collector"
-            maxLength={200}
-            defaultValue={initial?.collector ?? ""}
-            disabled={busy}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-collector-number`}>
-            {t("acquisitionsScreen.collectorNumber")}
-          </label>
-          <input
-            id={`${id}-collector-number`}
-            name="collector_number"
-            maxLength={64}
-            defaultValue={initial?.collector_number ?? ""}
-            disabled={busy}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-permit`}>
-            {t("acquisitionsScreen.permitReference")}
-          </label>
-          <input
-            id={`${id}-permit`}
-            name="permit_reference"
-            maxLength={255}
-            defaultValue={initial?.permit_reference ?? ""}
-            disabled={busy}
-          />
-        </div>
-        <div className="field field--full">
-          <label htmlFor={`${id}-notes`}>{t("acquisitionsScreen.notes")}</label>
-          <textarea
-            id={`${id}-notes`}
-            name="notes"
-            maxLength={20000}
-            defaultValue={initial?.notes ?? ""}
-            disabled={busy}
-          />
-        </div>
-        {error && <p role="alert">{error}</p>}
-        <div className="form-actions">
+      <FormLayout
+        className="acquisition-form"
+        onSubmit={submit}
+        errors={errors}
+        pending={busy}
+        header={<h2>{title}</h2>}
+        cancel={
           <button
             type="button"
             className="button--secondary"
@@ -786,13 +712,133 @@ function AcquisitionFormDialog({
           >
             {t("acquisitionsScreen.cancel")}
           </button>
-          <button type="submit" disabled={busy}>
+        }
+        submit={
+          <button className="button--primary" type="submit" disabled={busy}>
             {busy
               ? t("acquisitionsScreen.saving")
               : t("acquisitionsScreen.save")}
           </button>
-        </div>
-      </form>
+        }
+      >
+        <Field
+          name="accession_number"
+          id={`${id}-number`}
+          label={t("acquisitionsScreen.accessionNumber")}
+        >
+          {(control) => (
+            <input
+              {...control}
+              name="accession_number"
+              maxLength={64}
+              defaultValue={initial?.accession_number ?? ""}
+              placeholder={
+                next
+                  ? t("acquisitionsScreen.next", { next })
+                  : t("acquisitionsScreen.notRecorded")
+              }
+              disabled={busy}
+            />
+          )}
+        </Field>
+        <Field
+          name="provenance_type"
+          id={`${id}-type`}
+          label={t("acquisitionsScreen.itf2ProvenanceType")}
+        >
+          {(control) => (
+            <select
+              {...control}
+              name="provenance_type"
+              defaultValue={initial?.provenance_type ?? "U"}
+              disabled={busy}
+            >
+              {provenanceTypes.map((value) => (
+                <option key={value} value={value}>
+                  {provenanceTypeLabels[value]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field
+          name="received_on.year"
+          id={`${id}-year`}
+          label={t("acquisitionsScreen.yearReceived")}
+        >
+          {(control) => (
+            <input
+              {...control}
+              name="year"
+              inputMode="numeric"
+              pattern="[0-9]{4}"
+              defaultValue={initial?.received_on?.year ?? ""}
+              disabled={busy}
+            />
+          )}
+        </Field>
+        <Field
+          name="collector"
+          id={`${id}-collector`}
+          label={t("acquisitionsScreen.collector")}
+        >
+          {(control) => (
+            <input
+              {...control}
+              name="collector"
+              maxLength={200}
+              defaultValue={initial?.collector ?? ""}
+              disabled={busy}
+            />
+          )}
+        </Field>
+        <Field
+          name="collector_number"
+          id={`${id}-collector-number`}
+          label={t("acquisitionsScreen.collectorNumber")}
+        >
+          {(control) => (
+            <input
+              {...control}
+              name="collector_number"
+              maxLength={64}
+              defaultValue={initial?.collector_number ?? ""}
+              disabled={busy}
+            />
+          )}
+        </Field>
+        <Field
+          name="permit_reference"
+          id={`${id}-permit`}
+          label={t("acquisitionsScreen.permitReference")}
+        >
+          {(control) => (
+            <input
+              {...control}
+              name="permit_reference"
+              maxLength={255}
+              defaultValue={initial?.permit_reference ?? ""}
+              disabled={busy}
+            />
+          )}
+        </Field>
+        <Field
+          name="notes"
+          id={`${id}-notes`}
+          label={t("acquisitionsScreen.notes")}
+          className="field--full"
+        >
+          {(control) => (
+            <textarea
+              {...control}
+              name="notes"
+              maxLength={20000}
+              defaultValue={initial?.notes ?? ""}
+              disabled={busy}
+            />
+          )}
+        </Field>
+      </FormLayout>
     </TaskDialog>
   );
 }
@@ -831,9 +877,10 @@ function LinkMaterialDialog({
   const id = useId();
   const [kind, setKind] = useState<MaterialKind>("plant");
   const [recordId, setRecordId] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [choices, setChoices] = useState<ReferenceChoice[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<FormError[]>([]);
 
   // Only directly acquired records can hold an acquisition; derived ones inherit.
   const loadChoices = useCallback(
@@ -901,7 +948,7 @@ function LinkMaterialDialog({
         if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError(t("acquisitionsScreen.couldNotLoadRecords"));
+        else setLoadFailed(true);
       });
     return () => {
       abort.abort();
@@ -916,14 +963,15 @@ function LinkMaterialDialog({
         if (!busy) onCancel();
       }}
     >
-      <h2>{t("acquisitionsScreen.linkMaterialPlain")}</h2>
-      <form
+      <FormLayout
         onSubmit={(event) => {
           event.preventDefault();
           const token = activeCsrfToken(auth.state);
-          if (!token || !recordId) return;
+          if (!token) return;
+          const found = collectErrors(event.currentTarget);
+          setErrors(found);
+          if (found.length) return;
           setBusy(true);
-          setError("");
           linkMaterial(acquisitionId, kind, recordId, token, capability)
             .then(onLinked)
             .catch((failure: unknown) => {
@@ -931,20 +979,47 @@ function LinkMaterialDialog({
               if (failure instanceof ApiError && failure.status === 401)
                 sessionExpired();
               else
-                setError(
-                  detailMessage(
-                    failure,
-                    t("acquisitionsScreen.couldNotLinkRetry"),
-                  ),
+                setErrors(
+                  formErrorsFrom(failure, {
+                    ...acquisitionErrorSpec,
+                    fallback: t("acquisitionsScreen.couldNotLinkRetry"),
+                  }),
                 );
             })
             .finally(() => {
               setBusy(false);
             });
         }}
+        errors={errors}
+        pending={busy}
+        header={<h2>{t("acquisitionsScreen.linkMaterialPlain")}</h2>}
+        cancel={
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            {t("acquisitionsScreen.cancel")}
+          </button>
+        }
+        submit={
+          <button
+            className="button--primary"
+            type="submit"
+            disabled={busy || !choices}
+          >
+            {busy
+              ? t("acquisitionsScreen.linking")
+              : t("acquisitionsScreen.link")}
+          </button>
+        }
       >
-        <fieldset className="acquisition-link-kinds">
-          <legend>{t("acquisitionsScreen.recordType")}</legend>
+        <FieldGroup
+          name="kind"
+          label={t("acquisitionsScreen.recordType")}
+          className="acquisition-link-kinds"
+        >
           {linkKinds.map((value) => (
             <label className="checkbox-label" key={value}>
               <input
@@ -955,15 +1030,18 @@ function LinkMaterialDialog({
                 onChange={() => {
                   setKind(value);
                   setChoices(null);
+                  setLoadFailed(false);
+                  setErrors([]);
                   setRecordId("");
                 }}
               />
               {linkKindNames[value]}
             </label>
           ))}
-        </fieldset>
+        </FieldGroup>
         {choices ? (
           <ReferencePicker
+            fieldName="record_id"
             label={linkKindNames[kind]}
             required
             disabled={busy}
@@ -972,33 +1050,15 @@ function LinkMaterialDialog({
             choices={choices}
             help={t("acquisitionsScreen.recordsRaisedFromAnotherRecord")}
           />
+        ) : loadFailed ? (
+          <p role="alert">{t("acquisitionsScreen.couldNotLoadRecords")}</p>
         ) : (
-          !error && (
-            <p role="status">{t("acquisitionsScreen.loadingRecords")}</p>
-          )
+          <p role="status">{t("acquisitionsScreen.loadingRecords")}</p>
         )}
-        {error && <p role="alert">{error}</p>}
-        <div className="form-actions">
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            {t("acquisitionsScreen.cancel")}
-          </button>
-          <button type="submit" disabled={busy || !recordId}>
-            {busy
-              ? t("acquisitionsScreen.linking")
-              : t("acquisitionsScreen.link")}
-          </button>
-        </div>
-      </form>
+      </FormLayout>
     </TaskDialog>
   );
 }
-
-const templateHelpId = "accession-template-help";
 
 function NumberingDialog({ onClose }: { onClose: () => void }) {
   const auth = useAuth();
@@ -1006,7 +1066,7 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
   const [template, setTemplate] = useState<string | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<FormError[]>([]);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -1023,7 +1083,13 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
         if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError(t("acquisitionsScreen.couldNotLoadTheNumbering"));
+        else
+          setErrors([
+            {
+              field: null,
+              message: t("acquisitionsScreen.couldNotLoadTheNumbering"),
+            },
+          ]);
       });
     return () => {
       abort.abort();
@@ -1038,14 +1104,13 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
         if (!busy) onClose();
       }}
     >
-      <h2>{t("acquisitionsScreen.accessionNumberingPlain")}</h2>
-      <form
+      <FormLayout
         onSubmit={(event) => {
           event.preventDefault();
           const token = activeCsrfToken(auth.state);
           if (!token || template === null) return;
+          setErrors([]);
           setBusy(true);
-          setError("");
           setMessage("");
           getApplicationSettings(capability)
             .then((latest) =>
@@ -1065,44 +1130,25 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
               if (failure instanceof ApiError && failure.status === 401)
                 sessionExpired();
               else
-                setError(
+                setErrors(
                   failure instanceof ApiError && failure.status === 422
-                    ? t("acquisitionsScreen.numberTemplateRules")
-                    : t("acquisitionsScreen.couldNotSaveRetry"),
+                    ? [
+                        {
+                          field: "accession_template",
+                          message: t("acquisitionsScreen.numberTemplateRules"),
+                        },
+                      ]
+                    : formErrorsFrom(failure, acquisitionErrorSpec),
                 );
             })
             .finally(() => {
               setBusy(false);
             });
         }}
-      >
-        <div className="field">
-          <label htmlFor="accession-template">
-            {t("acquisitionsScreen.accessionNumberTemplate")}
-          </label>
-          <input
-            id="accession-template"
-            maxLength={64}
-            value={template ?? ""}
-            disabled={busy || template === null}
-            placeholder={t("acquisitionsScreen.numberTemplateExample")}
-            aria-describedby={templateHelpId}
-            onChange={(event) => {
-              setTemplate(event.currentTarget.value);
-            }}
-          />
-          <FieldHelp id={templateHelpId}>
-            {t("acquisitionsScreen.numberTemplateHelp")}
-          </FieldHelp>
-        </div>
-        <p role="status">
-          {next
-            ? t("acquisitionsScreen.nextNumber", { next })
-            : t("acquisitionsScreen.noTemplateNumbersAreTyped")}
-        </p>
-        {message && <p role="status">{message}</p>}
-        {error && <p role="alert">{error}</p>}
-        <div className="form-actions">
+        errors={errors}
+        pending={busy}
+        header={<h2>{t("acquisitionsScreen.accessionNumberingPlain")}</h2>}
+        cancel={
           <button
             type="button"
             className="button--secondary"
@@ -1111,13 +1157,45 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
           >
             {t("acquisitionsScreen.close")}
           </button>
-          <button type="submit" disabled={busy || template === null}>
+        }
+        submit={
+          <button
+            className="button--primary"
+            type="submit"
+            disabled={busy || template === null}
+          >
             {busy
               ? t("acquisitionsScreen.saving")
               : t("acquisitionsScreen.saveNumbering")}
           </button>
-        </div>
-      </form>
+        }
+      >
+        <Field
+          name="accession_template"
+          id="accession-template"
+          label={t("acquisitionsScreen.accessionNumberTemplate")}
+          help={t("acquisitionsScreen.numberTemplateHelp")}
+        >
+          {(control) => (
+            <input
+              {...control}
+              maxLength={64}
+              value={template ?? ""}
+              disabled={busy || template === null}
+              placeholder={t("acquisitionsScreen.numberTemplateExample")}
+              onChange={(event) => {
+                setTemplate(event.currentTarget.value);
+              }}
+            />
+          )}
+        </Field>
+        <p role="status">
+          {next
+            ? t("acquisitionsScreen.nextNumber", { next })
+            : t("acquisitionsScreen.noTemplateNumbersAreTyped")}
+        </p>
+        {message && <p role="status">{message}</p>}
+      </FormLayout>
     </TaskDialog>
   );
 }

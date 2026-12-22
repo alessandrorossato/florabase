@@ -3,7 +3,6 @@ import { RecordNotFound } from "../components/RecordNotFound";
 import { HierarchyRow } from "../components/HierarchyRow";
 import {
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -17,7 +16,13 @@ import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
 import { componentsCatalog } from "../i18n/catalogs/components";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { DirectoryTools } from "../components/DirectoryTools";
-import { FieldLabel } from "../components/FieldLabel";
+import { Field, FieldGroup } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import "../components/hierarchy.css";
 import { Icon } from "../components/Icon";
 import "../components/collection-directory.css";
@@ -49,9 +54,8 @@ import {
   createLocation,
   deleteLocation,
   listLocations,
-  locationConflictMessage,
+  locationErrorSpec,
   locationDeleteBlockers,
-  locationValidationMessages,
   setLocationRetired,
   updateLocation,
   type LocationCreate,
@@ -72,8 +76,7 @@ type SaveState =
   | { status: "idle" }
   | { status: "saving" }
   | { status: "success"; message: string }
-  | { status: "validation"; messages: string[] }
-  | { status: "error"; message: string };
+  | { status: "error"; errors: FormError[] };
 
 function payloadFrom(form: HTMLFormElement): LocationCreate {
   const data = new FormData(form);
@@ -234,6 +237,17 @@ function scopesOf(location: LocationResponse): LocationUsageScope[] {
   return location.usage_scopes;
 }
 
+function scopeErrors(form: HTMLFormElement): FormError[] {
+  return new FormData(form).has("usage_scopes")
+    ? []
+    : [
+        {
+          field: "usage_scopes",
+          message: t("locationScreen.chooseAtLeastOneUse"),
+        },
+      ];
+}
+
 function ScopeFields({
   selected,
   disabled,
@@ -242,31 +256,27 @@ function ScopeFields({
   disabled: boolean;
 }) {
   const selectedScopes = selected ? scopesOf(selected) : allScopes;
-  const helpId = useId();
   return (
-    <fieldset
+    <FieldGroup
+      name="usage_scopes"
+      label={t("locationScreen.usedFor")}
+      help={t("locationScreen.chooseAtLeastOneScopes")}
+      required
       className="scope-fields"
-      disabled={disabled}
-      aria-describedby={helpId}
     >
-      <FieldLabel as="legend" required>
-        {t("locationScreen.usedFor")}
-      </FieldLabel>
-      <p className="field-help" id={helpId}>
-        {t("locationScreen.chooseAtLeastOneScopes")}
-      </p>
       {allScopes.map((scope) => (
         <label key={scope}>
           <input
             type="checkbox"
             name="usage_scopes"
             value={scope}
+            disabled={disabled}
             defaultChecked={selectedScopes.includes(scope)}
           />{" "}
           {scopeLabels[scope]}
         </label>
       ))}
-    </fieldset>
+    </FieldGroup>
   );
 }
 
@@ -323,6 +333,7 @@ function ParentField({
         />
         <input type="hidden" name="parent_choice" value={parentValue} />
         <ReferencePicker
+          fieldName="parent_id"
           label={t("locationScreen.parentLocation")}
           choices={[
             { id: "root", label: t("locationScreen.noParentRootLocation") },
@@ -576,6 +587,7 @@ export function LocationScreen({
     openCreation();
   }, [directory.status, openCreation, startCreating]);
   const pending = save.status === "saving";
+  const errors = save.status === "error" ? save.errors : undefined;
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBlockers, setDeleteBlockers] = useState<DeleteRefusalBlocker[]>(
@@ -623,8 +635,7 @@ export function LocationScreen({
   }, [authorized, capability, sessionExpired, attempt]);
 
   useEffect(() => {
-    if (save.status === "validation" || save.status === "error")
-      feedback.current?.focus();
+    if (save.status === "error") feedback.current?.focus();
   }, [save]);
 
   const locations = useMemo(
@@ -722,27 +733,10 @@ export function LocationScreen({
       } else if (error instanceof ApiError && error.status === 401) {
         setSave({ status: "idle" });
         sessionExpired();
-      } else if (error instanceof ApiError && error.status === 422)
-        setSave({
-          status: "validation",
-          messages: locationValidationMessages(error),
-        });
-      else if (error instanceof ApiError && error.status === 409)
+      } else
         setSave({
           status: "error",
-          message:
-            locationConflictMessage(error) ??
-            t("locationScreen.florabaseCouldNotApplyThat"),
-        });
-      else if (error instanceof ApiError && error.status === 403)
-        setSave({
-          status: "error",
-          message: t("locationScreen.florabaseCouldNotAuthorizeThis"),
-        });
-      else
-        setSave({
-          status: "error",
-          message: t("locationScreen.florabaseCouldNotSaveOr"),
+          errors: formErrorsFrom(error, locationErrorSpec),
         });
     }
   }
@@ -774,8 +768,12 @@ export function LocationScreen({
       } else if (error instanceof ApiError && error.status === 409) {
         setSave({ status: "idle" });
         setDeleteError(
-          locationConflictMessage(error) ??
-            t("locationScreen.thisLocationCannotBeDeleted"),
+          formErrorsFrom(error, {
+            ...locationErrorSpec,
+            fallback: t("locationScreen.thisLocationCannotBeDeleted"),
+          })
+            .map(({ message }) => message)
+            .join(" "),
         );
         setDeleteBlockers(locationDeleteBlockers(error));
       } else {
@@ -789,6 +787,11 @@ export function LocationScreen({
     event.preventDefault();
     if (pending) return;
     const form = event.currentTarget;
+    const found = collectErrors(form, scopeErrors(form));
+    if (found.length) {
+      setSave({ status: "error", errors: found });
+      return;
+    }
     void apply(
       () => createLocation(payloadFrom(form), csrfToken, capability),
       (location) => {
@@ -810,10 +813,21 @@ export function LocationScreen({
   function submitUpdate(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
     if (!selected || pending) return;
-    if (!new FormData(event.currentTarget).get("parent_choice")) {
+    const found = collectErrors(event.currentTarget, [
+      ...(new FormData(event.currentTarget).get("parent_choice")
+        ? []
+        : [
+            {
+              field: "parent_id",
+              message: t("locationScreen.chooseAParentLocationOr"),
+            },
+          ]),
+      ...scopeErrors(event.currentTarget),
+    ]);
+    if (found.length) {
       setSave({
-        status: "validation",
-        messages: [t("locationScreen.chooseAParentLocationOr")],
+        status: "error",
+        errors: found,
       });
       return;
     }
@@ -1465,62 +1479,19 @@ export function LocationScreen({
             dismissEdit();
           }}
         >
-          <form
-            ref={editForm}
+          <FormLayout
+            formRef={editForm}
             className="location-edit-form"
             key={`${selected.id}-${selected.updated_at}`}
             onSubmit={submitUpdate}
-          >
-            <h4>{t("locationScreen.editLocation")}</h4>
-            <div className="field">
-              <FieldLabel required htmlFor="edit-location-name">
-                {t("locationScreen.name")}
-              </FieldLabel>
-              <input
-                id="edit-location-name"
-                name="name"
-                required
-                maxLength={255}
-                disabled={pending}
-                defaultValue={selected.name}
-              />
-            </div>
-            <ParentField
-              id="edit-location-parent"
-              locations={locations}
-              selected={selected}
-              disabled={pending}
-            />
-            <ScopeFields selected={selected} disabled={pending} />
-            {save.status === "validation" && (
-              <div
-                className="notice notice--error"
-                role="alert"
-                ref={feedback}
-                tabIndex={-1}
-              >
-                <h4>{t("locationScreen.checkTheLocation")}</h4>
-                <ul>
-                  {save.messages.map((message) => (
-                    <li key={message}>{message}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {save.status === "error" && (
-              <div
-                className="notice notice--error"
-                role="alert"
-                ref={feedback}
-                tabIndex={-1}
-              >
-                {save.message}
-              </div>
-            )}
-            <div className="actions">
+            errors={errors}
+            pending={pending}
+            submit={
               <button type="submit" disabled={pending}>
                 {t("locationScreen.saveLocation")}
               </button>
+            }
+            cancel={
               <button
                 className="button--secondary"
                 type="button"
@@ -1531,8 +1502,32 @@ export function LocationScreen({
               >
                 {t("locationScreen.cancel")}
               </button>
-            </div>
-          </form>
+            }
+            header={<h4>{t("locationScreen.editLocation")}</h4>}
+          >
+            <Field
+              name="name"
+              id="edit-location-name"
+              label={t("locationScreen.name")}
+              required
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  maxLength={255}
+                  disabled={pending}
+                  defaultValue={selected.name}
+                />
+              )}
+            </Field>
+            <ParentField
+              id="edit-location-parent"
+              locations={locations}
+              selected={selected}
+              disabled={pending}
+            />
+            <ScopeFields selected={selected} disabled={pending} />
+          </FormLayout>
         </TaskDialog>
       )}
       {confirmingDelete && selected && (
@@ -1566,69 +1561,20 @@ export function LocationScreen({
           onClose={dismissCreate}
         >
           <div ref={creationPanelRef}>
-            <form
-              ref={createForm}
+            <FormLayout
+              formRef={createForm}
               className="identity-form"
-              aria-busy={pending}
               onSubmit={submitCreate}
-            >
-              <h3>{t("locationScreen.createALocation")}</h3>
-              <div className="field">
-                <FieldLabel required htmlFor="new-location-name">
-                  {t("locationScreen.name")}
-                </FieldLabel>
-                <input
-                  id="new-location-name"
-                  name="name"
-                  required
-                  maxLength={255}
-                  disabled={pending}
-                  ref={createName}
-                  value={createNameValue}
-                  onChange={(event) => {
-                    setCreateNameValue(event.currentTarget.value);
-                  }}
-                />
-              </div>
-              <ParentField
-                id="new-location-parent"
-                locations={locations.filter((location) => !location.retired_at)}
-                value={createParentId}
-                disabled={pending}
-                onChange={setCreateParentId}
-              />
-              <ScopeFields disabled={pending} />
-              {save.status === "validation" && (
-                <div
-                  className="notice notice--error"
-                  role="alert"
-                  ref={feedback}
-                  tabIndex={-1}
-                >
-                  <h4>{t("locationScreen.checkTheLocation")}</h4>
-                  <ul>
-                    {save.messages.map((message) => (
-                      <li key={message}>{message}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {save.status === "error" && (
-                <div
-                  className="notice notice--error"
-                  role="alert"
-                  ref={feedback}
-                  tabIndex={-1}
-                >
-                  {save.message}
-                </div>
-              )}
-              <div className="actions">
+              errors={errors}
+              pending={pending}
+              submit={
                 <button type="submit" disabled={pending}>
                   {pending
                     ? t("locationScreen.savingLocation")
                     : t("locationScreen.createLocation")}
                 </button>
+              }
+              cancel={
                 <button
                   type="button"
                   className="button--secondary"
@@ -1637,8 +1583,37 @@ export function LocationScreen({
                 >
                   {t("locationScreen.cancel")}
                 </button>
-              </div>
-            </form>
+              }
+              header={<h3>{t("locationScreen.createALocation")}</h3>}
+            >
+              <Field
+                name="name"
+                id="new-location-name"
+                label={t("locationScreen.name")}
+                required
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    maxLength={255}
+                    disabled={pending}
+                    ref={createName}
+                    value={createNameValue}
+                    onChange={(event) => {
+                      setCreateNameValue(event.currentTarget.value);
+                    }}
+                  />
+                )}
+              </Field>
+              <ParentField
+                id="new-location-parent"
+                locations={locations.filter((location) => !location.retired_at)}
+                value={createParentId}
+                disabled={pending}
+                onChange={setCreateParentId}
+              />
+              <ScopeFields disabled={pending} />
+            </FormLayout>
           </div>
         </TaskDialog>
       )}
@@ -1649,21 +1624,6 @@ export function LocationScreen({
         {save.status === "success" && (
           <p className="notice notice--success">{save.message}</p>
         )}
-        {!creationExpanded && !editing && save.status === "validation" && (
-          <div
-            className="notice notice--error"
-            role="alert"
-            ref={feedback}
-            tabIndex={-1}
-          >
-            <h3>{t("locationScreen.checkTheLocation")}</h3>
-            <ul>
-              {save.messages.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          </div>
-        )}
         {!creationExpanded && !editing && save.status === "error" && (
           <div
             className="notice notice--error"
@@ -1671,7 +1631,7 @@ export function LocationScreen({
             ref={feedback}
             tabIndex={-1}
           >
-            <p>{save.message}</p>
+            <p>{save.errors.map(({ message }) => message).join(" ")}</p>
           </div>
         )}
       </div>

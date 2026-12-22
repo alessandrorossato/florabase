@@ -1,3 +1,4 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 import type { components } from "../api/schema";
 import {
   ApiError,
@@ -84,6 +85,11 @@ function fieldLabel(location: (string | number)[]): string | null {
   if (field === "source_citation") return t("api.sourceCitation");
   return null;
 }
+
+export const identityErrorSpec: FormErrorSpec = {
+  codes: { botanical_identity_conflict: "scientific_name" },
+  fallback: t("api.checkTheBotanicalIdentityDetails"),
+};
 
 export function validationMessages(error: ApiError): string[] {
   if (!isRecord(error.body) || !Array.isArray(error.body.detail)) {

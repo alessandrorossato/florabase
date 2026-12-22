@@ -1,0 +1,58 @@
+{
+  "base": "fa9a49f82cd730656d430ca277a6f009875b29fb",
+  "bootstrap": "fa9a49f82cd730656d430ca277a6f009875b29fb",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta15-f",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestone, which is kept intact."
+  },
+  "sources": [
+    {
+      "base": "fa9a49f82cd730656d430ca277a6f009875b29fb",
+      "branch": "feat/form-validation-001-main",
+      "claim": "90a481d248a5",
+      "commits": [
+        "1011fcedbee3847cb5882f93a62791020d83cc87",
+        "91b5f4ded4277f67acff8a550810ffbaa6fcf910",
+        "ea823651369fc0fb4f9a74bd1d2f5d8375399d76",
+        "abfe6a4c11923f4b4e5586e6bbdf4bc97d65777f",
+        "1b9bfa3e4f76c05cb79ac898446f722ca68292e5",
+        "43a8c3e02125863a57041b703af8319f36789dae",
+        "4412a6ff00322c4949d9a49bca98352436653745",
+        "a670e37d2a3f72fe6de46ce73a5fea01be9dabb9",
+        "b92e61b9cea3b63c3cddbe46d017ab2bd8374ea0",
+        "080c73967ac996d226d70770055521cf46b73748",
+        "54bb9fbda3fbd451646c71ace59966b08696b181",
+        "80a14d76dc12a86413036b8be37f3aeecc0ce663",
+        "d85ef7f8ac93b140fa72a08e58b8c49b61c331c1",
+        "a41c34179e1a926475d914ef113523c5e854d8b3",
+        "da86169f3d1995c5d408f03924c0854a03e669dd",
+        "a62ffeddd0c64af1b83b6d3a7f4ac4ebbcd6e7f6",
+        "940923ae897bdea3a657927087ddd9da5cd192c4",
+        "94d6c197d30ffa4a72e7b4ab9a24c9e00b1a76e2",
+        "b76e6b52ef34a8f5d45cb083f759d9d660dc0abf",
+        "0708ac583cd00858895acaf0bf70424f3ad22a0f",
+        "3fbcf65762d38f97c6040259a5e9b22ebed79cef",
+        "04128b96ca0120110e8285812617cbb04a45d38a",
+        "a45755eb88ae7d425aecc2ad23ef9cf9a7a8602d",
+        "c6491a0c50744881473efa8e44f1a856474d6541",
+        "4a86c438984dba164b788d43359bccb3565b4a37",
+        "ae89f39a15525fbb3301e19f050c669f48ddae8b",
+        "4e7c0440bbf5aa157837f4e5cc5bf6f8b4de7506",
+        "d6cf250d0640cbf40752a52141e9b9b5f230b8c4",
+        "aee0e288f0adfd488e6d3369b39a2f3f0845f8f9"
+      ],
+      "evidence": [
+        "docs/design/form-validation-001/README.md"
+      ],
+      "id": "FORM-VALIDATION-001",
+      "merge": "9f4ab41f4dfbd7de6b7b0a52e961fda8ef981a28",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "aee0e288f0adfd488e6d3369b39a2f3f0845f8f9",
+      "writer": "claude-wave2-review"
+    }
+  ],
+  "summary": "One form contract for create and edit forms",
+  "version": 1
+}

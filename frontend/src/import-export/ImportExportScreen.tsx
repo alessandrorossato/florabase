@@ -1,3 +1,4 @@
+import { FormSteps } from "../components/form/FormSteps";
 import { PageFrame } from "../components/PageFrame";
 import { ActionButton } from "../components/Action";
 import { useState } from "react";
@@ -288,28 +289,16 @@ export function ImportExportScreen() {
         >
           <p className="eyebrow">{t("importExportScreen.advanced")}</p>
           <h3 id="import-heading">{t("importExportScreen.importCsv")}</h3>
-          <ol
-            className="import-progress"
-            aria-label={t("importExportScreen.importSteps")}
-          >
-            {(
-              [
-                t("importExportScreen.template"),
-                t("importExportScreen.upload"),
-                t("importExportScreen.previewPlain"),
-                t("importExportScreen.import"),
-              ] as const
-            ).map((step, index) => (
-              <li
-                key={step}
-                aria-current={activeStep === index + 1 ? "step" : undefined}
-                className={activeStep > index + 1 ? "is-complete" : undefined}
-              >
-                <span className="import-progress__number">{index + 1}</span>
-                {step}
-              </li>
-            ))}
-          </ol>
+          <FormSteps
+            label={t("importExportScreen.importSteps")}
+            steps={[
+              t("importExportScreen.template"),
+              t("importExportScreen.upload"),
+              t("importExportScreen.previewPlain"),
+              t("importExportScreen.import"),
+            ]}
+            current={activeStep - 1}
+          />
           <div className="field">
             <label htmlFor="import-record-type">
               {t("importExportScreen.recordType")}

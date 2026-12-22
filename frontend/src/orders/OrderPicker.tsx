@@ -2,6 +2,7 @@ import { ActionButton } from "../components/Action";
 import { useEffect, useState, type ReactNode } from "react";
 import { isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { Field } from "../components/form/Field";
 import { OrderTransaction } from "./PurchaseContext";
 import { getOrder, listOrders, orderDate, orderTitle, type Order } from "./api";
 import { getT } from "../i18n";
@@ -145,30 +146,31 @@ export function OrderPicker({
             }}
           />
         </div>
-        <div className="field">
-          <label htmlFor="seed-order">{t("orderPicker.order")}</label>
-          <select
-            id="seed-order"
-            value={value}
-            disabled={disabled}
-            onChange={(event) => {
-              onChange(event.currentTarget.value);
-            }}
-          >
-            <option value="">{t("orderPicker.noOrder")}</option>
-            {value && !choices.some((item) => item.id === value) && (
-              <option value={value}>
-                {t("orderPicker.linkedOrder", { value })}
-              </option>
-            )}
-            {choices.map((item) => (
-              <option value={item.id} key={item.id}>
-                {orderTitle(item)} · {orderDate(item.ordered_on)} ·{" "}
-                {item.supplier?.name ?? t("orderPicker.supplierUnknown")}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Field name="order_id" id="seed-order" label={t("orderPicker.order")}>
+          {(control) => (
+            <select
+              {...control}
+              value={value}
+              disabled={disabled}
+              onChange={(event) => {
+                onChange(event.currentTarget.value);
+              }}
+            >
+              <option value="">{t("orderPicker.noOrder")}</option>
+              {value && !choices.some((item) => item.id === value) && (
+                <option value={value}>
+                  {t("orderPicker.linkedOrder", { value })}
+                </option>
+              )}
+              {choices.map((item) => (
+                <option value={item.id} key={item.id}>
+                  {orderTitle(item)} · {orderDate(item.ordered_on)} ·{" "}
+                  {item.supplier?.name ?? t("orderPicker.supplierUnknown")}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
       </div>
       {error && (
         <div role="alert">

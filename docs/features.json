@@ -3904,6 +3904,26 @@
       "status": "implemented"
     },
     {
+      "id": "FORM-VALIDATION-001",
+      "category": "ui",
+      "description": "One form contract (beta.15 wave 2): shared FormLayout, FormSection, Field and FormSteps for create and edit, errors next to their field with focus and a summary, one action bar, server errors mapped by code and path instead of by words, and no tabs in forms; no migration or API change",
+      "acceptance_criteria": [
+        "Create and edit of a record use the same component tree on one page with every section visible; no form uses `role=\"tablist\"`, and the identity editor is a section list with one independent form per part",
+        "Each invalid control has `aria-invalid` and an `aria-describedby` that includes its error; each message is shown once, focus goes to the first invalid field, and two or more errors add a summary with links to the fields",
+        "Every error of a 422 response is shown, nested paths included; domain errors are mapped by code; an error without a field and a plain-text error are shown at the top of the form",
+        "Cross-field rules the server applies and a form can reach are checked before sending, without new validation rules",
+        "One action bar (Cancel, then the primary submit) stays reachable on phones and above the on-screen keyboard; no overflow at 360px and touch targets of at least 44px",
+        "Sequential flows use `FormSteps` and return to the step that holds the error",
+        "ESLint refuses `match: /.../` error mapping and hand-written `role=\"tablist\"`; the old FormSections, formValidation and their styles are removed; `docs/develop/ui-contract.md` documents the contract",
+        "`make check`, `git diff --check origin/main HEAD`, touched tests, and paired 360x800 and 1440x900 light/dark screenshots pass; canonical FULL verification and operator delivery remain pending"
+      ],
+      "dependencies": [
+        "UI-FOUNDATIONS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "PROD-FIX-001",
       "category": "ux",
       "description": "Quick fixes from production use on beta.13 (2026-12-12 feedback P1-P6): provenance sites entered in degrees/minutes/seconds save, the taxonomy review and Confirm stay in view, the Species distribution map survives closed GBIF connections and stays inside one world, New supplier shows only its form, an unknown seed lot date takes the Order date by default, and the identity cover dialog is clearer; no migration",

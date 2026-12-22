@@ -1,3 +1,4 @@
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -181,4 +182,60 @@ test("UI-POLISH-008 empty acquisitions list shows a clear heading and direct cre
   expect(
     await screen.findByRole("dialog", { name: "New acquisition" }),
   ).toBeVisible();
+});
+
+test("an acquisition marks a wrong year, then every field the server refuses", async () => {
+  const requests: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        requests.push(path);
+        return Promise.resolve(
+          json(
+            {
+              detail: [
+                {
+                  loc: ["body", "accession_number"],
+                  msg: "Value error, Accession number must be a single line",
+                  type: "value_error",
+                },
+                {
+                  loc: ["body", "received_on", "year"],
+                  msg: "Input should be less than or equal to 9999",
+                  type: "less_than_equal",
+                  ctx: { le: 9999 },
+                },
+              ],
+            },
+            422,
+          ),
+        );
+      }
+      if (path.startsWith("/api/v1/acquisitions?"))
+        return Promise.resolve(
+          json({ items: [acquisition], total: 1, offset: 0, limit: 100 }),
+        );
+      return Promise.resolve(json({}));
+    }),
+  );
+  show();
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: "New acquisition" }),
+  );
+  const year = await screen.findByLabelText("Year received");
+  await user.type(year, "26");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await expectInvalidField(year, "Enter the year with four digits.");
+  expect(requests).toEqual([]);
+  await user.type(year, "00");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await expectInvalidField(
+    screen.getByLabelText("Accession number"),
+    "Accession number must be a single line",
+  );
+  await expectInvalidField(year, "Enter a value of at most 9999.", {
+    focused: false,
+  });
 });

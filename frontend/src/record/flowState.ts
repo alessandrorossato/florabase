@@ -1,3 +1,10 @@
+import {
+  isWithin,
+  type FormError,
+  type FormErrorSpec,
+} from "../components/form/formErrors";
+import { getT } from "../i18n";
+import { recordCatalog } from "../i18n/catalogs/record";
 import type { components } from "../api/schema";
 import {
   commonNamesToPayload,
@@ -10,6 +17,10 @@ import type { PartialDate } from "../seed-lots/api";
 import type { EntryAcquireRequest, EntryAcquireResponse } from "./api";
 import type { AcquireFlowId } from "./choices";
 import type { RecordSmartDefaults } from "./storage";
+
+const t = getT(recordCatalog);
+const WHOLE = /^[1-9][0-9]*$/;
+const PRICE = /^[0-9]{1,24}(\.[0-9]{1,24})?$/;
 
 export type AcquireStep = "species" | "source" | "details" | "review";
 
@@ -283,59 +294,107 @@ export function acquireReducer(
   }
 }
 
+/** What one step still needs, each problem with the form key of its field. */
 export function validateAcquireStep(
   state: AcquireFlowState,
   step: AcquireStep,
-): string | null {
-  if (step === "species") {
-    if (!state.speciesName.trim()) return "species.enterSpecies";
-    return null;
-  }
+): FormError[] {
+  const errors: FormError[] = [];
+  const refuse = (field: string, message: string) => {
+    errors.push({ field, message });
+  };
+  if (step === "species" && !state.speciesName.trim())
+    refuse("identity.new.scientific_name", t("species.enterSpecies"));
   if (step === "source") {
-    if (state.supplierMode === "new" && !state.newSupplierName.trim()) {
-      return "source.enterSupplierName";
-    }
+    if (state.supplierMode === "new" && !state.newSupplierName.trim())
+      refuse("supplier.new.name", t("source.enterSupplierName"));
     if (state.orderMode === "new") {
-      const hasPrice = Boolean(state.newOrderPrice.trim());
-      const hasCurrency = Boolean(state.newOrderCurrency.trim());
-      if (hasPrice !== hasCurrency) return "source.orderPriceCurrencyPair";
-      if (
-        hasPrice &&
-        !/^[0-9]{1,24}(\.[0-9]{1,24})?$/.test(state.newOrderPrice.trim())
-      ) {
-        return "source.orderPriceCurrencyPair";
-      }
-      if (hasCurrency && !/^[A-Za-z]{3}$/.test(state.newOrderCurrency.trim())) {
-        return "source.orderPriceCurrencyPair";
-      }
+      const price = state.newOrderPrice.trim();
+      const currency = state.newOrderCurrency.trim();
+      if (price ? !PRICE.test(price) : currency)
+        refuse("order.new.total_price", t("source.orderPriceCurrencyPair"));
+      if (currency ? !/^[A-Za-z]{3}$/.test(currency) : price)
+        refuse("order.new.currency", t("source.orderPriceCurrencyPair"));
     }
-    return null;
   }
   if (step === "details") {
     if (state.flow === "got-seeds" && state.seedQuantityMode !== "unknown") {
-      const val = state.seedQuantityValue.trim();
-      if (state.seedQuantityMode === "seed_count") {
-        if (!/^[1-9][0-9]*$/.test(val)) return "details.invalidQuantity";
-      } else if (!/^(0\.[0-9]+|[1-9][0-9]*(\.[0-9]+)?)$/.test(val)) {
-        return "details.invalidQuantity";
-      }
+      const value = state.seedQuantityValue.trim();
+      const valid =
+        state.seedQuantityMode === "seed_count"
+          ? WHOLE.test(value)
+          : /^(0\.[0-9]+|[1-9][0-9]*(\.[0-9]+)?)$/.test(value);
+      if (!valid)
+        refuse("material.quantity.value", t("details.invalidQuantity"));
     }
-    if (state.flow === "got-plant" && state.plantKind === "plant_group") {
-      const raw = state.groupCount.trim();
-      if (raw && !/^[1-9][0-9]*$/.test(raw)) {
-        return "details.invalidGroupCount";
-      }
-    }
-    if (state.flow === "got-cuttings") {
-      const raw = state.cuttingCount.trim();
-      if (raw && !/^[1-9][0-9]*$/.test(raw)) {
-        return "details.invalidQuantity";
-      }
-    }
-    return null;
+    const count = state.groupCount.trim();
+    if (
+      state.flow === "got-plant" &&
+      state.plantKind === "plant_group" &&
+      count &&
+      !WHOLE.test(count)
+    )
+      refuse("material.quantity.value", t("details.invalidGroupCount"));
+    const cuttings = state.cuttingCount.trim();
+    if (state.flow === "got-cuttings" && cuttings && !WHOLE.test(cuttings))
+      refuse("material.quantity.value", t("details.invalidQuantity"));
   }
-  return null;
+  return errors;
 }
+
+/** The step that shows a field, for errors that arrive on the last one. */
+export function acquireStepOf(field: string): AcquireStep {
+  if (isWithin(field, "identity")) return "species";
+  if (
+    [
+      "supplier",
+      "order",
+      "material.source_kind",
+      "material.source_detail",
+      "material.date",
+    ].some((prefix) => isWithin(field, prefix))
+  )
+    return "source";
+  return "details";
+}
+
+const materialKinds = ["seed_lot", "plant", "plant_group", "vegetative_lot"];
+
+/** The request names the kind inside the material and dates it by kind; the form has one field. */
+export const acquireErrorSpec: FormErrorSpec = {
+  aliases: {
+    "identity.existing_id": "identity.new.scientific_name",
+    "identity.new.wfo": "identity.new.scientific_name",
+    "acquisition.new.received_on": "material.date",
+    ...Object.fromEntries(
+      materialKinds.flatMap((kind): [string, string][] => [
+        [`material.${kind}`, "material"],
+        [`material.${kind}.direct_origin_kind`, "material.source_kind"],
+        [`material.${kind}.direct_origin_detail`, "material.source_detail"],
+        [`material.${kind}.initial_quantity`, "material.quantity"],
+        ...["acquisition_date", "collection_entry_date", "taken_on"].map(
+          (date): [string, string] => [
+            `material.${kind}.${date}`,
+            "material.date",
+          ],
+        ),
+      ]),
+    ),
+  },
+  codes: {
+    botanical_identity_not_found: "identity.new.scientific_name",
+    wfo_name_mismatch: "identity.new.scientific_name",
+    wfo_not_linkable: "identity.new.scientific_name",
+    taxonomy_unavailable: "identity.new.scientific_name",
+    supplier_not_found: "supplier.existing_id",
+    order_not_found: "order.existing_id",
+    order_supplier_conflict: "order.existing_id",
+    accession_number_taken: "acquisition.new.accession_number",
+    location_not_found: "material.location_id",
+    location_scope_not_supported: "material.location_id",
+  },
+  fallback: t("review.saveError"),
+};
 
 export function buildAcquirePayload(
   state: AcquireFlowState,

@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { dismissTopLayer } from "../components/controlLayers";
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { acquireTestAuth } from "../test/auth";
 import { BotanicalIdentityCover } from "./BotanicalIdentityCover";
 import type { BotanicalIdentityCover as Cover } from "../botanical-identities/api";
@@ -438,4 +439,49 @@ test("integrated Manage cover menu closes on outside tap, Escape, and phone Back
     screen.queryByRole("button", { name: "Change cover" }),
   ).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
+});
+
+test("a refused cover names every field at once, and a missing page URL blames the image URL (FORM-VALIDATION-001)", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json(null));
+  const user = userEvent.setup();
+  renderCover();
+  await user.click(
+    await screen.findByRole("button", { name: "Set cover image" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save cover" }));
+  await expectInvalidField(
+    screen.getByLabelText("Image file"),
+    /choose a jpeg, png/i,
+  );
+  await user.click(screen.getByRole("button", { name: "Use external image" }));
+  await user.click(screen.getByRole("button", { name: "Save cover" }));
+  const url = screen.getByLabelText("Image URL");
+  await expectInvalidField(url, "Enter a value.");
+  await expectInvalidField(
+    screen.getByRole("checkbox"),
+    /confirm the external-image privacy notice/i,
+    { focused: false },
+  );
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  const refused = "Value error, External image hosts must be public";
+  fetch.mockResolvedValueOnce(
+    json(
+      {
+        detail: ["image_url", "source_url"].map((name) => ({
+          loc: ["body", name],
+          msg: refused,
+          type: "value_error",
+        })),
+      },
+      422,
+    ),
+  );
+  await user.type(url, "https://localhost/flower.jpg");
+  await user.click(screen.getByRole("checkbox"));
+  await user.click(screen.getByRole("button", { name: "Save cover" }));
+  await expectInvalidField(url, "External image hosts must be public");
+  expect(screen.getByLabelText("Source/page URL")).not.toHaveAttribute(
+    "aria-invalid",
+  );
 });
