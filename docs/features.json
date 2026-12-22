@@ -4457,6 +4457,23 @@
       "status": "verified"
     },
     {
+      "id": "DEMO-002",
+      "category": "testing",
+      "description": "Realistic showcase collection separate from the golden dataset: 42 real species with plants, cuttings, acquisitions, crosses, harvests and a live calendar, dated relative to today, with openly licensed and credited Wikimedia Commons photos, generated on demand in an isolated UAT instance",
+      "acceptance_criteria": [
+        "Curated content is declarative, uses accepted botanical names, and is consistent (references, quantities, order of dates, nothing in the future) for every anchor day of 2026 to 2028",
+        "Every photo is public domain, CC0, CC BY or CC BY-SA, keeps author, licence and source page visible in the application, and is never committed; a script downloads the pack from Wikimedia Commons within its limits",
+        "Generation runs through the real API routes in one transaction; an incomplete photo pack, a populated target or a failure before completion changes nothing",
+        "make uat-instance-up PROFILE=showcase and make uat-instance-seed fill a worktree's own instance; DEV, production and the golden dataset are untouched"
+      ],
+      "dependencies": [
+        "TEST-DATA-002",
+        "UAT-INSTANCE-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "DEMO-001",
       "category": "ops",
       "description": "Opt-in public read-only demo mode (FLORABASE_DEMO_READONLY) with explicit startup marker guard, cache-only external provider GETs, neutral visitor identity, optional Uvicorn worker scaling (FLORABASE_WORKERS), and lazy-loaded interactive guided tour across real workspaces while preserving standard production authentication unchanged",

@@ -247,6 +247,28 @@ class InstanceTests(unittest.TestCase):
         reset.assert_called_once_with(instance.project)
         self.assertEqual((instance.port, instance.profile), (15182, "comprehensive"))
 
+    def test_showcase_profile_runs_its_own_generator_with_an_optional_photo_pack(self) -> None:
+        instance = self.make(volumes(str(ROOT), "feat-example-001", 15182, "showcase"))
+        with (
+            patch.object(instance, "require_identity"),
+            patch.object(instance, "command", side_effect=lambda *args: list(args)),
+            patch.object(instance, "environment", return_value={}),
+            patch("uat_instance.subprocess.run") as run,
+        ):
+            for photos, expected in (("", []), (str(ROOT), ["--photos", "/photos"])):
+                with patch.dict("os.environ", {"SHOWCASE_PHOTOS": photos}):
+                    instance.golden("generate")
+                command = run.call_args.args[0]
+                start = command.index("/golden/showcase_dataset.py")
+                self.assertEqual(command[start + 1 :], ["generate", *expected])
+                self.assertEqual(f"{ROOT}:/photos:ro" in command, bool(photos))
+            for photos in ("relative/pack", "/missing/pack"):
+                with (
+                    patch.dict("os.environ", {"SHOWCASE_PHOTOS": photos}),
+                    self.assertRaisesRegex(WorkflowError, "absolute path"),
+                ):
+                    instance.golden("generate")
+
     def test_detached_owner_reset_is_refused_before_any_cleanup(self) -> None:
         instance = self.make(volumes(str(ROOT), "feat-example-001", 15182), branch="detached")
         with (

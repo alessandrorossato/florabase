@@ -169,7 +169,7 @@ def candidate(project: str) -> dict[str, Any]:
             and len(ports) == 1
             and next(iter(ports)) in {"15180", "15181", "15182", "15183"}
             and len(profiles) == 1
-            and next(iter(profiles)) in {"smoke", "comprehensive"}
+            and next(iter(profiles)) in {"smoke", "comprehensive", "showcase"}
             and all(
                 label.get(PROJECT_LABEL) == project
                 and label.get("io.florabase.uat.instance") == name
