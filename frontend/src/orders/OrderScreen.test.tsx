@@ -21,7 +21,7 @@ import {
   listOrders,
   saveOrder,
   deleteOrder,
-  orderPrice,
+  orderTotal,
   type OrderDetail,
 } from "./api";
 import { previewPurchase, applyPurchase, purchaseChoices } from "./purchaseApi";
@@ -33,6 +33,8 @@ vi.mock("./purchaseApi", () => ({
   applyPurchase: vi.fn(),
   purchaseChoices: vi.fn(),
 }));
+const settings = vi.hoisted(() => vi.fn());
+vi.mock("../settings/api", () => ({ getApplicationSettings: settings }));
 vi.mock("../suppliers/api", () => ({ listSuppliers: vi.fn() }));
 vi.mock("./api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api")>()),
@@ -51,6 +53,8 @@ const detail: OrderDetail = {
   ordered_on: { precision: "month", year: 2026, month: 10 },
   order_reference: "REF-1",
   total_price: "42.5000",
+  shipping_cost: null,
+  order_total: "42.5000",
   currency: "EUR",
   notes: "Known purchase",
   seed_lot_count: 2,
@@ -138,6 +142,7 @@ beforeEach(async () => {
     })
   ).auth;
   window.history.replaceState(null, "", "#/orders");
+  settings.mockResolvedValue({ default_currency: null });
   vi.mocked(listSuppliers).mockResolvedValue([supplier]);
   vi.mocked(listOrders).mockResolvedValue({
     items: [detail],
@@ -167,7 +172,7 @@ test("directory exposes exact price, partial date, authoritative count and a hid
   ).toHaveClass("page-header--directory");
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   expect(row.closest("li")).not.toHaveAttribute("data-selected");
-  expect(screen.getByText("EUR 42.5000")).toBeVisible();
+  expect(screen.getByText("€ 42.50")).toBeVisible();
   expect(screen.getByText("2026-10 · Nursery")).toBeVisible();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
     /1–1 of 1 item/,
@@ -242,7 +247,7 @@ test("new Order keeps unknown date and absent price, then sends the exact suppli
     within(dialog).getByText("Order date precision", { selector: "label" }),
   ).toHaveClass("sr-only");
   expect(within(dialog).queryByText("Precision")).not.toBeInTheDocument();
-  expect(within(dialog).getByLabelText("Total price")).not.toBeRequired();
+  expect(within(dialog).getByLabelText("Goods total")).not.toBeRequired();
   expect(within(dialog).getByLabelText("Currency")).not.toBeRequired();
   expect(
     within(dialog).getByRole("combobox", { name: "Supplier" }),
@@ -250,14 +255,14 @@ test("new Order keeps unknown date and absent price, then sends the exact suppli
   expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeVisible();
   await user.type(within(dialog).getByLabelText("Order reference"), "NEW");
   await user.type(
-    within(dialog).getByLabelText("Total price"),
+    within(dialog).getByLabelText("Goods total"),
     "0.010000000000000001",
   );
   expect(within(dialog).getByLabelText("Currency")).toBeRequired();
   await user.type(within(dialog).getByLabelText("Currency"), "USD");
-  expect(within(dialog).getByLabelText("Total price")).toBeRequired();
+  expect(within(dialog).getByLabelText("Goods total")).toBeRequired();
   await user.clear(within(dialog).getByLabelText("Currency"));
-  expect(within(dialog).getByLabelText("Total price")).not.toBeRequired();
+  expect(within(dialog).getByLabelText("Goods total")).not.toBeRequired();
   await user.type(within(dialog).getByLabelText("Currency"), "USD");
   await user.click(
     within(dialog).getByRole("button", { name: "Create Order" }),
@@ -376,7 +381,8 @@ test("detail dashboard keeps partial dates, exact totals and independent seed lo
   mount(id);
   expect(await screen.findByRole("heading", { name: "REF-1" })).toBeVisible();
   expect(screen.getByText("2026-10")).toBeVisible();
-  expect(screen.getByText("EUR 42.5000")).toBeVisible();
+  // The subtitle, the goods and the total: no shipping is recorded on this Order.
+  expect(screen.getAllByText("€ 42.50")).toHaveLength(3);
   expect(screen.getByRole("link", { name: "Nursery" })).toHaveAttribute(
     "href",
     `#/suppliers/${supplierId}`,
@@ -394,7 +400,7 @@ test("detail dashboard keeps partial dates, exact totals and independent seed lo
   expect(deleteItem).toBeDisabled();
   expect(deleteItem).toHaveAttribute(
     "title",
-    "Unlink every physical seed lot before deleting this transaction.",
+    "Unlink every seed lot and cuttings lot before deleting this order.",
   );
   await user.keyboard("{Escape}");
   expect(screen.getByText("Known purchase")).toBeVisible();
@@ -407,7 +413,7 @@ test("detail dashboard keeps partial dates, exact totals and independent seed lo
   expect(screen.getByRole("link", { name: "Packet B" })).toBeVisible();
   expect(screen.getAllByText("Acquisition date unknown")).toHaveLength(2);
   expect(screen.getAllByText("Active")).toHaveLength(2);
-  expect(orderPrice({ total_price: null, currency: null })).toBe(
+  expect(orderTotal({ order_total: null, currency: null })).toBe(
     "Price unknown",
   );
 });
@@ -436,7 +442,7 @@ test("edit preserves values and reports domain conflicts inside the modal", asyn
   mountRouted(`#/orders/${id}`);
   await screen.findByRole("heading", { name: "REF-1" });
   await user.click(screen.getByRole("button", { name: "Edit Order" }));
-  expect(screen.getByLabelText("Total price")).toHaveValue("42.5000");
+  expect(screen.getByLabelText("Goods total")).toHaveValue("42.5000");
   vi.mocked(saveOrder).mockRejectedValueOnce(
     new ApiError(409, null, {
       detail: { message: "Supplier conflicts with a linked SeedLot" },
@@ -505,6 +511,7 @@ test("unreferenced Order deletion requires explicit confirmation; server refusal
     supplier: null,
     supplier_id: null,
     total_price: null,
+    order_total: null,
     currency: null,
   });
   const user = userEvent.setup();
@@ -649,6 +656,7 @@ test("the explicit create route supports a real Order with all descriptive facts
         ordered_on: null,
         order_reference: null,
         total_price: null,
+        shipping_cost: null,
         currency: null,
         notes: null,
       },
@@ -1023,7 +1031,7 @@ test("an Order shows every refused value at its field (FORM-VALIDATION-001)", as
   mount();
   await orderRow();
   await user.click(screen.getByRole("button", { name: "New Order" }));
-  const price = screen.getByLabelText("Total price");
+  const price = screen.getByLabelText("Goods total");
   const currency = screen.getByLabelText("Currency");
   await user.type(price, "12,50");
   await user.click(screen.getByRole("button", { name: "Create Order" }));
@@ -1093,7 +1101,7 @@ test("a recorded shipping cost keeps the currency valid without a price", async 
   });
   mountRouted(`#/orders/${id}?tab=edit`);
   const dialog = await screen.findByRole("dialog", { name: "Edit Order" });
-  expect(within(dialog).getByLabelText("Total price")).not.toBeRequired();
+  expect(within(dialog).getByLabelText("Goods total")).not.toBeRequired();
   const currency = within(dialog).getByLabelText("Currency");
   expect(currency).toBeRequired();
   await user.clear(currency);
@@ -1102,4 +1110,188 @@ test("a recorded shipping cost keeps the currency valid without a price", async 
   );
   await expectInvalidField(currency, "Enter a value.");
   expect(saveOrder).not.toHaveBeenCalled();
+});
+
+test("goods, shipping and their sum show as one exact order total (ORDER-002)", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getOrder).mockResolvedValue({
+    ...detail,
+    total_price: "1242.5",
+    shipping_cost: "6.90",
+    order_total: "1249.40",
+  });
+  mount(id);
+  expect(
+    await screen.findByText("€ 1,242.50 + € 6.90 shipping = € 1,249.40"),
+  ).toBeVisible();
+  expect(screen.getByText("€ 1,242.50")).toBeVisible();
+  expect(screen.getByText("€ 6.90")).toBeVisible();
+
+  cleanup();
+  vi.mocked(getOrder).mockResolvedValue({
+    ...detail,
+    total_price: null,
+    shipping_cost: "0",
+    order_total: "0",
+  });
+  mountRouted(`#/orders/${id}`);
+  const goods = (await screen.findByText("Goods")).closest("div");
+  await user.click(
+    within(goods as HTMLElement).getByRole("button", { name: /add/i }),
+  );
+  expect(
+    await screen.findByRole("dialog", { name: "Edit Order" }),
+  ).toBeVisible();
+});
+
+test("the directory shows the order total and the linked cuttings lots (ORDER-002)", async () => {
+  vi.mocked(listOrders).mockResolvedValue({
+    items: [
+      {
+        ...detail,
+        shipping_cost: "7.50",
+        order_total: "50.0000",
+        vegetative_lot_count: 1,
+      },
+    ],
+    total: 1,
+    offset: 0,
+    limit: 20,
+  });
+  mount();
+  const row = await orderRow();
+  expect(row).toBeVisible();
+  expect(screen.getByText("€ 50.00")).toBeVisible();
+  expect(screen.getByText("2 seed lots · 1 cuttings lot")).toBeVisible();
+});
+
+test("the default currency fills a new Order only once it has an amount (ORDER-002)", async () => {
+  const user = userEvent.setup();
+  settings.mockResolvedValue({ default_currency: "CHF" });
+  mount();
+  await orderRow();
+  await user.click(screen.getByRole("button", { name: "New Order" }));
+  const currency = screen.getByLabelText("Currency");
+  await waitFor(() => {
+    expect(currency).toHaveAttribute("placeholder", "CHF");
+  });
+  expect(currency).toHaveValue("");
+  await user.type(screen.getByLabelText("Shipping"), "4");
+  expect(currency).toHaveValue("CHF");
+  expect(screen.getByLabelText("Goods total")).not.toBeRequired();
+  await user.clear(screen.getByLabelText("Shipping"));
+  expect(currency).toHaveValue("");
+  await user.type(screen.getByLabelText("Goods total"), "12.5");
+  await user.click(screen.getByRole("button", { name: "Create Order" }));
+  await waitFor(() => {
+    expect(saveOrder).toHaveBeenCalledWith(
+      undefined,
+      expect.objectContaining({
+        total_price: "12.5",
+        shipping_cost: null,
+        currency: "CHF",
+      }),
+      "csrf",
+      auth.capability,
+    );
+  });
+});
+
+test("a new Order without amounts is saved without the default currency (ORDER-002)", async () => {
+  const user = userEvent.setup();
+  settings.mockResolvedValue({ default_currency: "CHF" });
+  mount();
+  await orderRow();
+  await user.click(screen.getByRole("button", { name: "New Order" }));
+  await waitFor(() => {
+    expect(screen.getByLabelText("Currency")).toHaveAttribute(
+      "placeholder",
+      "CHF",
+    );
+  });
+  await user.type(screen.getByLabelText("Order reference"), "FREE");
+  await user.click(screen.getByRole("button", { name: "Create Order" }));
+  await waitFor(() => {
+    expect(saveOrder).toHaveBeenCalledWith(
+      undefined,
+      expect.objectContaining({
+        total_price: null,
+        shipping_cost: null,
+        currency: null,
+      }),
+      "csrf",
+      auth.capability,
+    );
+  });
+});
+
+test("editing an Order never applies the default currency (ORDER-002)", async () => {
+  const user = userEvent.setup();
+  settings.mockResolvedValue({ default_currency: "CHF" });
+  vi.mocked(getOrder).mockResolvedValue({
+    ...detail,
+    total_price: null,
+    order_total: null,
+    currency: null,
+  });
+  mountRouted(`#/orders/${id}?tab=edit`);
+  const dialog = await screen.findByRole("dialog", { name: "Edit Order" });
+  await user.type(within(dialog).getByLabelText("Shipping"), "4");
+  expect(within(dialog).getByLabelText("Currency")).toHaveValue("");
+  await user.click(
+    within(dialog).getByRole("button", { name: "Save changes" }),
+  );
+  await expectInvalidField(
+    within(dialog).getByLabelText("Currency"),
+    "Enter a value.",
+  );
+  expect(settings).not.toHaveBeenCalled();
+});
+
+test("cuttings lots have their own tab, pages and delete guard (ORDER-002)", async () => {
+  const user = userEvent.setup();
+  const lotId = "01900000-0000-7000-8000-000000000931";
+  vi.mocked(getOrder).mockResolvedValue({
+    ...detail,
+    seed_lot_count: 0,
+    seed_lots: [],
+    seed_lots_total: 0,
+    vegetative_lot_count: 51,
+    vegetative_lots_total: 51,
+    vegetative_lots: [
+      {
+        id: lotId,
+        label: "Fig cuttings",
+        botanical_identity: { id, display_label: "Ficus carica" },
+        lifecycle: "active",
+        taken_on: { precision: "year", year: 2025, month: null, day: null },
+      },
+    ],
+  });
+  mount(id);
+  await user.click(
+    await screen.findByRole("button", { name: "View cuttings lots" }),
+  );
+  expect(screen.getByRole("tab", { name: /Cuttings/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(screen.getByRole("link", { name: "Fig cuttings" })).toHaveAttribute(
+    "href",
+    `#/cuttings/lots/${lotId}`,
+  );
+  expect(screen.getByText("2025")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  expect(screen.getByRole("menuitem", { name: "Delete Order" })).toBeDisabled();
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "Next cuttings lots" }));
+  await waitFor(() => {
+    expect(getOrder).toHaveBeenLastCalledWith(
+      id,
+      0,
+      auth.capability,
+      expect.any(AbortSignal),
+      50,
+    );
+  });
 });

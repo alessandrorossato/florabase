@@ -129,7 +129,7 @@ describe("ENTRY-FLOW-001 step-flow reducer, validation, payload & Save and recor
       {
         field: "order.new.currency",
         message:
-          "Enter both total price and 3-letter currency, or leave both blank.",
+          "Enter both goods total and 3-letter currency, or leave both blank.",
       },
     ]);
 

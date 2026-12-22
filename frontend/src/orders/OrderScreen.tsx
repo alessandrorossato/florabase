@@ -73,6 +73,7 @@ import { useDirectoryView } from "../saved-views/useDirectoryView";
 import { PartialDateField } from "../seed-lots/PartialDateField";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import type { PartialDate } from "../seed-lots/api";
+import { getApplicationSettings } from "../settings/api";
 import { listSuppliers, type SupplierListResponse } from "../suppliers/api";
 
 import { LinkExistingSeedLot } from "./PurchaseContext";
@@ -83,8 +84,8 @@ import {
   orderDate,
   orderError,
   orderErrorSpec,
-  orderPrice,
   orderTitle,
+  orderTotal,
   saveOrder,
   type Order,
   type OrderCreate,
@@ -93,12 +94,13 @@ import {
 } from "./api";
 import "./orders.css";
 import { getT } from "../i18n";
+import { formatMoney } from "../i18n/format";
 import { ordersCatalog } from "../i18n/catalogs/orders";
 const t = getT(ordersCatalog);
 const tComponents = getT(componentsCatalog);
 
 type OrderRecord = Order | OrderDetail;
-type OrderTab = "overview" | "seed-lots";
+type OrderTab = "overview" | "seed-lots" | "cuttings";
 
 const orderPage = {
   eyebrow: t("orderScreen.sourcing"),
@@ -125,6 +127,7 @@ interface OrderFormValues {
   orderedOn: PartialDate | null;
   reference: string;
   price: string;
+  shipping: string;
   currency: string;
   notes: string;
 }
@@ -135,6 +138,7 @@ function orderFormValues(initial?: OrderRecord): OrderFormValues {
     orderedOn: initial?.ordered_on ?? null,
     reference: initial?.order_reference ?? "",
     price: initial?.total_price ?? "",
+    shipping: initial?.shipping_cost ?? "",
     currency: initial?.currency ?? "",
     notes: initial?.notes ?? "",
   };
@@ -146,6 +150,7 @@ function orderPayload(values: OrderFormValues): OrderCreate {
     ordered_on: values.orderedOn,
     order_reference: values.reference || null,
     total_price: values.price.trim() || null,
+    shipping_cost: values.shipping.trim() || null,
     currency: values.currency || null,
     notes: values.notes || null,
   };
@@ -156,6 +161,74 @@ function seedLotTitle(lot: {
   botanical_identity: { display_label: string };
 }): string {
   return lot.label ?? lot.botanical_identity.display_label;
+}
+
+/** The server's default currency for a new Order; without an answer there is simply none. */
+function useDefaultCurrency(enabled: boolean): string {
+  const { capability } = useAuth();
+  const [currency, setCurrency] = useState("");
+  useEffect(() => {
+    if (!enabled || !capability.isAuthorized()) return;
+    const controller = new AbortController();
+    void getApplicationSettings(capability, controller.signal)
+      .then((settings) => {
+        if (!controller.signal.aborted)
+          setCurrency(settings.default_currency ?? "");
+      })
+      .catch(() => undefined);
+    return () => {
+      controller.abort();
+    };
+  }, [capability, enabled]);
+  return currency;
+}
+
+/** Previous and next page of the lots an Order links, only when they do not fit one page. */
+function LotPager({
+  offset,
+  shown,
+  limit,
+  total,
+  previousLabel,
+  nextLabel,
+  onOffset,
+}: {
+  offset: number;
+  shown: number;
+  limit: number;
+  total: number;
+  previousLabel: string;
+  nextLabel: string;
+  onOffset: (offset: number) => void;
+}) {
+  const more = offset + shown < total;
+  if (offset === 0 && !more) return null;
+  return (
+    <div className="actions" style={{ marginTop: "var(--space-3)" }}>
+      {offset > 0 && (
+        <button
+          type="button"
+          className="button--secondary"
+          onClick={() => {
+            onOffset(Math.max(0, offset - limit));
+          }}
+        >
+          {previousLabel}
+        </button>
+      )}
+      {more && (
+        <button
+          type="button"
+          className="button--secondary"
+          onClick={() => {
+            onOffset(offset + limit);
+          }}
+        >
+          {nextLabel}
+        </button>
+      )}
+    </div>
+  );
 }
 
 function OrderForm({
@@ -181,9 +254,13 @@ function OrderForm({
     orderFormValues(initial),
   );
   const baseline = useRef(JSON.stringify(orderFormValues(initial)));
-  // The API can hold a shipping cost this form does not show; it needs the currency too.
-  const hasShipping = Boolean(initial?.shipping_cost);
+  const defaultCurrency = useDefaultCurrency(!initial);
+  const [currencyChosen, setCurrencyChosen] = useState(Boolean(initial));
+  const hasShipping = Boolean(values.shipping.trim());
   const hasAmount = Boolean(values.price.trim()) || hasShipping;
+  // The default currency belongs to an amount: an Order without one is saved without currency.
+  const currency =
+    !currencyChosen && hasAmount ? defaultCurrency : values.currency;
   const supplierChoices = useMemo(() => {
     const choices = suppliers.map((supplier) => ({
       id: supplier.id,
@@ -214,12 +291,12 @@ function OrderForm({
     event.preventDefault();
     if (pending) return;
     const own: FormError[] =
-      values.currency && !/^[A-Z]{3}$/.test(values.currency)
+      currency && !/^[A-Z]{3}$/.test(currency)
         ? [{ field: "currency", message: t("orderScreen.currencyFormat") }]
         : [];
     const found = collectErrors(event.currentTarget, own);
     onErrors(found);
-    if (!found.length) onSave(orderPayload(values));
+    if (!found.length) onSave(orderPayload({ ...values, currency }));
   }
 
   return (
@@ -307,8 +384,9 @@ function OrderForm({
       >
         <Field
           name="total_price"
-          label={t("orderScreen.totalPrice")}
-          required={Boolean(values.currency) && !hasShipping}
+          label={t("orderScreen.goodsTotal")}
+          help={t("orderScreen.goodsTotalHelp")}
+          required={Boolean(currency) && !hasShipping}
         >
           {(control) => (
             <input
@@ -324,6 +402,21 @@ function OrderForm({
             />
           )}
         </Field>
+        <Field name="shipping_cost" label={t("orderScreen.shipping")}>
+          {(control) => (
+            <input
+              {...control}
+              type="text"
+              inputMode="decimal"
+              pattern="[0-9]{1,24}(\.[0-9]{1,24})?"
+              disabled={pending}
+              value={values.shipping}
+              onChange={(event) => {
+                change({ shipping: event.currentTarget.value });
+              }}
+            />
+          )}
+        </Field>
         <Field
           name="currency"
           label={t("orderScreen.currency")}
@@ -333,10 +426,11 @@ function OrderForm({
             <input
               {...control}
               maxLength={3}
-              placeholder={"EUR"}
+              placeholder={defaultCurrency || "EUR"}
               disabled={pending}
-              value={values.currency}
+              value={currency}
               onChange={(event) => {
+                setCurrencyChosen(true);
                 change({ currency: event.currentTarget.value });
               }}
             />
@@ -369,6 +463,7 @@ function OrderDetailView({
   onLink,
   onDelete,
   onLotOffset,
+  onCuttingsOffset,
 }: {
   order: OrderDetail;
   initialTab?: string;
@@ -377,13 +472,24 @@ function OrderDetailView({
   onLink: () => void;
   onDelete: () => void;
   onLotOffset: (offset: number) => void;
+  onCuttingsOffset: (offset: number) => void;
 }) {
-  const orderTabs = ["overview", "seed-lots"] as const;
+  const orderTabs = ["overview", "seed-lots", "cuttings"] as const;
   const [tab, setTab] = useState<OrderTab>(() =>
     resolveTabAlias(initialTab, orderTabs, { lots: "seed-lots" }, "overview"),
   );
-  const hasLinkedLots = order.seed_lots_total > 0;
-  const lotOffset = order.seed_lots_offset;
+  const hasSeedLots = order.seed_lots_total > 0;
+  const hasCuttings = order.vegetative_lots_total > 0;
+  const hasLinkedLots = hasSeedLots || hasCuttings;
+  const editMissing = (
+    <NotRecordedInline
+      onAction={() => {
+        onEdit(null);
+      }}
+    />
+  );
+
+  const currency = order.currency ?? null;
 
   function selectTab(next: OrderTab) {
     setTab(next);
@@ -419,7 +525,7 @@ function OrderDetailView({
             <span>{orderDate(order.ordered_on)}</span>
             {" · "}
             <span title={t("orderScreen.theTotalTransactionPriceIs")}>
-              {orderPrice(order)}
+              {orderTotal(order)}
             </span>
           </span>
         }
@@ -460,6 +566,11 @@ function OrderDetailView({
             label: t("orderScreen.seedLotsPlain"),
             count: order.seed_lots_total,
           },
+          {
+            id: "cuttings",
+            label: t("orderScreen.cuttings"),
+            count: order.vegetative_lots_total,
+          },
         ]}
         activeTab={tab}
         onSelectTab={selectTab}
@@ -477,18 +588,42 @@ function OrderDetailView({
               {
                 id: "reference",
                 label: t("orderScreen.reference"),
-                value: order.order_reference ?? (
-                  <NotRecordedInline
-                    onAction={() => {
-                      onEdit(null);
-                    }}
-                  />
-                ),
+                value: order.order_reference ?? editMissing,
+              },
+              {
+                id: "goods",
+                label: t("orderScreen.goods"),
+                value:
+                  order.total_price == null
+                    ? editMissing
+                    : formatMoney(order.total_price, currency),
+              },
+              {
+                id: "shipping",
+                label: t("orderScreen.shipping"),
+                value:
+                  order.shipping_cost == null
+                    ? editMissing
+                    : formatMoney(order.shipping_cost, currency),
+              },
+              {
+                id: "total",
+                label: t("orderScreen.orderTotal"),
+                value:
+                  order.total_price != null && order.shipping_cost != null
+                    ? t("orderScreen.totalWithShipping", {
+                        goods: formatMoney(order.total_price, currency),
+                        shipping: formatMoney(order.shipping_cost, currency),
+                        total: orderTotal(order),
+                      })
+                    : order.order_total == null
+                      ? editMissing
+                      : orderTotal(order),
               },
               {
                 id: "lots",
                 label: t("orderScreen.physicalSeedLots"),
-                value: hasLinkedLots ? (
+                value: hasSeedLots ? (
                   <span title={t("orderScreen.unlinkInSeedlotEditThat")}>
                     {t("orderScreen.distinctLotsRemainIndependentEach", {
                       count: order.seed_lots_total,
@@ -508,17 +643,38 @@ function OrderDetailView({
                   <span>{t("orderScreen.noPhysicalSeedLotsAre")}</span>
                 ),
               },
+              ...(hasCuttings
+                ? [
+                    {
+                      id: "cuttings",
+                      label: t("orderScreen.cuttings"),
+                      value: (
+                        <span>
+                          {t("orderScreen.cuttingsLotCount", {
+                            count: order.vegetative_lots_total,
+                          })}{" "}
+                          ·{" "}
+                          <button
+                            className="facts-list__inline-action"
+                            type="button"
+                            onClick={() => {
+                              selectTab("cuttings");
+                            }}
+                          >
+                            {t("orderScreen.viewCuttings")}
+                          </button>
+                        </span>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 id: "notes",
                 label: t("orderScreen.notes"),
                 value: order.notes ? (
                   <span className="preserve-lines">{order.notes}</span>
                 ) : (
-                  <NotRecordedInline
-                    onAction={() => {
-                      onEdit(null);
-                    }}
-                  />
+                  editMissing
                 ),
               },
             ]}
@@ -584,35 +740,85 @@ function OrderDetailView({
                 },
               ]}
             />
-            {(lotOffset > 0 ||
-              lotOffset + order.seed_lots.length < order.seed_lots_total) && (
-              <div className="actions" style={{ marginTop: "var(--space-3)" }}>
-                {lotOffset > 0 && (
-                  <button
-                    type="button"
-                    className="button--secondary"
-                    onClick={() => {
-                      onLotOffset(
-                        Math.max(0, lotOffset - order.seed_lots_limit),
-                      );
-                    }}
-                  >
-                    {t("orderScreen.previousSeedLots")}
-                  </button>
-                )}
-                {lotOffset + order.seed_lots.length < order.seed_lots_total && (
-                  <button
-                    type="button"
-                    className="button--secondary"
-                    onClick={() => {
-                      onLotOffset(lotOffset + order.seed_lots_limit);
-                    }}
-                  >
-                    {t("orderScreen.nextSeedLots")}
-                  </button>
-                )}
-              </div>
-            )}
+            <LotPager
+              offset={order.seed_lots_offset}
+              shown={order.seed_lots.length}
+              limit={order.seed_lots_limit}
+              total={order.seed_lots_total}
+              previousLabel={t("orderScreen.previousSeedLots")}
+              nextLabel={t("orderScreen.nextSeedLots")}
+              onOffset={onLotOffset}
+            />
+          </section>
+        </div>
+      )}
+      {tab === "cuttings" && (
+        <div
+          id="panel-cuttings"
+          className="detail-tab-panel order-cuttings"
+          role="tabpanel"
+          aria-labelledby="tab-cuttings"
+        >
+          <section aria-labelledby="order-cuttings-title">
+            <h2 id="order-cuttings-title" className="sr-only">
+              {t("orderScreen.cuttingsTotal", {
+                total: String(order.vegetative_lots_total),
+              })}
+            </h2>
+            <RecordTable
+              summary={t("orderScreen.cuttingsTotal", {
+                total: String(order.vegetative_lots_total),
+              })}
+              emptyMessage={t("orderScreen.noCuttingsLinkedYet")}
+              rows={order.vegetative_lots}
+              getStatus={(lot) => lot.lifecycle}
+              columns={[
+                {
+                  id: "lot",
+                  header: t("orderScreen.cuttingsLot"),
+                  render: (lot) => (
+                    <a href={`#/cuttings/lots/${lot.id}`}>
+                      {seedLotTitle(lot)}
+                    </a>
+                  ),
+                },
+                {
+                  id: "identity",
+                  header: t("orderScreen.botanicalIdentity"),
+                  render: (lot) => (
+                    <a href={`#/identities/${lot.botanical_identity.id}`}>
+                      {seedLotTitle(lot) ===
+                      lot.botanical_identity.display_label
+                        ? t("orderScreen.viewBotanicalIdentity")
+                        : lot.botanical_identity.display_label}
+                    </a>
+                  ),
+                },
+                {
+                  id: "taken",
+                  header: t("orderScreen.taken"),
+                  render: (lot) => orderDate(lot.taken_on),
+                },
+                {
+                  id: "status",
+                  header: t("orderScreen.status"),
+                  render: (lot) => (
+                    <LifecycleStatus state={lot.lifecycle}>
+                      {lifecycleLabels[lot.lifecycle] ?? lot.lifecycle}
+                    </LifecycleStatus>
+                  ),
+                },
+              ]}
+            />
+            <LotPager
+              offset={order.vegetative_lots_offset}
+              shown={order.vegetative_lots.length}
+              limit={order.vegetative_lots_limit}
+              total={order.vegetative_lots_total}
+              previousLabel={t("orderScreen.previousCuttings")}
+              nextLabel={t("orderScreen.nextCuttings")}
+              onOffset={onCuttingsOffset}
+            />
           </section>
         </div>
       )}
@@ -644,6 +850,7 @@ export function OrderScreen({
   const [lotOffsetState, setLotOffsetState] = useState({
     id: initialId ?? "",
     offset: 0,
+    cuttings: 0,
   });
   const [storedPage, setStoredPage] = useState<OrderPage | null>(null);
   const [storedDetail, setStoredDetail] = useState<OrderDetail | null>(null);
@@ -683,10 +890,12 @@ export function OrderScreen({
   });
   const lotOffset =
     lotOffsetState.id === (initialId ?? "") ? lotOffsetState.offset : 0;
+  const cuttingsOffset =
+    lotOffsetState.id === (initialId ?? "") ? lotOffsetState.cuttings : 0;
   const pageRequestKey = `${view.state.q}:${view.state.supplier_id}:${view.state.sort}:${String(
     offset,
   )}:${pageSize}`;
-  const detailRequestKey = `${initialId ?? ""}:${String(lotOffset)}`;
+  const detailRequestKey = `${initialId ?? ""}:${String(lotOffset)}:${String(cuttingsOffset)}`;
   const page = pageLoadedKey === pageRequestKey ? storedPage : null;
   const detail =
     initialId && detailLoadedKey === detailRequestKey ? storedDetail : null;
@@ -694,7 +903,14 @@ export function OrderScreen({
   const detailError =
     initialId && detailErrorKey === detailRequestKey ? storedDetailError : "";
   const setLotOffset = (offset: number) => {
-    setLotOffsetState({ id: initialId ?? "", offset });
+    setLotOffsetState({
+      id: initialId ?? "",
+      offset,
+      cuttings: cuttingsOffset,
+    });
+  };
+  const setCuttingsOffset = (cuttings: number) => {
+    setLotOffsetState({ id: initialId ?? "", offset: lotOffset, cuttings });
   };
   const detailFeedback = useRef<HTMLDivElement>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
@@ -822,7 +1038,13 @@ export function OrderScreen({
   useEffect(() => {
     if (!initialId || !authorized) return;
     const controller = new AbortController();
-    void getOrder(initialId, lotOffset, capability, controller.signal)
+    void getOrder(
+      initialId,
+      lotOffset,
+      capability,
+      controller.signal,
+      cuttingsOffset,
+    )
       .then((item) => {
         if (controller.signal.aborted) return;
         setStoredDetail(item);
@@ -854,6 +1076,7 @@ export function OrderScreen({
     detailRequestKey,
     initialId,
     lotOffset,
+    cuttingsOffset,
   ]);
 
   useEffect(() => {
@@ -1201,6 +1424,7 @@ export function OrderScreen({
                   setDeleting(true);
                 }}
                 onLotOffset={setLotOffset}
+                onCuttingsOffset={setCuttingsOffset}
               />
             </>
           ) : (
@@ -1521,11 +1745,19 @@ export function OrderScreen({
                               }
                               summary={
                                 <>
-                                  <strong>{orderPrice(order)}</strong>
+                                  <strong>{orderTotal(order)}</strong>
                                   <small>
-                                    {t("orderScreen.seed", {
-                                      seed_lot_count: order.seed_lot_count,
-                                    })}
+                                    {[
+                                      t("orderScreen.seed", {
+                                        seed_lot_count: order.seed_lot_count,
+                                      }),
+                                      order.vegetative_lot_count > 0 &&
+                                        t("orderScreen.cuttingsLotCount", {
+                                          count: order.vegetative_lot_count,
+                                        }),
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
                                   </small>
                                 </>
                               }

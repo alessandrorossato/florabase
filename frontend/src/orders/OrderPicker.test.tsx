@@ -181,6 +181,7 @@ test("confirmed Order version refreshes transaction context and failed context c
   vi.mocked(getOrder).mockResolvedValue({
     ...order,
     total_price: "12.340000000000000001",
+    order_total: "12.340000000000000001",
     currency: "EUR",
   });
   view.rerender(
@@ -193,5 +194,5 @@ test("confirmed Order version refreshes transaction context and failed context c
       />,
     ),
   );
-  expect(await screen.findByText("EUR 12.340000000000000001")).toBeVisible();
+  expect(await screen.findByText("€ 12.340000000000000001")).toBeVisible();
 });
