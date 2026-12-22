@@ -10,6 +10,7 @@
   "add synonym" stay for later.
 - `make check` passed (backend 1,845, frontend 2,117 tests); independent review with a browser check
   of the order dialog at 1440x900 and the supplier form errors at 360x800. Canonical FULL pending.
+
 ## 2026-12-22 — Batch beta.15 E (`ci/batch-beta15-e`)
 
 - Integrated three sources on `origin/main` `1d300a49`, in merge order: `TAXONOMY-006`
