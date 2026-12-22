@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Today without the side panel (`TODAY-PANEL-001`)
+
+- On desktop `WorkbenchShell` keeps the section panel closed on Today, as it already does on record
+  pages. It follows the page on screen, so an open panel closes when Today is drawn. The stored
+  preference is not changed: opening another workspace from the rail shows the panel, and a link on
+  Today or Back finds it as it was left. The phone layout is unchanged.
+- Sign out, the quick theme switch and Recent are in that panel, so they are not on Today on desktop;
+  the operator accepted this. No migration, no API change. Canonical FULL pending.
+
 ## 2026-12-22 — Batch beta.15 G (`ci/batch-beta15-g`)
 
 - Integrated on `origin/main` `1890cb55`, in order: `SETTINGS-UX-001` (`feat/settings-ux-001` `ae407a8a`),
