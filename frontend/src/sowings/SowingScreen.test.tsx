@@ -1,6 +1,6 @@
 import { pickReference } from "../test/referencePicker";
 import { browserBack, browserForward } from "../test/history";
-import { openFormSection } from "../test/formSections";
+import { expectFormSection } from "../test/formSections";
 import { createMediaQueryList } from "../test/mediaQuery";
 import {
   directoryControls,
@@ -685,9 +685,9 @@ test("UX-ENTRY-001 Save and add another keeps the SeedLot for the next Sowing", 
     screen.getByLabelText("SeedLot"),
     /Clitoria ternatea · Blue packet/,
   );
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.type(screen.getByLabelText("Sowing label"), "Tray 1");
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(
     screen.getByRole("button", { name: "Save and add another" }),
   );
@@ -697,10 +697,10 @@ test("UX-ENTRY-001 Save and add another keeps the SeedLot for the next Sowing", 
   expect(screen.getByLabelText("SeedLot")).toHaveValue(
     "Clitoria ternatea · Blue packet",
   );
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   expect(screen.getByLabelText("Sowing label")).toHaveValue("");
   await user.type(screen.getByLabelText("Sowing label"), "Tray 2");
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
   expect(await screen.findByText("Sowing was recorded.")).toBeInTheDocument();
   expect(payloads.map((item) => [item.seed_lot_id, item.label])).toEqual([
@@ -750,7 +750,7 @@ test("minimal creation requires only an understandable SeedLot choice", async ()
     }),
   ).toBeInTheDocument();
   await pickReference(user, selector, /Clitoria ternatea · Blue packet/);
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
   expect(await screen.findByText("Sowing was recorded.")).toBeInTheDocument();
   expect(payloads[0]).toMatchObject({
@@ -771,7 +771,7 @@ test("layered help explains ambiguous Sowing fields without adding chrome to Not
   expect(screen.getByLabelText("SeedLot")).toHaveAccessibleDescription(
     /One source SeedLot; historical lots remain available/,
   );
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   expect(
     screen.getByRole("group", { name: /Quantity sown/ }),
   ).toHaveAccessibleDescription(
@@ -780,7 +780,7 @@ test("layered help explains ambiguous Sowing fields without adding chrome to Not
   expect(screen.getByLabelText("Current location")).toHaveAccessibleDescription(
     /not where its biological material originated/i,
   );
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   expect(
     screen.getByLabelText("Notes", { selector: "textarea" }),
   ).not.toHaveAttribute("aria-describedby");
@@ -812,63 +812,63 @@ test("full creation preserves partial dates, quantity kinds, germination, locati
   );
   const user = await openSowings();
   await user.click(await screen.findByRole("button", { name: "New sowing" }));
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await pickReference(
     user,
     screen.getByLabelText("SeedLot"),
     /Clitoria ternatea · Blue packet/,
   );
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.type(screen.getByLabelText("Sowing label"), "Heat mat");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.selectOptions(
     screen.getByLabelText("Sowing date precision"),
     "year",
   );
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.clear(screen.getByLabelText("Year"));
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.type(screen.getByLabelText("Year"), "2024");
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await user.selectOptions(
     screen.getByLabelText("Quantity sown kind"),
     "weight",
   );
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await user.type(screen.getByLabelText("Amount"), "2.50");
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await user.selectOptions(screen.getByLabelText("Unit"), "mg");
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await user.click(screen.getByLabelText("Approximate"));
-  await openFormSection(user, "Notes");
-  await openFormSection(user, "Outcome & status");
+  expectFormSection("Notes");
+  expectFormSection("Outcome & status");
   await user.type(screen.getByLabelText("Germinated count"), "12");
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await pickReference(
     user,
     screen.getByLabelText("Current location"),
     location.display_path,
   );
-  await openFormSection(user, "Cultivation");
+  expectFormSection("Cultivation");
   await user.type(screen.getByLabelText("Substrate"), "Sand");
-  await openFormSection(user, "Cultivation");
+  expectFormSection("Cultivation");
   await user.type(screen.getByLabelText("Method / container"), "Tray");
-  await openFormSection(user, "Cultivation");
+  expectFormSection("Cultivation");
   await user.type(screen.getByLabelText("Pretreatment"), "Soaked");
-  await openFormSection(user, "Cultivation");
+  expectFormSection("Cultivation");
   await user.type(screen.getByLabelText("Minimum °C"), "-2.5");
-  await openFormSection(user, "Cultivation");
+  expectFormSection("Cultivation");
   await user.type(screen.getByLabelText("Maximum °C"), "24");
-  await openFormSection(user, "Cultivation");
+  expectFormSection("Cultivation");
   await user.type(screen.getByLabelText("Environment / conditions"), "Outside");
-  await openFormSection(user, "Outcome & status");
+  expectFormSection("Outcome & status");
   await user.selectOptions(screen.getByLabelText("Lifecycle"), "completed");
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.type(
     screen.getByLabelText("Notes", { selector: "textarea" }),
     "Historical entry",
   );
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
   await screen.findByText("Sowing was recorded.");
   expect(payloads[0]).toMatchObject({
@@ -916,28 +916,28 @@ test.each([
     );
     const user = await openSowings();
     await user.click(await screen.findByRole("button", { name: "New sowing" }));
-    await openFormSection(user, "Essentials");
+    expectFormSection("Essentials");
     await pickReference(
       user,
       screen.getByLabelText("SeedLot"),
       /Clitoria ternatea · Blue packet/,
     );
-    await openFormSection(user, "Essentials");
+    expectFormSection("Essentials");
     await user.selectOptions(
       screen.getByLabelText("Sowing date precision"),
       precision,
     );
-    await openFormSection(user, "Essentials");
+    expectFormSection("Essentials");
     await user.clear(screen.getByLabelText("Year"));
-    await openFormSection(user, "Essentials");
+    expectFormSection("Essentials");
     await user.type(screen.getByLabelText("Year"), "2024");
     // Month and day are typed: the field no longer fills them with 1.
     for (const part of ["Month", "Day"] as const)
       if (part.toLowerCase() in expected) {
-        await openFormSection(user, "Essentials");
+        expectFormSection("Essentials");
         await user.type(screen.getByLabelText(part), "1");
       }
-    await openFormSection(user, "Notes");
+    expectFormSection("Notes");
     await user.click(screen.getByRole("button", { name: "Record Sowing" }));
     await screen.findByText("Sowing was recorded.");
     expect(submitted).toEqual(
@@ -962,23 +962,23 @@ test("germination and temperature validation applies only to trustworthy bounds"
   );
   const user = await openSowings();
   await user.click(await screen.findByRole("button", { name: "New sowing" }));
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await pickReference(
     user,
     screen.getByLabelText("SeedLot"),
     /Clitoria ternatea · Blue packet/,
   );
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await user.selectOptions(
     screen.getByLabelText("Quantity sown kind"),
     "seed_count",
   );
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await user.type(screen.getByLabelText("Amount"), "10");
-  await openFormSection(user, "Notes");
-  await openFormSection(user, "Outcome & status");
+  expectFormSection("Notes");
+  expectFormSection("Outcome & status");
   await user.type(screen.getByLabelText("Germinated count"), "12");
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
   await expectInvalidField(
     screen.getByLabelText("Germinated count"),
@@ -986,22 +986,22 @@ test("germination and temperature validation applies only to trustworthy bounds"
   );
   expect(posts).toBe(0);
 
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await user.click(screen.getByLabelText("Approximate"));
-  await openFormSection(user, "Cultivation");
+  expectFormSection("Cultivation");
   await user.type(screen.getByLabelText("Minimum °C"), "30");
-  await openFormSection(user, "Cultivation");
+  expectFormSection("Cultivation");
   await user.type(screen.getByLabelText("Maximum °C"), "20");
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
   await expectInvalidField(
     screen.getByLabelText("Minimum °C"),
     /Minimum temperature cannot be greater/,
   );
   expect(posts).toBe(0);
-  await openFormSection(user, "Cultivation");
+  expectFormSection("Cultivation");
   await user.clear(screen.getByLabelText("Minimum °C"));
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
   expect(posts).toBe(1);
 
@@ -1021,23 +1021,23 @@ test("germination and temperature validation applies only to trustworthy bounds"
   await weightUser.click(
     await screen.findByRole("button", { name: "New sowing" }),
   );
-  await openFormSection(weightUser, "Essentials");
+  expectFormSection("Essentials");
   await pickReference(
     weightUser,
     screen.getByLabelText("SeedLot"),
     /Clitoria ternatea · Blue packet/,
   );
-  await openFormSection(weightUser, "Material & location");
+  expectFormSection("Material & location");
   await weightUser.selectOptions(
     screen.getByLabelText("Quantity sown kind"),
     "weight",
   );
-  await openFormSection(weightUser, "Material & location");
+  expectFormSection("Material & location");
   await weightUser.type(screen.getByLabelText("Amount"), "2");
-  await openFormSection(weightUser, "Notes");
-  await openFormSection(weightUser, "Outcome & status");
+  expectFormSection("Notes");
+  expectFormSection("Outcome & status");
   await weightUser.type(screen.getByLabelText("Germinated count"), "12");
-  await openFormSection(weightUser, "Notes");
+  expectFormSection("Notes");
   await weightUser.click(screen.getByRole("button", { name: "Record Sowing" }));
   expect(posts).toBe(1);
 });
@@ -1071,13 +1071,13 @@ test("the single full editor preserves exact values and failed edits, then chang
   await user.click(screen.getByRole("button", { name: "Edit Sowing" }));
   expect(screen.getByLabelText("Amount")).toHaveValue("20");
   expect(screen.getByLabelText("Minimum °C")).toHaveValue("20.5");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.clear(screen.getByLabelText("Sowing label"));
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.type(screen.getByLabelText("Sowing label"), "Unsaved correction");
-  await openFormSection(user, "Outcome & status");
+  expectFormSection("Outcome & status");
   await user.selectOptions(screen.getByLabelText("Lifecycle"), "failed");
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "could not save or refresh",
@@ -1086,7 +1086,7 @@ test("the single full editor preserves exact values and failed edits, then chang
     "Unsaved correction",
   );
   fail = false;
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   expect(
     await screen.findByText("Sowing changes were saved."),
@@ -1131,7 +1131,7 @@ test("validation, forbidden, and expired-session API failures remain explicit", 
   );
   const user = await openSowings();
   await user.click(await screen.findByRole("button", { name: "New sowing" }));
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await pickReference(
     user,
     screen.getByLabelText("SeedLot"),
@@ -1156,13 +1156,13 @@ test("validation, forbidden, and expired-session API failures remain explicit", 
     "2 fields need attention",
   );
   mode = "forbidden";
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "could not authorize",
   );
   mode = "session";
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
   expect(
     await screen.findByRole("button", { name: "Sign in" }),
@@ -1886,20 +1886,20 @@ test("an incomplete Sowing date is refused and never posted", async () => {
   );
   const user = await openSowings();
   await user.click(await screen.findByRole("button", { name: "New sowing" }));
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await pickReference(
     user,
     screen.getByLabelText("SeedLot"),
     /Clitoria ternatea · Blue packet/,
   );
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.selectOptions(
     screen.getByLabelText("Sowing date precision"),
     "month",
   );
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.type(screen.getByLabelText("Year"), "2024");
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
   expect(
     (await screen.findAllByText(/Sowing date is incomplete/)).length,
@@ -1932,7 +1932,7 @@ test("switching direct edit records clears a half-typed date and shows each stor
   // queries already match its fields, but role queries such as the section tabs only
   // see them once the dialog is open, so wait for the accessible dialog first.
   await screen.findByRole("dialog", { name: "Edit Sowing" });
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.selectOptions(
     screen.getByLabelText("Sowing date precision"),
     "month",

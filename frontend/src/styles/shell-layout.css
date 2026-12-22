@@ -741,7 +741,6 @@
     border-top: 1px solid var(--border);
   }
   .profile-heading > p:not(.eyebrow),
-  .profile-form > p,
   .profile-empty p {
     color: var(--text-muted);
     line-height: 1.55;
@@ -778,17 +777,6 @@
   }
   .profile-empty p {
     margin-top: 0.35rem;
-  }
-  .profile-form {
-    margin-top: 1.25rem;
-    padding: 1.25rem;
-    background: var(--surface-subtle);
-    border: 1px solid var(--border);
-    border-radius: 0.85rem;
-  }
-  .profile-form textarea {
-    resize: vertical;
-    line-height: 1.5;
   }
   .native-range {
     margin-top: 1.25rem;
@@ -831,15 +819,6 @@
   }
   .native-range-list small {
     color: var(--text-muted);
-  }
-  .native-range-add {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 0.75rem;
-  }
-  .native-range-add .field {
-    margin: 0;
   }
 
   .seed-heading,
@@ -2098,10 +2077,6 @@
 
     .map-record-list li {
       flex-direction: column;
-    }
-
-    .native-range-add {
-      grid-template-columns: 1fr;
     }
 
     .native-range-list li {
@@ -3962,14 +3937,6 @@
       padding: 0.75rem;
     }
   }
-  @media (min-width: 75rem) {
-    .identity-form .form-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .identity-form .field--full {
-      grid-column: auto;
-    }
-  }
   @media (min-width: 48.01rem) {
     .operational-layout .creation-reversal {
       display: grid;
@@ -4100,65 +4067,6 @@
   }
 
   /* One stateful form, with the same navigation language as record detail tabs. */
-  .form-sections {
-    min-width: 0;
-  }
-  .form-section-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-block: 1rem;
-    border-bottom: 1px solid var(--color-border);
-    padding-bottom: 0.5rem;
-  }
-  .form-section-tabs [role="tab"] {
-    min-height: 2.75rem;
-    background: transparent;
-    color: var(--color-ink);
-    border: 1px solid transparent;
-    padding: 0.55rem 0.85rem;
-  }
-  .form-section-tabs [aria-selected="true"] {
-    background: var(--color-sage);
-    border-color: var(--color-border);
-    color: var(--color-leaf);
-  }
-  .form-section-panel:not([hidden]) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 1rem 1.25rem;
-    padding-block: 0.5rem 1rem;
-  }
-  .form-section-panel[hidden] {
-    display: none;
-  }
-  .form-section-panel
-    > :is(
-      .quantity-field,
-      .partial-date-grid,
-      .field--full,
-      .origin-mode-field
-    ),
-  .form-section-panel > .field:has(textarea),
-  .form-section-panel > .field-help {
-    grid-column: 1 / -1;
-  }
-  .form-section-panel > .field textarea {
-    min-height: 7rem;
-  }
-  .form-section-footer,
-  .form-section-footer__return {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-  }
-  .form-section-footer {
-    justify-content: space-between;
-    border-top: 1px solid var(--color-border);
-    padding-top: 1rem;
-  }
   .photo-gallery,
   .collection-detail .photo-gallery {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
@@ -4194,17 +4102,6 @@
   .preview-action-group--descendants {
     padding-top: 0.75rem;
     border-top: 1px solid var(--color-border);
-  }
-  @media (max-width: 40rem) {
-    .form-section-panel:not([hidden]) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .form-section-tabs {
-      gap: 0.25rem;
-    }
-    .form-section-tabs [role="tab"] {
-      padding-inline: 0.6rem;
-    }
   }
   .sowings-workspace .seed-row > .seed-primary {
     display: flex;
@@ -4284,12 +4181,6 @@
   .provenance-sites-workspace > .page-header {
     margin-bottom: 1rem;
   }
-  .propagation-form > .form-sections {
-    width: 100%;
-  }
-  .propagation-form .form-section-panel .choice-cards {
-    margin-top: 0.5rem;
-  }
   .coordinate-mode {
     display: flex;
     flex-wrap: wrap;
@@ -4322,27 +4213,9 @@
   .identity-editor {
     min-width: 0;
   }
-  .identity-editor > h3 {
-    margin: 0;
-  }
-  .identity-editor .profile-form {
-    margin-top: 0;
-  }
-  .identity-editor .profile-form textarea {
-    min-height: 6rem;
-  }
   .identity-detail-stack--editing .identity-detail-tabs {
     opacity: 0.6;
     margin-top: 0;
-  }
-  .identity-editor .botanical-profile {
-    margin: 0;
-  }
-  .identity-editor .form-section-panel .form-section-panel {
-    display: block;
-  }
-  .identity-editor .form-section-panel .form-section-panel[hidden] {
-    display: none;
   }
   @media (max-width: 40rem) {
     .coordinate-fields {
@@ -4383,51 +4256,11 @@
     padding-top: 0;
     border-top: 0;
   }
-  .identity-editor .profile-heading h3,
-  .identity-editor .profile-form h4 {
+  .identity-editor .profile-heading h3 {
     margin: 0 0 0.5rem;
-  }
-  .identity-editor .profile-form {
-    padding: 0.75rem;
-  }
-  .identity-editor .profile-form textarea {
-    height: 6rem;
   }
   .identity-editor .identity-cover__placeholder svg {
     max-height: 6rem;
-  }
-  @media (min-width: 800px) {
-    .identity-editor .profile-form .form-section-panel:not([hidden]) {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .identity-editor .profile-form .form-section-panel > .field {
-      grid-column: auto;
-    }
-  }
-
-  .form-section-panel .sowing-quantity-controls {
-    grid-template-columns: minmax(0, 1fr) minmax(4rem, 0.4fr);
-  }
-  .form-section-panel .sowing-quantity-controls > .field {
-    min-width: 0;
-  }
-  .form-section-panel .sowing-quantity-controls .field > :is(input, select) {
-    width: 100%;
-    min-width: 0;
-  }
-  .form-section-panel .sowing-quantity-controls .checkbox-label {
-    grid-column: 1 / -1;
-  }
-  .form-section-panel .sowing-quantity-controls:not(:has(select)) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .identity-editor .form-section-tabs {
-    margin-block: 0.5rem;
-  }
-  .identity-editor .form-section-panel:not([hidden]) {
-    padding-block: 0.25rem 0.5rem;
   }
 
   /* Named shortcuts stay compact in each existing directory. */

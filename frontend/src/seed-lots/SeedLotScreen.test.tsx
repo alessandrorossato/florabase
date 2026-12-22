@@ -1,5 +1,5 @@
 import { browserBack, browserForward } from "../test/history";
-import { openFormSection } from "../test/formSections";
+import { expectFormSection } from "../test/formSections";
 import { createMediaQueryList } from "../test/mediaQuery";
 import {
   directoryControls,
@@ -697,9 +697,9 @@ test("guided sowing distinguishes no adjustment, exact partial use and use-all",
     ),
   ).toBeInTheDocument();
   expect(screen.getByText("10 seeds")).toBeInTheDocument();
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await user.type(screen.getByLabelText("Amount"), "3");
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Review seed usage" }));
   expect(
     screen.getByRole("radio", { name: /Keep inventory unchanged/ }),
@@ -715,11 +715,11 @@ test("guided sowing distinguishes no adjustment, exact partial use and use-all",
     screen.getByRole("radio", { name: /Use the whole lot/ }),
   ).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Back to details" }));
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await user.clear(screen.getByLabelText("Amount"));
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await user.type(screen.getByLabelText("Amount"), "10");
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Review seed usage" }));
   await user.click(screen.getByRole("radio", { name: /Use the whole lot/ }));
   expect(screen.getByText(/source will become exhausted/)).toBeInTheDocument();
@@ -744,9 +744,9 @@ test("guided sowing asks for a resulting estimate only after approximate partial
     { name: "Source seed lot" },
     { timeout: 10_000 },
   );
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   await user.type(screen.getByLabelText("Amount"), "3");
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Review seed usage" }));
   expect(screen.queryByLabelText("Resulting estimate")).not.toBeInTheDocument();
   await user.click(screen.getByRole("radio", { name: /Use part of the lot/ }));
@@ -770,7 +770,7 @@ test("guided sowing leaves unknown source quantity unknown", async () => {
     { name: "Source seed lot" },
     { timeout: 10_000 },
   );
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Review seed usage" }));
   await user.click(
     screen.getByRole("radio", {

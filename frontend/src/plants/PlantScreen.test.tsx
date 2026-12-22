@@ -1,7 +1,7 @@
 import { expectHeadingOrder } from "../test/headings";
 import { clearReference, pickReference } from "../test/referencePicker";
 import { browserBack, browserForward } from "../test/history";
-import { openFormSection } from "../test/formSections";
+import { expectFormSection } from "../test/formSections";
 import { createMediaQueryList } from "../test/mediaQuery";
 import {
   directoryControls,
@@ -704,7 +704,7 @@ test("one New disclosure chooses type and supports BotanicalIdentity-only Plant 
   await user.clear(identity);
   await user.type(identity, "Persea");
   await user.click(screen.getByRole("option", { name: /Persea americana/ }));
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant" }));
   expect(
     await screen.findByText("Plant was added to the collection."),
@@ -776,9 +776,9 @@ test("UX-ENTRY-001 Save and add another keeps the Plant form and identity", asyn
     screen.getByRole("button", { name: /Plant.*One individually/s }),
   );
   await chooseReference(user, "Botanical identity", "Persea americana");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.type(screen.getByLabelText("Label"), "Avocado A");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(
     screen.getByRole("button", { name: "Save and add another" }),
   );
@@ -787,13 +787,13 @@ test("UX-ENTRY-001 Save and add another keeps the Plant form and identity", asyn
       "Plant was added to the collection. Add the next one.",
     ),
   ).toBeInTheDocument();
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   expect(screen.getByLabelText("Label")).toHaveValue("");
   expect(
     screen.getByRole("combobox", { name: "Botanical identity" }),
   ).toHaveValue("Persea americana");
   await user.type(screen.getByLabelText("Label"), "Avocado B");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant" }));
   expect(
     await screen.findByText("Plant was added to the collection."),
@@ -824,9 +824,9 @@ test("FN-04 a long Supplier list is searchable by typing and keyboard", async ()
   await user.click(
     screen.getByRole("button", { name: /Plant.*One individually/s }),
   );
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.click(screen.getByLabelText("Bought"));
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   const picker = screen.getByRole("combobox", { name: "Supplier" });
   await user.click(picker);
   const menu = () => within(screen.getByRole("listbox")).getAllByRole("option");
@@ -883,7 +883,7 @@ test("minimal group creation keeps quantity unknown", async () => {
     /Exact only for a known count.*Unknown rather than guessing/i,
   );
   expect(screen.getByLabelText("Quantity kind")).toHaveValue("unknown");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant group" }));
   await screen.findByText("Plant group was added to the collection.");
   await browserBack();
@@ -910,11 +910,11 @@ test("layered help explains Plant location, supplier and provenance", async () =
     screen.getByRole("button", { name: /Plant.*One individually/s }),
   );
 
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   expect(screen.getByLabelText("Current location")).toHaveAccessibleDescription(
     /record movements in Journal/i,
   );
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.click(screen.getByLabelText("Bought"));
   expect(screen.getByLabelText("Supplier")).toHaveAccessibleDescription(
     /does not establish biological origin/i,
@@ -922,7 +922,7 @@ test("layered help explains Plant location, supplier and provenance", async () =
   expect(
     screen.getByLabelText("Material provenance"),
   ).toHaveAccessibleDescription(/originated or was collected/i);
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   expect(
     screen.getByLabelText("Notes", { selector: "textarea" }),
   ).not.toHaveAttribute("aria-describedby");
@@ -960,12 +960,12 @@ test("direct origin, references, partial date, Location, lifecycle, notes, and s
     screen.getByRole("button", { name: /Plant.*One individually/s }),
   );
   await chooseReference(user, "Botanical identity", "Persea americana");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.type(screen.getByLabelText("Label"), "Courtyard avocado");
-  await openFormSection(user, "Origin");
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
+  expectFormSection("Origin");
   await user.click(screen.getByRole("button", { name: "Something else…" }));
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   expect(screen.getByLabelText("Other origin detail")).toBeRequired();
   expect(
     document.querySelector('label[for="plant-origin-detail"]'),
@@ -974,42 +974,42 @@ test("direct origin, references, partial date, Location, lifecycle, notes, and s
     screen.getByLabelText("Other origin detail"),
     "Market rescue",
   );
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.click(screen.getByLabelText("Bought"));
   expect(
     screen.queryByLabelText("Other origin detail"),
   ).not.toBeInTheDocument();
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await pickReference(user, screen.getByLabelText("Supplier"), supplier.name);
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await pickReference(
     user,
     screen.getByLabelText("Material provenance"),
     place.display_path,
   );
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await pickReference(
     user,
     screen.getByLabelText("Current location"),
     location.display_path,
   );
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.selectOptions(
     screen.getByLabelText("Collection-entry date precision"),
     "year",
   );
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.clear(screen.getByLabelText("Year"));
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.type(screen.getByLabelText("Year"), "2024");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.selectOptions(screen.getByLabelText("Lifecycle"), "dead");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.type(
     screen.getByLabelText("Notes", { selector: "textarea" }),
     "Retained history.",
   );
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant" }));
   expect(
     await screen.findByRole("link", { name: "Rossi Nursery" }),
@@ -1062,12 +1062,12 @@ test("known Sowing clears direct provenance and preserves an independently chose
     screen.getByRole("button", { name: /Plant.*One individually/s }),
   );
   await chooseReference(user, "Botanical identity", "Persea americana");
-  await openFormSection(user, "Origin");
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
+  expectFormSection("Origin");
   await user.click(screen.getByLabelText("Bought"));
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await pickReference(user, screen.getByLabelText("Supplier"), supplier.name);
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   // ACQUISITION-001: "My own seed or cutting" offers the Sowing and hides purchase fields.
   await user.click(screen.getByLabelText("My own seed or cutting"));
   expect(screen.queryByLabelText("Supplier")).not.toBeInTheDocument();
@@ -1075,13 +1075,13 @@ test("known Sowing clears direct provenance and preserves an independently chose
     screen.queryByLabelText("Material provenance"),
   ).not.toBeInTheDocument();
   await chooseReference(user, "Originating Sowing", "Tray A");
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   expect(
     screen.getByText(
       "This item will show the acquisition of the item it comes from.",
     ),
   ).toBeVisible();
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant" }));
   expect(payloads[0]).toMatchObject({
     botanical_identity_id: identityId,
@@ -1172,13 +1172,13 @@ test.each([
       screen.getByRole("button", { name: /Plant.*One individually/s }),
     );
     await chooseReference(user, "Botanical identity", "Persea americana");
-    await openFormSection(user, "Origin");
+    expectFormSection("Origin");
     expect(
       screen.getByRole("group", { name: "Where did it come from?" }),
     ).toBeVisible();
     if (answer === "Something else…") {
       await user.click(screen.getByRole("button", { name: answer }));
-      await openFormSection(user, "Origin");
+      expectFormSection("Origin");
       await user.type(
         screen.getByLabelText("Other origin detail"),
         "Market rescue",
@@ -1187,10 +1187,10 @@ test.each([
       await user.click(screen.getByRole("radio", { name: answer }));
     }
     if (acquisition) {
-      await openFormSection(user, "Origin");
+      expectFormSection("Origin");
       await user.type(screen.getByLabelText("Collector"), "A. Collector");
     }
-    await openFormSection(user, "Lifecycle & notes");
+    expectFormSection("Lifecycle & notes");
     await user.click(screen.getByRole("button", { name: "Record Plant" }));
     await screen.findByText("Plant was added to the collection.");
     expect(payloads[0]).toEqual({
@@ -1278,22 +1278,22 @@ test("group count validation covers exact and approximate zero before valid atom
     screen.getByRole("button", { name: /Plant group.*Multiple/s }),
   );
   await chooseReference(user, "Botanical identity", "Persea americana");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.selectOptions(screen.getByLabelText("Quantity kind"), "exact");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.type(screen.getByLabelText("Count"), "0");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant group" }));
   await expectInvalidField(
     screen.getByLabelText("Count"),
     /Exact zero is only valid/,
   );
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.selectOptions(
     screen.getByLabelText("Quantity kind"),
     "approximate",
   );
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant group" }));
   await expectInvalidField(
     screen.getByLabelText("Count"),
@@ -1303,19 +1303,19 @@ test("group count validation covers exact and approximate zero before valid atom
     expect(screen.getByLabelText("Count")).toHaveFocus();
   });
   expect(screen.getByRole("region", { name: "Essentials" })).toBeVisible();
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.selectOptions(screen.getByLabelText("Lifecycle"), "lost");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.selectOptions(screen.getByLabelText("Quantity kind"), "exact");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant group" }));
   await expectInvalidField(
     screen.getByLabelText("Count"),
     /Exact zero is only valid/,
   );
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.selectOptions(screen.getByLabelText("Lifecycle"), "completed");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant group" }));
   expect(payloads[0]).toMatchObject({
     lifecycle: "completed",
@@ -1334,14 +1334,14 @@ test("group count validation covers exact and approximate zero before valid atom
     screen.getByRole("button", { name: /Plant group.*Multiple/s }),
   );
   await chooseReference(user, "Botanical identity", "Persea americana");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.selectOptions(
     screen.getByLabelText("Quantity kind"),
     "approximate",
   );
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.type(screen.getByLabelText("Count"), "30");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant group" }));
   expect(payloads[1]).toMatchObject({
     lifecycle: "active",
@@ -1403,15 +1403,15 @@ test("full Plant and group PUT edits preserve form state on failure and apply co
   const label = screen.getByLabelText("Label");
   await user.clear(label);
   await user.type(label, "Corrected plant");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   // MOVE-001: clearing a location is a correction, recorded without move history.
   await user.click(screen.getByText("Correct location without history"));
   await clearReference(user, screen.getByLabelText("Current location"));
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("could not save");
   expect(label).toHaveValue("Corrected plant");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   expect(
     await screen.findByText("Plant changes were saved."),
@@ -1429,15 +1429,15 @@ test("full Plant and group PUT edits preserve form state on failure and apply co
   );
   await assertDedicatedDetails();
   await openRecordAction(user, "Edit Plant group");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.selectOptions(screen.getByLabelText("Quantity kind"), "exact");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.clear(screen.getByLabelText("Count"));
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.type(screen.getByLabelText("Count"), "8");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.selectOptions(screen.getByLabelText("Lifecycle"), "active");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   expect(
     await screen.findByText("Plant group changes were saved."),
@@ -1493,7 +1493,7 @@ test("detail loading, detail failure, authorization, and session expiry are expl
     "Botanical identity",
     "Persea americana",
   );
-  await openFormSection(forbiddenUser, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await forbiddenUser.click(
     screen.getByRole("button", { name: "Record Plant" }),
   );
@@ -1615,36 +1615,36 @@ test("active group extraction is focused, updates exact quantity, opens the Plan
   await user.clear(extractionIdentity);
   await user.type(extractionIdentity, "Persea");
   await user.click(screen.getByRole("option", { name: /Persea americana/ }));
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await clearReference(user, screen.getByLabelText("Current location"));
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   await user.type(screen.getByLabelText("Label"), "Chosen one");
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.selectOptions(
     screen.getByLabelText("Collection-entry date precision"),
     "day",
   );
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.clear(screen.getByLabelText("Year"));
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.type(screen.getByLabelText("Year"), "2026");
   await user.clear(screen.getByLabelText("Month"));
   await user.type(screen.getByLabelText("Month"), "9");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Extract plant" }));
   expect(
     (await screen.findAllByText(/Collection-entry date is incomplete/)).length,
   ).toBeGreaterThan(0);
   expect(extractionPayload).toBeUndefined();
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.clear(screen.getByLabelText("Day"));
   await user.type(screen.getByLabelText("Day"), "1");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.type(
     screen.getByLabelText("Notes", { selector: "textarea" }),
     "Chosen for vigor.",
   );
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Extract plant" }));
   expect(extractionPayload).toMatchObject({
     botanical_identity_id: identityId,
@@ -1944,7 +1944,7 @@ test("extraction conflict preserves the form, refreshes the group, and does not 
   );
   const label = screen.getByLabelText("Label");
   await user.type(label, "Keep this value");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Extract plant" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "current state has been refreshed",
@@ -2716,7 +2716,7 @@ test.each(["plant", "group"] as const)(
     ).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Origin" })).toBeVisible();
     await user.click(screen.getByRole("radio", { name: "Gift or swap" }));
-    await openFormSection(user, "Lifecycle & notes");
+    expectFormSection("Lifecycle & notes");
     await user.type(
       screen.getByRole("textbox", { name: "Notes" }),
       "Keep this observation.",
@@ -2971,12 +2971,12 @@ test("server validation focuses the visible error and preserves field values", a
     screen.getByRole("button", { name: /Plant.*One individually/ }),
   );
   await chooseReference(user, "Botanical identity", "Persea americana");
-  await openFormSection(user, "Origin");
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
+  expectFormSection("Origin");
   await user.click(screen.getByLabelText("Bought"));
   await pickReference(user, screen.getByLabelText("Supplier"), supplier.name);
-  await openFormSection(user, "Essentials");
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Essentials");
+  expectFormSection("Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant" }));
   await expectInvalidField(
     screen.getByLabelText("Supplier"),
@@ -4340,7 +4340,7 @@ test("a half-typed entry date on an unknown-date Plant counts as an unsaved chan
   const trigger = await screen.findByRole("button", { name: "Edit Plant" });
   await user.click(trigger);
   const dialog = screen.getByRole("dialog", { name: "Edit Plant" });
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.selectOptions(
     within(dialog).getByLabelText("Collection-entry date precision"),
     "day",
@@ -4357,7 +4357,7 @@ test("a half-typed entry date on an unknown-date Plant counts as an unsaved chan
     ).not.toBeInTheDocument();
   });
   await user.click(trigger);
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   expect(screen.getByLabelText("Collection-entry date precision")).toHaveValue(
     "",
   );
@@ -4372,7 +4372,7 @@ test("a Plant edit dialog asks once before switching to group creation", async (
   render(<App />);
   await user.click(await screen.findByRole("button", { name: "Edit Plant" }));
   const dialog = screen.getByRole("dialog", { name: "Edit Plant" });
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.selectOptions(
     within(dialog).getByLabelText("Collection-entry date precision"),
     "day",
@@ -4397,7 +4397,7 @@ test("a Plant edit dialog asks once before switching to group creation", async (
   expect(
     screen.queryByRole("dialog", { name: "Edit Plant" }),
   ).not.toBeInTheDocument();
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   expect(screen.getByLabelText("Collection-entry date precision")).toHaveValue(
     "",
   );
@@ -4422,7 +4422,7 @@ test("switching direct Plant edit URLs replaces the previous record's date draft
   const user = userEvent.setup();
   render(<App />);
   expect(await screen.findByLabelText("Label")).toHaveValue("Avocado #1");
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.selectOptions(
     screen.getByLabelText("Collection-entry date precision"),
     "month",
@@ -4436,7 +4436,7 @@ test("switching direct Plant edit URLs replaces the previous record's date draft
   await waitFor(() => {
     expect(screen.getByLabelText("Label")).toHaveValue("Second plant");
   });
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   expect(screen.getByLabelText("Collection-entry date precision")).toHaveValue(
     "year",
   );
@@ -4484,7 +4484,7 @@ test("creation switches ask once about an incomplete date and reset it on confir
   await screen.findByRole("heading", { name: "Record Plant" });
 
   async function enterDraft() {
-    await openFormSection(user, "Origin");
+    expectFormSection("Origin");
     await user.selectOptions(
       screen.getByLabelText("Collection-entry date precision"),
       "month",
@@ -4509,7 +4509,7 @@ test("creation switches ask once about an incomplete date and reset it on confir
   await answerDiscard(user, "discard");
   await screen.findByRole("heading", { name: "Record Plant group" });
   expect(screen.getByLabelText("Quantity kind")).toBeInTheDocument();
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   expect(screen.getByLabelText("Collection-entry date precision")).toHaveValue(
     "",
   );
@@ -4534,7 +4534,7 @@ test("creation switches ask once about an incomplete date and reset it on confir
   expect(
     screen.getByRole("combobox", { name: "Botanical identity" }),
   ).toHaveValue(identities[0].scientific_name);
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   expect(screen.getByLabelText("Collection-entry date precision")).toHaveValue(
     "",
   );
@@ -4557,7 +4557,7 @@ test.each(["plant", "group"])(
     await screen.findByRole("heading", {
       name: kind === "plant" ? "Record Plant" : "Record Plant group",
     });
-    await openFormSection(user, "Origin");
+    expectFormSection("Origin");
     await user.selectOptions(
       screen.getByLabelText("Collection-entry date precision"),
       "day",
@@ -4583,7 +4583,7 @@ test("canceling browser Back from a partial date preserves the parent history en
   await screen.findByRole("heading", { name: "Today" });
   await clickAppLink(user, "#/plants?action=create&kind=plant");
   await screen.findByRole("heading", { name: "Record Plant" });
-  await openFormSection(user, "Origin");
+  expectFormSection("Origin");
   await user.selectOptions(
     screen.getByLabelText("Collection-entry date precision"),
     "month",

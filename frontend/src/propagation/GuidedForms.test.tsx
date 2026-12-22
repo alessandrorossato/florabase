@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { openFormSection } from "../test/formSections";
+import { expectFormSection } from "../test/formSections";
 import {
   cleanup,
   render,
@@ -143,16 +143,16 @@ test("guided sowing retains shared section values and submits one atomic transit
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText("Amount")).toBeRequired();
   await user.type(screen.getByLabelText("Amount"), "10");
-  await openFormSection(user, "Cultivation");
+  expectFormSection("Cultivation");
   await user.type(screen.getByLabelText("Substrate"), "Coir");
   expect(
     screen.queryByRole("button", { name: "Back" }),
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText("Amount")).toHaveValue("10");
-  await openFormSection(user, "Essentials");
+  expectFormSection("Essentials");
   expect(screen.getByLabelText("Sowing label")).toHaveValue("Shared draft");
   expect(posts).toHaveLength(0);
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.type(
     screen.getByLabelText("Notes", { selector: "textarea" }),
     "Keep moist",
@@ -189,7 +189,7 @@ test("guided sowing focuses an invalid quantity without persisting", async () =>
   const { user, posts } = setup();
   seedWizard();
   await screen.findByRole("heading", { name: "Source seed lot" });
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Review seed usage" }));
   await waitFor(() => {
     expect(
@@ -300,7 +300,7 @@ test("guided sowing keeps unknown quantity and explicit no-adjustment semantics"
   const { user, posts } = setup({ quantity: null });
   seedWizard();
   await screen.findByRole("heading", { name: "Source seed lot" });
-  await openFormSection(user, "Material & location");
+  expectFormSection("Material & location");
   expect(screen.queryByLabelText("Amount")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Quantity sown kind")).not.toBeRequired();
   await user.selectOptions(
@@ -314,7 +314,7 @@ test("guided sowing keeps unknown quantity and explicit no-adjustment semantics"
     "unknown",
   );
   expect(screen.queryByLabelText("Amount")).not.toBeInTheDocument();
-  await openFormSection(user, "Notes");
+  expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Review seed usage" }));
   await user.click(screen.getByRole("button", { name: "Start sowing" }));
   await waitFor(() => {
@@ -385,7 +385,7 @@ for (const kind of ["plant", "group"] as const)
     ).not.toBeInTheDocument();
     expect(screen.getByLabelText("Label")).toHaveValue("New result");
     expect(posts).toHaveLength(0);
-    await openFormSection(user, "Lifecycle & notes");
+    expectFormSection("Lifecycle & notes");
     await user.type(
       screen.getByLabelText("Notes", { selector: "textarea" }),
       "Result note",

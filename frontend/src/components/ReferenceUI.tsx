@@ -84,21 +84,6 @@ export function DirectorySearch({
   );
 }
 
-export function FormSection({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <fieldset className="form-section">
-      <legend>{title}</legend>
-      <div className="form-grid">{children}</div>
-    </fieldset>
-  );
-}
-
 export function FormActions({ children }: { children: ReactNode }) {
   return <div className="actions form-actions">{children}</div>;
 }

@@ -11,5 +11,5 @@ Replace TODO regions, implement tests, and manually integrate the route. Keep me
 1024×844 and 390×844 plus light/dark. Run focused Vitest and TypeScript checks; use CI-004 policy for delivery.
 Working examples: frontend/src/ui-lab/Lab.tsx (DirectoryPage and PageFrame). make ui-lab opens the local lab.
 Request state is supplied through the feedback slot using LoadingState/ErrorState; the parent owns retry.
-For forms reuse EditWorkspace, FormSections, existing reference pickers and field-validation focus.
+For forms reuse EditWorkspace, FormLayout/FormSection/Field and the existing reference pickers.
 The generated keyboard/state test is template coverage, not completed domain acceptance.

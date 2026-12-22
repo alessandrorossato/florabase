@@ -80,10 +80,6 @@ export default tseslint.config(
     ignores: [
       // The shared tab bar.
       "src/components/detail/RecordTabs.tsx",
-      // Until the identity editor moves to the form contract.
-      "src/components/FormSections.tsx",
-      "src/components/FormSections.test.tsx",
-      "src/botanical-identities/BotanicalIdentityScreen.tsx",
     ],
     rules: {
       "no-restricted-syntax": [
