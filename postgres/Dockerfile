@@ -5,7 +5,7 @@
 #
 # The removal is a whiteout: gosu's original bytes remain in the unchanged upstream layer, but the
 # container filesystem has no gosu. See docs/security/beta-distribution-001/postgresql-image.md.
-FROM docker.io/library/postgres:18.6-alpine@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395
+FROM docker.io/library/postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
 COPY --chmod=0755 florabase-postgres-entrypoint.sh /usr/local/bin/florabase-postgres-entrypoint
 COPY --chmod=0755 florabase-postgres-refuse-root.sh /usr/local/bin/florabase-postgres-refuse-root
 COPY LICENSE /usr/share/licenses/florabase/LICENSE
