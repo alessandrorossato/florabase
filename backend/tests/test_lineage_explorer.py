@@ -334,3 +334,44 @@ def test_identity_graph_endpoint_refuses_a_missing_identity(
     monkeypatch.setattr(api, "identity_graph", build)
     assert api.read_identity_graph(uuid7(), MagicMock(), database, limit=7) is graph
     assert calls == [(identity, 7)]
+
+
+def test_photos_prefer_the_record_then_a_stored_species_cover(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LINEAGE-005: own stored photo first, else the identity cover; remote photos never."""
+    own: LineageKey = ("plant", uuid7())
+    remote: LineageKey = ("seed_lot", uuid7())
+    sowing: LineageKey = ("sowing", uuid7())
+    bare: LineageKey = ("plant_group", uuid7())
+    nodes: dict[LineageKey, Any] = {
+        key: SimpleNamespace(record=_record(key)) for key in (own, remote, sowing, bare)
+    }
+    stored = SimpleNamespace(thumbnail_url="/api/v1/media-assets/a/thumbnail")
+    external = SimpleNamespace(thumbnail_url="https://example.org/remote.jpg")
+
+    def summaries(_database: object, kind: str, ids: list[UUID]) -> dict[UUID, Any]:
+        found = {own[1]: stored, remote[1]: external}
+        return {item_id: found[item_id] for item_id in ids if item_id in found}
+
+    monkeypatch.setattr(service, "primary_summaries", summaries)
+    database = MagicMock()
+    cover_asset = uuid7()
+    database.execute.return_value = [(IDENTITY.id, cover_asset, "abc")]
+
+    photos = service._photos(database, IDENTITY.id, nodes, {own, remote, sowing, bare})
+
+    assert photos[own].source == "record"
+    assert photos[own].thumbnail_url == stored.thumbnail_url
+    cover = f"/api/v1/media-assets/{cover_asset}/thumbnail?v=abc"
+    for key in (remote, sowing, bare):
+        assert photos[key].source == "identity_cover"
+        assert photos[key].thumbnail_url == cover
+    database.execute.assert_called_once()
+
+    database.execute.reset_mock()
+    database.execute.return_value = []
+    assert service._photos(database, IDENTITY.id, dict(list(nodes.items())[:1]), {own}) == {
+        own: photos[own]
+    }
+    database.execute.assert_not_called()
