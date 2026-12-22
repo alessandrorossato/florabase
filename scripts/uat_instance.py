@@ -35,7 +35,8 @@ NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?")
 # Four slots bound networks (Docker address pools), image tags and memory; the singleton UAT
 # Preview/Review keep 15174, Sourcing 15175, Stable Preview 15173 and DEV 5173.
 PORTS = range(15180, 15184)
-PROFILES = ("smoke", "comprehensive")
+PROFILES = ("smoke", "comprehensive", "showcase")
+PHOTOS = "SHOWCASE_PHOTOS"  # Optional host directory with the showcase photo pack.
 DATABASE = "golden_uat"  # Accepted by golden_dataset.uat_instance_target, never by the v4 fixture.
 LEDGER = ".golden-dataset.json"
 OWNER = "UAT INSTANCE ONLY — Username: golden-owner; Password: disposable-golden-owner-password"
@@ -383,21 +384,31 @@ class UATInstance(UATPreview):
 
     def golden(self, action: str) -> subprocess.CompletedProcess[str]:
         self.require_identity(running=True)
-        # The golden runtime is an explicit read-only mount, absent from production images.
+        script, arguments = "golden_dataset.py", ["--profile", self.profile]
+        mounts = ["--volume", f"{self.source / 'scripts'}:/golden:ro"]
+        if self.profile == "showcase":
+            script, arguments = "showcase_dataset.py", []
+            if photos := os.environ.get(PHOTOS):
+                pack = Path(photos)
+                if not pack.is_absolute() or not pack.is_dir():
+                    raise WorkflowError(
+                        "PHOTOS must be the absolute path of a photo pack directory"
+                    )
+                mounts += ["--volume", f"{pack}:/photos:ro"]
+                arguments = ["--photos", "/photos"]
+        # The dataset runtime is an explicit read-only mount, absent from production images.
         return subprocess.run(
             self.command(
                 "run",
                 "--rm",
                 "-T",
                 "--no-deps",
-                "--volume",
-                f"{self.source / 'scripts'}:/golden:ro",
+                *mounts,
                 "backend",
                 "python",
-                "/golden/golden_dataset.py",
+                f"/golden/{script}",
                 action,
-                "--profile",
-                self.profile,
+                *arguments,
             ),
             env=self.environment(),
             text=True,
@@ -417,16 +428,20 @@ class UATInstance(UATPreview):
         print(result.stdout, end="")
         if result.returncode:
             raise WorkflowError(
-                f"golden {self.profile} generation refused or failed; inspect, then "
+                f"{self.profile} generation refused or failed; inspect, then "
                 f"make uat-instance-reset {self.CONFIRM_RESET}={self.project}"
             )
-        print(f"UAT instance {self.instance} seeded with golden {self.profile.upper()}")
+        print(f"UAT instance {self.instance} seeded with {self.profile.upper()}")
         print(OWNER)
 
     def validate_dataset(self) -> int:
         """0 verified, 1 domain-invalid or refused, 3 changed since seed, 4 baseline unavailable."""
         self.require_recorded()
         self.require_identity(running=True)
+        if self.profile == "showcase":
+            self.require_marker()
+            print(f"UAT instance {self.instance} dataset (showcase): no pinned baseline")
+            return 4
         result = self.golden("verify-baseline")
         print(result.stdout, end="")
         lines = result.stdout.splitlines()
@@ -478,7 +493,9 @@ class UATInstance(UATPreview):
             print(f"{key.title()}: {value}")
         print(f"Project: {self.project}\nProfile: {self.profile}")
         if self.port is None:
-            print("Instance: missing; next: make uat-instance-up [PROFILE=smoke|comprehensive]")
+            print(
+                "Instance: missing; next: make uat-instance-up [PROFILE=smoke|comprehensive|showcase]"
+            )
             return
         print(f"URL: {self.url}")
         containers = self.containers()
@@ -581,7 +598,7 @@ ACTIONS = ("up", "seed", "status", "validate", "stop", "reset", "remove", "list"
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=ACTIONS)
-    parser.add_argument("--profile", default="", help="smoke (default) or comprehensive")
+    parser.add_argument("--profile", default="", help="smoke (default), comprehensive or showcase")
     args = parser.parse_args()
     try:
         if args.action == "list":

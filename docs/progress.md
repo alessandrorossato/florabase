@@ -2,6 +2,45 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Batch beta.15 H (`ci/batch-beta15-h`)
+
+- Integrated on `origin/main` `e196db51`, in order: `DEMO-002` as one squashed commit of
+  `feat/demo-002` `76ef63d3` (so its early history never reaches GitHub), then `TODAY-PANEL-001`
+  (`feat/today-panel-001` `03a8af05`) through a stacked branch that merges it and fixes the golden
+  generator's media copy stand-in, which broke comprehensive seeding after `ONLINE-CONTACT-001`
+  passed the contact to `fetch_image`. `make check` passed on the stack (backend unit coverage
+  90.08%, 2,167 frontend tests) and `make golden-dataset-comprehensive-check` passed (29 tests).
+  No migration, no API change.
+
+## 2026-12-22 — Today without the side panel (`TODAY-PANEL-001`)
+
+- On desktop `WorkbenchShell` keeps the section panel closed on Today, as it already does on record
+  pages. It follows the page on screen, so an open panel closes when Today is drawn. The stored
+  preference is not changed: opening another workspace from the rail shows the panel, and a link on
+  Today or Back finds it as it was left. The phone layout is unchanged.
+- Sign out, the quick theme switch and Recent are in that panel, so they are not on Today on desktop;
+  the operator accepted this. No migration, no API change. Canonical FULL pending.
+
+## 2026-12-22 — Realistic showcase dataset (`DEMO-002`)
+
+- New `showcase` UAT instance profile, separate from the golden dataset: 42 real species, 50 plants,
+  16 groups, 24 cutting lots with 29 rooting attempts, 16 acquisitions, 4 crosses, 9 harvests and 25
+  planned activities, dated relative to the day of the seed. Names are real; people, suppliers and
+  cultivation records are invented. No migration and no change under `backend/src`.
+- `scripts/showcase_plan.py` (content and date checks), `showcase_dataset.py` (real API routes in
+  process, one transaction), `showcase_photos.py` (resumable download from Wikimedia Commons). 95
+  photos, public domain, CC BY or CC BY-SA, with author, licence and source page kept in the
+  application; the pack is not committed.
+- Checks: `scripts/test-showcase.py` 9 passed (every day of 2026 to 2028); the integration module 4
+  passed on PostgreSQL 16 with a stand-in for `uuidv7()`, not yet in the disposable Compose project;
+  pages reviewed in Chromium with 500-pixel copies.
+- Operator machine: `make workflow-check` passed and `make showcase-dataset-check` passed 4 of 4 on
+  PostgreSQL 18; `make showcase-photos` fetched 95 of 95 photos (37 MB, about 4 minutes); a
+  `showcase` UAT instance was seeded in 32 seconds with the expected counts and all 95 thumbnails.
+- The operator accepted the seeded instance on 2026-12-22. Open: independent review. Only the San
+  Marzano photos declare the cultivar.
+  Botanical descriptions are empty until the online sources are turned on.
+
 ## 2026-12-22 — Batch beta.15 G (`ci/batch-beta15-g`)
 
 - Integrated on `origin/main` `1890cb55`, in order: `SETTINGS-UX-001` (`feat/settings-ux-001` `ae407a8a`),

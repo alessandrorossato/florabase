@@ -161,7 +161,7 @@ need acceptance at the same time, each linked feature worktree can instead own o
 (MULTIBRANCH-UAT-001):
 
 ```bash
-make uat-instance-up [PROFILE=smoke|comprehensive]   # First use allocates a port; default smoke
+make uat-instance-up [PROFILE=smoke|comprehensive|showcase]   # First use allocates a port; default smoke
 make uat-instance-seed                               # Explicit golden dataset generation
 make uat-instance-status                             # Source/SHA, port, migrations, dataset manifest
 make uat-instance-validate                           # Exit 0 verified, 1 invalid/refused, 3 changed, 4 unavailable
@@ -198,6 +198,23 @@ record count). Repeat seed is idempotent; a failed seed requires reset. `validat
 when it moves a pinned read projection such as search counts; neither is an environment failure. Sign
 in with the synthetic **golden-owner / disposable-golden-owner-password**, UAT INSTANCE ONLY.
 Golden timestamps are anchored to the plan's fixed date, so schedules can read as past due.
+
+**Showcase profile (`DEMO-002`).** `PROFILE=showcase` fills the instance with a realistic collection
+instead of a golden one: real species, invented records, dates relative to the day of the seed, so
+the calendar always looks current. It has no pinned baseline (`validate` exits 4) and is not a
+regression reference. Photos come from Wikimedia Commons with author, licence and source page:
+
+```bash
+make showcase-photos PHOTOS=/absolute/pack/directory   # Resumable; Wikimedia limits the pace
+make uat-instance-up PROFILE=showcase
+make uat-instance-seed PHOTOS=/absolute/pack/directory # Without PHOTOS: online references only
+```
+
+The curated files are `scripts/fixtures/showcase/content.json` and `photos.json`; after a change run
+`python3 scripts/showcase_plan.py credits`, `python3 scripts/test-showcase.py` and
+`make showcase-dataset-check`. Photo credits are in
+[`CREDITS.md`](../../../scripts/fixtures/showcase/CREDITS.md). The plan and its limits are in the
+[DEMO-002 record](../../archive/DEMO-002/demo-002-plan.md).
 
 **Capacity and locks.** Every mutating command holds a nonblocking per-instance lock. `up`, `seed`
 and `reset` also take one machine-wide heavy capacity slot, shared with canonical FULL and DEV

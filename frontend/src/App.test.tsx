@@ -3902,6 +3902,8 @@ test.each(["invalid", "{}", "null"])(
   "Workbench tolerates a malformed panel preference %s",
   async (stored) => {
     localStorage.setItem("florabase.workbench.panel-collapsed.v1", stored);
+    // Today never shows the panel, so the preference is read on another page.
+    window.history.replaceState(null, "", "#/explore");
     try {
       mockFetch((path) =>
         path.endsWith("/session")
