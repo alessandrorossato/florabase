@@ -67,9 +67,15 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
   expect(current).toHaveAttribute("autocomplete", "current-password");
   expect(next).toHaveAttribute("autocomplete", "new-password");
   expectHeadingOrder();
+  // Password, connected devices and API tokens belong to the signed-in person.
+  expect(
+    [...document.querySelectorAll(".setting-scope")].map(
+      (scope) => scope.textContent,
+    ),
+  ).toEqual(Array(3).fill("Applies to: Your account"));
   await user.type(current, "synthetic current");
   await user.type(next, "synthetic replacement");
-  const theme = screen.getByRole("link", { name: "Theme" });
+  const theme = screen.getByRole("link", { name: "Appearance" });
   await user.click(theme);
   expect(
     await screen.findByRole("dialog", {
@@ -100,7 +106,7 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
   complete(json({ csrf_token: "new-token" }));
   expect(await screen.findByText("Password changed.")).toBeVisible();
   await user.click(theme);
-  await screen.findByRole("heading", { name: "Theme", level: 1 });
+  await screen.findByRole("heading", { name: "Appearance", level: 1 });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Sign out" }));
   const logout = fetch.mock.calls.find(([input]) =>

@@ -1,4 +1,3 @@
-import { PageFrame } from "../components/PageFrame";
 import { useEffect, useState } from "react";
 
 import { isExpectedAuthCancellation } from "../auth/api";
@@ -13,7 +12,7 @@ import {
   type ReferenceSetupIndexStatus,
   type SystemReferences,
 } from "./api";
-import "./settings.css";
+import { SettingsGroup, SettingsPage } from "./SettingsPage";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
 const t = getT(settingsCatalog);
@@ -117,150 +116,136 @@ export function DataSourcesScreen() {
   }, [isAuthenticated, capability]);
 
   return (
-    <section
-      className="workspace ui-page settings-workspace"
-      aria-labelledby="data-sources-heading"
+    <SettingsPage
+      title={t("dataSourcesScreen.dataSources")}
+      titleId="data-sources-heading"
+      description={t("dataSourcesScreen.externalReferencesFlorabaseUsesHow")}
     >
-      <PageFrame
-        title={t("dataSourcesScreen.dataSources")}
-        titleId="data-sources-heading"
-        eyebrow={t("dataSourcesScreen.settings")}
-        description={t("dataSourcesScreen.externalReferencesFlorabaseUsesHow")}
-      />
-      <div className="settings-content">
-        {isAuthenticated && (
-          <section
-            className="settings-panel"
-            aria-labelledby="sources-reference-status"
-          >
-            <h3 id="sources-reference-status">
-              {t("dataSourcesScreen.referenceIndexStatus")}
-            </h3>
-            {loadingStatus && (
-              <p role="status">
-                {t("dataSourcesScreen.checkingReferenceIndexStatus")}
+      {isAuthenticated && (
+        <SettingsGroup
+          title={t("dataSourcesScreen.referenceIndexStatus")}
+          scope="server"
+        >
+          {loadingStatus && (
+            <p role="status">
+              {t("dataSourcesScreen.checkingReferenceIndexStatus")}
+            </p>
+          )}
+          {statusError && <p role="alert">{statusError}</p>}
+          {references && (
+            <>
+              <p className="reference-status-mode">
+                {t.rich("dataSourcesScreen.automaticBackgroundSetup", {
+                  value: references.mode === "auto" ? "enabled" : "off",
+                  strong: (chunks) => <strong>{chunks}</strong>,
+                })}
               </p>
-            )}
-            {statusError && <p role="alert">{statusError}</p>}
-            {references && (
-              <>
-                <p className="reference-status-mode">
-                  {t.rich("dataSourcesScreen.automaticBackgroundSetup", {
-                    value: references.mode === "auto" ? "enabled" : "off",
-                    strong: (chunks) => <strong>{chunks}</strong>,
-                  })}
-                </p>
-                <dl className="reference-status-list">
-                  <div className="reference-status-row">
-                    <dt>{t("dataSourcesScreen.worldFloraOnlineWfoRelease")}</dt>
-                    <dd className="reference-status-actions">
-                      <span
-                        className={`reference-status-badge reference-status-badge--${statusTone(references.wfo)}`}
+              <dl className="reference-status-list">
+                <div className="reference-status-row">
+                  <dt>{t("dataSourcesScreen.worldFloraOnlineWfoRelease")}</dt>
+                  <dd className="reference-status-actions">
+                    <span
+                      className={`reference-status-badge reference-status-badge--${statusTone(references.wfo)}`}
+                    >
+                      {references.wfo.status}
+                    </span>
+                    {!demoReadOnly && references.wfo.available && (
+                      <ActionButton
+                        variant="secondary"
+                        icon="refresh"
+                        onClick={() => {
+                          setRecheckOpen(true);
+                        }}
                       >
-                        {references.wfo.status}
-                      </span>
-                      {!demoReadOnly && references.wfo.available && (
-                        <ActionButton
-                          variant="secondary"
-                          icon="refresh"
-                          onClick={() => {
-                            setRecheckOpen(true);
-                          }}
-                        >
-                          {t("dataSourcesScreen.recheckAll")}
-                        </ActionButton>
-                      )}
-                    </dd>
-                  </div>
-                  <div className="reference-status-row">
-                    <dt>{t("dataSourcesScreen.kewWcvpV16")}</dt>
-                    <dd>
-                      <span
-                        className={`reference-status-badge reference-status-badge--${statusTone(references.wcvp_v16)}`}
+                        {t("dataSourcesScreen.recheckAll")}
+                      </ActionButton>
+                    )}
+                  </dd>
+                </div>
+                <div className="reference-status-row">
+                  <dt>{t("dataSourcesScreen.kewWcvpV16")}</dt>
+                  <dd>
+                    <span
+                      className={`reference-status-badge reference-status-badge--${statusTone(references.wcvp_v16)}`}
+                    >
+                      {references.wcvp_v16.status}
+                    </span>
+                  </dd>
+                </div>
+              </dl>
+            </>
+          )}
+        </SettingsGroup>
+      )}
+      <SettingsGroup title={t("dataSourcesScreen.sourcesInUse")}>
+        <div className="data-sources-table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{t("dataSourcesScreen.source")}</th>
+                <th scope="col">{t("dataSourcesScreen.usedFor")}</th>
+                <th scope="col">{t("dataSourcesScreen.howItIsReached")}</th>
+                <th scope="col">{t("dataSourcesScreen.licence")}</th>
+                <th scope="col">{t("dataSourcesScreen.links")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sources.map((source) => (
+                <tr key={source.name}>
+                  <th scope="row">
+                    <a href={source.where}>{source.name}</a>
+                  </th>
+                  <td>{source.use}</td>
+                  <td>{source.access}</td>
+                  <td>{source.licence}</td>
+                  <td>
+                    {"website" in source && (
+                      <a
+                        href={source.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={t("dataSourcesScreen.website", {
+                          name: source.name,
+                        })}
                       >
-                        {references.wcvp_v16.status}
-                      </span>
-                    </dd>
-                  </div>
-                </dl>
-              </>
-            )}
-          </section>
-        )}
-        <section className="settings-panel" aria-labelledby="sources-current">
-          <h3 id="sources-current">{t("dataSourcesScreen.sourcesInUse")}</h3>
-          <div className="data-sources-table">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{t("dataSourcesScreen.source")}</th>
-                  <th scope="col">{t("dataSourcesScreen.usedFor")}</th>
-                  <th scope="col">{t("dataSourcesScreen.howItIsReached")}</th>
-                  <th scope="col">{t("dataSourcesScreen.licence")}</th>
-                  <th scope="col">{t("dataSourcesScreen.links")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sources.map((source) => (
-                  <tr key={source.name}>
-                    <th scope="row">
-                      <a href={source.where}>{source.name}</a>
-                    </th>
-                    <td>{source.use}</td>
-                    <td>{source.access}</td>
-                    <td>{source.licence}</td>
-                    <td>
-                      {"website" in source && (
+                        {t("dataSourcesScreen.websitePlain")}
+                      </a>
+                    )}
+                    {"dataset" in source && (
+                      <>
+                        {" · "}
                         <a
-                          href={source.website}
+                          href={source.dataset}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={t("dataSourcesScreen.website", {
+                          aria-label={t("dataSourcesScreen.dataSource", {
                             name: source.name,
                           })}
                         >
-                          {t("dataSourcesScreen.websitePlain")}
+                          {t("dataSourcesScreen.dataSourcePlain")}
                         </a>
-                      )}
-                      {"dataset" in source && (
-                        <>
-                          {" · "}
-                          <a
-                            href={source.dataset}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={t("dataSourcesScreen.dataSource", {
-                              name: source.name,
-                            })}
-                          >
-                            {t("dataSourcesScreen.dataSourcePlain")}
-                          </a>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-        {isAuthenticated && <AutomaticSourcesPanel readOnly={demoReadOnly} />}
-        <CommonNamesLanguagePanel />
-        <section className="settings-panel" aria-labelledby="sources-standard">
-          <h3 id="sources-standard">
-            {t("dataSourcesScreen.integrationStandardPlanned")}
-          </h3>
-          <p>{t("dataSourcesScreen.newReferencesAndBulkInput")}</p>
-          <ul>
-            <li>{t("dataSourcesScreen.localFirstAReviewedSnapshot")}</li>
-            <li>{t("dataSourcesScreen.provenanceOnEveryValueWhich")}</li>
-            <li>
-              {t("dataSourcesScreen.explicitConfirmationASourceProposes")}
-            </li>
-            <li>{t("dataSourcesScreen.reversibleBulkInputPreviewValidate")}</li>
-          </ul>
-        </section>
-      </div>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </SettingsGroup>
+      {isAuthenticated && <AutomaticSourcesPanel readOnly={demoReadOnly} />}
+      <CommonNamesLanguagePanel />
+      <SettingsGroup
+        title={t("dataSourcesScreen.integrationStandardPlanned")}
+        description={t("dataSourcesScreen.newReferencesAndBulkInput")}
+      >
+        <ul>
+          <li>{t("dataSourcesScreen.localFirstAReviewedSnapshot")}</li>
+          <li>{t("dataSourcesScreen.provenanceOnEveryValueWhich")}</li>
+          <li>{t("dataSourcesScreen.explicitConfirmationASourceProposes")}</li>
+          <li>{t("dataSourcesScreen.reversibleBulkInputPreviewValidate")}</li>
+        </ul>
+      </SettingsGroup>
       {recheckOpen && !demoReadOnly && (
         <TaxonomyRecheckDialog
           scope="all"
@@ -269,6 +254,6 @@ export function DataSourcesScreen() {
           }}
         />
       )}
-    </section>
+    </SettingsPage>
   );
 }

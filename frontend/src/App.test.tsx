@@ -3642,6 +3642,11 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
         offset: 0,
         limit: 50,
       });
+    if (path === "/api/v1/application-settings")
+      return jsonResponse({
+        public_qr_base_url: null,
+        default_label_preset: "medium",
+      });
     return jsonResponse([]);
   });
   const user = userEvent.setup();
@@ -3674,6 +3679,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Plants",
     "Harvests",
     "Locations",
+    "Print labels",
     "Journal",
     "History",
     "Schedule",
@@ -3702,13 +3708,13 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
   const panelLinks = [
     ...destinations.slice(0, 1),
     "Overview",
-    ...destinations.slice(1, 7),
+    ...destinations.slice(1, 8),
     "Overview",
-    ...destinations.slice(7, 10),
+    ...destinations.slice(8, 11),
     "Overview",
-    ...destinations.slice(10, 16),
+    ...destinations.slice(11, 17),
     "Overview",
-    ...destinations.slice(16),
+    ...destinations.slice(17),
   ];
   expect(reachable).toEqual(panelLinks);
   await user.click(within(rail).getByRole("link", { name: "Today" }));
@@ -3780,6 +3786,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "plants",
     "harvests",
     "locations",
+    "labels",
     "events",
     "history",
     "schedule",
@@ -3795,6 +3802,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
   ];
   const categories = [
     "Overview",
+    "Collection",
     "Collection",
     "Collection",
     "Collection",

@@ -10,6 +10,7 @@ import {
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FieldLabel } from "../components/FieldLabel";
+import { SettingsGroup } from "./SettingsPage";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
 import { formatDateTime } from "../i18n/format";
@@ -176,9 +177,12 @@ export function ApiTokensPanel() {
 
   const loading = loadedKey !== reload;
   return (
-    <section className="settings-panel" aria-labelledby="api-tokens-heading">
-      <h2 id="api-tokens-heading">{t("apiTokensPanel.apiTokens")}</h2>
-      <p>{t("apiTokensPanel.tokensLetScriptsUse")}</p>
+    <SettingsGroup
+      id="api-tokens-heading"
+      title={t("apiTokensPanel.apiTokens")}
+      description={t("apiTokensPanel.tokensLetScriptsUse")}
+      scope="account"
+    >
       {error && (
         <p className="notice notice--error" role="alert">
           {error}
@@ -360,6 +364,6 @@ export function ApiTokensPanel() {
           }}
         />
       )}
-    </section>
+    </SettingsGroup>
   );
 }

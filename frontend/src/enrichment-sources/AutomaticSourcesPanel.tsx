@@ -1,7 +1,12 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { activeCsrfToken, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
+import {
+  SettingRow,
+  SettingsGroup,
+  SettingToggle,
+} from "../settings/SettingsPage";
 import { getT } from "../i18n";
 import { enrichmentSourcesCatalog } from "../i18n/catalogs/enrichmentSources";
 import {
@@ -50,7 +55,6 @@ export function AutomaticSourcesPanel({ readOnly }: { readOnly: boolean }) {
     auth.state.session.owner &&
     !auth.state.session.demo_readonly;
   const effectiveReadOnly = readOnly || !isOwner;
-  const languagesInputId = useId();
 
   const [sources, setSources] = useState<SourceSetting[] | null>(null);
   const [onlineSettings, setOnlineSettings] =
@@ -157,107 +161,112 @@ export function AutomaticSourcesPanel({ readOnly }: { readOnly: boolean }) {
   }
 
   return (
-    <section className="settings-panel" aria-labelledby="sources-automatic">
-      <h3 id="sources-automatic">{t("settings.title")}</h3>
-      <p>{t("settings.intro")}</p>
+    <SettingsGroup
+      title={t("settings.title")}
+      description={t("settings.intro")}
+    >
       {error && <p role="alert">{error}</p>}
       {onlineSettings && (
-        <div className="automatic-sources__online">
-          <h4 className="automatic-sources__online-heading">
-            {t("settings.onlineSwitchTitle")}
-          </h4>
-          <label>
-            <input
-              type="checkbox"
-              checked={onlineSettings.enabled}
-              disabled={effectiveReadOnly || saving !== null}
-              onChange={(event) => {
-                void toggleOnline(event.currentTarget.checked);
-              }}
-            />{" "}
-            <strong>{t("settings.onlineSwitchLabel")}</strong>
-          </label>
-          <p className="field-help">{t("settings.onlineSwitchHelp")}</p>
-          <form
-            className="automatic-sources__languages"
-            onSubmit={(event) => {
-              void saveLanguages(event);
-            }}
+        <>
+          <SettingRow
+            layout="toggle"
+            label={t("settings.onlineSwitchLabel")}
+            description={t("settings.onlineSwitchHelp")}
+            scope="server"
           >
-            <label htmlFor={languagesInputId}>
-              {t("settings.languagesLabel")}
-            </label>
-            <div className="automatic-sources__languages-row">
-              <input
-                id={languagesInputId}
-                type="text"
-                value={languagesDraft}
+            {(control) => (
+              <SettingToggle
+                control={control}
+                checked={onlineSettings.enabled}
                 disabled={effectiveReadOnly || saving !== null}
-                onChange={(event) => {
-                  setLanguagesDraft(event.currentTarget.value);
-                  setLanguagesError(null);
-                  setLanguagesStatus(null);
+                onChange={(enabled) => {
+                  void toggleOnline(enabled);
                 }}
               />
-              {!effectiveReadOnly && (
-                <button
-                  type="submit"
-                  className="button--secondary"
-                  disabled={saving !== null}
-                >
-                  {saving === "languages"
-                    ? t("settings.languagesSaving")
-                    : t("settings.languagesSave")}
-                </button>
-              )}
-            </div>
-            <p className="field-help">{t("settings.languagesHelp")}</p>
-            {languagesError && <p role="alert">{languagesError}</p>}
-            {languagesStatus && <p role="status">{languagesStatus}</p>}
-          </form>
-        </div>
+            )}
+          </SettingRow>
+          <SettingRow
+            label={t("settings.languagesLabel")}
+            description={t("settings.languagesHelp")}
+            scope="server"
+            error={languagesError}
+            status={languagesStatus}
+          >
+            {(control) => (
+              <form
+                className="automatic-sources__languages"
+                onSubmit={(event) => {
+                  void saveLanguages(event);
+                }}
+              >
+                <input
+                  {...control}
+                  type="text"
+                  value={languagesDraft}
+                  disabled={effectiveReadOnly || saving !== null}
+                  onChange={(event) => {
+                    setLanguagesDraft(event.currentTarget.value);
+                    setLanguagesError(null);
+                    setLanguagesStatus(null);
+                  }}
+                />
+                {!effectiveReadOnly && (
+                  <button
+                    type="submit"
+                    className="button--secondary"
+                    disabled={saving !== null}
+                  >
+                    {saving === "languages"
+                      ? t("settings.languagesSaving")
+                      : t("settings.languagesSave")}
+                  </button>
+                )}
+              </form>
+            )}
+          </SettingRow>
+        </>
       )}
       {!sources && !error && <p role="status">{t("panel.loading")}</p>}
-      {sources && (
-        <ul className="automatic-sources">
-          {sources.map((source) => {
-            const unavailable = availabilityLabel(source.availability);
-            return (
-              <li key={source.key}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={source.enabled}
-                    disabled={effectiveReadOnly || saving !== null}
-                    aria-label={t("settings.toggle", {
-                      name: sourceName(source.key),
-                    })}
-                    onChange={(event) => {
-                      void toggle(source.key, event.currentTarget.checked);
-                    }}
-                  />{" "}
-                  <strong>{sourceName(source.key)}</strong>
-                </label>
-                <span className="field-help">
-                  {sourceFills(source.key)} ·{" "}
-                  {source.kind === "online"
-                    ? t("settings.online")
-                    : t("settings.local")}
-                  {unavailable && (
-                    <>
-                      {" · "}
-                      {unavailable}.{" "}
-                      {source.availability === "online_disabled"
-                        ? t("settings.onlineSwitchOffHint")
-                        : t("settings.loadDataset")}
-                    </>
-                  )}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+      {sources?.map((source) => {
+        const unavailable = availabilityLabel(source.availability);
+        return (
+          <SettingRow
+            key={source.key}
+            layout="toggle"
+            label={sourceName(source.key)}
+            scope="server"
+            description={
+              <>
+                {sourceFills(source.key)} ·{" "}
+                {source.kind === "online"
+                  ? t("settings.online")
+                  : t("settings.local")}
+                {unavailable && (
+                  <>
+                    {" · "}
+                    {unavailable}.{" "}
+                    {source.availability === "online_disabled"
+                      ? t("settings.onlineSwitchOffHint")
+                      : t("settings.loadDataset")}
+                  </>
+                )}
+              </>
+            }
+          >
+            {(control) => (
+              <SettingToggle
+                control={control}
+                name={t("settings.toggle", { name: sourceName(source.key) })}
+                checked={source.enabled}
+                disabled={effectiveReadOnly || saving !== null}
+                onChange={(enabled) => {
+                  void toggle(source.key, enabled);
+                }}
+              />
+            )}
+          </SettingRow>
+        );
+      })}
+    </SettingsGroup>
   );
 }
