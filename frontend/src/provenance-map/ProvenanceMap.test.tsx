@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => {
   return {
     map,
     layer,
+    addBasemap: vi.fn(() => Promise.resolve()),
     createMap: vi.fn(() => map),
     tileLayer: vi.fn(() => layer),
     circle: vi.fn(() => layer),
@@ -49,7 +50,6 @@ vi.mock("leaflet", () => ({
   map: mocks.createMap,
   tileLayer: mocks.tileLayer,
   circle: mocks.circle,
-  polygon: vi.fn(() => mocks.layer),
   divIcon: vi.fn((options: unknown) => options),
   latLngBounds: vi.fn((points: unknown) => points),
   marker: vi.fn((point: unknown) => {
@@ -89,8 +89,8 @@ vi.mock("leaflet", () => ({
     return marker;
   }),
 }));
-vi.mock("../native-ranges/geometry", () => ({
-  loadGeometry: vi.fn(() => Promise.resolve({ units: {}, regions: {} })),
+vi.mock("../maps/basemap", () => ({
+  addBasemap: mocks.addBasemap,
 }));
 import { mapRuntimeConfig } from "./config";
 import { ProvenanceMap, type MapPoint } from "./ProvenanceMap";
@@ -123,7 +123,7 @@ test("retains exact coordinates, accuracy circles, safe tooltip and Space/click 
     <ProvenanceMap sites={[site]} selectedId={null} onSelect={select} />,
   );
   await waitFor(() => {
-    expect(mocks.map.attributionControl.addAttribution).toHaveBeenCalled();
+    expect(mocks.addBasemap).toHaveBeenCalled();
   });
   expect(mocks.circle).toHaveBeenCalledWith(
     [38.166667, 13.35],
@@ -264,7 +264,7 @@ test("configured online enhancement preserves Referer and latches failures witho
   expect(mocks.markers).toHaveLength(1);
   expect(mocks.map.fitBounds).toHaveBeenCalledTimes(1);
   await waitFor(() => {
-    expect(mocks.map.attributionControl.addAttribution).toHaveBeenCalled();
+    expect(mocks.addBasemap).toHaveBeenCalled();
   });
 });
 
@@ -324,7 +324,7 @@ test.each([false, true])(
       <ProvenanceMap sites={[site]} selectedId="site" onSelect={vi.fn()} />,
     );
     await waitFor(() => {
-      expect(mocks.map.attributionControl.addAttribution).toHaveBeenCalled();
+      expect(mocks.addBasemap).toHaveBeenCalled();
     });
     if (online)
       fireEvent.click(screen.getByRole("checkbox", { name: "Online basemap" }));
@@ -415,4 +415,21 @@ test("page-owned hover content appears in the open tooltip only after the pointe
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("the shared background is released with the map and a missing one is announced", async () => {
+  mocks.addBasemap.mockRejectedValueOnce(new Error("offline"));
+  const view = render(
+    <ProvenanceMap sites={[site]} selectedId={null} onSelect={vi.fn()} />,
+  );
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    /Local overview unavailable/i,
+  );
+  const [, signal] = mocks.addBasemap.mock.lastCall as unknown as [
+    unknown,
+    AbortSignal,
+  ];
+  expect(signal.aborted).toBe(false);
+  view.unmount();
+  expect(signal.aborted).toBe(true);
 });

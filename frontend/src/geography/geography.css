@@ -160,6 +160,10 @@
   .geography-directory-row strong {
     font: var(--type-strong);
   }
+  /* The row inherits the botanical face; its state is interface text. */
+  .geography-directory-row .record-state {
+    font-family: var(--font-ui);
+  }
 
   .geography-workspace .geography-directory-row:focus-visible {
     outline: 3px solid var(--focus-ring);

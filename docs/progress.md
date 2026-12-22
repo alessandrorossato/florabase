@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Natural relief behind the maps (`MAPS-BASEMAP-001`)
+
+- Collection origins, provenance sites and Species distribution share one bundled background
+  (`frontend/src/maps/basemap.ts`): Natural Earth relief, 1:50m land, lakes, rivers, borders and
+  country names. The relief fades out from zoom 5. Native ranges keeps its own 1:110m drawing.
+- Size: 554 KB relief plus 168 KB of gzipped lines, in separate files that only a map requests.
+- `scripts/generate_map_basemap.py` rebuilds both from archives pinned by SHA-256.
+- The "Coordinates recorded" badge in Provenance sites uses the interface font again.
+- Checks: map suites, dark and light Chromium captures at four zoom levels, all five density classes
+  over mountains, forest, desert, ice and sea.
+
 ## 2026-12-20 — Batch beta.15 C (`ci/batch-beta15-c`)
 
 - Integrated four sources on `origin/main` `e56c7e28`, in merge order: `UI-FOUNDATIONS-001`

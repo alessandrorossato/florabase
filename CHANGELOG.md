@@ -18,6 +18,10 @@ to know.
 
 ### Changed
 
+- **Natural relief on the maps (`MAPS-BASEMAP-001`):** Collection origins, provenance sites and
+  Species distribution show mountains, seas, rivers, borders and country names, in light and dark.
+  The background is part of Florabase (about 0.7 MB, loaded only when a map opens) and makes no
+  request to other servers.
 - **Consistent pages and record headers (`UI-FOUNDATIONS-001`):** every directory and every record
   page now uses one shared page header and one record frame, so titles, breadcrumbs, tabs and the
   Actions menu sit in the same place everywhere and the record header keeps its height when you

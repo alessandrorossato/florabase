@@ -31,7 +31,6 @@
   .collection-origins .provenance-map {
     min-height: 22rem;
     height: clamp(22rem, 51dvh, 34rem);
-    background: var(--surface-subtle);
   }
   .origins-map-controls {
     display: flex;
