@@ -97,6 +97,9 @@ def test_media_defaults_are_normalized_and_required() -> None:
         ("media_default_attribution", "x" * 2001),
         ("media_default_attribution", "bad\x00credit"),
         ("media_save_local_copy_default", "maybe"),
+        ("default_currency", "eur"),
+        ("default_currency", "EURO"),
+        ("default_currency", "12X"),
     ],
 )
 def test_invalid_media_defaults(field: str, value: str) -> None:
@@ -104,3 +107,28 @@ def test_invalid_media_defaults(field: str, value: str) -> None:
         ApplicationSettingsValue.model_validate(
             {"public_qr_base_url": None, "default_label_preset": "medium", **MEDIA, field: value}
         )
+
+
+def test_default_currency_normalization() -> None:
+    assert (
+        ApplicationSettingsValue.model_validate(
+            {
+                "public_qr_base_url": None,
+                "default_label_preset": "medium",
+                **MEDIA,
+                "default_currency": "  ",
+            }
+        ).default_currency
+        is None
+    )
+    assert (
+        ApplicationSettingsValue.model_validate(
+            {
+                "public_qr_base_url": None,
+                "default_label_preset": "medium",
+                **MEDIA,
+                "default_currency": " EUR ",
+            }
+        ).default_currency
+        == "EUR"
+    )

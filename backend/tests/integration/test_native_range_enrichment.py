@@ -381,8 +381,18 @@ def test_frozen_proposal_works_without_cache_and_retrieval_failure_preserves_dat
     )
     assert len(result.added) == 1
     assert database.get(BotanicalProfile, identity.id) is not None
-    with pytest.raises(BotanicalIdentityReferencedError):
-        delete_botanical_identity(database, identity)
+    # IDENTITY-USAGE-001 / ADR 0026: unused identity with only source-derived
+    # native-range provenance deletes cleanly and purges its applications.
+    delete_botanical_identity(database, identity)
+    assert database.get(BotanicalIdentity, identity.id) is None
+    assert (
+        database.scalar(
+            select(NativeRangeApplication.proposal_id).where(
+                NativeRangeApplication.identity_id == identity.id
+            )
+        )
+        is None
+    )
 
 
 def test_unmapped_and_introduced_cannot_apply(

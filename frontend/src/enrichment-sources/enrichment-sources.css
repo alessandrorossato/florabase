@@ -146,4 +146,124 @@
     gap: var(--space-2);
     margin-block-start: var(--space-4);
   }
+  .identity-sources__reason-block {
+    display: grid;
+    gap: 0.25rem;
+    margin-block-start: 0.25rem;
+  }
+  .identity-sources__reason-action {
+    justify-self: start;
+  }
+  .enrichment-chip--button {
+    cursor: pointer;
+    font: inherit;
+    border: 1px solid transparent;
+  }
+  .enrichment-chip--button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .enrichment-popover {
+    position: fixed;
+    z-index: var(--z-popover);
+    width: min(20rem, calc(100vw - 1rem));
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--elevation-overlay);
+    display: grid;
+    gap: var(--space-2);
+  }
+  .enrichment-popover__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .enrichment-popover__close {
+    background: transparent;
+    border: 0;
+    padding: 0.25rem;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .enrichment-popover__headline,
+  .enrichment-popover__detail,
+  .enrichment-popover__checked,
+  .enrichment-popover__error {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .enrichment-popover:focus:not(:focus-visible) {
+    outline: none;
+  }
+  .enrichment-popover__action,
+  .enrichment-popover__link {
+    justify-self: start;
+  }
+  .enrichment-popover__link {
+    color: var(--primary);
+  }
+  .identity-diagnostics {
+    margin-block-start: var(--space-3);
+    padding-block-start: var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+  .identity-diagnostics__body {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-start: var(--space-2);
+  }
+  .identity-diagnostics__name-box,
+  .identity-diagnostics__source {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    background: var(--surface-subtle);
+  }
+  .identity-diagnostics__name-box h4 {
+    margin: 0;
+    font: var(--type-strong);
+  }
+  .identity-diagnostics__dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem var(--space-3);
+    margin: 0;
+  }
+  .identity-diagnostics__dl dt {
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+  .identity-diagnostics__dl dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .identity-diagnostics__issues,
+  .identity-diagnostics__sources,
+  .identity-diagnostics__candidates {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+    display: grid;
+    gap: 0.25rem;
+  }
+  .identity-diagnostics__sources {
+    padding-inline-start: 0;
+    list-style: none;
+    gap: var(--space-2);
+  }
+  .identity-diagnostics__suggestion {
+    display: grid;
+    gap: 0.25rem;
+    justify-items: start;
+    padding-block-start: var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+  .identity-diagnostics__suggestion p {
+    margin: 0;
+  }
 }

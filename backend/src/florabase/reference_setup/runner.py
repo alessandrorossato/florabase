@@ -91,17 +91,20 @@ class ReferenceSetupCoordinator:
         max_download_seconds: float = DEFAULT_DOWNLOAD_MAX_SECONDS,
         worker_runner: WorkerRunner | None = None,
         on_wfo_ready: Callable[[], None] | None = None,
+        on_index_ready: Callable[[ReferenceIndexKey], None] | None = None,
     ) -> None:
         self._settings = settings
         self._retry_interval_seconds = retry_interval_seconds
         self._max_download_seconds = max_download_seconds
         self._worker_runner = worker_runner
         self._on_wfo_ready = on_wfo_ready
+        self._on_index_ready = on_index_ready
         self._stop_event = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
         self._active_process: asyncio.subprocess.Process | None = None
         # Pinned upstream content changed: retrying cannot help until a restart.
         self._no_retry: set[ReferenceIndexKey] = set()
+        self._notified_ready: set[ReferenceIndexKey] = set()
 
     def _pending_managed_targets(self) -> list[tuple[ReferenceIndexKey, Path]]:
         """Blocking: may hash whole indexes, so call it only through ``asyncio.to_thread``."""
@@ -122,6 +125,7 @@ class ReferenceSetupCoordinator:
         if self._settings.references_setup is not ReferencesSetupMode.AUTO:
             return
         self._no_retry.clear()
+        self._notified_ready.clear()
         self._stop_event.clear()
         self._task = asyncio.create_task(self._run_loop(), name="florabase-reference-setup")
 
@@ -218,21 +222,32 @@ class ReferenceSetupCoordinator:
         )
         return False
 
-    async def _notify_wfo_ready(self) -> None:
-        """Run the one-time hook off the event loop; its failure never stops provisioning."""
-        hook, self._on_wfo_ready = self._on_wfo_ready, None
-        if hook is None or self._stop_event.is_set():
+    async def _notify_index_ready(self, key: ReferenceIndexKey) -> None:
+        """Run one-time ready hooks off the event loop; failures never stop provisioning."""
+        if key in self._notified_ready or self._stop_event.is_set():
             return
-        try:
-            await asyncio.to_thread(hook)
-        except Exception:
-            logger.exception("Follow-up work for the ready WFO index failed")
+        self._notified_ready.add(key)
+        if key == "wfo":
+            hook, self._on_wfo_ready = self._on_wfo_ready, None
+            if hook is not None and not self._stop_event.is_set():
+                try:
+                    await asyncio.to_thread(hook)
+                except Exception:
+                    logger.exception("Follow-up work for the ready WFO index failed")
+        if self._on_index_ready is not None and not self._stop_event.is_set():
+            try:
+                await asyncio.to_thread(self._on_index_ready, key)
+            except Exception:
+                logger.exception("Follow-up work for the ready %s index failed", key)
 
     async def _run_loop(self) -> None:
         while not self._stop_event.is_set():
             pending = await asyncio.to_thread(self._pending_managed_targets)
-            if "wfo" not in self._no_retry and all(key != "wfo" for key, _path in pending):
-                await self._notify_wfo_ready()
+            pending_keys = {key for key, _path in pending}
+            for ready_key in ("wfo", "wcvp_v16"):
+                typed_key: ReferenceIndexKey = ready_key
+                if typed_key not in self._no_retry and typed_key not in pending_keys:
+                    await self._notify_index_ready(typed_key)
             if not pending or self._stop_event.is_set():
                 return
             for key, _path in pending:
@@ -242,8 +257,8 @@ class ReferenceSetupCoordinator:
                 if self._stop_event.is_set():
                     return
                 ok = await self._provision_one(key, target_path)
-                if ok and key == "wfo":
-                    await self._notify_wfo_ready()
+                if ok:
+                    await self._notify_index_ready(key)
                 if not ok and key not in self._no_retry:
                     retry_needed = True
             if not retry_needed or self._stop_event.is_set():

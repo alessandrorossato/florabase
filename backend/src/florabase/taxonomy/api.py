@@ -1,6 +1,8 @@
+import logging
 from typing import Annotated, NoReturn
 from uuid import UUID
 
+import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import StringConstraints
 from sqlalchemy.orm import Session
@@ -13,9 +15,14 @@ from florabase.auth.dependencies import (
 )
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
+from florabase.enrichment_sources.registry import RunContext
 from florabase.enrichment_sources.service import (
     SessionFactory,
     background_session_factory_dependency,
+    cascade_after_wfo_link,
+    default_background_session,
+    online_transport_dependency,
+    request_delay_dependency,
 )
 from florabase.explore.schemas import CollectionRecordCategory, RepresentationScope
 from florabase.native_range_enrichment.source import WcvpSource
@@ -37,6 +44,8 @@ from florabase.taxonomy.source import (
     WfoCandidate,
     WfoSource,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["taxonomy"])
 Database = Annotated[Session, Depends(get_database_session, scope="function")]
@@ -206,17 +215,53 @@ def candidates(
     operation_id="confirmWfoTaxon",
 )
 def confirm(
-    identity_id: UUID, payload: TaxonomyLinkWrite, database: Database, actor: Writer, source: Source
+    identity_id: UUID,
+    payload: TaxonomyLinkWrite,
+    database: Database,
+    actor: Writer,
+    source: Source,
+    wcvp_source: WcvpDep = None,  # type: ignore[assignment]
+    background_tasks: BackgroundTasks = None,  # type: ignore[assignment]
+    settings: Annotated[Settings | None, Depends(get_settings)] = None,
+    online_transport: Annotated[
+        httpx.AsyncBaseTransport | None, Depends(online_transport_dependency)
+    ] = None,
+    session_factory: Annotated[
+        SessionFactory | None, Depends(background_session_factory_dependency)
+    ] = None,
+    request_delay: Annotated[float, Depends(request_delay_dependency)] = 0.0,
 ) -> TaxonomyLink:
     require_owner(actor)
     try:
-        return service.confirm(database, identity_id, payload, source)
+        link = service.confirm(database, identity_id, payload, source)
     except (
         service.TaxonomyNotFoundError,
         service.TaxonomyConflictError,
         SourceUnavailableError,
     ) as error:
         fail(error)
+    if wcvp_source is not None:
+        database.commit()
+        try:
+            context = RunContext(
+                database=database,
+                actor=actor,
+                wfo_source=source,
+                wcvp_source=wcvp_source,
+                settings=settings,
+                online_transport=online_transport,
+                request_delay_seconds=request_delay,
+            )
+            cascade_after_wfo_link(
+                context,
+                identity_id,
+                background_tasks=background_tasks,
+                session_factory=session_factory or default_background_session,
+            )
+        except Exception:
+            database.rollback()
+            logger.exception("Post-WFO enrichment cascade failed for identity %s", identity_id)
+    return link
 
 
 @router.delete(

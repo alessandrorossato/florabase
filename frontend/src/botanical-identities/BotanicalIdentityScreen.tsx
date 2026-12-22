@@ -50,16 +50,12 @@ import {
 import {
   ApiError,
   activeCsrfToken,
-  isDemoReadOnlyError,
   isExpectedAuthCancellation,
   isPresentationRetainedState,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
-import { ConfirmDialog } from "../components/ConfirmDialog";
-import {
-  extractApiConflictDetail,
-  type DeleteRefusalBlocker,
-} from "../components/deleteRefusal";
+import { BotanicalIdentityDeleteDialog } from "./BotanicalIdentityDeleteDialog";
+import { IdentityUsageSection } from "./IdentityUsageSection";
 import {
   FactsList,
   NotRecordedInline,
@@ -109,7 +105,6 @@ import {
   conflictExistingId,
   createBotanicalIdentity,
   createBotanicalIdentitySynonym,
-  deleteBotanicalIdentity,
   deleteBotanicalIdentitySynonym,
   getBotanicalIdentity,
   listBotanicalIdentities,
@@ -248,12 +243,7 @@ function IdentityDetails({
       cancelAnimationFrame(frame);
     };
   }, [editing, editorSection]);
-  const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleteBlockers, setDeleteBlockers] = useState<DeleteRefusalBlocker[]>(
-    [],
-  );
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [editErrors, setEditErrors] = useState<string[]>([]);
   const editFieldError = (label: string) =>
@@ -574,48 +564,6 @@ function IdentityDetails({
     }
   }
 
-  async function removeIdentity() {
-    setDeleting(true);
-    setDeleteError(null);
-    setDeleteBlockers([]);
-    setMutationError(null);
-    try {
-      await deleteBotanicalIdentity(identity.id, csrfToken, capability);
-      await onDeleted();
-    } catch (error: unknown) {
-      if (isExpectedAuthCancellation(error) || isDemoReadOnlyError(error)) {
-        setDeleting(false);
-        return;
-      }
-      if (error instanceof ApiError && error.status === 401) {
-        setDeleting(false);
-        sessionExpired();
-        return;
-      }
-      const conflict = extractApiConflictDetail(error);
-      if (conflict?.code === "botanical_identity_has_cover") {
-        setDeleteError(
-          t("botanicalIdentityScreen.thisBotanicalIdentityHasCover"),
-        );
-        setDeleteBlockers([
-          {
-            label: t("botanicalIdentityScreen.removeCoverImageLink"),
-            href: `#/identities/${identity.id}?tab=media`,
-          },
-        ]);
-      } else if (conflict) {
-        setDeleteError(
-          t("botanicalIdentityScreen.thisBotanicalIdentityHasCollection"),
-        );
-      } else {
-        setDeleteError(
-          t("botanicalIdentityScreen.florabaseCouldNotDeleteThis"),
-        );
-      }
-      setDeleting(false);
-    }
-  }
-
   const counts = collection.status === "ready" ? collection.value : null;
   useEffect(() => {
     const anchor = identityAnchor(initialTab);
@@ -648,15 +596,27 @@ function IdentityDetails({
   const openIdentityEditor = (
     section = "identity",
     trigger?: HTMLButtonElement | null,
+    nameOverride?: {
+      scientific_name?: string;
+      authorship?: string | null;
+      cultivar_name?: string | null;
+    } | null,
   ) => {
     if (trigger) editTrigger.current = trigger;
     setEditorSection(section);
     setEditForm({
-      scientific_name: identity.scientific_name,
-      cultivar_name: identity.cultivar_name ?? "",
+      scientific_name:
+        nameOverride?.scientific_name ?? identity.scientific_name,
+      cultivar_name:
+        nameOverride?.cultivar_name !== undefined
+          ? (nameOverride.cultivar_name ?? "")
+          : (identity.cultivar_name ?? ""),
       cultivar_group: identity.cultivar_group ?? "",
       trade_name: identity.trade_name ?? "",
-      authorship: identity.authorship ?? "",
+      authorship:
+        nameOverride?.authorship !== undefined
+          ? (nameOverride.authorship ?? "")
+          : (identity.authorship ?? ""),
     });
     setEditCommonNames(commonNamesFromIdentity(identity));
     setMutationError(null);
@@ -990,8 +950,6 @@ function IdentityDetails({
             danger: true,
             onSelect: () => {
               setMutationError(null);
-              setDeleteError(null);
-              setDeleteBlockers([]);
               setConfirmDelete(true);
             },
           }}
@@ -1420,6 +1378,11 @@ function IdentityDetails({
                     </section>
                   </div>
                 </div>
+                <IdentityUsageSection
+                  identityId={identity.id}
+                  capability={capability}
+                  onSessionExpired={sessionExpired}
+                />
               </div>
             )}
             {tab === "collection" && counts && (
@@ -1652,6 +1615,12 @@ function IdentityDetails({
                   csrfToken={csrfToken}
                   onChanged={() => {
                     setTaxonomyAttempt((n) => n + 1);
+                  }}
+                  onOpenWfoReview={() => {
+                    setRecheckOpen(true);
+                  }}
+                  onEditName={(suggestion) => {
+                    openIdentityEditor("identity", undefined, suggestion);
                   }}
                 />
                 <IdentityTaxonomyPanel
@@ -2079,19 +2048,15 @@ function IdentityDetails({
         </EditWorkspace>
       )}
       {confirmDelete && (
-        <ConfirmDialog
-          title={t("botanicalIdentityScreen.delete", {
-            display_label: identity.display_label,
-          })}
-          description={t("botanicalIdentityScreen.onlyAnUnusedIdentityCan")}
-          confirmLabel={t("botanicalIdentityScreen.deleteBotanicalIdentity")}
-          pendingLabel={t("botanicalIdentityScreen.deleting")}
-          cancelLabel={t("botanicalIdentityScreen.cancel")}
-          pending={deleting}
-          error={deleteError}
-          blockers={deleteBlockers}
-          onConfirm={() => {
-            void removeIdentity();
+        <BotanicalIdentityDeleteDialog
+          identity={identity}
+          csrfToken={csrfToken}
+          capability={capability}
+          onSessionExpired={sessionExpired}
+          onDeleted={onDeleted}
+          onMerged={(survivorId) => {
+            setConfirmDelete(false);
+            window.location.hash = `#/identities/${survivorId}`;
           }}
           onClose={() => {
             setConfirmDelete(false);

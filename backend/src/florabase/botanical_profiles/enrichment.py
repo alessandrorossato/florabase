@@ -35,7 +35,7 @@ from florabase.botanical_profiles.service import (
 )
 from florabase.core.config import Settings
 from florabase.native_range_enrichment.model import WcvpLink
-from florabase.native_range_enrichment.service import identity_snapshot
+from florabase.native_range_enrichment.service import is_identity_snapshot_stale
 from florabase.native_range_enrichment.source import (
     DEFAULT_VERSION,
     Release,
@@ -243,8 +243,8 @@ def preview_wcvp_enrichment(
             message=str(error),
         )
 
-    link_stale = link.identity_snapshot != identity_snapshot(
-        identity
+    link_stale = is_identity_snapshot_stale(
+        link.identity_snapshot, identity
     ) or link.source != metadata.model_dump(mode="json")
 
     lifeform = _normalize_optional_trait(facts.lifeform_description)
@@ -353,7 +353,7 @@ def apply_profile_field_enrichment(
         .execution_options(populate_existing=True)
     )
     link = database.get(WcvpLink, identity_id, populate_existing=True)
-    if link is None or link.identity_snapshot != identity_snapshot(identity):
+    if link is None or is_identity_snapshot_stale(link.identity_snapshot, identity):
         raise ProfileEnrichmentConflictError(
             "Confirm the WCVP taxon for the current botanical identity first."
         )
@@ -466,7 +466,7 @@ def apply_wcvp_origin_distribution_if_empty(
         return "skipped_non_empty"
 
     link = database.get(WcvpLink, identity_id, populate_existing=True)
-    if link is None or link.identity_snapshot != identity_snapshot(identity):
+    if link is None or is_identity_snapshot_stale(link.identity_snapshot, identity):
         return "failed"
 
     try:

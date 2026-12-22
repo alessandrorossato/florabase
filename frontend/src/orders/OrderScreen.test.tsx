@@ -53,6 +53,7 @@ const detail: OrderDetail = {
   currency: "EUR",
   notes: "Known purchase",
   seed_lot_count: 2,
+  vegetative_lot_count: 0,
   created_at: "2026-10-08T10:00:00Z",
   updated_at: "2026-10-08T10:00:00Z",
   seed_lots: [
@@ -74,6 +75,10 @@ const detail: OrderDetail = {
   seed_lots_total: 2,
   seed_lots_offset: 0,
   seed_lots_limit: 50,
+  vegetative_lots: [],
+  vegetative_lots_total: 0,
+  vegetative_lots_offset: 0,
+  vegetative_lots_limit: 50,
 };
 const supplier = {
   id: supplierId,

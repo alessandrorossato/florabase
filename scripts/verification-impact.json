@@ -190,12 +190,14 @@
         "backend/tests/test_botanical_identity_model.py",
         "backend/tests/test_botanical_identity_schemas.py",
         "backend/tests/test_botanical_identity_service.py",
-        "backend/tests/test_identity_covers.py"
+        "backend/tests/test_identity_covers.py",
+        "backend/tests/test_identity_usage_001.py"
       ],
       "integration": [
         "backend/tests/integration/test_botanical_identities.py",
         "backend/tests/integration/test_botanical_identity_api.py",
         "backend/tests/integration/test_botanical_identity_migration.py",
+        "backend/tests/integration/test_identity_usage_001.py",
         "backend/tests/integration/test_names_migration.py",
         "backend/tests/integration/test_names_service.py",
         "backend/tests/integration/test_taxonomy_concurrency.py"
@@ -317,6 +319,7 @@
         "frontend/src/ui-pages/Enrichment/"
       ],
       "backend": [
+        "backend/tests/test_enrichment_diagnostics_unit.py",
         "backend/tests/test_enrichment_management.py",
         "backend/tests/test_enrichment_sources.py",
         "backend/tests/test_native_range_enrichment.py",
@@ -326,6 +329,7 @@
         "backend/tests/test_reference_index.py"
       ],
       "integration": [
+        "backend/tests/integration/test_enrichment_diagnostics.py",
         "backend/tests/integration/test_enrichment_management.py",
         "backend/tests/integration/test_enrichment_sources.py",
         "backend/tests/integration/test_native_range_enrichment.py",
@@ -776,11 +780,13 @@
       ],
       "backend": [
         "backend/tests/test_orders.py",
-        "backend/tests/test_purchase_context.py"
+        "backend/tests/test_purchase_context.py",
+        "backend/tests/test_sourcing_summary.py"
       ],
       "integration": [
         "backend/tests/integration/test_orders.py",
-        "backend/tests/integration/test_purchase_context.py"
+        "backend/tests/integration/test_purchase_context.py",
+        "backend/tests/integration/test_order_shipping_and_sourcing.py"
       ],
       "frontend": [],
       "affects": [
@@ -1632,6 +1638,11 @@
     },
     {
       "prefix": "backend/src/florabase/orders/",
+      "scope": "orders",
+      "layer": "backend"
+    },
+    {
+      "prefix": "backend/src/florabase/sourcing/",
       "scope": "orders",
       "layer": "backend"
     },

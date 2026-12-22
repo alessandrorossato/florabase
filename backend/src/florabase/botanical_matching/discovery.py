@@ -20,7 +20,7 @@ from florabase.botanical_matching.classifier import (
     wcvp_record_to_evidence,
     wfo_candidate_to_evidence,
 )
-from florabase.botanical_matching.normalizer import analyze_identity_name, normalize_whitespace
+from florabase.botanical_matching.normalizer import analyze_identity_name
 from florabase.botanical_matching.schemas import (
     CandidateEvidence,
     ConfidenceTier,
@@ -596,16 +596,10 @@ def _wcvp_link_input(link: WcvpLink, identity: BotanicalIdentity) -> ExistingLin
             external_id=link.external_id,
             stale=True,
         )
-    snap_name = link.identity_snapshot.get("scientific_name")
     snap_updated = _parse_iso_datetime(link.identity_snapshot.get("updated_at"))
-    stale = bool(
-        (snap_updated is not None and snap_updated != identity.updated_at)
-        or (
-            isinstance(snap_name, str)
-            and normalize_whitespace(snap_name).casefold()
-            != normalize_whitespace(identity.scientific_name).casefold()
-        )
-    )
+    from florabase.native_range_enrichment.service import is_identity_snapshot_stale
+
+    stale = is_identity_snapshot_stale(link.identity_snapshot, identity)
     return ExistingLinkInput(
         provider="wcvp",
         external_id=link.external_id,

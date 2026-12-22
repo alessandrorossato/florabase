@@ -68,10 +68,17 @@ def read(
     database: Database,
     seed_lots_offset: Offset = 0,
     seed_lots_limit: Limit = 50,
+    vegetative_lots_offset: Offset = 0,
+    vegetative_lots_limit: Limit = 50,
 ) -> OrderDetailResponse:
     try:
         return service.get_detail(
-            database, order_id, offset=seed_lots_offset, limit=seed_lots_limit
+            database,
+            order_id,
+            offset=seed_lots_offset,
+            limit=seed_lots_limit,
+            vegetative_lots_offset=vegetative_lots_offset,
+            vegetative_lots_limit=vegetative_lots_limit,
         )
     except service.OrderError as error:
         raise _error(error) from error

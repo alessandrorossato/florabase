@@ -2359,6 +2359,19 @@ test("Botanical identity detail deep links stay synchronized with hash navigatio
     if (path === "/api/v1/botanical-identities")
       return jsonResponse([botanicalIdentity, secondIdentity]);
     if (
+      path === `/api/v1/botanical-identities/${botanicalIdentity.id}/usage` ||
+      path === `/api/v1/botanical-identities/${secondIdentity.id}/usage`
+    )
+      return jsonResponse({
+        identity_id: botanicalIdentity.id,
+        can_delete: true,
+        can_delete_if_cover_removed: false,
+        can_merge: true,
+        merged_into: null,
+        groups: [],
+        merge_candidates: [],
+      });
+    if (
       path === `/api/v1/botanical-identities/${botanicalIdentity.id}/collection`
     )
       return jsonResponse({
@@ -4343,6 +4356,16 @@ function identityVisualFixture({ deleteStatus = 409, saveStatus = 200 } = {}) {
       );
     }
     if (path === "/api/v1/botanical-identities") return jsonResponse([current]);
+    if (path.endsWith("/usage"))
+      return jsonResponse({
+        identity_id: current.id,
+        can_delete: true,
+        can_delete_if_cover_removed: false,
+        can_merge: true,
+        merged_into: null,
+        groups: [],
+        merge_candidates: [],
+      });
     if (path.endsWith("/collection"))
       return jsonResponse({
         identity: current,
@@ -4503,14 +4526,14 @@ test("identity delete lives last in Actions menu, requires confirmation, and rep
   await user.click(
     screen.getByRole("menuitem", { name: "Delete botanical identity" }),
   );
-  await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", {
-      name: "Delete botanical identity",
-    }),
-  );
-  await screen.findByText(
-    /has collection items, a cover image, or retained native-range source evidence/,
-  );
+  const confirmButton = within(screen.getByRole("dialog")).getByRole("button", {
+    name: "Delete botanical identity",
+  });
+  await waitFor(() => {
+    expect(confirmButton).toBeEnabled();
+  });
+  await user.click(confirmButton);
+  await screen.findByText(/still referenced and cannot be deleted/);
   expect(writes).toEqual(["delete"]);
 });
 
