@@ -7,6 +7,23 @@ to know.
 
 ## Unreleased
 
+## v0.1.0-beta.15 — 2026-12-22
+
+Prerelease of the private beta series: changes since `v0.1.0-beta.14`. Two database migrations
+(Alembic `20261214_0061` → `20261220_0063`: `20261220_0062_allow_identity_delete_evidence_purge`
+and `20261220_0063_order_shipping_cost`), applied automatically on start. PostgreSQL moves to
+`18.6-alpine-florabase.9` (same PostgreSQL 18.6), and `compose.yaml` is unchanged (still `:latest`
+tags). Take `compose.yaml` from the `v0.1.0-beta.15` tag, not from `main`.
+
+**Upgrading from `v0.1.0-beta.14`:** take a paired backup first (this release applies 2 database
+migrations), then run an update (pull and redeploy) in your Compose manager; it pulls the new
+`:latest` `backend`, `frontend` and `postgres` images. Because the Alembic revision changes, the
+first start writes and verifies an automatic pre-upgrade dump and applies the 2 migrations, both
+quick. Your existing `compose.yaml` keeps working unchanged, and no new host folders, volume mounts
+or settings are required; `FLORABASE_ONLINE_CONTACT` is optional. Android: the app now needs
+Android 8.0 or later; update it from the GitHub Release (Obtainium with prereleases included), and
+**update the server first**.
+
 ### Added
 
 - **QR code on screen:** seed lots, plants, plant groups and stored material can show their label QR
@@ -106,6 +123,23 @@ to know.
 
 - **Choosing a taxon in Taxonomy (`TAXONOMY-006`):** the review panel scrolls again, so every
   candidate can be reached.
+
+### Upgrade notes
+
+- **PostgreSQL image `18.6-alpine-florabase.9`:** the bundled database image moves from `.8` to
+  `.9`. It is the same PostgreSQL 18.6, so the existing data volume is used as is: the update pulls
+  the new image, with no dump and restore.
+- **Identity deletion and enrichment evidence (`IDENTITY-USAGE-001`):** migration `20261220_0062`
+  lets deleting a botanical identity remove the native range and profile field evidence that
+  enrichment sources recorded for it, in the same step. Evidence stays immutable otherwise. No
+  existing data changes.
+- **Order shipping and default currency (`ORDER-002`):** migration `20261220_0063` adds an optional
+  shipping cost to orders and an empty default currency to the server settings. Existing order
+  amounts become the goods total, unchanged; set a default currency in **Settings → Recording
+  defaults** if you want new orders to start with one.
+- **Server settings are owner-only (`ORDER-002`):** `PUT /api/v1/application-settings` now refuses
+  every account except the owner. A script that changed server settings with another account's API
+  token must use an owner token.
 
 ## v0.1.0-beta.14 — 2026-12-19
 
