@@ -2774,6 +2774,24 @@
       "status": "implemented"
     },
     {
+      "id": "MEDIA-GALLERY-001",
+      "category": "media",
+      "description": "Media list as whole photos in rows by month added",
+      "acceptance_criteria": [
+        "Photos keep their proportions in rows that fill the width, the last row of a month is not stretched and space is reserved before images load",
+        "By date, photos are grouped under the month they were added in the reader's time zone; by name there are no months",
+        "No text is shown under photos; the name appears on hover and keyboard focus and is always the accessible name, and an icon marks a reference that is not stored locally",
+        "Show more adds 24 photos and continues the open month; Back and refresh return to the same photos and to the photo that was opened",
+        "Assets without dimensions or a thumbnail are a square tile with an icon and a visible name; very wide and very tall photos stay whole"
+      ],
+      "dependencies": [
+        "ATTACHMENT-005",
+        "ASYNC-STATE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "MEDIA-FETCH-001",
       "category": "attachment",
       "description": "Fix Save local copy for Wikipedia and Wikimedia images by sending a fixed User-Agent, converting Wikipedia/Commons file description pages to their direct image address, and explaining when an address is a web page",

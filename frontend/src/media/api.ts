@@ -22,6 +22,7 @@ export interface MediaFilters {
   target?: MediaTargetFilter | "";
   sort?: string;
   offset?: number;
+  limit?: number;
 }
 
 export function listMedia(
@@ -29,7 +30,9 @@ export function listMedia(
   capability: ProtectedRequestCapability,
   signal?: AbortSignal,
 ): Promise<MediaPage> {
-  const params = new URLSearchParams({ limit: "24" });
+  const params = new URLSearchParams({
+    limit: String(filters.limit ?? 24),
+  });
   for (const key of [
     "query",
     "kind",

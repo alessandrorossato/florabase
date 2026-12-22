@@ -162,6 +162,7 @@
     "BOTANICAL-IDENTITIES-VISUAL-001": "certify",
     "TAXONOMY-VISUAL-001": "baseline",
     "MEDIA-VISUAL-001": "certify",
+    "MEDIA-GALLERY-001": "best-effort",
     "MEDIA-FETCH-001": "best-effort",
     "MEDIA-SETTINGS-001": "best-effort",
     "RELEASE-VISUAL-AUDIT-001": "record",
