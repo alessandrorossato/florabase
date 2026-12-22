@@ -137,7 +137,7 @@ of saved bytes only and retains URL, attribution, links, captions/order, primary
 An absent copy returns to the existing external opt-in policy. BotanicalIdentity's acknowledged
 Botany cover permission remains separate and never authorizes automatic remote loads in Collection.
 
-**Settings → Media** (`UI-POLISH-007`, superseding `MEDIA-SETTINGS-001` form inputs) explains the
+**Settings → Photo storage** (`UI-POLISH-007`, superseding `MEDIA-SETTINGS-001` form inputs) explains the
 fixed media storage policy. Adding an external image URL in Media, Photos or identity covers always
 triggers the guarded backend fetch to store a protected local copy in Florabase, while recording the
 source URL automatically; the link-only vs. local-copy toggle has been removed from the UI. Existing

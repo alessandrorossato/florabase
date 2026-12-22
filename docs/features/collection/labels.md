@@ -3,7 +3,7 @@
 > Summary: Printable physical collection labels with authenticated QR lookup routes (LABEL-001).
 
 Labels supports SeedLot, Plant, PlantGroup and managed Stored material. Contextual **Print label**
-and **Settings → Tools → Labels** open the same temporary composer. Routes remain `#/labels` and
+and **Collection → Print labels** (also at the top of **+ Record**) open the same temporary composer. Routes remain `#/labels` and
 `#/labels?kind=<kind>&record=<uuid>`; contextual entry selects one exact record and one copy.
 Location labels and untracked/raw Harvest items are outside this increment.
 
@@ -69,7 +69,7 @@ stock alignment, camera scanning or the native system print dialog. No PDF produ
 
 ## Shared public QR setting and contextual dialog
 
-Settings → General remains canonical configuration for **Public / QR base URL**. The Labels
+**Settings → QR destination** (`#/label-settings`) is the canonical configuration for **Public / QR base URL**. The Print labels
 **QR destination → Edit** dialog edits that same persisted setting through the same save helper
 and existing authenticated/CSRF API. No second composer URL setting exists.
 

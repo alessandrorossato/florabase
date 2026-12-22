@@ -148,6 +148,7 @@
     "frontend/src/components/detail/RecordFrame.test.tsx",
     "frontend/src/components/detail/RecordResetNoRemount.test.tsx",
     "frontend/src/appearance/AppearanceSettings.test.tsx",
+    "frontend/src/settings/SettingsPages.test.tsx",
     "frontend/src/components/ThemeControl.test.tsx",
     "frontend/scripts/stylelint-ratchet.test.mjs"
   ],
