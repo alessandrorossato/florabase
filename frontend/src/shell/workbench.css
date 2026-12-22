@@ -173,6 +173,7 @@
     position: absolute;
     inset-block-end: 0;
     inset-inline-start: calc(100% + var(--space-3));
+    z-index: var(--z-floating);
     inline-size: 18rem;
     padding: var(--space-3);
     color: var(--text);

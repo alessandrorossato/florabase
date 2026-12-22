@@ -166,7 +166,7 @@ activity page, map, tree, utility page, and create/edit form header.
   meaning would be truncated in the app bar). Primary actions keep their visible label rather than
   collapsing to a lone `"+"` row.
 - **Directory composition**: `DirectoryPage` (`frontend/src/components/DirectoryPage.tsx`) is a thin
-  wrapper composing `PageFrame`, `DirectoryTools`, feedback (`LoadingState` / `ErrorState`), and
+  wrapper composing `PageFrame`, `DirectoryTools`, feedback (`DirectorySkeleton` / `ErrorState`), and
   `DirectoryRecords`. While a record route is loading, missing, or errored, render `DetailLoading`,
   `RecordNotFound`, or the retry error **alone** — never mount a directory `PageFrame` `<h1>` behind
   or ahead of the record.
@@ -233,6 +233,58 @@ Create and edit use the same form: one page, every section visible, no tabs. The
   message is written once, at its field.
 - **Tests** use `expectInvalidField(control, message)` from `formTestHelpers.ts`.
 
+## Loading, refreshing and failing (`ASYNC-STATE-001`)
+
+Every server read is in one of four states (`components/async/asyncState.ts`):
+
+| State | What the page shows |
+| --- | --- |
+| First load | The final frame with a skeleton in place of the data. Never a zero or another made-up value. |
+| Ready | The value. |
+| Refreshing | The last value, unchanged. |
+| Error | With a last value: the value plus `StaleNotice` ("This may be out of date", Retry). Without one: `ErrorState` with Retry. |
+
+- **Read** with `useAsyncResource({ resourceKey, load, initial })` and draw with `AsyncBoundary`. The
+  key says what the value belongs to (a record id, the local day, a filter). When it changes, the old
+  value is gone in the same render, so record B never shows record A's data and yesterday's lists are
+  never shown as today's. A 401 goes to the session flow. Older screens with their own state keep the
+  same rules with `keepAfterFailedRead`.
+- **Load section by section** on Today and the workspace homes: one slow or failed part does not hide
+  the others.
+- **Skeletons** (`components/async/Skeleton.tsx`: `DirectorySkeleton`, `RecordBodySkeleton`,
+  `TimelineSkeleton`, `SkeletonText`, `SkeletonValue`) are as large as the content they stand for.
+  They appear after 150 ms, do not move, and are hidden from screen readers; `LoadingRegion` adds the
+  one polite status of the region. A small inline load may keep a line of text.
+- **Changing section** keeps the previous page on screen, inert, until the next one can be drawn. The
+  navigation marks the new section at once and a thin bar appears after 300 ms. The address already
+  names the next page during that time: code that reads the address for the page on screen uses
+  `useShownHash` or checks `isLeavingPage()` (`shell/shownPage.ts`).
+- **Connection**: `shell/ConnectionStatus.tsx` is the only place that says the app is offline, has
+  captures waiting, or is sending them. It draws nothing while all is well.
+- Layout shift on Today and the workspace homes stays under 0.05 on a slow connection.
+
+### Announcements and focus
+
+`useAnnounce()` (`components/announcer/`) speaks through one live region that is always in the page.
+Visible text stays the caller's job. An `alert` is for something that needs the user now.
+
+| Event | Announced | Focus |
+| --- | --- | --- |
+| Region starts loading | Polite, one status per region | Stays |
+| Refresh starts or succeeds | Not announced | Stays; if the Retry button goes away with the focus, the page or dialog heading |
+| Refresh fails, value kept | Polite (`useAnnounce`) | Stays |
+| First load fails | Assertive (`ErrorState`, `role="alert"`) | Stays |
+| Another page opens | Its heading, by focus; polite "Loading workspace…" if it takes over 500 ms | The new page's `h1` |
+| Form is sent with errors | By focus | The error summary or first field (see Forms) |
+| Connection lost or back | Polite (`useAnnounce`) | Stays |
+| New app or server version | Polite (`useAnnounce`) | Stays |
+| Dialog or sheet opens | Its title, and for a sheet how to close it | Its first control; on close, the control that opened it |
+
+The phone keyboard still covers the bottom of the page as each browser decides.
+`viewport-fit=cover, interactive-widget=resizes-content` is not set: with it, the fixed bottom bar
+would sit above the keyboard and take space from the form, and the header would need its own top
+inset. It needs a check on a real phone first.
+
 ## Use this, not that
 
 | Need | Use this | Not that |
@@ -244,6 +296,10 @@ Create and edit use the same form: one page, every section visible, no tabs. The
 | Create or edit form | `FormLayout`, `FormSection`, `Field` (`components/form/`) | `role="tablist"` in a form, an error list above the form |
 | Error from the server | `formErrorsFrom(error, spec)` with codes | Matching the words of a message |
 | Steps of a flow | `FormSteps` (`components/form/FormSteps.tsx`) | A custom step list or progress text |
+| Server read | `useAsyncResource` + `AsyncBoundary` (`components/async/`) | A new `loading / ready / error` union that drops the value on refresh |
+| First load of a page or list | A skeleton in a `LoadingRegion` | `LoadingState` text or a spinner in place of the content |
+| Message for screen readers | `useAnnounce()` | A new hidden `role="status"` element |
+| Offline, waiting or sending state | `ConnectionStatus` in the shell | A notice inside a page |
 | Primary action button / link | `ActionButton` / `ActionLink` (`variant="primary"`) or `.button--primary` | Unstyled `<button>` or `.button-link` relying on default green |
 | Secondary button | `ActionButton` (`variant="secondary"`) or `.button--secondary` | `.secondary` (retired) |
 | Scientific name | `BotanicalName` (`inline`, `title`, or `label`) | Ad-hoc `<i>` or custom botanical class families |

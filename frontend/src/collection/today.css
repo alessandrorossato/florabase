@@ -281,7 +281,7 @@
       grid-template-rows: auto auto minmax(0, 1fr);
       align-content: stretch;
     }
-    .today-lede {
+    .today > :is(.today-lede, .ui-state, .ui-stale-notice) {
       grid-column: 1 / -1;
     }
   }

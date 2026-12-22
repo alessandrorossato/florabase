@@ -179,6 +179,7 @@ operator can close them with a one-line acceptance record.
 | WEATHER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | READ-CACHE-001 | `implemented` | Best-effort | progress.md 2026-12-12 | Frontend-only read cache (Phase 2 slice f). |
 | KPI-NO-REMOUNT-001 | `implemented` | Best-effort | progress.md 2026-12-13 | Per-key detail count caches, fixed-width KPI slots, no-remount record/section navigation, and overview cache/midnight follow-ups. |
+| ASYNC-STATE-001 | `implemented` | Best-effort | progress.md 2026-12-22 | One loading model with skeletons and kept values, stable section changes, one connection indicator and one announcer. |
 | REMINDER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | ANALYSIS-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | TRANSFER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. Not required by decision 4 (paired backup and CSV are the 1.0 data contracts). |

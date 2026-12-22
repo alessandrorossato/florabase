@@ -10,9 +10,10 @@ export function useFocusAfterRemoval(ref: RefObject<HTMLElement | null>) {
     const element = ref.current;
     return () => {
       if (!element?.contains(document.activeElement)) return;
-      const heading = element
-        .closest("[role='dialog'], dialog, main")
-        ?.querySelector<HTMLElement>("h1, h2");
+      const heading = (
+        element.closest("[role='dialog'], dialog, main") ??
+        document.querySelector("main")
+      )?.querySelector<HTMLElement>("h1, h2");
       if (!heading) return;
       if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
       heading.focus({ preventScroll: true });

@@ -1,5 +1,11 @@
 import { expectHeadingOrder } from "../test/headings";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -161,25 +167,34 @@ test("each home leads with indicators that combine its sections", async () => {
     screen.findByRole("region", { name: `Across ${name}` });
   let view = show("collection");
   let region = await glance("Collection");
-  expect(region).toHaveTextContent("Active items70");
+  // The indicators keep their place from the start; their values follow.
+  await waitFor(() => {
+    expect(region).toHaveTextContent("Active items70");
+  });
   expect(region).toHaveTextContent("Germination recorded75%");
   expect(native).not.toHaveBeenCalled();
   view.unmount();
   view = show("explore");
   region = await glance("Explore");
-  expect(region).toHaveTextContent("WFO confirmed38%");
+  await waitFor(() => {
+    expect(region).toHaveTextContent("WFO confirmed38%");
+  });
   expect(await within(region).findByText("75%")).toBeVisible();
   expect(
     within(region).getByRole("link", { name: "Native range recorded" }),
   ).toHaveAttribute("href", "#/native-ranges");
   // A failed optional read leaves its indicator out.
-  expect(within(region).queryByText("Origin sites mapped")).toBeNull();
+  await waitFor(() => {
+    expect(within(region).queryByText("Origin sites mapped")).toBeNull();
+  });
   view.unmount();
   show("sourcing");
   region = await glance("Sourcing");
   expect(await within(region).findByText("7")).toBeVisible();
-  expect(region).toHaveTextContent("Suppliers2");
-  expect(region).toHaveTextContent("Lots without an order3");
+  await waitFor(() => {
+    expect(region).toHaveTextContent("Suppliers2");
+    expect(region).toHaveTextContent("Lots without an order3");
+  });
 });
 
 test("a failed summary keeps every section usable and can be retried", async () => {

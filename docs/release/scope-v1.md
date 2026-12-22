@@ -131,6 +131,7 @@ recommendation and await an explicit ruling.
 | ENG-04 | Request identifier logging and an unhandled-error log | Delivered (`best-effort`); activates G-DIAG's logging clause |
 | READ-CACHE-001 | On-device read cache for collection reads, per server and user, cleared on write and sign-out | Registered 2026-12-12 (Phase 2 slice f of `docs/design/mobile-ux-001/phase2-plan.md`) |
 | KPI-NO-REMOUNT-001 | Steady detail KPI/Journal counts without remount flicker, plus overview cache invalidation and midnight Today fallback | Registered 2026-12-13 (depends on `READ-CACHE-001`) |
+| ASYNC-STATE-001 | One loading model: skeletons sized like the content, last value kept on refresh and failure, previous page kept during a section change, one connection indicator, one announcer | Registered 2026-12-22 (proposed `best-effort`; depends on `KPI-NO-REMOUNT-001`; beta.15 wave 3b, no migration) |
 | ENG-06 | A real-browser smoke test on the production images | |
 | FN-02 | Sorting in the Seeds, Sowings and Plants directories | |
 | FN-03 | Watering and feeding Journal kinds | Delivered with `CARE-BULK-001` (migration `20261125_0049_event_care_kinds.py`; evidence in [`care-bulk-001.md`](evidence/care-bulk-001.md)) |
@@ -347,6 +348,7 @@ functional batch, with these requirements:
 | 2026-12-19 | Decision 4 | Amended: from `0.1.0-beta.15`, the Android app and the server are compatible within one release series (betas, 1.x with its release candidates, 2.x) with the basic functions of the older side; across series compatibility is not guaranteed and the app says so ([versioning](../operate/versioning.md#android-app-and-server)). No entry or class changes; no promise to outside clients | The app and the server are updated separately (owner decision 2026-12-19) | Operator |
 | 2026-12-20 | UI-FOUNDATIONS-001 | Proposed class `best-effort`: CSS cascade layers, PageFrame, RecordFrame + RecordTabs, explicit button--primary, BotanicalName variants, WorkspaceHome card anatomy, Today type tokens, rewritten UI contract and updated ui-page scaffolder; UI only, no migration or API change. | Beta.15 UI foundations wave 1 (UX-50 to UX-57, F-24, F-41, F-44) | Proposed (awaiting operator confirmation) |
 | 2026-12-21 | FORM-VALIDATION-001 | Proposed class `best-effort`: one FormLayout/Field contract for create and edit, errors at their fields with a summary, one action bar, server errors mapped by code and path, FormSteps, no tabs in forms; UI only, no migration or API change. | Beta.15 forms wave 2 | Proposed (awaiting operator confirmation) |
+| 2026-12-22 | ASYNC-STATE-001 | Proposed class `best-effort`: one async state model with skeletons, last value kept on refresh and failure, previous page kept during a section change, one connection indicator, one announcer; UI only, no migration or API change. | Beta.15 loading states wave 3b | Proposed (awaiting operator confirmation) |
 
 ## History
 
