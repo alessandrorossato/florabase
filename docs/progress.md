@@ -2,6 +2,22 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Batch beta.15 I2 (`ci/batch-beta15-i2`)
+
+- Integrated on `origin/main` `cf28c544`, in order, through stacked branches that each merge the one
+  before: the `ORDER-002` screens (`feat/order-002-ui` `93a3b937`), `SAVED-VIEWS-001`
+  (`feat/saved-views-001` `188af4f3`) and `MEDIA-GALLERY-001` (`feat/media-gallery-001` `c4d19f7e`).
+  Only `CHANGELOG.md` and `docs/progress.md` conflicted; both sides kept. `make check` passed on the
+  stack (backend unit coverage 90.08%, 1,875 backend and 2,201 frontend tests). Browser review on a
+  comprehensive UAT instance at 1440 and 390 px: Sourcing spending, saved views rows, Media months.
+- The first FULL exposed a race test still expecting the identity deletion refusal that
+  `IDENTITY-USAGE-001` replaced with a purge of enrichment evidence; when Apply commits first, the
+  test now accepts the purge. No new migration, no API change beyond the `ORDER-002` contract
+  already on main.
+- PR #310 (`ci/batch-beta15-i`) failed GitHub quality twice on `App.test.tsx` "desktop rail opens
+  workspaces": the panel was still collapsed right after Enter on a loaded runner. The test now
+  focuses the rail item and waits for the panel to reopen; this candidate replaces PR #310.
+
 ## 2026-12-22 — Media as a photo gallery (`MEDIA-GALLERY-001`)
 
 - The Media list shows whole photos in justified rows by month added, with names on hover and focus,
