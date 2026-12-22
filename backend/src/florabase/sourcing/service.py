@@ -354,11 +354,7 @@ def get_sourcing_summary(database: Session, *, year: int | None = None) -> Sourc
             or 0
         )
         undated_records = (
-            undated_orders
-            + undated_seeds
-            + undated_vegs
-            + undated_plants
-            + undated_groups
+            undated_orders + undated_seeds + undated_vegs + undated_plants + undated_groups
         )
 
     return SourcingSummaryResponse(
