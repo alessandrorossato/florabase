@@ -27,8 +27,8 @@ from florabase.botanical_profiles.model import (
     BotanicalProfileFieldAttribution,
 )
 from florabase.collection_photos.model import BotanicalIdentityCoverImage, MediaAsset
+from florabase.core.outbound import online_user_agent
 from florabase.enrichment_sources import service as enrichment_service
-from florabase.enrichment_sources.online_client import ENRICHMENT_USER_AGENT
 from florabase.external_botany.model import ExternalTaxonLink
 from florabase.main import app
 from florabase.native_range_enrichment.snapshot import NAMES_FIELDS
@@ -147,7 +147,7 @@ def _full_online_transport(
                 }
             )
         if host == "www.wikidata.org":
-            assert req.headers.get("user-agent") == ENRICHMENT_USER_AGENT
+            assert req.headers.get("user-agent") == online_user_agent("enrichment")
             if req.url.params.get("action") == "query":
                 return _json_response({"query": {"search": [{"title": "Q161364"}]}})
             return _json_response(
@@ -196,7 +196,7 @@ def _full_online_transport(
                 }
             )
         if host == "en.wikipedia.org":
-            assert req.headers.get("user-agent") == ENRICHMENT_USER_AGENT
+            assert req.headers.get("user-agent") == online_user_agent("enrichment")
             return _json_response(
                 {
                     "type": "standard",
@@ -211,7 +211,7 @@ def _full_online_transport(
                 }
             )
         if host == "commons.wikimedia.org":
-            assert req.headers.get("user-agent") == ENRICHMENT_USER_AGENT
+            assert req.headers.get("user-agent") == online_user_agent("enrichment")
             return _json_response(
                 {
                     "query": {

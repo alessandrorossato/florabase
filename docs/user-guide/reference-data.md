@@ -115,7 +115,10 @@ sources in the background after the local WFO and WCVP checks finish:
 
 **What is sent:** Florabase sends only botanical scientific names and public taxon identifiers
 (WFO IDs, GBIF taxon keys, Wikidata QIDs, and public Wikipedia/Commons titles). Collection records,
-locations, notes, cookies, and personal data are never sent. When you view a Wikimedia Commons
+locations, notes, cookies, and personal data are never sent. Requests are signed with the Florabase
+version and `https://florabase.eu`; only if whoever runs the server has set a
+[contact for online sources](../operate/deployment.md#contact-for-online-sources) is that contact
+sent too. When you view a Wikimedia Commons
 photo suggestion in the Sources panel, its preview thumbnail loads directly from Wikimedia in your
 browser.
 

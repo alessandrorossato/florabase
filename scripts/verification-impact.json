@@ -124,6 +124,7 @@
     "backend/tests/test_cuttings.py",
     "backend/tests/test_health.py",
     "backend/tests/test_infrastructure.py",
+    "backend/tests/test_outbound.py",
     "backend/tests/test_readiness.py",
     "backend/tests/test_reference_index.py",
     "backend/tests/test_reference_setup.py",

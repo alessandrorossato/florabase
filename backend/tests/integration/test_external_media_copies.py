@@ -195,7 +195,7 @@ def test_external_copy_http_explicit_auth_csrf_protected_storage(
     endpoint = f"/api/v1/media-assets/{created.json()['id']}"
     calls: list[str] = []
 
-    def fetch(url: str, _limit: int) -> tuple[bytes, str]:
+    def fetch(url: str, _limit: int, _contact: str | None) -> tuple[bytes, str]:
         calls.append(url)
         return png(), "image/png"
 
@@ -486,7 +486,7 @@ def test_record_photos_persist_copy_and_reflect_refresh_remove_without_remote_re
     endpoint = f"/api/v1/media-assets/{reference['media_asset_id']}"
     calls: list[str] = []
 
-    def fetch(url: str, _limit: int) -> tuple[bytes, str]:
+    def fetch(url: str, _limit: int, _contact: str | None) -> tuple[bytes, str]:
         calls.append(url)
         return png("green" if len(calls) == 1 else "red"), "image/png"
 

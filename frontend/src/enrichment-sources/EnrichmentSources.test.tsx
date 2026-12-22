@@ -610,7 +610,7 @@ describe("OnlineEnrichmentPromptLayer", () => {
       screen.getByText(/GBIF, Wikidata, Wikipedia, and Wikimedia Commons/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Only scientific names and public taxon identifiers/),
+      screen.getByText(/Only scientific names, public taxon identifiers/),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Turn on" }));

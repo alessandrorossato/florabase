@@ -11,13 +11,12 @@ from io import BytesIO
 from threading import Timer
 from urllib.parse import quote, unquote, urljoin, urlsplit
 
-from florabase import __version__
 from florabase.attachments.model import SUPPORTED_MEDIA_TYPES
+from florabase.core.outbound import online_user_agent
 
 FETCH_TIMEOUT = 15.0
 MAX_REDIRECTS = 3
-# Fixed and non-identifying; Wikimedia and other hosts refuse requests without one.
-USER_AGENT = f"Florabase/{__version__} media-copy (+https://github.com/alessandrorossato/florabase)"
+_WIKIMEDIA_DOMAINS = (".wikipedia.org", ".wikimedia.org")
 # Canonical and common localized MediaWiki file namespaces, compared case-insensitively.
 _FILE_NAMESPACES = frozenset(
     {"file", "image", "immagine", "datei", "fichier", "archivo", "ficheiro", "arquivo", "bestand"}
@@ -44,7 +43,7 @@ def wikimedia_file_url(url: str) -> str:
         parsed.scheme not in {"http", "https"}
         or port is not None
         or parsed.username is not None
-        or not host.endswith((".wikipedia.org", ".wikimedia.org"))
+        or not host.endswith(_WIKIMEDIA_DOMAINS)
         or not parsed.path.startswith("/wiki/")
     ):
         return url
@@ -53,6 +52,15 @@ def wikimedia_file_url(url: str) -> str:
     if not separator or namespace.strip().lower() not in _FILE_NAMESPACES or not name:
         return url
     return f"https://{host}/wiki/Special:FilePath/{quote(name, safe='()')}"
+
+
+def _user_agent(host: str, scheme: str, contact: str | None) -> str:
+    """Hosts refuse requests without a User-Agent; only Wikimedia also learns the contact.
+
+    An external image can live anywhere, so the operator's contact is not given to other hosts.
+    """
+    wikimedia = scheme == "https" and host.lower().endswith(_WIKIMEDIA_DOMAINS)
+    return online_user_agent("media-copy", contact if wikimedia else None)
 
 
 def _remaining(deadline: float) -> float:
@@ -140,7 +148,7 @@ class _PinnedConnection(HTTPConnection):
             self.connected_socket.close()
 
 
-def fetch_image(url: str, max_bytes: int) -> tuple[bytes, str]:
+def fetch_image(url: str, max_bytes: int, contact: str | None = None) -> tuple[bytes, str]:
     """No proxy environment, cookies, credentials, automatic redirects or retries."""
     deadline = time.monotonic() + FETCH_TIMEOUT
     url = wikimedia_file_url(url)
@@ -159,7 +167,10 @@ def fetch_image(url: str, max_bytes: int) -> tuple[bytes, str]:
                 connection.request(
                     "GET",
                     path,
-                    headers={"Accept": "image/jpeg,image/png,image/webp", "User-Agent": USER_AGENT},
+                    headers={
+                        "Accept": "image/jpeg,image/png,image/webp",
+                        "User-Agent": _user_agent(host, scheme, contact),
+                    },
                 )
                 response = connection.getresponse()
                 if response.status in {301, 302, 303, 307, 308}:

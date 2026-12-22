@@ -23,6 +23,15 @@
 - `make check` passed (frontend 2,146, backend 1,846 tests). Independent review with a browser check
   of the overview and QR destination at 1440x900 and 360x800. Known: at 1440x900 Sign out sits below
   the side-panel fold and needs a scroll. Canonical FULL pending.
+## 2026-12-22 — Contact for online sources (`ONLINE-CONTACT-001`)
+
+- `core/outbound.py` builds every User-Agent sent to GBIF and Wikimedia from `https://florabase.eu`
+  instead of the maintainer's repository, plus the optional, validated `FLORABASE_ONLINE_CONTACT`.
+  The GBIF lookup no longer announces a fixed `Florabase/0.1`.
+- Image copies give the contact only to Wikipedia and Wikimedia hosts over HTTPS, per redirect.
+- No migration, no API change. Checks: backend unit suite (1,875 passed, coverage
+  90.08%), Ruff, mypy, API drift, doc links, impact policy, and the online-source, media and
+  occurrence-map integration suites. Canonical FULL pending.
 
 ## 2026-12-22 — Batch beta.15 F (`ci/batch-beta15-f`)
 
