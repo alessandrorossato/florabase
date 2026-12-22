@@ -12,12 +12,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
-from florabase import __version__
 from florabase.core.config import Settings
+from florabase.core.outbound import online_user_agent
 
-ENRICHMENT_USER_AGENT = (
-    f"Florabase/{__version__} enrichment (+https://github.com/alessandrorossato/florabase)"
-)
 MAX_RESPONSE_BYTES = 1_000_000
 DEFAULT_REQUEST_DELAY_SECONDS = 0.2
 
@@ -105,6 +102,7 @@ class OnlineHttpClient:
             write=settings.botanical_provider_read_timeout_seconds,
             pool=settings.botanical_provider_connect_timeout_seconds,
         )
+        self._user_agent = online_user_agent("enrichment", settings.online_contact)
         self._transport = transport
         self._min_interval = max(0.0, min_request_interval_seconds)
         self._last_request_at: float | None = None
@@ -119,7 +117,7 @@ class OnlineHttpClient:
         """Fetch JSON over HTTPS; returns None on 404 or disallowed redirect."""
         headers = {
             "Accept": "application/json",
-            "User-Agent": ENRICHMENT_USER_AGENT,
+            "User-Agent": self._user_agent,
         }
         initial_url = httpx.URL(url)
         current_url = url

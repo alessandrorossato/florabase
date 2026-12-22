@@ -1,3 +1,4 @@
+import { ActionLink } from "../components/Action";
 import { PageFrame } from "../components/PageFrame";
 import { useEffect, useId, useMemo, useState } from "react";
 
@@ -151,7 +152,11 @@ export function RecordScreen({
             >
               {t("page.backToChoices")}
             </a>
-          ) : undefined
+          ) : (
+            <ActionLink icon="print" variant="secondary" href="#/labels">
+              {t("page.printLabels")}
+            </ActionLink>
+          )
         }
       />
 

@@ -240,9 +240,9 @@ export function LabelsScreen({
       aria-labelledby="labels-heading"
     >
       <PageFrame
-        title={t("labelsScreen.labels")}
+        title={t("labelsScreen.printLabels")}
         titleId="labels-heading"
-        eyebrow={t("labelsScreen.settings")}
+        eyebrow={t("labelsScreen.collection")}
         description={t("labelsScreen.prepareCollectionMaterialForPrint")}
         tools={
           <ActionButton

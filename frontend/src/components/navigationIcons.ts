@@ -26,6 +26,7 @@ export const navigationIcons = {
   account: "person",
   settings: "gear",
   "media-settings": "gallery",
+  "label-settings": "qr",
   "data-sources": "layers",
   help: "document",
   about: "monitor",

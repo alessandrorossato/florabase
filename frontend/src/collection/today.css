@@ -144,6 +144,16 @@
     padding-block: var(--space-2);
     border-block-start: 1px solid var(--border);
   }
+  .today-skeleton-rows > div {
+    display: grid;
+    align-content: center;
+    min-block-size: 3.5rem;
+    padding-block: var(--space-2);
+    border-block-start: 1px solid var(--border);
+  }
+  .today-activity.today-skeleton-rows > div {
+    min-block-size: 5.5rem;
+  }
   .today-work-list div > a,
   .today-activity a {
     font: var(--type-strong);
@@ -271,7 +281,7 @@
       grid-template-rows: auto auto minmax(0, 1fr);
       align-content: stretch;
     }
-    .today-lede {
+    .today > :is(.today-lede, .ui-state, .ui-stale-notice) {
       grid-column: 1 / -1;
     }
   }

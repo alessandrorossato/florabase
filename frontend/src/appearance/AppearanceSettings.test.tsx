@@ -7,7 +7,7 @@ afterEach(() => {
   cleanup();
 });
 
-test("Theme page has no second heading and two clear legends without a Selected badge", () => {
+test("Appearance has no second heading and two clearly named groups without a Selected badge", () => {
   render(<AppearanceSettings />);
   expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   expect(screen.getByRole("group", { name: "Colour palette" })).toBeVisible();
@@ -28,11 +28,11 @@ test("choosing a palette marks its radio and persists the browser preference", a
   ).toMatchObject({ version: 1, palette: "herbarium" });
 });
 
-test("the Light or dark radiogroup is named by its visible legend", () => {
+test("the Light or dark radiogroup is named by its visible label", () => {
   render(<AppearanceSettings />);
-  const legend = screen.getByText("Light or dark", { selector: "legend" });
+  const label = screen.getByText("Light or dark");
   const group = screen.getByRole("radiogroup", { name: "Light or dark" });
-  expect(group).toHaveAttribute("aria-labelledby", legend.id);
+  expect(group).toHaveAttribute("aria-labelledby", label.id);
   expect(group).not.toHaveAttribute("aria-label");
   expect(
     screen.getAllByRole("radio", { name: /System|Light|Dark/ }),

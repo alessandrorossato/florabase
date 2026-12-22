@@ -60,15 +60,6 @@
     font: var(--type-body);
   }
 
-  .native-update-live {
-    position: fixed;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   .native-update-notice {
     position: fixed;
     inset-block-end: max(
@@ -169,30 +160,6 @@
     object-fit: contain;
   }
 
-  .mobile-reminders__controls {
-    display: grid;
-    gap: var(--space-3);
-    max-inline-size: 28rem;
-  }
-
-  .mobile-reminders__checkbox {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-  }
-
-  .mobile-reminders__checkbox input[type="checkbox"] {
-    width: 1.125rem;
-    height: 1.125rem;
-    margin: 0;
-    flex: 0 0 auto;
-  }
-
-  .mobile-reminders__time {
-    max-inline-size: 14rem;
-  }
-
   .mobile-reminders__meta {
     color: var(--text-muted);
     font: var(--type-small);
@@ -200,7 +167,6 @@
 
   @media print {
     .native-update-notice,
-    .native-update-live,
     .native-image-viewer {
       display: none;
     }

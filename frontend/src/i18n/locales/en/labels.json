@@ -26,7 +26,7 @@
   "labelQrDialog.printLabel": "Print label",
   "labelQrDialog.qrCode": "QR code",
   "labelQrDialog.setQrDestination": "Set QR destination",
-  "labelQrDialog.setTheAddressFirst": "QR codes need the address of this Florabase. Set it once in Labels.",
+  "labelQrDialog.setTheAddressFirst": "QR codes need the address of this Florabase. Set it once in Print labels.",
   "labelQrDialog.showQrCode": "Show QR code",
   "labelQrDialog.tryAgain": "Try again",
   "labelSheet.qrNotConfigured": "QR not configured",
@@ -55,7 +55,6 @@
   "labelsScreen.florabaseLabels": "Florabase Labels",
   "labelsScreen.labelContent": "Label content",
   "labelsScreen.labelSize": "Label size",
-  "labelsScreen.labels": "Labels",
   "labelsScreen.labelsCannotBePrintedUntil": "Labels cannot be printed until a valid QR destination and scannable size are configured.",
   "labelsScreen.loadingPrintSettings": "Loading print settings…",
   "labelsScreen.loadingRecords": "Loading items…",
@@ -84,9 +83,10 @@
   "labelsScreen.screenZoomChangesThePreview": "Screen zoom changes the preview, while print dimensions remain in millimetres. Leaving or refreshing discards this temporary batch. Reopen after editing source items.",
   "labelsScreen.selectedMaterial": "Selected material",
   "labelsScreen.setAsDefault": "Set as default",
-  "labelsScreen.settings": "Settings",
   "labelsScreen.thePublicAddressEncodedIn": "The public address encoded in every QR code you print. Scanning a label opens that item at this address. Labels already printed keep the address they were printed with.",
   "labelsScreen.theQrDestinationIsToo": "The QR destination is too dense for this label size. Choose a larger preset or configure a shorter public URL before printing.",
   "labelsScreen.theRequestedLabelSourceIs": "The requested label source is unavailable. Choose a supported collection item.",
-  "labelsScreen.yourSheetsWillAppearHere": "Your sheets will appear here after adding material."
+  "labelsScreen.yourSheetsWillAppearHere": "Your sheets will appear here after adding material.",
+  "labelsScreen.printLabels": "Print labels",
+  "labelsScreen.collection": "Collection"
 }

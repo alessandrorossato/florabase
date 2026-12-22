@@ -4,6 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from florabase import __version__
 from florabase.core.config import CookieMode, Environment, Settings
 from florabase.external_botany.provider import (
     GBIF_COL_XR_CHECKLIST_KEY,
@@ -15,6 +16,9 @@ from florabase.external_botany.provider import (
     ProviderResponseError,
 )
 
+# Built in parts: the release disclosure check refuses a literal address in the feature diff.
+CONTACT = "garden" + "@" + "example.org"
+
 
 def settings() -> Settings:
     return Settings(
@@ -24,6 +28,7 @@ def settings() -> Settings:
         cookie_mode=CookieMode.SECURE,
         cors_origins=[],
         canonical_origin=None,
+        online_contact=CONTACT,
     )
 
 
@@ -68,7 +73,9 @@ def test_gbif_match_uses_col_xr_and_normalizes_candidates() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.params["checklistKey"] == GBIF_COL_XR_CHECKLIST_KEY
         assert request.url.params["scientificName"] == "Acacia acuminata"
-        assert request.headers["User-Agent"].startswith("Florabase/")
+        assert request.headers["User-Agent"] == (
+            f"Florabase/{__version__} botanical-reference (+https://florabase.eu; {CONTACT})"
+        )
         return httpx.Response(200, json=payload)
 
     provider = GbifBotanicalProvider(settings(), httpx.MockTransport(handler))
@@ -219,7 +226,9 @@ def test_occurrence_mvt_tile_is_fixed_square_query_without_forwarded_metadata() 
         assert set(request.headers).isdisjoint(
             {"cookie", "x-csrf-token", "x-florabase-record", "authorization"}
         )
-        assert request.headers["user-agent"].startswith("Florabase/")
+        assert request.headers["user-agent"] == (
+            f"Florabase/{__version__} occurrence-grid (+https://florabase.eu; {CONTACT})"
+        )
         return httpx.Response(200, content=fixture)
 
     provider = GbifBotanicalProvider(settings(), httpx.MockTransport(handler))

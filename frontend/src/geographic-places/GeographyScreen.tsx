@@ -1,3 +1,7 @@
+import { isLeavingPage } from "../shell/shownPage";
+import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
+import { keepAfterFailedRead } from "../components/async/asyncState";
 import { HierarchyRow } from "../components/HierarchyRow";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
@@ -60,7 +64,7 @@ const tComponents = getT(componentsCatalog);
 
 type DirectoryState =
   | { status: "loading" }
-  | { status: "ready"; places: GeographicPlaceResponse[] }
+  | { status: "ready"; places: GeographicPlaceResponse[]; failures?: number }
   | { status: "error" };
 type SaveState =
   | { status: "idle" }
@@ -316,6 +320,7 @@ export function GeographyScreen({
   });
   useEffect(() => {
     const syncEditRoute = () => {
+      if (isLeavingPage()) return;
       const params = new URLSearchParams(
         window.location.hash.split("?", 2)[1] ?? "",
       );
@@ -402,7 +407,7 @@ export function GeographyScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setDirectory({ status: "error" });
+        else setDirectory(keepAfterFailedRead);
       });
     return () => {
       controller.abort();
@@ -758,6 +763,14 @@ export function GeographyScreen({
           </button>
         </div>
       )}
+      {directory.status === "ready" && directory.failures && (
+        <StaleNotice
+          failures={directory.failures}
+          onRetry={() => {
+            setAttempt((value) => value + 1);
+          }}
+        />
+      )}
       {mode === "places" && (
         <>
           <div className="reference-split">
@@ -774,9 +787,11 @@ export function GeographyScreen({
                     <DirectoryResults count={matches.length} />
                   )}
                   {directory.status === "loading" && (
-                    <p className="notice">
-                      {t("geographyScreen.loadingGeography")}
-                    </p>
+                    <LoadingRegion
+                      label={t("geographyScreen.loadingGeography")}
+                    >
+                      <DirectorySkeleton view="tree" results="line" />
+                    </LoadingRegion>
                   )}
                   {directory.status === "error" && (
                     <div className="notice notice--error" role="alert">

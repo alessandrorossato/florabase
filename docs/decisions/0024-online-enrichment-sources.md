@@ -58,9 +58,10 @@ saving a botanical identity must never block on external network latency or lose
    then schedule online sources via FastAPI `BackgroundTasks` using an independent database session
    (`Session(get_engine())`), never reusing the request session. The Sources panel displays
    "Checking…" and polls boundedly until state rows arrive. Requests use the existing
-   `botanical_provider_*` timeouts, send no cookies, credentials, or user data, use the fixed
-   non-identifying User-Agent `Florabase/<version> enrichment
-   (+https://github.com/alessandrorossato/florabase)`, serialise requests within a run with a small
+   `botanical_provider_*` timeouts, send no cookies, credentials, or user data, use the
+   User-Agent `Florabase/<version> enrichment (+https://florabase.eu)`, which names the shared
+   software and not the installation unless its operator adds a contact (amended 2026-12-22 below),
+   serialise requests within a run with a small
    delay, and treat timeouts, connection errors, HTTP 5xx, and HTTP 429 (`Retry-After`) as
    `unavailable` with no tight retry loop. Unexpected exceptions become `failed`; the next source
    always runs.
@@ -91,3 +92,15 @@ saving a botanical identity must never block on external network latency or lose
   `references_setup=AUTO`, `ReferenceSetupCoordinator` triggers a batched background re-run on the
   shared serial worker (`actor=None`, `user_id=None`), cascading WCVP and online sources when WFO
   links and the online switch is on.
+- **2026-12-22 (`ONLINE-CONTACT-001`):** the User-Agent names the project site,
+  `https://florabase.eu`, instead of the maintainer's GitHub repository, so no personal account name
+  is sent. An operator may set `FLORABASE_ONLINE_CONTACT` (an email address or an `https://` URL,
+  empty by default) to be reachable directly; Wikimedia's policy asks clients for a way to contact
+  them. It is then sent as `Florabase/<version> <purpose> (+https://florabase.eu; <contact>)` with
+  every request to GBIF, Wikidata, Wikipedia and Wikimedia Commons, which **does** identify the
+  installation to those services. The same rule covers GBIF lookups and distribution grids
+  (`botanical-reference`, `occurrence-grid`) and local image copies (`media-copy`). Image copies can
+  target any host, so they add the contact only for HTTPS requests to `wikipedia.org` and
+  `wikimedia.org` hosts, checked again after each redirect. The value is an environment setting, not
+  a database field: it belongs to whoever runs the server, and needs no migration. A value that could
+  end the header or its comment, or is longer than 200 characters, stops the backend at startup.

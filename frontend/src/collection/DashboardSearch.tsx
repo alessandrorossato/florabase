@@ -1,3 +1,4 @@
+import { isLeavingPage } from "../shell/shownPage";
 import { DirectorySearch } from "../components/ReferenceUI";
 import { ActionButton } from "../components/Action";
 import { saveSearchState } from "../saved-views/state";
@@ -127,6 +128,7 @@ export function useDashboardSearch() {
 
   useEffect(() => {
     const sync = () => {
+      if (isLeavingPage()) return;
       const next = readSearchState();
       setState(next);
       setOffset(0);

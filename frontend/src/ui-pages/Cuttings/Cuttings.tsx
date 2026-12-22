@@ -1,3 +1,8 @@
+import {
+  DirectorySkeleton,
+  LoadingRegion,
+} from "../../components/async/Skeleton";
+import { StaleNotice } from "../../components/async/StaleNotice";
 import { PageFrame } from "../../components/PageFrame";
 import { useRef, useState } from "react";
 import { activeCsrfToken, isPresentationRetainedState } from "../../auth/api";
@@ -30,7 +35,6 @@ import {
   EmptyState,
   ErrorState,
   LifecycleStatus,
-  LoadingState,
 } from "../../components/WorkspaceUI";
 import { BulkCheckbox, BulkSelect, BulkToolbar } from "../../bulk/BulkLocation";
 import { useBulkSelection, type BulkChoice } from "../../bulk/useBulkSelection";
@@ -174,6 +178,7 @@ function CuttingsDirectory({
     [...params.keys()].some((key) => key in filters);
   const [data, retry] = useCuttingData<(Lot | AttemptListItem)[]>(
     `${surface === "lots" ? lots : attempts}?${params}`,
+    true,
   );
   useCollectionPageReturnFocus(data.state !== "loading");
   const rows = data.state === "ready" ? data.value : [];
@@ -393,12 +398,17 @@ function CuttingsDirectory({
       content={
         <>
           {data.state === "loading" && (
-            <LoadingState>{t("cuttings.loadingCuttings")}</LoadingState>
+            <LoadingRegion label={t("cuttings.loadingCuttings")}>
+              <DirectorySkeleton view={view} results="line" />
+            </LoadingRegion>
           )}
           {data.state === "error" && (
             <ErrorState onRetry={retry}>
               {t("cuttings.couldNotLoadCuttings")}
             </ErrorState>
+          )}
+          {data.state === "ready" && data.failures && (
+            <StaleNotice failures={data.failures} onRetry={retry} />
           )}
           {data.state === "ready" &&
             (rows.length === 0 ? (

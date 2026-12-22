@@ -1,3 +1,5 @@
+import { ConnectionStatus, type Connection } from "./ConnectionStatus";
+import { isLeavingPage } from "./shownPage";
 import {
   Fragment,
   lazy,
@@ -23,11 +25,9 @@ import { lightHaptic } from "../mobile/haptics";
 import { isNativeShell } from "../mobile/runtime";
 import { requestNativeScan } from "../mobile/scanRequest";
 import { syncSystemBars } from "../mobile/systemBars";
-import { useOutboxWaitingCount } from "../field-capture/outbox/context";
 import { SavedViewRemoval } from "./SavedViewRemoval";
 import {
   currentLink,
-  demoHiddenSettingsSections,
   destinationOfHash,
   isRecordSection,
   phoneBarWorkspaces,
@@ -35,6 +35,8 @@ import {
   workspaceHref,
   workspaceOf,
   workspaces,
+  visibleWorkspace,
+  type Destination,
   type Section,
   type Workspace,
   type WorkspaceId,
@@ -66,6 +68,9 @@ const panelPreferenceKey = "florabase.workbench.panel-collapsed.v1";
 // width (M8 R1). Opening the panel from the rail on that page keeps it open there.
 const recordPagePattern =
   /^#\/(seeds|sowings|plants|plant-groups|harvests|suppliers|orders|locations|identities)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[?/]|$)/i;
+
+const isPlaced = (section: Section) =>
+  !isRecordSection(section) && section !== "not-found";
 
 function readCollapsed() {
   try {
@@ -106,20 +111,7 @@ const shortcutLabel =
 
 const savedViewLimit = 5;
 
-function filterWorkspaceForDemo(
-  workspace: Workspace,
-  demoReadOnly: boolean,
-): Workspace {
-  if (!demoReadOnly || workspace.id !== "settings") return workspace;
-  return {
-    ...workspace,
-    destinations: workspace.destinations.filter(
-      (item) => !demoHiddenSettingsSections.has(item.section),
-    ),
-  };
-}
-
-/** The sections of one workspace, with sub-destinations, as a list of links. */
+/** The sections of one workspace, with sub-destinations, as lists of links: one per group. */
 function WorkspaceLinks({
   workspace,
   section,
@@ -128,6 +120,7 @@ function WorkspaceLinks({
   savedViews = [],
   onRemoveView,
   onOpenMobileSavedViews,
+  sheet = false,
 }: {
   workspace: Workspace;
   section: Section;
@@ -138,132 +131,151 @@ function WorkspaceLinks({
   onRemoveView?: (view: SavedViewLink, trigger: HTMLButtonElement) => void;
   /** Phone-only pill in the section strip when this workspace has saved views. */
   onOpenMobileSavedViews?: () => void;
+  /** The More sheet: one flat list, where the Settings overview reads "All settings". */
+  sheet?: boolean;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
-  return (
-    <ul className="wb-links">
-      {workspace.destinations.map((item) => {
-        const current = currentLink(item, section, hash);
-        const href = `#/${item.section}`;
-        const views = savedViews.filter(
-          (view) => sectionOfHash(view.href) === item.section,
-        );
-        const capped = views.length > savedViewLimit;
-        const shown =
-          capped && expanded !== item.section
-            ? views.slice(0, savedViewLimit)
-            : views;
-        return (
-          <li key={item.section}>
-            <a
-              href={href}
-              className="wb-link navigation-link"
-              aria-current={current.section ? "page" : undefined}
-              onClick={(event) => {
-                follow(event, href);
-              }}
-            >
-              <Icon name={item.icon} shell />
-              <span>{item.label}</span>
-            </a>
-            {item.children && (
-              <ul className="wb-sublinks">
-                {item.children.map((child) => (
-                  <li key={child.href}>
-                    <a
-                      href={child.href}
-                      className="wb-sublink"
-                      aria-current={
-                        current.child === child ? "page" : undefined
-                      }
-                      onClick={(event) => {
-                        follow(event, child.href);
-                      }}
-                    >
-                      {child.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {views.length > 0 && (
-              <ul
-                className="wb-sublinks wb-saved"
-                aria-label={t("workbenchShell.savedViews", {
-                  label: item.label,
-                })}
-              >
-                {shown.map((view) => (
-                  <li key={view.id} className="wb-saved__item">
-                    <a
-                      href={view.href}
-                      className="wb-sublink"
-                      title={view.name}
-                      aria-label={view.name}
-                      data-current={hash === view.href || undefined}
-                      onClick={(event) => {
-                        follow(event, view.href);
-                      }}
-                    >
-                      <Icon name="saved-views" />
-                      <span className="wb-saved__name">{view.name}</span>
-                    </a>
-                    {onRemoveView && (
-                      <button
-                        type="button"
-                        className="button--quiet wb-saved__remove"
-                        aria-label={t("workbenchShell.removeSavedView", {
-                          name: view.name,
-                        })}
-                        title={t("workbenchShell.removeSavedViewPlain")}
-                        onClick={(event) => {
-                          onRemoveView(view, event.currentTarget);
-                        }}
-                      >
-                        <Icon name="close" />
-                      </button>
-                    )}
-                  </li>
-                ))}
-                {capped && (
-                  <li>
-                    <button
-                      type="button"
-                      className="button--quiet wb-group__more"
-                      aria-expanded={expanded === item.section}
-                      onClick={() => {
-                        setExpanded((value) =>
-                          value === item.section ? null : item.section,
-                        );
-                      }}
-                    >
-                      {expanded === item.section
-                        ? t("workbenchShell.showFewer")
-                        : t("workbenchShell.showAllSavedViews", {
-                            length: views.length,
-                          })}
-                    </button>
-                  </li>
-                )}
-              </ul>
-            )}
-          </li>
-        );
-      })}
-      {onOpenMobileSavedViews && (
-        <li className="wb-mobile-saved-item">
-          <button
-            type="button"
-            className="wb-link wb-mobile-saved-trigger"
-            aria-haspopup="dialog"
-            onClick={onOpenMobileSavedViews}
+  const groups = sheet ? [] : (workspace.groups ?? []);
+  const grouped = new Set(groups.flatMap((group) => group.destinations));
+  const link = (item: Destination) => {
+    const current = currentLink(item, section, hash);
+    const href = `#/${item.section}`;
+    const views = savedViews.filter(
+      (view) => sectionOfHash(view.href) === item.section,
+    );
+    const capped = views.length > savedViewLimit;
+    const shown =
+      capped && expanded !== item.section
+        ? views.slice(0, savedViewLimit)
+        : views;
+    return (
+      <li key={item.section}>
+        <a
+          href={href}
+          className="wb-link navigation-link"
+          aria-current={current.section ? "page" : undefined}
+          onClick={(event) => {
+            follow(event, href);
+          }}
+        >
+          <Icon name={item.icon} shell />
+          <span>
+            {sheet && item.section === "settings-overview"
+              ? t("workbenchShell.allSettings")
+              : item.label}
+          </span>
+        </a>
+        {item.children && (
+          <ul className="wb-sublinks">
+            {item.children.map((child) => (
+              <li key={child.href}>
+                <a
+                  href={child.href}
+                  className="wb-sublink"
+                  aria-current={current.child === child ? "page" : undefined}
+                  onClick={(event) => {
+                    follow(event, child.href);
+                  }}
+                >
+                  {child.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        {views.length > 0 && (
+          <ul
+            className="wb-sublinks wb-saved"
+            aria-label={t("workbenchShell.savedViews", {
+              label: item.label,
+            })}
           >
-            <Icon name="saved-views" shell />
-            <span>{t("workbenchShell.savedViewsTrigger")}</span>
-          </button>
-        </li>
-      )}
-    </ul>
+            {shown.map((view) => (
+              <li key={view.id} className="wb-saved__item">
+                <a
+                  href={view.href}
+                  className="wb-sublink"
+                  title={view.name}
+                  aria-label={view.name}
+                  data-current={hash === view.href || undefined}
+                  onClick={(event) => {
+                    follow(event, view.href);
+                  }}
+                >
+                  <Icon name="saved-views" />
+                  <span className="wb-saved__name">{view.name}</span>
+                </a>
+                {onRemoveView && (
+                  <button
+                    type="button"
+                    className="button--quiet wb-saved__remove"
+                    aria-label={t("workbenchShell.removeSavedView", {
+                      name: view.name,
+                    })}
+                    title={t("workbenchShell.removeSavedViewPlain")}
+                    onClick={(event) => {
+                      onRemoveView(view, event.currentTarget);
+                    }}
+                  >
+                    <Icon name="close" />
+                  </button>
+                )}
+              </li>
+            ))}
+            {capped && (
+              <li>
+                <button
+                  type="button"
+                  className="button--quiet wb-group__more"
+                  aria-expanded={expanded === item.section}
+                  onClick={() => {
+                    setExpanded((value) =>
+                      value === item.section ? null : item.section,
+                    );
+                  }}
+                >
+                  {expanded === item.section
+                    ? t("workbenchShell.showFewer")
+                    : t("workbenchShell.showAllSavedViews", {
+                        length: views.length,
+                      })}
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
+      </li>
+    );
+  };
+  return (
+    <>
+      <ul className="wb-links">
+        {workspace.destinations.filter((item) => !grouped.has(item)).map(link)}
+        {onOpenMobileSavedViews && (
+          <li className="wb-mobile-saved-item">
+            <button
+              type="button"
+              className="wb-link wb-mobile-saved-trigger"
+              aria-haspopup="dialog"
+              onClick={onOpenMobileSavedViews}
+            >
+              <Icon name="saved-views" shell />
+              <span>{t("workbenchShell.savedViewsTrigger")}</span>
+            </button>
+          </li>
+        )}
+      </ul>
+      {groups.map((group) => (
+        <div key={group.id} className="wb-link-group">
+          <p className="wb-group__title" aria-hidden="true">
+            {group.label}
+          </p>
+          <ul className="wb-links" aria-label={group.label}>
+            {group.destinations.map(link)}
+          </ul>
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -338,28 +350,32 @@ function LinkGroup({
 export function WorkbenchShell({
   section,
   hash,
+  page = { section, hash },
   signedInAs,
   signingOut,
   signOutDisabled = false,
   demoReadOnly = false,
   onSignOut,
   onNavigate,
+  connection,
   children,
 }: {
   section: Section;
   hash: string;
+  /** The page still on screen while the one in the address loads (ASYNC-STATE-001). */
+  page?: { section: Section; hash: string };
   signedInAs: string;
   signingOut: boolean;
   signOutDisabled?: boolean;
   demoReadOnly?: boolean;
   onSignOut: () => void;
   onNavigate: (href: string) => void;
+  connection?: Connection;
   children: ReactNode;
 }) {
   const routeWorkspace = workspaceOf(section);
-  const outboxWaitingCount = useOutboxWaitingCount();
   const [storedCollapsed, setCollapsed] = useState(readCollapsed);
-  const collapsed = storedCollapsed || recordPagePattern.test(hash);
+  const collapsed = storedCollapsed || recordPagePattern.test(page.hash);
   const savedViews = useSavedViewLinks();
   const [removal, setRemoval] = useState<SavedViewLink | null>(null);
   const removalTrigger = useRef<HTMLElement | null>(null);
@@ -506,13 +522,16 @@ export function WorkbenchShell({
       pill.left + pill.width / 2 - (box.left + box.width / 2);
   }, [hash]);
 
+  const pageHash = page.hash;
   // MOBILE-UX-001 scroll restoration: Back returns to where the page was left. Positions are
   // kept for this session only; forward navigation still starts at the top (App).
   const scrollPositions = useRef(new Map<string, number>());
-  const scrolledHash = useRef(hash);
+  const scrolledHash = useRef(pageHash);
   const poppedHistory = useRef(false);
   useEffect(() => {
     const record = () => {
+      // A page that is only waiting to be replaced keeps the position it was left at.
+      if (isLeavingPage()) return;
       scrollPositions.current.set(scrolledHash.current, window.scrollY);
     };
     const popped = (event: Event) => {
@@ -527,11 +546,24 @@ export function WorkbenchShell({
     };
   }, []);
   useLayoutEffect(() => {
-    scrolledHash.current = hash;
-    const target = scrollPositions.current.get(hash) ?? 0;
+    const previous = scrolledHash.current;
+    scrolledHash.current = pageHash;
+    const target = scrollPositions.current.get(pageHash) ?? 0;
     const restore = poppedHistory.current && target > 0;
     poppedHistory.current = false;
-    if (!restore) return;
+    if (!restore) {
+      // The previous page stays until this one is drawn, so its position has to be reset here.
+      // An activity's address opens a dialog over the Schedule: the list behind it stays put.
+      if (
+        window.scrollY > 0 &&
+        pageOfHash(previous) !== pageOfHash(pageHash) &&
+        !(
+          previous.startsWith("#/schedule") && pageHash.startsWith("#/schedule")
+        )
+      )
+        window.scrollTo(0, 0);
+      return;
+    }
     // The page loads its records asynchronously; wait (up to 2 s) until it is tall enough.
     let attempts = 0;
     let timer: number | undefined;
@@ -549,7 +581,7 @@ export function WorkbenchShell({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [hash]);
+  }, [pageHash]);
 
   useEffect(() => {
     try {
@@ -623,11 +655,11 @@ export function WorkbenchShell({
 
   const isRecordRoute = isRecordSection(section);
   // Record pages and unknown addresses belong to no workspace: no rail item is current.
-  const placed = !isRecordRoute && section !== "not-found";
+  const placed = isPlaced(section);
   const pageTitle = usePageTitle(
     shell,
-    hash,
-    placed ? routeWorkspace.label : null,
+    pageHash,
+    isPlaced(page.section) ? workspaceOf(page.section).label : null,
   );
   /** "page" on the workspace's own page, "true" on one of its other pages (UX-01). */
   const currentOf = (id: WorkspaceId) =>
@@ -636,7 +668,7 @@ export function WorkbenchShell({
       : pageOfHash(hash) === workspaceHref(id)
         ? ("page" as const)
         : true;
-  const visiblePanel = filterWorkspaceForDemo(panel, demoReadOnly);
+  const visiblePanel = visibleWorkspace(panel, demoReadOnly);
   const workspaceSavedViews = savedViews.filter(
     (view) => view.workspace === visiblePanel.id,
   );
@@ -649,11 +681,13 @@ export function WorkbenchShell({
   );
   const moreWorkspaces = workspaces
     .filter((workspace) => !phoneBarWorkspaces.includes(workspace.id))
-    .map((workspace) => filterWorkspaceForDemo(workspace, demoReadOnly));
+    .map((workspace) => visibleWorkspace(workspace, demoReadOnly));
   const inMore = placed && !phoneBarWorkspaces.includes(routeWorkspace.id);
   // Today, Record, and detail pages have no section strip on a phone (their header says where you are).
   const noStrip =
-    section === "dashboard" || !placed || recordPagePattern.test(hash);
+    page.section === "dashboard" ||
+    !isPlaced(page.section) ||
+    recordPagePattern.test(pageHash);
   const canScan = isNativeShell() || !demoReadOnly;
 
   return (
@@ -697,9 +731,9 @@ export function WorkbenchShell({
             {/* F-08: the page or record title; the page's own h1 is what assistive tech reads. */}
             <span className="wb-mobile-title" aria-hidden="true">
               {pageTitle ??
-                (isRecordRoute
+                (isRecordSection(page.section)
                   ? t("workbenchShell.record")
-                  : routeWorkspace.label)}
+                  : workspaceOf(page.section).label)}
             </span>
           </div>
           {!demoReadOnly && (
@@ -756,6 +790,9 @@ export function WorkbenchShell({
           >
             <Icon name="search" shell />
           </button>
+          {connection && (
+            <ConnectionStatus connection={connection} follow={follow} />
+          )}
           <div className="wb-mobilebar">
             <button
               type="button"
@@ -893,11 +930,6 @@ export function WorkbenchShell({
                 >
                   <Icon name="add" shell />
                   {t("workbenchShell.record")}
-                  {outboxWaitingCount > 0 && (
-                    <span className="wb-outbox-badge">
-                      {outboxWaitingCount}
-                    </span>
-                  )}
                 </button>
               )}
               <a
@@ -1062,6 +1094,7 @@ export function WorkbenchShell({
                 section={section}
                 hash={hash}
                 follow={follow}
+                sheet
               />
             </nav>
           ))}

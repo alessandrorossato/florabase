@@ -52,8 +52,8 @@ serving requests. When accepted, the backend logs a loud startup warning:
      of exposing the real database owner’s login name or UUID.
    - `GET /api/v1/auth/device-sessions` always returns `{"items": []}`.
    - The frontend shell hides `Sign out`, `Record`, `+ New`, saved-view removal buttons, and
-     owner-only Settings destinations (`Account`, `Media`, `Import / Export`), while preserving
-     read-only and local client tools (`Theme`, `Labels`, `Data sources`, `Help`, `About`).
+     owner-only Settings destinations (`Account`, `Photo storage`, `QR destination`, `Import / Export`), while preserving
+     read-only and local client tools (`Appearance`, `Print labels` in Collection, `Data sources`, `Help`, `About`).
 4. **GET route side-effect audit (zero DB writes, zero outbound GBIF calls):**
    - `external_botany` (`GET /botanical-identities/{id}/external-taxa/search`): strictly
      **cache-only** in demo mode. Cached entries are served normally; cache misses return `403`

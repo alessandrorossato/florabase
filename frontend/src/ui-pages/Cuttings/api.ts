@@ -42,9 +42,13 @@ export function deleteVegetativeLot(
 
 type Resource<T> =
   | { state: "loading" }
-  | { state: "ready"; value: T }
+  | { state: "ready"; value: T; failures?: number }
   | { state: "error"; error: unknown };
 
+/**
+ * With `keepOnRefresh` a re-read of the same path keeps the last value, also when it fails.
+ * Leave it off where an old answer must not be used, such as an undo check.
+ */
 export function useCuttingData<T>(path: string, keepOnRefresh = false) {
   const { state, capability, sessionExpired } = useAuth();
   const authorized =
@@ -68,13 +72,28 @@ export function useCuttingData<T>(path: string, keepOnRefresh = false) {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setResult({ key, path, data: { state: "error", error } });
+        else
+          setResult((previous) =>
+            keepOnRefresh &&
+            previous?.path === path &&
+            previous.data.state === "ready" &&
+            !(error instanceof ApiError && error.status === 404)
+              ? {
+                  key,
+                  path,
+                  data: {
+                    ...previous.data,
+                    failures: (previous.data.failures ?? 0) + 1,
+                  },
+                }
+              : { key, path, data: { state: "error", error } },
+          );
       },
     );
     return () => {
       controller.abort();
     };
-  }, [authorized, capability, key, path, sessionExpired]);
+  }, [authorized, capability, keepOnRefresh, key, path, sessionExpired]);
   const data: Resource<T> =
     result && (result.key === key || (keepOnRefresh && result.path === path))
       ? result.data

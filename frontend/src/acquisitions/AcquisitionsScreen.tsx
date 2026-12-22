@@ -1,3 +1,9 @@
+import { StaleNotice } from "../components/async/StaleNotice";
+import { useFailingRefresh } from "../components/async/useFailingRefresh";
+import { DetailLoading } from "../components/CollectionUI";
+import { DirectorySkeleton } from "../components/async/Skeleton";
+import { AsyncBoundary } from "../components/async/AsyncBoundary";
+import { useAsyncResource } from "../components/async/useAsyncResource";
 import { Field, FieldGroup } from "../components/form/Field";
 import { FormLayout } from "../components/form/FormLayout";
 import {
@@ -37,11 +43,7 @@ import {
 import { DirectorySearch, OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { setRecordRoute } from "../components/recordNavigation";
-import {
-  EmptyState,
-  ErrorState,
-  LoadingState,
-} from "../components/WorkspaceUI";
+import { EmptyState, ErrorState } from "../components/WorkspaceUI";
 import { listPlantGroups, listPlants } from "../plants/api";
 import { listSeedLots } from "../seed-lots/api";
 import {
@@ -69,7 +71,6 @@ import {
   acquisitionErrorSpec,
   type AcquisitionCreate,
   type AcquisitionDetail,
-  type AcquisitionList,
   type MaterialKind,
   type ProvenanceType,
 } from "./api";
@@ -78,8 +79,10 @@ import { getT } from "../i18n";
 import { acquisitionsCatalog } from "../i18n/catalogs/acquisitions";
 const t = getT(acquisitionsCatalog);
 
-type Load<T> =
-  { status: "loading" } | { status: "ready"; value: T } | { status: "error" };
+const pause = (milliseconds: number) =>
+  new Promise<void>((resolve) => {
+    window.setTimeout(resolve, milliseconds);
+  });
 
 function detailMessage(failure: unknown, fallback: string): string {
   if (failure instanceof ApiError) {
@@ -108,42 +111,24 @@ export function AcquisitionsScreen({ initialId }: { initialId?: string }) {
 }
 
 function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
-  const auth = useAuth();
-  const { capability, sessionExpired } = auth;
   const [query, setQuery] = useState("");
   const [type, setType] = useState<ProvenanceType | "">("");
-  const [load, setLoad] = useState<Load<AcquisitionList>>({
-    status: "loading",
-  });
-  const [attempt, setAttempt] = useState(0);
   const [creating, setCreating] = useState(startCreating);
   const [numbering, setNumbering] = useState(false);
 
-  useEffect(() => {
-    const abort = new AbortController();
-    const timer = window.setTimeout(() => {
-      setLoad({ status: "loading" });
-      listAcquisitions(
+  const { state, reload } = useAsyncResource({
+    resourceKey: JSON.stringify([query, type]),
+    load: async (owner, signal) => {
+      // Typing in the search field asks once it pauses.
+      await pause(200);
+      signal.throwIfAborted();
+      return listAcquisitions(
         { q: query, provenanceType: type },
-        capability,
-        abort.signal,
-      )
-        .then((value) => {
-          setLoad({ status: "ready", value });
-        })
-        .catch((failure: unknown) => {
-          if (abort.signal.aborted || isExpectedAuthCancellation(failure))
-            return;
-          if (failure instanceof ApiError && failure.status === 401)
-            sessionExpired();
-          else setLoad({ status: "error" });
-        });
-    }, 200);
-    return () => {
-      window.clearTimeout(timer);
-      abort.abort();
-    };
-  }, [attempt, capability, query, sessionExpired, type]);
+        owner,
+        signal,
+      );
+    },
+  });
 
   return (
     <section
@@ -223,68 +208,66 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
           />
         }
       />
-      {load.status === "loading" ? (
-        <LoadingState>
-          {t("acquisitionsScreen.loadingAcquisitions")}
-        </LoadingState>
-      ) : load.status === "error" ? (
-        <ErrorState
-          onRetry={() => {
-            setAttempt((value) => value + 1);
-          }}
-        >
-          {t("acquisitionsScreen.couldNotLoadAcquisitions")}
-        </ErrorState>
-      ) : load.value.items.length === 0 ? (
-        query || type ? (
-          <EmptyState>
-            {t("acquisitionsScreen.noAcquisitionMatchesTheseFilters")}
-          </EmptyState>
-        ) : (
-          <div className="empty-state acquisitions-empty-state">
-            <h2>{t("acquisitionsScreen.emptyHeading")}</h2>
-            <p>{t("acquisitionsScreen.noAcquisitionsYetCreateOne")}</p>
-            <div className="actions">
-              <ActionButton
-                icon="add"
-                onClick={() => {
-                  setCreating(true);
-                }}
-              >
-                {t("acquisitionsScreen.newAcquisition")}
-              </ActionButton>
-            </div>
-          </div>
-        )
-      ) : (
-        <ul
-          className="acquisition-list"
-          aria-label={t("acquisitionsScreen.acquisitions")}
-        >
-          {load.value.items.map((item) => (
-            <li key={item.id}>
-              <a href={acquisitionHref(item.id)}>
-                <strong>
-                  {item.accession_number ??
-                    t("acquisitionsScreen.noAccessionNumber")}
-                </strong>
-                <span className="acquisition-list__type">
-                  {provenanceTypeLabels[item.provenance_type]}
-                </span>
-                <span className="acquisition-list__meta">
-                  {[
-                    item.collector,
-                    item.collector_number,
-                    `${String(item.material_count)} linked`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+      <AsyncBoundary
+        state={state}
+        onRetry={reload}
+        loadingLabel={t("acquisitionsScreen.loadingAcquisitions")}
+        skeleton={<DirectorySkeleton results="none" />}
+        errorMessage={t("acquisitionsScreen.couldNotLoadAcquisitions")}
+      >
+        {(list) =>
+          list.items.length === 0 ? (
+            query || type ? (
+              <EmptyState>
+                {t("acquisitionsScreen.noAcquisitionMatchesTheseFilters")}
+              </EmptyState>
+            ) : (
+              <div className="empty-state acquisitions-empty-state">
+                <h2>{t("acquisitionsScreen.emptyHeading")}</h2>
+                <p>{t("acquisitionsScreen.noAcquisitionsYetCreateOne")}</p>
+                <div className="actions">
+                  <ActionButton
+                    icon="add"
+                    onClick={() => {
+                      setCreating(true);
+                    }}
+                  >
+                    {t("acquisitionsScreen.newAcquisition")}
+                  </ActionButton>
+                </div>
+              </div>
+            )
+          ) : (
+            <ul
+              className="acquisition-list"
+              aria-label={t("acquisitionsScreen.acquisitions")}
+            >
+              {list.items.map((item) => (
+                <li key={item.id}>
+                  <a href={acquisitionHref(item.id)}>
+                    <strong>
+                      {item.accession_number ??
+                        t("acquisitionsScreen.noAccessionNumber")}
+                    </strong>
+                    <span className="acquisition-list__type">
+                      {provenanceTypeLabels[item.provenance_type]}
+                    </span>
+                    <span className="acquisition-list__meta">
+                      {[
+                        item.collector,
+                        item.collector_number,
+                        `${String(item.material_count)} linked`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </AsyncBoundary>
       {creating && (
         <AcquisitionFormDialog
           title={t("acquisitionsScreen.newAcquisition")}
@@ -311,10 +294,11 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
 function AcquisitionPage({ id }: { id: string }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
-  const [load, setLoad] = useState<Load<AcquisitionDetail>>({
-    status: "loading",
+  const { state, reload, replace } = useAsyncResource({
+    resourceKey: id,
+    load: (owner, signal) => getAcquisition(id, owner, signal),
   });
-  const [attempt, setAttempt] = useState(0);
+  const staleRefresh = useFailingRefresh(state);
   const [editing, setEditing] = useState(false);
   const [linking, setLinking] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -326,38 +310,27 @@ function AcquisitionPage({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const moreTrigger = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    const abort = new AbortController();
-    getAcquisition(id, capability, abort.signal)
-      .then((value) => {
-        setLoad({ status: "ready", value });
-      })
-      .catch((failure: unknown) => {
-        if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
-        if (failure instanceof ApiError && failure.status === 401)
-          sessionExpired();
-        else setLoad({ status: "error" });
-      });
-    return () => {
-      abort.abort();
-    };
-  }, [attempt, capability, id, sessionExpired]);
-
-  if (load.status === "loading")
+  if (state.status === "loading")
     return (
-      <LoadingState>{t("acquisitionsScreen.loadingAcquisition")}</LoadingState>
+      <DetailLoading
+        eyebrow={t("acquisitionsScreen.acquisition")}
+        label={t("acquisitionsScreen.loadingAcquisition")}
+        parents={[
+          {
+            label: t("acquisitionsScreen.acquisitions"),
+            href: "#/acquisitions",
+          },
+        ]}
+        visual={false}
+      />
     );
-  if (load.status === "error")
+  if (state.status === "error")
     return (
-      <ErrorState
-        onRetry={() => {
-          setAttempt((value) => value + 1);
-        }}
-      >
+      <ErrorState onRetry={reload}>
         {t("acquisitionsScreen.couldNotLoadThisAcquisition")}
       </ErrorState>
     );
-  const detail = load.value;
+  const detail = state.value;
   const grouped = (Object.keys(materialKindLabels) as MaterialKind[])
     .map((kind) => ({
       kind,
@@ -372,7 +345,7 @@ function AcquisitionPage({ id }: { id: string }) {
     setError("");
     run(token)
       .then(() => {
-        setAttempt((value) => value + 1);
+        reload();
       })
       .catch((failure: unknown) => {
         if (isExpectedAuthCancellation(failure) || isDemoReadOnlyError(failure))
@@ -388,6 +361,9 @@ function AcquisitionPage({ id }: { id: string }) {
 
   return (
     <section className="acquisitions-page" aria-labelledby="acquisition-title">
+      {staleRefresh && (
+        <StaleNotice onRetry={reload} pending={state.refresh === "pending"} />
+      )}
       <PageFrame
         title={detail.accession_number ?? t("acquisitionsScreen.acquisition")}
         titleId="acquisition-title"
@@ -523,7 +499,7 @@ function AcquisitionPage({ id }: { id: string }) {
           }}
           onSaved={(saved) => {
             setEditing(false);
-            setLoad({ status: "ready", value: saved });
+            replace(saved);
           }}
         />
       )}
@@ -535,7 +511,7 @@ function AcquisitionPage({ id }: { id: string }) {
           }}
           onLinked={(saved) => {
             setLinking(false);
-            setLoad({ status: "ready", value: saved });
+            replace(saved);
           }}
         />
       )}

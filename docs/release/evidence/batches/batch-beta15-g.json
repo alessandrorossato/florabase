@@ -1,0 +1,91 @@
+{
+  "base": "1890cb55f75b681ec2625a8548a0356600976845",
+  "bootstrap": "1890cb55f75b681ec2625a8548a0356600976845",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta15-g",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones, which are kept intact."
+  },
+  "sources": [
+    {
+      "base": "1890cb55f75b681ec2625a8548a0356600976845",
+      "branch": "feat/settings-ux-001-main",
+      "claim": "ead8085f0144",
+      "commits": [
+        "58d6ebc2f45ebb216ac5e61a6ce415477d4075f6",
+        "c4aeb77700cdd48647b4e1aab5212d68efd35630",
+        "ae407a8a4f7f1215deb861a652588b4455919b93",
+        "208833b2212e006e21967e6c20bb87d876a9b312"
+      ],
+      "evidence": [
+        "docs/develop/ui-contract.md"
+      ],
+      "id": "SETTINGS-UX-001",
+      "merge": "7e02c24e343c7ec01a36ca66733a7b1b505ab916",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "208833b2212e006e21967e6c20bb87d876a9b312",
+      "writer": "claude-wave3-review"
+    },
+    {
+      "base": "1890cb55f75b681ec2625a8548a0356600976845",
+      "branch": "feat/async-state-001-main",
+      "claim": "fd6f15d7abda",
+      "commits": [
+        "1f752fbd6b0a53dd107f92bb985d054ef1b1d605",
+        "062a3ebf34365872194d3a7701f9009c04745150",
+        "bbf58ca90110e412e802d8d305df5f4cce455c03",
+        "58d6ebc2f45ebb216ac5e61a6ce415477d4075f6",
+        "c4aeb77700cdd48647b4e1aab5212d68efd35630",
+        "ae407a8a4f7f1215deb861a652588b4455919b93",
+        "208833b2212e006e21967e6c20bb87d876a9b312",
+        "d620196f812c0db3f1a66251dc97eff3c4d13935",
+        "caf91d1b3c1e90761b528d1fc778414692ba8b53",
+        "c972e545de79693803f4da7903100935ab2ffaa6"
+      ],
+      "evidence": [
+        "docs/develop/ui-contract.md"
+      ],
+      "id": "ASYNC-STATE-001",
+      "merge": "23b026450d9501460cd8265e88e3f4b68c29327f",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "c972e545de79693803f4da7903100935ab2ffaa6",
+      "writer": "claude-wave3-review-b"
+    },
+    {
+      "base": "1890cb55f75b681ec2625a8548a0356600976845",
+      "branch": "feat/online-contact-001-main",
+      "claim": "bb94fc6d4b96",
+      "commits": [
+        "cf710697b7d4d53c7a745cf8e9154bed273ff218",
+        "1f752fbd6b0a53dd107f92bb985d054ef1b1d605",
+        "062a3ebf34365872194d3a7701f9009c04745150",
+        "bbf58ca90110e412e802d8d305df5f4cce455c03",
+        "58d6ebc2f45ebb216ac5e61a6ce415477d4075f6",
+        "c4aeb77700cdd48647b4e1aab5212d68efd35630",
+        "ae407a8a4f7f1215deb861a652588b4455919b93",
+        "208833b2212e006e21967e6c20bb87d876a9b312",
+        "d620196f812c0db3f1a66251dc97eff3c4d13935",
+        "caf91d1b3c1e90761b528d1fc778414692ba8b53",
+        "c972e545de79693803f4da7903100935ab2ffaa6",
+        "ff859a4d8ec9476990d08f32069fc315149fd5a9",
+        "760b9cd273a104df7667dafc95c2537cf6dc5b54",
+        "2aa2c1f894a443b1db05986adeee344478ede0d1",
+        "ea54537bc79cd8fd8d5d2fec37092bf7f841fd10",
+        "72cc9f42a331162ff77741f40af7352af10529ff"
+      ],
+      "evidence": [
+        "docs/operate/deployment.md"
+      ],
+      "id": "ONLINE-CONTACT-001",
+      "merge": "76479c40171b643f893c82e72b44ec3f21fe2870",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "72cc9f42a331162ff77741f40af7352af10529ff",
+      "writer": "claude-wave3-review-c"
+    }
+  ],
+  "summary": "Settings groups, steady loading, online contact",
+  "version": 1
+}

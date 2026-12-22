@@ -42,6 +42,7 @@ Florabase uses a workspace layout called the **Workbench**:
     - **Plants** (open **Plant groups** from the Plants page)
     - **Harvests** (open **Stored material** from the Harvests page)
     - **Locations** (your shelves, benches, beds, and storage boxes)
+    - **Print labels** (printable plant and seed labels with QR codes)
   - **Activity** — dated observations and planned work across your collection:
     - **Journal** (observations, movements, repotting, flowering, fruiting, measurements, and
       other events)
@@ -60,13 +61,16 @@ Florabase uses a workspace layout called the **Workbench**:
     - **Acquisitions** (accession numbers and ITF2 provenance)
   - **Settings** — personal and collection tools (in the left rail on desktop, or via the
     **Account and settings** button at the top right on mobile):
-    - **Account** (change your password)
-    - **Theme** (light, dark, or system appearance)
-    - **Media** (defaults for saving local copies and for attribution and licence on your uploads)
-    - **Labels** (printable plant and seed labels with QR codes)
+    - **Account** (password, connected devices, API tokens and, in the Android app, reminders)
+    - **Appearance** (colour palette, and light, dark, or system)
+    - **Photo storage** (photo size when you take or add photos, and how photos are kept)
+    - **QR destination** (the address your printed QR codes open)
     - **Import / Export** (CSV export and guided CSV import)
-    - **Data sources** (status of optional external botanical references)
-    - **Help**
+    - **Data sources** (external botanical references and automatic sources)
+    - **Help** and **About**
+
+    Each setting says where it applies: **This browser**, **This device** (Android app), **This
+    server** (everyone who uses it), or **Your account**.
 - **Quick actions in the rail and panel**:
   - **+ Record** (in the rail on desktop, the bottom bar centre button on mobile, or press `N`):
     opens **What do you want to record?** (`#/record`), the single entry point for new material
