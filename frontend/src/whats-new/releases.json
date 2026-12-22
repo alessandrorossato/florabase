@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.1.0-beta.15",
+      "date": "2026-12-22",
+      "highlights": [
+        {
+          "title": "Shipping and spending",
+          "body": "An order records its goods and its shipping apart. Sourcing shows what you spent per currency, by supplier and by kind of supplier, for all time or one year."
+        },
+        {
+          "title": "Saved views above each list",
+          "body": "Your saved views are now links right above the list they belong to, so one click opens a view and Save as view is always at hand."
+        },
+        {
+          "title": "Media as a photo gallery",
+          "body": "Media shows whole photos in rows, grouped by the month they were added, and Back returns you to the same place."
+        },
+        {
+          "title": "Lineage as a photo tree",
+          "body": "See a plant's parents and offspring as a tree of photos, and choose a taxon in Taxonomy without losing your place."
+        },
+        {
+          "title": "Calmer pages and forms",
+          "body": "Pages keep their shape while loading, forms show each problem next to its field, and Settings is organised in clear groups."
+        },
+        {
+          "title": "Scan a label from the screen",
+          "body": "Show a seed lot's or plant's label QR code on screen and scan it with your phone without printing."
+        }
+      ]
+    },
+    {
       "version": "0.1.0-beta.14",
       "date": "2026-12-19",
       "highlights": [
