@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   activeCsrfToken,
@@ -6,7 +6,6 @@ import {
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
-import { Field } from "../components/form/Field";
 import { FormLayout } from "../components/form/FormLayout";
 import {
   collectErrors,
@@ -21,9 +20,8 @@ import {
   identityErrorSpec,
   type BotanicalIdentityResponse,
 } from "./api";
-import { CommonNamesField } from "./CommonNamesField";
-import { type CommonNameDraft, commonNamesToPayload } from "./names";
-import { WfoNameInput } from "./WfoNameInput";
+import { blankIdentityNames, identityNamesPayload } from "./identityNameForm";
+import { IdentityNameFields } from "./IdentityNameFields";
 import { getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
 const t = getT(botanicalIdentitiesCatalog);
@@ -44,14 +42,6 @@ export function IdentityCreateDialog({
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const token = activeCsrfToken(auth.state);
-  const ids = {
-    name: useId(),
-    cultivar: useId(),
-    cultivarGroup: useId(),
-    tradeName: useId(),
-    authorship: useId(),
-    common: useId(),
-  };
   // The picker's Create button unmounts when the menu closes; return focus to its input.
   const picker = useRef<HTMLElement | null>(
     document.activeElement instanceof HTMLElement
@@ -60,7 +50,7 @@ export function IdentityCreateDialog({
           ?.querySelector<HTMLElement>("input:not([type='hidden'])") ?? null)
       : null,
   );
-  const [commonNames, setCommonNames] = useState<CommonNameDraft[]>([]);
+  const [names, setNames] = useState(() => blankIdentityNames(initialName));
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<FormError[]>([]);
 
@@ -71,26 +61,15 @@ export function IdentityCreateDialog({
     const found = collectErrors(event.currentTarget);
     setErrors(found);
     if (found.length) return;
-    const data = new FormData(event.currentTarget);
-    const value = (name: string) => {
-      const item = data.get(name);
-      return typeof item === "string" ? item : "";
-    };
     setSaving(true);
     try {
-      const structuredCommonNames = commonNamesToPayload(commonNames);
+      const payload = identityNamesPayload(names);
       const identity = await createBotanicalIdentity(
         {
-          scientific_name: value("scientific_name"),
-          cultivar_name: value("cultivar_name") || null,
-          cultivar_group: value("cultivar_group") || null,
-          trade_name: value("trade_name") || null,
-          authorship: value("authorship") || null,
-          common_name: structuredCommonNames.length > 0 ? null : null,
-          common_names:
-            structuredCommonNames.length > 0
-              ? structuredCommonNames
-              : undefined,
+          ...payload,
+          common_names: payload.common_names?.length
+            ? payload.common_names
+            : undefined,
         },
         token,
         capability,
@@ -175,76 +154,13 @@ export function IdentityCreateDialog({
           </button>
         }
       >
-        <Field
-          name="scientific_name"
-          id={ids.name}
-          label={t("identityCreateDialog.scientificName")}
-          required
-        >
-          {(control) => (
-            <WfoNameInput
-              {...control}
-              disabled={saving}
-              defaultValue={initialName}
-              capability={capability}
-            />
-          )}
-        </Field>
-        <Field
-          name="cultivar_name"
-          id={ids.cultivar}
-          label={t("identityCreateDialog.cultivar")}
-        >
-          {(control) => <input {...control} disabled={saving} />}
-        </Field>
-        <Field
-          name="cultivar_group"
-          id={ids.cultivarGroup}
-          label={t("names.cultivarGroup")}
-        >
-          {(control) => (
-            <input
-              {...control}
-              maxLength={120}
-              placeholder={t("names.cultivarGroupPlaceholder")}
-              disabled={saving}
-            />
-          )}
-        </Field>
-        <Field
-          name="trade_name"
-          id={ids.tradeName}
-          label={t("names.tradeName")}
-        >
-          {(control) => (
-            <input
-              {...control}
-              maxLength={120}
-              placeholder={t("names.tradeNamePlaceholder")}
-              disabled={saving}
-            />
-          )}
-        </Field>
-        <Field
-          name="authorship"
-          id={ids.authorship}
-          label={t("names.authorship")}
-        >
-          {(control) => (
-            <input
-              {...control}
-              maxLength={255}
-              placeholder={t("names.authorshipPlaceholder")}
-              disabled={saving}
-            />
-          )}
-        </Field>
-        <CommonNamesField
-          idPrefix={ids.common}
-          fieldName="common_names"
-          value={commonNames}
-          onChange={setCommonNames}
+        <IdentityNameFields
+          values={names}
+          onChange={(patch) => {
+            setNames((current) => ({ ...current, ...patch }));
+          }}
           disabled={saving}
+          suggestWith={capability}
         />
       </FormLayout>
     </TaskDialog>,

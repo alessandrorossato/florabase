@@ -1168,12 +1168,12 @@ test("backend validation is announced in useful language and receives focus", as
     await screen.findByRole("button", { name: "New botanical identity" }),
   );
 
-  await user.type(await screen.findByLabelText("Scientific name"), " {Enter}");
-  expect(screen.getByLabelText("Scientific name")).toHaveValue(" ");
-  const alert = await screen.findByRole("alert");
-  expect(alert).toHaveTextContent("Scientific name cannot be blank.");
-  expect(alert).toHaveFocus();
-  expect(alert).not.toHaveTextContent("value_error");
+  const name = await screen.findByLabelText("Scientific name");
+  await user.type(name, " {Enter}");
+  await expectInvalidField(name, "Enter a value.");
+  expect(name).toHaveValue(" ");
+  await user.type(name, "Acer{Enter}");
+  await expectInvalidField(name, "Value must not be blank");
 });
 
 test("a duplicate offers an accessible action that loads the existing record without CSRF", async () => {
@@ -1617,7 +1617,9 @@ test("structured native ranges distinguish paths and support add and remove with
   const editor = await screen.findByRole("dialog", {
     name: "Edit botanical identity",
   });
-  await user.click(within(editor).getByRole("tab", { name: "Native range" }));
+  await user.click(
+    within(editor).getByRole("button", { name: "Native range" }),
+  );
   await within(editor).findByRole("heading", { name: "Native range" });
 
   expect(
@@ -1641,11 +1643,7 @@ test("structured native ranges distinguish paths and support add and remove with
     }),
   );
   await user.click(screen.getByRole("button", { name: "Add place" }));
-  expect(
-    await within(
-      screen.getByRole("region", { name: "Native range" }),
-    ).findByRole("alert"),
-  ).toHaveTextContent(/already/i);
+  await expectInvalidField(selector, /already in this native range/i);
   await user.click(screen.getByRole("button", { name: "Add place" }));
   const remove = await screen.findByRole("button", {
     name: "Remove Georgia from native range",
@@ -1699,7 +1697,9 @@ test("native-range loading failure is explicit and retryable", async () => {
   const editor = await screen.findByRole("dialog", {
     name: "Edit botanical identity",
   });
-  await user.click(within(editor).getByRole("tab", { name: "Native range" }));
+  await user.click(
+    within(editor).getByRole("button", { name: "Native range" }),
+  );
   await within(editor).findByRole("heading", { name: "Native range" });
   expect(
     await within(
@@ -3223,22 +3223,24 @@ test("Botanical identity editor keeps name and profile drafts across its separat
   const user = userEvent.setup();
   render(<App />);
   await screen.findByLabelText("Scientific name");
-  const editor = screen.getByRole("tablist", {
+  const editor = screen.getByRole("navigation", {
     name: "Botanical identity edit sections",
   });
   await user.clear(screen.getByLabelText("Common name"));
   await user.type(screen.getByLabelText("Common name"), "Draft maple");
-  await user.click(within(editor).getByRole("tab", { name: "Reference" }));
+  await user.click(within(editor).getByRole("button", { name: /^Reference/ }));
   const description = await screen.findByLabelText("Description");
   await user.type(description, " Draft profile");
   expect(
     screen.queryByLabelText("Saved botanical profile"),
   ).not.toBeInTheDocument();
-  await user.click(within(editor).getByRole("tab", { name: "Native range" }));
+  await user.click(
+    within(editor).getByRole("button", { name: "Native range" }),
+  );
   await screen.findByRole("heading", { name: /Native range/ });
-  await user.click(within(editor).getByRole("tab", { name: "Identity" }));
+  await user.click(within(editor).getByRole("button", { name: /^Identity/ }));
   expect(screen.getByLabelText("Common name")).toHaveValue("Draft maple");
-  await user.click(within(editor).getByRole("tab", { name: "Reference" }));
+  await user.click(within(editor).getByRole("button", { name: /^Reference/ }));
   expect(screen.getByLabelText("Description")).toHaveValue(
     `${botanicalProfile.description} Draft profile`,
   );
@@ -3257,7 +3259,9 @@ test("Botanical identity editor keeps name and profile drafts across its separat
   await user.click(screen.getByRole("button", { name: "Close" }));
   await answerDiscard(user, "discard");
   expect(
-    screen.queryByRole("tablist", { name: "Botanical identity edit sections" }),
+    screen.queryByRole("navigation", {
+      name: "Botanical identity edit sections",
+    }),
   ).not.toBeInTheDocument();
   expect(screen.getByRole("tablist", { name: "Sections" })).not.toHaveAttribute(
     "inert",
@@ -4351,7 +4355,14 @@ function identityVisualFixture({ deleteStatus = 409, saveStatus = 200 } = {}) {
           ) as typeof current),
         };
       return jsonResponse(
-        saveStatus === 200 ? current : { detail: "Duplicate identity" },
+        saveStatus === 200
+          ? current
+          : {
+              detail: {
+                code: "botanical_identity_conflict",
+                message: "Botanical identity already exists",
+              },
+            },
         saveStatus,
       );
     }
@@ -4405,22 +4416,22 @@ test("identity edit opens a contextual native workspace, saves without losing an
   expect(
     within(dialog).queryByRole("button", { name: "Next" }),
   ).not.toBeInTheDocument();
-  const tabs = within(dialog).getByRole("tablist", {
+  const tabs = within(dialog).getByRole("navigation", {
     name: "Botanical identity edit sections",
   });
-  await user.click(within(tabs).getByRole("tab", { name: "Reference" }));
+  await user.click(within(tabs).getByRole("button", { name: /^Reference/ }));
   await user.type(
     await within(dialog).findByLabelText("Description"),
     " Other section draft",
   );
-  await user.click(within(tabs).getByRole("tab", { name: "Identity" }));
+  await user.click(within(tabs).getByRole("button", { name: /^Identity/ }));
   await user.clear(within(dialog).getByLabelText("Common name"));
   await user.type(within(dialog).getByLabelText("Common name"), "Saved maple");
   await user.click(
     within(dialog).getByRole("button", { name: "Save changes" }),
   );
   await within(dialog).findByText("Botanical identity saved.");
-  await user.click(within(tabs).getByRole("tab", { name: "Reference" }));
+  await user.click(within(tabs).getByRole("button", { name: /^Reference/ }));
   expect(within(dialog).getByLabelText("Description")).toHaveValue(
     `${botanicalProfile.description} Other section draft`,
   );

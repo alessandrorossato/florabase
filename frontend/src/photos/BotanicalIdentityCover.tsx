@@ -1,6 +1,6 @@
 import { IdentityCoverMetadata } from "../botanical-identities/IdentityCoverMetadata";
 import { FieldLabel } from "../components/FieldLabel";
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 
 import {
   ApiError,
@@ -10,11 +10,17 @@ import {
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import { Field, FieldError } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import { useFieldError } from "../components/form/formContext";
 import {
-  FormActions,
-  FormSection,
-  OverflowMenu,
-} from "../components/ReferenceUI";
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+  type FormErrorSpec,
+} from "../components/form/formErrors";
+import { OverflowMenu } from "../components/ReferenceUI";
+import { TaskDialog } from "../components/TaskDialog";
 import {
   deleteBotanicalIdentityCover,
   getBotanicalIdentityCover,
@@ -23,7 +29,6 @@ import {
   type BotanicalIdentityCover as Cover,
 } from "../botanical-identities/api";
 import { saveLocalCopy } from "../media/api";
-import { PhotoDialog } from "./PhotosSection";
 import { useProtectedImage } from "./useProtectedImage";
 import { getT } from "../i18n";
 import { photosCatalog } from "../i18n/catalogs/photos";
@@ -45,12 +50,49 @@ function displayAttribution(value: string): string {
   return value;
 }
 
-function saveError(error: unknown): string {
-  if (error instanceof ApiError && error.status === 422)
-    return t("botanicalIdentityCover.checkTheCoverDetailsExternal");
-  if (error instanceof ApiError && error.status === 409)
-    return t("botanicalIdentityCover.theCoverChangedOrIts");
-  return t("botanicalIdentityCover.florabaseCouldNotSaveThis");
+const coverChanged = t("botanicalIdentityCover.theCoverChangedOrIts");
+const imageRules = t("botanicalIdentityCover.jpegPngOrWebpMaximum");
+const coverErrorSpec: FormErrorSpec = {
+  codes: {
+    invalid_filename: "file",
+    invalid_image: "file",
+    unsafe_image_dimensions: "file",
+    unsupported_media_type: "file",
+    empty_attachment: "file",
+    attachment_too_large: "file",
+  },
+  codeMessages: {
+    unsupported_media_type: imageRules,
+    attachment_too_large: imageRules,
+    photo_deletion_pending: coverChanged,
+    attachment_content_missing: coverChanged,
+    cover_attachment_missing: coverChanged,
+    cover_external_metadata_missing: coverChanged,
+  },
+  fallback: t("botanicalIdentityCover.florabaseCouldNotSaveThis"),
+};
+
+function PrivacyConfirmation({ disabled }: { disabled: boolean }) {
+  const label = t("botanicalIdentityCover.usingAnExternalImageAs");
+  const error = useFieldError("privacy_acknowledged", label);
+  return (
+    <div className="field" data-field="privacy_acknowledged">
+      <label className="checkbox-field privacy-confirmation">
+        <input
+          name="privacy_acknowledged"
+          required
+          type="checkbox"
+          disabled={disabled}
+          aria-invalid={error.describedBy !== undefined || undefined}
+          aria-describedby={error.describedBy}
+        />
+        <FieldLabel as="span" required>
+          {label}
+        </FieldLabel>
+      </label>
+      <FieldError id={error.errorId} messages={error.messages} />
+    </div>
+  );
 }
 
 export function BotanicalIdentityCover({
@@ -74,13 +116,13 @@ export function BotanicalIdentityCover({
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
-  const fileInput = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<CoverState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [editor, setEditor] = useState<"local" | "external" | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormError[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [broken, setBroken] = useState(false);
   const [coverDirty, setCoverDirty] = useState(false);
@@ -94,6 +136,7 @@ export function BotanicalIdentityCover({
     if (pending) return;
     unsavedGuard.confirm(coverDirty, () => {
       setCoverDirty(false);
+      setErrors([]);
       setEditor(null);
     });
   }
@@ -102,7 +145,7 @@ export function BotanicalIdentityCover({
     unsavedGuard.confirm(coverDirty, () => {
       setCoverDirty(false);
       setEditor(kind);
-      setError(null);
+      setErrors([]);
     });
   }
 
@@ -152,43 +195,48 @@ export function BotanicalIdentityCover({
     event.preventDefault();
     if (!editor || pending) return;
     const form = new FormData(event.currentTarget);
+    const field = (name: string) => {
+      const value = form.get(name);
+      return typeof value === "string" ? value.trim() : "";
+    };
+    const chosen =
+      event.currentTarget.querySelector<HTMLInputElement>("input[type='file']")
+        ?.files?.[0] ?? null;
+    const own: FormError[] = [];
+    if (editor === "local" && !chosen)
+      own.push({
+        field: "file",
+        message: t("botanicalIdentityCover.chooseAJpegPngOr"),
+      });
+    if (editor === "external" && form.get("privacy_acknowledged") !== "on")
+      own.push({
+        field: "privacy_acknowledged",
+        message: t("botanicalIdentityCover.confirmTheExternalImagePrivacy"),
+      });
+    const found = collectErrors(event.currentTarget, own);
+    setErrors(found);
+    if (found.length) return;
     setPending(true);
     setError(null);
     try {
-      let saved: Cover;
-      if (editor === "local") {
-        const file = fileInput.current?.files?.[0];
-        if (!file) {
-          setError(t("botanicalIdentityCover.chooseAJpegPngOr"));
-          return;
-        }
-        saved = await setLocalBotanicalIdentityCover(
-          identityId,
-          file,
-          csrfToken,
-          capability,
-        );
-      } else {
-        if (form.get("privacy_acknowledged") !== "on") {
-          setError(t("botanicalIdentityCover.confirmTheExternalImagePrivacy"));
-          return;
-        }
-        const field = (name: string) => {
-          const value = form.get(name);
-          return typeof value === "string" ? value : "";
-        };
-        saved = await setExternalBotanicalIdentityCover(
-          identityId,
-          {
-            image_url: field("image_url"),
-            // PROD-FIX-001: the page URL is optional; the image URL is its own source.
-            source_url: field("source_url").trim() || field("image_url"),
-            privacy_acknowledged: true,
-          },
-          csrfToken,
-          capability,
-        );
-      }
+      const saved: Cover = chosen
+        ? await setLocalBotanicalIdentityCover(
+            identityId,
+            chosen,
+            csrfToken,
+            capability,
+          )
+        : await setExternalBotanicalIdentityCover(
+            identityId,
+            {
+              image_url: field("image_url"),
+              // PROD-FIX-001: the page URL is optional; the image URL is its own source.
+              source_url: field("source_url") || field("image_url"),
+              privacy_acknowledged: true,
+            },
+            csrfToken,
+            capability,
+          );
       setState({ status: "ready", cover: saved });
       setBroken(false);
       setEditor(null);
@@ -203,7 +251,15 @@ export function BotanicalIdentityCover({
         sessionExpired();
         return;
       }
-      setError(saveError(saveFailure));
+      setErrors(
+        formErrorsFrom(saveFailure, {
+          ...coverErrorSpec,
+          // Without a page URL the image URL is sent twice; it is one mistake.
+          aliases: field("source_url")
+            ? undefined
+            : { source_url: "image_url" },
+        }),
+      );
       if (saveFailure instanceof ApiError && saveFailure.status >= 409) {
         setAttempt((value) => value + 1);
       }
@@ -265,8 +321,8 @@ export function BotanicalIdentityCover({
     <>
       {unsavedGuard.dialog}
       {editor && (
-        <PhotoDialog
-          className="identity-cover-dialog"
+        <TaskDialog
+          className="context-dialog identity-cover-dialog"
           title={
             cover
               ? t("botanicalIdentityCover.changeIdentityCover")
@@ -274,113 +330,50 @@ export function BotanicalIdentityCover({
           }
           onClose={dismissEditor}
         >
-          <div
-            className="segmented-control"
-            aria-label={t("botanicalIdentityCover.coverSource")}
-          >
-            <button
-              aria-pressed={editor === "local"}
-              disabled={pending}
-              type="button"
-              onClick={() => {
-                chooseSource("local");
-              }}
-            >
-              {t("botanicalIdentityCover.uploadLocalImage")}
-            </button>
-            <button
-              aria-pressed={editor === "external"}
-              disabled={pending}
-              type="button"
-              onClick={() => {
-                chooseSource("external");
-              }}
-            >
-              {t("botanicalIdentityCover.useExternalImage")}
-            </button>
-          </div>
-          <form
-            onChange={() => {
+          <FormLayout
+            key={editor}
+            errors={errors}
+            pending={pending}
+            onInput={() => {
               setCoverDirty(true);
             }}
             onSubmit={(event) => void submit(event)}
-          >
-            <FormSection
-              title={
-                editor === "local"
-                  ? t("botanicalIdentityCover.uploadImage")
-                  : t("botanicalIdentityCover.sourceAndCredit")
-              }
-            >
-              {editor === "local" ? (
-                <div className="field">
-                  <FieldLabel required htmlFor="identity-cover-file">
-                    {t("botanicalIdentityCover.imageFile")}
-                  </FieldLabel>
-                  <input
-                    accept="image/jpeg,image/png,image/webp"
-                    id="identity-cover-file"
-                    ref={fileInput}
-                    required
-                    type="file"
-                  />
-                  <small>
-                    {t("botanicalIdentityCover.jpegPngOrWebpMaximum")}
-                  </small>
+            header={
+              <>
+                <h2>
+                  {cover
+                    ? t("botanicalIdentityCover.changeIdentityCover")
+                    : t("botanicalIdentityCover.setIdentityCover")}
+                </h2>
+                <div
+                  className="segmented-control"
+                  role="group"
+                  aria-label={t("botanicalIdentityCover.coverSource")}
+                >
+                  <button
+                    aria-pressed={editor === "local"}
+                    disabled={pending}
+                    type="button"
+                    onClick={() => {
+                      chooseSource("local");
+                    }}
+                  >
+                    {t("botanicalIdentityCover.uploadLocalImage")}
+                  </button>
+                  <button
+                    aria-pressed={editor === "external"}
+                    disabled={pending}
+                    type="button"
+                    onClick={() => {
+                      chooseSource("external");
+                    }}
+                  >
+                    {t("botanicalIdentityCover.useExternalImage")}
+                  </button>
                 </div>
-              ) : (
-                <>
-                  <div className="field">
-                    <FieldLabel required htmlFor="identity-cover-image-url">
-                      {t("botanicalIdentityCover.imageUrl")}
-                    </FieldLabel>
-                    <input
-                      defaultValue={
-                        cover?.kind === "external" ? cover.image_url : ""
-                      }
-                      id="identity-cover-image-url"
-                      maxLength={2048}
-                      name="image_url"
-                      required
-                      type="url"
-                    />
-                  </div>
-                  <div className="field">
-                    <FieldLabel htmlFor="identity-cover-source-url">
-                      {t("botanicalIdentityCover.sourcePageUrl")}
-                    </FieldLabel>
-                    <input
-                      defaultValue={
-                        cover?.kind === "external" ? cover.source_url : ""
-                      }
-                      id="identity-cover-source-url"
-                      maxLength={2048}
-                      name="source_url"
-                      type="url"
-                    />
-                  </div>
-                  <p className="field-help">
-                    {t("botanicalIdentityCover.externalSavedLocally")}
-                  </p>
-                  <label className="checkbox-field privacy-confirmation">
-                    <input
-                      name="privacy_acknowledged"
-                      required
-                      type="checkbox"
-                    />
-                    <FieldLabel as="span" required>
-                      {t("botanicalIdentityCover.usingAnExternalImageAs")}
-                    </FieldLabel>
-                  </label>
-                </>
-              )}
-            </FormSection>
-            {error && (
-              <p className="notice notice--error" role="alert">
-                {error}
-              </p>
-            )}
-            <FormActions>
+              </>
+            }
+            cancel={
               <button
                 className="button--secondary"
                 disabled={pending}
@@ -389,14 +382,81 @@ export function BotanicalIdentityCover({
               >
                 {t("botanicalIdentityCover.cancel")}
               </button>
-              <button disabled={pending} type="submit">
+            }
+            submit={
+              <button
+                className="button--primary"
+                disabled={pending}
+                type="submit"
+              >
                 {pending
                   ? t("botanicalIdentityCover.saving")
                   : t("botanicalIdentityCover.saveCover")}
               </button>
-            </FormActions>
-          </form>
-        </PhotoDialog>
+            }
+          >
+            {editor === "local" ? (
+              <Field
+                name="file"
+                label={t("botanicalIdentityCover.imageFile")}
+                help={t("botanicalIdentityCover.jpegPngOrWebpMaximum")}
+                required
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    // Checked in submit, which has the better sentence.
+                    required={undefined}
+                    aria-required
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={pending}
+                    type="file"
+                  />
+                )}
+              </Field>
+            ) : (
+              <>
+                <Field
+                  name="image_url"
+                  label={t("botanicalIdentityCover.imageUrl")}
+                  required
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      defaultValue={
+                        cover?.kind === "external" ? cover.image_url : ""
+                      }
+                      disabled={pending}
+                      maxLength={2048}
+                      type="url"
+                    />
+                  )}
+                </Field>
+                <Field
+                  name="source_url"
+                  label={t("botanicalIdentityCover.sourcePageUrl")}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      defaultValue={
+                        cover?.kind === "external" ? cover.source_url : ""
+                      }
+                      disabled={pending}
+                      maxLength={2048}
+                      type="url"
+                    />
+                  )}
+                </Field>
+                <p className="field-help">
+                  {t("botanicalIdentityCover.externalSavedLocally")}
+                </p>
+                <PrivacyConfirmation disabled={pending} />
+              </>
+            )}
+          </FormLayout>
+        </TaskDialog>
       )}
 
       {confirmRemove && cover && (

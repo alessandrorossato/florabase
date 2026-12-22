@@ -438,7 +438,6 @@ export function BotanicalProfilePanel({
 
           {editing && (
             <FormLayout
-              className="profile-form"
               errors={errors}
               pending={saveState.status === "saving"}
               onSubmit={(event) => {
