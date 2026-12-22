@@ -211,3 +211,21 @@ test("amounts stay exact text and averages round to hundredths", () => {
     "900719925474099300.10",
   );
 });
+
+test("a currency with only free orders stays out of the amounts", async () => {
+  const free = {
+    currency: "USD",
+    goods: "0",
+    shipping: "0",
+    total: "0",
+    priced_orders: 1,
+  };
+  read.mockResolvedValue({ ...allTime, spend: [...allTime.spend, free] });
+  render(
+    <AuthContext value={auth}>
+      <SpendingBlock />
+    </AuthContext>,
+  );
+  expect(await screen.findByText("€ 120.00 · £ 15.00")).toBeVisible();
+  expect(screen.queryByText(/US\$/)).not.toBeInTheDocument();
+});

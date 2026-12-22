@@ -43,13 +43,16 @@ const joined = (parts: (string | false)[]) => parts.filter(Boolean).join(" · ")
 
 function spendingKpis(value: SourcingSummary): SpendingKpi[] {
   const { spend, orders, free, wild, purchased_without_order: loose } = value;
+  // A currency with only free orders is already told by the free count.
+  const costly = spend.filter((item) => !isZeroAmount(item.total));
+  const shown = costly.length ? costly : spend;
   const shipping = spend.filter((item) => !isZeroAmount(item.shipping));
   const kpis: SpendingKpi[] = [];
   if (spend.length)
     kpis.push({
       label: t("spending.totalSpent"),
       value: moneyList(
-        spend.map((item) => ({ currency: item.currency, amount: item.total })),
+        shown.map((item) => ({ currency: item.currency, amount: item.total })),
       ),
       hint: shipping.length
         ? t("spending.includingShipping", {
@@ -71,7 +74,7 @@ function spendingKpis(value: SourcingSummary): SpendingKpi[] {
         spend.length > 0 &&
           t("spending.averageOrder", {
             amount: moneyList(
-              spend.map((item) => ({
+              shown.map((item) => ({
                 currency: item.currency,
                 amount: averageAmount(item.total, item.priced_orders),
               })),
