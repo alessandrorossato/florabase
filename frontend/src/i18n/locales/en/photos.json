@@ -12,6 +12,7 @@
   "botanicalIdentityCover.coverReferenceRemovedMediaAsset": "Cover reference removed. Media asset retained in the Gallery.",
   "botanicalIdentityCover.coverSource": "Cover source",
   "botanicalIdentityCover.discardUnsavedCoverChanges": "Discard unsaved cover changes?",
+  "botanicalIdentityCover.externalImageNotice": "External image notice",
   "botanicalIdentityCover.externalSavedLocally": "Florabase downloads and stores a protected local copy when you save. The source URL is kept for reference.",
   "botanicalIdentityCover.florabaseCouldNotLoadThis": "Florabase could not load this identity’s cover.",
   "botanicalIdentityCover.florabaseCouldNotRemoveThis": "Florabase could not remove this cover image. Retry removal.",

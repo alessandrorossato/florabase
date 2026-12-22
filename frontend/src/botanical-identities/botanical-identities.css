@@ -224,17 +224,31 @@
     margin-inline: calc(-1 * var(--space-2));
     padding-inline: var(--space-2);
   }
+  .identity-editor__part:not([data-part="identity"]) {
+    padding-block-start: var(--space-3);
+  }
   .identity-editor__part[hidden] {
     display: none;
   }
   /* The part scrolls here, not the form inside it. */
-  .task-dialog.edit-workspace-modal .identity-editor .form-layout__body {
+  .task-dialog.edit-workspace-modal
+    .identity-editor
+    .form-layout__body:not(.edit-workspace-modal .task-dialog *) {
     overflow: visible;
     margin-inline: 0;
     padding-inline: 0;
   }
-  .task-dialog.edit-workspace-modal .identity-editor .form-layout__actions {
+  .task-dialog.edit-workspace-modal
+    .identity-editor
+    .form-layout__actions:not(.edit-workspace-modal .task-dialog *) {
     position: sticky;
+  }
+  .task-dialog.edit-workspace-modal
+    .identity-editor
+    .native-range
+    .form-layout__actions {
+    position: static;
+    background: transparent;
   }
   .identity-editor .identity-editor-dialog-header > button {
     flex-shrink: 0;

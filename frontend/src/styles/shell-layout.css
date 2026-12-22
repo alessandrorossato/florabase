@@ -2214,6 +2214,7 @@
 
   .privacy-confirmation {
     align-items: flex-start;
+    font-weight: 400;
     background: var(--surface-subtle);
     border-radius: 0.5rem;
     display: flex;

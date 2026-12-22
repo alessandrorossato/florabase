@@ -74,7 +74,10 @@ const coverErrorSpec: FormErrorSpec = {
 
 function PrivacyConfirmation({ disabled }: { disabled: boolean }) {
   const label = t("botanicalIdentityCover.usingAnExternalImageAs");
-  const error = useFieldError("privacy_acknowledged", label);
+  const error = useFieldError(
+    "privacy_acknowledged",
+    t("botanicalIdentityCover.externalImageNotice"),
+  );
   return (
     <div className="field" data-field="privacy_acknowledged">
       <label className="checkbox-field privacy-confirmation">

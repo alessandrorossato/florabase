@@ -39,6 +39,7 @@
       .field--full,
       .field-group,
       .partial-date-grid,
+      .common-names-field,
       .notice,
       details
     ),
@@ -100,6 +101,7 @@
     border: 0;
     background: transparent;
     color: inherit;
+    text-align: start;
     text-decoration: underline;
   }
   .form-layout__actions {
@@ -133,8 +135,10 @@
     background: var(--surface);
     box-shadow: 0 var(--space-6) 0 var(--surface);
   }
-  /* The edit workspace has a fixed height: only the fields scroll. */
-  .task-dialog.edit-workspace-modal .form-layout__body {
+  /* The edit workspace has a fixed height: only the fields scroll. A dialog opened from it keeps
+     the rules of a dialog. */
+  .task-dialog.edit-workspace-modal
+    .form-layout__body:not(.edit-workspace-modal .task-dialog *) {
     flex: 1;
     min-height: 0;
     overflow: auto;
@@ -142,7 +146,8 @@
     margin-inline: calc(-1 * var(--space-2));
     padding-inline: var(--space-2);
   }
-  .task-dialog.edit-workspace-modal .form-layout__actions {
+  .task-dialog.edit-workspace-modal
+    .form-layout__actions:not(.edit-workspace-modal .task-dialog *) {
     position: static;
     box-shadow: none;
   }
