@@ -7,3 +7,6 @@ pnpm-lock.yaml
 
 # Generated compact, pinned presentation geometry
 src/native-ranges/data/world-110m.json
+
+# Generated map background lines (scripts/generate_map_basemap.py)
+src/maps/data/basemap-50m.json

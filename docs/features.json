@@ -2575,6 +2575,23 @@
       "status": "implemented"
     },
     {
+      "id": "MAPS-BASEMAP-001",
+      "category": "ux",
+      "description": "One bundled natural-relief background shared by every Leaflet map",
+      "acceptance_criteria": [
+        "Collection origins, provenance sites and Species distribution show shaded relief with 1:50m land, lakes, rivers, borders and country names, tuned for light and dark, and make no external request",
+        "The relief gives way to the plain map as it would start to blur; if it cannot load the plain map stays, and if the lines cannot load the existing notice appears",
+        "Markers, accuracy rings, density classes and the optional online basemap are unchanged and readable over the background, whose files load only when a map opens",
+        "Both files are rebuilt by a script from public-domain Natural Earth archives pinned by checksum"
+      ],
+      "dependencies": [
+        "MAPS-DISTRIBUTION-002",
+        "MAPS-ORIGINS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "MAPS-ORIGINS-001",
       "category": "ux",
       "description": "Normalize Collection origins into a precise site map and contextual direct-material inspector",

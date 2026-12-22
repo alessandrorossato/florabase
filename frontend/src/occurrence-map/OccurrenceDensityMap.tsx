@@ -3,7 +3,6 @@ import { useFullscreen } from "../components/useFullscreen";
 import {
   latLngBounds,
   map as createMap,
-  polygon,
   tileLayer,
   type Map as LeafletMap,
   type TileLayer,
@@ -11,7 +10,7 @@ import {
 } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { mapRuntimeConfig } from "../provenance-map/config";
-import { loadGeometry } from "../native-ranges/geometry";
+import { addBasemap } from "../maps/basemap";
 import {
   DensityGridLayer,
   MAX_ZOOM,
@@ -59,7 +58,6 @@ export function OccurrenceDensityMap({
       worldCopyJump: false,
     }).setView([20, 0], 2);
     mapRef.current = map;
-    map.createPane("occurrence-context").style.zIndex = "150";
     map.createPane("occurrence-basemap").style.zIndex = "180";
     const gridPane = map.createPane("occurrence-grid");
     gridPane.style.zIndex = "250";
@@ -79,44 +77,10 @@ export function OccurrenceDensityMap({
     map.attributionControl.addAttribution(
       'Occurrence data: <a href="https://www.gbif.org" rel="noreferrer">GBIF.org</a> and contributing publishers',
     );
-    let active = true;
-    void loadGeometry()
-      .then((geometry) => {
-        if (!active) return;
-        // The bundled asset uses x=(longitude+180)*2, y=(90-latitude)*2.
-        // Reproject vertices through Leaflet; never stretch an equirectangular image onto Mercator.
-        for (const path of Object.values(geometry.units)) {
-          const rings = path
-            .split("M")
-            .filter(Boolean)
-            .map((ring) =>
-              ring
-                .replace(/Z/g, "")
-                .split("L")
-                .map((point) => {
-                  const [x, y] = point.split(",").map(Number);
-                  return [
-                    Math.max(-85.051, Math.min(85.051, 90 - y / 2)),
-                    x / 2 - 180,
-                  ] as [number, number];
-                }),
-            );
-          polygon(rings, {
-            pane: "occurrence-context",
-            interactive: false,
-            color: "var(--border-strong)",
-            weight: 0.5,
-            fillColor: "var(--surface)",
-            fillOpacity: 1,
-          }).addTo(map);
-        }
-        map.attributionControl.addAttribution(
-          'Context: <a href="https://www.naturalearthdata.com/">Natural Earth</a> · 1:110m, public domain',
-        );
-      })
-      .catch(() => {
-        if (active) setLocalMapError(true);
-      });
+    const basemap = new AbortController();
+    addBasemap(map, basemap.signal).catch(() => {
+      if (!basemap.signal.aborted) setLocalMapError(true);
+    });
     const observer =
       typeof ResizeObserver === "undefined"
         ? null
@@ -126,7 +90,7 @@ export function OccurrenceDensityMap({
           });
     observer?.observe(container);
     return () => {
-      active = false;
+      basemap.abort();
       observer?.disconnect();
       map.remove();
       mapRef.current = null;

@@ -9,7 +9,7 @@
   "occurrenceDensityMap.tileloadTileunload": "tileload tileunload",
   "occurrenceMapPanel.allMatchingPresentRecords": "All matching PRESENT occurrences",
   "occurrenceMapPanel.anOccurrenceMeansASpecimen": "An occurrence means a specimen or observation was recorded; it does not mean the taxon is native there. Coordinates may be generalized, obscured, uncertain, erroneous, historical, cultivated or introduced. No displayed density does not prove species absence.",
-  "occurrenceMapPanel.attributionUnderlyingRecordsRetainTheir": "Attribution: {attribution}. Underlying occurrences retain their contributing datasets’ licences and attribution requirements; they do not share one blanket licence. Review the <a>GBIF terms and data-user requirements</a>. Local geographic context: Natural Earth 1:110m, public domain.",
+  "occurrenceMapPanel.attributionUnderlyingRecordsRetainTheir": "Attribution: {attribution}. Underlying occurrences retain their contributing datasets’ licences and attribution requirements; they do not share one blanket licence. Review the <a>GBIF terms and data-user requirements</a>. Local geographic context: Natural Earth 1:50m, public domain.",
   "occurrenceMapPanel.checkedOn": "Checked {date}",
   "occurrenceMapPanel.checkingSavedGrid": "Checking saved distribution grid…",
   "occurrenceMapPanel.clearSavedGrid": "Clear saved grid",

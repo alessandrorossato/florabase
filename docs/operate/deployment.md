@@ -71,8 +71,10 @@ expose the frontend deliberately and protect the network path. Do not publish Po
 
 ### Provenance-map basemap
 
-Collection origins starts with bundled Natural Earth 1:110m generalized geography. This is an
-orientation overview, not street-level detail; markers retain their exact recorded WGS84 positions
+Collection origins and Species distribution start with a bundled Natural Earth background: shaded
+relief that gives way to plain 1:50m land, water, borders and country names as you zoom in. It is
+about 0.7 MB, loaded only when a map opens and never from another server. This is an orientation
+overview, not street-level detail; markers retain their exact recorded WGS84 positions
 and accuracy circles. Local geography, records and inspector do not require an external provider.
 
 The frontend image includes `/usr/share/nginx/html/runtime-config.js`. An operator may replace or

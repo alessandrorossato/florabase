@@ -11,6 +11,17 @@
   end of the panel (`scrollTop` 1254 of 1255 and 822 of 823); 390 px unchanged. Source guard in
   `appearance/styles.test.ts`.
 
+## 2026-12-22 — Natural relief behind the maps (`MAPS-BASEMAP-001`)
+
+- Collection origins, provenance sites and Species distribution share one bundled background
+  (`frontend/src/maps/basemap.ts`): Natural Earth relief, 1:50m land, lakes, rivers, borders and
+  country names. The relief fades out from zoom 5. Native ranges keeps its own 1:110m drawing.
+- Size: 554 KB relief plus 168 KB of gzipped lines, in separate files that only a map requests.
+- `scripts/generate_map_basemap.py` rebuilds both from archives pinned by SHA-256.
+- The "Coordinates recorded" badge in Provenance sites uses the interface font again.
+- Checks: map suites, dark and light Chromium captures at four zoom levels, all five density classes
+  over mountains, forest, desert, ice and sea.
+
 ## 2026-12-21 — Batch beta.15 D (`ci/batch-beta15-d`)
 
 - Integrated four sources on `origin/main` `30b2c265`, in merge order: `IDENTITY-USAGE-001`
