@@ -1,4 +1,6 @@
 {
+  "async.retrying": "Retrying…",
+  "async.stale": "Could not refresh. This may be out of date.",
   "bottomSheet.close": "Close",
   "breadcrumbPaths.activity": "Activity",
   "breadcrumbPaths.application": "Application",

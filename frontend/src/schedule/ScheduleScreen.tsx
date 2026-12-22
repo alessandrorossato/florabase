@@ -1,3 +1,5 @@
+import { LoadingRegion, TimelineSkeleton } from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
 import { FieldLabel } from "../components/FieldLabel";
 import { ScheduleTargetLabel } from "./ScheduleTargetLabel";
 import { useCallback, useEffect, useState } from "react";
@@ -594,7 +596,7 @@ export function ScheduleScreen() {
   const [result, setResult] = useState<{
     key: string;
     page: SchedulePage | null;
-    error: boolean;
+    failures: number;
   } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -612,10 +614,13 @@ export function ScheduleScreen() {
     ...state,
     date: state.view === "calendar" ? "" : state.date,
   });
-  const key = JSON.stringify([queryHash, offset, attempt, day]);
+  // A re-read of the same question (after a save, or Retry) keeps the answer on screen; other
+  // filters, another page and another local day are other questions.
+  const key = JSON.stringify([queryHash, offset, day]);
   const current = result?.key === key ? result : null;
   const page = current?.page;
-  const loadError = current?.error ?? false;
+  const failures = current?.failures ?? 0;
+  const loadError = failures > 0 && !page;
   const projectionDay = page?.today ?? day;
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -645,17 +650,25 @@ export function ScheduleScreen() {
         if (c.signal.aborted) return;
         if (queryState.view === "list" && offset > 0 && !value.items.length)
           setOffset(0);
-        else setResult({ key, page: value, error: false });
+        else setResult({ key, page: value, failures: 0 });
       })
       .catch((e: unknown) => {
         if (c.signal.aborted || isExpectedAuthCancellation(e)) return;
         if (e instanceof ApiError && e.status === 401) expire();
-        else setResult({ key, page: null, error: true });
+        else
+          setResult((previous) => {
+            const same = previous?.key === key ? previous : null;
+            return {
+              key,
+              page: same?.page ?? null,
+              failures: (same?.failures ?? 0) + 1,
+            };
+          });
       });
     return () => {
       c.abort();
     };
-  }, [queryHash, offset, key, expire, authorized, capability]);
+  }, [queryHash, offset, key, attempt, expire, authorized, capability]);
   const route = useCallback(() => {
     setState((previous) => {
       const next = readScheduleState();
@@ -1014,6 +1027,14 @@ export function ScheduleScreen() {
         <h2>{t("scheduleScreen.activities", { count: page.total })}</h2>
       )}
       {notice && <p role="status">{notice}</p>}
+      {failures > 0 && page && (
+        <StaleNotice
+          failures={failures}
+          onRetry={() => {
+            setAttempt((a) => a + 1);
+          }}
+        />
+      )}
       {state.view === "calendar" ? (
         <ScheduleCalendar
           key={state.month}
@@ -1046,7 +1067,9 @@ export function ScheduleScreen() {
           </button>
         </div>
       ) : !page ? (
-        <p role="status">{t("scheduleScreen.loadingScheduledActivities")}</p>
+        <LoadingRegion label={t("scheduleScreen.loadingScheduledActivities")}>
+          <TimelineSkeleton />
+        </LoadingRegion>
       ) : (
         <>
           {!page.items.length && (

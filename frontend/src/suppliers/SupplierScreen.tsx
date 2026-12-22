@@ -1,3 +1,6 @@
+import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
+import { keepAfterFailedRead } from "../components/async/asyncState";
 import { RecordFrame } from "../components/detail";
 import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
@@ -102,13 +105,14 @@ const tComponents = getT(componentsCatalog);
 
 type DirectoryState =
   | { status: "loading" }
-  | { status: "ready"; suppliers: SupplierListResponse[] }
+  | { status: "ready"; suppliers: SupplierListResponse[]; failures?: number }
   | { status: "error" };
 type DetailState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "ready"; supplier: SupplierDetailResponse }
-  | { status: "error"; notFound?: boolean };
+  | { status: "ready"; supplier: SupplierDetailResponse; failures?: number }
+  | { status: "error"; id: string; notFound?: boolean };
+const detailLoading: DetailState = { status: "loading" };
 type SaveState =
   | { status: "idle" }
   | { status: "saving" }
@@ -793,9 +797,17 @@ export function SupplierScreen({
   const [directory, setDirectory] = useState<DirectoryState>({
     status: "loading",
   });
-  const [detail, setDetail] = useState<DetailState>(
+  const [storedDetail, setDetail] = useState<DetailState>(
     initialId ? { status: "loading" } : { status: "idle" },
   );
+  // The route changes one render before the state follows: never show the previous supplier.
+  const detail: DetailState =
+    initialId &&
+    ((storedDetail.status === "ready" &&
+      storedDetail.supplier.id !== initialId) ||
+      (storedDetail.status === "error" && storedDetail.id !== initialId))
+      ? detailLoading
+      : storedDetail;
   const [detailRefresh, setDetailRefresh] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialId ?? null,
@@ -931,7 +943,7 @@ export function SupplierScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setDirectory({ status: "error" });
+        else setDirectory(keepAfterFailedRead);
       });
     return () => {
       controller.abort();
@@ -950,9 +962,13 @@ export function SupplierScreen({
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
         else
-          setDetail({
-            status: "error",
-            notFound: error instanceof ApiError && error.status === 404,
+          setDetail((current) => {
+            const notFound = error instanceof ApiError && error.status === 404;
+            return !notFound &&
+              current.status === "ready" &&
+              current.supplier.id === initialId
+              ? { ...current, failures: (current.failures ?? 0) + 1 }
+              : { status: "error", id: initialId, notFound };
           });
       });
     return () => {
@@ -1386,6 +1402,14 @@ export function SupplierScreen({
               </button>
             </div>
           )}
+          {detail.status === "ready" && detail.failures && (
+            <StaleNotice
+              failures={detail.failures}
+              onRetry={() => {
+                setDetailRefresh((value) => value + 1);
+              }}
+            />
+          )}
           {detail.status === "ready" && (
             <SupplierDetail
               key={detail.supplier.id}
@@ -1512,6 +1536,14 @@ export function SupplierScreen({
                     : undefined
                 }
               >
+                {!creationExpanded &&
+                  directory.status === "ready" &&
+                  directory.failures && (
+                    <StaleNotice
+                      failures={directory.failures}
+                      onRetry={refreshDirectory}
+                    />
+                  )}
                 {directory.status === "ready" && !creationExpanded && (
                   <DirectoryResults
                     count={visible.length}
@@ -1530,9 +1562,9 @@ export function SupplierScreen({
                   </h3>
 
                   {directory.status === "loading" && (
-                    <p aria-live="polite" className="notice">
-                      {t("supplierScreen.loadingSuppliers")}
-                    </p>
+                    <LoadingRegion label={t("supplierScreen.loadingSuppliers")}>
+                      <DirectorySkeleton view={presentation.view} />
+                    </LoadingRegion>
                   )}
                   {directory.status === "error" && (
                     <div className="notice notice--error" role="alert">

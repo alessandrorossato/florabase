@@ -1,3 +1,7 @@
+import {
+  DirectorySkeleton,
+  LoadingRegion,
+} from "../../components/async/Skeleton";
 import { PageFrame } from "../../components/PageFrame";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -22,11 +26,7 @@ import { Icon } from "../../components/Icon";
 import { BotanicalName } from "../../components/ReferenceUI";
 import { Tooltip } from "../../components/Tooltip";
 import { usePhoneWidth } from "../../components/usePhoneWidth";
-import {
-  EmptyState,
-  ErrorState,
-  LoadingState,
-} from "../../components/WorkspaceUI";
+import { EmptyState, ErrorState } from "../../components/WorkspaceUI";
 import {
   acceptCommonsPhotoSuggestion,
   dismissCommonsPhotoSuggestion,
@@ -744,7 +744,11 @@ export function Enrichment() {
 
   const renderOverviewContent = () => {
     if (overviewState.status === "loading") {
-      return <LoadingState>{t("page.loading")}</LoadingState>;
+      return (
+        <LoadingRegion label={t("page.loading")}>
+          <DirectorySkeleton view="tree" results="line" />
+        </LoadingRegion>
+      );
     }
     if (overviewState.status === "error") {
       return (
@@ -989,7 +993,11 @@ export function Enrichment() {
 
   const renderReviewContent = () => {
     if (reviewState.status === "loading") {
-      return <LoadingState>{t("page.reviewLoading")}</LoadingState>;
+      return (
+        <LoadingRegion label={t("page.reviewLoading")}>
+          <DirectorySkeleton view="tree" results="line" />
+        </LoadingRegion>
+      );
     }
     if (reviewState.status === "error") {
       return (

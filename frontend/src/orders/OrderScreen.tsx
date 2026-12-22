@@ -1,3 +1,5 @@
+import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
 import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import {
@@ -651,6 +653,9 @@ export function OrderScreen({
   const [pageErrorKey, setPageErrorKey] = useState("");
   const [storedDetailError, setStoredDetailError] = useState("");
   const [detailErrorKey, setDetailErrorKey] = useState("");
+  // `attempt` is not part of the request keys: a re-read keeps the shown value while it runs.
+  const [pageFailures, setPageFailures] = useState(0);
+  const [detailFailures, setDetailFailures] = useState(0);
   /** The request key of a routed Order that answered 404 (deleted, or a stale link). */
   const [detailMissingKey, setDetailMissingKey] = useState("");
   const [suppliers, setSuppliers] = useState<SupplierListResponse[] | null>(
@@ -680,10 +685,8 @@ export function OrderScreen({
     lotOffsetState.id === (initialId ?? "") ? lotOffsetState.offset : 0;
   const pageRequestKey = `${view.state.q}:${view.state.supplier_id}:${view.state.sort}:${String(
     offset,
-  )}:${pageSize}:${String(attempt)}`;
-  const detailRequestKey = `${initialId ?? ""}:${String(lotOffset)}:${String(
-    attempt,
-  )}`;
+  )}:${pageSize}`;
+  const detailRequestKey = `${initialId ?? ""}:${String(lotOffset)}`;
   const page = pageLoadedKey === pageRequestKey ? storedPage : null;
   const detail =
     initialId && detailLoadedKey === detailRequestKey ? storedDetail : null;
@@ -798,7 +801,7 @@ export function OrderScreen({
         }
         setStoredPageError(t("orderScreen.florabaseCouldNotLoadOrders"));
         setPageErrorKey(pageRequestKey);
-        setPageLoadedKey(pageRequestKey);
+        setPageFailures((value) => value + 1);
       });
     return () => {
       controller.abort();
@@ -838,7 +841,7 @@ export function OrderScreen({
           setStoredDetailError("");
         } else setStoredDetailError(t("orderScreen.florabaseCouldNotLoadThis"));
         setDetailErrorKey(detailRequestKey);
-        setDetailLoadedKey(detailRequestKey);
+        setDetailFailures((value) => value + 1);
       });
     return () => {
       controller.abort();
@@ -1154,7 +1157,7 @@ export function OrderScreen({
               directoryLabel={t("orderScreen.orders")}
               headingRef={detailHeading}
             />
-          ) : detailError ? (
+          ) : detailError && !detail ? (
             <div
               className="notice notice--error"
               role="alert"
@@ -1173,23 +1176,33 @@ export function OrderScreen({
               <a href="#/orders">{t("orderScreen.returnToOrders")}</a>
             </div>
           ) : detail ? (
-            <OrderDetailView
-              key={detail.id}
-              order={detail}
-              initialTab={initialTab}
-              headingRef={detailHeading}
-              onEdit={(trigger) => {
-                startEdit(detail, trigger);
-              }}
-              onLink={() => {
-                setLinking(true);
-              }}
-              onDelete={() => {
-                setDeleteError("");
-                setDeleting(true);
-              }}
-              onLotOffset={setLotOffset}
-            />
+            <>
+              {detailError && (
+                <StaleNotice
+                  failures={detailFailures}
+                  onRetry={() => {
+                    setAttempt((value) => value + 1);
+                  }}
+                />
+              )}
+              <OrderDetailView
+                key={detail.id}
+                order={detail}
+                initialTab={initialTab}
+                headingRef={detailHeading}
+                onEdit={(trigger) => {
+                  startEdit(detail, trigger);
+                }}
+                onLink={() => {
+                  setLinking(true);
+                }}
+                onDelete={() => {
+                  setDeleteError("");
+                  setDeleting(true);
+                }}
+                onLotOffset={setLotOffset}
+              />
+            </>
           ) : (
             <DetailLoading
               eyebrow={t("orderScreen.purchaseOrder")}
@@ -1368,6 +1381,14 @@ export function OrderScreen({
                 </div>
               )}
               <DirectoryWorkspace>
+                {page && pageError && (
+                  <StaleNotice
+                    failures={pageFailures}
+                    onRetry={() => {
+                      setAttempt((value) => value + 1);
+                    }}
+                  />
+                )}
                 {page && (
                   <DirectoryResults
                     count={page.total}
@@ -1403,11 +1424,11 @@ export function OrderScreen({
                   </h3>
 
                   {!page && !pageError && (
-                    <p aria-live="polite" className="notice">
-                      {t("orderScreen.loadingOrders")}
-                    </p>
+                    <LoadingRegion label={t("orderScreen.loadingOrders")}>
+                      <DirectorySkeleton view={presentation.view} />
+                    </LoadingRegion>
                   )}
-                  {pageError && (
+                  {pageError && !page && (
                     <div className="notice notice--error" role="alert">
                       <p>{pageError}</p>
                       <button

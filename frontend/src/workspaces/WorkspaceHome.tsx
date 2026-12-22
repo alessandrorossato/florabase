@@ -1,7 +1,7 @@
 import { PageFrame } from "../components/PageFrame";
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 
-import { ApiError, isExpectedAuthCancellation } from "../auth/api";
+import type { ProtectedRequestCapability } from "../auth/api";
 import { useAuth } from "../auth/context";
 import {
   cachedDashboard,
@@ -10,9 +10,18 @@ import {
   type DashboardResponse,
 } from "../collection/api";
 import { cachedWorkspaceExtras, rememberWorkspaceExtras } from "./extrasCache";
+import { useLocalDay } from "../collection/useLocalDay";
+import type { AsyncState } from "../components/async/asyncState";
+import {
+  Skeleton,
+  SkeletonText,
+  SkeletonValue,
+} from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
+import { useAsyncResource } from "../components/async/useAsyncResource";
+import { useFailingRefresh } from "../components/async/useFailingRefresh";
 import { Icon } from "../components/Icon";
 
-import { localDay } from "../schedule/state";
 import {
   demoHiddenSettingsSections,
   workspaces,
@@ -25,16 +34,11 @@ import { getNativeOverview } from "../native-ranges/api";
 import { getCollectionProvenanceMap } from "../provenance-map/api";
 import { listSuppliers } from "../suppliers/api";
 import { listOrders } from "../orders/api";
-import { glanceKpis, type GlanceExtras } from "./glance";
+import { glanceKpis, type GlanceExtras, type GlanceSource } from "./glance";
 import "./workspace-home.css";
 import { getT } from "../i18n";
 import { workspacesCatalog } from "../i18n/catalogs/workspaces";
 const t = getT(workspacesCatalog);
-
-type Counts =
-  | { status: "loading" }
-  | { status: "ready"; day: string; value: DashboardResponse }
-  | { status: "error" };
 
 interface TileLink {
   label: string;
@@ -45,6 +49,8 @@ interface TileLink {
 interface Tile {
   count?: (value: DashboardResponse) => { value: number; unit: string };
   extraCount?: (extras: GlanceExtras) => { value: number; unit: string } | null;
+  /** The read behind `extraCount`; its line keeps its place until that read answers. */
+  extraSource?: keyof GlanceExtras;
   detail?: (value: DashboardResponse) => string | null;
   links?: TileLink[];
   action?: TileLink;
@@ -175,6 +181,7 @@ const tiles: Partial<Record<Section, Tile>> = {
   lineage: {},
   media: {},
   geography: {
+    extraSource: "origins",
     extraCount: (extras) =>
       extras.origins && extras.origins.total_provenance_sites > 0
         ? {
@@ -194,6 +201,7 @@ const tiles: Partial<Record<Section, Tile>> = {
     ],
   },
   suppliers: {
+    extraSource: "suppliers",
     extraCount: (extras) =>
       extras.suppliers === undefined
         ? null
@@ -207,6 +215,7 @@ const tiles: Partial<Record<Section, Tile>> = {
     },
   },
   orders: {
+    extraSource: "orders",
     extraCount: (extras) =>
       extras.orders === undefined
         ? null
@@ -221,111 +230,94 @@ const tiles: Partial<Record<Section, Tile>> = {
   },
 };
 
-function useTodaySummary(): [Counts, () => void] {
-  const auth = useAuth();
-  const { capability, sessionExpired } = auth;
-  const authorized =
-    auth.state.status === "authenticated" && capability.isAuthorized();
-  const [state, setState] = useState<Counts>(() => {
-    const day = localDay();
-    const cached = cachedDashboard(capability, day);
-    return cached
-      ? { status: "ready", day, value: cached }
-      : { status: "loading" };
-  });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (!authorized) return;
-    const controller = new AbortController();
-    const day = localDay();
-    getDashboard(capability, controller.signal, day)
-      .then((value) => {
-        if (controller.signal.aborted) return;
-        // Tiles read both blocks; a summary without them counts as unavailable, not a crash.
-        const complete =
-          typeof value === "object" &&
-          (value as Partial<DashboardResponse>).counts != null &&
-          (value as Partial<DashboardResponse>).overview != null;
-        if (complete) rememberDashboard(capability, day, value);
-        setState(
-          complete ? { status: "ready", day, value } : { status: "error" },
-        );
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted || isExpectedAuthCancellation(error))
-          return;
-        if (error instanceof ApiError && error.status === 401) sessionExpired();
-        // A failed quiet re-read keeps the counts already on screen only for the same day.
-        else
-          setState((current) =>
-            current.status === "ready" && current.day === day
-              ? current
-              : { status: "error" },
-          );
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [attempt, authorized, capability, sessionExpired]);
-  return [
-    state,
-    () => {
-      setState({ status: "loading" });
-      setAttempt((value) => value + 1);
+function useTodaySummary() {
+  const day = useLocalDay();
+  return useAsyncResource({
+    resourceKey: day,
+    initial: (owner) => cachedDashboard(owner, day),
+    load: async (owner, signal) => {
+      const value = await getDashboard(owner, signal, day);
+      // Tiles read both blocks; a summary without them counts as unavailable, not a crash.
+      const partial = value as Partial<DashboardResponse> | null;
+      if (partial?.counts == null || partial.overview == null)
+        throw new Error("incomplete dashboard summary");
+      if (!signal.aborted) rememberDashboard(owner, day, value);
+      return value;
     },
-  ];
+  });
 }
 
-/**
- * Optional reads behind Explore and Sourcing indicators. Each settles on its own; a failed
- * one only leaves its indicator out, and nothing is read for Collection or Activity.
- */
-function useGlanceExtras(id: WorkspaceHomeId): GlanceExtras {
-  const auth = useAuth();
-  const { capability } = auth;
-  const authorized =
-    auth.state.status === "authenticated" && capability.isAuthorized();
-  const [extras, setExtras] = useState<{ id: WorkspaceHomeId } & GlanceExtras>(
-    () => ({ ...cachedWorkspaceExtras(capability, id), id }),
-  );
-  useEffect(() => {
-    if (!authorized || (id !== "explore" && id !== "sourcing")) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    const settle = (patch: GlanceExtras) => {
-      if (signal.aborted) return;
-      rememberWorkspaceExtras(capability, id, patch);
-      setExtras((value) => ({
-        ...(value.id === id ? value : { id }),
-        ...patch,
-      }));
-    };
-    const ignore = () => undefined;
-    if (id === "explore") {
+/** One optional read behind an Explore or Sourcing indicator; it settles on its own. */
+function useExtra<K extends keyof GlanceExtras>(
+  home: WorkspaceHomeId,
+  current: WorkspaceHomeId,
+  key: K,
+  load: (
+    capability: ProtectedRequestCapability,
+    signal: AbortSignal,
+  ) => Promise<NonNullable<GlanceExtras[K]>>,
+) {
+  return useAsyncResource<NonNullable<GlanceExtras[K]>>({
+    resourceKey: key,
+    enabled: home === current,
+    initial: (owner) => cachedWorkspaceExtras(owner, home)?.[key] ?? undefined,
+    load: async (owner, signal) => {
+      const value = await load(owner, signal);
+      if (!signal.aborted)
+        rememberWorkspaceExtras(owner, home, { [key]: value });
+      return value;
+    },
+  });
+}
+
+/** Nothing extra is read for Collection or Activity. */
+function useGlanceExtras(id: WorkspaceHomeId) {
+  const reads = {
+    native: useExtra("explore", id, "native", (owner, signal) =>
       getNativeOverview(
         { q: "", scope: "all", withRange: false, record: [] },
         0,
-        capability,
+        owner,
         signal,
-      ).then((native) => {
-        settle({ native });
-      }, ignore);
-      getCollectionProvenanceMap(capability, signal).then((origins) => {
-        settle({ origins });
-      }, ignore);
-    } else {
-      listSuppliers(capability, signal).then((items) => {
-        settle({ suppliers: items.length });
-      }, ignore);
-      listOrders("", "", 0, capability, signal, 1).then((page) => {
-        settle({ orders: page.total });
-      }, ignore);
-    }
-    return () => {
-      controller.abort();
-    };
-  }, [authorized, capability, id]);
-  return extras.id === id ? extras : {};
+      ),
+    ),
+    origins: useExtra("explore", id, "origins", getCollectionProvenanceMap),
+    suppliers: useExtra(
+      "sourcing",
+      id,
+      "suppliers",
+      async (owner, signal) => (await listSuppliers(owner, signal)).length,
+    ),
+    orders: useExtra(
+      "sourcing",
+      id,
+      "orders",
+      async (owner, signal) =>
+        (await listOrders("", "", 0, owner, signal, 1)).total,
+    ),
+  };
+  const used: (keyof GlanceExtras)[] =
+    id === "explore"
+      ? ["native", "origins"]
+      : id === "sourcing"
+        ? ["suppliers", "orders"]
+        : [];
+  const value = <T,>(state: AsyncState<T>) =>
+    state.status === "ready" ? state.value : undefined;
+  const extras: GlanceExtras = {
+    native: value(reads.native.state),
+    origins: value(reads.origins.state),
+    suppliers: value(reads.suppliers.state),
+    orders: value(reads.orders.state),
+  };
+  return {
+    extras,
+    pending: used.filter((key) => reads[key].state.status === "loading"),
+    failed: used.filter((key) => reads[key].state.status === "error"),
+    reload: (keys: readonly (keyof GlanceExtras)[]) => {
+      for (const key of keys) reads[key].reload();
+    },
+  };
 }
 
 /**
@@ -335,12 +327,15 @@ function useGlanceExtras(id: WorkspaceHomeId): GlanceExtras {
 export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
   const titleId = useId();
   const workspace = workspaces.find((item) => item.id === id);
-  const [counts, retry] = useTodaySummary();
-  const extras = useGlanceExtras(id);
+  const { state: summary, reload } = useTodaySummary();
+  const staleSummary = useFailingRefresh(summary);
+  const more = useGlanceExtras(id);
   const glanceId = useId();
   if (!workspace) return null;
-  const kpis =
-    counts.status === "ready" ? glanceKpis(id, counts.value, extras) : [];
+  const counts = summary.status === "ready" ? summary.value : null;
+  const pending = new Set<GlanceSource>(more.pending);
+  if (summary.status === "loading") pending.add("summary");
+  const kpis = glanceKpis(id, counts, more.extras, pending);
   const sections = workspace.destinations.filter((item) => item.section !== id);
   return (
     <section
@@ -353,10 +348,30 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
         eyebrow={t("workspaceHome.overview")}
         description={workspace.summary}
       />
-      {counts.status === "error" && (
+      {pending.size > 0 && (
+        <p className="sr-only" role="status">
+          {t("workspaceHome.loadingCounts")}
+        </p>
+      )}
+      {staleSummary && (
+        <StaleNotice
+          onRetry={reload}
+          pending={summary.status === "ready" && summary.refresh === "pending"}
+        />
+      )}
+      {(summary.status === "error" || more.failed.length > 0) && (
         <p className="notice workspace-home__notice" role="status">
-          {t("workspaceHome.countsCouldNotBeLoaded")}{" "}
-          <button type="button" className="button--quiet" onClick={retry}>
+          {summary.status === "error"
+            ? t("workspaceHome.countsCouldNotBeLoaded")
+            : t("workspaceHome.someCountsCouldNotBeLoaded")}{" "}
+          <button
+            type="button"
+            className="button--quiet"
+            onClick={() => {
+              if (summary.status === "error") reload();
+              more.reload(more.failed);
+            }}
+          >
             {t("workspaceHome.retryCounts")}
           </button>
         </p>
@@ -367,14 +382,31 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
             {t("workspaceHome.across", { label: workspace.label })}
           </h2>
           <dl>
-            {kpis.map((kpi) => (
-              <div key={kpi.label}>
+            {kpis.map((kpi, index) => (
+              <div
+                key={kpi.label || index}
+                aria-hidden={!kpi.label || undefined}
+              >
                 <dt>
-                  {kpi.href ? <a href={kpi.href}>{kpi.label}</a> : kpi.label}
+                  {kpi.label && kpi.href ? (
+                    <a href={kpi.href}>{kpi.label}</a>
+                  ) : kpi.label === "" ? (
+                    <Skeleton>
+                      <SkeletonText />
+                    </Skeleton>
+                  ) : (
+                    kpi.label
+                  )}
                 </dt>
                 <dd>
-                  <strong>{kpi.value}</strong>
-                  {kpi.hint && <span>{kpi.hint}</span>}
+                  <strong>{kpi.pending ? <SkeletonValue /> : kpi.value}</strong>
+                  {kpi.pending ? (
+                    <Skeleton className="workspace-home__hint">
+                      <SkeletonText />
+                    </Skeleton>
+                  ) : (
+                    kpi.hint && <span>{kpi.hint}</span>
+                  )}
                 </dd>
               </div>
             ))}
@@ -385,23 +417,28 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
         label={workspace.label}
         sections={sections}
         counts={counts}
-        extras={extras}
+        extras={more.extras}
+        pending={pending}
       />
     </section>
   );
 }
 
+const nothingPending: ReadonlySet<GlanceSource> = new Set();
+
 /** One tile per section: name, count where already fetched, description, links and first action. */
 function SectionTiles({
   label,
   sections,
-  counts,
+  counts = null,
   extras = {},
+  pending = nothingPending,
 }: {
   label: string;
   sections: readonly Destination[];
-  counts: Counts;
+  counts?: DashboardResponse | null;
   extras?: GlanceExtras;
+  pending?: ReadonlySet<GlanceSource>;
 }) {
   return (
     <ul
@@ -410,10 +447,12 @@ function SectionTiles({
     >
       {sections.map((item) => {
         const tile = tiles[item.section] ?? {};
-        const ready = counts.status === "ready" ? counts.value : null;
-        const count = ready && tile.count ? tile.count(ready) : null;
+        const waiting = pending.has("summary");
+        const count = counts && tile.count ? tile.count(counts) : null;
         const extraCount = tile.extraCount ? tile.extraCount(extras) : null;
-        const detail = ready && tile.detail ? tile.detail(ready) : null;
+        const extraWaiting =
+          tile.extraSource !== undefined && pending.has(tile.extraSource);
+        const detail = counts && tile.detail ? tile.detail(counts) : null;
         return (
           <li key={item.section} className="workspace-home__tile">
             <h2>
@@ -422,16 +461,19 @@ function SectionTiles({
                 <span>{item.label}</span>
               </a>
             </h2>
-            {tile.count && (
+            {(tile.count ? waiting : extraWaiting) && (
+              <p className="workspace-home__count" aria-hidden="true">
+                <strong>
+                  <SkeletonValue />
+                </strong>
+              </p>
+            )}
+            {tile.count && !waiting && (
               <p className="workspace-home__count">
                 {count ? (
                   <>
                     <strong>{count.value}</strong> {count.unit}
                   </>
-                ) : counts.status === "loading" ? (
-                  <span className="workspace-home__placeholder">
-                    {t("workspaceHome.loadingCount")}
-                  </span>
                 ) : (
                   <span className="workspace-home__placeholder">
                     {t("workspaceHome.countUnavailable")}
@@ -448,6 +490,11 @@ function SectionTiles({
               {sectionDescriptions[item.section]}
             </p>
             {detail && <p className="workspace-home__detail">{detail}</p>}
+            {tile.detail && waiting && (
+              <Skeleton className="workspace-home__detail">
+                <SkeletonText />
+              </Skeleton>
+            )}
             {(tile.links ?? tile.action) && (
               <p className="workspace-home__links">
                 {tile.links?.map((link) => (
@@ -496,11 +543,7 @@ export function SettingsOverview() {
         eyebrow={t("workspaceHome.overview")}
         description={workspace.summary}
       />
-      <SectionTiles
-        label={workspace.label}
-        sections={sections}
-        counts={{ status: "loading" }}
-      />
+      <SectionTiles label={workspace.label} sections={sections} />
     </section>
   );
 }

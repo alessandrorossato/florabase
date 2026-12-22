@@ -1,3 +1,4 @@
+import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
   useContext,
@@ -1053,7 +1054,9 @@ export function StoredMaterialDirectory({
         </p>
       )}
       {!rows && !error && (
-        <p role="status">{t("storedMaterial.loadingStoredMaterial")}</p>
+        <LoadingRegion label={t("storedMaterial.loadingStoredMaterial")}>
+          <DirectorySkeleton />
+        </LoadingRegion>
       )}
       {filtered && (
         <>

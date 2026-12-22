@@ -65,6 +65,10 @@
     color: var(--text-muted);
     font: var(--type-small);
   }
+  .workspace-home__hint {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
   .workspace-home__detail {
     color: var(--text);
     font: var(--type-small);

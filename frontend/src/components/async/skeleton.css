@@ -1,0 +1,254 @@
+@layer components {
+  /* Loading frames (ASYNC-STATE-001): static blocks sized like the content to come. Only the
+     delay below uses an animation, and it moves nothing. */
+  .ui-loading {
+    min-inline-size: 0;
+  }
+  .ui-skeleton {
+    animation: ui-skeleton-appear 1ms linear 150ms both;
+  }
+  @keyframes ui-skeleton-appear {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-skeleton {
+      animation: none;
+    }
+  }
+
+  .ui-skeleton__text {
+    display: flex;
+    align-items: center;
+    block-size: 1lh;
+    min-inline-size: 0;
+  }
+  .ui-skeleton__text::before {
+    content: "";
+    inline-size: 60%;
+    max-inline-size: 100%;
+    block-size: 0.7em;
+    border-radius: var(--radius-small);
+    background: var(--border);
+  }
+  .ui-skeleton__text--short::before {
+    inline-size: 6rem;
+  }
+  .ui-skeleton__text--long::before {
+    inline-size: 85%;
+  }
+  .ui-skeleton__text--full::before {
+    inline-size: 100%;
+  }
+  .ui-skeleton__value {
+    display: inline-block;
+    inline-size: 1.5em;
+    border-radius: var(--radius-small);
+    background: linear-gradient(var(--border), var(--border)) center / 100%
+      0.7em no-repeat;
+  }
+  .ui-skeleton__image {
+    flex: none;
+    inline-size: 3rem;
+    block-size: 3rem;
+    border-radius: var(--radius-small);
+    background: var(--border);
+  }
+
+  .ui-skeleton-toolbar {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .ui-skeleton-toolbar > span {
+    flex: none;
+    inline-size: var(--control-height);
+    block-size: var(--control-height);
+    border-radius: var(--radius-small);
+    background: var(--border);
+  }
+  .ui-skeleton-toolbar > span:first-child {
+    flex: 1 1 0;
+  }
+
+  /* Directory: the row, card and results heights of `styles/directory*.css`. */
+  .ui-skeleton-directory__name {
+    display: grid;
+    flex: 1;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .ui-skeleton-directory__results {
+    display: flex;
+    align-items: center;
+    margin-block-end: var(--space-3);
+  }
+  .ui-skeleton-directory__results--pagination {
+    min-block-size: 3.5625rem;
+  }
+  .ui-skeleton-directory__results--line {
+    min-block-size: 1.625rem;
+    margin-block-end: var(--space-1);
+  }
+  .ui-skeleton-directory__record {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    min-block-size: 4.5625rem;
+    padding: var(--space-2) var(--space-3);
+  }
+  .ui-skeleton-directory:is(
+      .ui-skeleton-directory--list,
+      .ui-skeleton-directory--tree
+    )
+    .ui-skeleton-directory__records {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+  }
+  .ui-skeleton-directory:is(
+      .ui-skeleton-directory--list,
+      .ui-skeleton-directory--tree
+    )
+    .ui-skeleton-directory__record:not(:last-child) {
+    border-block-end: 1px solid var(--border);
+  }
+  .ui-skeleton-directory--tree .ui-skeleton-directory__record {
+    min-block-size: 4.25rem;
+  }
+  .ui-skeleton-directory--gallery .ui-skeleton-directory__records,
+  .ui-skeleton-directory--cards .ui-skeleton-directory__records,
+  .ui-skeleton-directory--tiles .ui-skeleton-directory__records {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .ui-skeleton-directory--gallery .ui-skeleton-directory__records {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ui-skeleton-directory--tiles .ui-skeleton-directory__records {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  }
+  .ui-skeleton-directory--cards .ui-skeleton-directory__records {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  }
+  .ui-skeleton-directory:is(
+      .ui-skeleton-directory--gallery,
+      .ui-skeleton-directory--tiles
+    )
+    .ui-skeleton-directory__record {
+    flex-direction: column;
+    align-items: stretch;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+  }
+  .ui-skeleton-directory--gallery .ui-skeleton-directory__record {
+    min-block-size: 25.4375rem;
+  }
+  .ui-skeleton-directory--tiles .ui-skeleton-directory__record {
+    min-block-size: 18.6875rem;
+  }
+  .ui-skeleton-directory:is(
+      .ui-skeleton-directory--gallery,
+      .ui-skeleton-directory--tiles
+    )
+    .ui-skeleton__image {
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 1;
+  }
+  .ui-skeleton-directory--tiles .ui-skeleton-directory__record {
+    padding: 0;
+  }
+  .ui-skeleton-directory--tiles .ui-skeleton__image {
+    aspect-ratio: 4 / 3;
+  }
+
+  .ui-skeleton-timeline > div {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: var(--space-3);
+    box-sizing: border-box;
+    min-block-size: 5.5rem;
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--border);
+  }
+
+  /* Record: tabs, key numbers and first panel, as in `detail/detail-redesign.css`. */
+  .ui-skeleton-record {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .ui-skeleton-record__tabs {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    min-block-size: var(--control-height);
+    border-block-end: 1px solid var(--border);
+  }
+  .ui-skeleton-record__tabs > span {
+    inline-size: 5rem;
+  }
+  .ui-skeleton-record__stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3);
+    min-block-size: 4.5rem;
+    align-items: center;
+    padding-inline: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+  }
+  .ui-skeleton-record__panel {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    min-block-size: 16rem;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+  }
+
+  @media (max-width: 48rem) {
+    .ui-skeleton-directory--list .ui-skeleton-directory__record {
+      min-block-size: 8.125rem;
+    }
+    .ui-skeleton-directory--tree .ui-skeleton-directory__record {
+      min-block-size: 4.25rem;
+    }
+    /* On phones the pagination is below the records. */
+    .ui-skeleton-directory__results--pagination {
+      display: none;
+    }
+    .ui-skeleton-directory--gallery .ui-skeleton-directory__records {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ui-skeleton-directory--gallery .ui-skeleton-directory__record {
+      min-block-size: 28.875rem;
+    }
+    .ui-skeleton-directory--tiles .ui-skeleton-directory__records {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ui-skeleton-directory--tiles .ui-skeleton-directory__record {
+      min-block-size: 16rem;
+    }
+    .ui-skeleton-timeline > div {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+      min-block-size: 8.5rem;
+    }
+    .ui-skeleton-record__tabs {
+      overflow: hidden;
+    }
+    .ui-skeleton-record__stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      min-block-size: 8rem;
+    }
+  }
+}

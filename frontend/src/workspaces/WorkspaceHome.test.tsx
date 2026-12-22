@@ -206,7 +206,7 @@ test("a revisit paints the last counts at once and re-reads them quietly", async
   show("collection");
   // No loading placeholder or late indicator row: the cached summary renders on the first paint.
   expect(screen.getByText("40")).toBeVisible();
-  expect(screen.queryByText("Loading count…")).toBeNull();
+  expect(screen.queryByText("Loading counts…")).toBeNull();
   expect(
     screen.getByRole("heading", { name: /Across Collection/ }),
   ).toBeVisible();
@@ -222,7 +222,7 @@ test("another session never sees the previous session's counts", async () => {
   get.mockReturnValue(new Promise(() => undefined));
   show("collection");
   expect(screen.queryByText("40")).toBeNull();
-  expect(screen.getAllByText("Loading count…").length).toBeGreaterThan(0);
+  expect(screen.getByRole("status")).toHaveTextContent("Loading counts…");
 });
 
 test("the Settings overview lists every Settings section without reading counts (UX-01)", () => {

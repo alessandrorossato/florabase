@@ -1,3 +1,5 @@
+import { DetailLoading } from "../../components/CollectionUI";
+import { StaleNotice } from "../../components/async/StaleNotice";
 import { FormLayout, FormSection } from "../../components/form/FormLayout";
 import {
   collectErrors,
@@ -330,9 +332,13 @@ export function LotPage({
           <h1 id="cutting-lot-title" className="sr-only">
             {t("cuttingDetails.vegetativeLot")}
           </h1>
-          <LoadingState>
-            {t("cuttingDetails.loadingVegetativeLot")}
-          </LoadingState>
+          <DetailLoading
+            eyebrow={t("cuttingDetails.vegetativeLot")}
+            label={t("cuttingDetails.loadingVegetativeLot")}
+            parents={[
+              { label: t("cuttingDetails.cuttings"), href: "#/cuttings" },
+            ]}
+          />
         </>
       )}
       {data.state === "error" &&
@@ -349,6 +355,9 @@ export function LotPage({
             <ErrorState onRetry={retry}>{cuttingError(data.error)}</ErrorState>
           </>
         ))}
+      {data.state === "ready" && data.failures && (
+        <StaleNotice failures={data.failures} onRetry={retry} />
+      )}
       {lot && (
         <LotRecord
           lot={lot}
@@ -1940,6 +1949,7 @@ export function AttemptPage({
   );
   const [summary, retrySummary] = useCuttingData<AttemptSummary>(
     `${attempts}/${id}/propagation-summary`,
+    true,
   );
   const [dialog, setDialog] = useState<DialogMode | undefined>(
     initialEdit || editRequested() ? { type: "edit" } : undefined,
@@ -2073,9 +2083,13 @@ export function AttemptPage({
           <h1 id="cutting-attempt-title" className="sr-only">
             {t("cuttingDetails.rootingAttempt")}
           </h1>
-          <LoadingState>
-            {t("cuttingDetails.loadingRootingAttempt")}
-          </LoadingState>
+          <DetailLoading
+            eyebrow={t("cuttingDetails.rootingAttempt")}
+            label={t("cuttingDetails.loadingRootingAttempt")}
+            parents={[
+              { label: t("cuttingDetails.cuttings"), href: "#/cuttings" },
+            ]}
+          />
         </>
       )}
       {data.state === "error" &&
@@ -2094,6 +2108,9 @@ export function AttemptPage({
             <ErrorState onRetry={retry}>{cuttingError(data.error)}</ErrorState>
           </>
         ))}
+      {data.state === "ready" && data.failures && (
+        <StaleNotice failures={data.failures} onRetry={retry} />
+      )}
       {attempt && (
         <AttemptRecord
           attempt={attempt}
