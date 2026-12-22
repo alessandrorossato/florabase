@@ -2,6 +2,18 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Batch beta.15 G (`ci/batch-beta15-g`)
+
+- Integrated on `origin/main` `1890cb55`, in order: `SETTINGS-UX-001` (`feat/settings-ux-001` `ae407a8a`),
+  `ASYNC-STATE-001` (`feat/async-state-001` `bbf58ca9`) and `ONLINE-CONTACT-001`
+  (`feat/online-contact-001` `cf710697`), each through a stacked `-main` branch that adds CHANGELOG and
+  progress entries and merges the previous one. The 3b branch resolves `App.tsx`, `WorkspaceHome.tsx`,
+  `shell.json` and three documents against 3a; the online-contact branch also updates the online
+  sources privacy sentence to mention the administrator's contact and builds its example addresses
+  in parts for the release disclosure check, and the identity delete-dialog test waits for its usage
+  checkbox, which failed once under FULL load. `make check` passed on the stack: backend unit
+  coverage 90.08%, 2,164 frontend tests. No migration, no API change.
+
 ## 2026-12-22 — One async state model (`ASYNC-STATE-001`, beta.15 wave 3b)
 
 - One async state model with shared skeletons; the last value stays on refresh and failure with a
