@@ -175,6 +175,13 @@ const SettingsScreen = lazy(() =>
   }),
 );
 
+const LabelSettingsScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./settings/LabelSettingsScreen");
+    return { default: module.LabelSettingsScreen };
+  }),
+);
+
 const MediaSettingsScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./settings/MediaSettingsScreen");
@@ -205,7 +212,7 @@ const AboutScreen = lazy(() =>
 
 const SettingsOverview = lazy(() =>
   loadWorkspaceChunk(async () => {
-    const module = await import("./workspaces/WorkspaceHome");
+    const module = await import("./settings/SettingsOverview");
     return { default: module.SettingsOverview };
   }),
 );
@@ -487,6 +494,7 @@ function currentRoute(): Route {
     "settings",
     "settings-overview",
     "media-settings",
+    "label-settings",
     "help",
     "data-sources",
     "about",
@@ -987,6 +995,8 @@ function ApplicationShell({
                 <PageNotFound />
               ) : route.section === "media-settings" ? (
                 <MediaSettingsScreen />
+              ) : route.section === "label-settings" ? (
+                <LabelSettingsScreen />
               ) : route.section === "help" ? (
                 <HelpScreen />
               ) : route.section === "data-sources" ? (

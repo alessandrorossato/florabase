@@ -69,16 +69,16 @@ function appFetch(baseUrl: string | null = null) {
   });
 }
 
-test("Theme holds only palette and appearance, needs no server settings and repeats no tools", async () => {
+test("Appearance holds only palette and appearance, needs no server settings and repeats no tools", async () => {
   const fetch = vi.spyOn(globalThis, "fetch");
   theme();
-  expect(screen.getByRole("heading", { name: "Theme" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Appearance" })).toBeVisible();
   expect(
     screen.queryByRole("textbox", { name: "Public / QR base URL" }),
   ).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "General" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Tools" })).toBeNull();
-  expect(screen.queryByRole("link", { name: "Labels" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Print labels" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Import / Export" })).toBeNull();
   const user = userEvent.setup();
   await user.click(screen.getByRole("radio", { name: "Herbarium" }));
@@ -89,38 +89,39 @@ test("Theme holds only palette and appearance, needs no server settings and repe
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("#/settings stays valid as Theme; the Settings workspace lists Theme, Labels and Import / Export once", async () => {
+test("#/settings stays valid as Appearance; the Settings workspace lists each page once", async () => {
   window.history.replaceState(null, "", "#/settings");
   appFetch();
   render(<App />);
   await screen.findByRole(
     "heading",
-    { name: "Theme", level: 1 },
+    { name: "Appearance", level: 1 },
     { timeout: 5000 },
   );
   expect(window.location.hash).toBe("#/settings");
   const nav = screen.getByRole("navigation", { name: "Primary navigation" });
-  expect(within(nav).getByRole("link", { name: "Theme" })).toHaveAttribute(
+  expect(within(nav).getByRole("link", { name: "Appearance" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  expect(within(nav).getAllByRole("link", { name: "Labels" })).toHaveLength(1);
-  expect(within(nav).getByRole("link", { name: "Labels" })).toHaveAttribute(
-    "href",
-    "#/labels",
-  );
+  expect(within(nav).queryByRole("link", { name: "Print labels" })).toBeNull();
+  expect(
+    within(nav).getByRole("link", { name: "QR destination" }),
+  ).toHaveAttribute("href", "#/label-settings");
   expect(
     within(nav).getAllByRole("link", { name: "Import / Export" }),
   ).toHaveLength(1);
   expect(within(nav).queryByRole("link", { name: "Settings" })).toBeNull();
   const content = screen.getByRole("main", { name: "Workspace content" });
-  expect(within(content).queryByRole("link", { name: "Labels" })).toBeNull();
+  expect(
+    within(content).queryByRole("link", { name: "Print labels" }),
+  ).toBeNull();
   expect(
     within(content).queryByRole("textbox", { name: "Public / QR base URL" }),
   ).toBeNull();
 });
 
-test("the former Settings QR address opens the QR destination in Labels and replaces the address", async () => {
+test("the former Settings QR address opens the QR destination in Print labels and replaces the address", async () => {
   window.history.replaceState(null, "", "#/settings?tab=general");
   appFetch("https://flora.example");
   render(<App />);
@@ -133,11 +134,10 @@ test("the former Settings QR address opens the QR destination in Labels and repl
   expect(screen.getByRole("dialog", { name: "QR destination" })).toBeVisible();
   expect(window.location.hash).toBe("#/labels");
   expect(
-    screen.getByRole("heading", { name: "Labels", level: 1 }),
+    screen.getByRole("heading", { name: "Print labels", level: 1 }),
   ).toBeVisible();
   const nav = screen.getByRole("navigation", { name: "Primary navigation" });
-  expect(within(nav).getByRole("link", { name: "Labels" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  expect(
+    within(nav).getByRole("link", { name: "Print labels" }),
+  ).toHaveAttribute("aria-current", "page");
 });

@@ -231,7 +231,6 @@
   "settings.onlineSwitchHelp": "When turned on, Florabase queries GBIF, Wikidata, Wikipedia, and Wikimedia Commons in the background after saving or refreshing an identity. Only scientific names and public taxon identifiers are sent — never your collection, locations, or personal data. Wikimedia Commons photo suggestion thumbnails load from Wikimedia in your browser when you view a suggestion.",
   "settings.onlineSwitchLabel": "Enable online enrichment sources",
   "settings.onlineSwitchOffHint": "Turn on Online enrichment above to run this source.",
-  "settings.onlineSwitchTitle": "Online enrichment",
   "settings.saveFailed": "Florabase could not save this switch. Try again.",
   "settings.title": "Automatic sources",
   "settings.toggle": "Run {name} automatically",

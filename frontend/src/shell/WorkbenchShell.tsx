@@ -27,7 +27,6 @@ import { useOutboxWaitingCount } from "../field-capture/outbox/context";
 import { SavedViewRemoval } from "./SavedViewRemoval";
 import {
   currentLink,
-  demoHiddenSettingsSections,
   destinationOfHash,
   isRecordSection,
   phoneBarWorkspaces,
@@ -35,6 +34,8 @@ import {
   workspaceHref,
   workspaceOf,
   workspaces,
+  visibleWorkspace,
+  type Destination,
   type Section,
   type Workspace,
   type WorkspaceId,
@@ -106,20 +107,7 @@ const shortcutLabel =
 
 const savedViewLimit = 5;
 
-function filterWorkspaceForDemo(
-  workspace: Workspace,
-  demoReadOnly: boolean,
-): Workspace {
-  if (!demoReadOnly || workspace.id !== "settings") return workspace;
-  return {
-    ...workspace,
-    destinations: workspace.destinations.filter(
-      (item) => !demoHiddenSettingsSections.has(item.section),
-    ),
-  };
-}
-
-/** The sections of one workspace, with sub-destinations, as a list of links. */
+/** The sections of one workspace, with sub-destinations, as lists of links: one per group. */
 function WorkspaceLinks({
   workspace,
   section,
@@ -128,6 +116,7 @@ function WorkspaceLinks({
   savedViews = [],
   onRemoveView,
   onOpenMobileSavedViews,
+  sheet = false,
 }: {
   workspace: Workspace;
   section: Section;
@@ -138,132 +127,151 @@ function WorkspaceLinks({
   onRemoveView?: (view: SavedViewLink, trigger: HTMLButtonElement) => void;
   /** Phone-only pill in the section strip when this workspace has saved views. */
   onOpenMobileSavedViews?: () => void;
+  /** The More sheet: one flat list, where the Settings overview reads "All settings". */
+  sheet?: boolean;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
-  return (
-    <ul className="wb-links">
-      {workspace.destinations.map((item) => {
-        const current = currentLink(item, section, hash);
-        const href = `#/${item.section}`;
-        const views = savedViews.filter(
-          (view) => sectionOfHash(view.href) === item.section,
-        );
-        const capped = views.length > savedViewLimit;
-        const shown =
-          capped && expanded !== item.section
-            ? views.slice(0, savedViewLimit)
-            : views;
-        return (
-          <li key={item.section}>
-            <a
-              href={href}
-              className="wb-link navigation-link"
-              aria-current={current.section ? "page" : undefined}
-              onClick={(event) => {
-                follow(event, href);
-              }}
-            >
-              <Icon name={item.icon} shell />
-              <span>{item.label}</span>
-            </a>
-            {item.children && (
-              <ul className="wb-sublinks">
-                {item.children.map((child) => (
-                  <li key={child.href}>
-                    <a
-                      href={child.href}
-                      className="wb-sublink"
-                      aria-current={
-                        current.child === child ? "page" : undefined
-                      }
-                      onClick={(event) => {
-                        follow(event, child.href);
-                      }}
-                    >
-                      {child.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {views.length > 0 && (
-              <ul
-                className="wb-sublinks wb-saved"
-                aria-label={t("workbenchShell.savedViews", {
-                  label: item.label,
-                })}
-              >
-                {shown.map((view) => (
-                  <li key={view.id} className="wb-saved__item">
-                    <a
-                      href={view.href}
-                      className="wb-sublink"
-                      title={view.name}
-                      aria-label={view.name}
-                      data-current={hash === view.href || undefined}
-                      onClick={(event) => {
-                        follow(event, view.href);
-                      }}
-                    >
-                      <Icon name="saved-views" />
-                      <span className="wb-saved__name">{view.name}</span>
-                    </a>
-                    {onRemoveView && (
-                      <button
-                        type="button"
-                        className="button--quiet wb-saved__remove"
-                        aria-label={t("workbenchShell.removeSavedView", {
-                          name: view.name,
-                        })}
-                        title={t("workbenchShell.removeSavedViewPlain")}
-                        onClick={(event) => {
-                          onRemoveView(view, event.currentTarget);
-                        }}
-                      >
-                        <Icon name="close" />
-                      </button>
-                    )}
-                  </li>
-                ))}
-                {capped && (
-                  <li>
-                    <button
-                      type="button"
-                      className="button--quiet wb-group__more"
-                      aria-expanded={expanded === item.section}
-                      onClick={() => {
-                        setExpanded((value) =>
-                          value === item.section ? null : item.section,
-                        );
-                      }}
-                    >
-                      {expanded === item.section
-                        ? t("workbenchShell.showFewer")
-                        : t("workbenchShell.showAllSavedViews", {
-                            length: views.length,
-                          })}
-                    </button>
-                  </li>
-                )}
-              </ul>
-            )}
-          </li>
-        );
-      })}
-      {onOpenMobileSavedViews && (
-        <li className="wb-mobile-saved-item">
-          <button
-            type="button"
-            className="wb-link wb-mobile-saved-trigger"
-            aria-haspopup="dialog"
-            onClick={onOpenMobileSavedViews}
+  const groups = sheet ? [] : (workspace.groups ?? []);
+  const grouped = new Set(groups.flatMap((group) => group.destinations));
+  const link = (item: Destination) => {
+    const current = currentLink(item, section, hash);
+    const href = `#/${item.section}`;
+    const views = savedViews.filter(
+      (view) => sectionOfHash(view.href) === item.section,
+    );
+    const capped = views.length > savedViewLimit;
+    const shown =
+      capped && expanded !== item.section
+        ? views.slice(0, savedViewLimit)
+        : views;
+    return (
+      <li key={item.section}>
+        <a
+          href={href}
+          className="wb-link navigation-link"
+          aria-current={current.section ? "page" : undefined}
+          onClick={(event) => {
+            follow(event, href);
+          }}
+        >
+          <Icon name={item.icon} shell />
+          <span>
+            {sheet && item.section === "settings-overview"
+              ? t("workbenchShell.allSettings")
+              : item.label}
+          </span>
+        </a>
+        {item.children && (
+          <ul className="wb-sublinks">
+            {item.children.map((child) => (
+              <li key={child.href}>
+                <a
+                  href={child.href}
+                  className="wb-sublink"
+                  aria-current={current.child === child ? "page" : undefined}
+                  onClick={(event) => {
+                    follow(event, child.href);
+                  }}
+                >
+                  {child.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        {views.length > 0 && (
+          <ul
+            className="wb-sublinks wb-saved"
+            aria-label={t("workbenchShell.savedViews", {
+              label: item.label,
+            })}
           >
-            <Icon name="saved-views" shell />
-            <span>{t("workbenchShell.savedViewsTrigger")}</span>
-          </button>
-        </li>
-      )}
-    </ul>
+            {shown.map((view) => (
+              <li key={view.id} className="wb-saved__item">
+                <a
+                  href={view.href}
+                  className="wb-sublink"
+                  title={view.name}
+                  aria-label={view.name}
+                  data-current={hash === view.href || undefined}
+                  onClick={(event) => {
+                    follow(event, view.href);
+                  }}
+                >
+                  <Icon name="saved-views" />
+                  <span className="wb-saved__name">{view.name}</span>
+                </a>
+                {onRemoveView && (
+                  <button
+                    type="button"
+                    className="button--quiet wb-saved__remove"
+                    aria-label={t("workbenchShell.removeSavedView", {
+                      name: view.name,
+                    })}
+                    title={t("workbenchShell.removeSavedViewPlain")}
+                    onClick={(event) => {
+                      onRemoveView(view, event.currentTarget);
+                    }}
+                  >
+                    <Icon name="close" />
+                  </button>
+                )}
+              </li>
+            ))}
+            {capped && (
+              <li>
+                <button
+                  type="button"
+                  className="button--quiet wb-group__more"
+                  aria-expanded={expanded === item.section}
+                  onClick={() => {
+                    setExpanded((value) =>
+                      value === item.section ? null : item.section,
+                    );
+                  }}
+                >
+                  {expanded === item.section
+                    ? t("workbenchShell.showFewer")
+                    : t("workbenchShell.showAllSavedViews", {
+                        length: views.length,
+                      })}
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
+      </li>
+    );
+  };
+  return (
+    <>
+      <ul className="wb-links">
+        {workspace.destinations.filter((item) => !grouped.has(item)).map(link)}
+        {onOpenMobileSavedViews && (
+          <li className="wb-mobile-saved-item">
+            <button
+              type="button"
+              className="wb-link wb-mobile-saved-trigger"
+              aria-haspopup="dialog"
+              onClick={onOpenMobileSavedViews}
+            >
+              <Icon name="saved-views" shell />
+              <span>{t("workbenchShell.savedViewsTrigger")}</span>
+            </button>
+          </li>
+        )}
+      </ul>
+      {groups.map((group) => (
+        <div key={group.id} className="wb-link-group">
+          <p className="wb-group__title" aria-hidden="true">
+            {group.label}
+          </p>
+          <ul className="wb-links" aria-label={group.label}>
+            {group.destinations.map(link)}
+          </ul>
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -636,7 +644,7 @@ export function WorkbenchShell({
       : pageOfHash(hash) === workspaceHref(id)
         ? ("page" as const)
         : true;
-  const visiblePanel = filterWorkspaceForDemo(panel, demoReadOnly);
+  const visiblePanel = visibleWorkspace(panel, demoReadOnly);
   const workspaceSavedViews = savedViews.filter(
     (view) => view.workspace === visiblePanel.id,
   );
@@ -649,7 +657,7 @@ export function WorkbenchShell({
   );
   const moreWorkspaces = workspaces
     .filter((workspace) => !phoneBarWorkspaces.includes(workspace.id))
-    .map((workspace) => filterWorkspaceForDemo(workspace, demoReadOnly));
+    .map((workspace) => visibleWorkspace(workspace, demoReadOnly));
   const inMore = placed && !phoneBarWorkspaces.includes(routeWorkspace.id);
   // Today, Record, and detail pages have no section strip on a phone (their header says where you are).
   const noStrip =
@@ -1062,6 +1070,7 @@ export function WorkbenchShell({
                 section={section}
                 hash={hash}
                 follow={follow}
+                sheet
               />
             </nav>
           ))}

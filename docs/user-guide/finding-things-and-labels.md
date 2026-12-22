@@ -104,9 +104,9 @@ Florabase can print pot stakes, packet labels and storage tags with QR codes for
 Before printing QR labels for the first time, tell Florabase the web address (origin) that your phone
 or browser uses to reach your Florabase instance:
 
-1. In the left rail, open **Settings** → **Labels** (on a phone, tap **Account and settings** at the
-   top right, then **Labels**).
-2. In the **QR destination** banner, click **Edit QR destination**.
+1. In the left rail, open **Settings** → **QR destination** (on a phone, tap **Account and settings**
+   at the top right, then **QR destination**).
+2. Click **Edit QR destination**.
 3. In the **QR destination** dialog, enter your installation's address in **Public / QR base URL**
    (for example, `https://flora.example.org` or `http://florabase.local:8080` — use the `http://` or
    `https://` origin without a trailing path).
@@ -116,9 +116,9 @@ or browser uses to reach your Florabase instance:
 
 You can open a single record directly in the label preview by clicking the `⋯` menu (or header
 actions) on a **Seed lot**, **Plant**, **Plant group**, or **Stored material** row and clicking
-**Print label**, or you can build a multi-label batch in **Settings** → **Labels**:
+**Print label**, or you can build a multi-label batch in **Collection** → **Print labels**:
 
-1. Open **Settings** → **Labels**.
+1. Open **Collection** → **Print labels**, or **Print labels** at the top of **+ Record**.
 2. Choose a **Label size**:
    - **Small** (compact tag showing the QR code, title, scientific name, and record code)
    - **Medium** (adds source/origin and date)
@@ -136,7 +136,7 @@ actions) on a **Seed lot**, **Plant**, **Plant group**, or **Stored material** r
 6. When ready to print on paper or label stock, click **Print** in the top right (and in your
    browser's print dialog, keep scale at `100%` and disable headers and footers for best alignment).
 
-<!-- TODO(DOC-04 screenshot): Settings Labels screen showing QR destination configured, Label size options, Selected material, and Print preview with QR codes -->
+<!-- TODO(DOC-04 screenshot): Print labels screen showing QR destination configured, Label size options, Selected material, and Print preview with QR codes -->
 
 ### Show a QR code on screen
 

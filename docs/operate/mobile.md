@@ -306,7 +306,7 @@ pasted label links, USB scanners).
   IndexedDB until upload completes and the server strips location metadata losslessly; the local
   photo `Blob` is deleted immediately once uploaded. With the default photo size (below) a queued
   photo is a reduced copy without EXIF, so it carries no GPS.
-- **Photo size (`PHOTO-RESIZE-001`):** **Settings → Media → This device** sets the longest side
+- **Photo size (`PHOTO-RESIZE-001`):** **Settings → Photo storage** sets the longest side
   photos are reduced to on the device before upload or queueing: Original, Large (4096 px),
   Standard (2560 px, default) or Small (1600 px). It is stored per device and browser in
   `localStorage`, applies to Field capture, Save for later, outbox edits, post-scan **Take photo**,

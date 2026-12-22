@@ -287,44 +287,6 @@
       inline-size: 100%;
     }
   }
-
-  /* Settings -> About controls */
-  .whats-new-about-controls {
-    margin-top: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .whats-new-about-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-block-size: 44px;
-    cursor: pointer;
-    font-weight: 500;
-  }
-
-  .whats-new-about-toggle input {
-    inline-size: 1.125rem;
-    block-size: 1.125rem;
-    margin: 0;
-    flex: 0 0 auto;
-  }
-
-  .whats-new-about-hint {
-    margin: -0.5rem 0 0;
-    font-size: 0.85rem;
-    color: var(--text-muted);
-  }
-
-  .whats-new-about-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
 }
 
 @layer utilities {

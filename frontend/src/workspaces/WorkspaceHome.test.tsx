@@ -7,7 +7,7 @@ import { AuthContext, type AuthContextValue } from "../auth/context";
 import type { DashboardResponse } from "../collection/api";
 import { emptyOverview } from "../collection/dashboardFixtures";
 import { acquireTestAuth } from "../test/auth";
-import { SettingsOverview, WorkspaceHome } from "./WorkspaceHome";
+import { WorkspaceHome } from "./WorkspaceHome";
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock("../collection/api", async (importOriginal) => ({
@@ -84,6 +84,7 @@ test("Collection lists every sub-section once with grounded counts, views and fi
     "Plants",
     "Harvests",
     "Locations",
+    "Print labels",
   ]);
   expect(await screen.findByText("40")).toBeVisible();
   expect(within(tile("Seeds")).getByText(/active seed lots/)).toBeVisible();
@@ -104,6 +105,10 @@ test("Collection lists every sub-section once with grounded counts, views and fi
   ).toHaveAttribute("href", "#/seeds?action=create");
   // Sections without a count in the summary never show an invented one.
   expect(within(tile("Cuttings")).queryByText(/\d/)).toBeNull();
+  expect(screen.getByRole("link", { name: "Print labels" })).toHaveAttribute(
+    "href",
+    "#/labels",
+  );
   expect(screen.getByRole("link", { name: "Seeds" })).toHaveAttribute(
     "href",
     "#/seeds",
@@ -223,35 +228,4 @@ test("another session never sees the previous session's counts", async () => {
   show("collection");
   expect(screen.queryByText("40")).toBeNull();
   expect(screen.getAllByText("Loading count…").length).toBeGreaterThan(0);
-});
-
-test("the Settings overview lists every Settings section without reading counts (UX-01)", () => {
-  render(
-    <AuthContext.Provider value={auth}>
-      <SettingsOverview />
-    </AuthContext.Provider>,
-  );
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Settings" }),
-  ).toBeVisible();
-  const list = screen.getByRole("list", { name: "Settings sections" });
-  expect(
-    within(list)
-      .getAllByRole("heading", { level: 2 })
-      .map((heading) => heading.textContent),
-  ).toEqual([
-    "Account",
-    "Theme",
-    "Media",
-    "Labels",
-    "Import / Export",
-    "Data sources",
-    "Help",
-    "About",
-  ]);
-  expect(within(list).getByRole("link", { name: "Theme" })).toHaveAttribute(
-    "href",
-    "#/settings",
-  );
-  expect(get).not.toHaveBeenCalled();
 });

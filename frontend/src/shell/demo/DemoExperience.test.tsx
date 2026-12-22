@@ -229,8 +229,20 @@ describe("DemoExperience", () => {
     expect(
       screen.queryByRole("link", { name: "Import / Export" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Theme" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Labels" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "QR destination" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Appearance" }),
+    ).toBeInTheDocument();
+    // No group is left empty.
+    for (const group of [
+      "Account",
+      "Data and media",
+      "Printing and labels",
+      "Import and export",
+    ])
+      expect(screen.queryByText(group)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Help" })).toBeInTheDocument();
   });
 

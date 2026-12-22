@@ -80,8 +80,9 @@ native app:
 - **Mobile navigation**: on narrow screens, the bottom bar gives you one-tap access to **Today**,
   **Collection**, **Record**, **Activity**, and **Explore**. The top bar switches between pages
   inside the current workspace, opens **Search and commands**, and opens **Account and settings**
-  (which includes **Suppliers**, **Orders**, **Account**, **Theme**, **Labels**,
-  **Import / Export**, **Data sources**, **Help**, and **Sign out**).
+  (which includes **Suppliers**, **Orders**, **All settings**, **Account**, **Appearance**,
+  **Photo storage**, **QR destination**, **Import / Export**, **Data sources**, **Help**, and
+  **Sign out**).
 - **Installing to your Home Screen**: you can add Florabase to your phone's Home Screen so it opens
   in its own window like an app.
 - **Important note for iPhone and iPad (iOS / iPadOS)**: when you add Florabase to the iOS Home
