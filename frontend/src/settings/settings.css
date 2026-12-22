@@ -7,21 +7,150 @@
     gap: var(--space-4);
     width: 100%;
   }
-  /* Cards span the page; forms keep a readable line length inside them. */
-  .settings-panel form {
-    max-inline-size: 44rem;
-  }
   .settings-panel {
     display: grid;
+    align-content: start;
     gap: var(--space-3);
+    min-width: 0;
     padding: var(--space-4);
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
     background: var(--surface);
   }
-  .settings-panel :is(h2, h3),
-  .settings-panel p {
+  .settings-panel :is(h2, h3, p) {
     margin: 0;
+  }
+  .settings-panel h2 {
+    font: var(--type-h3);
+  }
+  .settings-panel__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .settings-panel__header:empty {
+    display: none;
+  }
+  .settings-panel__header > button {
+    margin-inline-start: auto;
+  }
+
+  /* One setting: text and scope on the left, its control on the right (SETTINGS-UX-001). */
+  .setting-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    gap: var(--space-2) var(--space-6);
+    align-items: center;
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border);
+  }
+  .settings-panel__header:empty + .setting-row {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+  .setting-row--stacked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setting-row--toggle {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .setting-row__text {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+    max-inline-size: 44rem;
+  }
+  .setting-row__label {
+    font: var(--type-strong);
+  }
+  .setting-scope {
+    padding: 0.125rem var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .setting-row__control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .setting-row--stacked .setting-row__control {
+    justify-content: flex-start;
+  }
+  .setting-row__control > :is(input, select) {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+  .setting-row__control > form {
+    flex: 1 1 100%;
+  }
+  .setting-row__toggle {
+    display: grid;
+    place-items: center;
+    inline-size: var(--control-height-touch);
+    block-size: var(--control-height-touch);
+    cursor: pointer;
+  }
+  .setting-row__toggle input[type="checkbox"] {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    margin: 0;
+  }
+  .setting-row__message {
+    grid-column: 1 / -1;
+  }
+  .setting-row__message[role="status"] {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .setting-row__value {
+    font: var(--type-data);
+  }
+  @media (max-width: 48rem) {
+    .setting-row--inline {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .setting-row--inline .setting-row__control {
+      justify-content: flex-start;
+    }
+  }
+
+  /* Settings overview: one card per group. */
+  .settings-content--overview {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  }
+  .settings-links {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .settings-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font: var(--type-strong);
+  }
+  .settings-links p {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .settings-links a {
+      min-block-size: var(--control-height-touch);
+    }
+  }
+
+  /* Cards span the page; forms keep a readable line length inside them. */
+  .settings-panel form {
+    max-inline-size: 44rem;
   }
   .settings-panel input:not([type="radio"], [type="checkbox"]),
   .settings-panel textarea {
@@ -31,40 +160,9 @@
   .settings-panel p {
     overflow-wrap: anywhere;
   }
-  .settings-tools {
-    display: grid;
-    gap: var(--space-3);
-  }
-  .settings-tools a {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-small);
-    text-decoration: none;
-  }
   .settings-panel form {
     display: grid;
     gap: var(--space-2);
-  }
-  .settings-tools a > span:first-child {
-    display: grid;
-    gap: var(--space-1);
-    min-width: 0;
-  }
-  .settings-tools a span span {
-    color: var(--text-muted);
-    font: var(--type-small);
-  }
-  .settings-tool-open {
-    white-space: nowrap;
-    color: var(--primary);
-    font: var(--type-small);
-  }
-  .settings-tools a:hover {
-    background: var(--surface-hover);
   }
   .application-shell:has(.settings-workspace) {
     height: auto;
@@ -84,17 +182,6 @@
     overflow: visible;
   }
 
-  /* Browser-local appearance preferences do not participate in the General form. */
-  .appearance-settings fieldset {
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .appearance-settings legend {
-    margin-bottom: var(--space-2);
-    font: var(--type-strong);
-  }
   .appearance-options {
     display: flex;
     flex-wrap: wrap;
@@ -122,10 +209,6 @@
     margin: 0;
     flex: none;
   }
-  .appearance-settings .appearance-mode-control {
-    width: max-content;
-    max-width: 100%;
-  }
   .appearance-preview {
     display: flex;
     align-items: center;
@@ -147,10 +230,6 @@
   }
 
   /* Help and Data sources (UI-REVIEW-001). */
-  .help-content {
-    display: grid;
-    gap: var(--space-4);
-  }
   .help-concepts {
     display: grid;
     grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr);
@@ -203,13 +282,6 @@
     }
   }
 
-  .device-sessions-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
   .device-sessions-empty {
     color: var(--text-muted);
   }
@@ -306,14 +378,6 @@
   .reference-status-badge--muted {
     background: var(--surface-subtle);
     color: var(--text-muted);
-  }
-
-  .common-names-language__controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 0.75rem;
-    margin-top: 0.75rem;
   }
 
   .api-token-form {
