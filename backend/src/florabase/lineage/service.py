@@ -1,12 +1,15 @@
 from dataclasses import dataclass
-from typing import Literal, cast
+from typing import Literal, cast, get_args
 from uuid import UUID
 
 from sqlalchemy import TextClause, select, text
 from sqlalchemy.orm import Session
 
+from florabase.attachments.model import Attachment, AttachmentState
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_identities.schemas import BotanicalIdentityResponse
+from florabase.collection_photos.model import BotanicalIdentityCoverImage, MediaAsset
+from florabase.collection_photos.primary import primary_summaries
 from florabase.crosses.model import Cross, ExternalParent
 from florabase.cuttings.model import PropagationAttempt, SourceKind, VegetativeLot
 from florabase.harvests.conversion_model import HarvestSeedLotConversion
@@ -26,6 +29,7 @@ from florabase.lineage.schemas import (
     LineageEdge,
     LineageKind,
     LineageNode,
+    LineagePhoto,
     LineageResponse,
     PlantGroupLineageNode,
     PlantLineageNode,
@@ -715,6 +719,67 @@ _IDENTITY_EDGES = text(
 
 MAX_IDENTITY_GRAPH = 500
 
+# Sowings have no photo of their own in the model.
+_PhotoKind = Literal["seed_lot", "plant", "plant_group", "vegetative_lot", "propagation_attempt"]
+_PHOTO_KINDS: tuple[_PhotoKind, ...] = get_args(_PhotoKind)
+
+
+def _stored_covers(database: Session, identity_ids: set[UUID]) -> dict[UUID, str]:
+    """Covers with a copy in Florabase; a remote-only cover is never returned."""
+    statement = (
+        select(
+            BotanicalIdentityCoverImage.botanical_identity_id,
+            MediaAsset.id,
+            Attachment.sha256,
+        )
+        .join(MediaAsset, MediaAsset.id == BotanicalIdentityCoverImage.media_asset_id)
+        .join(Attachment, Attachment.id == MediaAsset.attachment_id)
+        .where(
+            BotanicalIdentityCoverImage.botanical_identity_id.in_(identity_ids),
+            MediaAsset.state == "active",
+            Attachment.state == AttachmentState.ACTIVE,
+        )
+    )
+    return {
+        identity_id: f"/api/v1/media-assets/{asset_id}/thumbnail?v={checksum}"
+        for identity_id, asset_id, checksum in database.execute(statement)
+    }
+
+
+def _photos(
+    database: Session,
+    identity_id: UUID,
+    nodes: dict[LineageKey, AncestryNode],
+    members: set[LineageKey],
+) -> dict[LineageKey, LineagePhoto]:
+    """The record's primary photo, else its species' cover; the same order as RecordVisual.
+
+    A fixed number of queries for the whole graph: at most three per kind and one for covers.
+    """
+    photos: dict[LineageKey, LineagePhoto] = {}
+    for kind in _PHOTO_KINDS:
+        ids = [item_id for node_kind, item_id in nodes if node_kind == kind]
+        for item_id, summary in primary_summaries(database, kind, ids).items():
+            # An external reference without a stored copy stays remote: not shown here.
+            if summary.thumbnail_url and summary.thumbnail_url.startswith("/api/"):
+                photos[(kind, item_id)] = LineagePhoto(
+                    thumbnail_url=summary.thumbnail_url, source="record"
+                )
+    identities: dict[LineageKey, UUID] = {}
+    for key, node in nodes.items():
+        summary_identity = getattr(node.record, "botanical_identity", None)
+        if summary_identity is not None:
+            identities[key] = summary_identity.id
+        elif key in members:
+            # Sowings and attempts belong to the identity through their source.
+            identities[key] = identity_id
+    missing = {identities[key] for key in nodes if key not in photos and key in identities}
+    covers = _stored_covers(database, missing) if missing else {}
+    for key, owner in identities.items():
+        if key not in photos and owner in covers:
+            photos[key] = LineagePhoto(thumbnail_url=covers[owner], source="identity_cover")
+    return photos
+
 
 def identity_graph(
     database: Session, identity: BotanicalIdentity, *, limit: int = MAX_IDENTITY_GRAPH
@@ -759,13 +824,18 @@ def identity_graph(
         )
     keys = [*returned, *external]
     nodes = _nodes(database, keys)
+    photos = _photos(database, identity.id, nodes, returned_set)
     return IdentityLineageGraph(
         botanical_identity=_identity_summary(identity),
         total=len(members),
         limit=limit,
         truncated=len(members) > len(returned),
         nodes=[
-            IdentityLineageNode(**nodes[key].model_dump(), in_identity=key in returned_set)
+            IdentityLineageNode(
+                **nodes[key].model_dump(),
+                in_identity=key in returned_set,
+                photo=photos.get(key),
+            )
             for key in keys
         ],
         edges=edges,

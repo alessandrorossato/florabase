@@ -22,6 +22,15 @@
 - Checks: map suites, dark and light Chromium captures at four zoom levels, all five density classes
   over mountains, forest, desert, ice and sea.
 
+## 2026-12-22 — Lineage as a photo tree (`LINEAGE-005`)
+
+- `GET /lineage/identities/{id}/graph` adds an optional stored `photo` per node (own photo, else
+  species cover) with a constant number of queries. No migration.
+- The identity lineage page is a list of lines, one line as a photo tree and a strip for the selected
+  record. Pollen parents are named; before, a cross looked like a second producer.
+- Checks: lineage suites (backend on PostgreSQL, frontend), Chromium at 1440x900 dark and 390x844
+  light, keyboard, full screen, a cross inside and outside the identity, records without photos.
+
 ## 2026-12-21 — Batch beta.15 D (`ci/batch-beta15-d`)
 
 - Integrated four sources on `origin/main` `30b2c265`, in merge order: `IDENTITY-USAGE-001`

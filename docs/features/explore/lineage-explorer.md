@@ -89,7 +89,25 @@ left-out member is never shown as foreign. Unknown identity: 404 `botanical_iden
 
 UI: Explore → **Lineage** (`#/lineage`) searches identities, Seed lots, Sowings, Plants and Plant
 groups through `/api/v1/search`; identities open `#/lineage/identity/{id}`, records open the
-explorer. The identity page draws one stem per recorded line (roots in response order, identity
-records first), with relationship verbs, origin notes, dashed cards for records outside the
-identity, a reference for a record already drawn under another parent, and a separate **Without
-recorded relationships** list. The identity overview links to it. No schema change.
+explorer. The identity overview links to it. No schema change.
+
+### Photo tree (LINEAGE-005)
+
+Each node also carries an optional `photo` (`thumbnail_url`, `source`): the record's primary photo
+(`record`), else its species' cover (`identity_cover`), else nothing. The order is the one
+`RecordVisual` uses. Sowings have no photo of their own. Only copies stored in Florabase are
+returned, so a lineage page never loads a remote image, and the number of queries does not depend on
+the number of records (`test_lineage_photos.py`).
+
+The identity page lists the recorded lines with small photos and shows one line at a time as a tree:
+round photo, kind icon and name. A status other than active or completed, "Outside this identity"
+and "2 parents" are words under the node. The strip below describes the selected record: kind,
+status, origin, recorded parents (seed or pollen) with the evidence, **Ancestry** and **Open**. A
+species cover is called "Species photo" there and in the node's accessible name.
+
+- A record with parents in two lines is in both; reached twice in one line, it is drawn once and
+  then referenced. A selfed plant is one parent with both roles.
+- Records with no recorded relationship are the last entry, **On their own**.
+- Nodes are buttons in nested lists and the joints are decorative. Following a parent moves focus
+  to it. On a phone the list is a selector and the tree scrolls inside its own box.
+- `#/lineage/{kind}/{id}` and the record's Lineage tab keep their layout.

@@ -11930,6 +11930,16 @@
             ],
             "title": "Origin"
           },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineagePhoto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "record": {
             "discriminator": {
               "mapping": {
@@ -13263,6 +13273,29 @@
           "child_id"
         ],
         "title": "LineageEdge",
+        "type": "object"
+      },
+      "LineagePhoto": {
+        "description": "A stored thumbnail: the record's own photo, or its species' cover as a reference.",
+        "properties": {
+          "source": {
+            "enum": [
+              "record",
+              "identity_cover"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "thumbnail_url": {
+            "title": "Thumbnail Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thumbnail_url",
+          "source"
+        ],
+        "title": "LineagePhoto",
         "type": "object"
       },
       "LineageResponse": {
