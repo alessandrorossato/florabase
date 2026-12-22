@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — One form contract (`FORM-VALIDATION-001`)
+
+- One form contract (`FormLayout`, `FormSection`, `Field`, `FormSteps`) replaces `FormSections` and
+  `formValidation.ts`; server errors are mapped to fields by code and path, never by wording, and
+  tabbed forms are gone. Re-identify, reconciliation, schedule, journal, germination, media and
+  "add synonym" stay for later.
+- `make check` passed (backend 1,845, frontend 2,117 tests); independent review with a browser check
+  of the order dialog at 1440x900 and the supplier form errors at 360x800. Canonical FULL pending.
+
 ## 2026-12-21 — Batch beta.15 D (`ci/batch-beta15-d`)
 
 - Integrated four sources on `origin/main` `30b2c265`, in merge order: `IDENTITY-USAGE-001`

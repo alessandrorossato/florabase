@@ -30,6 +30,9 @@ to know.
 
 ### Changed
 
+- **One way to fill in forms (`FORM-VALIDATION-001`):** create and edit forms work the same
+  everywhere: all sections on one page, each error next to its field with a summary, and one action
+  bar that stays in reach on phones.
 - **Consistent pages and record headers (`UI-FOUNDATIONS-001`):** every directory and every record
   page now uses one shared page header and one record frame, so titles, breadcrumbs, tabs and the
   Actions menu sit in the same place everywhere and the record header keeps its height when you
