@@ -1,3 +1,5 @@
+import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
 import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import { useContext, useEffect, useId, useRef, useState } from "react";
@@ -184,6 +186,12 @@ export function HarvestScreen({
   };
 
   const [identities, setIdentities] = useState<ReferenceChoice[]>([]);
+  // A failed read belongs to the record or list it was for; a value already on screen stays.
+  const readKey = initialId ?? `list:${identity}`;
+  const [readFailure, setReadFailure] = useState<{
+    key: string;
+    count: number;
+  } | null>(null);
   useEffect(() => {
     if (storedMode || !authorized) return;
     const controller = new AbortController();
@@ -193,7 +201,7 @@ export function HarvestScreen({
     void request
       .then((result) => {
         if (controller.signal.aborted) return;
-        setError(null);
+        setReadFailure(null);
         if (Array.isArray(result)) {
           setRecords(result);
           if (!identity)
@@ -213,7 +221,11 @@ export function HarvestScreen({
           failure.status === 404
         )
           setMissingId(initialId);
-        else setError(t("harvestScreen.couldNotLoadHarvestsPlease"));
+        else
+          setReadFailure((previous) => ({
+            key: readKey,
+            count: previous?.key === readKey ? previous.count + 1 : 1,
+          }));
       });
     return () => {
       controller.abort();
@@ -225,8 +237,11 @@ export function HarvestScreen({
     identity,
     authorized,
     capability,
+    readKey,
     sessionExpired,
   ]);
+  const failedRead = readFailure?.key === readKey ? readFailure : null;
+  const hasValue = initialId ? detail?.id === initialId : Boolean(records);
   const filtered = records?.filter(
     (record) =>
       (!identity || record.source.botanical_identity.id === identity) &&
@@ -696,9 +711,17 @@ export function HarvestScreen({
         />
       )}
 
-      {error && (
+      {failedRead && hasValue && !storedMode && (
+        <StaleNotice
+          failures={failedRead.count}
+          onRetry={() => {
+            setAttempt((value) => value + 1);
+          }}
+        />
+      )}
+      {(error ?? (failedRead && !hasValue)) && (
         <div className="notice notice--error" role="alert">
-          <p>{error}</p>
+          <p>{error ?? t("harvestScreen.couldNotLoadHarvestsPlease")}</p>
           <button
             type="button"
             onClick={() => {
@@ -1015,7 +1038,8 @@ export function HarvestScreen({
             headingRef={detailHeading}
           />
         ) : (
-          !error && (
+          !error &&
+          !failedRead && (
             <DetailLoading
               eyebrow={t("harvestScreen.harvest")}
               label={t("harvestScreen.loadingHarvestDetail")}
@@ -1043,8 +1067,10 @@ export function HarvestScreen({
         />
       ) : (
         <>
-          {!records && !error && (
-            <p role="status">{t("harvestScreen.loadingHarvests")}</p>
+          {!records && !error && !failedRead && (
+            <LoadingRegion label={t("harvestScreen.loadingHarvests")}>
+              <DirectorySkeleton />
+            </LoadingRegion>
           )}
           {filtered && (
             <DirectoryWorkspace>

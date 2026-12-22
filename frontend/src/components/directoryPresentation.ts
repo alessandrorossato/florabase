@@ -1,3 +1,4 @@
+import { isLeavingPage } from "../shell/shownPage";
 import { useCallback, useEffect, useState } from "react";
 
 export type DirectoryView = "list" | "gallery";
@@ -45,6 +46,7 @@ export function useDirectoryPresentation(surface: PresentationSurface) {
   );
   useEffect(() => {
     const sync = () => {
+      if (isLeavingPage()) return;
       setView(readDirectoryPresentation(surface));
     };
     window.addEventListener("hashchange", sync);

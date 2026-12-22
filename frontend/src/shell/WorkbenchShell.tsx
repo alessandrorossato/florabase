@@ -1,3 +1,5 @@
+import { ConnectionStatus, type Connection } from "./ConnectionStatus";
+import { isLeavingPage } from "./shownPage";
 import {
   Fragment,
   lazy,
@@ -23,7 +25,6 @@ import { lightHaptic } from "../mobile/haptics";
 import { isNativeShell } from "../mobile/runtime";
 import { requestNativeScan } from "../mobile/scanRequest";
 import { syncSystemBars } from "../mobile/systemBars";
-import { useOutboxWaitingCount } from "../field-capture/outbox/context";
 import { SavedViewRemoval } from "./SavedViewRemoval";
 import {
   currentLink,
@@ -67,6 +68,9 @@ const panelPreferenceKey = "florabase.workbench.panel-collapsed.v1";
 // width (M8 R1). Opening the panel from the rail on that page keeps it open there.
 const recordPagePattern =
   /^#\/(seeds|sowings|plants|plant-groups|harvests|suppliers|orders|locations|identities)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[?/]|$)/i;
+
+const isPlaced = (section: Section) =>
+  !isRecordSection(section) && section !== "not-found";
 
 function readCollapsed() {
   try {
@@ -346,28 +350,32 @@ function LinkGroup({
 export function WorkbenchShell({
   section,
   hash,
+  page = { section, hash },
   signedInAs,
   signingOut,
   signOutDisabled = false,
   demoReadOnly = false,
   onSignOut,
   onNavigate,
+  connection,
   children,
 }: {
   section: Section;
   hash: string;
+  /** The page still on screen while the one in the address loads (ASYNC-STATE-001). */
+  page?: { section: Section; hash: string };
   signedInAs: string;
   signingOut: boolean;
   signOutDisabled?: boolean;
   demoReadOnly?: boolean;
   onSignOut: () => void;
   onNavigate: (href: string) => void;
+  connection?: Connection;
   children: ReactNode;
 }) {
   const routeWorkspace = workspaceOf(section);
-  const outboxWaitingCount = useOutboxWaitingCount();
   const [storedCollapsed, setCollapsed] = useState(readCollapsed);
-  const collapsed = storedCollapsed || recordPagePattern.test(hash);
+  const collapsed = storedCollapsed || recordPagePattern.test(page.hash);
   const savedViews = useSavedViewLinks();
   const [removal, setRemoval] = useState<SavedViewLink | null>(null);
   const removalTrigger = useRef<HTMLElement | null>(null);
@@ -514,13 +522,16 @@ export function WorkbenchShell({
       pill.left + pill.width / 2 - (box.left + box.width / 2);
   }, [hash]);
 
+  const pageHash = page.hash;
   // MOBILE-UX-001 scroll restoration: Back returns to where the page was left. Positions are
   // kept for this session only; forward navigation still starts at the top (App).
   const scrollPositions = useRef(new Map<string, number>());
-  const scrolledHash = useRef(hash);
+  const scrolledHash = useRef(pageHash);
   const poppedHistory = useRef(false);
   useEffect(() => {
     const record = () => {
+      // A page that is only waiting to be replaced keeps the position it was left at.
+      if (isLeavingPage()) return;
       scrollPositions.current.set(scrolledHash.current, window.scrollY);
     };
     const popped = (event: Event) => {
@@ -535,11 +546,24 @@ export function WorkbenchShell({
     };
   }, []);
   useLayoutEffect(() => {
-    scrolledHash.current = hash;
-    const target = scrollPositions.current.get(hash) ?? 0;
+    const previous = scrolledHash.current;
+    scrolledHash.current = pageHash;
+    const target = scrollPositions.current.get(pageHash) ?? 0;
     const restore = poppedHistory.current && target > 0;
     poppedHistory.current = false;
-    if (!restore) return;
+    if (!restore) {
+      // The previous page stays until this one is drawn, so its position has to be reset here.
+      // An activity's address opens a dialog over the Schedule: the list behind it stays put.
+      if (
+        window.scrollY > 0 &&
+        pageOfHash(previous) !== pageOfHash(pageHash) &&
+        !(
+          previous.startsWith("#/schedule") && pageHash.startsWith("#/schedule")
+        )
+      )
+        window.scrollTo(0, 0);
+      return;
+    }
     // The page loads its records asynchronously; wait (up to 2 s) until it is tall enough.
     let attempts = 0;
     let timer: number | undefined;
@@ -557,7 +581,7 @@ export function WorkbenchShell({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [hash]);
+  }, [pageHash]);
 
   useEffect(() => {
     try {
@@ -631,11 +655,11 @@ export function WorkbenchShell({
 
   const isRecordRoute = isRecordSection(section);
   // Record pages and unknown addresses belong to no workspace: no rail item is current.
-  const placed = !isRecordRoute && section !== "not-found";
+  const placed = isPlaced(section);
   const pageTitle = usePageTitle(
     shell,
-    hash,
-    placed ? routeWorkspace.label : null,
+    pageHash,
+    isPlaced(page.section) ? workspaceOf(page.section).label : null,
   );
   /** "page" on the workspace's own page, "true" on one of its other pages (UX-01). */
   const currentOf = (id: WorkspaceId) =>
@@ -661,7 +685,9 @@ export function WorkbenchShell({
   const inMore = placed && !phoneBarWorkspaces.includes(routeWorkspace.id);
   // Today, Record, and detail pages have no section strip on a phone (their header says where you are).
   const noStrip =
-    section === "dashboard" || !placed || recordPagePattern.test(hash);
+    page.section === "dashboard" ||
+    !isPlaced(page.section) ||
+    recordPagePattern.test(pageHash);
   const canScan = isNativeShell() || !demoReadOnly;
 
   return (
@@ -705,9 +731,9 @@ export function WorkbenchShell({
             {/* F-08: the page or record title; the page's own h1 is what assistive tech reads. */}
             <span className="wb-mobile-title" aria-hidden="true">
               {pageTitle ??
-                (isRecordRoute
+                (isRecordSection(page.section)
                   ? t("workbenchShell.record")
-                  : routeWorkspace.label)}
+                  : workspaceOf(page.section).label)}
             </span>
           </div>
           {!demoReadOnly && (
@@ -764,6 +790,9 @@ export function WorkbenchShell({
           >
             <Icon name="search" shell />
           </button>
+          {connection && (
+            <ConnectionStatus connection={connection} follow={follow} />
+          )}
           <div className="wb-mobilebar">
             <button
               type="button"
@@ -901,11 +930,6 @@ export function WorkbenchShell({
                 >
                   <Icon name="add" shell />
                   {t("workbenchShell.record")}
-                  {outboxWaitingCount > 0 && (
-                    <span className="wb-outbox-badge">
-                      {outboxWaitingCount}
-                    </span>
-                  )}
                 </button>
               )}
               <a

@@ -60,15 +60,6 @@
     font: var(--type-body);
   }
 
-  .native-update-live {
-    position: fixed;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   .native-update-notice {
     position: fixed;
     inset-block-end: max(
@@ -176,7 +167,6 @@
 
   @media print {
     .native-update-notice,
-    .native-update-live,
     .native-image-viewer {
       display: none;
     }

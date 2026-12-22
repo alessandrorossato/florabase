@@ -1,3 +1,11 @@
+import {
+  DirectorySkeleton,
+  LoadingRegion,
+  ToolbarSkeleton,
+} from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
+import { keepAfterFailedRead } from "../components/async/asyncState";
+import { readDirectoryPresentation } from "../components/directoryPresentation";
 import { PageFrame } from "../components/PageFrame";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
@@ -143,12 +151,12 @@ const tComponents = getT(componentsCatalog);
 
 type CollectionState =
   | { status: "loading" }
-  | { status: "ready"; sowings: SowingResponse[] }
+  | { status: "ready"; sowings: SowingResponse[]; failures?: number }
   | { status: "error" };
 type DetailState =
   | { status: "idle" }
   | { status: "loading"; id: string }
-  | { status: "ready"; sowing: SowingResponse }
+  | { status: "ready"; sowing: SowingResponse; failures?: number }
   | { status: "error"; id: string; notFound?: boolean };
 type SaveState =
   | { status: "idle" }
@@ -1202,7 +1210,7 @@ export function SowingScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setCollection({ status: "error" });
+        else setCollection(keepAfterFailedRead);
       });
     return () => {
       controller.abort();
@@ -1221,10 +1229,13 @@ export function SowingScreen({
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
         else
-          setDetail({
-            status: "error",
-            id: selectedId,
-            notFound: error instanceof ApiError && error.status === 404,
+          setDetail((current) => {
+            const notFound = error instanceof ApiError && error.status === 404;
+            return !notFound &&
+              current.status === "ready" &&
+              current.sowing.id === selectedId
+              ? { ...current, failures: (current.failures ?? 0) + 1 }
+              : { status: "error", id: selectedId, notFound };
           });
       });
     return () => {
@@ -1333,7 +1344,7 @@ export function SowingScreen({
             {sowingPage.title}
           </span>
         ) : (
-          <PageFrame {...sowingPage} />
+          <PageFrame {...sowingPage} tools={<ToolbarSkeleton />} />
         )}
         {initialId ? (
           <DetailLoading
@@ -1346,7 +1357,9 @@ export function SowingScreen({
             className="sowing-detail"
           />
         ) : (
-          <p role="status">{t("sowingScreen.loadingSowings")}</p>
+          <LoadingRegion label={t("sowingScreen.loadingSowings")}>
+            <DirectorySkeleton view={readDirectoryPresentation("sowings")} />
+          </LoadingRegion>
         )}
       </section>
     );
@@ -2006,6 +2019,14 @@ export function SowingScreen({
             mobileDetail || isCreatePage ? "is-detail-view" : undefined
           }
         >
+          {collection.status === "ready" && collection.failures && (
+            <StaleNotice
+              failures={collection.failures}
+              onRetry={() => {
+                setAttempt((value) => value + 1);
+              }}
+            />
+          )}
           {!(mobileDetail || isCreatePage) && collection.status === "ready" && (
             <DirectoryResults
               count={filtered.length}
@@ -2315,6 +2336,14 @@ export function SowingScreen({
               ) : selected ? (
                 mobileDetail ? (
                   <div className="selected-seed selected-sowing">
+                    {detail.status === "ready" && detail.failures && (
+                      <StaleNotice
+                        failures={detail.failures}
+                        onRetry={() => {
+                          setDetailAttempt((value) => value + 1);
+                        }}
+                      />
+                    )}
                     <Detail
                       sowing={selected}
                       headingRef={detailHeading}

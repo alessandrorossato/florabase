@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { AnnouncerProvider } from "../components/announcer/AnnouncerProvider";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -30,14 +31,20 @@ describe("NativeUpdateBanner", () => {
     async (serverVersion, appVersion, label, sentence) => {
       const user = userEvent.setup();
       render(
-        <NativeUpdateBanner
-          serverVersion={serverVersion}
-          appVersion={appVersion}
-        />,
+        <AnnouncerProvider>
+          <NativeUpdateBanner
+            serverVersion={serverVersion}
+            appVersion={appVersion}
+          />
+        </AnnouncerProvider>,
       );
       const notice = screen.getByRole("complementary", { name: label });
       expect(notice).toHaveTextContent(sentence);
-      expect(screen.getByRole("status")).toHaveTextContent(sentence);
+      await waitFor(() => {
+        expect(document.querySelector("[data-announcer]")).toHaveTextContent(
+          sentence,
+        );
+      });
       expect(notice).toHaveTextContent(serverVersion);
       expect(notice).toHaveTextContent(appVersion);
       await user.click(screen.getByRole("button", { name: "Later" }));

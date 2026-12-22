@@ -1,3 +1,11 @@
+import {
+  DirectorySkeleton,
+  LoadingRegion,
+  ToolbarSkeleton,
+} from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
+import { keepAfterFailedRead } from "../components/async/asyncState";
+import { readDirectoryPresentation } from "../components/directoryPresentation";
 import { PageFrame } from "../components/PageFrame";
 import {
   useCallback,
@@ -210,7 +218,7 @@ type PlantRecord =
   | { kind: "group"; value: PlantGroupResponse };
 type CollectionState =
   | { status: "loading" }
-  | { status: "ready"; records: PlantRecord[] }
+  | { status: "ready"; records: PlantRecord[]; failures?: number }
   | { status: "error" };
 type DetailState =
   | { status: "idle" }
@@ -1973,7 +1981,7 @@ export function PlantScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setCollection({ status: "error" });
+        else setCollection(keepAfterFailedRead);
       });
     return () => {
       controller.abort();
@@ -2196,7 +2204,7 @@ export function PlantScreen({
             {plantPage.title}
           </span>
         ) : (
-          <PageFrame {...plantPage} />
+          <PageFrame {...plantPage} tools={<ToolbarSkeleton />} />
         )}
         {initialId ? (
           <DetailLoading
@@ -2209,7 +2217,9 @@ export function PlantScreen({
             className="plant-detail"
           />
         ) : (
-          <p role="status">{t("plantScreen.loadingPlants")}</p>
+          <LoadingRegion label={t("plantScreen.loadingPlants")}>
+            <DirectorySkeleton view={readDirectoryPresentation("plants")} />
+          </LoadingRegion>
         )}
       </section>
     );
@@ -3811,6 +3821,14 @@ export function PlantScreen({
                   : undefined
               }
             >
+              {collection.status === "ready" && collection.failures && (
+                <StaleNotice
+                  failures={collection.failures}
+                  onRetry={() => {
+                    setAttempt((value) => value + 1);
+                  }}
+                />
+              )}
               {!(mobileDetail || isCreateOrExtractPage) &&
                 collection.status === "ready" && (
                   <DirectoryResults

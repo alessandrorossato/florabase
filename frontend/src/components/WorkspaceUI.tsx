@@ -1,7 +1,9 @@
 import "./status.css";
-import { useId, type MouseEventHandler, type ReactNode } from "react";
+import { useId, useRef, type MouseEventHandler, type ReactNode } from "react";
 import { getT } from "../i18n";
 import { componentsCatalog } from "../i18n/catalogs/components";
+import { useFocusAfterRemoval } from "./async/focusAfterRemoval";
+import { SkeletonValue } from "./async/Skeleton";
 import { ErrorReference } from "../shell/ServerErrorNotice";
 const t = getT(componentsCatalog);
 
@@ -28,7 +30,8 @@ export function Metric({
   href,
 }: {
   label: string;
-  value: number;
+  /** `undefined` while the count is loading; it is never shown as 0. */
+  value: number | undefined;
   context: string;
   href: string;
 }) {
@@ -37,11 +40,11 @@ export function Metric({
     <a
       className="ui-metric"
       href={href}
-      aria-label={`${label}: ${String(value)}`}
+      aria-label={value === undefined ? label : `${label}: ${String(value)}`}
       aria-describedby={contextId}
     >
       <span className="ui-metric__label">{label}</span>
-      <strong className="ui-metric__value">{value}</strong>
+      <strong className="ui-metric__value">{value ?? <SkeletonValue />}</strong>
       <span id={contextId} className="ui-metric__context">
         {context}
       </span>
@@ -195,8 +198,10 @@ export function ErrorState({
   onRetry: () => void;
   requestId?: string | null;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusAfterRemoval(ref);
   return (
-    <div className="ui-state ui-state--error" role="alert">
+    <div className="ui-state ui-state--error" role="alert" ref={ref}>
       <p>{children}</p>
       {requestId && <ErrorReference requestId={requestId} />}
       <button type="button" className="button--secondary" onClick={onRetry}>

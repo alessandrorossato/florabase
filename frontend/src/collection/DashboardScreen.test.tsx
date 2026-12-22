@@ -76,7 +76,7 @@ test("empty collection preserves all operational areas and uses the local calend
   ).toBeInTheDocument();
   for (const name of ["Next work", "Recent activity"])
     expect(screen.getByRole("heading", { name })).toBeInTheDocument();
-  expect(screen.getByText(/No planned activities/)).toBeInTheDocument();
+  expect(await screen.findByText(/No planned activities/)).toBeInTheDocument();
   expect(screen.getByText(/No recent activity/)).toBeInTheDocument();
   expect(get).toHaveBeenCalledWith(
     auth.capability,
@@ -331,6 +331,7 @@ test("sections follow the work-first order in the DOM, which is also the visual 
     "Collection snapshot",
     "To review",
   ]);
+  await screen.findByText(/^Nothing is overdue/);
   expect(container.querySelector(".today")?.firstElementChild).toHaveClass(
     "today-lede",
   );
@@ -429,10 +430,9 @@ test("Record renders the shared Record choice grid and links to #/record", async
     "href",
     "#/record",
   );
-  expect(screen.getByRole("link", { name: "Species: 0" })).toHaveAttribute(
-    "href",
-    "#/species-distribution?scope=current",
-  );
+  expect(
+    await screen.findByRole("link", { name: "Species: 0" }),
+  ).toHaveAttribute("href", "#/species-distribution?scope=current");
 });
 
 test("a revisit paints the last summary at once and a failed quiet re-read keeps it", async () => {

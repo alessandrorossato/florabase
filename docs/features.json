@@ -3044,6 +3044,26 @@
       "status": "implemented"
     },
     {
+      "id": "ASYNC-STATE-001",
+      "category": "ui",
+      "description": "Stable loading states: one model for first load, ready, refreshing and error, skeletons sized like the final content, section changes that keep the previous page, one connection indicator in the shell and one announcer for screen readers",
+      "acceptance_criteria": [
+        "Today, workspace homes, directories, record pages, Schedule, History and Media draw their final frame on first load with static skeletons that appear after 150 ms, are hidden from screen readers and never show an invented value",
+        "A refresh keeps the last value; a failed refresh keeps it, says it may be out of date and offers Retry; a failed first load offers Retry; a 401 goes to the session flow",
+        "After opening record A and then B, no data of A is shown under B, and after local midnight yesterday's lists are not shown as today's",
+        "On Today and the workspace homes one slow or failed part does not hide the others",
+        "A section change keeps the previous page until the next one can be drawn, with scroll, focus, title, Back and error recovery as before",
+        "One shell indicator shows offline, captures waiting with a link to the outbox, or sending, keeps Retry connection reachable, and shows nothing while all is well",
+        "Cumulative layout shift on Today and the Collection home is under 0.05 on a throttled connection at phone and desktop widths"
+      ],
+      "dependencies": [
+        "KPI-NO-REMOUNT-001",
+        "SHELL-A11Y-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TEST-DATA-001",
       "category": "testing",
       "description": "Deterministic synthetic golden dataset with independent copies for Feature Review, UAT and performance testing",

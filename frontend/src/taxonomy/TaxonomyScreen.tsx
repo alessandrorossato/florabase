@@ -1,3 +1,4 @@
+import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { PageFrame } from "../components/PageFrame";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
@@ -1149,7 +1150,9 @@ export function TaxonomyScreen() {
           </p>
         )}
         {!current && (
-          <p role="status">{t("taxonomyScreen.loadingCollectionTaxonomy")}</p>
+          <LoadingRegion label={t("taxonomyScreen.loadingCollectionTaxonomy")}>
+            <DirectorySkeleton view="tree" results="line" />
+          </LoadingRegion>
         )}
         {current?.error && (
           <div role="alert" className="taxonomy-source-notice">

@@ -141,7 +141,7 @@ test("Dashboard keeps its counts, actions, and chronological Event context", asy
     ["Plant groups", "1"],
   ]) {
     expect(
-      within(snapshot).getByRole("link", { name: `${name}: ${count}` }),
+      await within(snapshot).findByRole("link", { name: `${name}: ${count}` }),
     ).toBeInTheDocument();
   }
   expect(screen.queryByRole("button", { name: "New record" })).toBeNull();
@@ -848,7 +848,7 @@ test("Dashboard recent facts distinguish completion and owned operations from Jo
     name: "Recent activity",
   });
   expect(
-    within(activity).getAllByText("Journal", { selector: ".ui-badge" }),
+    await within(activity).findAllByText("Journal", { selector: ".ui-badge" }),
   ).toHaveLength(1);
   expect(
     within(activity).getAllByText("History", { selector: ".ui-badge" }),

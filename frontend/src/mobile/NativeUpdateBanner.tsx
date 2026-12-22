@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { useAnnounce } from "../components/announcer/context";
 import { ActionButton } from "../components/Action";
 import { useWhatsNewBlocker } from "../whats-new/deferral";
 import { compareSemver, isSameReleaseSeries } from "./semver";
@@ -49,11 +50,13 @@ export function NativeUpdateBanner({
             t("nativeUpdateBanner.yourServerIsRunningFlorabase", versions),
           ];
 
+  const announce = useAnnounce();
+  useEffect(() => {
+    if (visible) announce(message);
+  }, [announce, visible, message]);
+
   return (
     <>
-      <p className="native-update-live" role="status">
-        {visible ? message : ""}
-      </p>
       {visible && (
         <aside className="native-update-notice" aria-label={label}>
           <p>{message}</p>

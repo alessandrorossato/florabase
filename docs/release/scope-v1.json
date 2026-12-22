@@ -175,6 +175,7 @@
     "WHATS-NEW-001": "best-effort",
     "READ-CACHE-001": "best-effort",
     "KPI-NO-REMOUNT-001": "best-effort",
+    "ASYNC-STATE-001": "best-effort",
     "TEST-DATA-001": "tooling",
     "BETA-FOUNDATION-001": "record",
     "BETA-IMAGE-001": "release-work",

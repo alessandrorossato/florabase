@@ -1,4 +1,5 @@
 import {
+  useId,
   useRef,
   type ComponentProps,
   type PointerEvent,
@@ -36,6 +37,7 @@ export function BottomSheet({
   headerActions?: ReactNode;
   dismissOnBackdrop?: boolean;
 }) {
+  const hintId = useId();
   const drag = useRef<{ y: number; sheet: HTMLElement } | null>(null);
   const start = (event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || (event.target as Element).closest("button"))
@@ -69,12 +71,16 @@ export function BottomSheet({
   };
   return (
     <TaskDialog
+      describedBy={hintId}
       {...dialog}
       title={title}
       onClose={onClose}
       dismissOnBackdrop={dismissOnBackdrop}
       className={`bottom-sheet ${className}`.trim()}
     >
+      <p id={hintId} hidden>
+        {t("bottomSheet.closeHint")}
+      </p>
       <div
         className="bottom-sheet__handle"
         aria-hidden="true"

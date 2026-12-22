@@ -5,6 +5,7 @@ import type {
   ReactNode,
   RefObject,
 } from "react";
+import { RecordBodySkeleton, Skeleton } from "./async/Skeleton";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { LifecycleStatus } from "./WorkspaceUI";
 
@@ -216,7 +217,10 @@ export function DetailLoading({
       className={`collection-detail ui-detail-page detail-loading ${className}`}
     >
       <Breadcrumbs items={[...parents, { label: t("collectionUI.loading") }]} />
-      <div aria-hidden="true" className="detail-header">
+      <p className="sr-only" role="status">
+        {label}
+      </p>
+      <Skeleton className="detail-header">
         <div className="detail-identity">
           {visual && (
             <div className="detail-visual">
@@ -228,8 +232,10 @@ export function DetailLoading({
             <span className="detail-loading__title" />
           </div>
         </div>
-      </div>
-      <p role="status">{label}</p>
+      </Skeleton>
+      <Skeleton>
+        <RecordBodySkeleton />
+      </Skeleton>
     </div>
   );
 }
