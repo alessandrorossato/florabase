@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Batch beta.15 E (`ci/batch-beta15-e`)
+
+- Integrated three sources on `origin/main` `1d300a49`, in merge order: `TAXONOMY-006`
+  (`fix/taxonomy-006` `a1dd9be9`), `MAPS-BASEMAP-001` (`feat/maps-basemap-001` `7d3d22ac`) and
+  `LINEAGE-005` (`feat/lineage-005` `77d488e2`). Each enters through a `-main` branch that merges
+  `1d300a49` into it; only `docs/progress.md`, `docs/features.json` and `docs/release/scope-v1.json`
+  conflicted, and both sides were kept. OpenAPI regenerated on the lineage branch with no drift.
+  `feat/lineage-005-main` adds a unit test for photo resolution, because the merged batch fell to
+  89.97% backend unit coverage, and registers the new lineage photo integration test for the
+  verification gate. No migration.
+
 ## 2026-12-22 — Taxonomy review panel scrolls (`TAXONOMY-006`)
 
 - While a taxon was being chosen the workspace lost its `stretch` alignment: the review panel grew
