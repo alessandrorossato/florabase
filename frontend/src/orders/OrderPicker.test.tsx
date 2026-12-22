@@ -27,10 +27,15 @@ const order: OrderDetail = {
   created_at: "2026-10-08T00:00:00Z",
   updated_at: "2026-10-08T00:00:00Z",
   seed_lot_count: 0,
+  vegetative_lot_count: 0,
   seed_lots: [],
   seed_lots_total: 0,
   seed_lots_offset: 0,
   seed_lots_limit: 50,
+  vegetative_lots: [],
+  vegetative_lots_total: 0,
+  vegetative_lots_offset: 0,
+  vegetative_lots_limit: 50,
 };
 function Editor() {
   const [value, setValue] = useState(order.id);

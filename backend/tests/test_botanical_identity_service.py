@@ -129,36 +129,39 @@ def test_update_corrects_the_same_identity_and_rejects_a_duplicate() -> None:
 def test_delete_allows_unused_identity_and_rejects_collection_references() -> None:
     identity = BotanicalIdentity(id=uuid7(), scientific_name="Acer palmatum")
     database = MagicMock()
-    database.scalar.side_effect = [identity.id, 0, None, 0, 0, 0, 0, 0, 0, 0, 0, 0, None]
+    database.get.return_value = identity
+    # lock row + 7 collection + 1 cover + 3 history + 6 enrichment = 18 scalar calls
+    database.scalar.side_effect = [identity] + [0] * 17
     delete_botanical_identity(database, identity)
     database.delete.assert_called_once_with(identity)
 
     database = MagicMock()
-    database.scalar.side_effect = [identity.id, 0, None, 0, 0, 0, 0, 0, 1, 0, 0, 0]
-    with pytest.raises(BotanicalIdentityReferencedError):
+    database.get.return_value = identity
+    # seed_lots = 1
+    database.scalar.side_effect = [identity, 1] + [0] * 16
+    with pytest.raises(BotanicalIdentityReferencedError) as ref_exc:
         delete_botanical_identity(database, identity)
+    assert [(b.kind, b.count) for b in ref_exc.value.blockers] == [("seed_lots", 1)]
     database.delete.assert_not_called()
 
     database = MagicMock()
-    database.scalar.return_value = 1
-    with pytest.raises(BotanicalIdentityCoverReferencedError):
+    database.get.return_value = identity
+    # cover_image = 1 (8th count after 7 collection counts)
+    database.scalar.side_effect = [identity] + [0] * 7 + [1] + [0] * 9
+    with pytest.raises(BotanicalIdentityCoverReferencedError) as cover_exc:
         delete_botanical_identity(database, identity)
+    assert [(b.kind, b.count) for b in cover_exc.value.blockers] == [("cover_image", 1)]
     database.delete.assert_not_called()
 
 
-def test_delete_rejects_retained_native_range_source_applications() -> None:
+def test_delete_auto_purges_enrichment_applications_when_unused() -> None:
     identity = BotanicalIdentity(id=uuid7(), scientific_name="Acer palmatum")
     database = MagicMock()
-    database.scalar.side_effect = [identity.id, 0, None, 1, 0, 0, 0, 0, 0, 0, 0]
-    with pytest.raises(BotanicalIdentityReferencedError):
-        delete_botanical_identity(database, identity)
-    database.delete.assert_not_called()
-
-    database = MagicMock()
-    database.scalar.side_effect = [identity.id, 0, None, 0, 1, 0, 0, 0, 0, 0, 0]
-    with pytest.raises(BotanicalIdentityReferencedError):
-        delete_botanical_identity(database, identity)
-    database.delete.assert_not_called()
+    database.get.return_value = identity
+    # NativeRangeApplication = 1, BotanicalProfileFieldApplication = 1; zero blockers
+    database.scalar.side_effect = [identity] + [0] * 11 + [1, 1, 0, 0, 0, 0]
+    delete_botanical_identity(database, identity)
+    database.delete.assert_called_once_with(identity)
 
 
 def test_directory_uses_one_aggregate_query_and_maps_cover_and_collection_counts() -> None:
@@ -895,6 +898,7 @@ def test_correct_accepted_name_and_merge_duplicate_identity_complete_flows() -> 
         [],  # vegetative_lot_ids
         [],  # identification_ids
         [act_id],  # scheduled_activity_ids
+        [],  # external_parent_ids
         [],  # surv_ext_providers
         [ext_link],  # duplicate external links
         [dup_former],  # dup_former_names

@@ -10,6 +10,7 @@ from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
     require_csrf,
+    require_owner,
 )
 from florabase.db.session import get_database_session
 
@@ -31,6 +32,7 @@ def read(actor: Reader, database: Database) -> ApplicationSettingsValue:
             "media_default_licence_label": row.media_default_licence_label if row else None,
             "media_default_licence_url": row.media_default_licence_url if row else None,
             "accession_template": row.accession_template if row else None,
+            "default_currency": row.default_currency if row else None,
         }
     )
 
@@ -39,12 +41,15 @@ def read(actor: Reader, database: Database) -> ApplicationSettingsValue:
 def save(
     payload: ApplicationSettingsValue, actor: Writer, database: Database
 ) -> ApplicationSettingsValue:
+    require_owner(actor)
     # Atomic singleton upsert handles concurrent first saves. The session dependency commits.
     values = payload.model_dump()
     updates = dict(values)
     if "accession_template" not in payload.model_fields_set:
         # A client that predates the accession template keeps the saved one.
         del updates["accession_template"]
+    if "default_currency" not in payload.model_fields_set:
+        del updates["default_currency"]
     database.execute(
         insert(ApplicationSettings)
         .values(id=1, **values)

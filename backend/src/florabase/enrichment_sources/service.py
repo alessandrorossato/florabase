@@ -91,6 +91,13 @@ class PhotoSuggestionConflictError(Exception):
     pass
 
 
+class SourceRetryBlockedError(Exception):
+    def __init__(self, code: str, message: str) -> None:
+        self.code = code
+        self.message = message
+        super().__init__(message)
+
+
 @contextmanager
 def default_background_session() -> Iterator[Session]:
     """Open an independent PostgreSQL session for background online enrichment."""
@@ -281,7 +288,8 @@ def run_sources(
     identity_id: UUID,
     *,
     kinds: tuple[SourceKind, ...] = ("local", "online"),
-) -> None:
+    only_keys: Sequence[str] | None = None,
+) -> dict[str, SourceResult]:
     """Run enabled, non-excluded sources of the requested kinds in registry order.
 
     Sources only fill empty values and only link deterministic matches; everything else is
@@ -289,6 +297,16 @@ def run_sources(
     the next one.
     """
     database = context.database
+    allowed_keys = set(only_keys) if only_keys is not None else None
+    if "local" in kinds and (allowed_keys is None or bool(allowed_keys & {"wfo", "wcvp"})):
+        try:
+            auto_refresh_safe_links(
+                database, context.wfo_source, context.wcvp_source, identity_ids=[identity_id]
+            )
+        except Exception:
+            database.rollback()
+            logger.exception("Taxonomy link refresh failed for identity %s", identity_id)
+
     disabled = disabled_keys(database)
     excluded = set(
         database.scalars(
@@ -298,8 +316,11 @@ def run_sources(
             )
         )
     )
+    outcomes: dict[str, SourceResult] = {}
     for source in SOURCES:
         if source.kind not in kinds or source.key in disabled or source.key in excluded:
+            continue
+        if allowed_keys is not None and source.key not in allowed_keys:
             continue
         try:
             availability = source.availability(context)
@@ -314,18 +335,13 @@ def run_sources(
             result = SourceResult("failed", "source_failed")
         record_state(database, identity_id, source.key, result)
         database.commit()
-    try:
-        auto_refresh_safe_links(
-            database, context.wfo_source, context.wcvp_source, identity_ids=[identity_id]
-        )
-    except Exception:
-        database.rollback()
-        logger.exception("Taxonomy link refresh failed for identity %s", identity_id)
+        outcomes[source.key] = result
+    return outcomes
 
 
 def run_online_sources_background(
     identity_id: UUID,
-    actor: AuthenticatedActor,
+    actor: AuthenticatedActor | None,
     wfo: WfoSource,
     wcvp: WcvpSource,
     *,
@@ -334,10 +350,13 @@ def run_online_sources_background(
     request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
     session_factory: SessionFactory = default_background_session,
     scheduled_keys: tuple[str, ...] = (),
+    only_keys: tuple[str, ...] | None = None,
 ) -> None:
     """Execute online enrichment in a background task with its own independent DB session."""
-    keys_to_clear = scheduled_keys or tuple(
-        source.key for source in SOURCES if source.kind == "online"
+    keys_to_clear = (
+        scheduled_keys
+        or only_keys
+        or tuple(source.key for source in SOURCES if source.kind == "online")
     )
     try:
         with session_factory() as background_session:
@@ -353,7 +372,15 @@ def run_online_sources_background(
                     online_transport=online_transport,
                     request_delay_seconds=request_delay_seconds,
                 )
-                run_sources(bg_context, identity_id, kinds=("online",))
+                if only_keys is not None:
+                    run_sources(
+                        bg_context,
+                        identity_id,
+                        kinds=("online",),
+                        only_keys=only_keys,
+                    )
+                else:
+                    run_sources(bg_context, identity_id, kinds=("online",))
             finally:
                 try:
                     clear_scheduled_markers(background_session, identity_id, keys_to_clear)
@@ -398,7 +425,7 @@ def wait_for_online_worker_idle(timeout: float | None = 30.0) -> None:
 def _run_serialized_online_job(
     worker: ThreadPoolExecutor,
     identity_id: UUID,
-    actor: AuthenticatedActor,
+    actor: AuthenticatedActor | None,
     wfo: WfoSource,
     wcvp: WcvpSource,
     *,
@@ -407,6 +434,7 @@ def _run_serialized_online_job(
     request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
     session_factory: SessionFactory = default_background_session,
     scheduled_keys: tuple[str, ...] = (),
+    only_keys: tuple[str, ...] | None = None,
 ) -> None:
     try:
         run_online_sources_background(
@@ -419,6 +447,7 @@ def _run_serialized_online_job(
             request_delay_seconds=request_delay_seconds,
             session_factory=session_factory,
             scheduled_keys=scheduled_keys,
+            only_keys=only_keys,
         )
     finally:
         with _ONLINE_QUEUE_LOCK:
@@ -428,7 +457,7 @@ def _run_serialized_online_job(
 
 def submit_online_sources_background(
     identity_id: UUID,
-    actor: AuthenticatedActor,
+    actor: AuthenticatedActor | None,
     wfo: WfoSource,
     wcvp: WcvpSource,
     *,
@@ -437,6 +466,7 @@ def submit_online_sources_background(
     request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
     session_factory: SessionFactory = default_background_session,
     scheduled_keys: tuple[str, ...] = (),
+    only_keys: tuple[str, ...] | None = None,
 ) -> Future[None] | None:
     """Submit one online enrichment run to the process-wide serial worker."""
     with _ONLINE_QUEUE_LOCK:
@@ -457,6 +487,7 @@ def submit_online_sources_background(
                 request_delay_seconds=request_delay_seconds,
                 session_factory=session_factory,
                 scheduled_keys=scheduled_keys,
+                only_keys=only_keys,
             )
         except Exception:
             _PENDING_ONLINE_IDS.discard(identity_id)
@@ -469,11 +500,15 @@ def schedule_online_sources(
     identity_id: UUID,
     *,
     session_factory: SessionFactory = default_background_session,
+    only_keys: tuple[str, ...] | None = None,
 ) -> bool:
     """Schedule online enrichment after the HTTP response on the process-wide serial worker."""
     if background_tasks is None:
         return False
     runnable_keys = runnable_online_source_keys(context.database, identity_id)
+    if only_keys is not None:
+        allowed = set(only_keys)
+        runnable_keys = [key for key in runnable_keys if key in allowed]
     if not runnable_keys:
         return False
     mark_sources_scheduled(context.database, identity_id, runnable_keys)
@@ -489,8 +524,216 @@ def schedule_online_sources(
         request_delay_seconds=context.request_delay_seconds,
         session_factory=session_factory,
         scheduled_keys=tuple(runnable_keys),
+        only_keys=tuple(runnable_keys) if only_keys is not None else None,
     )
     return True
+
+
+def cascade_after_wfo_link(
+    context: RunContext,
+    identity_id: UUID,
+    *,
+    background_tasks: BackgroundTasks | None = None,
+    session_factory: SessionFactory = default_background_session,
+) -> bool:
+    """Run WCVP synchronously and schedule online sources after WFO links (ENRICHMENT-008 Q1)."""
+    run_sources(context, identity_id, kinds=("local",), only_keys=("wcvp",))
+    return schedule_online_sources(
+        background_tasks,
+        context,
+        identity_id,
+        session_factory=session_factory,
+    )
+
+
+def retry_identity_source(
+    context: RunContext,
+    identity_id: UUID,
+    key: str,
+    *,
+    background_tasks: BackgroundTasks | None = None,
+    session_factory: SessionFactory = default_background_session,
+) -> IdentitySourcesResponse:
+    """Retry a single enrichment source for one identity (ENRICHMENT-008)."""
+    source = next((item for item in SOURCES if item.key == key), None)
+    if source is None:
+        raise SourceNotFoundError(key)
+
+    database = context.database
+    identity = database.get(BotanicalIdentity, identity_id)
+    if identity is None or identity.merged_into_id is not None:
+        raise SourceNotFoundError(str(identity_id))
+
+    if key in disabled_keys(database):
+        raise SourceRetryBlockedError(
+            "enrichment_source_disabled",
+            f"Enrichment source '{key}' is disabled in Settings.",
+        )
+
+    existing = database.get(EnrichmentSourceState, (identity_id, key))
+    if existing is not None and existing.excluded:
+        raise SourceRetryBlockedError(
+            "enrichment_source_excluded",
+            f"Enrichment source '{key}' is excluded for this identity.",
+        )
+
+    scheduled = False
+    if source.kind == "local":
+        outcomes = run_sources(context, identity_id, kinds=("local",), only_keys=(key,))
+        if key == "wfo" and outcomes.get("wfo") and outcomes["wfo"].status == "linked":
+            scheduled = cascade_after_wfo_link(
+                context,
+                identity_id,
+                background_tasks=background_tasks,
+                session_factory=session_factory,
+            )
+    else:
+        if not online_enrichment_enabled(database):
+            record_state(database, identity_id, key, SourceResult("unavailable", "online_disabled"))
+            database.commit()
+        else:
+            cascade_keys: tuple[str, ...] = (
+                ("wikidata", "wikipedia", "commons") if key == "wikidata" else (key,)
+            )
+            scheduled = schedule_online_sources(
+                background_tasks,
+                context,
+                identity_id,
+                session_factory=session_factory,
+                only_keys=cascade_keys,
+            )
+    return identity_sources(context, identity_id, online_pending_override=scheduled)
+
+
+_DATASET_TO_SOURCE_KEY: dict[str, str] = {
+    "wfo": "wfo",
+    "wcvp_v16": "wcvp",
+}
+_UNAVAILABLE_RERUN_REASONS: tuple[str, ...] = ("preparing", "dataset_missing")
+_UNAVAILABLE_RERUN_BATCH_SIZE = 100
+
+
+def rerun_unavailable_for_dataset(
+    dataset_key: str,
+    session_factory: SessionFactory,
+    wfo: WfoSource,
+    wcvp: WcvpSource,
+    *,
+    settings: Settings | None = None,
+    online_transport: httpx.AsyncBaseTransport | None = None,
+    request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
+) -> int:
+    """Re-run local sources stuck on preparing/dataset_missing once their dataset is ready.
+
+    Uses a system RunContext (actor=None, user_id=None) so no HTTP request actor is required
+    (ENRICHMENT-008 Q2). Returns the number of identities processed.
+    """
+    source_key = _DATASET_TO_SOURCE_KEY.get(dataset_key)
+    if source_key is None:
+        return 0
+
+    with session_factory() as database:
+        if source_key in disabled_keys(database):
+            return 0
+        identity_ids = list(
+            database.scalars(
+                select(EnrichmentSourceState.identity_id)
+                .join(BotanicalIdentity, BotanicalIdentity.id == EnrichmentSourceState.identity_id)
+                .where(
+                    BotanicalIdentity.merged_into_id.is_(None),
+                    EnrichmentSourceState.source_key == source_key,
+                    EnrichmentSourceState.status == "unavailable",
+                    EnrichmentSourceState.reason_code.in_(_UNAVAILABLE_RERUN_REASONS),
+                    EnrichmentSourceState.excluded.is_(False),
+                )
+                .order_by(EnrichmentSourceState.identity_id)
+            )
+        )
+    if not identity_ids:
+        return 0
+
+    processed = 0
+    for start in range(0, len(identity_ids), _UNAVAILABLE_RERUN_BATCH_SIZE):
+        batch = identity_ids[start : start + _UNAVAILABLE_RERUN_BATCH_SIZE]
+        with session_factory() as database:
+            bg_context = RunContext(
+                database=database,
+                actor=None,
+                wfo_source=wfo,
+                wcvp_source=wcvp,
+                settings=settings,
+                online_transport=online_transport,
+                request_delay_seconds=request_delay_seconds,
+            )
+            for identity_id in batch:
+                try:
+                    outcomes = run_sources(
+                        bg_context, identity_id, kinds=("local",), only_keys=(source_key,)
+                    )
+                    if (
+                        source_key == "wfo"
+                        and outcomes.get("wfo") is not None
+                        and outcomes["wfo"].status == "linked"
+                    ):
+                        run_sources(bg_context, identity_id, kinds=("local",), only_keys=("wcvp",))
+                        runnable_online = runnable_online_source_keys(database, identity_id)
+                        if runnable_online:
+                            mark_sources_scheduled(database, identity_id, runnable_online)
+                            database.commit()
+                            submit_online_sources_background(
+                                identity_id,
+                                None,
+                                wfo,
+                                wcvp,
+                                settings=settings,
+                                online_transport=online_transport,
+                                request_delay_seconds=request_delay_seconds,
+                                session_factory=session_factory,
+                                scheduled_keys=tuple(runnable_online),
+                            )
+                    processed += 1
+                except Exception:
+                    database.rollback()
+                    logger.exception(
+                        "Dataset-ready re-run of %s failed for identity %s",
+                        source_key,
+                        identity_id,
+                    )
+    if processed:
+        logger.info(
+            "Re-ran %s enrichment for %d identities after %s became ready",
+            source_key,
+            processed,
+            dataset_key,
+        )
+    return processed
+
+
+def schedule_unavailable_dataset_rerun(
+    dataset_key: str,
+    session_factory: SessionFactory,
+    wfo: WfoSource,
+    wcvp: WcvpSource,
+    *,
+    settings: Settings | None = None,
+    online_transport: httpx.AsyncBaseTransport | None = None,
+    request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
+) -> Future[int] | None:
+    """Queue a dataset-ready unavailable re-run on the process-wide serial enrichment worker."""
+    if dataset_key not in _DATASET_TO_SOURCE_KEY:
+        return None
+    with _ONLINE_QUEUE_LOCK:
+        worker = _get_online_worker_locked()
+        return worker.submit(
+            rerun_unavailable_for_dataset,
+            dataset_key,
+            session_factory,
+            wfo,
+            wcvp,
+            settings=settings,
+            online_transport=online_transport,
+            request_delay_seconds=request_delay_seconds,
+        )
 
 
 def _strip_scheduled_marker(details: dict[str, object]) -> dict[str, object]:

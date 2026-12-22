@@ -716,16 +716,15 @@ def test_validation_detects_domain_damage(second: str) -> None:
     assert "read projections differ" in result.stderr  # locations.retired changed as well
     execute(second, statement, value=retired)
 
+    # TAXONOMY-005: a link goes stale only when the confirmed name changes, not on updated_at.
     link = records["wfo_link:taxonomy-wfo-links/synonym-tomato"]
-    identity = (
-        "UPDATE botanical_identities SET updated_at = updated_at {} interval '1 hour' "
-        f"WHERE id = '{link}'"
-    )
-    execute(second, identity.format("+"))
+    cultivar = query(second, f"SELECT cultivar_name FROM botanical_identities WHERE id = '{link}'")
+    rename = f"UPDATE botanical_identities SET cultivar_name = :value WHERE id = '{link}'"
+    execute(second, rename, value="Golden damage")
     result = run("validate", "--copy", second, *PROFILE)
     assert result.returncode == 1
     assert "read projections differ" in result.stderr  # A stale link leaves the synonym list.
-    execute(second, identity.format("-"))
+    execute(second, rename, value=cultivar)
     assert run("validate", "--copy", second, *PROFILE).returncode == 0
 
     # Damage that breaks a read is reported with the rest, not as a crash that hides them.

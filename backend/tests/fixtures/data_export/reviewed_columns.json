@@ -17,6 +17,7 @@
  ],
  "application_settings": [
   "accession_template",
+  "default_currency",
   "default_label_preset",
   "disabled_enrichment_sources",
   "id",
@@ -456,6 +457,7 @@
   "ordered_on_month",
   "ordered_on_precision",
   "ordered_on_year",
+  "shipping_cost",
   "supplier_id",
   "total_price",
   "updated_at"

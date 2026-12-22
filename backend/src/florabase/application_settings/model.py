@@ -29,6 +29,10 @@ class ApplicationSettings(Base):
             ONLINE_ENRICHMENT_LANGUAGES_CHECK,
             name="ck_application_settings_online_enrichment_languages",
         ),
+        CheckConstraint(
+            "default_currency IS NULL OR default_currency ~ '^[A-Z]{3}$'",
+            name="ck_application_settings_default_currency",
+        ),
     )
     id: Mapped[int] = mapped_column(SmallInteger(), primary_key=True)
     public_qr_base_url: Mapped[str | None] = mapped_column(String(200))
@@ -41,6 +45,8 @@ class ApplicationSettings(Base):
     media_default_licence_url: Mapped[str | None] = mapped_column(String(2048))
     # ACQUISITION-001: e.g. "{year}-{seq:04}"; NULL = accession numbers typed or left blank.
     accession_template: Mapped[str | None] = mapped_column(String(64))
+    # ORDER-002: server-wide ISO 4217 currency code pre-filled on new Orders; NULL = none.
+    default_currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
     # ENRICHMENT-005: source keys the owner switched off for automatic runs.
     disabled_enrichment_sources: Mapped[list[str]] = mapped_column(
         ARRAY(String(32)), server_default=text("'{}'"), nullable=False
