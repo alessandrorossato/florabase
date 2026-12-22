@@ -1,38 +1,371 @@
 @layer features {
-  /* Identity lineage: one stem per recorded line, reusing the ancestry explorer's tree. */
-  .identity-lineage__roots,
-  .identity-lineage__independent {
+  /* Identity lineage (LINEAGE-005): a list of recorded lines, one line as a photo tree and the
+   selected record below. The tree's joints sit at the photos' centre, so the text under each
+   photo has a fixed height. */
+  .lineage-tree-stage {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    --lineage-photo: 5rem;
+    --lineage-text: 4rem;
+  }
+  .lineage-tree-stage.is-fullscreen {
+    margin: 0;
+  }
+  .lineage-tree-stage__body {
     display: grid;
-    gap: var(--space-4);
+    grid-template-columns: minmax(13rem, 18rem) minmax(0, 1fr);
+    flex: none;
+    gap: var(--space-3);
+    block-size: clamp(22rem, calc(100dvh - 27rem), 44rem);
+  }
+  .lineage-tree-stage.is-fullscreen .lineage-tree-stage__body {
+    flex: 1;
+    min-block-size: 14rem;
+    block-size: auto;
+  }
+  .lineage-tree-stage ul {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .identity-lineage__roots > li,
-  .identity-lineage__independent > li {
-    display: grid;
-    gap: var(--space-2);
-    min-width: 0;
+  .lineage-tree-stage li {
     margin: 0;
     padding: 0;
   }
-  .identity-lineage__roots > li::before,
-  .identity-lineage__independent > li::before {
-    content: none;
+  .lineage-photo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    overflow: hidden;
+    box-sizing: border-box;
+    inline-size: var(--lineage-photo);
+    block-size: var(--lineage-photo);
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 2px solid var(--border-strong);
+    border-radius: 50%;
   }
-  /* A recorded line starts at its root card; descendants hang from it on elbow connectors. */
-  .identity-lineage__line > .ancestry-tree {
-    padding-inline-start: 0;
-    border-inline-start: 0;
+  .lineage-photo img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
   }
-  .identity-lineage__node[data-outside="true"] {
-    border-style: dashed;
+  .lineage-photo svg {
+    inline-size: 40%;
+    block-size: 40%;
+  }
+
+  .lineage-lines {
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+  }
+  .lineage-lines button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    inline-size: 100%;
+    block-size: auto;
+    padding: var(--space-2) var(--space-3);
+    color: var(--text);
+    text-align: start;
+    white-space: normal;
     background: transparent;
+    border: 0;
+    border-inline-start: 3px solid transparent;
+    border-radius: 0;
+    outline-offset: -3px;
   }
-  .identity-lineage__reference {
-    margin: 0;
+  .lineage-lines button:hover {
+    background: var(--surface-hover);
+  }
+  .lineage-lines button[aria-pressed="true"] {
+    background: var(--primary-subtle);
+    border-inline-start-color: var(--primary);
+  }
+  .lineage-lines__pictures {
+    display: flex;
+    flex: none;
+    inline-size: 4.75rem;
+    --lineage-photo: 2.25rem;
+  }
+  .lineage-lines__pictures > * + * {
+    margin-inline-start: -1rem;
+  }
+  .lineage-lines__text {
+    display: grid;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .lineage-lines__text strong {
+    font: var(--type-strong);
+  }
+  .lineage-lines__text span,
+  .lineage-canvas__note {
     color: var(--text-muted);
     font: var(--type-small);
+  }
+  .lineage-lines__select {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .lineage-canvas {
+    /* Out of the flow sizing: a wide tree scrolls here and never widens the page. */
+    contain: inline-size;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    padding: var(--space-3);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+  }
+  .lineage-canvas__note {
+    margin: 0 0 var(--space-3);
+  }
+  .lineage-alone {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  .lineage-tree {
+    inline-size: max-content;
+    margin-block: auto;
+  }
+  .lineage-tree li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    --lineage-joint: calc(50% - var(--lineage-text) / 2);
+  }
+  .lineage-tree li > ul {
+    position: relative;
+    padding-inline-start: 1.5rem;
+  }
+  .lineage-tree li li {
+    padding-block: var(--space-2);
+    padding-inline-start: 2rem;
+  }
+  /* Decorative joints: a stub leaves the parent, then each child has its own curve. */
+  .lineage-tree li > ul::before,
+  .lineage-tree li li::before,
+  .lineage-tree li li:not(:first-child, :last-child)::after {
+    position: absolute;
+    box-sizing: border-box;
+    content: "";
+    border: 0 solid var(--lineage);
+    opacity: 0.75;
+  }
+  .lineage-tree li > ul::before {
+    inset-inline-start: -1.25rem;
+    inset-block-start: calc(50% - var(--lineage-text) / 2);
+    inline-size: 2.75rem;
+    border-block-start-width: 2px;
+  }
+  .lineage-tree li li::before {
+    inset-inline-start: 0;
+    inset-block: 0;
+    inline-size: 3.25rem;
+    border-inline-start-width: 2px;
+  }
+  .lineage-tree li li:first-child::before {
+    inset-block-start: var(--lineage-joint);
+    border-block-start-width: 2px;
+    border-start-start-radius: 1.25rem;
+  }
+  .lineage-tree li li:last-child::before {
+    inset-block-end: calc(50% + var(--lineage-text) / 2 - 2px);
+    border-block-end-width: 2px;
+    border-end-start-radius: 1.25rem;
+  }
+  .lineage-tree li li:only-child::before {
+    inset-block-end: auto;
+    border-width: 2px 0 0;
+    border-radius: 0;
+  }
+  .lineage-tree li li:not(:first-child, :last-child)::after {
+    inset-inline-start: 0;
+    inset-block-start: var(--lineage-joint);
+    inline-size: 3.25rem;
+    border-block-start-width: 2px;
+  }
+
+  .lineage-node {
+    position: relative;
+    z-index: var(--z-base);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0;
+    box-sizing: border-box;
+    inline-size: 7.5rem;
+    block-size: auto;
+    padding: 0;
+    color: var(--text);
+    text-align: center;
+    white-space: normal;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-normal);
+  }
+  .lineage-node:not(:disabled):hover {
+    background: transparent;
+  }
+  .lineage-node:hover .lineage-photo {
+    border-color: var(--primary);
+  }
+  .lineage-node[aria-pressed="true"] .lineage-photo {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary);
+  }
+  .lineage-node[aria-pressed="true"] .lineage-node__name {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .lineage-node[data-outside="true"] .lineage-photo,
+  .lineage-node[data-reference="true"] .lineage-photo {
+    border-style: dashed;
+  }
+  .lineage-node[data-reference="true"] .lineage-photo > * {
+    opacity: 0.55;
+  }
+  .lineage-node__picture {
+    position: relative;
+  }
+  .lineage-node__kind {
+    position: absolute;
+    inset-block-end: -0.125rem;
+    inset-inline-end: -0.25rem;
+    display: grid;
+    place-items: center;
+    inline-size: 1.625rem;
+    block-size: 1.625rem;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+  }
+  /* Without a photo the picture already is the kind icon. */
+  .lineage-node__picture:not(:has(img)) .lineage-node__kind {
+    display: none;
+  }
+  .lineage-node__kind svg {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+  }
+  .lineage-node__text {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: var(--lineage-text);
+    padding-block-start: 0.375rem;
+    overflow: hidden;
+    font: var(--type-small);
+  }
+  .lineage-node__name {
+    display: -webkit-box;
+    flex: none;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .lineage-node__words {
+    flex: none;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lineage-selected {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-block-start: var(--space-3);
+    padding: var(--space-3);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    --lineage-photo: 3.5rem;
+  }
+  .lineage-selected p {
+    margin: 0;
+  }
+  .lineage-selected__facts {
+    display: grid;
+    flex: 1 1 12rem;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    font: var(--type-small);
+  }
+  .lineage-selected__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    color: var(--text-muted);
+  }
+  .lineage-selected__title strong {
+    color: var(--text);
+    font: var(--type-strong);
+    overflow-wrap: anywhere;
+  }
+  .lineage-selected__parents {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+  }
+  .lineage-selected__parents button {
+    min-block-size: 1.5rem;
+    block-size: auto;
+    padding: 0;
+    color: var(--primary);
+    text-align: start;
+    text-decoration: underline;
+    white-space: normal;
+  }
+  .lineage-selected__actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+  @media (max-width: 48rem) {
+    .lineage-tree-stage__body {
+      display: flex;
+      flex-direction: column;
+      block-size: auto;
+    }
+    .lineage-canvas {
+      max-block-size: 65dvh;
+    }
+    .lineage-tree-stage {
+      --lineage-photo: 4.25rem;
+    }
+    .lineage-node {
+      inline-size: 6.5rem;
+    }
+    .lineage-selected__actions {
+      inline-size: 100%;
+    }
+    .lineage-selected__actions > a {
+      flex: 1;
+    }
+  }
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .lineage-selected__parents button {
+      min-block-size: var(--control-height-touch);
+    }
   }
 
   .lineage-home__search {
@@ -140,35 +473,5 @@
     color: var(--text);
     font: var(--type-label);
     font-weight: 400;
-  }
-  /* Recorded lines sit side by side as panels on wide screens. */
-  .lineage-stage .identity-lineage__roots {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-    align-items: start;
-  }
-  .lineage-stage .identity-lineage__roots > li,
-  .lineage-stage .identity-lineage__independent > li {
-    padding: var(--space-3);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-normal);
-  }
-  .lineage-stage .identity-lineage__independent {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-  }
-
-  /* Identity-lineage cards: kind and status on two short rows, the ancestry link beside the
-   status, so a line reads as a compact tree of records. */
-  .identity-lineage__node {
-    inline-size: min(100%, 24rem);
-    padding: var(--space-2) var(--space-3);
-    border-inline-start: 3px solid var(--lineage);
-  }
-  .identity-lineage__node[data-kind="seed_lot"] {
-    border-inline-start-color: var(--primary);
-  }
-  .identity-lineage__node .ancestry-node__focus {
-    margin-inline-start: auto;
-    font-weight: 500;
   }
 }

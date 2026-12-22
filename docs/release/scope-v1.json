@@ -108,6 +108,7 @@
     "IMPORT-003": "best-effort",
     "LINEAGE-003": "certify",
     "LINEAGE-004": "best-effort",
+    "LINEAGE-005": "best-effort",
     "CROSS-001": "best-effort",
     "ACQUISITION-001": "best-effort",
     "ENRICHMENT-001": "baseline",

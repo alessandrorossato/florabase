@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Lineage as a photo tree (`LINEAGE-005`)
+
+- `GET /lineage/identities/{id}/graph` adds an optional stored `photo` per node (own photo, else
+  species cover) with a constant number of queries. No migration.
+- The identity lineage page is a list of lines, one line as a photo tree and a strip for the selected
+  record. Pollen parents are named; before, a cross looked like a second producer.
+- Checks: lineage suites (backend on PostgreSQL, frontend), Chromium at 1440x900 dark and 390x844
+  light, keyboard, full screen, a cross inside and outside the identity, records without photos.
+
 ## 2026-12-20 — Batch beta.15 C (`ci/batch-beta15-c`)
 
 - Integrated four sources on `origin/main` `e56c7e28`, in merge order: `UI-FOUNDATIONS-001`

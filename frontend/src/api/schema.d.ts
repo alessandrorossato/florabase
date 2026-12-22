@@ -8189,6 +8189,7 @@ export interface components {
             in_identity: boolean;
             /** Origin */
             origin: components["schemas"]["SeedLotSourceKind"] | components["schemas"]["DirectOriginKind"] | ("collection_produced" | "purchased" | "gift_exchange" | "self_collected" | "other" | "unknown") | null;
+            photo?: components["schemas"]["LineagePhoto"] | null;
             /** Record */
             record: components["schemas"]["SeedLotLineageNode"] | components["schemas"]["SowingLineageNode"] | components["schemas"]["PlantLineageNode"] | components["schemas"]["PlantGroupLineageNode"] | components["schemas"]["VegetativeLotLineageNode"] | components["schemas"]["PropagationAttemptLineageNode"];
         };
@@ -8584,6 +8585,19 @@ export interface components {
             parent_kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "vegetative_lot" | "propagation_attempt";
             /** Role */
             role?: ("seed" | "pollen") | null;
+        };
+        /**
+         * LineagePhoto
+         * @description A stored thumbnail: the record's own photo, or its species' cover as a reference.
+         */
+        LineagePhoto: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "record" | "identity_cover";
+            /** Thumbnail Url */
+            thumbnail_url: string;
         };
         /** LineageResponse */
         LineageResponse: {

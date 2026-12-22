@@ -1801,6 +1801,23 @@
       "status": "verified"
     },
     {
+      "id": "LINEAGE-005",
+      "category": "lineage",
+      "description": "Identity lineage as a photo tree with the selected record described below it",
+      "acceptance_criteria": [
+        "The identity page lists recorded lines and shows one at a time as a tree of photos with kind icon and name; status, other identity and second parents are words, never colour alone",
+        "Selecting a record shows its kind, status, origin, recorded parents, evidence, Ancestry and Open; records without relationships are listed on their own",
+        "Photos are the record's own, else the species cover marked as Species photo, else the kind icon; only stored copies are used and the query count does not grow with the records",
+        "Nodes are buttons in nested lists, and at phone width the line list is a selector and the tree scrolls in its own box"
+      ],
+      "dependencies": [
+        "LINEAGE-004",
+        "CROSS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "CROSS-001",
       "category": "lineage",
       "description": "Record crosses (pollinations) with seed and pollen parents (collection record, external parent, open, unknown or self), link harvested seed lots to a cross, extend lineage integrity to pollen edges and render a two-parent pedigree",

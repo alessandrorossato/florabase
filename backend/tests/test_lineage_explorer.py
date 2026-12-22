@@ -272,6 +272,8 @@ def test_identity_graph_orders_truncates_and_keeps_foreign_ends_only(
 ) -> None:
     monkeypatch.setattr(service, "_summaries", _summaries())
     monkeypatch.setattr(service, "_identity_summary", lambda _identity: IDENTITY)
+    # Photos need real rows: tests/integration/test_lineage_photos.py.
+    monkeypatch.setattr(service, "_photos", lambda *_arguments: {})
     lot, sowing, plant, foreign = (
         ("seed_lot", uuid7()),
         ("sowing", uuid7()),
