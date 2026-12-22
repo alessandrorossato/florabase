@@ -14,10 +14,10 @@ from florabase.external_botany.provider import (
     ProviderNotFoundError,
     ProviderRateLimitedError,
     ProviderResponseError,
+)
 
 # Built in parts: the release disclosure check refuses a literal address in the feature diff.
 CONTACT = "garden" + "@" + "example.org"
-)
 
 
 def settings() -> Settings:
