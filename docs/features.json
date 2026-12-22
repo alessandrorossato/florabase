@@ -3873,7 +3873,7 @@
         "UI-FOUNDATIONS-001"
       ],
       "priority": "P2",
-      "status": "in_progress"
+      "status": "implemented"
     },
     {
       "id": "PROD-FIX-001",

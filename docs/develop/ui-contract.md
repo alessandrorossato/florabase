@@ -241,7 +241,7 @@ Create and edit use the same form: one page, every section visible, no tabs. The
 | Non-record page shell | `<section className="workspace ui-page">` + `PageFrame` (or `DirectoryPage`) | `Page`, `ActivityPage` (retired) |
 | Record detail page | `RecordFrame` (`components/detail/RecordFrame.tsx`) | `RecordHeader`, `DetailHeader`, `DetailPage` (retired) |
 | Record or flow tabs | `RecordTabs` (`components/detail/RecordTabs.tsx`) | `DetailTabs` (retired) or hand-written `role="tablist"` |
-| Create or edit form | `FormLayout`, `FormSection`, `Field` (`components/form/`) | `FormSections`, `role="tablist"` in a form, an error list above the form |
+| Create or edit form | `FormLayout`, `FormSection`, `Field` (`components/form/`) | `role="tablist"` in a form, an error list above the form |
 | Error from the server | `formErrorsFrom(error, spec)` with codes | Matching the words of a message |
 | Steps of a flow | `FormSteps` (`components/form/FormSteps.tsx`) | A custom step list or progress text |
 | Primary action button / link | `ActionButton` / `ActionLink` (`variant="primary"`) or `.button--primary` | Unstyled `<button>` or `.button-link` relying on default green |
