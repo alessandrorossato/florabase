@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { AnnouncerProvider } from "../components/announcer/AnnouncerProvider";
 import { readFileSync } from "node:fs";
 import {
   cleanup,
@@ -1097,3 +1098,23 @@ test.each(labelKinds)(
       }
   },
 );
+
+test("the composer announces its first loads once each and what it adds to the batch", async () => {
+  mockRecords();
+  render(
+    <AuthContext.Provider value={authenticated}>
+      <LabelsScreen initialKind="seed-lot" initialId={id} />
+    </AuthContext.Provider>,
+    { wrapper: AnnouncerProvider },
+  );
+  expect(
+    screen.getAllByRole("status").map((status) => status.textContent),
+  ).toEqual(["Loading print settings…", "Loading items…"]);
+  await screen.findByRole("spinbutton");
+  await waitFor(() => {
+    expect(document.querySelector("[data-announcer]")).toHaveTextContent(
+      /added to the batch/i,
+    );
+  });
+  expect(screen.queryByRole("status")).toBeNull();
+});

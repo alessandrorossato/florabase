@@ -32,6 +32,7 @@ import { getNativeOverview } from "../native-ranges/api";
 import { getCollectionProvenanceMap } from "../provenance-map/api";
 import { listSuppliers } from "../suppliers/api";
 import { listOrders } from "../orders/api";
+import { SpendingBlock } from "./SpendingBlock";
 import { glanceKpis, type GlanceExtras, type GlanceSource } from "./glance";
 import "./workspace-home.css";
 import { getT } from "../i18n";
@@ -411,6 +412,7 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
           </dl>
         </section>
       )}
+      {id === "sourcing" && <SpendingBlock />}
       <SectionTiles
         label={workspace.label}
         sections={sections}

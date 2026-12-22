@@ -1,3 +1,5 @@
+import { useAnnounce } from "../components/announcer/context";
+import { LoadingRegion } from "../components/async/Skeleton";
 import {
   lazy,
   Suspense,
@@ -30,7 +32,11 @@ import type { FormError } from "../components/form/formErrors";
 import { isRecordTaskNavigation } from "../components/recordNavigation";
 import { isNativeShell } from "../mobile/runtime";
 import { ApiTokensPanel } from "./ApiTokensPanel";
-import { SettingsGroup, SettingsPage } from "./SettingsPage";
+import {
+  SettingsGroup,
+  SettingsPage,
+  SettingsListSkeleton,
+} from "./SettingsPage";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
 import { formatDateTime } from "../i18n/format";
@@ -122,6 +128,7 @@ export function AccountScreen({
   clearFormChanged: () => void;
 }) {
   const { state, capability, sessionExpired } = useAuth();
+  const announce = useAnnounce();
   const nativeMode = isNativeBearerTransport();
   const passwordChange = useContext(PasswordChangeContext);
   const currentInput = useRef<HTMLInputElement>(null);
@@ -327,6 +334,7 @@ export function AccountScreen({
       });
       setSuccess(changed);
       if (changed) {
+        announce(t("accountScreen.passwordChanged"));
         setDevicesReload((count) => count + 1);
       }
     } catch (failure: unknown) {
@@ -334,6 +342,11 @@ export function AccountScreen({
     } finally {
       submitting.current = false;
     }
+  }
+
+  function reportDevices(message: string) {
+    setDevicesStatus(message);
+    announce(message);
   }
 
   async function handleRevokeDevice(item: DeviceSessionItem) {
@@ -350,7 +363,7 @@ export function AccountScreen({
         return;
       }
       setDevices((current) => current.filter((entry) => entry.id !== item.id));
-      setDevicesStatus(
+      reportDevices(
         t("accountScreen.revoked", { device_label: item.device_label }),
       );
     } catch (caught: unknown) {
@@ -381,7 +394,7 @@ export function AccountScreen({
         return;
       }
       setDevices([]);
-      setDevicesStatus(t("accountScreen.allConnectedDevicesWereRevoked"));
+      reportDevices(t("accountScreen.allConnectedDevicesWereRevoked"));
     } catch (caught: unknown) {
       if (isExpectedAuthCancellation(caught) || isDemoReadOnlyError(caught))
         return;
@@ -494,9 +507,7 @@ export function AccountScreen({
                     {t("accountScreen.apiTokensKeepWorking")}
                   </p>
                 </div>
-                {success && (
-                  <p role="status">{t("accountScreen.passwordChanged")}</p>
-                )}
+                {success && <p>{t("accountScreen.passwordChanged")}</p>}
               </FormLayout>
             </>
           )}
@@ -533,11 +544,11 @@ export function AccountScreen({
               {devicesError}
             </p>
           )}
-          {devicesStatus && <p role="status">{devicesStatus}</p>}
+          {devicesStatus && <p>{devicesStatus}</p>}
           {devicesLoading ? (
-            <p aria-live="polite">
-              {t("accountScreen.loadingConnectedDevices")}
-            </p>
+            <LoadingRegion label={t("accountScreen.loadingConnectedDevices")}>
+              <SettingsListSkeleton />
+            </LoadingRegion>
           ) : devices.length === 0 ? (
             <p className="device-sessions-empty">
               {t("accountScreen.noMobileDevicesAreCurrently")}

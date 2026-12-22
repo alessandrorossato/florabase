@@ -1,3 +1,5 @@
+import { useAnnounce } from "../components/announcer/context";
+import { LoadingRegion, SkeletonText } from "../components/async/Skeleton";
 import { PageFrame } from "../components/PageFrame";
 import { ActionButton } from "../components/Action";
 import { FieldLabel } from "../components/FieldLabel";
@@ -10,11 +12,7 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 
-import {
-  EmptyState,
-  ErrorState,
-  LoadingState,
-} from "../components/WorkspaceUI";
+import { EmptyState, ErrorState } from "../components/WorkspaceUI";
 import { isNativeShell } from "../mobile/runtime";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
@@ -95,7 +93,7 @@ export function LabelsScreen({
   const [entries, setEntries] = useState<LabelEntry[]>([]);
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
+  const announce = useAnnounce();
   const initialHandled = useRef(false);
   const recordType = useRef<HTMLSelectElement>(null);
   const total = entries.reduce((sum, entry) => sum + entry.copies, 0);
@@ -159,7 +157,7 @@ export function LabelsScreen({
               setError(t("labelsScreen.theRequestedLabelSourceIs"));
             else {
               setEntries([{ record: target, copies: 1 }]);
-              setMessage(t("labelsScreen.recordAddedToTheBatch"));
+              announce(t("labelsScreen.recordAddedToTheBatch"));
             }
           }
         }
@@ -175,6 +173,7 @@ export function LabelsScreen({
       controller.abort();
     };
   }, [
+    announce,
     authorized,
     capability,
     kind,
@@ -201,7 +200,7 @@ export function LabelsScreen({
         : [...current, { record, copies: 1 }],
     );
     setError(null);
-    setMessage(
+    announce(
       t("labelsScreen.addedInTheBatch", {
         value: labelTypeNames[kind],
         count: total + 1,
@@ -224,7 +223,9 @@ export function LabelsScreen({
       );
       setDefaultPreset(saved.default_label_preset);
       setConfiguration({ status: "ready", baseUrl: saved.public_qr_base_url });
-      setDefaultMessage(t("labelsScreen.defaultLabelSizeSaved"));
+      const saidSaved = t("labelsScreen.defaultLabelSizeSaved");
+      setDefaultMessage(saidSaved);
+      announce(saidSaved);
     } catch (failure) {
       if (isExpectedAuthCancellation(failure)) return;
       if (failure instanceof ApiError && failure.status === 401)
@@ -274,7 +275,14 @@ export function LabelsScreen({
         }
       />
       {configuration.status === "loading" ? (
-        <LoadingState>{t("labelsScreen.loadingPrintSettings")}</LoadingState>
+        <LoadingRegion
+          className="label-qr-destination"
+          label={t("labelsScreen.loadingPrintSettings")}
+        >
+          <SkeletonText size="short" />
+          <SkeletonText size="long" />
+          <SkeletonText />
+        </LoadingRegion>
       ) : configuration.status === "error" ? (
         <ErrorState
           onRetry={() => {
@@ -332,7 +340,7 @@ export function LabelsScreen({
               baseUrl: settings.public_qr_base_url,
             });
             setDefaultPreset(settings.default_label_preset);
-            setMessage(t("labelsScreen.qrDestinationSavedLabelsUpdated"));
+            announce(t("labelsScreen.qrDestinationSavedLabelsUpdated"));
           }}
         />
       )}
@@ -388,7 +396,7 @@ export function LabelsScreen({
               )}
             </div>
             {defaultError && <p role="alert">{defaultError}</p>}
-            {defaultMessage && <p role="status">{defaultMessage}</p>}
+            {defaultMessage && <p>{defaultMessage}</p>}
             <small>
               {t("labelsScreen.a4ColumnsRowsLabelsSheet", {
                 columns: preset.columns,
@@ -423,7 +431,10 @@ export function LabelsScreen({
             </select>
           </label>
           {records.status === "loading" ? (
-            <LoadingState>{t("labelsScreen.loadingRecords")}</LoadingState>
+            <LoadingRegion label={t("labelsScreen.loadingRecords")}>
+              <SkeletonText size="short" />
+              <span className="label-picker-skeleton" />
+            </LoadingRegion>
           ) : records.status === "error" ? (
             <ErrorState
               onRetry={() => {
@@ -467,9 +478,6 @@ export function LabelsScreen({
               {error}
             </p>
           )}
-          <p className="sr-only" role="status">
-            {message}
-          </p>
           <div className="label-batch-heading">
             <h3>{t("labelsScreen.selectedMaterial")}</h3>
             <span>{t("labelsScreen.records", { count: entries.length })}</span>
@@ -533,7 +541,7 @@ export function LabelsScreen({
                               ),
                             );
                             setError(null);
-                            setMessage(t("labelsScreen.copiesUpdated"));
+                            announce(t("labelsScreen.copiesUpdated"));
                           }}
                         />
                       </label>
@@ -548,7 +556,7 @@ export function LabelsScreen({
                             ),
                           );
                           setError(null);
-                          setMessage(t("labelsScreen.recordRemoved"));
+                          announce(t("labelsScreen.recordRemoved"));
                           recordType.current?.focus();
                         }}
                       >

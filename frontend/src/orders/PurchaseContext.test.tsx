@@ -34,6 +34,7 @@ const review: PurchasePreview = {
     supplier: { id: orderId, name: "Nursery A" },
     ordered_on: { precision: "month", year: 2026, month: 10 },
     total_price: "32.500000000000000001",
+    order_total: "32.500000000000000001",
     currency: "EUR",
     order_reference: "PO-1",
     notes: null,
@@ -101,7 +102,7 @@ afterEach(() => {
 
 test("preview is read only, cancellation never applies, and exact total is transaction context", async () => {
   mount();
-  expect(await screen.findByText("EUR 32.500000000000000001")).toBeVisible();
+  expect(await screen.findByText("€ 32.500000000000000001")).toBeVisible();
   expect(screen.getByText(/not the price of this seed lot/)).toBeVisible();
   expect(screen.getByLabelText(/Fill unknown Supplier/)).toBeChecked();
   // PROD-FIX-001: an unknown lot date takes the Order date by default, like the supplier.

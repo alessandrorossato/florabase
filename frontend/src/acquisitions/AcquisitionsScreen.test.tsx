@@ -239,3 +239,32 @@ test("an acquisition marks a wrong year, then every field the server refuses", a
     focused: false,
   });
 });
+
+test("the directory shows the numbering template and where to change it (ORDER-002)", async () => {
+  let template: string | null = "{year}-{seq:04}";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) =>
+      Promise.resolve(
+        json(
+          path === "/api/v1/application-settings"
+            ? { accession_template: template }
+            : { items: [], total: 0, offset: 0, limit: 100 },
+        ),
+      ),
+    ),
+  );
+  show();
+  expect(await screen.findByText("{year}-{seq:04}")).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Change in Settings" }),
+  ).toHaveAttribute("href", "#/recording-defaults");
+  expect(screen.queryByRole("button", { name: /numbering/i })).toBeNull();
+
+  cleanup();
+  template = null;
+  show();
+  expect(
+    await screen.findByText("Accession numbers are typed by hand."),
+  ).toBeVisible();
+});

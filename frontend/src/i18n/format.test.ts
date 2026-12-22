@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatMoney,
   dateTimeFormat,
   formatDate,
   formatDateTime,
@@ -50,5 +51,23 @@ describe("format helpers keep today's output", () => {
     expect(
       formatPartialDate({ precision: "day", year: 2026, month: 5, day: 7 }),
     ).toBe("2026-05-07");
+  });
+});
+
+describe("formatMoney", () => {
+  it.each([
+    ["42.5000", "EUR", "€\u00a042.50"],
+    ["1240", "GBP", "£\u00a01,240.00"],
+    ["0", "CHF", "CHF\u00a00.00"],
+    ["1500", "JPY", "JP¥\u00a01,500"],
+    ["0.010000000000000001", "USD", "US$\u00a00.010000000000000001"],
+    [
+      "123456789012345678901234.5",
+      "EUR",
+      "€\u00a0123,456,789,012,345,678,901,234.50",
+    ],
+    ["7.5", null, "7.50"],
+  ])("shows %s %s exactly", (amount, currency, shown) => {
+    expect(formatMoney(amount, currency)).toBe(shown);
   });
 });

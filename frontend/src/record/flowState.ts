@@ -78,7 +78,8 @@ export interface AcquireFlowState {
   newOrderReference: string;
   newOrderDate: PartialDate | null;
   newOrderPrice: string;
-  newOrderCurrency: string;
+  /** null until someone types one: then the default currency follows the amount. */
+  newOrderCurrency: string | null;
   date: PartialDate | null;
   // Step 3: Material details & placement
   label: string;
@@ -155,7 +156,7 @@ export function createInitialAcquireState(
     newOrderReference: "",
     newOrderDate: today,
     newOrderPrice: "",
-    newOrderCurrency: "",
+    newOrderCurrency: null,
     date: today,
     label: "",
     locationId,
@@ -273,7 +274,7 @@ export function acquireReducer(
         orderId: result.order_id ?? "",
         newOrderReference: "",
         newOrderPrice: "",
-        newOrderCurrency: "",
+        newOrderCurrency: null,
         // Clear per-item fields
         label: "",
         seedQuantityMode: "unknown",
@@ -294,10 +295,22 @@ export function acquireReducer(
   }
 }
 
+/** The new Order's currency: the typed one, or the server's default once there is an amount. */
+export function newOrderCurrencyOf(
+  state: AcquireFlowState,
+  defaultCurrency: string,
+): string {
+  return (
+    state.newOrderCurrency ??
+    (state.newOrderPrice.trim() ? defaultCurrency : "")
+  );
+}
+
 /** What one step still needs, each problem with the form key of its field. */
 export function validateAcquireStep(
   state: AcquireFlowState,
   step: AcquireStep,
+  defaultCurrency = "",
 ): FormError[] {
   const errors: FormError[] = [];
   const refuse = (field: string, message: string) => {
@@ -310,7 +323,7 @@ export function validateAcquireStep(
       refuse("supplier.new.name", t("source.enterSupplierName"));
     if (state.orderMode === "new") {
       const price = state.newOrderPrice.trim();
-      const currency = state.newOrderCurrency.trim();
+      const currency = newOrderCurrencyOf(state, defaultCurrency).trim();
       if (price ? !PRICE.test(price) : currency)
         refuse("order.new.total_price", t("source.orderPriceCurrencyPair"));
       if (currency ? !/^[A-Za-z]{3}$/.test(currency) : price)
@@ -398,6 +411,7 @@ export const acquireErrorSpec: FormErrorSpec = {
 
 export function buildAcquirePayload(
   state: AcquireFlowState,
+  defaultCurrency = "",
 ): EntryAcquireRequest {
   const structuredCommonNames = commonNamesToPayload(state.commonNames);
   const identity: EntryAcquireRequest["identity"] =
@@ -455,9 +469,10 @@ export function buildAcquirePayload(
               ordered_on: state.newOrderDate,
               order_reference: state.newOrderReference.trim() || null,
               total_price: state.newOrderPrice.trim() || null,
-              currency: state.newOrderCurrency.trim()
-                ? state.newOrderCurrency.trim().toUpperCase()
-                : null,
+              currency:
+                newOrderCurrencyOf(state, defaultCurrency)
+                  .trim()
+                  .toUpperCase() || null,
             },
           }
         : null;

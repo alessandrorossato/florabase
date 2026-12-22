@@ -1,3 +1,5 @@
+import { useAnnounce } from "../components/announcer/context";
+import { LoadingRegion } from "../components/async/Skeleton";
 import { useEffect, useState, type SyntheticEvent } from "react";
 
 import type { components } from "../api/schema";
@@ -10,7 +12,7 @@ import {
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FieldLabel } from "../components/FieldLabel";
-import { SettingsGroup } from "./SettingsPage";
+import { SettingsGroup, SettingsListSkeleton } from "./SettingsPage";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
 import { formatDateTime } from "../i18n/format";
@@ -59,6 +61,7 @@ export function ApiTokensPanel() {
   const [copied, setCopied] = useState(false);
   const [revoking, setRevoking] = useState<ApiTokenItem | null>(null);
   const [revokePending, setRevokePending] = useState(false);
+  const announce = useAnnounce();
 
   useEffect(() => {
     if (!capability.isAuthorized()) return;
@@ -153,7 +156,9 @@ export function ApiTokensPanel() {
         },
       );
       setTokens((current) => current.filter((item) => item.id !== revoking.id));
-      setStatus(t("apiTokensPanel.revoked", { name: revoking.name }));
+      const done = t("apiTokensPanel.revoked", { name: revoking.name });
+      setStatus(done);
+      announce(done);
       setRevoking(null);
     } catch (caught: unknown) {
       failure(caught, t("apiTokensPanel.couldNotRevoke"));
@@ -188,7 +193,7 @@ export function ApiTokensPanel() {
           {error}
         </p>
       )}
-      {status && <p role="status">{status}</p>}
+      {status && <p>{status}</p>}
       {created && (
         <div className="notice api-token-secret" role="status">
           <p>
@@ -301,7 +306,9 @@ export function ApiTokensPanel() {
         </button>
       </form>
       {loading ? (
-        <p aria-live="polite">{t("apiTokensPanel.loading")}</p>
+        <LoadingRegion label={t("apiTokensPanel.loading")}>
+          <SettingsListSkeleton />
+        </LoadingRegion>
       ) : tokens.length === 0 ? (
         <p className="device-sessions-empty">{t("apiTokensPanel.noTokens")}</p>
       ) : (

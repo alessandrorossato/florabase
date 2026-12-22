@@ -178,6 +178,13 @@ const SettingsScreen = lazy(() =>
   }),
 );
 
+const RecordingDefaultsScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./settings/RecordingDefaultsScreen");
+    return { default: module.RecordingDefaultsScreen };
+  }),
+);
+
 const LabelSettingsScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./settings/LabelSettingsScreen");
@@ -492,6 +499,7 @@ function currentRoute(): Route {
     "settings-overview",
     "media-settings",
     "label-settings",
+    "recording-defaults",
     "help",
     "data-sources",
     "about",
@@ -1019,6 +1027,8 @@ function ApplicationShell({
                   <MediaSettingsScreen />
                 ) : route.section === "label-settings" ? (
                   <LabelSettingsScreen />
+                ) : route.section === "recording-defaults" ? (
+                  <RecordingDefaultsScreen />
                 ) : route.section === "help" ? (
                   <HelpScreen />
                 ) : route.section === "data-sources" ? (

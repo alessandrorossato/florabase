@@ -64,6 +64,7 @@ Florabase uses a workspace layout called the **Workbench**:
     - **Account** (password, connected devices, API tokens and, in the Android app, reminders)
     - **Appearance** (colour palette, and light, dark, or system)
     - **Photo storage** (photo size when you take or add photos, and how photos are kept)
+    - **Recording defaults** (default currency of new orders, and the accession number template)
     - **QR destination** (the address your printed QR codes open)
     - **Import / Export** (CSV export and guided CSV import)
     - **Data sources** (external botanical references and automatic sources)

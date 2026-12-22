@@ -6,6 +6,27 @@
     gap: var(--space-4);
   }
 
+  .acquisitions-numbering {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .acquisitions-numbering code {
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .acquisitions-numbering a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--control-height-touch);
+    }
+  }
+
   .acquisition-list {
     display: grid;
     gap: var(--space-2);

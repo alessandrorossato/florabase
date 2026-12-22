@@ -368,6 +368,27 @@ def test_sourcing_summary_service_rules(database_connection: Connection) -> None
         assert y2025.wild.propagated_from_wild_acquisitions == 0
         assert y2025.undated_records == 2  # 1 undated order + 1 undated gift_group
 
+        # A Plant and a Plant group of one undated Acquisition are two records, not three.
+        undated = Acquisition(provenance_type="U")
+        db.add(undated)
+        db.flush()
+        db.add_all(
+            [
+                Plant(
+                    botanical_identity_id=identity.id,
+                    direct_origin_kind="purchased",
+                    acquisition_id=undated.id,
+                ),
+                PlantGroup(
+                    botanical_identity_id=identity.id,
+                    direct_origin_kind="purchased",
+                    acquisition_id=undated.id,
+                ),
+            ]
+        )
+        db.flush()
+        assert get_sourcing_summary(db, year=2025).undated_records == 4
+
 
 def test_sourcing_summary_http_auth(authenticated_browser: tuple[str, str]) -> None:
     assert request("GET", "/api/v1/sourcing/summary")[0] == 401
