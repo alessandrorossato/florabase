@@ -45,7 +45,7 @@ Seeds, Sowings, unified Plants/PlantGroups and Harvests → Stored material expo
 Harvests and unrelated directories do not. Checkboxes appear only in selection mode and name each
 record. Typed references preserve Plant versus PlantGroup even when IDs happen to be equal.
 
-Normal Select shares the existing utility row with conditional Save view and Saved views. In active
+Normal Select shares the existing utility row. In active
 mode, a compact contextual bar immediately before result metadata/list keeps the selected count
 prominent and Move to location as its only primary action. Select visible, Clear selection and Done
 remain visible lightweight controls. Done exits selection and restores focus to Select. Select visible

@@ -154,6 +154,30 @@ export const surfaceLabels: Record<Surface, string> = {
   geography: t("state.geography"),
   provenance_map: t("state.collectionOrigins"),
 };
+/**
+ * What each directory shows with no filters chosen. Some start on active records only, and
+ * the label says so. Global Search has no such list: without a search it is Today.
+ */
+export const defaultViewLabels: Record<Surface, string | null> = {
+  global_search: null,
+  seed_lots: t("state.default.activeSeedLots"),
+  sowings: t("state.default.activeSowings"),
+  cuttings: t("state.default.allMaterialLots"),
+  plants: t("state.default.activePlants"),
+  harvests: t("state.default.allHarvests"),
+  stored_material: t("state.default.activeMaterial"),
+  events: t("state.default.allEntries"),
+  history: t("state.default.allHistory"),
+  media: t("state.default.allMedia"),
+  species_distribution: t("state.default.allSpecies"),
+  native_ranges: t("state.default.allSpecies"),
+  botanical_identities: t("state.default.allIdentities"),
+  suppliers: t("state.default.allSuppliers"),
+  orders: t("state.default.allOrders"),
+  locations: t("state.default.activeLocations"),
+  geography: t("state.default.allPlaces"),
+  provenance_map: t("state.default.allOrigins"),
+};
 export const directoryRoutes: Record<DirectorySurface, string> = {
   seed_lots: "seeds",
   sowings: "sowings",
@@ -519,6 +543,14 @@ export function saveSearchState(state: SearchState): SavedState | null {
     else result[key] = key === "year" ? Number(value) : value;
   }
   return result;
+}
+
+/** The directory with no filters chosen. */
+export function defaultViewHash(surface: Surface): string {
+  if (surface === "global_search") return "#/dashboard";
+  // The bare Geography route is an overview page without this list.
+  if (surface === "geography") return "#/geography/places";
+  return `#/${surface === "history" ? "history" : directoryRoutes[surface]}`;
 }
 
 export function savedViewHash(

@@ -86,7 +86,7 @@ preserves other surfaces.
 ## MAPS-DISTRIBUTION-001 presentation
 
 The workspace reuses the delivered Native ranges presentation language: Collection PageHeader
-search/actions, Filters, compact Saved Views, a bounded TaskDialog chooser and the mounted
+search/actions, Filters, the row of saved views, a bounded TaskDialog chooser and the mounted
 MapWorkspace map/inspector switch. The desktop map receives about 70% of the available width;
 at tablet/mobile sizes the operator switches panes without unloading the evidence or replacing
 Leaflet. A ResizeObserver resizes the revealed canvas without changing its viewport.

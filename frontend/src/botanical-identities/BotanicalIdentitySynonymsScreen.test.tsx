@@ -8,7 +8,6 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "../App";
-import { withDirectoryControls } from "../test/directoryFilters";
 import { createMediaQueryList } from "../test/mediaQuery";
 import "./BotanicalIdentityScreen";
 
@@ -196,7 +195,7 @@ test("directory filters by synonyms, preserves URL query and Saved Views state, 
   expect(posts).toEqual([]);
 });
 
-test("restores synonym filter from URL query on narrow viewport and preserves Saved views control", async () => {
+test("restores synonym filter from URL query on narrow viewport and offers to save it as a view", async () => {
   vi.spyOn(window, "matchMedia").mockReturnValue(
     createMediaQueryList("(max-width: 40rem)", true),
   );
@@ -209,10 +208,8 @@ test("restores synonym filter from URL query on narrow viewport and preserves Sa
   expect(await screen.findByText("Trichocereus bridgesii")).toBeVisible();
   expect(screen.queryByText("Echinopsis pachanoi")).toBeNull();
   expect(screen.getByText(/Synonym: Echinopsis lageniformis/)).toBeVisible();
-  // MOBILE-UX-001: on a phone, Saved views lives in the Filter & sort sheet.
-  await withDirectoryControls(userEvent.setup(), (scope) => {
-    expect(scope.getByRole("button", { name: "Saved views" })).toBeVisible();
-  });
+  // SAVED-VIEWS-001: the row stays on the page on a phone too.
+  expect(screen.getByRole("button", { name: "Save as view" })).toBeVisible();
 });
 
 test("navigating directly to a retired merged tombstone renders merged banner and locks synonym edits", async () => {

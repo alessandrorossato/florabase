@@ -1,4 +1,5 @@
 import type { ProtectedRequestCapability } from "../auth/api";
+import type { SavedView } from "../saved-views/api";
 
 /**
  * Session-scoped per-key caches for detail-page counts and summaries.
@@ -34,6 +35,8 @@ export const plantHarvestsCache = createScopedKeyCache<unknown[]>();
 export const seedLotSowingsCache = createScopedKeyCache<unknown[]>();
 export const sowingSummaryCache = createScopedKeyCache<unknown>();
 export const sowingGerminationCache = createScopedKeyCache<unknown>();
+/** A directory's Saved Views by surface, so its tabs are there as soon as the page is. */
+export const savedViewsCache = createScopedKeyCache<SavedView[]>();
 
 export function clearJournalEntryCountCache(): void {
   journalEntryCountCache.clear();
@@ -62,4 +65,5 @@ export function clearDetailCountCaches(): void {
   clearPlantHarvestsCache();
   clearSeedLotSowingsCache();
   clearSowingDetailCaches();
+  savedViewsCache.clear();
 }

@@ -320,8 +320,8 @@ At phone width (the Android app and the PWA alike) the bottom bar has five slots
 More is a bottom sheet with your account, Appearance, Reminders (Android app), every Explore,
 Sourcing and Settings page, and Sign out. The compact header shows where you are plus **Search**
 and **Scan** (the native scanner in the app, the Record sheet scanner on the web). Directory
-toolbars are one row: search and **Filter & sort**, which opens a bottom sheet with view, sort,
-filters and saved views. Desktop layouts are unchanged.
+toolbars are one row: search and **Filter & sort**, which opens a bottom sheet with view, sort
+and filters. Saved views are a row above the list that scrolls sideways. Desktop layouts are unchanged.
 
 - **Android Back** closes an open menu first, then the topmost sheet or dialog (unsaved-change
   guards still ask), then goes back; after a deep link it goes to Today, and on Today a second

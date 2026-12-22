@@ -599,13 +599,7 @@ export function HarvestScreen({
               }}
             />
           }
-          savedViews={
-            <SavedViews
-              presentation="dialog"
-              surface="harvests"
-              state={view.savedState}
-            />
-          }
+          savedViews={<SavedViews surface="harvests" state={view.savedState} />}
           actions={
             !displayId && (
               <button

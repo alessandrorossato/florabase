@@ -125,11 +125,7 @@ export function HistoryScreen() {
             update({ q: filters.q, category: [], subject_kind: [], year: "" });
           }}
           savedViews={
-            <SavedViews
-              presentation="dialog"
-              surface="history"
-              state={saveHistoryState(filters)}
-            />
+            <SavedViews surface="history" state={saveHistoryState(filters)} />
           }
           activeFilters={[
             ...(filters.category.length > 0 && filters.category.length < 6

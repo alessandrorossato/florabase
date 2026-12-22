@@ -93,6 +93,10 @@ to know.
 - **Lineage as a photo tree (`LINEAGE-005`):** the lineage of a botanical identity shows one recorded
   line at a time as a tree of round photos, with the details of the selected item below it. Items
   without their own photo show the species photo, marked as such. No migration.
+- **Saved views above each list (`SAVED-VIEWS-001`):** your views are now a row above the list they
+  belong to, starting with the list without filters. **Save as view** appears when you filter, and
+  the view in use can be renamed, updated or deleted from the same row. Views are no longer in the
+  side menu; Search and commands still finds them. No migration.
 
 ### Fixed
 

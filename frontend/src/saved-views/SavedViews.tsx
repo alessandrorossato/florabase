@@ -1,29 +1,34 @@
-import { ActionButton } from "../components/Action";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-  type SyntheticEvent,
-} from "react";
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import {
   activeCsrfToken,
   ApiError,
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { savedViewsCache } from "../cache/detailCountCaches";
+import { ActionButton } from "../components/Action";
+import { useAnnounce } from "../components/announcer/context";
+import { AsyncBoundary } from "../components/async/AsyncBoundary";
+import { SkeletonText } from "../components/async/Skeleton";
+import { useAsyncResource } from "../components/async/useAsyncResource";
+import {
+  isPlainLinkClick,
+  openDirectoryRoute,
+} from "../components/recordNavigation";
+import { Icon } from "../components/Icon";
+import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
-import { openDirectoryRoute } from "../components/recordNavigation";
+import { listAllSavedViews } from "./allViews";
 import {
   createSavedView,
   deleteSavedView,
-  listSavedViews,
   updateSavedView,
   type SavedView,
 } from "./api";
 import { savedViewsChanged } from "./events";
 import {
+  defaultViewHash,
+  defaultViewLabels,
   savedViewHash,
   surfaceLabels,
   type SavedState,
@@ -31,88 +36,118 @@ import {
 } from "./state";
 import { getT } from "../i18n";
 import { savedViewsCatalog } from "../i18n/catalogs/savedViews";
+import "./saved-views.css";
 const t = getT(savedViewsCatalog);
 
 type Action =
   | { kind: "create" }
   | { kind: "rename" | "update" | "delete"; view: SavedView };
 
+const actionTitles: Record<Action["kind"], string> = {
+  create: t("savedViews.saveAsView"),
+  rename: t("savedViews.renameSavedView"),
+  update: t("savedViews.updateSavedView"),
+  delete: t("savedViews.deleteSavedView"),
+};
+const notices: Record<Action["kind"], string> = {
+  create: t("savedViews.viewSaved"),
+  rename: t("savedViews.savedViewRenamed"),
+  update: t("savedViews.savedViewUpdatedWithThe"),
+  delete: t("savedViews.savedViewDeletedYourRecords"),
+};
+
+/** The ordinary URL a view opens, or null when this version cannot open it. */
+const viewHref = (view: SavedView) =>
+  view.compatibility === "supported"
+    ? savedViewHash(view.surface, view.state_version, view.state)
+    : null;
+
+/**
+ * The saved views of one directory as a row above its results (SAVED-VIEWS-001): the default
+ * list, each view, Save as view once filters differ from both, and the actions of the view in
+ * use. The entries are links to the ordinary filtered URL, so they are not ARIA tabs. Without
+ * views and without filters there is no row.
+ */
 export function SavedViews({
   surface,
   state,
-  allSurfaces = false,
-  utilityActions,
-  presentation = "inline",
 }: {
   surface: Surface;
   state: SavedState | null;
-  allSurfaces?: boolean;
-  utilityActions?: ReactNode;
-  presentation?: "inline" | "dialog";
 }) {
   const auth = useAuth();
-  const panelId = useId();
-  const listTrigger = useRef<HTMLButtonElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [views, setViews] = useState<SavedView[] | null>(null);
-  const [offset, setOffset] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [loadError, setLoadError] = useState(false);
+  const { capability, sessionExpired } = auth;
+  const announce = useAnnounce();
+  const id = useId();
+  const token = activeCsrfToken(auth.state);
+  const canEdit =
+    auth.state.status === "authenticated" && !auth.state.session.demo_readonly;
+  const list = useAsyncResource({
+    resourceKey: surface,
+    load: async (owner, signal) => {
+      const views = await listAllSavedViews(surface, owner, signal);
+      savedViewsCache.set(owner, surface, views);
+      return views;
+    },
+    initial: (owner) => savedViewsCache.get(owner, surface),
+  });
+  const { reload } = list;
+  useEffect(() => {
+    window.addEventListener(savedViewsChanged, reload);
+    return () => {
+      window.removeEventListener(savedViewsChanged, reload);
+    };
+  }, [reload]);
+
+  const views = list.state.status === "ready" ? list.state.value : [];
+  const tabs = views.flatMap((view) => {
+    const href = viewHref(view);
+    return href ? [{ view, href }] : [];
+  });
+  const filtered = Boolean(state && Object.keys(state).length);
+  const here = filtered && state ? savedViewHash(surface, 1, state) : null;
+  // The view last opened or matched stays the subject of the menu while its filters are being
+  // changed, so "update with current filters" has something to update.
+  const [usedId, setUsedId] = useState<string | null>(null);
+  const matches = tabs.filter(({ href }) => href === here);
+  const current =
+    matches.find(({ view }) => view.id === usedId)?.view ?? matches.at(0)?.view;
+  if (current ? current.id !== usedId : !filtered && usedId !== null)
+    setUsedId(current?.id ?? null);
+  const used = views.find((view) => view.id === usedId);
+
+  const [managing, setManaging] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const { capability, sessionExpired } = auth;
-  const authorized =
-    auth.state.status === "authenticated" && capability.isAuthorized();
-  const meaningful = Boolean(state && Object.keys(state).length);
-  const token = activeCsrfToken(auth.state);
 
+  const row = useRef<HTMLElement>(null);
+  const scroller = useRef<HTMLUListElement>(null);
+  const currentKey = current?.id ?? (filtered ? null : "default");
   useEffect(() => {
-    if (!authorized || !expanded) return;
-    const controller = new AbortController();
-    void listSavedViews(
-      allSurfaces ? undefined : surface,
-      capability,
-      controller.signal,
-      offset,
-    )
-      .then((rows) => {
-        if (!controller.signal.aborted) {
-          setViews((previous) =>
-            offset === 0 ? rows : [...(previous ?? []), ...rows],
-          );
-          setHasMore(rows.length === 100);
-          setLoadingMore(false);
-          setLoadError(false);
-        }
-      })
-      .catch((failure: unknown) => {
-        if (controller.signal.aborted || isExpectedAuthCancellation(failure))
-          return;
-        if (failure instanceof ApiError && failure.status === 401)
-          sessionExpired();
-        else {
-          setLoadError(true);
-          setLoadingMore(false);
-        }
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [
-    authorized,
-    capability,
-    expanded,
-    surface,
-    allSurfaces,
-    offset,
-    attempt,
-    sessionExpired,
-  ]);
+    // Bring the entry in use into a long row without moving the page.
+    const box = scroller.current;
+    const link = box?.querySelector<HTMLElement>("[aria-current]");
+    if (!box || !link) return;
+    const outer = box.getBoundingClientRect();
+    const inner = link.getBoundingClientRect();
+    if (inner.left < outer.left) box.scrollLeft -= outer.left - inner.left;
+    else if (inner.right > outer.right)
+      box.scrollLeft += inner.right - outer.right;
+  }, [currentKey, views.length]);
+  const [saves, setSaves] = useState(0);
+  useEffect(() => {
+    // The control that opened the dialog can be gone after a save (Save as view, the last view).
+    if (saves === 0 || document.activeElement !== document.body) return;
+    const target =
+      row.current?.querySelector<HTMLElement>("[aria-current]") ??
+      row.current?.querySelector<HTMLElement>("button, a[href]") ??
+      document.querySelector<HTMLElement>("main h1");
+    if (target?.matches("h1")) target.tabIndex = -1;
+    target?.focus({ preventScroll: true });
+  }, [saves]);
 
   function begin(next: Action) {
     setError(null);
@@ -121,18 +156,16 @@ export function SavedViews({
     setAction(next);
   }
   function open(view: SavedView) {
-    const hash =
-      view.compatibility === "supported"
-        ? savedViewHash(view.surface, view.state_version, view.state)
-        : null;
-    if (!hash) {
+    const href = viewHref(view);
+    if (!href) {
       setNotice(
         t("savedViews.hasUnsupportedOrIncompatibleSaved", { name: view.name }),
       );
       return;
     }
-    setExpanded(false);
-    openDirectoryRoute(hash);
+    setManaging(false);
+    setUsedId(view.id);
+    openDirectoryRoute(href);
   }
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -144,47 +177,39 @@ export function SavedViews({
       setError(t("savedViews.enterANameForThis"));
       return;
     }
-    if ((action.kind === "create" || action.kind === "update") && !meaningful) {
-      setError(t("savedViews.chooseASearchFilterOr"));
-      return;
-    }
     setPending(true);
     setError(null);
     try {
-      if (action.kind === "delete")
+      let next = views;
+      if (action.kind === "delete") {
         await deleteSavedView(action.view.id, token, capability);
-      else if (action.kind === "rename")
-        await updateSavedView(action.view.id, { name }, token, capability);
-      else if (action.kind === "update")
-        await updateSavedView(
-          action.view.id,
-          { state_version: 1, state: state ?? {} },
-          token,
-          capability,
-        );
-      else
-        await createSavedView(
+        next = views.filter((view) => view.id !== action.view.id);
+      } else if (action.kind === "create") {
+        const saved = await createSavedView(
           { name, surface, state_version: 1, state: state ?? {} },
           token,
           capability,
         );
-      // The Workbench panel and palette list Saved Views; tell them to refresh.
+        setUsedId(saved.id);
+        next = [...views, saved];
+      } else {
+        const saved = await updateSavedView(
+          action.view.id,
+          action.kind === "rename"
+            ? { name }
+            : { state_version: 1, state: state ?? {} },
+          token,
+          capability,
+        );
+        next = views.map((view) => (view.id === saved.id ? saved : view));
+      }
+      list.replace(next);
+      // This row and the command palette read the list again, in the server's order.
       window.dispatchEvent(new Event(savedViewsChanged));
-      setNotice(
-        action.kind === "delete"
-          ? t("savedViews.savedViewDeletedYourRecords")
-          : action.kind === "rename"
-            ? t("savedViews.savedViewRenamed")
-            : action.kind === "update"
-              ? t("savedViews.savedViewUpdatedWithThe")
-              : t("savedViews.viewSaved"),
-      );
+      setNotice(notices[action.kind]);
+      announce(notices[action.kind]);
       setAction(null);
-      setExpanded(true);
-      setViews(null);
-      setOffset(0);
-      setAttempt((value) => value + 1);
-      window.setTimeout(() => listTrigger.current?.focus(), 0);
+      setSaves((value) => value + 1);
     } catch (failure: unknown) {
       if (isExpectedAuthCancellation(failure)) return;
       if (failure instanceof ApiError && failure.status === 401)
@@ -200,232 +225,247 @@ export function SavedViews({
     }
   }
 
-  const listPanel = (
-    <section
-      id={panelId}
-      aria-label={
-        allSurfaces
-          ? t("savedViews.allSavedViews")
-          : t("savedViews.savedViews", { value: surfaceLabels[surface] })
-      }
-      className="saved-views__panel"
-    >
-      <h3>
-        {t("savedViews.savedViewsPlain")}
-        {allSurfaces
-          ? t("savedViews.acrossFlorabase")
-          : ` · ${surfaceLabels[surface]}`}
-      </h3>
-      {notice && presentation === "dialog" && (
-        <p role="status" className="field-help">
-          {notice}
-        </p>
-      )}
-      {presentation === "dialog" && (
-        <div className="saved-views__controls">
-          {meaningful && (
-            <button
+  const failed = list.state.status === "error";
+  const canSave = canEdit && filtered && !current;
+  const defaultLabel = defaultViewLabels[surface];
+  const defaultHref = defaultViewHash(surface);
+  const showRow = views.length > 0 || canSave || failed;
+  return (
+    <>
+      {showRow && (
+        <nav
+          ref={row}
+          className="view-tabs"
+          aria-label={t("savedViews.viewsOf", {
+            value: surfaceLabels[surface],
+          })}
+        >
+          <ul ref={scroller} className="view-tabs__list">
+            {defaultLabel && (
+              <li>
+                <a
+                  href={defaultHref}
+                  className="view-tabs__link"
+                  aria-current={filtered ? undefined : "true"}
+                  onClick={(event) => {
+                    if (!isPlainLinkClick(event)) return;
+                    event.preventDefault();
+                    openDirectoryRoute(defaultHref);
+                  }}
+                >
+                  {defaultLabel}
+                </a>
+              </li>
+            )}
+            {tabs.map(({ view, href }) => (
+              <li key={view.id}>
+                <a
+                  href={href}
+                  className="view-tabs__link"
+                  title={view.name}
+                  aria-current={view.id === current?.id ? "true" : undefined}
+                  onClick={(event) => {
+                    if (!isPlainLinkClick(event)) return;
+                    event.preventDefault();
+                    open(view);
+                  }}
+                >
+                  {view.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+          {failed && (
+            <p className="view-tabs__failed">
+              {t("savedViews.couldNotLoadSavedViews")}{" "}
+              <button type="button" className="button--quiet" onClick={reload}>
+                {t("savedViews.retrySavedViews")}
+              </button>
+            </p>
+          )}
+          {canSave && (
+            <ActionButton
+              icon="add"
               type="button"
-              className="button--secondary"
+              className="button--quiet view-tabs__save"
               onClick={() => {
                 begin({ kind: "create" });
               }}
             >
-              {t("savedViews.saveView")}
-            </button>
+              {t("savedViews.saveAsView")}
+            </ActionButton>
           )}
-          <ActionButton
-            icon="close"
-            type="button"
-            className="button--quiet"
-            onClick={() => {
-              setExpanded(false);
-            }}
-          >
-            {t("savedViews.close")}
-          </ActionButton>
-        </div>
-      )}
-      {loadError ? (
-        <p role="alert">
-          {t("savedViews.couldNotLoadSavedViews")}{" "}
-          <button
-            type="button"
-            onClick={() => {
-              setLoadError(false);
-              setAttempt((value) => value + 1);
-            }}
-          >
-            {t("savedViews.retrySavedViews")}
-          </button>
-        </p>
-      ) : !views ? (
-        <p role="status">{t("savedViews.loadingSavedViews")}</p>
-      ) : !views.length ? (
-        <p className="field-help">{t("savedViews.noSavedViewsYetApply")}</p>
-      ) : (
-        <ul className="saved-views__list">
-          {views.map((view) => {
-            const compatible =
-              view.compatibility === "supported" &&
-              Boolean(
-                savedViewHash(view.surface, view.state_version, view.state),
-              );
-            return (
-              <li key={view.id}>
-                <div className="saved-views__name">
-                  <strong>{view.name}</strong>
-                  <span className="field-help">
-                    {surfaceLabels[view.surface]}
-                  </span>
-                  {!compatible && (
-                    <span className="field-help">
-                      {t("savedViews.unsupportedOrIncompatibleSavedState")}
-                    </span>
-                  )}
-                </div>
-                <div className="saved-views__actions">
-                  <button
-                    type="button"
-                    className="button--secondary"
-                    aria-label={t("savedViews.open", { name: view.name })}
-                    onClick={() => {
-                      open(view);
-                    }}
-                  >
-                    {t("savedViews.openPlain")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button--secondary"
-                    aria-label={t("savedViews.rename", { name: view.name })}
-                    onClick={() => {
-                      begin({ kind: "rename", view });
-                    }}
-                  >
-                    {t("savedViews.renamePlain")}
-                  </button>
-                  {view.surface === surface && meaningful && (
+          {canEdit && views.length > 0 && (
+            <OverflowMenu
+              ariaLabel={t("savedViews.viewActions")}
+              label={t("savedViews.viewActions")}
+              triggerContent={<Icon name="more" />}
+            >
+              <div className="view-tabs__menu">
+                {used && (
+                  <>
                     <button
                       type="button"
-                      className="button--secondary"
-                      aria-label={t("savedViews.updateWithCurrentView", {
-                        name: view.name,
-                      })}
+                      className="button--quiet"
                       onClick={() => {
-                        begin({ kind: "update", view });
+                        begin({ kind: "rename", view: used });
                       }}
                     >
-                      {t("savedViews.updateWithCurrentViewPlain")}
+                      {t("savedViews.renameNamed", { name: used.name })}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="button--secondary"
-                    aria-label={t("savedViews.delete", { name: view.name })}
-                    onClick={() => {
-                      begin({ kind: "delete", view });
-                    }}
-                  >
-                    {t("savedViews.deletePlain")}
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    {filtered && !current && (
+                      <button
+                        type="button"
+                        className="button--quiet"
+                        onClick={() => {
+                          begin({ kind: "update", view: used });
+                        }}
+                      >
+                        {t("savedViews.updateNamed", { name: used.name })}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="button--quiet view-tabs__delete"
+                      onClick={() => {
+                        begin({ kind: "delete", view: used });
+                      }}
+                    >
+                      {t("savedViews.deleteNamed", { name: used.name })}
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="button--quiet"
+                  onClick={() => {
+                    setNotice(null);
+                    setManaging(true);
+                  }}
+                >
+                  {t("savedViews.manageViews")}
+                </button>
+              </div>
+            </OverflowMenu>
+          )}
+        </nav>
       )}
-      {hasMore && views && (
-        <button
-          type="button"
-          className="button--secondary"
-          disabled={loadingMore || loadError}
-          onClick={() => {
-            setLoadingMore(true);
-            setOffset((value) => value + 100);
+      {managing && (
+        <TaskDialog
+          title={t("savedViews.manageViews")}
+          className="saved-views-dialog"
+          dismissOnBackdrop
+          onClose={() => {
+            if (!action) setManaging(false);
           }}
         >
-          {" "}
-          {loadingMore
-            ? t("savedViews.loadingMoreSavedViews")
-            : t("savedViews.showMoreSavedViews")}
-        </button>
-      )}
-    </section>
-  );
-
-  return (
-    <div
-      className={`saved-views${presentation === "dialog" ? " saved-views--toolbar" : ""}`}
-    >
-      <div className="saved-views__controls">
-        {meaningful && presentation === "inline" && (
-          <button
-            type="button"
-            className="button--secondary"
-            onClick={() => {
-              begin({ kind: "create" });
-            }}
+          <div className="section-heading">
+            <h3>
+              {t("savedViews.savedViews", { value: surfaceLabels[surface] })}
+            </h3>
+            <ActionButton
+              icon="close"
+              type="button"
+              className="button--quiet"
+              onClick={() => {
+                setManaging(false);
+              }}
+            >
+              {t("savedViews.close")}
+            </ActionButton>
+          </div>
+          {notice && (
+            <p role="status" className="field-help">
+              {notice}
+            </p>
+          )}
+          <AsyncBoundary
+            state={list.state}
+            onRetry={reload}
+            loadingLabel={t("savedViews.loadingSavedViews")}
+            skeleton={<SkeletonText />}
+            errorMessage={t("savedViews.couldNotLoadSavedViews")}
           >
-            {t("savedViews.saveView")}
-          </button>
-        )}
-        <ActionButton
-          icon="saved-views"
-          type="button"
-          className="button--secondary"
-          aria-expanded={expanded}
-          aria-haspopup={presentation === "dialog" ? "dialog" : undefined}
-          ref={listTrigger}
-          aria-controls={panelId}
-          onClick={() => {
-            if (!expanded) {
-              setOffset(0);
-              setViews(null);
-              setHasMore(false);
-              setLoadError(false);
+            {(rows) =>
+              rows.length === 0 ? (
+                <p className="field-help">
+                  {t("savedViews.noSavedViewsYetApply")}
+                </p>
+              ) : (
+                <ul className="saved-views__list">
+                  {rows.map((view) => (
+                    <li key={view.id}>
+                      <div className="saved-views__name">
+                        <strong>{view.name}</strong>
+                        {!viewHref(view) && (
+                          <span className="field-help">
+                            {t(
+                              "savedViews.unsupportedOrIncompatibleSavedState",
+                            )}
+                          </span>
+                        )}
+                      </div>
+                      <div className="saved-views__actions">
+                        <button
+                          type="button"
+                          className="button--secondary"
+                          aria-label={t("savedViews.open", { name: view.name })}
+                          onClick={() => {
+                            open(view);
+                          }}
+                        >
+                          {t("savedViews.openPlain")}
+                        </button>
+                        <button
+                          type="button"
+                          className="button--secondary"
+                          aria-label={t("savedViews.rename", {
+                            name: view.name,
+                          })}
+                          onClick={() => {
+                            begin({ kind: "rename", view });
+                          }}
+                        >
+                          {t("savedViews.renamePlain")}
+                        </button>
+                        {filtered && (
+                          <button
+                            type="button"
+                            className="button--secondary"
+                            aria-label={t("savedViews.updateWithCurrentView", {
+                              name: view.name,
+                            })}
+                            onClick={() => {
+                              begin({ kind: "update", view });
+                            }}
+                          >
+                            {t("savedViews.updateWithCurrentViewPlain")}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="button--secondary"
+                          aria-label={t("savedViews.delete", {
+                            name: view.name,
+                          })}
+                          onClick={() => {
+                            begin({ kind: "delete", view });
+                          }}
+                        >
+                          {t("savedViews.deletePlain")}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )
             }
-            setExpanded((value) => !value);
-          }}
-        >
-          {t("savedViews.savedViewsPlain")}
-          {allSurfaces && presentation === "inline"
-            ? t("savedViews.allSurfaces")
-            : ""}
-        </ActionButton>
-        {utilityActions}
-      </div>
-      {notice && presentation === "inline" && (
-        <p role="status" className="field-help">
-          {notice}
-        </p>
+          </AsyncBoundary>
+        </TaskDialog>
       )}
-      {expanded &&
-        (presentation === "dialog" ? (
-          <TaskDialog
-            title={t("savedViews.savedViewsPlain")}
-            className="saved-views-dialog"
-            dismissOnBackdrop
-            onClose={() => {
-              if (!action) setExpanded(false);
-            }}
-          >
-            {listPanel}
-          </TaskDialog>
-        ) : (
-          listPanel
-        ))}
       {action && (
         <TaskDialog
-          title={
-            action.kind === "create"
-              ? t("savedViews.saveView")
-              : action.kind === "rename"
-                ? t("savedViews.renameSavedView")
-                : action.kind === "update"
-                  ? t("savedViews.updateWithCurrentViewPlain")
-                  : t("savedViews.deleteSavedView")
-          }
+          title={actionTitles[action.kind]}
           onClose={() => {
             if (!pending) setAction(null);
           }}
@@ -435,33 +475,17 @@ export function SavedViews({
               void submit(event);
             }}
           >
-            <h3>
-              {action.kind === "create"
-                ? t("savedViews.saveView")
-                : action.kind === "rename"
-                  ? t("savedViews.renameSavedView")
-                  : action.kind === "update"
-                    ? t("savedViews.updateWithCurrentViewPlain")
-                    : t("savedViews.deleteSavedView")}
-            </h3>
-            <p>
-              {
-                surfaceLabels[
-                  action.kind === "create" ? surface : action.view.surface
-                ]
-              }
-            </p>
+            <h3>{actionTitles[action.kind]}</h3>
+            <p>{surfaceLabels[surface]}</p>
             {action.kind === "create" || action.kind === "rename" ? (
               <div className="field">
-                <label htmlFor={`${panelId}-name`}>
-                  {t("savedViews.viewName")}
-                </label>
+                <label htmlFor={`${id}-name`}>{t("savedViews.viewName")}</label>
                 <input
-                  id={`${panelId}-name`}
+                  id={`${id}-name`}
                   value={name}
                   maxLength={120}
                   disabled={pending}
-                  aria-describedby={error ? `${panelId}-error` : undefined}
+                  aria-describedby={error ? `${id}-error` : undefined}
                   onChange={(event) => {
                     setName(event.currentTarget.value);
                   }}
@@ -483,7 +507,7 @@ export function SavedViews({
             )}
             {error && (
               <p
-                id={`${panelId}-error`}
+                id={`${id}-error`}
                 role="alert"
                 className="notice notice--error"
               >
@@ -496,15 +520,7 @@ export function SavedViews({
                 variant={action.kind === "delete" ? "danger" : "primary"}
                 disabled={pending}
               >
-                {pending
-                  ? t("savedViews.saving")
-                  : action.kind === "delete"
-                    ? t("savedViews.deleteSavedView")
-                    : action.kind === "update"
-                      ? t("savedViews.updateSavedView")
-                      : action.kind === "rename"
-                        ? t("savedViews.renameSavedView")
-                        : t("savedViews.saveView")}
+                {pending ? t("savedViews.saving") : actionTitles[action.kind]}
               </ActionButton>
               <button
                 type="button"
@@ -520,6 +536,6 @@ export function SavedViews({
           </form>
         </TaskDialog>
       )}
-    </div>
+    </>
   );
 }

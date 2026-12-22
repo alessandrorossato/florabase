@@ -50,9 +50,6 @@
   .dashboard-toolbar :is(button, input) {
     min-height: var(--control-height);
   }
-  .dashboard-toolbar .saved-views {
-    margin: 0;
-  }
 
   .dashboard-context {
     margin: 0;
@@ -81,8 +78,7 @@
   .dashboard-filter-drawer .section-heading {
     margin-bottom: var(--space-2);
   }
-  .dashboard-filter-drawer h3,
-  .saved-views-dialog h3 {
+  .dashboard-filter-drawer h3 {
     font: var(--type-h2);
   }
   .dashboard-drawer-fields {
@@ -155,38 +151,13 @@
     padding-top: var(--space-4);
     border-top: 1px solid var(--border);
   }
-  .task-dialog.saved-views-dialog {
-    width: min(40rem, calc(100% - var(--space-8)));
-    color: var(--text);
-    border-color: var(--border);
-    border-radius: var(--radius-normal);
-    box-shadow: var(--elevation-overlay);
-  }
-  .saved-views-dialog .saved-views__panel {
-    border: 0;
-    padding: 0;
-    margin: 0;
-  }
-  .saved-views-dialog .saved-views__controls {
-    justify-content: space-between;
-    margin-bottom: var(--space-3);
-  }
-  .saved-views-dialog .saved-views__list {
-    max-height: none;
-    overflow: visible;
-  }
-
   @media (max-width: 48rem) {
     .dashboard-toolbar .dashboard-search-field {
       flex-basis: 100%;
     }
     .dashboard-toolbar > .overflow-trigger,
-    .dashboard-toolbar .saved-views,
     .dashboard-toolbar .dashboard-search-controls > button {
       flex: 1 1 auto;
-    }
-    .dashboard-toolbar .saved-views__controls > button {
-      width: 100%;
     }
     .task-dialog.dashboard-filter-drawer {
       padding: var(--space-4);
