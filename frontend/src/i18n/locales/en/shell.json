@@ -208,5 +208,7 @@
   "sectionDescriptions.photoSizeAndExternalImages": "The size of new photos, and how images from other sites are kept.",
   "sectionDescriptions.addressQrCodesOpen": "The address the QR codes on your labels open.",
   "sectionDescriptions.paletteAndLightOrDark": "Colour palette, and light or dark.",
-  "workbenchShell.allSettings": "All settings"
+  "workbenchShell.allSettings": "All settings",
+  "navigation.recordingDefaults": "Recording defaults",
+  "sectionDescriptions.defaultCurrencyAndAccession": "Default currency and accession numbers for new items."
 }

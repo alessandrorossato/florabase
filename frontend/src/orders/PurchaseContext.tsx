@@ -7,7 +7,7 @@ import { TaskDialog } from "../components/TaskDialog";
 import {
   orderDate,
   orderError,
-  orderPrice,
+  orderTotal,
   orderTitle,
   type Order,
 } from "./api";
@@ -53,7 +53,7 @@ export function OrderTransaction({
         </div>
         <div>
           <dt>{t("purchaseContext.orderTotal")}</dt>
-          <dd>{orderPrice(order)}</dd>
+          <dd>{orderTotal(order)}</dd>
         </div>
       </dl>
       <p className="field-help">

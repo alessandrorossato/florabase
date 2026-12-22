@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""DEMO-002 showcase content: relative dates and consistency checks. No database, no network.
+
+Dates are relative to an anchor day so the collection always looks current:
+"-3d", "-2w" or "+4d" from the anchor; "S03-10/1" is 10 March of (anchor year - 1); "M09/2" and
+"Y/3" have month and year precision; "@+60d" is counted from the parent record's own date. Only
+"S.../0" items (this calendar year) may still be in the future: the generator leaves them out.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+from collections import Counter
+from collections.abc import Iterator
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures/showcase"
+PHOTO_HOST = "https://upload.wikimedia.org/"
+LICENCES = re.compile(r"(?:Public domain|CC0(?: 1\.0)?|CC BY(?:-SA)? \d\.\d(?: [a-z]{2})?)", re.I)
+RELATIVE = re.compile(r"([+-]\d+)([dw])")
+SEASONAL = re.compile(r"S(\d\d)-(\d\d)/(\d+)")
+MONTH = re.compile(r"M(\d\d)/(\d+)")
+YEAR = re.compile(r"Y/(-?\d+)")
+AFTER_PARENT = re.compile(r"@\+(\d+)d")
+ENDING_EVENTS = {"death", "loss", "transfer", "discarded"}
+Record = dict[str, Any]
+Content = dict[str, Any]
+# Field of a record -> collection its key belongs to.
+REFERENCES = {
+    "identity": "identities",
+    "location": "locations",
+    "order": "orders",
+    "supplier": "suppliers",
+    "site": "sites",
+    "acquisition": "acquisitions",
+    "sowing": "sowings",
+    "attempt": "attempts",
+    "group": "groups",
+    "lot": "cutting_lots",
+    "seed_lot": "seed_lots",
+    "cross": "crosses",
+}
+
+
+def load_content(path: Path = FIXTURES / "content.json") -> Content:
+    value: Content = json.loads(path.read_text(encoding="utf-8"))
+    return value
+
+
+def load_photos(path: Path = FIXTURES / "photos.json") -> list[Record]:
+    value: list[Record] = json.loads(path.read_text(encoding="utf-8"))["photos"]
+    return value
+
+
+def digest() -> str:
+    """Identifies the curated content and photo manifest that produced a dataset."""
+    names = ("content.json", "photos.json")
+    return hashlib.sha256(b"".join((FIXTURES / name).read_bytes() for name in names)).hexdigest()
+
+
+def day(value: str, anchor: date, parent: date | None = None) -> date:
+    """The calendar day a content date falls on; imprecise dates use their first day."""
+    if match := RELATIVE.fullmatch(value):
+        return anchor + timedelta(days=int(match[1]) * (7 if match[2] == "w" else 1))
+    if match := SEASONAL.fullmatch(value):
+        return date(anchor.year - int(match[3]), int(match[1]), int(match[2]))
+    if match := MONTH.fullmatch(value):
+        return date(anchor.year - int(match[2]), int(match[1]), 1)
+    if match := YEAR.fullmatch(value):
+        return date(anchor.year - int(match[1]), 1, 1)
+    if (match := AFTER_PARENT.fullmatch(value)) and parent is not None:
+        return parent + timedelta(days=int(match[1]))
+    raise ValueError(f"Unknown content date {value!r}")
+
+
+def partial(value: str, anchor: date, parent: date | None = None) -> dict[str, Any]:
+    """The same date as an API PartialDate payload, keeping its declared precision."""
+    resolved = day(value, anchor, parent)
+    if value.startswith("Y"):
+        return {"precision": "year", "year": resolved.year}
+    if value.startswith("M"):
+        return {"precision": "month", "year": resolved.year, "month": resolved.month}
+    return exact(resolved)
+
+
+def exact(value: date) -> dict[str, Any]:
+    return {"precision": "day", "year": value.year, "month": value.month, "day": value.day}
+
+
+def upcoming(value: str, anchor: date) -> bool:
+    """A seasonal item of this calendar year that has not happened yet."""
+    match = SEASONAL.fullmatch(value)
+    return bool(match and match[3] == "0" and day(value, anchor) > anchor)
+
+
+def occurrences(event: Record, entry: date, anchor: date) -> list[date]:
+    """Every day an event happened by the anchor; repeated care starts after the record exists."""
+    if "every" not in event:
+        return [] if upcoming(event["on"], anchor) else [day(event["on"], anchor)]
+    step = abs((day("+" + event["every"], anchor) - anchor).days)
+    current, found = max(day(event["from"], anchor), entry), []
+    while current <= anchor:
+        found.append(current)
+        current += timedelta(days=step)
+    return found
+
+
+def conversions(content: Content) -> Iterator[tuple[Record, Record]]:
+    for harvest in content["harvests"]:
+        for item in harvest["items"]:
+            if "convert" in item:
+                yield harvest, item["convert"]
+
+
+def index(content: Content) -> dict[str, dict[str, Record]]:
+    """Records by collection and key; seed lots include the ones harvests produce."""
+    found = {
+        kind: {record["key"]: record for record in records}
+        for kind, records in content.items()
+        if isinstance(records, list)
+    }
+    for harvest, seed in conversions(content):
+        found["seed_lots"][seed["seed_lot"]] = {
+            "key": seed["seed_lot"],
+            "identity": seed["identity"],
+            "acquired": harvest["on"],
+            "quantity": {"count": seed["count"], "approx": seed.get("approx", False)},
+        }
+    return found
+
+
+def reference_problems(content: Content, photos: list[Record]) -> list[str]:
+    """Anchor-independent checks: keys, quantities, origins, photos and licences."""
+    found: list[str] = []
+    records = index(content)
+    for kind, rows in content.items():
+        if not isinstance(rows, list):
+            continue
+        found += [
+            f"{kind}: duplicate {key}"
+            for key, count in Counter(row["key"] for row in rows).items()
+            if count > 1
+        ]
+        for row in rows:
+            for field, target in REFERENCES.items():
+                if row.get(field) is not None and row[field] not in records[target]:
+                    found.append(f"{row['key']}: unknown {field} {row[field]}")
+    if found:
+        return found  # Later checks follow these references.
+    mothers = {**records["plants"], **records["groups"]}
+    for lot in content["cutting_lots"]:
+        used = sum(row["count"] for row in content["attempts"] if row["lot"] == lot["key"])
+        if used > lot["count"]:
+            found.append(f"{lot['key']}: {used} cuttings used of {lot['count']}")
+        if "mother" in lot and mothers[lot["mother"]]["identity"] != lot["identity"]:
+            found.append(f"{lot['key']}: species differs from its mother")
+    for attempt in content["attempts"]:
+        plants = sum(row.get("attempt") == attempt["key"] for row in content["plants"])
+        if (attempt["rooted"] or 0) > attempt["count"] or plants > (attempt["rooted"] or 0):
+            found.append(f"{attempt['key']}: more rooted or potted cuttings than started")
+    for sowing in content["sowings"]:
+        germinated = sum(count for _, count in sowing["germination"] or [])
+        if sowing["count"] and germinated > sowing["count"]:
+            found.append(f"{sowing['key']}: more seedlings than seeds")
+    for key, lot in records["seed_lots"].items():
+        sown = sum(row["count"] or 0 for row in content["sowings"] if row["seed_lot"] == key)
+        if sown > (lot["quantity"] or {}).get("count", sown):
+            found.append(f"{key}: {sown} seeds sown of {lot['quantity']['count']}")
+    linked = {
+        row.get("acquisition")
+        for kind in ("seed_lots", "plants", "groups", "cutting_lots")
+        for row in content[kind]
+    }
+    found += [
+        f"{key}: acquisition without material" for key in records["acquisitions"].keys() - linked
+    ]
+    for plant in content["plants"]:
+        if plant["origin"] in {"sowing", "cutting"}:
+            if plant.get("acquisition"):
+                found.append(f"{plant['key']}: a derived plant inherits its acquisition")
+            if not (plant.get("sowing") or plant.get("group") or plant.get("attempt")):
+                found.append(f"{plant['key']}: no parent record")
+    covers = Counter(photo["identity"] for photo in photos if photo["cover"])
+    found += [f"{key}: {covers[key]} covers" for key in records["identities"] if covers[key] != 1]
+    keys = {key for rows in records.values() for key in rows}
+    for photo in photos:
+        if not LICENCES.fullmatch(photo["licence"]):
+            found.append(f"{photo['id']}: licence {photo['licence']} is not accepted")
+        links = [photo["source_page"], photo["image_url"], photo["licence_url"] or "https://"]
+        if not photo["author"] or not all(link.startswith("https://") for link in links):
+            found.append(f"{photo['id']}: incomplete credits")
+        if not photo["image_url"].startswith(PHOTO_HOST):
+            found.append(f"{photo['id']}: the photo is not on {PHOTO_HOST}")
+        if "@" in photo["author"] or len(photo["author"]) > 80:
+            found.append(f"{photo['id']}: the author is a note, not a name")
+        found += [
+            f"{photo['id']}: unknown record {key}" for key in photo["records"] if key not in keys
+        ]
+    return found
+
+
+def date_problems(content: Content, anchor: date) -> list[str]:
+    """Nothing in the future, and every record after the one it comes from."""
+    found: list[str] = []
+    records = index(content)
+    mothers = {**records["plants"], **records["groups"]}
+
+    def after(earlier: date, later: date, name: str) -> None:
+        if later < earlier:
+            found.append(f"{anchor}: {name} on {later} comes before its source on {earlier}")
+        if later > anchor:
+            found.append(f"{anchor}: {name} on {later} is in the future")
+
+    for lot in records["seed_lots"].values():
+        after(date.min, day(lot["acquired"], anchor), lot["key"])
+    for row in content["acquisitions"]:
+        after(date.min, day(row["received_on"], anchor), row["key"])
+    for row in content["orders"]:
+        after(date.min, day(row["on"], anchor), row["key"])
+    for row in content["sowings"]:
+        start = day(row["on"], anchor)
+        after(day(records["seed_lots"][row["seed_lot"]]["acquired"], anchor), start, row["key"])
+        for days, _ in row["germination"] or []:
+            after(start, start + timedelta(days=days), row["key"])
+    for row in [*content["plants"], *content["groups"]]:
+        entry = day(row["entry"], anchor)
+        after(date.min, entry, row["key"])
+        for field, kind, start_field in (
+            ("sowing", "sowings", "on"),
+            ("attempt", "attempts", "on"),
+            ("group", "groups", "entry"),
+            ("order", "orders", "on"),
+        ):
+            if field in row:
+                after(day(records[kind][row[field]][start_field], anchor), entry, row["key"])
+        last = date.min
+        for event in sorted(row.get("events", []), key=lambda item: item["kind"] in ENDING_EVENTS):
+            for happened in occurrences(event, entry, anchor):
+                after(entry, happened, f"{row['key']} {event['kind']}")
+                if event["kind"] in ENDING_EVENTS:
+                    after(last, happened, f"{row['key']} {event['kind']}")
+                last = max(last, happened)
+    for row in content["cutting_lots"]:
+        mother = mothers[row["mother"]]["entry"] if "mother" in row else None
+        after(day(mother, anchor) if mother else date.min, day(row["taken"], anchor), row["key"])
+    for row in content["attempts"]:
+        start = previous = day(row["on"], anchor)
+        after(day(records["cutting_lots"][row["lot"]]["taken"], anchor), start, row["key"])
+        rooted = None
+        for item in row["observations"]:
+            happened = day(item["on"], anchor, start)
+            after(previous, happened, row["key"])
+            previous = happened
+            rooted = happened if item["stage"] == "rooted" and rooted is None else rooted
+        if "ended" in row:
+            after(previous, day(row["ended"], anchor, start), row["key"])
+        for plant in content["plants"]:
+            if plant.get("attempt") == row["key"] and rooted:
+                after(rooted, day(plant["entry"], anchor), plant["key"])
+    for kind, field, source in (
+        ("harvests", "on", "source"),
+        ("crosses", "on", "seed_parent"),
+        ("identifications", "on", "target"),
+    ):
+        for row in content[kind]:
+            after(day(mothers[row[source]]["entry"], anchor), day(row[field], anchor), row["key"])
+    return found
+
+
+def problems(content: Content, photos: list[Record], anchor: date) -> list[str]:
+    return reference_problems(content, photos) or date_problems(content, anchor)
+
+
+def credits_page(photos: list[Record]) -> str:
+    """The human-readable credits that travel with the photo pack."""
+    lines = [
+        "# Photo credits",
+        "",
+        "Generated by `python3 scripts/showcase_plan.py credits` from `photos.json`. Do not edit.",
+        "",
+        "Every photo comes from Wikimedia Commons, resized there to at most 1280 pixels wide and not",
+        "changed otherwise. A photo under a CC BY-SA licence stays under that licence.",
+        "",
+        "| Photo | Shows | Author | Licence | Source |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for photo in photos:
+        author = " ".join(photo["author"].split()).replace("|", "\\|")
+        licence = photo["licence"]
+        if photo.get("licence_url"):
+            licence = f"[{licence}]({photo['licence_url']})"
+        page = photo["source_page"].replace("(", "%28").replace(")", "%29")
+        lines.append(
+            f"| `{photo['id']}` | {photo['caption']} | {author} | {licence} | [Commons]({page}) |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("action", choices=["check", "credits"])
+    args = parser.parse_args()
+    content, photos = load_content(), load_photos()
+    if args.action == "credits":
+        (FIXTURES / "CREDITS.md").write_text(credits_page(photos), encoding="utf-8")
+        return 0
+    found = problems(content, photos, date.today())
+    for problem in found:
+        print(problem)
+    print(f"Showcase content: {len(found)} problems, {len(photos)} photos")
+    return bool(found)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

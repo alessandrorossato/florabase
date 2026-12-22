@@ -24,9 +24,14 @@ to know.
   panel explain why each source has no link and offer the next step in place, such as retrying one
   source, opening Data sources or editing a name that cannot match. Sources run again on their own
   when a reference dataset becomes ready or the name changes. No migration.
-- **Order shipping cost, server side (`ORDER-002`, first part):** orders can record a shipping cost,
-  Settings keeps a default currency, and the API offers a sourcing spend summary. The screens follow
-  in a later release. Migration `20261220_0063`.
+- **Order shipping and spending (`ORDER-002`):** an order records its goods total and its shipping
+  apart, and shows both with their sum; the amount recorded until now is the goods total. An order
+  also lists its cuttings lots. Sourcing shows what you spent per currency, by supplier and by kind of
+  supplier, with free and wild-collected material, for all time or one year. The new page
+  **Settings → Recording defaults** holds the default currency of new orders and the accession number
+  template, which moved there from Acquisitions. Only the owner can save the settings that apply to
+  the whole server: `PUT /api/v1/application-settings` now refuses everyone else, for every field.
+  Migration `20261220_0063`.
 - **Your own contact for online sources (`ONLINE-CONTACT-001`):** Florabase now introduces itself to
   GBIF, Wikidata, Wikipedia and Wikimedia Commons with `https://florabase.eu`. You can add your own
   email or web address with the optional `FLORABASE_ONLINE_CONTACT`; it is then sent to those services
@@ -34,6 +39,9 @@ to know.
 
 ### Changed
 
+- **A cleaner Today (`TODAY-PANEL-001`):** on a computer, Today opens without the side panel of
+  sections. The panel comes back when you open another section from the menu. Sign out and the quick
+  theme switch are in that panel, for example under Settings.
 - **Steady pages while loading (`ASYNC-STATE-001`):** pages keep their shape while loading, keep
   the last data when a refresh fails, and stay visible until the next section is ready. One indicator
   shows whether you are offline or captures are waiting or sending.

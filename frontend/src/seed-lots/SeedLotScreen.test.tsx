@@ -1971,6 +1971,7 @@ const purchaseOrder = {
   order_reference: "PO-SEEDS",
   ordered_on: { precision: "year", year: 2026 },
   total_price: "18.00",
+  order_total: "18.00",
   currency: "EUR",
   seed_lot_count: 0,
   notes: null,

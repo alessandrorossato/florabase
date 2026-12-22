@@ -76,3 +76,36 @@ export function formatPartialDate(
   if (value.precision === "month") return `${year}-${month}`;
   return `${year}-${month}-${String(value.day ?? 1).padStart(2, "0")}`;
 }
+
+function currencyFormat(currency: string): Intl.NumberFormat | null {
+  try {
+    return new Intl.NumberFormat(DISPLAY_LOCALE, {
+      style: "currency",
+      currency,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Exact money as `€ 1,240.50` (ORDER-002). The amount stays decimal text from the API to the
+ * page: recorded decimals are never rounded, only trailing zeros past the currency's own
+ * precision are dropped. Currencies without a symbol show their code.
+ */
+export function formatMoney(amount: string, currency: string | null): string {
+  const format = currency ? currencyFormat(currency) : null;
+  const symbol =
+    format?.formatToParts(0).find((part) => part.type === "currency")?.value ??
+    currency;
+  const [whole = "0", decimals = ""] = amount.split(".");
+  const fraction = decimals
+    .replace(/0+$/, "")
+    .padEnd(format?.resolvedOptions().minimumFractionDigits ?? 2, "0");
+  const units = (whole.replace(/^0+(?=\d)/, "") || "0").replace(
+    /\B(?=(\d{3})+$)/g,
+    ",",
+  );
+  const value = fraction ? `${units}.${fraction}` : units;
+  return symbol ? `${symbol}\u00a0${value}` : value;
+}

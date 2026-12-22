@@ -77,7 +77,8 @@ under **Filters**.
 
 ### Accession numbering
 
-Click **Accession numbering…** to set a template, for example `{year}-{seq:04}`:
+The Acquisitions page shows how new accession numbers are made. Click **Change in Settings** (or open
+**Settings** → **Recording defaults**) to set a template, for example `{year}-{seq:04}`:
 
 - `{seq}` is the running number; `{seq:04}` pads it to four digits (`0001`).
 - `{year}` is the year the material was received, or the current year when that is not recorded.

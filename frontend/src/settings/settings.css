@@ -61,6 +61,9 @@
     justify-items: start;
     max-inline-size: 44rem;
   }
+  .setting-row__text--loading {
+    justify-items: stretch;
+  }
   .setting-row__label {
     font: var(--type-strong);
   }
@@ -89,6 +92,15 @@
   }
   .setting-row__control > form {
     flex: 1 1 100%;
+  }
+  .setting-row__form {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .setting-row__fields {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
   }
   .setting-row__toggle {
     display: grid;
@@ -306,6 +318,9 @@
     display: grid;
     gap: var(--space-1);
     min-width: 0;
+  }
+  .device-sessions-meta--loading {
+    flex: 1;
   }
   .device-sessions-title {
     display: flex;

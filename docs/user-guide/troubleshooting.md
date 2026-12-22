@@ -81,7 +81,7 @@ native app:
   **Collection**, **Record**, **Activity**, and **Explore**. The top bar switches between pages
   inside the current workspace, opens **Search and commands**, and opens **Account and settings**
   (which includes **Suppliers**, **Orders**, **All settings**, **Account**, **Appearance**,
-  **Photo storage**, **QR destination**, **Import / Export**, **Data sources**, **Help**, and
+  **Photo storage**, **Recording defaults**, **QR destination**, **Import / Export**, **Data sources**, **Help**, and
   **Sign out**).
 - **Installing to your Home Screen**: you can add Florabase to your phone's Home Screen so it opens
   in its own window like an app.

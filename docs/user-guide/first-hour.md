@@ -113,8 +113,8 @@ quantities](concepts.md#partial-and-unknown-dates-and-approximate-quantities)).
      for **Month**.
    - Optionally enter an **Order reference** (such as an invoice or order number).
 3. Under **Transaction and notes**:
-   - Optionally enter **Total price** and a three-letter **Currency** code (such as `EUR` or `USD`),
-     or leave both blank.
+   - Optionally enter **Goods total**, **Shipping** or both, with a three-letter **Currency** code
+     (such as `EUR` or `USD`), or leave them all blank.
    - Optionally add **Notes**.
 4. Click **Create Order**.
 
