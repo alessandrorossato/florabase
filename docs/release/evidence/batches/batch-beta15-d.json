@@ -1,0 +1,106 @@
+{
+  "base": "30b2c2659ed34f1e53f9270aa35eb816337d91b4",
+  "bootstrap": "30b2c2659ed34f1e53f9270aa35eb816337d91b4",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta15-d",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones, which are kept intact."
+  },
+  "sources": [
+    {
+      "base": "30b2c2659ed34f1e53f9270aa35eb816337d91b4",
+      "branch": "feat/identity-usage-001",
+      "claim": "242043d58012",
+      "commits": [
+        "8c5a85db454844268347d4101551873f15ef8416",
+        "08aa61787954b78f81f319b66d607e507d125274",
+        "799657538598ae679c975fcfb743cca11339e01b",
+        "86cb5a9ac33e85669ed93864d4a3d1034b0551d8"
+      ],
+      "evidence": [
+        "docs/decisions/0026-botanical-identity-usage-and-delete.md"
+      ],
+      "id": "IDENTITY-USAGE-001",
+      "merge": "ec235ba2984800b5ce9d504ea66a4b255fa223ae",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "86cb5a9ac33e85669ed93864d4a3d1034b0551d8",
+      "writer": "neon-identity-usage-001"
+    },
+    {
+      "base": "30b2c2659ed34f1e53f9270aa35eb816337d91b4",
+      "branch": "feat/enrichment-008",
+      "claim": "666536890cdc",
+      "commits": [
+        "5f9c75cb55303224c2e1e309b78a077a03ba84ef",
+        "ab669f5e0f04c9f61387adda3a4e9ac65e88fc03",
+        "ae4bbeac9d1a9e1de642d5242cc8cee17f1ab538",
+        "212dfb5e499c0f9d8b90340c1399480dc4359a6b"
+      ],
+      "evidence": [
+        "docs/decisions/0024-online-enrichment-sources.md"
+      ],
+      "id": "ENRICHMENT-008",
+      "merge": "6004183ed1a40de843b7fb3df2342b31e276c9a1",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-independent-review",
+      "tip": "212dfb5e499c0f9d8b90340c1399480dc4359a6b",
+      "writer": "neon-enrichment-008"
+    },
+    {
+      "base": "30b2c2659ed34f1e53f9270aa35eb816337d91b4",
+      "branch": "feat/order-002",
+      "claim": "64a35005e3fa",
+      "commits": [
+        "593451cfb24e61f3a1f84cb0e4e715b2ec46c8bd",
+        "f7f876de502c97d9c283193de64075737be44fb1",
+        "8c5a85db454844268347d4101551873f15ef8416",
+        "08aa61787954b78f81f319b66d607e507d125274",
+        "799657538598ae679c975fcfb743cca11339e01b",
+        "86cb5a9ac33e85669ed93864d4a3d1034b0551d8",
+        "7a3b9bcaf101922c472ef877b91c0db7a60191cf",
+        "a3fca46e935b951f2a77c1591820f815320cd762"
+      ],
+      "evidence": [
+        "docs/features/sourcing/orders.md"
+      ],
+      "id": "ORDER-002",
+      "merge": "c9c92d30fa3d6cbff8e984c17962fe9ada2ee6f9",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "a3fca46e935b951f2a77c1591820f815320cd762",
+      "writer": "antigravity-order-002"
+    },
+    {
+      "base": "30b2c2659ed34f1e53f9270aa35eb816337d91b4",
+      "branch": "fix/order-002-golden-pin",
+      "claim": "9edaf107e8ff",
+      "commits": [
+        "593451cfb24e61f3a1f84cb0e4e715b2ec46c8bd",
+        "f7f876de502c97d9c283193de64075737be44fb1",
+        "8c5a85db454844268347d4101551873f15ef8416",
+        "08aa61787954b78f81f319b66d607e507d125274",
+        "799657538598ae679c975fcfb743cca11339e01b",
+        "86cb5a9ac33e85669ed93864d4a3d1034b0551d8",
+        "7a3b9bcaf101922c472ef877b91c0db7a60191cf",
+        "a3fca46e935b951f2a77c1591820f815320cd762",
+        "0d5a8171b9fcf5aa5deb0a771810f0e445aca73d",
+        "cf340a1fb7982cc759a39e8f9d089124500c959f",
+        "e3772e1be07dad9af8bab55a5bd5f70d5b53ce74"
+      ],
+      "evidence": [
+        "docs/develop/dev-golden.md"
+      ],
+      "id": "ORDER-GOLDEN-1",
+      "merge": "17aac6c888847eb62916e1ee84ca63deb698ff52",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "e3772e1be07dad9af8bab55a5bd5f70d5b53ce74",
+      "writer": "claude-batch2"
+    }
+  ],
+  "summary": "Identity usage, enrichment diagnostics, order shipping",
+  "version": 1
+}

@@ -125,7 +125,7 @@ def test_botanical_identity_api_success_paths(monkeypatch: pytest.MonkeyPatch) -
 
     monkeypatch.setattr(api, "update_botanical_identity", lambda _database, _item, _payload: item)
     assert api.update(item.id, update, actor, database).id == item.id
-    monkeypatch.setattr(api, "delete_botanical_identity", lambda _database, _item: None)
+    monkeypatch.setattr(api, "delete_botanical_identity", lambda _database, _item, **_kwargs: None)
     assert api.delete(item.id, actor, database).status_code == 204
 
 
@@ -187,7 +187,9 @@ def test_botanical_identity_api_translates_failures(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(
         api,
         "delete_botanical_identity",
-        lambda _database, _item: (_ for _ in ()).throw(BotanicalIdentityReferencedError()),
+        lambda _database, _item, **_kwargs: (_ for _ in ()).throw(
+            BotanicalIdentityReferencedError()
+        ),
     )
     with pytest.raises(HTTPException) as referenced:
         api.delete(item.id, actor, database)
@@ -196,7 +198,9 @@ def test_botanical_identity_api_translates_failures(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(
         api,
         "delete_botanical_identity",
-        lambda _database, _item: (_ for _ in ()).throw(BotanicalIdentityCoverReferencedError()),
+        lambda _database, _item, **_kwargs: (_ for _ in ()).throw(
+            BotanicalIdentityCoverReferencedError()
+        ),
     )
     with pytest.raises(HTTPException) as cover_referenced:
         api.delete(item.id, actor, database)

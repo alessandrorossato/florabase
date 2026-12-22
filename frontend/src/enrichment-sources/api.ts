@@ -19,6 +19,13 @@ export type BulkEnrichmentIdentityResult =
   components["schemas"]["BulkEnrichmentIdentityResult"];
 export type EnrichmentReviewItem =
   components["schemas"]["EnrichmentReviewItem"];
+export type IdentityEnrichmentDiagnostics =
+  components["schemas"]["IdentityEnrichmentDiagnosticsResponse"];
+export type SourceDiagnosticItem =
+  components["schemas"]["SourceDiagnosticItem"];
+export type NameDiagnosis = components["schemas"]["NameDiagnosis"];
+export type NameSuggestion = components["schemas"]["NameSuggestion"];
+export type DiagnosticCandidate = components["schemas"]["DiagnosticCandidate"];
 
 export type EnrichmentFilterStatus =
   | "linked"
@@ -135,6 +142,27 @@ export function refreshIdentitySources(
     method: "POST",
     headers: { "X-CSRF-Token": csrfToken },
   });
+}
+
+export function retryIdentitySource(
+  id: string,
+  key: string,
+  csrfToken: string,
+  capability: ProtectedRequestCapability,
+): Promise<IdentitySources> {
+  return requestJson(`${identityPath(id)}/${encodeURIComponent(key)}/retry`, {
+    capability,
+    method: "POST",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+}
+
+export function getIdentityDiagnostics(
+  id: string,
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+): Promise<IdentityEnrichmentDiagnostics> {
+  return requestJson(`${identityPath(id)}/diagnostics`, { capability, signal });
 }
 
 export function setIdentitySourceExcluded(

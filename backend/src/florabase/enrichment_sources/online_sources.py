@@ -567,7 +567,7 @@ class WikipediaOnlineSource:
             source_url=source_url,
             language=lang,
             retrieved_at=datetime.now(UTC),
-            actor_user_id=context.actor.user_id,
+            actor_user_id=context.actor_user_id,
         )
         if outcome in {"applied", "skipped_non_empty"}:
             return SourceResult("linked")
