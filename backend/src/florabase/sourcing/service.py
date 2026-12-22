@@ -302,7 +302,8 @@ def get_sourcing_summary(database: Session, *, year: int | None = None) -> Sourc
         ).where(*acq_period)
     ).one()
 
-    # 9. Undated records excluded from a year view.
+    # 9. Undated records excluded from a year view. An Acquisition only dates its Plants and
+    # Plant groups, so it is not a record of its own here: each of them counts once.
     if year is None:
         undated_records = 0
     else:
@@ -319,14 +320,6 @@ def get_sourcing_summary(database: Session, *, year: int | None = None) -> Sourc
                 select(func.count())
                 .select_from(VegetativeLot)
                 .where(*_external_vegetative_lot_filter(), VegetativeLot.taken_on_year.is_(None))
-            )
-            or 0
-        )
-        undated_acqs = int(
-            database.scalar(
-                select(func.count())
-                .select_from(Acquisition)
-                .where(Acquisition.received_on_year.is_(None))
             )
             or 0
         )
@@ -361,12 +354,7 @@ def get_sourcing_summary(database: Session, *, year: int | None = None) -> Sourc
             or 0
         )
         undated_records = (
-            undated_orders
-            + undated_seeds
-            + undated_vegs
-            + undated_acqs
-            + undated_plants
-            + undated_groups
+            undated_orders + undated_seeds + undated_vegs + undated_plants + undated_groups
         )
 
     return SourcingSummaryResponse(

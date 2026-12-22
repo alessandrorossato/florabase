@@ -60,8 +60,8 @@ def test_sourcing_api_delegates_to_service() -> None:
 def test_sourcing_service_currency_order_and_year_branch() -> None:
     sup_id = uuid7()
     database = MagicMock()
-    # default_currency, undated orders, gift plants/groups, undated seeds/vegs/acqs/plants/groups.
-    database.scalar.side_effect = ["USD", 1, 2, 1, 1, 1, 1, 1, 1]
+    # default_currency, undated orders, gift plants/groups, undated seeds/vegs/plants/groups.
+    database.scalar.side_effect = ["USD", 1, 2, 1, 1, 1, 1, 1]
     database.scalars.return_value.all.return_value = [2025, 2024]
 
     spend_res = MagicMock()
@@ -110,4 +110,4 @@ def test_sourcing_service_currency_order_and_year_branch() -> None:
     assert [s.currency for s in summary.spend] == ["USD", "EUR"]
     assert summary.spend[1].total == Decimal("25.00")
     assert summary.free.gift_exchange_plants == 3
-    assert summary.undated_records == 6
+    assert summary.undated_records == 5

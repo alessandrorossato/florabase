@@ -124,6 +124,7 @@ test("the navigation model lists every page exactly once", () => {
       "settings",
       "media-settings",
       "label-settings",
+      "recording-defaults",
       "labels",
       "import-export",
       "data-sources",
@@ -1070,6 +1071,7 @@ test.each([
   ["settings-overview", "#/settings-overview", "Settings", "page"],
   ["account", "#/account", "Settings", "true"],
   ["label-settings", "#/label-settings", "Settings", "true"],
+  ["recording-defaults", "#/recording-defaults", "Settings", "true"],
   ["labels", "#/labels", "Collection", "true"],
 ] as const)(
   "the rail is a navigation of links: on %s exactly one item is current",

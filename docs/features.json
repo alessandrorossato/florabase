@@ -1134,7 +1134,7 @@
         "ACQUISITION-001"
       ],
       "priority": "P2",
-      "status": "in_progress"
+      "status": "implemented"
     },
     {
       "id": "EVENT-003",

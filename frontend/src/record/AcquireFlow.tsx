@@ -34,6 +34,7 @@ import {
   type LocationResponse,
 } from "../locations/api";
 import { listOrders, type Order } from "../orders/api";
+import { useDefaultCurrency } from "../orders/useDefaultCurrency";
 import { QuickAddNameField } from "../quick-add/NameField";
 import { PartialDateField } from "../seed-lots/PartialDateField";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
@@ -54,6 +55,7 @@ import {
   buildAcquirePayload,
   createInitialAcquireState,
   locationScopeForAcquireFlow,
+  newOrderCurrencyOf,
   validateAcquireStep,
   acquireErrorSpec,
   acquireStepOf,
@@ -166,6 +168,7 @@ export function AcquireFlow({
   const [state, dispatch] = useReducer(acquireReducer, undefined, () =>
     createInitialAcquireState(flow, readSmartDefaults(scope)),
   );
+  const defaultCurrency = useDefaultCurrency(state.orderMode === "new");
   const [errors, setErrors] = useState<FormError[]>([]);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<EntryAcquireResponse | null>(
@@ -264,7 +267,10 @@ export function AcquireFlow({
   );
 
   function goNext(form: HTMLFormElement) {
-    const found = collectErrors(form, validateAcquireStep(state, currentStep));
+    const found = collectErrors(
+      form,
+      validateAcquireStep(state, currentStep, defaultCurrency),
+    );
     setErrors([
       ...found,
       ...errors.filter(
@@ -292,7 +298,7 @@ export function AcquireFlow({
   async function save(another: boolean) {
     if (saving || !token) return;
     const found = ACQUIRE_STEPS.flatMap((step) =>
-      validateAcquireStep(state, step),
+      validateAcquireStep(state, step, defaultCurrency),
     );
     if (found.length) {
       showErrors(found);
@@ -301,7 +307,7 @@ export function AcquireFlow({
     setSaving(true);
     setErrors([]);
     try {
-      const payload = buildAcquirePayload(state);
+      const payload = buildAcquirePayload(state, defaultCurrency);
       const result = await entryAcquire(payload, token, capability);
       onRecorded?.();
       writeSmartDefaults(scope, {
@@ -878,7 +884,8 @@ export function AcquireFlow({
                             <input
                               {...control}
                               maxLength={3}
-                              value={state.newOrderCurrency}
+                              placeholder={defaultCurrency || "EUR"}
+                              value={newOrderCurrencyOf(state, defaultCurrency)}
                               disabled={saving}
                               onChange={(event) => {
                                 dispatch({

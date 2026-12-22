@@ -1,4 +1,11 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { AnnouncerProvider } from "../components/announcer/AnnouncerProvider";
+import {
+  cleanup,
+  render,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -76,7 +83,7 @@ test("Account lists API tokens, shows a new secret once, warns about never, and 
   });
 
   const user = userEvent.setup();
-  render(<App />);
+  render(<App />, { wrapper: AnnouncerProvider });
   const panel = (
     await screen.findByRole("heading", { name: "API tokens" })
   ).closest("section");
@@ -123,5 +130,10 @@ test("Account lists API tokens, shows a new secret once, warns about never, and 
   const dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByRole("button", { name: "Revoke" }));
   expect(await scoped.findByText('Revoked "Nightly backup".')).toBeVisible();
+  await waitFor(() => {
+    expect(document.querySelector("[data-announcer]")).toHaveTextContent(
+      'Revoked "Nightly backup".',
+    );
+  });
   expect(scoped.queryByText("Nightly backup")).not.toBeInTheDocument();
 });

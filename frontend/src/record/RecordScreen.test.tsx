@@ -130,6 +130,8 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
         if (url.startsWith("/api/v1/locations")) return jsonResponse([]);
         if (url.startsWith("/api/v1/taxonomy/wfo/search"))
           return jsonResponse({ items: [], total: 0, offset: 0, limit: 10 });
+        if (url === "/api/v1/application-settings")
+          return jsonResponse({ default_currency: "GBP" });
         if (url === "/api/v1/entry/acquire" && init?.method === "POST") {
           acquireCalls += 1;
           lastBody = JSON.parse(
@@ -180,6 +182,14 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
     await user.type(screen.getByLabelText(/Supplier name/i), "Alpine Seeds");
     await user.click(screen.getByRole("radio", { name: "+ New order" }));
     await user.type(screen.getByLabelText(/Order reference/i), "ORD-99");
+    // The server's default currency arrives with the first amount (ORDER-002).
+    const currency = screen.getByLabelText(/Currency/);
+    await waitFor(() => {
+      expect(currency).toHaveAttribute("placeholder", "GBP");
+    });
+    expect(currency).toHaveValue("");
+    await user.type(screen.getByLabelText(/Goods total/), "15");
+    expect(currency).toHaveValue("GBP");
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     // Step 3: Details
@@ -213,7 +223,13 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
     expect(lastBody).toMatchObject({
       identity: { new: { scientific_name: "Acer palmatum" } },
       supplier: { new: { name: "Alpine Seeds", kind: "seller" } },
-      order: { new: { order_reference: "ORD-99" } },
+      order: {
+        new: {
+          order_reference: "ORD-99",
+          total_price: "15",
+          currency: "GBP",
+        },
+      },
       material: {
         kind: "seed_lot",
         source_kind: "purchased",

@@ -32,6 +32,7 @@ export type Section =
   | "settings-overview"
   | "media-settings"
   | "label-settings"
+  | "recording-defaults"
   | "help"
   | "data-sources"
   | "about"
@@ -130,7 +131,10 @@ const settingsGroups: DestinationGroup[] = [
   {
     id: "data-and-media",
     label: t("settingsGroups.dataAndMedia"),
-    destinations: [destination("media-settings", t("navigation.photoStorage"))],
+    destinations: [
+      destination("media-settings", t("navigation.photoStorage")),
+      destination("recording-defaults", t("navigation.recordingDefaults")),
+    ],
   },
   {
     id: "printing-and-labels",
@@ -286,6 +290,7 @@ export const demoHiddenSettingsSections: ReadonlySet<Section> =
   new Set<Section>([
     "account",
     "media-settings",
+    "recording-defaults",
     "label-settings",
     "import-export",
   ]);

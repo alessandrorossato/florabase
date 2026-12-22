@@ -97,7 +97,7 @@ function row(label: string) {
 const groups = [
   ["Account", ["Account"]],
   ["Appearance", ["Appearance"]],
-  ["Data and media", ["Photo storage"]],
+  ["Data and media", ["Photo storage", "Recording defaults"]],
   ["Printing and labels", ["QR destination"]],
   ["Import and export", ["Import / Export"]],
   ["Sources and help", ["Data sources", "Help", "About"]],
@@ -205,6 +205,7 @@ test.each([false, true])(
     expect(names).toContain("Print labels");
     expect(names).toContain("Settings overview");
     expect(names.includes("Photo storage")).toBe(!readOnly);
+    expect(names.includes("Recording defaults")).toBe(!readOnly);
     expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
   },
 );
@@ -218,6 +219,7 @@ test("the demo filter only touches hidden sections", () => {
   expect(hidden).toEqual([
     "#/account",
     "#/media-settings",
+    "#/recording-defaults",
     "#/label-settings",
     "#/import-export",
   ]);
