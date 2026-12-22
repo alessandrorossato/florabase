@@ -2,6 +2,16 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Batch beta.15 H (`ci/batch-beta15-h`)
+
+- Integrated on `origin/main` `e196db51`, in order: `DEMO-002` as one squashed commit of
+  `feat/demo-002` `76ef63d3` (so its early history never reaches GitHub), then `TODAY-PANEL-001`
+  (`feat/today-panel-001` `03a8af05`) through a stacked branch that merges it and fixes the golden
+  generator's media copy stand-in, which broke comprehensive seeding after `ONLINE-CONTACT-001`
+  passed the contact to `fetch_image`. `make check` passed on the stack (backend unit coverage
+  90.08%, 2,167 frontend tests) and `make golden-dataset-comprehensive-check` passed (29 tests).
+  No migration, no API change.
+
 ## 2026-12-22 — Today without the side panel (`TODAY-PANEL-001`)
 
 - On desktop `WorkbenchShell` keeps the section panel closed on Today, as it already does on record

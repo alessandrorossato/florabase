@@ -1,0 +1,50 @@
+{
+  "base": "e196db519f1f3c96af1669612c5e3e7b03d5a7cb",
+  "bootstrap": "e196db519f1f3c96af1669612c5e3e7b03d5a7cb",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta15-h",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones, which are kept intact."
+  },
+  "sources": [
+    {
+      "base": "e196db519f1f3c96af1669612c5e3e7b03d5a7cb",
+      "branch": "feat/demo-002-main",
+      "claim": "895c166e3142",
+      "commits": [
+        "07a4ff856c098b3bc0c3c3e22fb018033510412b"
+      ],
+      "evidence": [
+        "docs/archive/DEMO-002/demo-002-plan.md"
+      ],
+      "id": "DEMO-002",
+      "merge": "e7083ebfb724960a66033f432b4b62e0611ef30e",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "07a4ff856c098b3bc0c3c3e22fb018033510412b",
+      "writer": "claude-demo-review"
+    },
+    {
+      "base": "e196db519f1f3c96af1669612c5e3e7b03d5a7cb",
+      "branch": "feat/today-panel-001-main",
+      "claim": "e4a8eea20c3e",
+      "commits": [
+        "03a8af058f9f90ebd5e511c91a75bbaec1e4e378",
+        "07a4ff856c098b3bc0c3c3e22fb018033510412b",
+        "58f4b2b31d2a6e9b4dde34914efcf0fdf8b4a619",
+        "9c6d7478ad5cc6ec1c1d38b30bbadcc1a5fc7753"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "TODAY-PANEL-001",
+      "merge": "25c0dd6886e9841bdd1a0c6ada09c22f4ed64ebe",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "9c6d7478ad5cc6ec1c1d38b30bbadcc1a5fc7753",
+      "writer": "claude-today-review"
+    }
+  ],
+  "summary": "Showcase demo dataset, Today without side panel",
+  "version": 1
+}
