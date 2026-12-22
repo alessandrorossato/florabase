@@ -2851,7 +2851,7 @@
     border-radius: 0;
     background: transparent;
   }
-  .propagation-workspace .propagation-form h3 {
+  .propagation-workspace .propagation-form h3:not(.form-layout__section > h3) {
     font: 400 1.55rem/1.2 var(--font-editorial);
   }
   .propagation-workspace .quantity-effect,
