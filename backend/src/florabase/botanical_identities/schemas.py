@@ -502,3 +502,75 @@ class DuplicateIdentityMergeWrite(BaseModel):
         if value is not None and not isinstance(value, str):
             return value
         return normalize_optional_text(value)
+
+
+IdentityUsageKind = Literal[
+    "seed_lots",
+    "plants",
+    "plant_groups",
+    "vegetative_lots",
+    "identifications",
+    "scheduled_activities",
+    "external_parents",
+    "cover_image",
+    "merged_into",
+    "merged_identities",
+    "reconciliation_history",
+    "historical_names_origin",
+    "enrichment_evidence",
+]
+IdentityUsageCategory = Literal["collection", "media", "history", "enrichment"]
+IdentityUsageDisposition = Literal["blocks", "remove_on_confirm", "auto_purge"]
+IdentityMergeCandidateRank = Literal["exact_name_and_cultivar", "same_scientific_name", "other"]
+
+
+class IdentityUsageItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: IdentityUsageKind
+    id: UUID
+    display_label: str
+    link_path: str | None = None
+
+
+class IdentityUsageGroup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: IdentityUsageKind
+    category: IdentityUsageCategory
+    disposition: IdentityUsageDisposition
+    count: int = Field(ge=1)
+    truncated: bool = False
+    items: list[IdentityUsageItem] = Field(default_factory=list)
+
+
+class IdentityUsageBlocker(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: IdentityUsageKind
+    category: IdentityUsageCategory
+    count: int = Field(ge=1)
+
+
+class IdentityMergeCandidate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    scientific_name: str
+    cultivar_name: str | None = None
+    common_name: str | None = None
+    display_label: str
+    updated_at: datetime
+    match_rank: IdentityMergeCandidateRank
+
+
+class BotanicalIdentityUsageResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    identity_id: UUID
+    can_delete: bool
+    can_delete_if_cover_removed: bool
+    can_merge: bool
+    merged_into: IdentityUsageItem | None = None
+    groups: list[IdentityUsageGroup] = Field(default_factory=list)
+    merge_candidates: list[IdentityMergeCandidate] = Field(default_factory=list)

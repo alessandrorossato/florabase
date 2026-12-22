@@ -676,3 +676,190 @@ describe("OnlineEnrichmentPromptLayer", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("ENRICHMENT-008 diagnostics, translated reasons, and in-place actions", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("renders translated reason_code copy, single-source retry, and owner-only diagnostics with suggested split", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    const editedSuggestions: unknown[] = [];
+
+    const initialPayload = {
+      identity_id: "id-okra",
+      species_level: false,
+      online_pending: false,
+      sources: [
+        {
+          key: "wfo",
+          kind: "local",
+          fills: ["taxonomy"],
+          enabled: true,
+          availability: "ready",
+          excluded: false,
+          pending: false,
+          status: "unavailable",
+          reason_code: "preparing",
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+          photo_suggestion: null,
+          media_asset_id: null,
+        },
+        {
+          key: "wcvp",
+          kind: "local",
+          fills: ["native_range", "profile"],
+          enabled: true,
+          availability: "ready",
+          excluded: false,
+          pending: false,
+          status: "not_found",
+          reason_code: "taxonomy_link_missing",
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+          photo_suggestion: null,
+          media_asset_id: null,
+        },
+      ],
+    };
+
+    const diagnosticsPayload = {
+      identity_id: "id-okra",
+      scientific_name: "Abelmoschus esculentus L. 'Okra Burgundy'",
+      authorship: null,
+      cultivar_name: null,
+      name_diagnosis: {
+        raw_scientific_name: "Abelmoschus esculentus L. 'Okra Burgundy'",
+        normalized_scientific_name: "Abelmoschus esculentus L. 'Okra Burgundy'",
+        canonical_stem: "Abelmoschus esculentus",
+        extracted_authorship: "L.",
+        extracted_cultivar: "Okra Burgundy",
+        cultivar_stripped: true,
+        issues: ["inline_cultivar", "inline_authorship"],
+        suggestion: {
+          scientific_name: "Abelmoschus esculentus",
+          authorship: "L.",
+          cultivar_name: "Okra Burgundy",
+        },
+      },
+      sources: [
+        {
+          key: "wfo",
+          kind: "local",
+          enabled: true,
+          excluded: false,
+          availability: "ready",
+          status: "unavailable",
+          reason_code: "preparing",
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+          matcher_input: "Abelmoschus esculentus",
+          top_candidates: [
+            {
+              external_id: "wfo-0001",
+              scientific_name: "Abelmoschus esculentus",
+              authorship: "L.",
+              taxonomic_status: "accepted",
+              match_basis: "inline_cultivar_stripped",
+              similarity_score: null,
+            },
+          ],
+        },
+      ],
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = urlOf(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      calls.push(`${method} ${url}`);
+      if (url.endsWith("/enrichment-sources/diagnostics")) {
+        return Promise.resolve(jsonResponse(diagnosticsPayload));
+      }
+      if (url.endsWith("/enrichment-sources/wfo/retry")) {
+        return Promise.resolve(
+          jsonResponse({
+            ...initialPayload,
+            sources: initialPayload.sources.map((s) =>
+              s.key === "wfo"
+                ? { ...s, status: "linked", reason_code: null }
+                : s,
+            ),
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse(initialPayload));
+    });
+
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-okra"
+        csrfToken="csrf-1"
+        onChanged={vi.fn()}
+        onOpenWfoReview={vi.fn()}
+        onEditName={(suggestion) => {
+          editedSuggestions.push(suggestion);
+        }}
+      />,
+      { owner: true, demo_readonly: false },
+    );
+
+    // Translated reason_code copy is shown even when free-text reason is null
+    expect(
+      await screen.findByText(
+        "The local reference dataset is still being prepared.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("WCVP needs a confirmed WFO link first."),
+    ).toBeInTheDocument();
+
+    // Retry now calls the single-source retry endpoint
+    await user.click(screen.getByRole("button", { name: "Retry now" }));
+    await waitFor(() => {
+      expect(calls).toContain(
+        "POST /api/v1/botanical-identities/id-okra/enrichment-sources/wfo/retry",
+      );
+    });
+
+    // Owner-only "Why not linked?" diagnostics loads on toggle and offers Edit name suggestion
+    await user.click(screen.getByText("Why not linked?"));
+    expect(await screen.findByText("Name diagnosis")).toBeInTheDocument();
+    expect(
+      screen.getByText("Scientific name: Abelmoschus esculentus"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit name" }));
+    expect(editedSuggestions).toEqual([
+      {
+        scientific_name: "Abelmoschus esculentus",
+        authorship: "L.",
+        cultivar_name: "Okra Burgundy",
+      },
+    ]);
+  });
+
+  it("hides Why not linked diagnostics for non-owner readers", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonResponse({
+        identity_id: "id-okra",
+        species_level: false,
+        online_pending: false,
+        sources: [],
+      }),
+    );
+
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-okra"
+        csrfToken=""
+        onChanged={vi.fn()}
+      />,
+      { owner: false, demo_readonly: false },
+    );
+
+    await screen.findByRole("heading", { name: "Sources" });
+    expect(screen.queryByText("Why not linked?")).not.toBeInTheDocument();
+  });
+});

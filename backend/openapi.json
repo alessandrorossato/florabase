@@ -1321,6 +1321,18 @@
             ],
             "title": "Accession Template"
           },
+          "default_currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Currency"
+          },
           "default_label_preset": {
             "enum": [
               "small",
@@ -3071,6 +3083,60 @@
           "scientific_name"
         ],
         "title": "BotanicalIdentityUpdate",
+        "type": "object"
+      },
+      "BotanicalIdentityUsageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_delete_if_cover_removed": {
+            "title": "Can Delete If Cover Removed",
+            "type": "boolean"
+          },
+          "can_merge": {
+            "title": "Can Merge",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityUsageGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "identity_id": {
+            "format": "uuid",
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "merge_candidates": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityMergeCandidate"
+            },
+            "title": "Merge Candidates",
+            "type": "array"
+          },
+          "merged_into": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdentityUsageItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "identity_id",
+          "can_delete",
+          "can_delete_if_cover_removed",
+          "can_merge"
+        ],
+        "title": "BotanicalIdentityUsageResponse",
         "type": "object"
       },
       "BotanicalNativeRangeCreate": {
@@ -6203,6 +6269,69 @@
         "title": "DeviceSessionRevokeAllResponse",
         "type": "object"
       },
+      "DiagnosticCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "authorship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authorship"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "match_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Basis"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          },
+          "similarity_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similarity Score"
+          },
+          "taxonomic_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxonomic Status"
+          }
+        },
+        "required": [
+          "external_id",
+          "scientific_name"
+        ],
+        "title": "DiagnosticCandidate",
+        "type": "object"
+      },
       "DirectOriginKind": {
         "enum": [
           "purchased",
@@ -6901,7 +7030,7 @@
           "total_price": {
             "anyOf": [
               {
-                "description": "Exact transaction total supplied and returned as decimal text.",
+                "description": "Exact monetary amount supplied and returned as decimal text.",
                 "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
                 "type": "string"
               },
@@ -11489,6 +11618,60 @@
         "title": "IdentityCollectionCounts",
         "type": "object"
       },
+      "IdentityEnrichmentDiagnosticsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "authorship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authorship"
+          },
+          "cultivar_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cultivar Name"
+          },
+          "identity_id": {
+            "format": "uuid",
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "name_diagnosis": {
+            "$ref": "#/components/schemas/NameDiagnosis"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceDiagnosticItem"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "identity_id",
+          "scientific_name",
+          "name_diagnosis",
+          "sources"
+        ],
+        "title": "IdentityEnrichmentDiagnosticsResponse",
+        "type": "object"
+      },
       "IdentityHistoricalNameResponse": {
         "additionalProperties": false,
         "properties": {
@@ -11800,6 +11983,69 @@
           "in_identity"
         ],
         "title": "IdentityLineageNode",
+        "type": "object"
+      },
+      "IdentityMergeCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "common_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Common Name"
+          },
+          "cultivar_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cultivar Name"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "match_rank": {
+            "enum": [
+              "exact_name_and_cultivar",
+              "same_scientific_name",
+              "other"
+            ],
+            "title": "Match Rank",
+            "type": "string"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scientific_name",
+          "display_label",
+          "updated_at",
+          "match_rank"
+        ],
+        "title": "IdentityMergeCandidate",
         "type": "object"
       },
       "IdentityReconciliationEventResponse": {
@@ -12249,6 +12495,125 @@
           "source_available"
         ],
         "title": "IdentityTaxonomy",
+        "type": "object"
+      },
+      "IdentityUsageGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "collection",
+              "media",
+              "history",
+              "enrichment"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "disposition": {
+            "enum": [
+              "blocks",
+              "remove_on_confirm",
+              "auto_purge"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityUsageItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "seed_lots",
+              "plants",
+              "plant_groups",
+              "vegetative_lots",
+              "identifications",
+              "scheduled_activities",
+              "external_parents",
+              "cover_image",
+              "merged_into",
+              "merged_identities",
+              "reconciliation_history",
+              "historical_names_origin",
+              "enrichment_evidence"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "category",
+          "disposition",
+          "count"
+        ],
+        "title": "IdentityUsageGroup",
+        "type": "object"
+      },
+      "IdentityUsageItem": {
+        "additionalProperties": false,
+        "properties": {
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "seed_lots",
+              "plants",
+              "plant_groups",
+              "vegetative_lots",
+              "identifications",
+              "scheduled_activities",
+              "external_parents",
+              "cover_image",
+              "merged_into",
+              "merged_identities",
+              "reconciliation_history",
+              "historical_names_origin",
+              "enrichment_evidence"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Path"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "display_label"
+        ],
+        "title": "IdentityUsageItem",
         "type": "object"
       },
       "ImportDecisionOption": {
@@ -14320,6 +14685,118 @@
         "title": "MoveTargetResult",
         "type": "object"
       },
+      "NameDiagnosis": {
+        "additionalProperties": false,
+        "properties": {
+          "canonical_stem": {
+            "title": "Canonical Stem",
+            "type": "string"
+          },
+          "cultivar_stripped": {
+            "default": false,
+            "title": "Cultivar Stripped",
+            "type": "boolean"
+          },
+          "extracted_authorship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extracted Authorship"
+          },
+          "extracted_cultivar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extracted Cultivar"
+          },
+          "issues": {
+            "items": {
+              "enum": [
+                "inline_authorship",
+                "inline_cultivar",
+                "extra_whitespace",
+                "hybrid_notation",
+                "rank_notation",
+                "close_match_suggestion"
+              ],
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "normalized_scientific_name": {
+            "title": "Normalized Scientific Name",
+            "type": "string"
+          },
+          "raw_scientific_name": {
+            "title": "Raw Scientific Name",
+            "type": "string"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameSuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "raw_scientific_name",
+          "normalized_scientific_name",
+          "canonical_stem"
+        ],
+        "title": "NameDiagnosis",
+        "type": "object"
+      },
+      "NameSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "authorship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authorship"
+          },
+          "cultivar_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cultivar Name"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scientific_name"
+        ],
+        "title": "NameSuggestion",
+        "type": "object"
+      },
       "NativeRangeIdentity": {
         "properties": {
           "common_name": {
@@ -15046,6 +15523,19 @@
               }
             ]
           },
+          "shipping_cost": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Cost"
+          },
           "supplier_id": {
             "anyOf": [
               {
@@ -15061,7 +15551,7 @@
           "total_price": {
             "anyOf": [
               {
-                "description": "Exact transaction total supplied and returned as decimal text.",
+                "description": "Exact monetary amount supplied and returned as decimal text.",
                 "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
                 "type": "string"
               },
@@ -15124,6 +15614,19 @@
             ],
             "title": "Order Reference"
           },
+          "order_total": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Total"
+          },
           "ordered_on": {
             "anyOf": [
               {
@@ -15157,6 +15660,19 @@
             "title": "Seed Lots Total",
             "type": "integer"
           },
+          "shipping_cost": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Cost"
+          },
           "supplier": {
             "anyOf": [
               {
@@ -15182,7 +15698,7 @@
           "total_price": {
             "anyOf": [
               {
-                "description": "Exact transaction total supplied and returned as decimal text.",
+                "description": "Exact monetary amount supplied and returned as decimal text.",
                 "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
                 "type": "string"
               },
@@ -15196,18 +15712,46 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "vegetative_lot_count": {
+            "title": "Vegetative Lot Count",
+            "type": "integer"
+          },
+          "vegetative_lots": {
+            "items": {
+              "$ref": "#/components/schemas/OrderVegetativeLotLink"
+            },
+            "title": "Vegetative Lots",
+            "type": "array"
+          },
+          "vegetative_lots_limit": {
+            "title": "Vegetative Lots Limit",
+            "type": "integer"
+          },
+          "vegetative_lots_offset": {
+            "title": "Vegetative Lots Offset",
+            "type": "integer"
+          },
+          "vegetative_lots_total": {
+            "title": "Vegetative Lots Total",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "supplier",
           "seed_lot_count",
+          "vegetative_lot_count",
           "created_at",
           "updated_at",
           "seed_lots",
           "seed_lots_total",
           "seed_lots_offset",
-          "seed_lots_limit"
+          "seed_lots_limit",
+          "vegetative_lots",
+          "vegetative_lots_total",
+          "vegetative_lots_offset",
+          "vegetative_lots_limit"
         ],
         "title": "OrderDetailResponse",
         "type": "object"
@@ -15292,6 +15836,19 @@
             ],
             "title": "Order Reference"
           },
+          "order_total": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Total"
+          },
           "ordered_on": {
             "anyOf": [
               {
@@ -15305,6 +15862,19 @@
           "seed_lot_count": {
             "title": "Seed Lot Count",
             "type": "integer"
+          },
+          "shipping_cost": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Cost"
           },
           "supplier": {
             "anyOf": [
@@ -15331,7 +15901,7 @@
           "total_price": {
             "anyOf": [
               {
-                "description": "Exact transaction total supplied and returned as decimal text.",
+                "description": "Exact monetary amount supplied and returned as decimal text.",
                 "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
                 "type": "string"
               },
@@ -15345,12 +15915,17 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "vegetative_lot_count": {
+            "title": "Vegetative Lot Count",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "supplier",
           "seed_lot_count",
+          "vegetative_lot_count",
           "created_at",
           "updated_at"
         ],
@@ -15440,6 +16015,19 @@
               }
             ]
           },
+          "shipping_cost": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Cost"
+          },
           "supplier_id": {
             "anyOf": [
               {
@@ -15455,7 +16043,7 @@
           "total_price": {
             "anyOf": [
               {
-                "description": "Exact transaction total supplied and returned as decimal text.",
+                "description": "Exact monetary amount supplied and returned as decimal text.",
                 "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
                 "type": "string"
               },
@@ -15467,6 +16055,52 @@
           }
         },
         "title": "OrderUpdate",
+        "type": "object"
+      },
+      "OrderVegetativeLotLink": {
+        "properties": {
+          "botanical_identity": {
+            "$ref": "#/components/schemas/SupplierBotanicalIdentitySummary"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "lifecycle": {
+            "title": "Lifecycle",
+            "type": "string"
+          },
+          "taken_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "lifecycle",
+          "botanical_identity",
+          "taken_on"
+        ],
+        "title": "OrderVegetativeLotLink",
         "type": "object"
       },
       "OriginDistributionProposalResponse": {
@@ -24890,6 +25524,120 @@
         "title": "SourceAssertion",
         "type": "object"
       },
+      "SourceDiagnosticItem": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "ready",
+              "preparing",
+              "dataset_missing",
+              "online_disabled"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "excluded": {
+            "title": "Excluded",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "local",
+              "online"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "matcher_input": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matcher Input"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "linked",
+                  "not_found",
+                  "needs_review",
+                  "unavailable",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "top_candidates": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticCandidate"
+            },
+            "title": "Top Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "enabled",
+          "excluded",
+          "availability"
+        ],
+        "title": "SourceDiagnosticItem",
+        "type": "object"
+      },
       "SourceMetadata": {
         "additionalProperties": false,
         "description": "Frozen release evidence; retains v15 field defaults for historical records.",
@@ -25212,6 +25960,290 @@
           "linked"
         ],
         "title": "SourceTaxonomicAssessmentResponse",
+        "type": "object"
+      },
+      "SourcingCurrencySpend": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "goods": {
+            "description": "Exact monetary amount supplied and returned as decimal text.",
+            "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+            "title": "Goods",
+            "type": "string"
+          },
+          "priced_orders": {
+            "title": "Priced Orders",
+            "type": "integer"
+          },
+          "shipping": {
+            "description": "Exact monetary amount supplied and returned as decimal text.",
+            "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+            "title": "Shipping",
+            "type": "string"
+          },
+          "total": {
+            "description": "Exact monetary amount supplied and returned as decimal text.",
+            "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "goods",
+          "shipping",
+          "total",
+          "priced_orders"
+        ],
+        "title": "SourcingCurrencySpend",
+        "type": "object"
+      },
+      "SourcingFreeCounts": {
+        "properties": {
+          "gift_exchange_plants": {
+            "title": "Gift Exchange Plants",
+            "type": "integer"
+          },
+          "gift_exchange_seed_lots": {
+            "title": "Gift Exchange Seed Lots",
+            "type": "integer"
+          },
+          "gift_exchange_vegetative_lots": {
+            "title": "Gift Exchange Vegetative Lots",
+            "type": "integer"
+          },
+          "zero_cost_orders": {
+            "title": "Zero Cost Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "zero_cost_orders",
+          "gift_exchange_seed_lots",
+          "gift_exchange_vegetative_lots",
+          "gift_exchange_plants"
+        ],
+        "title": "SourcingFreeCounts",
+        "type": "object"
+      },
+      "SourcingOrderCounts": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "priced": {
+            "title": "Priced",
+            "type": "integer"
+          },
+          "undated": {
+            "title": "Undated",
+            "type": "integer"
+          },
+          "unpriced": {
+            "title": "Unpriced",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "priced",
+          "unpriced",
+          "undated"
+        ],
+        "title": "SourcingOrderCounts",
+        "type": "object"
+      },
+      "SourcingPeriod": {
+        "properties": {
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "year"
+        ],
+        "title": "SourcingPeriod",
+        "type": "object"
+      },
+      "SourcingPurchasedWithoutOrder": {
+        "properties": {
+          "seed_lots": {
+            "title": "Seed Lots",
+            "type": "integer"
+          },
+          "vegetative_lots": {
+            "title": "Vegetative Lots",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seed_lots",
+          "vegetative_lots"
+        ],
+        "title": "SourcingPurchasedWithoutOrder",
+        "type": "object"
+      },
+      "SourcingSummaryResponse": {
+        "properties": {
+          "available_years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Available Years",
+            "type": "array"
+          },
+          "by_supplier": {
+            "items": {
+              "$ref": "#/components/schemas/SourcingSupplierSpend"
+            },
+            "title": "By Supplier",
+            "type": "array"
+          },
+          "by_supplier_kind": {
+            "items": {
+              "$ref": "#/components/schemas/SourcingSupplierKindSpend"
+            },
+            "title": "By Supplier Kind",
+            "type": "array"
+          },
+          "free": {
+            "$ref": "#/components/schemas/SourcingFreeCounts"
+          },
+          "orders": {
+            "$ref": "#/components/schemas/SourcingOrderCounts"
+          },
+          "period": {
+            "$ref": "#/components/schemas/SourcingPeriod"
+          },
+          "purchased_without_order": {
+            "$ref": "#/components/schemas/SourcingPurchasedWithoutOrder"
+          },
+          "spend": {
+            "items": {
+              "$ref": "#/components/schemas/SourcingCurrencySpend"
+            },
+            "title": "Spend",
+            "type": "array"
+          },
+          "undated_records": {
+            "title": "Undated Records",
+            "type": "integer"
+          },
+          "wild": {
+            "$ref": "#/components/schemas/SourcingWildCounts"
+          }
+        },
+        "required": [
+          "period",
+          "available_years",
+          "spend",
+          "orders",
+          "by_supplier",
+          "by_supplier_kind",
+          "free",
+          "wild",
+          "purchased_without_order",
+          "undated_records"
+        ],
+        "title": "SourcingSummaryResponse",
+        "type": "object"
+      },
+      "SourcingSupplierKindSpend": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SupplierKind"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Exact monetary amount supplied and returned as decimal text.",
+            "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "currency",
+          "total",
+          "orders"
+        ],
+        "title": "SourcingSupplierKindSpend",
+        "type": "object"
+      },
+      "SourcingSupplierSpend": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/SupplierSummary"
+          },
+          "total": {
+            "description": "Exact monetary amount supplied and returned as decimal text.",
+            "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "supplier",
+          "currency",
+          "total",
+          "orders"
+        ],
+        "title": "SourcingSupplierSpend",
+        "type": "object"
+      },
+      "SourcingWildCounts": {
+        "properties": {
+          "propagated_from_wild_acquisitions": {
+            "title": "Propagated From Wild Acquisitions",
+            "type": "integer"
+          },
+          "self_collected_seed_lots": {
+            "title": "Self Collected Seed Lots",
+            "type": "integer"
+          },
+          "self_collected_vegetative_lots": {
+            "title": "Self Collected Vegetative Lots",
+            "type": "integer"
+          },
+          "wild_acquisitions": {
+            "title": "Wild Acquisitions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "self_collected_seed_lots",
+          "self_collected_vegetative_lots",
+          "wild_acquisitions",
+          "propagated_from_wild_acquisitions"
+        ],
+        "title": "SourcingWildCounts",
         "type": "object"
       },
       "SowingCreate": {
@@ -32603,6 +33635,16 @@
             }
           },
           {
+            "in": "query",
+            "name": "remove_cover",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Remove Cover",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "header",
             "name": "X-CSRF-Token",
             "required": false,
@@ -32622,6 +33664,18 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Botanical identity not found"
+          },
+          "409": {
+            "description": "Botanical identity is still referenced"
           },
           "422": {
             "content": {
@@ -34858,6 +35912,66 @@
         "x-florabase-stability": "internal"
       }
     },
+    "/api/v1/botanical-identities/{botanical_identity_id}/usage": {
+      "get": {
+        "operationId": "getBotanicalIdentityUsage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "botanical_identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Botanical Identity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotanicalIdentityUsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Botanical identity not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read Usage",
+        "tags": [
+          "botanical identities"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
     "/api/v1/botanical-identities/{identity_id}/enrichment-sources": {
       "get": {
         "operationId": "getIdentityEnrichmentSources",
@@ -35079,6 +36193,69 @@
         "x-florabase-stability": "internal"
       }
     },
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources/diagnostics": {
+      "get": {
+        "operationId": "getIdentityEnrichmentDiagnostics",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityEnrichmentDiagnosticsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Source or botanical identity not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Identity Diagnostics",
+        "tags": [
+          "enrichment sources"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
     "/api/v1/botanical-identities/{identity_id}/enrichment-sources/refresh": {
       "post": {
         "operationId": "refreshIdentityEnrichmentSources",
@@ -35250,6 +36427,97 @@
           }
         },
         "summary": "Set Excluded",
+        "tags": [
+          "enrichment sources"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources/{key}/retry": {
+      "post": {
+        "operationId": "retryIdentityEnrichmentSource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySourcesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Source or botanical identity not found"
+          },
+          "409": {
+            "description": "Source is disabled or excluded"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Retry Source",
         "tags": [
           "enrichment sources"
         ],
@@ -45967,6 +47235,30 @@
               "title": "Seed Lots Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "vegetative_lots_offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Vegetative Lots Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "vegetative_lots_limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Vegetative Lots Limit",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -53695,6 +54987,68 @@
         "tags": [
           "import-export",
           "import-export"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/sourcing/summary": {
+      "get": {
+        "operationId": "getSourcingSummary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read Summary",
+        "tags": [
+          "sourcing"
         ],
         "x-florabase-stability": "internal"
       }

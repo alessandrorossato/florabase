@@ -81,3 +81,13 @@ saving a botanical identity must never block on external network latency or lose
 - All new endpoints remain internal (outside the API-001 stable subset).
 - Reverting `20261213_0060` after online data has been stored requires removing or reassigning
   `wikidata` common names and `wikipedia` profile provenance records first.
+
+## Amendments
+
+- **2026-12-20 (`ENRICHMENT-008`):** Cultivar identities with an exact accepted species match in
+  WCVP now auto-link to that species (`_relaxed_wcvp_candidate`) under the same guards as WFO
+  (no cross-source disagreements, no authorship mismatch, non-synthetic, `exact_literal`).
+  When a local dataset transitions from `preparing` or `dataset_missing` to `ready` under
+  `references_setup=AUTO`, `ReferenceSetupCoordinator` triggers a batched background re-run on the
+  shared serial worker (`actor=None`, `user_id=None`), cascading WCVP and online sources when WFO
+  links and the online switch is on.

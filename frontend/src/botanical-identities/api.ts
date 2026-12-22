@@ -46,6 +46,20 @@ export type OperatorSynonymUpdate =
   components["schemas"]["OperatorSynonymUpdate"];
 export type IdentityHistoricalNameResponse =
   components["schemas"]["IdentityHistoricalNameResponse"];
+export type BotanicalIdentityUsageResponse =
+  components["schemas"]["BotanicalIdentityUsageResponse"];
+export type IdentityUsageGroup = components["schemas"]["IdentityUsageGroup"];
+export type IdentityUsageItem = components["schemas"]["IdentityUsageItem"];
+export type IdentityUsageKind = IdentityUsageGroup["kind"];
+export type IdentityUsageCategory = IdentityUsageGroup["category"];
+export type IdentityUsageDisposition = IdentityUsageGroup["disposition"];
+export interface IdentityUsageBlocker {
+  kind: IdentityUsageKind;
+  category: IdentityUsageCategory;
+  count: number;
+}
+export type IdentityMergeCandidate =
+  components["schemas"]["IdentityMergeCandidate"];
 type HTTPValidationError = components["schemas"]["HTTPValidationError"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -155,16 +169,56 @@ export function updateBotanicalIdentity(
   );
 }
 
+export function getBotanicalIdentityUsage(
+  id: string,
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+): Promise<BotanicalIdentityUsageResponse> {
+  return requestJson<BotanicalIdentityUsageResponse>(
+    `/api/v1/botanical-identities/${encodeURIComponent(id)}/usage`,
+    { capability, signal },
+  );
+}
+
 export function deleteBotanicalIdentity(
   id: string,
   csrfToken: string,
   capability: ProtectedRequestCapability,
+  options?: { removeCover?: boolean },
 ): Promise<undefined> {
-  return requestJson<undefined>(`/api/v1/botanical-identities/${id}`, {
-    capability,
-    method: "DELETE",
-    headers: { "X-CSRF-Token": csrfToken },
-  });
+  const query = options?.removeCover ? "?remove_cover=true" : "";
+  return requestJson<undefined>(
+    `/api/v1/botanical-identities/${encodeURIComponent(id)}${query}`,
+    {
+      capability,
+      method: "DELETE",
+      headers: { "X-CSRF-Token": csrfToken },
+    },
+  );
+}
+
+export function extractIdentityDeleteBlockers(
+  error: unknown,
+): IdentityUsageBlocker[] {
+  if (!(error instanceof ApiError) || !isRecord(error.body)) return [];
+  const detail = error.body.detail;
+  if (!isRecord(detail) || !Array.isArray(detail.blockers)) return [];
+  const blockers: IdentityUsageBlocker[] = [];
+  for (const item of detail.blockers) {
+    if (
+      isRecord(item) &&
+      typeof item.kind === "string" &&
+      typeof item.category === "string" &&
+      typeof item.count === "number"
+    ) {
+      blockers.push({
+        kind: item.kind as IdentityUsageKind,
+        category: item.category as IdentityUsageCategory,
+        count: item.count,
+      });
+    }
+  }
+  return blockers;
 }
 
 export function getBotanicalIdentityCover(

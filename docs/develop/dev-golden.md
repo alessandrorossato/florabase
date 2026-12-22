@@ -104,6 +104,11 @@ projections, original media and the canonical digest, then run
 
 Startup timings come from a workstation smoke with cached image layers. The health wait excludes
 snapshot preparation and restore. The canonical digest is `5f59cc7ff3829517a5957c9b0972957d17c6eb2825fc023ba0be455ae047dfd0`.
+The 21 December 2026 refresh pins `20261220_0063`. It accounts for ORDER-002 (shipping cost and
+default currency: the `orders` and `application_settings` tables) and for TAXONOMY-005 (name
+snapshot in WFO link evidence: `wfo_links`). Those three tables and the canonical digest account
+for the full pin delta. A WFO link now goes stale only when the confirmed name changes.
+
 The 19 November 2026 pin refresh accounts for PR #175 (`51f7884`). It records the v2 WGSRPD
 crosswalk label in three WCVP proposal rows and the frozen proposal evidence in two application
 rows. Those two tables and the canonical digest account for the full pin delta.

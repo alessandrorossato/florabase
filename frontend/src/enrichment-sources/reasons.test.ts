@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+
+import enCatalog from "../i18n/locales/en/enrichmentSources.json";
+import {
+  KNOWN_REASON_CODES,
+  normalizeReasonCode,
+  reasonAction,
+  reasonExplanation,
+  reasonText,
+} from "./reasons";
+
+describe("enrichment reason mapping completeness", () => {
+  it("translates every known reason_code into non-empty copy", () => {
+    const missing: string[] = [];
+    for (const code of KNOWN_REASON_CODES) {
+      const key = `reason.${code}` as keyof typeof enCatalog;
+      const raw = enCatalog[key];
+      if (typeof raw !== "string" || !raw.trim()) {
+        missing.push(code);
+      }
+      expect(reasonText(code)).toBeTruthy();
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("normalizes dynamic wcvp_status_* codes to wcvp_status_ineligible", () => {
+    expect(normalizeReasonCode("wcvp_status_artificial_hybrid")).toBe(
+      "wcvp_status_ineligible",
+    );
+    expect(reasonText("wcvp_status_artificial_hybrid")).toBe(
+      enCatalog["reason.wcvp_status_ineligible"],
+    );
+  });
+
+  it("combines translated reason_code with distinct free-text detail", () => {
+    const withDetail = reasonExplanation(
+      "homonym_ambiguity",
+      "2 homonyms match this name in WFO 2026.",
+    );
+    expect(withDetail.headline).toBe(enCatalog["reason.homonym_ambiguity"]);
+    expect(withDetail.detail).toBe("2 homonyms match this name in WFO 2026.");
+
+    const noDetail = reasonExplanation("taxonomy_link_missing", null);
+    expect(noDetail.headline).toBe(enCatalog["reason.taxonomy_link_missing"]);
+    expect(noDetail.detail).toBeNull();
+  });
+
+  it("assigns one deterministic next action per reason category", () => {
+    expect(
+      reasonAction({
+        sourceKey: "wcvp",
+        status: "not_found",
+        reasonCode: "taxonomy_link_missing",
+      })?.kind,
+    ).toBe("open_wfo_review");
+
+    expect(
+      reasonAction({
+        sourceKey: "wfo",
+        status: "not_found",
+        reasonCode: "no_match_found",
+      })?.kind,
+    ).toBe("edit_name");
+
+    expect(
+      reasonAction({
+        sourceKey: "wfo",
+        status: "unavailable",
+        reasonCode: "dataset_missing",
+      })?.kind,
+    ).toBe("open_data_sources");
+
+    expect(
+      reasonAction({
+        sourceKey: "gbif",
+        status: "unavailable",
+        reasonCode: "rate_limited",
+      })?.kind,
+    ).toBe("retry");
+
+    expect(
+      reasonAction({
+        sourceKey: "gbif",
+        status: "unavailable",
+        reasonCode: "online_disabled",
+      })?.kind,
+    ).toBe("open_data_sources");
+
+    expect(
+      reasonAction({
+        sourceKey: "wfo",
+        status: "linked",
+        reasonCode: null,
+      }),
+    ).toBeNull();
+  });
+});

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from uuid import UUID, uuid7
 
@@ -35,6 +36,7 @@ from florabase.native_range_enrichment.source import (
     Taxon,
     WcvpSource,
 )
+from florabase.taxonomy.staleness import name_key
 
 
 class EnrichmentConflictError(Exception):
@@ -58,6 +60,27 @@ def identity_snapshot(identity: BotanicalIdentity) -> dict[str, object]:
     }
 
 
+def is_identity_snapshot_stale(
+    snapshot: Mapping[str, object] | None, identity: BotanicalIdentity
+) -> bool:
+    """Compare only scientific_name and cultivar_name, ignoring updated_at and common_name.
+
+    Legacy snapshots containing updated_at/common_name remain readable and valid as long as
+    the botanical name and cultivar match (ENRICHMENT-008, aligned with TAXONOMY-005).
+    """
+    if not isinstance(snapshot, Mapping):
+        return True
+    snap_scientific = snapshot.get("scientific_name")
+    if not isinstance(snap_scientific, str):
+        return True
+    snap_cultivar = snapshot.get("cultivar_name")
+    if snap_cultivar is not None and not isinstance(snap_cultivar, str):
+        return True
+    return name_key(snap_scientific) != name_key(identity.scientific_name) or name_key(
+        snap_cultivar
+    ) != name_key(identity.cultivar_name)
+
+
 def identity_for_review(database: Session, identity_id: UUID) -> BotanicalIdentity:
     identity = database.scalar(
         select(BotanicalIdentity)
@@ -76,7 +99,7 @@ def link_response(link: WcvpLink, identity: BotanicalIdentity) -> WcvpLinkRespon
         taxon=Taxon.model_validate(link.taxon),
         source=SourceMetadata.model_validate(link.source),
         confirmed_at=link.confirmed_at,
-        stale=link.identity_snapshot != identity_snapshot(identity),
+        stale=is_identity_snapshot_stale(link.identity_snapshot, identity),
     )
 
 
@@ -129,7 +152,7 @@ def propose(database: Session, identity_id: UUID, source: WcvpSource) -> Proposa
     metadata = source.metadata()
     identity = identity_for_review(database, identity_id)
     link = database.get(WcvpLink, identity_id)
-    if link is None or link.identity_snapshot != identity_snapshot(identity):
+    if link is None or is_identity_snapshot_stale(link.identity_snapshot, identity):
         raise EnrichmentConflictError(
             "Confirm the WCVP taxon for the current botanical identity first."
         )
@@ -269,8 +292,8 @@ def apply(
         database.get(NativeRangeApplication, proposal_id, populate_existing=True) is not None
         or link is None
         or link.version != proposal.link_version
-        or link.identity_snapshot != identity_snapshot(identity)
-        or proposal.identity_snapshot != identity_snapshot(identity)
+        or is_identity_snapshot_stale(link.identity_snapshot, identity)
+        or is_identity_snapshot_stale(proposal.identity_snapshot, identity)
         or proposal.destination_version != range_version(database, identity_id)
         or proposal.current_ids != current_ids(database, identity_id)
         or link.source != proposal.source.model_dump(mode="json")

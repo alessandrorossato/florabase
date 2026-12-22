@@ -11,6 +11,73 @@
 - Checks: lineage suites (backend on PostgreSQL, frontend), Chromium at 1440x900 dark and 390x844
   light, keyboard, full screen, a cross inside and outside the identity, records without photos.
 
+## 2026-12-21 — Batch beta.15 D (`ci/batch-beta15-d`)
+
+- Integrated four sources on `origin/main` `30b2c265`, in merge order: `IDENTITY-USAGE-001`
+  (`feat/identity-usage-001` `86cb5a9a`, migration `20261220_0062`), `ENRICHMENT-008`
+  (`feat/enrichment-008` `212dfb5e`), `ORDER-002` phase 1 (`feat/order-002` `a3fca46e`, stacked on
+  the first, migration `20261220_0063`) and the comprehensive golden pin, a usage-inspector unit
+  test and the CHANGELOG entries (`fix/order-002-golden-pin` `e3772e1b`, batch label
+  `ORDER-GOLDEN-1`, not a backlog identifier). Only `docs/progress.md` conflicted, additively.
+- Operators run `make dev-upgrade` (or the guarded production start) for `0062` and `0063`.
+
+## 2026-12-21 — Order shipping cost backend (`ORDER-002` phase 1) and comprehensive golden pin
+
+- `ORDER-002` phase 1 (`feat/order-002` `a3fca46e`, stacked on `IDENTITY-USAGE-001` `86cb5a9a`):
+  order shipping cost, a default currency in application settings and a sourcing spend summary
+  (`/api/v1/sourcing`), with migration `20261220_0063` now on `20261220_0062`. The frontend is
+  phase 2; status stays `in_progress`.
+- `fix/order-002-golden-pin`: the comprehensive golden baseline is pinned to `20261220_0063`. The
+  `orders` and `application_settings` digests change with `ORDER-002`, `wfo_links` with the
+  `TAXONOMY-005` name snapshot already on main (the manual comprehensive check had drifted since
+  batch beta15-a). The stale-link damage test now changes the confirmed name. CHANGELOG entries for
+  `IDENTITY-USAGE-001`, `ENRICHMENT-008` and `ORDER-002` phase 1.
+- Checks: `make golden-dataset-comprehensive-check` 29 passed; `make format-check`, `make lint`,
+  `make doc-links`. Neon's report on `a3fca46e`: `make check`, `make test-integration` (1,058
+  passed, 64 skipped, including the 0061-0062-0063 migration cycle), `make golden-dataset-check`
+  35 passed, `make api-check` no drift.
+
+## 2026-12-20 — Botanical identity usage & safe delete (`IDENTITY-USAGE-001`)
+
+- Added `GET /api/v1/botanical-identities/{id}/usage` (authenticated owner and read roles) powered
+  by a single shared helper (`inspect_botanical_identity_usage`) also used by
+  `delete_botanical_identity`, returning every dependency grouped by kind and category (`collection`,
+  `media`, `history`, `enrichment`), capped item links (50 per kind), and ranked active merge
+  candidates via `analyze_identity_name`.
+- `DELETE /api/v1/botanical-identities/{id}` now returns structured `409` `blockers[]` (keeping
+  `botanical_identity_has_cover` when only the cover blocks), supports `?remove_cover=true`
+  atomically without deleting `MediaAsset`, reports `external_parents` as a collection blocker
+  (repointed in `merge_duplicate_identity`), keeps merge/reconciliation history blocking, and
+  auto-purges source-derived enrichment provenance via migration
+  `20261220_0062_allow_identity_delete_evidence_purge.py` ([ADR 0026](decisions/0026-botanical-identity-usage-and-delete.md)).
+- Added a collapsible **Where it's used** section on the identity Overview tab and replaced the
+  delete dialog with `BotanicalIdentityDeleteDialog` showing exact blockers, auto-purge notice,
+  opt-in cover removal, and inline duplicate merge. Status `implemented`; proposed release class
+  `best-effort`.
+
+## 2026-12-20 — Enrichment diagnostics and fix in place (`ENRICHMENT-008`)
+
+- Every non-linked enrichment source on the Enrichment page (accessible keyboard/touch popover) and
+  identity Sources panel now shows a translated reason derived from `reason_code` plus any distinct
+  free-text reason and one next action in place (Retry now, Open Data sources, Review WFO link,
+  Review GBIF match, Edit name with suggestion, Review native range, or Review photo).
+- Added single-source retry (`POST /api/v1/botanical-identities/{id}/enrichment-sources/{key}/retry`,
+  cascading WCVP and online sources when WFO links; manual WFO confirmation also cascades),
+  owner-only diagnostics (`GET .../enrichment-sources/diagnostics`) with deterministic name-split
+  suggestions surfaced in a collapsible "Why not linked?" panel, dataset-ready automatic re-run in
+  `ReferenceSetupCoordinator` using a system actor (`user_id=None`), automatic enrichment re-run on
+  `PUT /botanical-identities/{id}` when `scientific_name`, `authorship`, or `cultivar_name` changes,
+  name-only `WcvpLink` staleness (ignoring `updated_at` and `common_name`), `auto_refresh_safe_links`
+  before the source loop in `run_sources`, and cultivar species-anchor relaxation for WCVP
+  (`_relaxed_wcvp_candidate`, matching WFO's guards). Dataset-ready auto re-run schedules online
+  sources when the online switch is on, and runs only when `references_setup` is `AUTO` (manual
+  offline reference installs clear stale rows on the next restart or via Refresh/Retry). No
+  migration; proposed release class `best-effort`.
+- Checks: `make check` (doc-links, format-check, lint, typecheck, api-check, full backend unit and
+  frontend suites), targeted PostgreSQL integration tests (including end-to-end
+  `"Abelmoschus esculentus L. 'Okra Burgundy'"` diagnosis, split, save, and linking without
+  re-creation, plus system-actor `applied_by_user_id=None`), and real-browser keyboard/UAT check.
+
 ## 2026-12-20 — Batch beta.15 C (`ci/batch-beta15-c`)
 
 - Integrated four sources on `origin/main` `e56c7e28`, in merge order: `UI-FOUNDATIONS-001`
