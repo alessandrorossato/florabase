@@ -2,6 +2,14 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — v0.1.0-beta.15 publication record
+
+- On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).
+  [evidence/beta-15-publication.md](release/evidence/beta-15-publication.md) records the tag, run
+  `51168573388` (attempt 1 stopped at the approval step on a stale environment secret, attempt 2
+  succeeded), the Release assets, GHCR digests, attestations and APK run `51189164165`.
+  `release/scope-v1.md` names `v0.1.0-beta.15` as the current baseline.
+
 ## 2026-12-22 — v0.1.0-beta.15 release preparation
 
 - On `docs/release-beta-15` from `origin/main` `73ef8a41` (writer `claude-release-beta15`; no product
