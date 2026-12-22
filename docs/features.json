@@ -1285,6 +1285,24 @@
       "status": "verified"
     },
     {
+      "id": "SAVED-VIEWS-001",
+      "category": "search",
+      "description": "Saved views as a row above each list instead of toolbar dialog and side panel",
+      "acceptance_criteria": [
+        "Every supported directory shows one row of links above its results: the default list with a label that says what it contains, then each view; the matching entry has aria-current",
+        "Save as view appears only while the filters differ from the default and from every view; with no views and no filters there is no row",
+        "The view in use can be renamed, updated with changed filters or deleted from the row menu, and Manage views lists every view including those this version cannot open",
+        "Saved views are not in the side panel, the phone strip or a toolbar dialog; Search and commands still opens them by name",
+        "The row scrolls sideways inside itself at every width, and focus returns to it after a save"
+      ],
+      "dependencies": [
+        "VIEW-001",
+        "UI-FOUNDATIONS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "BULK-001",
       "category": "collection",
       "description": "Add explicit multi-selection and safe bulk Location moves for supported current collection records",

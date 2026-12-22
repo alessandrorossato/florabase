@@ -157,8 +157,8 @@ preserves other views. GEOGRAPHY-002 and provider contracts remain untouched.
 ## Presentation, accessibility and privacy
 
 MAPS-FOUNDATION-001 follows the delivered Seeds/Sowings/Plants PageHeader grammar: Explore eyebrow,
-Native ranges title, short subtitle, and a wide scientific/common/cultivar search beside Filters,
-Saved views and Choose species. Search uses the same durable collection query and never removes
+Native ranges title, short subtitle, and a wide scientific/common/cultivar search beside Filters
+and Choose species; saved views are the row below. Search uses the same durable collection query and never removes
 explicitly chosen IDs. The chooser is paged and allows five color layers; deselection stays available.
 
 By place shows the complete filtered representation scope, independent of the comparison set.

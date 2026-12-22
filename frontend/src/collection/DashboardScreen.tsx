@@ -672,15 +672,12 @@ export function DashboardScreen() {
             aria-label={t("dashboardScreen.collectionSearch")}
           >
             {search.header}
-            <SavedViews
-              surface="global_search"
-              state={search.savedState}
-              allSurfaces
-              presentation="dialog"
-            />
           </div>
         }
       />
+      {search.active && (
+        <SavedViews surface="global_search" state={search.savedState} />
+      )}
       {search.content}
       {!search.active && <DashboardOverview />}
     </section>

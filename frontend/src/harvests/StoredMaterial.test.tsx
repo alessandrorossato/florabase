@@ -583,9 +583,6 @@ it("uses complete media, identity and metric columns with grouped tools and remo
     name: "Stored material toolbar",
   });
   expect(within(toolbar).getByRole("searchbox")).toBeVisible();
-  expect(
-    within(toolbar).getByRole("button", { name: "Saved views" }),
-  ).toBeVisible();
   const row = within(
     screen.getByRole("list", { name: "Stored material directory" }),
   ).getByRole("link", {

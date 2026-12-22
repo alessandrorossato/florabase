@@ -65,34 +65,32 @@ From any screen in Florabase, click **Search** in the left rail (or press `Ctrl 
 
 ## 2. Save and reopen custom views (Saved views)
 
-Whenever you set up a search query or combination of filters that you want to reuse — on **Today**
-or in any directory — you can save it as a named **Saved view**:
+When you often need the same search or combination of filters, save it as a **view**. Your views
+appear in a row above the list they belong to.
 
 ### Save a view
 
-1. On **Today** or in any directory (such as **Collection** → **Plants** or **Collection** →
-   **Seeds**), enter a search term or apply one or more **Filters**.
-2. Click **Saved views** in the toolbar.
-3. In the **Saved views** dialog, click **Save view**.
-4. Enter a **View name** (for example, `Tomatoes in Greenhouse` or `Active 2025 Sowings`) and click
-   **Save view**.
+1. Open a list (such as **Collection** → **Plants**) or search on **Today**, then type a search or
+   apply one or more **Filters**.
+2. Click **Save as view**, above the results.
+3. Enter a **View name** (for example, `Tomatoes in Greenhouse`) and click **Save as view**.
 
-<!-- TODO(DOC-04 screenshot): Saved views dialog showing Save view form and a list of saved views with Open, Rename, Update with current view, and Delete -->
+<!-- TODO(DOC-04 screenshot): Plants with the row of views above the list, one view in use, and the View actions menu open -->
 
-### Reopen or manage a saved view
+### Open a view
 
-You can reopen a saved view in three ways:
+- **Above the list**: click the name of the view. The first entry, such as **Active plants**, brings
+  you back to the list without filters.
+- **From any page**: press `Ctrl K` / `⌘K`, type the view's name and select it.
 
-- **From the left navigation panel**: saved views appear automatically as indented links directly
-  underneath their section in the navigation panel (up to 5 per section, with a `Show all` link
-  when you have more). Click any saved view name in the panel to open that section with your exact
-  filters applied. <!-- TODO(DOC-04 verify): WorkbenchShell builds the overflow link dynamically as `Show all ${String(itemSavedViews.length)} saved views` (`frontend/src/shell/WorkbenchShell.tsx:582`). -->
-- **From the toolbar**: on **Today** or in the directory, click **Saved views**, then click **Open**
-  next to the view you want.
-- **From Search and commands**: press `Ctrl K` / `⌘K`, type the view's name, and select it.
+### Change or delete a view
 
-Inside the **Saved views** dialog, you can also click **Update with current view** (to overwrite a
-saved view with your currently active filters), **Rename**, or **Delete**.
+Open the view, then use the **⋯** button at the end of the row:
+
+- **Rename** changes its name.
+- **Update with current filters** appears after you change the filters, and saves them in the view.
+- **Delete** removes the view. Your plants, seeds and other items are not changed.
+- **Manage views** lists all the views of that page.
 
 ## 3. Prepare and print physical labels
 

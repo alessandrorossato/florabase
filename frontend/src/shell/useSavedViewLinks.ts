@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 
 import { useOptionalAuth } from "../auth/context";
-import { listSavedViews } from "../saved-views/api";
+import { savedViewsCache } from "../cache/detailCountCaches";
+import { savedViewsPage } from "../saved-views/allViews";
+import { listSavedViews, type SavedView } from "../saved-views/api";
 import { savedViewsChanged } from "../saved-views/events";
 import { savedViewHash, surfaceLabels } from "../saved-views/state";
-import { workspaceOfHash, type WorkspaceId } from "./navigation";
 
 export interface SavedViewLink {
   id: string;
@@ -12,13 +13,12 @@ export interface SavedViewLink {
   /** The ordinary directory URL rebuilt from the validated saved state. */
   href: string;
   surface: string;
-  workspace: WorkspaceId;
 }
 
 /**
- * The owner's Saved Views as links for the Workbench panel and palette. Only
+ * The owner's Saved Views as links for the command palette. Only
  * views the existing serializer accepts are listed; an incompatible view stays
- * in its directory's Saved views dialog, which explains it. No new API or route.
+ * in its directory's Manage views dialog, which explains it. No new API or route.
  */
 export function useSavedViewLinks(): SavedViewLink[] {
   const auth = useOptionalAuth();
@@ -43,34 +43,36 @@ export function useSavedViewLinks(): SavedViewLink[] {
     Promise.resolve(listSavedViews(undefined, capability, controller.signal))
       .then((list: unknown) => {
         if (!Array.isArray(list)) return;
+        // A complete list also tells every directory its own views before it is opened.
+        if (list.length < savedViewsPage)
+          for (const surface of Object.keys(surfaceLabels))
+            savedViewsCache.set(
+              capability,
+              surface,
+              (list as SavedView[]).filter((view) => view.surface === surface),
+            );
         setViews(
-          (list as Awaited<ReturnType<typeof listSavedViews>>).flatMap(
-            (view) => {
-              if (view.compatibility !== "supported") return [];
-              const href = savedViewHash(
-                view.surface,
-                view.state_version,
-                view.state,
-              );
-              if (!href) return [];
-              return [
-                {
-                  id: view.id,
-                  name: view.name,
-                  href,
-                  surface: surfaceLabels[view.surface],
-                  workspace:
-                    view.surface === "global_search"
-                      ? "today"
-                      : (workspaceOfHash(href)?.id ?? "today"),
-                },
-              ];
-            },
-          ),
+          (list as SavedView[]).flatMap((view) => {
+            if (view.compatibility !== "supported") return [];
+            const href = savedViewHash(
+              view.surface,
+              view.state_version,
+              view.state,
+            );
+            if (!href) return [];
+            return [
+              {
+                id: view.id,
+                name: view.name,
+                href,
+                surface: surfaceLabels[view.surface],
+              },
+            ];
+          }),
         );
       })
       .catch(() => {
-        // Without the list the panel simply omits Saved views; directories keep theirs.
+        // Without the list the palette simply omits saved views; directories keep theirs.
       });
     return () => {
       controller.abort();

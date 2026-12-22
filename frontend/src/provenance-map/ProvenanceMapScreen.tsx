@@ -115,11 +115,7 @@ export function ProvenanceMapScreen() {
               />
             }
             savedViews={
-              <SavedViews
-                surface="provenance_map"
-                state={view.savedState}
-                presentation="dialog"
-              />
+              <SavedViews surface="provenance_map" state={view.savedState} />
             }
             actions={
               <a

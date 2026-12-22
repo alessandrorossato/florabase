@@ -2767,11 +2767,7 @@ export function SeedLotScreen({
                       />
                     }
                     savedViews={
-                      <SavedViews
-                        presentation="dialog"
-                        surface="seed_lots"
-                        state={view.savedState}
-                      />
+                      <SavedViews surface="seed_lots" state={view.savedState} />
                     }
                     filters={
                       <>

@@ -10,6 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
+import * as savedViewsApi from "../saved-views/api";
 import { acquireTestAuth } from "../test/auth";
 import { SupplierScreen } from "./SupplierScreen";
 import { browserBack } from "../test/history";
@@ -29,6 +30,8 @@ const assetId = "01900000-0000-7000-8000-000000000913";
 const thumb = `/api/v1/media-assets/${assetId}/thumbnail`;
 let auth: AuthContextValue;
 beforeEach(async () => {
+  // The row of saved views loads with the page; these tests answer only the page's own requests.
+  vi.spyOn(savedViewsApi, "listSavedViews").mockResolvedValue([]);
   auth = (
     await acquireTestAuth({
       session: {
@@ -763,11 +766,9 @@ test("Suppliers directory sorts by name before pagination and round-trips URL st
         primary_photo: null,
       })),
   ];
-  vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-    if (requestUrl(input).includes("/api/v1/saved-views"))
-      return Promise.resolve(json([]));
-    return Promise.resolve(json(rows));
-  });
+  vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+    Promise.resolve(json(rows)),
+  );
   window.history.replaceState(null, "", "#/suppliers");
   const user = userEvent.setup();
   const { unmount } = mount();
