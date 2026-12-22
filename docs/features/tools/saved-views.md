@@ -1,6 +1,7 @@
 # Saved operator views — VIEW-001
 
-> Summary: Saved operator filter and sort views across directories (VIEW-001).
+> Summary: Saved operator filter and sort views across directories (VIEW-001), shown as a row above
+> each list (SAVED-VIEWS-001).
 
 Saved Views are private named shortcuts to existing operator search/filter state. PostgreSQL stores
 that state, never result rows or counts. Reopening uses the normal application URL and queries the
@@ -83,7 +84,8 @@ missing ID; every mutation uses existing Origin and CSRF protections. No sharing
 changes the single-owner auth architecture. User removal cascades only that user's private views.
 The unique index's owner/surface prefix serves the list access paths; no JSONB GIN index is needed.
 Listing is one SavedView SELECT per bounded 100-row page, deterministically ordered by surface, lowercased name and UUID;
-it never executes views or resolves referenced records. Controls load the list only when expanded and offer Show more Saved Views to access later pages.
+it never executes views or resolves referenced records. Each directory reads all pages of its own surface when it opens and keeps them for the session, so
+the row does not appear late on the next visit.
 
 Creation and state replacement accept only v1 and reject invalid/unknown keys, enums, UUIDs, types,
 combinations, transient fields and empty/default state. PATCH surface is immutable. Rename does not
@@ -108,17 +110,29 @@ A duplicate name returns typed `saved_view_name_conflict` (409). Missing/foreign
 `saved_view_not_found` (404). Invalid writes return 422. There is no execution endpoint or arbitrary
 path input. Generated OpenAPI and TypeScript declarations remain backend-authoritative.
 
-Supported directories have compact Save view and Saved views controls; Save appears only with
-meaningful valid state. The name dialog identifies the surface and reports validation/conflicts.
-Directory Saved Views controls occupy their own row below the heading/subtitle and above the search
-or filter area, outside ordinary filter grids; expanded panels remain separate from those filters.
-Redundant peer directory headings, search captions and lifecycle legends are visually hidden using
-the existing `sr-only` convention. Explicit associated search labels, named directory regions and
-native filter-group names remain accessible; meaningful section/filter headings remain visible.
-Saved views offers Open, Rename, Update with current view on the same surface, and Delete. Both
-replace-state and delete ask for explicit confirmation. Dashboard provides an all-surfaces entry
-without another navigation destination. Existing native modal focus/Escape/return handling is reused.
-Actions wrap on small screens and long names wrap inside their panel.
+### The row above a list — SAVED-VIEWS-001
+
+Every supported directory shows its views in one row between the toolbar and the results:
+
+- The first entry is the list with no filters. Its label says what that list contains, for example
+  **Active plants** or **All media**, and it opens the directory's ordinary route. Global Search has
+  no such entry, because without a search it is Today.
+- Each view this version can open is a link to its ordinary filtered URL. The entry that matches the
+  current filters has `aria-current`. These are links, not ARIA tabs. A long row scrolls sideways.
+- **Save as view** appears only while the filters differ from the default and from every view.
+- **View actions** renames, updates or deletes the view in use. The view stays in use while its
+  filters are being changed, and that is when **Update with current filters** is offered. **Manage
+  views** lists every view, including those this version cannot open, with Open, Rename, Update with
+  current view and Delete.
+
+There is no row when there are no views and no filters. If the list cannot be loaded, the row says so
+and offers Retry. A read-only demo shows the views without the editing controls. Replacing the state
+and deleting ask for confirmation, results are announced, and focus returns to the row after a save.
+
+Saved Views are not in the side panel or in the phone section strip. Search and commands (`Ctrl K`)
+still finds them by name from any page. The components are `saved-views/SavedViews.tsx`, placed by
+the `savedViews` slot of `components/DirectoryTools.tsx`, and `shell/useSavedViewLinks.ts` for the
+palette.
 
 Migration `20261006_0034` adds only `saved_views` and its constraints/index. Upgrade preserves all
 existing data. Downgrade refuses before DDL while any Saved Views remain, following existing

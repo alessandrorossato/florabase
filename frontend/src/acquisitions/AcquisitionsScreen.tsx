@@ -50,10 +50,7 @@ import {
   ReferencePicker,
   type ReferenceChoice,
 } from "../seed-lots/ReferencePicker";
-import {
-  getApplicationSettings,
-  saveApplicationSettings,
-} from "../settings/api";
+import { getApplicationSettings } from "../settings/api";
 import {
   acquisitionHref,
   createAcquisition,
@@ -114,7 +111,6 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<ProvenanceType | "">("");
   const [creating, setCreating] = useState(startCreating);
-  const [numbering, setNumbering] = useState(false);
 
   const { state, reload } = useAsyncResource({
     resourceKey: JSON.stringify([query, type]),
@@ -185,29 +181,19 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
               />
             }
             actions={
-              <>
-                <button
-                  type="button"
-                  className="button--secondary"
-                  onClick={() => {
-                    setNumbering(true);
-                  }}
-                >
-                  {t("acquisitionsScreen.accessionNumbering")}
-                </button>
-                <ActionButton
-                  icon="add"
-                  onClick={() => {
-                    setCreating(true);
-                  }}
-                >
-                  {t("acquisitionsScreen.newAcquisition")}
-                </ActionButton>
-              </>
+              <ActionButton
+                icon="add"
+                onClick={() => {
+                  setCreating(true);
+                }}
+              >
+                {t("acquisitionsScreen.newAcquisition")}
+              </ActionButton>
             }
           />
         }
       />
+      <NumberingLine />
       <AsyncBoundary
         state={state}
         onRetry={reload}
@@ -280,14 +266,37 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
           }}
         />
       )}
-      {numbering && (
-        <NumberingDialog
-          onClose={() => {
-            setNumbering(false);
-          }}
-        />
-      )}
     </section>
+  );
+}
+
+/** How new acquisitions are numbered, with the way to change it (ORDER-002). */
+function NumberingLine() {
+  const { state: session } = useAuth();
+  const { state } = useAsyncResource({
+    resourceKey: "accession-template",
+    load: getApplicationSettings,
+  });
+  const demoReadOnly =
+    session.status === "authenticated" && session.session.demo_readonly;
+  return (
+    <p className="acquisitions-numbering">
+      {state.status === "ready" && (
+        <span>
+          {state.value.accession_template
+            ? t.rich("acquisitionsScreen.numbersFollow", {
+                template: state.value.accession_template,
+                code: (chunks) => <code>{chunks}</code>,
+              })
+            : t("acquisitionsScreen.numbersAreTyped")}
+        </span>
+      )}
+      {!demoReadOnly && (
+        <a href="#/recording-defaults">
+          {t("acquisitionsScreen.changeInSettings")}
+        </a>
+      )}
+    </p>
   );
 }
 
@@ -1031,146 +1040,6 @@ function LinkMaterialDialog({
         ) : (
           <p role="status">{t("acquisitionsScreen.loadingRecords")}</p>
         )}
-      </FormLayout>
-    </TaskDialog>
-  );
-}
-
-function NumberingDialog({ onClose }: { onClose: () => void }) {
-  const auth = useAuth();
-  const { capability, sessionExpired } = auth;
-  const [template, setTemplate] = useState<string | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<FormError[]>([]);
-  const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    const abort = new AbortController();
-    Promise.all([
-      getApplicationSettings(capability, abort.signal),
-      previewAccession(capability, abort.signal),
-    ])
-      .then(([settings, preview]) => {
-        setTemplate(settings.accession_template ?? "");
-        setNext(preview.next_accession_number);
-      })
-      .catch((failure: unknown) => {
-        if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
-        if (failure instanceof ApiError && failure.status === 401)
-          sessionExpired();
-        else
-          setErrors([
-            {
-              field: null,
-              message: t("acquisitionsScreen.couldNotLoadTheNumbering"),
-            },
-          ]);
-      });
-    return () => {
-      abort.abort();
-    };
-  }, [capability, sessionExpired]);
-
-  return (
-    <TaskDialog
-      title={t("acquisitionsScreen.accessionNumberingPlain")}
-      dismissOnBackdrop
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-    >
-      <FormLayout
-        onSubmit={(event) => {
-          event.preventDefault();
-          const token = activeCsrfToken(auth.state);
-          if (!token || template === null) return;
-          setErrors([]);
-          setBusy(true);
-          setMessage("");
-          getApplicationSettings(capability)
-            .then((latest) =>
-              saveApplicationSettings(
-                { ...latest, accession_template: template.trim() || null },
-                token,
-                capability,
-              ),
-            )
-            .then(() => previewAccession(capability))
-            .then((preview) => {
-              setNext(preview.next_accession_number);
-              setMessage(t("acquisitionsScreen.numberingSaved"));
-            })
-            .catch((failure: unknown) => {
-              if (isExpectedAuthCancellation(failure)) return;
-              if (failure instanceof ApiError && failure.status === 401)
-                sessionExpired();
-              else
-                setErrors(
-                  failure instanceof ApiError && failure.status === 422
-                    ? [
-                        {
-                          field: "accession_template",
-                          message: t("acquisitionsScreen.numberTemplateRules"),
-                        },
-                      ]
-                    : formErrorsFrom(failure, acquisitionErrorSpec),
-                );
-            })
-            .finally(() => {
-              setBusy(false);
-            });
-        }}
-        errors={errors}
-        pending={busy}
-        header={<h2>{t("acquisitionsScreen.accessionNumberingPlain")}</h2>}
-        cancel={
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={busy}
-            onClick={onClose}
-          >
-            {t("acquisitionsScreen.close")}
-          </button>
-        }
-        submit={
-          <button
-            className="button--primary"
-            type="submit"
-            disabled={busy || template === null}
-          >
-            {busy
-              ? t("acquisitionsScreen.saving")
-              : t("acquisitionsScreen.saveNumbering")}
-          </button>
-        }
-      >
-        <Field
-          name="accession_template"
-          id="accession-template"
-          label={t("acquisitionsScreen.accessionNumberTemplate")}
-          help={t("acquisitionsScreen.numberTemplateHelp")}
-        >
-          {(control) => (
-            <input
-              {...control}
-              maxLength={64}
-              value={template ?? ""}
-              disabled={busy || template === null}
-              placeholder={t("acquisitionsScreen.numberTemplateExample")}
-              onChange={(event) => {
-                setTemplate(event.currentTarget.value);
-              }}
-            />
-          )}
-        </Field>
-        <p role="status">
-          {next
-            ? t("acquisitionsScreen.nextNumber", { next })
-            : t("acquisitionsScreen.noTemplateNumbersAreTyped")}
-        </p>
-        {message && <p role="status">{message}</p>}
       </FormLayout>
     </TaskDialog>
   );

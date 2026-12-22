@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { isExpectedAuthCancellation } from "../auth/api";
 import { useOptionalAuth } from "../auth/context";
 import { ActionButton } from "../components/Action";
+import { AsyncBoundary } from "../components/async/AsyncBoundary";
+import { SkeletonText } from "../components/async/Skeleton";
+import { useAsyncResource } from "../components/async/useAsyncResource";
 
 import { TaxonomyRecheckDialog } from "../taxonomy/TaxonomyRecheckDialog";
 import { AutomaticSourcesPanel } from "../enrichment-sources/AutomaticSourcesPanel";
@@ -83,37 +85,90 @@ function statusTone(index: ReferenceSetupIndexStatus): string {
   return "muted";
 }
 
+/** The state of the local WFO and WCVP indexes. */
+function ReferenceStatus({
+  demoReadOnly,
+  onRecheck,
+}: {
+  demoReadOnly: boolean;
+  onRecheck: () => void;
+}) {
+  const { state, reload } = useAsyncResource<SystemReferences>({
+    resourceKey: "system-references",
+    load: getSystemReferences,
+  });
+  return (
+    <AsyncBoundary
+      state={state}
+      onRetry={reload}
+      loadingLabel={t("dataSourcesScreen.checkingReferenceIndexStatus")}
+      skeleton={
+        <>
+          <SkeletonText />
+          <div className="reference-status-list">
+            <div className="reference-status-row">
+              <SkeletonText size="short" />
+            </div>
+            <div className="reference-status-row">
+              <SkeletonText size="short" />
+            </div>
+          </div>
+        </>
+      }
+      errorMessage={t("dataSourcesScreen.couldNotLoadReferenceIndex")}
+    >
+      {(references) => (
+        <>
+          <p className="reference-status-mode">
+            {t.rich("dataSourcesScreen.automaticBackgroundSetup", {
+              value: references.mode === "auto" ? "enabled" : "off",
+              strong: (chunks) => <strong>{chunks}</strong>,
+            })}
+          </p>
+          <dl className="reference-status-list">
+            <div className="reference-status-row">
+              <dt>{t("dataSourcesScreen.worldFloraOnlineWfoRelease")}</dt>
+              <dd className="reference-status-actions">
+                <span
+                  className={`reference-status-badge reference-status-badge--${statusTone(references.wfo)}`}
+                >
+                  {references.wfo.status}
+                </span>
+                {!demoReadOnly && references.wfo.available && (
+                  <ActionButton
+                    variant="secondary"
+                    icon="refresh"
+                    onClick={onRecheck}
+                  >
+                    {t("dataSourcesScreen.recheckAll")}
+                  </ActionButton>
+                )}
+              </dd>
+            </div>
+            <div className="reference-status-row">
+              <dt>{t("dataSourcesScreen.kewWcvpV16")}</dt>
+              <dd>
+                <span
+                  className={`reference-status-badge reference-status-badge--${statusTone(references.wcvp_v16)}`}
+                >
+                  {references.wcvp_v16.status}
+                </span>
+              </dd>
+            </div>
+          </dl>
+        </>
+      )}
+    </AsyncBoundary>
+  );
+}
+
 /** Settings → Data sources: what external data Florabase uses and the rules for adding more. */
 export function DataSourcesScreen() {
   const auth = useOptionalAuth();
   const isAuthenticated = auth?.state.status === "authenticated";
   const demoReadOnly =
     auth?.state.status === "authenticated" && auth.state.session.demo_readonly;
-  const capability = auth?.capability;
-  const [references, setReferences] = useState<SystemReferences | null>(null);
-  const [statusError, setStatusError] = useState<string | null>(null);
   const [recheckOpen, setRecheckOpen] = useState(false);
-  const loadingStatus =
-    isAuthenticated && references === null && statusError === null;
-
-  useEffect(() => {
-    if (!isAuthenticated || !capability?.isAuthorized()) return;
-    const controller = new AbortController();
-    void getSystemReferences(capability, controller.signal)
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        setReferences(data);
-        setStatusError(null);
-      })
-      .catch((caught: unknown) => {
-        if (controller.signal.aborted || isExpectedAuthCancellation(caught))
-          return;
-        setStatusError(t("dataSourcesScreen.couldNotLoadReferenceIndex"));
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [isAuthenticated, capability]);
 
   return (
     <SettingsPage
@@ -126,55 +181,12 @@ export function DataSourcesScreen() {
           title={t("dataSourcesScreen.referenceIndexStatus")}
           scope="server"
         >
-          {loadingStatus && (
-            <p role="status">
-              {t("dataSourcesScreen.checkingReferenceIndexStatus")}
-            </p>
-          )}
-          {statusError && <p role="alert">{statusError}</p>}
-          {references && (
-            <>
-              <p className="reference-status-mode">
-                {t.rich("dataSourcesScreen.automaticBackgroundSetup", {
-                  value: references.mode === "auto" ? "enabled" : "off",
-                  strong: (chunks) => <strong>{chunks}</strong>,
-                })}
-              </p>
-              <dl className="reference-status-list">
-                <div className="reference-status-row">
-                  <dt>{t("dataSourcesScreen.worldFloraOnlineWfoRelease")}</dt>
-                  <dd className="reference-status-actions">
-                    <span
-                      className={`reference-status-badge reference-status-badge--${statusTone(references.wfo)}`}
-                    >
-                      {references.wfo.status}
-                    </span>
-                    {!demoReadOnly && references.wfo.available && (
-                      <ActionButton
-                        variant="secondary"
-                        icon="refresh"
-                        onClick={() => {
-                          setRecheckOpen(true);
-                        }}
-                      >
-                        {t("dataSourcesScreen.recheckAll")}
-                      </ActionButton>
-                    )}
-                  </dd>
-                </div>
-                <div className="reference-status-row">
-                  <dt>{t("dataSourcesScreen.kewWcvpV16")}</dt>
-                  <dd>
-                    <span
-                      className={`reference-status-badge reference-status-badge--${statusTone(references.wcvp_v16)}`}
-                    >
-                      {references.wcvp_v16.status}
-                    </span>
-                  </dd>
-                </div>
-              </dl>
-            </>
-          )}
+          <ReferenceStatus
+            demoReadOnly={demoReadOnly}
+            onRecheck={() => {
+              setRecheckOpen(true);
+            }}
+          />
         </SettingsGroup>
       )}
       <SettingsGroup title={t("dataSourcesScreen.sourcesInUse")}>

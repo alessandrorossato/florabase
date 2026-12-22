@@ -37,15 +37,24 @@ export function saveApplicationSettings(
   });
 }
 
-// Both General and the contextual Labels dialog edit the same persisted preference.
-export async function savePublicQrBaseUrl(
-  value: string,
+/** Changes some of the server's settings and keeps the latest saved value of the others. */
+export async function updateApplicationSettings(
+  changes: Partial<ApplicationSettings>,
   token: string,
   capability: ProtectedRequestCapability,
 ): Promise<ApplicationSettings> {
   const latest = await getApplicationSettings(capability);
-  return saveApplicationSettings(
-    { ...latest, public_qr_base_url: value.trim() || null },
+  return saveApplicationSettings({ ...latest, ...changes }, token, capability);
+}
+
+// Both General and the contextual Labels dialog edit the same persisted preference.
+export function savePublicQrBaseUrl(
+  value: string,
+  token: string,
+  capability: ProtectedRequestCapability,
+): Promise<ApplicationSettings> {
+  return updateApplicationSettings(
+    { public_qr_base_url: value.trim() || null },
     token,
     capability,
   );

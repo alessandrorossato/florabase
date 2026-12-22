@@ -28,12 +28,17 @@ vi.mock("../native-ranges/api", () => ({ getNativeOverview: native }));
 vi.mock("../provenance-map/api", () => ({
   getCollectionProvenanceMap: origins,
 }));
+const spending = vi.hoisted(() => vi.fn());
+vi.mock("./spending", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./spending")>()),
+  getSourcingSummary: spending,
+}));
 vi.mock("../suppliers/api", () => ({ listSuppliers: suppliers }));
 vi.mock("../orders/api", () => ({ listOrders: orders }));
 let auth: AuthContextValue;
 beforeEach(async () => {
   auth = (await acquireTestAuth()).auth;
-  for (const read of [native, origins, suppliers, orders])
+  for (const read of [native, origins, suppliers, orders, spending])
     read.mockRejectedValue(new Error("not under test"));
 });
 afterEach(() => {
@@ -243,4 +248,21 @@ test("another session never sees the previous session's counts", async () => {
   show("collection");
   expect(screen.queryByText("40")).toBeNull();
   expect(screen.getByRole("status")).toHaveTextContent("Loading counts…");
+});
+
+test("only Sourcing reads spending, and its failure leaves the page usable", async () => {
+  get.mockResolvedValue(summary);
+  show("explore");
+  expect(await screen.findByText("WFO confirmed")).toBeVisible();
+  expect(spending).not.toHaveBeenCalled();
+  cleanup();
+
+  show("sourcing");
+  expect(screen.getByRole("region", { name: "Spending" })).toBeVisible();
+  await waitFor(() => {
+    expect(screen.queryByRole("region", { name: "Spending" })).toBeNull();
+  });
+  expect(spending).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("list", { name: "Sourcing sections" })).toBeVisible();
+  expect(await screen.findByText("Lots without an order")).toBeVisible();
 });

@@ -10,6 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
+import * as savedViewsApi from "../saved-views/api";
 import { acquireTestAuth } from "../test/auth";
 import { tileRatio } from "./gallery";
 import { MediaScreen } from "./MediaScreen";
@@ -32,6 +33,8 @@ const recordId = "01900000-0000-7000-8000-000000000911";
 const linkId = "01900000-0000-7000-8000-000000000912";
 let auth: AuthContextValue;
 beforeEach(async () => {
+  // The row of saved views loads with the page; these tests answer only the page's own requests.
+  vi.spyOn(savedViewsApi, "listSavedViews").mockResolvedValue([]);
   auth = (
     await acquireTestAuth({
       session: {

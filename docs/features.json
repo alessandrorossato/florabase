@@ -1134,7 +1134,7 @@
         "ACQUISITION-001"
       ],
       "priority": "P2",
-      "status": "in_progress"
+      "status": "implemented"
     },
     {
       "id": "EVENT-003",
@@ -1283,6 +1283,24 @@
       ],
       "priority": "P1",
       "status": "verified"
+    },
+    {
+      "id": "SAVED-VIEWS-001",
+      "category": "search",
+      "description": "Saved views as a row above each list instead of toolbar dialog and side panel",
+      "acceptance_criteria": [
+        "Every supported directory shows one row of links above its results: the default list with a label that says what it contains, then each view; the matching entry has aria-current",
+        "Save as view appears only while the filters differ from the default and from every view; with no views and no filters there is no row",
+        "The view in use can be renamed, updated with changed filters or deleted from the row menu, and Manage views lists every view including those this version cannot open",
+        "Saved views are not in the side panel, the phone strip or a toolbar dialog; Search and commands still opens them by name",
+        "The row scrolls sideways inside itself at every width, and focus returns to it after a save"
+      ],
+      "dependencies": [
+        "VIEW-001",
+        "UI-FOUNDATIONS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     },
     {
       "id": "BULK-001",
@@ -4475,6 +4493,23 @@
       "status": "verified"
     },
     {
+      "id": "DEMO-002",
+      "category": "testing",
+      "description": "Realistic showcase collection separate from the golden dataset: 42 real species with plants, cuttings, acquisitions, crosses, harvests and a live calendar, dated relative to today, with openly licensed and credited Wikimedia Commons photos, generated on demand in an isolated UAT instance",
+      "acceptance_criteria": [
+        "Curated content is declarative, uses accepted botanical names, and is consistent (references, quantities, order of dates, nothing in the future) for every anchor day of 2026 to 2028",
+        "Every photo is public domain, CC0, CC BY or CC BY-SA, keeps author, licence and source page visible in the application, and is never committed; a script downloads the pack from Wikimedia Commons within its limits",
+        "Generation runs through the real API routes in one transaction; an incomplete photo pack, a populated target or a failure before completion changes nothing",
+        "make uat-instance-up PROFILE=showcase and make uat-instance-seed fill a worktree's own instance; DEV, production and the golden dataset are untouched"
+      ],
+      "dependencies": [
+        "TEST-DATA-002",
+        "UAT-INSTANCE-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "DEMO-001",
       "category": "ops",
       "description": "Opt-in public read-only demo mode (FLORABASE_DEMO_READONLY) with explicit startup marker guard, cache-only external provider GETs, neutral visitor identity, optional Uvicorn worker scaling (FLORABASE_WORKERS), and lazy-loaded interactive guided tour across real workspaces while preserving standard production authentication unchanged",
@@ -4696,6 +4731,23 @@
       "dependencies": [
         "ENRICHMENT-006",
         "MEDIA-FETCH-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "TODAY-PANEL-001",
+      "category": "ui",
+      "description": "Today opens without the side panel of section links, so the page has the full width; other sections keep the panel as the user left it",
+      "acceptance_criteria": [
+        "On desktop Today never shows the side panel; an open panel closes when Today is drawn, not while the previous page is still on screen",
+        "Opening Today does not change the stored panel preference; a rail item of another workspace opens the panel, and a link on Today or Back finds it as it was left",
+        "The Today rail item stays current, focus moves to the page heading as on other pages, no hidden panel control can take focus, and the search field of the page and Ctrl+K stay available",
+        "Hide panel works as before on the other pages and the phone layout does not change; no migration or API change"
+      ],
+      "dependencies": [
+        "SHELL-A11Y-001",
+        "ASYNC-STATE-001"
       ],
       "priority": "P2",
       "status": "implemented"

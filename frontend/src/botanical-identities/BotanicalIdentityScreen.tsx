@@ -2126,7 +2126,6 @@ export function BotanicalIdentityScreen({
             }
             savedViews={
               <SavedViews
-                presentation="dialog"
                 surface="botanical_identities"
                 state={view.savedState}
               />

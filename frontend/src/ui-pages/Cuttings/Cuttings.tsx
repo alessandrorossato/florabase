@@ -332,11 +332,7 @@ function CuttingsDirectory({
                 />
               }
               savedViews={
-                <SavedViews
-                  surface="cuttings"
-                  state={directory.savedState}
-                  presentation="dialog"
-                />
+                <SavedViews surface="cuttings" state={directory.savedState} />
               }
               actions={
                 <a

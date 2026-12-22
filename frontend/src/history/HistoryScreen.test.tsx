@@ -298,7 +298,7 @@ test("History Saved View saves filters, reopens canonical URL and resets identic
     compatibility: "supported",
   };
   vi.mocked(saved.createSavedView).mockResolvedValue(view);
-  vi.mocked(saved.listSavedViews).mockResolvedValue([view]);
+  vi.mocked(saved.listSavedViews).mockResolvedValue([]);
   vi.mocked(api.getHistory).mockImplementation((_filters, offset) =>
     Promise.resolve(response([entry()], 101, offset)),
   );
@@ -313,11 +313,13 @@ test("History Saved View saves filters, reopens canonical URL and resets identic
     ),
   );
   await user.click(screen.getByRole("button", { name: "Done" }));
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
-  await user.click(screen.getByRole("button", { name: "Save view" }));
-  const dialog = screen.getByRole("dialog", { name: "Save view" });
+  await user.click(screen.getByRole("button", { name: "Save as view" }));
+  const dialog = screen.getByRole("dialog", { name: "Save as view" });
   await user.type(within(dialog).getByLabelText(/name/i), "Material history");
-  await user.click(within(dialog).getByRole("button", { name: "Save view" }));
+  vi.mocked(saved.listSavedViews).mockResolvedValue([view]);
+  await user.click(
+    within(dialog).getByRole("button", { name: "Save as view" }),
+  );
   await waitFor(() => {
     expect(saved.createSavedView).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -328,17 +330,10 @@ test("History Saved View saves filters, reopens canonical URL and resets identic
       auth.capability,
     );
   });
-  await user.click(
-    within(screen.getByRole("dialog", { name: "Saved views" })).getByRole(
-      "button",
-      { name: "Close" },
-    ),
-  );
   await user.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText("Page 2");
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
   await user.click(
-    await screen.findByRole("button", { name: "Open Material history" }),
+    await screen.findByRole("link", { name: "Material history" }),
   );
   await screen.findByText("Page 1");
   expect(window.location.hash).toBe("#/history?category=material");

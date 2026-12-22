@@ -64,6 +64,7 @@
     "backend/tests/integration/test_golden_comprehensive.py",
     "backend/tests/integration/test_golden_dataset.py",
     "backend/tests/integration/test_review_dataset_v5.py",
+    "backend/tests/integration/test_showcase_dataset.py",
     "backend/tests/test_coverage_policy.py",
     "backend/tests/test_release_schema.py"
   ],
@@ -152,6 +153,7 @@
     "frontend/src/components/detail/RecordFrame.test.tsx",
     "frontend/src/components/detail/RecordResetNoRemount.test.tsx",
     "frontend/src/appearance/AppearanceSettings.test.tsx",
+    "frontend/src/settings/RecordingDefaultsScreen.test.tsx",
     "frontend/src/settings/SettingsPages.test.tsx",
     "frontend/src/components/ThemeControl.test.tsx",
     "frontend/scripts/stylelint-ratchet.test.mjs"
@@ -793,7 +795,9 @@
         "backend/tests/integration/test_purchase_context.py",
         "backend/tests/integration/test_order_shipping_and_sourcing.py"
       ],
-      "frontend": [],
+      "frontend": [
+        "frontend/src/workspaces/SpendingBlock.test.tsx"
+      ],
       "affects": [
         "suppliers-regression",
         "seeds-regression",

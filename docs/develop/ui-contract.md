@@ -299,6 +299,9 @@ Every page of the Settings workspace is built from the parts in `frontend/src/se
   storage or Capacitor Preferences (**This browser**, or **This device** in the Android app), `device` for app-only
   settings, `server` for values in the database shared by everyone, `account` for the password, API tokens and signed-in
   devices. It is visible text and part of the control's description.
+- **Loading** uses `SettingRowsSkeleton` or `SettingsListSkeleton` in an `AsyncBoundary` or `LoadingRegion`.
+- **Recording defaults** holds what the server fills in on new records. A default for new records goes there, not in the
+  screen that uses it; that screen shows the value and links to it.
 - **Groups of pages** live once in `settingsGroups` (`shell/navigation.ts`): Account, Appearance, Data and media, Printing
   and labels, Import and export, Sources and help. The overview and the side panel both read it. Add a new page there,
   never as a loose link.

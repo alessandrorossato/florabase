@@ -660,11 +660,7 @@ export function MediaScreen({
                 />
               }
               savedViews={
-                <SavedViews
-                  presentation="dialog"
-                  surface="media"
-                  state={view.savedState}
-                />
+                <SavedViews surface="media" state={view.savedState} />
               }
               actions={
                 <button

@@ -13,9 +13,11 @@ import { ApiError } from "../auth/api";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import { BotanicalIdentityFilter } from "../harvests/BotanicalIdentityFilter";
+import { AnnouncerProvider } from "../components/announcer/AnnouncerProvider";
 import { setRecordRoute } from "../components/recordNavigation";
 import { SavedViews } from "./SavedViews";
 import * as api from "./api";
+import { defaultViewHash } from "./state";
 import { useDirectoryView } from "./useDirectoryView";
 
 const id = "01900000-0000-7000-8000-000000000001";
@@ -40,7 +42,9 @@ function view(overrides: Partial<api.SavedView> = {}): api.SavedView {
 }
 function wrap(content: ReactNode) {
   return render(
-    <AuthContext.Provider value={auth}>{content}</AuthContext.Provider>,
+    <AuthContext.Provider value={auth}>
+      <AnnouncerProvider>{content}</AnnouncerProvider>
+    </AuthContext.Provider>,
   );
 }
 function Directory() {
@@ -107,30 +111,42 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("default directory has compact access and only meaningful state allows Save", async () => {
+const tabs = () =>
+  screen.getByRole("navigation", { name: "Saved views: Seed lots" });
+const openActions = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole("button", { name: "View actions" }));
+};
+
+test("without views and filters there is no row; filters alone offer Save as view", async () => {
   const user = userEvent.setup();
   wrap(<Directory />);
-  expect(
-    screen.queryByRole("button", { name: "Save view" }),
-  ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
-  expect(await screen.findByText(/No Saved Views yet/)).toBeVisible();
+  await waitFor(() => {
+    expect(api.listSavedViews).toHaveBeenCalled();
+  });
+  expect(screen.queryByRole("navigation")).toBeNull();
   await user.type(
     screen.getByRole("textbox", { name: "Search seeds" }),
     "basil",
   );
-  await user.click(screen.getByRole("button", { name: "Save view" }));
-  const dialog = screen.getByRole("dialog", { name: "Save view" });
+  expect(
+    within(tabs()).getByRole("link", { name: "Active seed lots" }),
+  ).not.toHaveAttribute("aria-current");
+  await user.click(screen.getByRole("button", { name: "Save as view" }));
+  const dialog = screen.getByRole("dialog", { name: "Save as view" });
   expect(within(dialog).getByLabelText("View name")).toHaveFocus();
-  await user.click(within(dialog).getByRole("button", { name: "Save view" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "Save as view" }),
+  );
   expect(await within(dialog).findByRole("alert")).toHaveTextContent(
     "Enter a name",
   );
   await user.type(within(dialog).getByLabelText("View name"), "Basil view");
-  vi.mocked(api.listSavedViews).mockResolvedValue([
-    view({ state: { q: "basil" } }),
-  ]);
-  await user.click(within(dialog).getByRole("button", { name: "Save view" }));
+  const saved = view({ state: { q: "basil" } });
+  vi.mocked(api.createSavedView).mockResolvedValue(saved);
+  vi.mocked(api.listSavedViews).mockResolvedValue([saved]);
+  await user.click(
+    within(dialog).getByRole("button", { name: "Save as view" }),
+  );
   expect(api.createSavedView).toHaveBeenCalledWith(
     {
       name: "Basil view",
@@ -141,10 +157,13 @@ test("default directory has compact access and only meaningful state allows Save
     "csrf",
     auth.capability,
   );
-  expect(
-    await screen.findByRole("button", { name: "Open Basil view" }),
-  ).toBeVisible();
+  const link = await screen.findByRole("link", { name: "Basil view" });
+  expect(link).toHaveAttribute("aria-current", "true");
+  // The button that opened the dialog is gone, so focus goes to the new view.
+  expect(link).toHaveFocus();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save as view" })).toBeNull();
+  expect(await screen.findByText("View saved.")).toBeInTheDocument();
 });
 
 test("conflict feedback stays in focused dialog and Escape returns focus", async () => {
@@ -154,11 +173,13 @@ test("conflict feedback stays in focused dialog and Escape returns focus", async
     new ApiError(409, null, { detail: "conflict" }),
   );
   wrap(<Directory />);
-  const trigger = screen.getByRole("button", { name: "Save view" });
+  const trigger = screen.getByRole("button", { name: "Save as view" });
   await user.click(trigger);
   const dialog = screen.getByRole("dialog");
   await user.type(within(dialog).getByLabelText("View name"), "Basil view");
-  await user.click(within(dialog).getByRole("button", { name: "Save view" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "Save as view" }),
+  );
   expect(await within(dialog).findByRole("alert")).toHaveTextContent(
     "already exists",
   );
@@ -173,15 +194,17 @@ test("opening uses normal canonical URL, resets page and selection, refresh/hist
   await user.click(
     screen.getByRole("button", { name: "Next page and select" }),
   );
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
-  await user.click(
-    await screen.findByRole("button", { name: "Open Basil view" }),
-  );
+  const link = await screen.findByRole("link", { name: "Basil view" });
+  expect(
+    within(tabs()).getByRole("link", { name: "Active seed lots" }),
+  ).toHaveAttribute("aria-current", "true");
+  await user.click(link);
   expect(window.location.hash).toBe("#/seeds?q=basil&lifecycle=history");
   expect(screen.getByRole("textbox", { name: "Search seeds" })).toHaveValue(
     "basil",
   );
   expect(screen.getByText("Offset 0 · No selection")).toBeVisible();
+  expect(link).toHaveAttribute("aria-current", "true");
   expect(api.updateSavedView).not.toHaveBeenCalled();
   rendered.unmount();
   wrap(<Directory />); // Browser refresh re-enters the ordinary parser.
@@ -206,24 +229,35 @@ test("opening uses normal canonical URL, resets page and selection, refresh/hist
   });
 });
 
-test("manual edits never auto-save; explicit rename and update preserve view identity", async () => {
+test("the view in use stays the subject of the menu while its filters change", async () => {
   const user = userEvent.setup();
-  window.history.replaceState(null, "", "#/seeds?q=basil");
+  window.history.replaceState(null, "", "#/seeds?q=basil&lifecycle=history");
   vi.mocked(api.listSavedViews).mockResolvedValue([view()]);
   wrap(<Directory />);
+  expect(
+    await screen.findByRole("link", { name: "Basil view" }),
+  ).toHaveAttribute("aria-current", "true");
+  await openActions(user);
+  expect(screen.queryByRole("button", { name: /^Update/ })).toBeNull();
+  await user.keyboard("{Escape}");
   await user.clear(screen.getByRole("textbox", { name: "Search seeds" }));
   await user.type(
     screen.getByRole("textbox", { name: "Search seeds" }),
     "mint",
   );
   expect(api.updateSavedView).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
-  await user.click(
-    await screen.findByRole("button", { name: "Rename Basil view" }),
+  expect(screen.getByRole("link", { name: "Basil view" })).not.toHaveAttribute(
+    "aria-current",
   );
+  await openActions(user);
+  await user.click(screen.getByRole("button", { name: "Rename “Basil view”" }));
   let dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByLabelText("View name")).toHaveValue("Basil view");
   await user.clear(within(dialog).getByLabelText("View name"));
   await user.type(within(dialog).getByLabelText("View name"), "Fresh mint");
+  const renamed = view({ name: "Fresh mint" });
+  vi.mocked(api.updateSavedView).mockResolvedValue(renamed);
+  vi.mocked(api.listSavedViews).mockResolvedValue([renamed]);
   await user.click(
     within(dialog).getByRole("button", { name: "Rename Saved View" }),
   );
@@ -235,9 +269,11 @@ test("manual edits never auto-save; explicit rename and update preserve view ide
       auth.capability,
     );
   });
+  await screen.findByRole("link", { name: "Fresh mint" });
+  await openActions(user);
   await user.click(
-    await screen.findByRole("button", {
-      name: "Update Basil view with current view",
+    screen.getByRole("button", {
+      name: "Update “Fresh mint” with current filters",
     }),
   );
   dialog = screen.getByRole("dialog");
@@ -248,30 +284,32 @@ test("manual edits never auto-save; explicit rename and update preserve view ide
   await waitFor(() => {
     expect(api.updateSavedView).toHaveBeenCalledWith(
       id,
-      { state_version: 1, state: { q: "mint" } },
+      { state_version: 1, state: { q: "mint", lifecycle: "history" } },
       "csrf",
       auth.capability,
     );
   });
 });
 
-test("delete asks confirmation, removes only the shortcut, and permits future-state management", async () => {
+test("Manage views lists a view this version cannot open; delete asks and keeps records", async () => {
   const user = userEvent.setup();
   vi.mocked(api.listSavedViews).mockResolvedValue([
     view({ state_version: 9, compatibility: "unsupported_version" }),
   ]);
   wrap(<Directory />);
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
+  await openActions(user);
+  expect(screen.queryByRole("link", { name: "Basil view" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Manage views" }));
   await user.click(
     await screen.findByRole("button", { name: "Open Basil view" }),
   );
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "unsupported or incompatible",
-  );
+  expect(
+    screen.getByText(/unsupported or incompatible saved state/),
+  ).toBeVisible();
   expect(window.location.hash).toBe("#/seeds");
   await user.click(screen.getByRole("button", { name: "Delete Basil view" }));
   expect(api.deleteSavedView).not.toHaveBeenCalled();
-  const dialog = screen.getByRole("dialog");
+  const dialog = screen.getByRole("dialog", { name: "Delete Saved View" });
   expect(
     within(dialog).getByText(/Collection and reference items are kept/),
   ).toBeVisible();
@@ -286,37 +324,23 @@ test("delete asks confirmation, removes only the shortcut, and permits future-st
   ).not.toBeInTheDocument();
 });
 
-test("Dashboard access lists multiple surfaces and opens another ordinary route", async () => {
-  const user = userEvent.setup();
-  window.history.replaceState(null, "", "#/dashboard");
+test("Global Search has no default entry, because without a search it is Today", async () => {
+  window.history.replaceState(null, "", "#/dashboard?q=leaf");
   vi.mocked(api.listSavedViews).mockResolvedValue([
-    view(),
-    view({
-      id: "other",
-      name: "Basil view",
-      surface: "media",
-      state: { q: "leaf", target: "supplier" },
-    }),
+    view({ surface: "global_search", name: "Leaves", state: { q: "leaf" } }),
   ]);
-  wrap(<SavedViews surface="global_search" state={{}} allSurfaces />);
-  await user.click(
-    screen.getByRole("button", { name: "Saved views · all surfaces" }),
+  wrap(<SavedViews surface="global_search" state={{ q: "leaf" }} />);
+  const link = await screen.findByRole("link", { name: "Leaves" });
+  expect(link).toHaveAttribute("aria-current", "true");
+  expect(screen.getAllByRole("link")).toEqual([link]);
+});
+
+test("each default entry opens its own list, not an overview page", () => {
+  expect(defaultViewHash("geography")).toBe("#/geography/places");
+  expect(defaultViewHash("stored_material")).toBe(
+    "#/harvests?tab=stored-material",
   );
-  const panel = await screen.findByRole("region", { name: "All Saved Views" });
-  expect(api.listSavedViews).toHaveBeenCalledWith(
-    undefined,
-    auth.capability,
-    expect.any(AbortSignal),
-    0,
-  );
-  expect(within(panel).getByText("Media Library")).toBeVisible();
-  await user.click(
-    within(panel).getAllByRole("button", { name: "Open Basil view" })[1],
-  );
-  expect(window.location.hash).toBe("#/media?q=leaf&target=supplier");
-  expect(
-    screen.queryByRole("button", { name: /Update.*current view/ }),
-  ).not.toBeInTheDocument();
+  expect(defaultViewHash("global_search")).toBe("#/dashboard");
 });
 
 test("stale exact identity remains visible and clearable", () => {
@@ -329,47 +353,27 @@ test("stale exact identity remains visible and clearable", () => {
   ).toBeVisible();
 });
 
-test("bounded pages append on request and a failed page retries without skipping rows", async () => {
+test("every page of views is read, and a failed load can be retried", async () => {
   const user = userEvent.setup();
   const first = Array.from({ length: 100 }, (_, index) =>
     view({
       id: `01900000-0000-7000-8000-${String(index).padStart(12, "0")}`,
       name: `View ${String(index)}`,
+      state: { q: `q${String(index)}` },
     }),
   );
   vi.mocked(api.listSavedViews)
-    .mockResolvedValueOnce(first)
     .mockRejectedValueOnce(new Error("Temporary failure"))
+    .mockResolvedValueOnce(first)
     .mockResolvedValueOnce([
-      view({
-        id: "01900000-0000-7000-8000-000000000100",
-        name: "Last view",
-      }),
+      view({ id: "01900000-0000-7000-8000-000000000100", name: "Last view" }),
     ]);
   wrap(<Directory />);
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
-  const more = await screen.findByRole("button", {
-    name: "Show more Saved Views",
-  });
-  await user.click(more);
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Could not load Saved Views",
+  await user.click(
+    await screen.findByRole("button", { name: "Retry Saved Views" }),
   );
-  expect(more).toBeDisabled();
-  await user.click(screen.getByRole("button", { name: "Retry Saved Views" }));
-  expect(
-    await screen.findByRole("button", { name: "Open Last view" }),
-  ).toBeVisible();
-  expect(
-    screen.getByRole("button", { name: "Open View 0" }),
-  ).toBeInTheDocument();
-  expect(api.listSavedViews).toHaveBeenNthCalledWith(
-    2,
-    "seed_lots",
-    auth.capability,
-    expect.any(AbortSignal),
-    100,
-  );
+  expect(await screen.findByRole("link", { name: "Last view" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "View 0" })).toBeInTheDocument();
   expect(api.listSavedViews).toHaveBeenNthCalledWith(
     3,
     "seed_lots",
@@ -377,9 +381,6 @@ test("bounded pages append on request and a failed page retries without skipping
     expect.any(AbortSignal),
     100,
   );
-  expect(
-    screen.queryByRole("button", { name: "Show more Saved Views" }),
-  ).not.toBeInTheDocument();
 });
 
 test("detail return preserves directory filters, task state, and refreshable URL", async () => {
@@ -404,45 +405,27 @@ test("detail return preserves directory filters, task state, and refreshable URL
   );
 });
 
-test("toolbar presentation preserves all-surface routing and restores focus on dismissal", async () => {
-  const user = userEvent.setup();
-  window.history.replaceState(null, "", "#/dashboard");
+test("a read-only demo opens views but offers no editing", async () => {
   vi.mocked(api.listSavedViews).mockResolvedValue([view()]);
-  wrap(
-    <SavedViews
-      surface="global_search"
-      state={{ q: "basil" }}
-      allSurfaces
-      presentation="dialog"
-    />,
+  if (auth.state.status !== "authenticated") throw new Error("signed out");
+  render(
+    <AuthContext.Provider
+      value={{
+        ...auth,
+        state: {
+          ...auth.state,
+          session: { ...auth.state.session, demo_readonly: true },
+        },
+      }}
+    >
+      <SavedViews surface="seed_lots" state={{ q: "mint" }} />
+    </AuthContext.Provider>,
   );
-  const trigger = screen.getByRole("button", {
-    name: "Saved views",
-  });
-  expect(screen.queryByRole("button", { name: "Save view" })).toBeNull();
-  await user.click(trigger);
-  const dialog = screen.getByRole("dialog", {
-    name: "Saved views",
-  });
-  expect(
-    await within(dialog).findByRole("button", { name: "Open Basil view" }),
-  ).toBeVisible();
-  expect(
-    within(dialog).getByRole("button", { name: "Save view" }),
-  ).toBeEnabled();
-  await user.keyboard("{Escape}");
-  expect(screen.queryByRole("dialog", { name: "Saved views" })).toBeNull();
-  expect(trigger).toHaveFocus();
-  await user.click(trigger);
-  await user.click(
-    await screen.findByRole("button", { name: "Open Basil view" }),
-  );
-  expect(window.location.hash).toBe("#/seeds?q=basil&lifecycle=history");
-  expect(screen.queryByRole("dialog", { name: "Saved views" })).toBeNull();
+  expect(await screen.findByRole("link", { name: "Basil view" })).toBeVisible();
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 test("logout-failed blocks SavedViews CSRF mutations and suspends background reads", async () => {
-  const user = userEvent.setup();
   vi.mocked(api.listSavedViews).mockResolvedValue([view()]);
   const createSpy = vi.spyOn(api, "createSavedView");
   const updateSpy = vi.spyOn(api, "updateSavedView");
@@ -468,9 +451,12 @@ test("logout-failed blocks SavedViews CSRF mutations and suspends background rea
       <SavedViews surface="seed_lots" state={{ q: "basil" }} />
     </AuthContext.Provider>,
   );
-  const toggle = screen.getByRole("button", { name: "Saved views" });
-  await user.click(toggle);
-  // While status is logout-failed, authorized is false -> Save view stays disabled and listSavedViews is not dispatched.
+  await act(async () => {
+    await Promise.resolve();
+  });
+  // While sign-out has failed, nothing is read and no control can change a view.
+  expect(screen.queryByRole("button", { name: "Save as view" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "View actions" })).toBeNull();
   expect(api.listSavedViews).not.toHaveBeenCalled();
   expect(createSpy).not.toHaveBeenCalled();
   expect(updateSpy).not.toHaveBeenCalled();

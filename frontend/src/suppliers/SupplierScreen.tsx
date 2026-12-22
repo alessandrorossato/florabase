@@ -1496,11 +1496,7 @@ export function SupplierScreen({
                       />
                     }
                     savedViews={
-                      <SavedViews
-                        presentation="dialog"
-                        surface="suppliers"
-                        state={view.savedState}
-                      />
+                      <SavedViews surface="suppliers" state={view.savedState} />
                     }
                     actions={
                       <ActionButton

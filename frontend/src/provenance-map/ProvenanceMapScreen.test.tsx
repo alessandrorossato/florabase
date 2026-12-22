@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { AuthContext, type AuthContextValue } from "../auth/context";
+import * as savedViewsApi from "../saved-views/api";
 import { acquireTestAuth } from "../test/auth";
 import type { ProvenanceMapResponse, ProvenanceMapSite } from "./api";
 import { identityGroups, uniqueRecords } from "./model";
@@ -53,6 +54,8 @@ vi.mock("./ProvenanceMap", () => ({
 
 let auth: AuthContextValue;
 beforeEach(async () => {
+  // The row of saved views loads with the page; these tests answer only the page's own requests.
+  vi.spyOn(savedViewsApi, "listSavedViews").mockResolvedValue([]);
   auth = (
     await acquireTestAuth({
       session: {
@@ -395,7 +398,7 @@ test("initial URL and browser navigation restore legacy filters and clear inspec
 
 test("Saved View opening including the identical route clears transient inspection", async () => {
   window.history.replaceState(null, "", "#/map?plants=false");
-  const saved = {
+  const saved: savedViewsApi.SavedView = {
     id: "saved",
     name: "Seed origins",
     surface: "provenance_map",
@@ -405,36 +408,13 @@ test("Saved View opening including the identical route clears transient inspecti
     created_at: "2026-10-22T00:00:00Z",
     updated_at: "2026-10-22T00:00:00Z",
   };
-  vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
-    Promise.resolve(
-      new Response(
-        JSON.stringify(
-          (typeof input === "string"
-            ? input
-            : input instanceof URL
-              ? input.href
-              : input.url
-          ).includes("saved-views")
-            ? [saved]
-            : dataset(),
-        ),
-        { headers: { "Content-Type": "application/json" } },
-      ),
-    ),
-  );
-  render(
-    <AuthContext.Provider value={auth}>
-      <ProvenanceMapScreen />
-    </AuthContext.Provider>,
-  );
+  vi.mocked(savedViewsApi.listSavedViews).mockResolvedValue([saved]);
+  renderMap(dataset());
   const user = userEvent.setup();
   await user.click(
     await screen.findByRole("button", { name: /Map marker Monte/ }),
   );
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
-  await user.click(
-    await screen.findByRole("button", { name: "Open Seed origins" }),
-  );
+  await user.click(await screen.findByRole("link", { name: "Seed origins" }));
   await waitFor(() => {
     expect(
       screen.queryByRole("heading", { name: site.name }),
@@ -478,7 +458,6 @@ test("distinguishes no-site and no-coordinate states and links the non-map path"
     }),
   ).toBeVisible();
   result.unmount();
-  vi.restoreAllMocks();
   renderMap(
     dataset({ total_provenance_sites: 2, coordinate_less_sites: 2, sites: [] }),
   );
