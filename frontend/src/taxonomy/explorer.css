@@ -17,6 +17,9 @@
   }
   .taxonomy-screen .taxonomy-workspace {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* Both panels keep the workspace height so each scrolls on its own; `overflow: clip`
+     would otherwise hide the end of a long review. */
+    align-items: stretch;
     gap: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);

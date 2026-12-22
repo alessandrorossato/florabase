@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Taxonomy review panel scrolls (`TAXONOMY-006`)
+
+- While a taxon was being chosen the workspace lost its `stretch` alignment: the review panel grew
+  to its content and `overflow: clip` hid the end, so nothing could scroll. Not a regression of
+  `PROD-FIX-001`, whose focus change assumed a scrolling panel. One CSS rule in `explorer.css`.
+- Checks: Chromium with 20 candidates, tree and list, 1440x900 and 1920x950: the wheel reaches the
+  end of the panel (`scrollTop` 1254 of 1255 and 822 of 823); 390 px unchanged. Source guard in
+  `appearance/styles.test.ts`.
+
 ## 2026-12-20 — Batch beta.15 C (`ci/batch-beta15-c`)
 
 - Integrated four sources on `origin/main` `e56c7e28`, in merge order: `UI-FOUNDATIONS-001`

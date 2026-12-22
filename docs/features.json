@@ -2249,6 +2249,20 @@
       "status": "implemented"
     },
     {
+      "id": "TAXONOMY-006",
+      "category": "taxonomy",
+      "description": "The taxonomy review panel scrolls to its last candidate",
+      "acceptance_criteria": [
+        "On screens wider than 850 px, in tree and list view, a review longer than the workspace scrolls inside its own panel, so every candidate and Confirm can be reached with the wheel and the keyboard",
+        "The panel beside it keeps its own scroll, and the phone layout is unchanged"
+      ],
+      "dependencies": [
+        "TAXONOMY-005"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "CATALOG-001",
       "category": "taxonomy",
       "description": "Add a browsable local WFO botanical catalogue with one-click bulk collection add and strictly gated local WCVP enrichment",
