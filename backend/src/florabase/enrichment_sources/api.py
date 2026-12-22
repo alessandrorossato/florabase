@@ -27,7 +27,7 @@ from florabase.botanical_identities.api import wcvp_v16_source_dependency, wfo_s
 from florabase.collection_photos.service import CollectionPhotoError
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
-from florabase.enrichment_sources import service
+from florabase.enrichment_sources import diagnostics, service
 from florabase.enrichment_sources.online_client import DEFAULT_REQUEST_DELAY_SECONDS
 from florabase.enrichment_sources.registry import RunContext
 from florabase.enrichment_sources.schemas import (
@@ -37,6 +37,7 @@ from florabase.enrichment_sources.schemas import (
     EnrichmentIdentityRow,
     EnrichmentReviewItem,
     EnrichmentSort,
+    IdentityEnrichmentDiagnosticsResponse,
     IdentitySourcesResponse,
     IdentitySourceWrite,
     OnlineEnrichmentPromptWrite,
@@ -210,6 +211,77 @@ def identity_sources(
         return service.identity_sources(_context(database, actor, wfo, wcvp), identity_id)
     except service.SourceNotFoundError as error:
         _not_found(error)
+
+
+@router.get(
+    "/botanical-identities/{identity_id}/enrichment-sources/diagnostics",
+    response_model=IdentityEnrichmentDiagnosticsResponse,
+    operation_id="getIdentityEnrichmentDiagnostics",
+    responses=_ERRORS,
+)
+def identity_diagnostics(
+    identity_id: UUID,
+    actor: Reader,
+    database: Database,
+    wfo: WfoDep,
+    wcvp: WcvpDep,
+) -> IdentityEnrichmentDiagnosticsResponse:
+    require_owner(actor)
+    try:
+        return diagnostics.build_identity_diagnostics(
+            _context(database, actor, wfo, wcvp), identity_id
+        )
+    except service.SourceNotFoundError as error:
+        _not_found(error)
+
+
+@router.post(
+    "/botanical-identities/{identity_id}/enrichment-sources/{key}/retry",
+    response_model=IdentitySourcesResponse,
+    operation_id="retryIdentityEnrichmentSource",
+    responses={
+        **_ERRORS,
+        status.HTTP_409_CONFLICT: {"description": "Source is disabled or excluded"},
+    },
+)
+def retry_source(
+    identity_id: UUID,
+    key: str,
+    actor: Writer,
+    database: Database,
+    wfo: WfoDep,
+    wcvp: WcvpDep,
+    background_tasks: BackgroundTasks,
+    settings: SettingsDep,
+    online_transport: TransportDep,
+    session_factory: BgSessionFactoryDep,
+    request_delay: DelayDep,
+) -> IdentitySourcesResponse:
+    require_owner(actor)
+    context = _context(
+        database,
+        actor,
+        wfo,
+        wcvp,
+        settings=settings,
+        transport=online_transport,
+        delay=request_delay,
+    )
+    try:
+        return service.retry_identity_source(
+            context,
+            identity_id,
+            key,
+            background_tasks=background_tasks,
+            session_factory=session_factory,
+        )
+    except service.SourceNotFoundError as error:
+        _not_found(error)
+    except service.SourceRetryBlockedError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": error.code, "message": error.message},
+        ) from error
 
 
 @router.post(

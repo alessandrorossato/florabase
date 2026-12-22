@@ -40,6 +40,7 @@ const review: PurchasePreview = {
     created_at: version,
     updated_at: version,
     seed_lot_count: 0,
+    vegetative_lot_count: 0,
   },
   seed_lot_id: seedId,
   seed_lot_updated_at: version,

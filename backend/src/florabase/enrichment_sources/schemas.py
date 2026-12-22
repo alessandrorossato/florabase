@@ -192,3 +192,67 @@ class EnrichmentReviewItem(BaseModel):
     reason: str | None = None
     checked_at: datetime | None = None
     photo_suggestion: PhotoSuggestion | None = None
+
+
+NameDiagnosisIssue = Literal[
+    "inline_authorship",
+    "inline_cultivar",
+    "extra_whitespace",
+    "hybrid_notation",
+    "rank_notation",
+    "close_match_suggestion",
+]
+
+
+class NameSuggestion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scientific_name: str
+    authorship: str | None = None
+    cultivar_name: str | None = None
+
+
+class NameDiagnosis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    raw_scientific_name: str
+    normalized_scientific_name: str
+    canonical_stem: str
+    extracted_authorship: str | None = None
+    extracted_cultivar: str | None = None
+    cultivar_stripped: bool = False
+    issues: list[NameDiagnosisIssue] = Field(default_factory=list)
+    suggestion: NameSuggestion | None = None
+
+
+class DiagnosticCandidate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    external_id: str
+    scientific_name: str
+    authorship: str | None = None
+    taxonomic_status: str | None = None
+    match_basis: str | None = None
+    similarity_score: float | None = None
+
+
+class SourceDiagnosticItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: str
+    kind: SourceKind
+    enabled: bool
+    excluded: bool
+    availability: Availability
+    status: SourceStatus | None = None
+    reason_code: str | None = None
+    reason: str | None = None
+    checked_at: datetime | None = None
+    matcher_input: str | None = None
+    top_candidates: list[DiagnosticCandidate] = Field(default_factory=list)
+
+
+class IdentityEnrichmentDiagnosticsResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    identity_id: UUID
+    scientific_name: str
+    authorship: str | None = None
+    cultivar_name: str | None = None
+    name_diagnosis: NameDiagnosis
+    sources: list[SourceDiagnosticItem]

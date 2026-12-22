@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from florabase.application_settings.model import ApplicationSettings
 from florabase.enrichment_sources.model import EnrichmentSourceState
+from florabase.enrichment_sources.reasons import normalize_reason_code
 from florabase.enrichment_sources.schemas import SourceStatus
 
 DEFAULT_ONLINE_LANGUAGES: tuple[str, ...] = ("en",)
@@ -111,7 +112,7 @@ def clear_scheduled_markers(
 def record_state(database: Session, identity_id: UUID, key: str, result: SourceResult) -> None:
     values: dict[str, object] = {
         "status": result.status,
-        "reason_code": result.reason_code,
+        "reason_code": normalize_reason_code(result.reason_code),
         "reason": result.reason,
         "details": result.details,
         "checked_at": datetime.now(UTC),

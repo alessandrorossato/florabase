@@ -12,8 +12,8 @@ MEDIA_DEFAULTS = {
     "media_default_licence_label": None,
     "media_default_licence_url": None,
 }
-# ACQUISITION-001: omitted by these clients, so the stored template is kept (None here).
-ACCESSION_DEFAULTS = {"accession_template": None}
+# ACQUISITION-001 / ORDER-002: omitted by older clients, so stored values are kept (None here).
+ACCESSION_DEFAULTS = {"accession_template": None, "default_currency": None}
 
 
 def test_settings_persist_across_requests_and_remain_global(

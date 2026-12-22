@@ -27,3 +27,4 @@
 - [ADR 0023: Previewed cascade deletion](0023-previewed-cascade-deletion.md)
 - [ADR 0024: Online enrichment sources behind one owner switch](0024-online-enrichment-sources.md)
 - [ADR 0025: Stored regional species distribution density grid](0025-species-distribution-density-grid.md)
+- [ADR 0026: Botanical identity usage inspection and safe permanent delete](0026-botanical-identity-usage-and-delete.md)

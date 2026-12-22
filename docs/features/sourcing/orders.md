@@ -1,6 +1,6 @@
-# Purchase Orders — ORDER-001
+# Purchase Orders — ORDER-001 & ORDER-002
 
-> Summary: Purchase Orders, multi-lot acquisition links, and reconciliation (ORDER-001).
+> Summary: Purchase Orders, shipping cost, multi-lot acquisition links, reconciliation, and sourcing spend summary (ORDER-001, ORDER-002).
 
 An Order records one real purchase transaction. A Supplier is the reusable source party, and a
 SeedLot is one physical lot. An Order can group zero or many SeedLots, including several separate
@@ -15,17 +15,29 @@ is valid when its transaction details are unknown.
 `ordered_on` reuses PartialDate (year, month or complete valid date). Null means unknown. It is
 independent of a SeedLot's acquisition/receipt date. Copying Order date is a labelled optional action in the purchase preview, confirmed on Apply; it is never automatic.
 
-Price means the known **total transaction price**, including only whatever total the operator
-actually knows. Non-negative values are allowed, including an explicitly known zero. The API
-accepts decimal text with at most 24 digits on each side of the decimal point. Unscaled PostgreSQL
-Numeric retains the exact value and decimal scale; responses use decimal text without binary
-floating-point arithmetic, rounding to two places or exponent notation. Currency and total price
-must be supplied or cleared together. Currency is exactly three uppercase ASCII letters (ISO-style,
-for example EUR/USD/GBP); this is syntax validation, without a currency catalogue or external service.
+`total_price` means the known **goods amount, excluding shipping** (API field name preserved for
+compatibility; UI label: "Goods total"). `shipping_cost` records an optional **order-level shipping
+cost** in the same currency. Both accept non-negative values, including an explicitly known zero.
+The API accepts decimal text with at most 24 digits on each side of the decimal point. Unscaled
+PostgreSQL Numeric retains the exact value and decimal scale; responses use decimal text without
+binary floating-point arithmetic, rounding to two places or exponent notation. `order_total` is a
+read-only exact decimal sum of the known parts (goods + shipping), or null when neither is recorded.
+Currency is required whenever either `total_price` or `shipping_cost` is recorded, and must be
+cleared when both are cleared. Currency is exactly three uppercase ASCII letters (ISO-style, for
+example EUR/USD/GBP); this is syntax validation, without a currency catalogue or external service.
 Negative, non-finite, exponent, binary float and numeric JSON input are rejected.
 
-There are no currency conversions or cross-currency totals. No lot price, shipping/tax allocation,
-accounting, payment details, line items, SKU catalogue or ordered-but-not-received inventory is inferred.
+There are no currency conversions or cross-currency totals: every spend aggregate is grouped by
+currency. Shipping is recorded at Order level only and is never split across lots. No per-lot
+price, tax allocation, accounting, payment details, line items, SKU catalogue or
+ordered-but-not-received inventory is inferred.
+
+A server-wide optional `default_currency` setting (`application_settings.default_currency`,
+owner-writable) pre-fills the currency on new Orders and orders that currency first in the
+Sourcing summary (`GET /api/v1/sourcing/summary?year=<int>`). The Sourcing summary derives all
+spend, supplier, supplier-kind, free-acquisition, wild-collected and unlinked-purchase indicators
+strictly from recorded fields, excluding reversed and derived records from material counts, with
+undated records counted in All time and reported in `undated_records` for year views.
 
 References trim surrounding whitespace, permit Unicode, reject control characters and have a
 255-character bound. References need not be unique. Notes normalize line endings, trim surrounding

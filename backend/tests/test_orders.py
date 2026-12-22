@@ -10,6 +10,7 @@ from florabase.orders.model import Order
 from florabase.orders.schemas import OrderCreate, OrderUpdate, OrderWrite
 from florabase.orders.service import (
     OrderError,
+    compute_order_total,
     create_order,
     delete_order,
     get_order,
@@ -23,7 +24,15 @@ from florabase.suppliers.model import Supplier
 
 def test_minimal_and_normalized_order() -> None:
     assert OrderCreate().model_dump() == dict.fromkeys(
-        ["supplier_id", "ordered_on", "order_reference", "total_price", "currency", "notes"]
+        [
+            "supplier_id",
+            "ordered_on",
+            "order_reference",
+            "total_price",
+            "shipping_cost",
+            "currency",
+            "notes",
+        ]
     )
     payload = OrderCreate(
         order_reference="  Réf #123  ",
@@ -54,13 +63,20 @@ def test_date_precision(date: dict[str, object]) -> None:
     "values",
     [
         {"total_price": "10"},
+        {"shipping_cost": "5.50"},
         {"currency": "EUR"},
         {"total_price": "-1", "currency": "EUR"},
+        {"shipping_cost": "-0.01", "currency": "EUR"},
         {"total_price": "NaN", "currency": "EUR"},
+        {"shipping_cost": "NaN", "currency": "EUR"},
         {"total_price": "Infinity", "currency": "EUR"},
+        {"shipping_cost": "Infinity", "currency": "EUR"},
         {"total_price": 10.2, "currency": "EUR"},
+        {"shipping_cost": 4.5, "currency": "EUR"},
         {"total_price": 10, "currency": "EUR"},
+        {"shipping_cost": 5, "currency": "EUR"},
         {"total_price": "1e3", "currency": "EUR"},
+        {"shipping_cost": "1e2", "currency": "EUR"},
         {"total_price": "1", "currency": "eur"},
         {"total_price": "1", "currency": "EURO"},
         {"total_price": "1", "currency": "12X"},
@@ -102,7 +118,7 @@ def test_patch_validates_merged_state_and_preserves_unknowns() -> None:
     assert result.order_reference == "A"
     assert write_state(result).total_price == Decimal("12.3450")
     assert result.ordered_on_precision is None
-    with pytest.raises(OrderError, match="Total price and currency"):
+    with pytest.raises(OrderError, match="Currency can only be set"):
         update_order(database, order.id, OrderUpdate(total_price=None))
     update_order(
         database, order.id, OrderUpdate(total_price=None, currency=None, order_reference=None)
@@ -195,8 +211,8 @@ def test_order_projection_is_bounded_and_preserves_date_and_lot_identity() -> No
     b = SeedLot(id=uuid7(), label="Packet B", lifecycle="exhausted")
     database.scalar.return_value = order
     first = MagicMock()
-    first.one.return_value = (order, supplier, 2)
-    database.execute.side_effect = [first, [(a, identity), (b, identity)]]
+    first.one.return_value = (order, supplier, 2, 0)
+    database.execute.side_effect = [first, [(a, identity), (b, identity)], []]
     detail = get_detail(database, order.id)
     assert [lot.id for lot in detail.seed_lots] == [a.id, b.id]
     assert detail.seed_lots[0].acquisition_date == PartialDate(precision="year", year=2025)
@@ -245,14 +261,20 @@ def test_order_api_routes_and_typed_domain_errors() -> None:
     detail = OrderDetailResponse(
         **write_state(order).model_dump(),
         id=order.id,
+        order_total=order.total_price,
         supplier=None,
         seed_lot_count=0,
+        vegetative_lot_count=0,
         created_at=order.created_at,
         updated_at=order.updated_at,
         seed_lots=[],
         seed_lots_total=0,
         seed_lots_offset=0,
         seed_lots_limit=50,
+        vegetative_lots=[],
+        vegetative_lots_total=0,
+        vegetative_lots_offset=0,
+        vegetative_lots_limit=50,
     )
     database = MagicMock()
     actor = cast(AuthenticatedActor, MagicMock())
@@ -292,3 +314,33 @@ def test_order_api_routes_and_typed_domain_errors() -> None:
             "code": "order_in_use",
             "message": "Referenced",
         }
+
+
+def test_shipping_cost_and_order_total() -> None:
+    shipping_only = OrderCreate(shipping_cost="6.90", currency="EUR")
+    assert shipping_only.total_price is None
+    assert shipping_only.shipping_cost == Decimal("6.90")
+    assert compute_order_total(shipping_only.total_price, shipping_only.shipping_cost) == Decimal(
+        "6.90"
+    )
+
+    both = OrderCreate(total_price="42.50", shipping_cost="6.90", currency="EUR")
+    assert compute_order_total(both.total_price, both.shipping_cost) == Decimal("49.40")
+    assert compute_order_total(Decimal("10.00"), None) == Decimal("10.00")
+    assert compute_order_total(None, None) is None
+
+    # Clearing total_price via PATCH keeps shipping_cost and currency.
+    database = MagicMock()
+    order = model()
+    order.shipping_cost = Decimal("5.00")
+    database.scalar.return_value = order
+    updated = update_order(database, order.id, OrderUpdate(total_price=None))
+    assert updated.total_price is None
+    assert updated.shipping_cost == Decimal("5.00")
+    assert updated.currency == "EUR"
+
+    # Clearing the remaining amount without clearing currency is rejected.
+    database.scalar.return_value = updated
+    with pytest.raises(OrderError) as err:
+        update_order(database, updated.id, OrderUpdate(shipping_cost=None))
+    assert err.value.status == 422
