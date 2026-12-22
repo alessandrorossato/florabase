@@ -1,6 +1,7 @@
 import { useShownHash } from "../shell/shownPage";
 import { DetailLoading } from "../components/CollectionUI";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
+import { useAnnounce } from "../components/announcer/context";
 import { StaleNotice } from "../components/async/StaleNotice";
 import { RecordFrame } from "../components/detail";
 import { PageFrame } from "../components/PageFrame";
@@ -27,7 +28,6 @@ import {
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EmptyState } from "../components/WorkspaceUI";
 import { RecordNotFound } from "../components/RecordNotFound";
-import { isPlainLinkClick } from "../components/recordNavigation";
 import { useEditRoute } from "../components/useEditRoute";
 import { componentsCatalog } from "../i18n/catalogs/components";
 import { DirectorySearch } from "../components/ReferenceUI";
@@ -46,10 +46,10 @@ import {
   type MediaTargetFilter,
   type MediaDetail,
   type MediaLink,
-  type MediaPage,
 } from "./api";
 import { MediaEditor } from "./MediaEditor";
-import { formText, mediaError } from "./helpers";
+import { formText, mediaError, mediaTitle } from "./helpers";
+import { MediaGallery } from "./MediaGallery";
 import { MediaPreview } from "./MediaPreview";
 import { MediaQuickPreview } from "./MediaQuickPreview";
 import { readDirectoryState } from "../saved-views/state";
@@ -57,6 +57,7 @@ import {
   mediaDirectoryHash,
   mediaDetailHash,
   mediaOffset,
+  mediaPageSize,
   mediaFocusId,
   navigateMedia,
   rememberMediaCard,
@@ -69,14 +70,6 @@ import { mediaCatalog } from "../i18n/catalogs/media";
 const t = getT(mediaCatalog);
 const tComponents = getT(componentsCatalog);
 
-function title(asset: MediaAsset): string {
-  return (
-    asset.title ??
-    asset.original_filename ??
-    asset.attribution ??
-    t("mediaScreen.externalImage")
-  );
-}
 function hostname(url: string | null): string | null {
   try {
     return url ? new URL(url).hostname : null;
@@ -188,6 +181,16 @@ function isMediaEditHash(hash: string) {
   );
 }
 
+interface Gallery {
+  /** The search, filters and order the photos answer. */
+  key: string;
+  attempt: number;
+  items: MediaAsset[];
+  total: number;
+  /** The library was read up to this position. */
+  through: number;
+}
+
 export function MediaScreen({
   initialId,
   initialEdit = false,
@@ -205,10 +208,16 @@ export function MediaScreen({
   const directoryHash = mediaDirectoryHash(hash);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const focusedRoute = useRef<string | null>(null);
-  const [pageResult, setPage] = useState<{
-    value: MediaPage;
-    key: string;
-  } | null>(null);
+  const announce = useAnnounce();
+  // The gallery grows from the first photo to the end of the page that `offset` names.
+  const [gallery, setGallery] = useState<Gallery | null>(null);
+  const galleryRef = useRef<Gallery | null>(null);
+  const showGallery = (value: Gallery | null) => {
+    galleryRef.current = value;
+    setGallery(value);
+  };
+  /** How many photos were shown when more were asked for. */
+  const continuedFrom = useRef<number | null>(null);
   const [selected, setSelected] = useState<MediaAsset | null>(null);
   const view = useDirectoryView(
     "media",
@@ -233,19 +242,16 @@ export function MediaScreen({
   };
 
   const sort = view.state.sort;
-  const pageKey = JSON.stringify([
-    query,
-    kind,
-    association,
-    target,
-    sort,
-    offset,
-  ]);
-  const page =
-    !initialId && pageResult?.key === pageKey ? pageResult.value : null;
+  const pageKey = JSON.stringify([query, kind, association, target, sort]);
+  const page = !initialId && gallery?.key === pageKey ? gallery : null;
+  const through = offset + mediaPageSize;
+  const loadingMore = Boolean(
+    page && page.through < Math.min(through, page.total),
+  );
 
   const [loadedDetail, setDetail] = useState<MediaDetail | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [moreAttempt, setMoreAttempt] = useState(0);
   const [requestError, setError] = useState<string | null>(null);
   const [missingId, setMissingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -313,31 +319,25 @@ export function MediaScreen({
           if (!controller.signal.aborted) failureHandler(failure);
         });
     } else {
-      void listMedia(
-        { query, kind, association, target, sort, offset },
-        capability,
-        controller.signal,
-      )
+      const shown = galleryRef.current;
+      const kept =
+        shown?.key === pageKey && shown.attempt === attempt ? shown : null;
+      if (kept && kept.through >= Math.min(through, kept.total)) return;
+      void loadThrough(kept)
         .then((value) => {
           if (controller.signal.aborted) return;
+          showGallery(value);
+          setReadFailure(null);
           if (offset > 0 && offset >= value.total) {
-            const params = new URLSearchParams(
-              mediaDirectoryHash().split("?", 2)[1],
-            );
             const last =
-              Math.floor(Math.max(0, value.total - 1) / value.limit) *
-              value.limit;
-            if (last) params.set("offset", String(last));
-            else params.delete("offset");
+              Math.floor(Math.max(0, value.total - 1) / mediaPageSize) *
+              mediaPageSize;
             const focusId = mediaFocusId();
             navigateMedia(
-              `#/media${params.size ? `?${params}` : ""}`,
+              mediaDirectoryHash(undefined, last),
               typeof focusId === "string" ? focusId : undefined,
               true,
             );
-          } else {
-            setPage({ value, key: pageKey });
-            setReadFailure(null);
           }
         })
         .catch((failure: unknown) => {
@@ -347,6 +347,30 @@ export function MediaScreen({
     return () => {
       controller.abort();
     };
+    async function loadThrough(kept: Gallery | null): Promise<Gallery> {
+      const items = [...(kept?.items ?? [])];
+      const ids = new Set(items.map((asset) => asset.id));
+      let from = kept?.through ?? 0;
+      let total: number;
+      do {
+        // A restored gallery asks for several pages at once; the API gives at most 100.
+        const limit = Math.min(mediaPageSize * 4, through - from);
+        const value = await listMedia(
+          { query, kind, association, target, sort, limit, offset: from },
+          capability,
+          controller.signal,
+        );
+        // A photo added meanwhile moves the others along, so one can come back twice.
+        for (const asset of value.items)
+          if (!ids.has(asset.id)) {
+            ids.add(asset.id);
+            items.push(asset);
+          }
+        from += limit;
+        total = value.total;
+      } while (from < Math.min(through, total));
+      return { key: pageKey, attempt, items, total, through: from };
+    }
     function failureHandler(failure: unknown) {
       if (isExpectedAuthCancellation(failure)) return;
       if (failure instanceof ApiError && failure.status === 401)
@@ -375,7 +399,9 @@ export function MediaScreen({
     target,
     sort,
     offset,
+    through,
     attempt,
+    moreAttempt,
     pageKey,
     readKey,
     sessionExpired,
@@ -400,6 +426,20 @@ export function MediaScreen({
     }
     focusedRoute.current = hash;
   }, [initialId, detail, page, hash, headingId]);
+  useEffect(() => {
+    const from = continuedFrom.current;
+    if (from === null || !page || loadingMore) return;
+    continuedFrom.current = null;
+    announce(
+      t("mediaScreen.photosShown", {
+        count: String(page.items.length),
+        total: String(page.total),
+      }),
+    );
+    // Show more is gone after the last page: go on from the first new photo.
+    if (page.through >= page.total && page.items[from])
+      document.getElementById(`media-asset-${page.items[from].id}`)?.focus();
+  }, [announce, loadingMore, page]);
   useEffect(() => {
     function clearRouteOverlays() {
       setSelected(null);
@@ -440,7 +480,7 @@ export function MediaScreen({
     }
   }
   function changeFilters() {
-    setPage(null);
+    showGallery(null);
     setSelected(null);
     setOriginalError(null);
     const params = new URLSearchParams(window.location.hash.split("?", 2)[1]);
@@ -775,7 +815,7 @@ export function MediaScreen({
           </button>
         </div>
       )}
-      {failedRead && hasValue && (
+      {failedRead && hasValue && !loadingMore && (
         <StaleNotice
           failures={failedRead.count}
           onRetry={() => {
@@ -808,12 +848,12 @@ export function MediaScreen({
             <RecordFrame
               breadcrumbs={[
                 { label: t("mediaScreen.media"), href: directoryHash },
-                { label: title(detail) },
+                { label: mediaTitle(detail) },
               ]}
               headingRef={detailHeading}
               titleId={headingId}
               kindLabel={t("mediaScreen.mediaAsset")}
-              title={title(detail)}
+              title={mediaTitle(detail)}
               subtitle={
                 <span className="media-status-badge">
                   {detail.kind === "local"
@@ -1059,48 +1099,11 @@ export function MediaScreen({
                   count={page.items.length}
                   total={page.total}
                 />
-                <div
-                  className="media-grid"
-                  aria-label={t("mediaScreen.mediaAssets")}
-                >
-                  {page.items.map((asset) => (
-                    <a
-                      className="media-choice button--secondary"
-                      href={mediaDetailHash(asset.id)}
-                      key={asset.id}
-                      id={`media-asset-${asset.id}`}
-                      onClick={(event) => {
-                        if (!isPlainLinkClick(event)) return;
-                        event.preventDefault();
-                        choose(asset);
-                      }}
-                    >
-                      <MediaPreview asset={asset} />
-                      <strong title={title(asset)}>{title(asset)}</strong>
-                      <span>
-                        {asset.kind === "local"
-                          ? t("mediaScreen.localImage")
-                          : asset.content_url
-                            ? t("mediaScreen.externalReferenceLocalCopySaved")
-                            : t(
-                                "mediaScreen.externalReferenceNotStoredLocally",
-                              )}
-                      </span>
-                      <span>
-                        {asset.collection_link_count === 0
-                          ? t("mediaScreen.unlinked")
-                          : t("mediaScreen.collectionLinkCountRecordLinks", {
-                              collection_link_count:
-                                asset.collection_link_count,
-                            })}
-                        {asset.cover_reference_count > 0 &&
-                          t("mediaScreen.coverReferenceS", {
-                            cover_reference_count: asset.cover_reference_count,
-                          })}
-                      </span>
-                    </a>
-                  ))}
-                </div>
+                <MediaGallery
+                  items={page.items}
+                  byMonth={sort !== "name" && sort !== "name_desc"}
+                  onOpen={choose}
+                />
                 {page.total === 0 && (
                   <EmptyState
                     action={
@@ -1132,53 +1135,38 @@ export function MediaScreen({
                     {t("mediaScreen.noMatchingMediaAddA")}
                   </EmptyState>
                 )}
-                <div className="actions media-pagination">
-                  <button
-                    type="button"
-                    disabled={offset === 0}
-                    onClick={() => {
-                      const params = new URLSearchParams(
-                        directoryHash.split("?", 2)[1],
-                      );
-                      const next = Math.max(0, offset - page.limit);
-                      if (next) params.set("offset", String(next));
-                      else params.delete("offset");
-                      navigateMedia(
-                        `#/media${params.size ? `?${params}` : ""}`,
-                      );
-                      setPage(null);
-                      setSelected(null);
-                    }}
-                  >
-                    {t("mediaScreen.previousMedia")}
-                  </button>
-                  <span>
-                    {page.total === 0
-                      ? t("mediaScreen.n0Assets")
-                      : t("mediaScreen.of", {
-                          value: String(offset + 1),
-                          min: String(
-                            Math.min(offset + page.limit, page.total),
-                          ),
-                          total: String(page.total),
-                        })}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={offset + page.limit >= page.total}
-                    onClick={() => {
-                      const params = new URLSearchParams(
-                        directoryHash.split("?", 2)[1],
-                      );
-                      params.set("offset", String(offset + page.limit));
-                      navigateMedia(`#/media?${params}`);
-                      setPage(null);
-                      setSelected(null);
-                    }}
-                  >
-                    {t("mediaScreen.nextMedia")}
-                  </button>
-                </div>
+                {page.through < page.total && (
+                  <div className="media-more">
+                    {loadingMore && failedRead && (
+                      <p className="notice notice--error" role="alert">
+                        {t("mediaScreen.couldNotLoadMore")}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="button--secondary"
+                      aria-disabled={(loadingMore && !failedRead) || undefined}
+                      onClick={() => {
+                        if (loadingMore) {
+                          if (!failedRead) return;
+                          setReadFailure(null);
+                          setMoreAttempt((value) => value + 1);
+                          return;
+                        }
+                        continuedFrom.current = page.items.length;
+                        navigateMedia(
+                          mediaDirectoryHash(undefined, page.through),
+                          undefined,
+                          true,
+                        );
+                      }}
+                    >
+                      {loadingMore && !failedRead
+                        ? t("mediaScreen.loadingMore")
+                        : t("mediaScreen.showMore")}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1324,7 +1312,7 @@ export function MediaScreen({
                 await deleteMedia(detail.id, token, capability);
                 navigateMedia(directoryHash, detail.id);
                 setDetail(null);
-                setPage(null);
+                showGallery(null);
               }, t("mediaScreen.mediaAssetDeleted"));
             else if (removing === "copy")
               void action(async () => {

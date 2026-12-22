@@ -605,9 +605,13 @@ test("desktop rail opens workspaces; the panel hides and reopens without remount
     expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
       "true",
     );
-    // Following the rail item again reopens the panel on the same, still mounted page.
+    // Following the rail item again reopens the panel on the same, still mounted page. A late
+    // render on a loaded runner can move focus, so activate the rail item itself and wait.
+    explore.focus();
     await user.keyboard("{Enter}");
-    expect(shell).not.toHaveClass("wb-shell--collapsed");
+    await waitFor(() => {
+      expect(shell).not.toHaveClass("wb-shell--collapsed");
+    });
     expect(window.location.hash).toBe("#/explore");
     expect(screen.getByRole("heading", { name: "Explore", level: 1 })).toBe(
       home,

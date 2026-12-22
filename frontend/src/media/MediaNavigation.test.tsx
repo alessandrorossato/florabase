@@ -146,7 +146,7 @@ test("real App remounts preserve Media filters/page, breadcrumb focus, Back/Forw
   expect(screen.getByRole("searchbox", { name: "Search media" })).toHaveValue(
     "garden",
   );
-  expect(screen.getByText("25–25 of 25")).toBeVisible();
+  expect(screen.getByText("1 of 25 items")).toBeVisible();
   act(() => {
     window.history.pushState(null, "", "#/media");
     window.dispatchEvent(new PopStateEvent("popstate"));

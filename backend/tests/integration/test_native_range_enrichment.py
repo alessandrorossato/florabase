@@ -583,10 +583,15 @@ def test_apply_and_identity_deletion_serialize_without_losing_evidence(
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         outcomes = set(executor.map(worker, ["apply", "delete"]))
-    assert outcomes in ({"applied", "referenced"}, {"missing", "deleted"})
+    # Deleting an identity purges its enrichment evidence (IDENTITY-USAGE-001), so an Apply that
+    # commits first is removed with the identity instead of blocking the deletion.
+    assert outcomes in ({"applied", "referenced"}, {"missing", "deleted"}, {"applied", "deleted"})
     with Session(database_engine) as database:
         applications = list(database.scalars(select(NativeRangeApplication)))
-        if "applied" in outcomes:
+        if outcomes == {"applied", "deleted"}:
+            assert applications == []
+            assert database.get(BotanicalIdentity, identity_id) is None
+        elif "applied" in outcomes:
             assert len(applications) == 1
             assert applications[0].identity_id == identity_id
             assert database.get(BotanicalIdentity, identity_id) is not None

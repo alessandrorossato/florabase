@@ -1,6 +1,10 @@
 import { isLeavingPage } from "../shell/shownPage";
 import { readDirectoryState, saveDirectoryState } from "../saved-views/state";
 
+/** Photos asked for at a time. */
+export const mediaPageSize = 24;
+
+/** Where the last page shown begins; the gallery shows everything before it too. */
 export function mediaOffset(hash: string): number {
   const value = new URLSearchParams(hash.split("?", 2)[1]).get("offset");
   const offset = Number(value);
@@ -9,20 +13,22 @@ export function mediaOffset(hash: string): number {
     Number.isSafeInteger(offset) &&
     offset >= 0 &&
     offset <= 2147483647 &&
-    offset % 24 === 0
+    offset % mediaPageSize === 0
     ? offset
     : 0;
 }
 
 /** Only existing Media filters and its bounded API offset travel between views. */
-export function mediaDirectoryHash(hash = window.location.hash): string {
+export function mediaDirectoryHash(
+  hash = window.location.hash,
+  offset = mediaOffset(hash),
+): string {
   const query = hash.split("?", 2)[1] ?? "";
   const filters = saveDirectoryState(
     "media",
     readDirectoryState("media", `#/media?${query}`),
   );
   const params = new URLSearchParams(filters as Record<string, string>);
-  const offset = mediaOffset(hash);
   if (offset) params.set("offset", String(offset));
   return `#/media${params.size ? `?${params}` : ""}`;
 }
