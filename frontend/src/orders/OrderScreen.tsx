@@ -1310,11 +1310,7 @@ export function OrderScreen({
                     />
                   }
                   savedViews={
-                    <SavedViews
-                      presentation="dialog"
-                      surface="orders"
-                      state={view.savedState}
-                    />
+                    <SavedViews surface="orders" state={view.savedState} />
                   }
                   actions={
                     <ActionButton

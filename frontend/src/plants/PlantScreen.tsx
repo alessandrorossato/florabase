@@ -3677,11 +3677,7 @@ export function PlantScreen({
                       />
                     }
                     savedViews={
-                      <SavedViews
-                        presentation="dialog"
-                        surface="plants"
-                        state={view.savedState}
-                      />
+                      <SavedViews surface="plants" state={view.savedState} />
                     }
                     filters={
                       <>

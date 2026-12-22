@@ -2,6 +2,13 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Saved views above each list (`SAVED-VIEWS-001`)
+
+- Views moved from the toolbar dialog and the side panel to one row of links above each list, on
+  every width: default list, views, **Save as view** when filters match none, and a menu for the view
+  in use. The panel, phone pill and phone sheet for saved views are gone; the palette keeps them.
+  Frontend only, no API or data change.
+
 ## 2026-12-22 — Batch beta.15 G (`ci/batch-beta15-g`)
 
 - Integrated on `origin/main` `1890cb55`, in order: `SETTINGS-UX-001` (`feat/settings-ux-001` `ae407a8a`),

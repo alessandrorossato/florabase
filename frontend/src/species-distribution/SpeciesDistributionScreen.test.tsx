@@ -312,7 +312,7 @@ test("stale scope and missing identity remain explicit without substitution", as
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "missing or no longer represented",
   );
-  expect(screen.getByRole("button", { name: "Saved views" })).toBeEnabled();
+  expect(screen.getByRole("searchbox")).toBeEnabled();
   expect(window.location.hash).toContain(id);
 });
 
@@ -396,16 +396,13 @@ test("Saved View create/open restores selection and cached evidence without anot
       expect.any(AbortSignal),
     );
   });
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
-  await user.click(screen.getByRole("button", { name: "Save view" }));
+  await user.click(screen.getByRole("button", { name: "Save as view" }));
   await user.type(screen.getByLabelText("View name"), "Living basil");
   vi.mocked(listSavedViews).mockResolvedValue([saved]);
   await user.click(
-    within(screen.getByRole("dialog", { name: "Save view" })).getByRole(
+    within(screen.getByRole("dialog", { name: "Save as view" })).getByRole(
       "button",
-      {
-        name: "Save view",
-      },
+      { name: "Save as view" },
     ),
   );
   await waitFor(() => {
@@ -427,9 +424,7 @@ test("Saved View create/open restores selection and cached evidence without anot
     stale: false,
     refresh_error: null,
   });
-  await user.click(
-    await screen.findByRole("button", { name: "Open Living basil" }),
-  );
+  await user.click(await screen.findByRole("link", { name: "Living basil" }));
   expect(await screen.findByText("Shared density map")).toBeVisible();
   expect(await screen.findByText("Saved locally")).toBeVisible();
   expect(getOccurrenceDensityGrid).toHaveBeenCalledTimes(2);

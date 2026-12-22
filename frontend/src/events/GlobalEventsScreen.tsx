@@ -127,13 +127,7 @@ export function GlobalEventsScreen() {
           resetFilters={() => {
             setFilter([]);
           }}
-          savedViews={
-            <SavedViews
-              presentation="dialog"
-              surface="events"
-              state={view.savedState}
-            />
-          }
+          savedViews={<SavedViews surface="events" state={view.savedState} />}
           activeFilters={
             filter.length
               ? [

@@ -34,6 +34,7 @@ export function DirectoryTools({
   search?: ReactNode;
   presentation?: ReactNode;
   sort?: ReactNode;
+  /** The row of saved views (`SavedViews`), above the results on every width. */
   savedViews?: ReactNode;
   actions?: ReactNode;
   filters?: ReactNode;
@@ -46,11 +47,10 @@ export function DirectoryTools({
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  // MOBILE-UX-001: on a phone the toolbar is one row (search and Filter & sort); view, sort,
-  // filters and saved views move into a bottom sheet.
+  // MOBILE-UX-001: on a phone the toolbar is one row (search and Filter & sort); view, sort
+  // and filters move into a bottom sheet.
   const phone = usePhoneWidth();
-  const phoneSheet =
-    phone && [presentation, sort, filters, savedViews].some(Boolean);
+  const phoneSheet = phone && [presentation, sort, filters].some(Boolean);
   const filterCount = activeFilters.length
     ? ` (${String(activeFilters.length)})`
     : "";
@@ -94,10 +94,10 @@ export function DirectoryTools({
             {t("directoryTools.filters", { value: filterCount })}
           </ActionButton>
         )}
-        {!phoneSheet && savedViews}
         {actions}
       </div>
       {surfaces}
+      {savedViews}
       {context && <div className="directory-context">{context}</div>}
       {(activeFilters.length > 0 || stableFilterSummary) && (
         <div
@@ -161,7 +161,6 @@ export function DirectoryTools({
             {presentation}
             {sort}
             {filters}
-            {savedViews}
           </div>
           <p className="field-help">
             {t("directoryTools.filtersApplyAsYouChoose")}

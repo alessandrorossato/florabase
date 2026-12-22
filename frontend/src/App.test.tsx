@@ -3474,10 +3474,7 @@ test("Saved Stored material view opens the actual peer directory and survives re
   const view = render(<App />);
   // This focused test starts with the Harvest workspace's cold lazy import.
   await screen.findByLabelText("Search stored material", {}, { timeout: 5000 });
-  await user.click(await screen.findByRole("button", { name: "Saved views" }));
-  await user.click(
-    await screen.findByRole("button", { name: "Open Coffee storage" }),
-  );
+  await user.click(await screen.findByRole("link", { name: "Coffee storage" }));
   expect(await screen.findByLabelText("Search stored material")).toHaveValue(
     "coffee",
   );
@@ -4069,8 +4066,8 @@ test.each([
     });
     expect(within(tools).getByRole("searchbox")).toBeVisible();
     expect(
-      within(tools).getByRole("button", { name: "Saved views" }),
-    ).toBeVisible();
+      screen.queryByRole("navigation", { name: `Saved views: ${toolbar}` }),
+    ).toBeNull();
     await user.click(within(tools).getByRole("button", { name: /^Filters/ }));
     const drawer = screen.getByRole("dialog", { name: `${toolbar} filters` });
     expect(within(drawer).getAllByRole("combobox")).toHaveLength(labels.length);

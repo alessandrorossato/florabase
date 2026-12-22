@@ -889,11 +889,7 @@ export function StoredMaterialDirectory({
           />
         }
         savedViews={
-          <SavedViews
-            presentation="dialog"
-            surface="stored_material"
-            state={view.savedState}
-          />
+          <SavedViews surface="stored_material" state={view.savedState} />
         }
         onReset={() => {
           view.replace({

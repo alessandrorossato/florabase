@@ -679,11 +679,7 @@ export function GeographyScreen({
                   />
                 }
                 savedViews={
-                  <SavedViews
-                    presentation="dialog"
-                    surface="geography"
-                    state={view.savedState}
-                  />
+                  <SavedViews surface="geography" state={view.savedState} />
                 }
                 actions={
                   mode === "places" ? (

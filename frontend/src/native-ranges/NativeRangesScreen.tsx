@@ -1052,11 +1052,7 @@ export function NativeRangesScreen() {
               />
             }
             savedViews={
-              <SavedViews
-                surface="native_ranges"
-                state={view.savedState}
-                presentation="dialog"
-              />
+              <SavedViews surface="native_ranges" state={view.savedState} />
             }
             actions={
               <button

@@ -462,7 +462,7 @@ test("Saved Views persist stable state, opening same view rebuilds at page one w
     updated_at: "2026-10-08T00:00:00Z",
   };
   vi.mocked(createSavedView).mockResolvedValue(saved);
-  vi.mocked(listSavedViews).mockResolvedValue([saved]);
+  vi.mocked(listSavedViews).mockResolvedValue([]);
   vi.mocked(listNativeIdentities).mockResolvedValue({
     items: [identity],
     total: 55,
@@ -471,15 +471,13 @@ test("Saved Views persist stable state, opening same view rebuilds at page one w
   });
   show();
   await screen.findByRole("heading", { name: identity.display_label });
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
-  await user.click(screen.getByRole("button", { name: "Save view" }));
+  await user.click(screen.getByRole("button", { name: "Save as view" }));
   await user.type(screen.getByLabelText("View name"), "Living recorded ranges");
+  vi.mocked(listSavedViews).mockResolvedValue([saved]);
   await user.click(
-    within(screen.getByRole("dialog", { name: "Save view" })).getByRole(
+    within(screen.getByRole("dialog", { name: "Save as view" })).getByRole(
       "button",
-      {
-        name: "Save view",
-      },
+      { name: "Save as view" },
     ),
   );
   await waitFor(() => {
@@ -494,8 +492,7 @@ test("Saved Views persist stable state, opening same view rebuilds at page one w
       auth.capability,
     );
   });
-  await screen.findByRole("button", { name: "Open Living recorded ranges" });
-  await user.click(screen.getByRole("button", { name: "Close" }));
+  await screen.findByRole("link", { name: "Living recorded ranges" });
   await openChooser(user);
   await screen.findByRole("navigation", { name: "Represented species pages" });
   await user.click(
@@ -512,9 +509,8 @@ test("Saved Views persist stable state, opening same view rebuilds at page one w
     );
   });
   await user.click(screen.getByRole("button", { name: "Done" }));
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
   await user.click(
-    await screen.findByRole("button", { name: "Open Living recorded ranges" }),
+    await screen.findByRole("link", { name: "Living recorded ranges" }),
   );
   await openChooser(user);
   await waitFor(() => {
@@ -751,9 +747,8 @@ test("opening a multi-species Saved View restores its exact set and category fil
     territories: [],
   });
   show();
-  await user.click(screen.getByRole("button", { name: "Saved views" }));
   await user.click(
-    await screen.findByRole("button", { name: "Open Compared species" }),
+    await screen.findByRole("link", { name: "Compared species" }),
   );
   expect(
     await screen.findByRole("heading", { name: "Selected species comparison" }),

@@ -79,6 +79,7 @@
     "SEARCH-001": "certify",
     "SEARCH-002": "baseline",
     "VIEW-001": "baseline",
+    "SAVED-VIEWS-001": "best-effort",
     "BULK-001": "baseline",
     "HISTORY-001": "baseline",
     "DASHBOARD-001": "baseline",

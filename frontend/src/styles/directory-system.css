@@ -566,7 +566,7 @@
   /* M6B compact phone header (M6A finding R4): the first record should start near the top of
    the screen. Nothing is removed: the section strip above already names the section, so the
    page title is kept for assistive technology only; search keeps its own row; view, Filters,
-   Saved views and New become 44px icon buttons with their accessible names unchanged, and
+   and New become 44px icon buttons with their accessible names unchanged, and
    the active-filter chips scroll beside them; pagination and record selection follow the
    list instead of preceding it. */
   @media (max-width: 40rem) {
@@ -606,7 +606,7 @@
     .app-content
       .ui-directory-page
       .page-header--directory
-      :is(.ui-view-switcher, .saved-views, .directory-tools > .control-action) {
+      :is(.ui-view-switcher, .directory-tools > .control-action) {
       flex: none;
       margin: 0;
     }
@@ -622,7 +622,7 @@
       .ui-directory-page
       .page-header--directory
       .page-tools
-      :is(.ui-view-switcher, .saved-views)
+      .ui-view-switcher
       .control-action {
       min-inline-size: var(--control-height);
       padding-inline: var(--space-2);
@@ -908,8 +908,8 @@
     inline-size: var(--control-height-compact);
   }
 
-  /* MOBILE-UX-001 phone directory toolbar: one row, search and Filter & sort; view, sort,
-   filters and saved views live in the Filter & sort bottom sheet. */
+  /* MOBILE-UX-001 phone directory toolbar: one row, search and Filter & sort; view, sort
+   and filters live in the Filter & sort bottom sheet. */
   @media (max-width: 48rem) {
     .app-content .directory-tools.directory-tools--phone,
     .app-content
