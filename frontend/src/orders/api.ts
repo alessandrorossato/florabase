@@ -1,3 +1,4 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 import type { components } from "../api/schema";
 import {
   ApiError,
@@ -88,6 +89,18 @@ export function orderDate(date: Order["ordered_on"]): string {
     ? `${year}-${month}`
     : `${year}-${month}-${String(date.day).padStart(2, "0")}`;
 }
+export const orderErrorSpec: FormErrorSpec = {
+  codes: {
+    supplier_not_found: "supplier_id",
+    supplier_retired: "supplier_id",
+    order_supplier_conflict: "supplier_id",
+  },
+  // The merged Order is checked as a whole and refused with a technical report.
+  codeMessages: { invalid_order: t("api.checkTheOrderDetails") },
+  forbidden: t("api.florabaseCouldNotAuthorizeThis"),
+  fallback: t("api.florabaseCouldNotCompleteThis"),
+};
+
 export function orderError(error: unknown): string {
   if (error instanceof ApiError) {
     const body = error.body as
