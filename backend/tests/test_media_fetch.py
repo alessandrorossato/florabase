@@ -198,15 +198,52 @@ def test_user_agent_is_sent_on_first_request_and_after_redirect(
         monkeypatch,
         [response(status=302, headers={"Location": "/new.png"}), response(b"png")],
     )
-    fetch.fetch_image("https://example.test/original.png", 1024)
+    fetch.fetch_image("https://upload.wikimedia.org/original.png", 1024, "garden@example.org")
     requests = factory.return_value.request.call_args_list
     assert len(requests) == 2
     for call in requests:
         assert call.kwargs["headers"] == {
             "Accept": "image/jpeg,image/png,image/webp",
-            "User-Agent": fetch.USER_AGENT,
+            "User-Agent": (
+                f"Florabase/{florabase.__version__} media-copy "
+                "(+https://florabase.eu; garden@example.org)"
+            ),
         }
-    assert fetch.USER_AGENT.startswith(f"Florabase/{florabase.__version__} media-copy (+https://")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.test/image.png",
+        "https://wikimedia.org.example.test/image.png",
+        "http://upload.wikimedia.org/image.png",
+    ],
+)
+def test_contact_stays_out_of_requests_to_other_hosts(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    factory = transport(monkeypatch, [response(b"png")])
+    fetch.fetch_image(url, 1024, "garden@example.org")
+    assert factory.return_value.request.call_args.kwargs["headers"]["User-Agent"] == (
+        f"Florabase/{florabase.__version__} media-copy (+https://florabase.eu)"
+    )
+
+
+def test_contact_is_dropped_when_wikimedia_redirects_elsewhere(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    factory = transport(
+        monkeypatch,
+        [
+            response(status=302, headers={"Location": "https://example.test/new.png"}),
+            response(b"png"),
+        ],
+    )
+    fetch.fetch_image("https://upload.wikimedia.org/original.png", 1024, "garden@example.org")
+    agents = [
+        call.kwargs["headers"]["User-Agent"] for call in factory.return_value.request.call_args_list
+    ]
+    assert ["garden@example.org" in agent for agent in agents] == [True, False]
 
 
 def test_html_page_has_direct_address_message(monkeypatch: pytest.MonkeyPatch) -> None:

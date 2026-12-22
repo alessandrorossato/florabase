@@ -4623,6 +4623,23 @@
       ],
       "priority": "P2",
       "status": "implemented"
+    },
+    {
+      "id": "ONLINE-CONTACT-001",
+      "category": "enrichment",
+      "description": "Identify Florabase to online sources by the project site instead of a personal repository, with an optional contact set by whoever runs the installation",
+      "acceptance_criteria": [
+        "Requests to GBIF, Wikidata, Wikipedia and Wikimedia Commons, and external image copies, send Florabase/<version> <purpose> (+https://florabase.eu) and no personal account name",
+        "FLORABASE_ONLINE_CONTACT is empty by default; when set, it is added to the User-Agent sent to GBIF, Wikidata, Wikipedia and Wikimedia Commons, and image copies add it only for HTTPS requests to wikipedia.org and wikimedia.org hosts, checked again after each redirect",
+        "Only one email address or one https:// URL without credentials, of at most 200 characters, is accepted; values that could end the header or its comment stop the backend at startup",
+        "ADR 0024, the installation and deployment guides and the user guide state that the contact is sent to those services; no database migration or API change"
+      ],
+      "dependencies": [
+        "ENRICHMENT-006",
+        "MEDIA-FETCH-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     }
   ]
 }

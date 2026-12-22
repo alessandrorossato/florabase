@@ -69,6 +69,27 @@ loopback-only development cookie; those settings cannot be used in production.
 Keep `APP_BIND_ADDRESS=127.0.0.1` when the HTTPS proxy is on the same host. If the proxy is elsewhere,
 expose the frontend deliberately and protect the network path. Do not publish PostgreSQL or FastAPI.
 
+### Contact for online sources
+
+When Florabase contacts GBIF, Wikidata, Wikipedia or Wikimedia Commons it introduces itself as
+`Florabase/<version> <purpose> (+https://florabase.eu)`. Every installation sends the same text, so
+it does not say whose installation it is (the services still see your server's IP address).
+
+You can add your own contact, so that a service can write to you instead of blocking your server if
+something goes wrong. Add one line to `backend`'s `environment:` in `compose.yaml` and redeploy:
+
+```yaml
+      - FLORABASE_ONLINE_CONTACT=garden@example.org
+```
+
+- **The contact is sent to those services** with every request, and they may keep it in their logs.
+  Use an address you are happy to share, or leave the setting out.
+- It must be one email address or one `https://` URL without credentials, parentheses or semicolons,
+  at most 200 characters. The backend refuses to start with any other value.
+- Saving a local copy of an external image sends it only to Wikipedia and Wikimedia hosts over HTTPS,
+  never to other sites.
+- It turns nothing on: online sources still follow the owner's switch in **Settings → Data sources**.
+
 ### Provenance-map basemap
 
 Collection origins and Species distribution start with a bundled Natural Earth background: shaded

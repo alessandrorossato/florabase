@@ -4,8 +4,8 @@ from typing import Any
 
 import httpx
 
-from florabase import __version__
 from florabase.core.config import Settings
+from florabase.core.outbound import online_user_agent
 from florabase.external_botany.schemas import TaxonCandidate
 
 GBIF_PROVIDER_ID = "gbif"
@@ -14,9 +14,6 @@ GBIF_API_BASE_URL = "https://api.gbif.org"
 MAX_PROVIDER_RESPONSE_BYTES = 1_000_000
 MAX_MVT_TILE_BYTES = 2_000_000
 EMPTY_MVT_LAYER_ERROR = "Tile is missing the expected layer: occurrence"
-OCCURRENCE_GRID_USER_AGENT = (
-    f"Florabase/{__version__} occurrence-grid (+https://github.com/alessandrorossato/florabase)"
-)
 
 
 class ProviderError(Exception):
@@ -53,6 +50,8 @@ class GbifBotanicalProvider:
             pool=settings.botanical_provider_connect_timeout_seconds,
         )
         self._transport = transport
+        self._lookup_user_agent = online_user_agent("botanical-reference", settings.online_contact)
+        self._grid_user_agent = online_user_agent("occurrence-grid", settings.online_contact)
 
     async def search_payload(self, query: str) -> dict[str, object]:
         return await self._get(
@@ -99,7 +98,7 @@ class GbifBotanicalProvider:
         return await self._get_mvt(f"/v2/map/occurrence/adhoc/{z}/{x}/{y}.mvt", params)
 
     async def _get(self, path: str, params: Mapping[str, str]) -> dict[str, object]:
-        headers = {"Accept": "application/json", "User-Agent": "Florabase/0.1 botanical-reference"}
+        headers = {"Accept": "application/json", "User-Agent": self._lookup_user_agent}
         try:
             async with (
                 httpx.AsyncClient(
@@ -147,7 +146,7 @@ class GbifBotanicalProvider:
     async def _get_mvt(self, path: str, params: Mapping[str, str]) -> bytes | None:
         headers = {
             "Accept": "application/x-protobuf, application/vnd.mapbox-vector-tile",
-            "User-Agent": OCCURRENCE_GRID_USER_AGENT,
+            "User-Agent": self._grid_user_agent,
         }
         try:
             async with (

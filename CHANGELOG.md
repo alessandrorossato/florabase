@@ -27,6 +27,10 @@ to know.
 - **Order shipping cost, server side (`ORDER-002`, first part):** orders can record a shipping cost,
   Settings keeps a default currency, and the API offers a sourcing spend summary. The screens follow
   in a later release. Migration `20261220_0063`.
+- **Your own contact for online sources (`ONLINE-CONTACT-001`):** Florabase now introduces itself to
+  GBIF, Wikidata, Wikipedia and Wikimedia Commons with `https://florabase.eu`. You can add your own
+  email or web address with the optional `FLORABASE_ONLINE_CONTACT`; it is then sent to those services
+  ([guide](docs/operate/deployment.md#contact-for-online-sources)). No migration.
 
 ### Changed
 

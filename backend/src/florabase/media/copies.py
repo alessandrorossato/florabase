@@ -20,6 +20,7 @@ from starlette.datastructures import Headers
 from florabase.attachments.model import Attachment, AttachmentState
 from florabase.attachments.storage import AttachmentStorage, AttachmentStorageError
 from florabase.collection_photos.model import MediaAsset
+from florabase.core.config import get_settings
 from florabase.media.fetch import fetch_image
 from florabase.media.service import (
     MediaError,
@@ -76,7 +77,9 @@ def save_copy(
             "media_copy_exists", "A local copy is already saved. Use Refresh local copy."
         )
     assert asset.image_url is not None
-    payload, media_type = fetch_image(asset.image_url, storage.max_bytes)
+    payload, media_type = fetch_image(
+        asset.image_url, storage.max_bytes, get_settings().online_contact
+    )
     upload = UploadFile(
         file=BytesIO(payload),
         filename="external-image."

@@ -17,6 +17,7 @@ import pytest
 from fastapi import BackgroundTasks, HTTPException
 from pydantic import ValidationError
 
+from florabase import __version__
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_profiles.model import BotanicalProfile
 from florabase.collection_photos.service import CollectionPhotoError
@@ -24,7 +25,6 @@ from florabase.core.config import CookieMode, Environment, Settings
 from florabase.enrichment_sources import api, online_sources, service
 from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.online_client import (
-    ENRICHMENT_USER_AGENT,
     OnlineHttpClient,
     OnlineRateLimitedError,
     OnlineSourceUnavailableError,
@@ -223,13 +223,15 @@ def test_http_client_etiquette_and_error_mapping() -> None:
         return httpx.Response(200, content=b"{}")
 
     client = OnlineHttpClient(
-        _settings(),
+        _settings().model_copy(update={"online_contact": "garden@example.org"}),
         transport=httpx.MockTransport(handler),
         min_request_interval_seconds=0.0,
     )
 
     assert asyncio.run(client.get_json("https://www.wikidata.org/ok")) == {"ok": True}
-    assert seen_headers[0]["user-agent"] == ENRICHMENT_USER_AGENT
+    assert seen_headers[0]["user-agent"] == (
+        f"Florabase/{__version__} enrichment (+https://florabase.eu; garden@example.org)"
+    )
     assert "cookie" not in seen_headers[0]
     assert "authorization" not in seen_headers[0]
 

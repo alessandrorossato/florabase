@@ -1,3 +1,4 @@
+import re
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
@@ -8,6 +9,12 @@ from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
+
+ONLINE_CONTACT_MAX_LENGTH = 200
+# The contact is copied into an HTTP header comment: only characters that cannot end the header
+# or the comment are allowed. Matched with fullmatch, so a trailing newline never passes.
+_CONTACT_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+_CONTACT_URL = re.compile(r"https://[A-Za-z0-9._~:/?#@!$&'*+,=%-]+")
 
 
 class Environment(StrEnum):
@@ -64,6 +71,7 @@ class Settings(BaseSettings):
     botanical_cache_ttl_seconds: int = Field(default=86_400, ge=300, le=2_592_000)
     botanical_provider_connect_timeout_seconds: float = Field(default=3.0, ge=0.1, le=30)
     botanical_provider_read_timeout_seconds: float = Field(default=8.0, ge=0.1, le=60)
+    online_contact: str | None = None
     attachment_storage_root: Path = Path("/var/lib/florabase/attachments")
     references_setup: ReferencesSetupMode = ReferencesSetupMode.OFF
     references_state_dir: Path = Path("/var/lib/florabase/data/state/reference")
@@ -116,6 +124,24 @@ class Settings(BaseSettings):
         if len(trimmed) > 500:
             raise ValueError("Map attribution must be 500 characters or fewer")
         return trimmed
+
+    @field_validator("online_contact")
+    @classmethod
+    def validate_online_contact(cls, value: str | None) -> str | None:
+        trimmed = (value or "").strip()
+        if not trimmed:
+            return None
+        if len(trimmed) <= ONLINE_CONTACT_MAX_LENGTH:
+            if _CONTACT_EMAIL.fullmatch(trimmed):
+                return trimmed
+            if _CONTACT_URL.fullmatch(trimmed):
+                parsed = urlsplit(trimmed)
+                if parsed.hostname and parsed.username is None and parsed.password is None:
+                    return trimmed
+        raise ValueError(
+            "Online contact must be an email address or an https:// URL without credentials, "
+            f"parentheses or semicolons, {ONLINE_CONTACT_MAX_LENGTH} characters or fewer"
+        )
 
     @model_validator(mode="after")
     def validate_secure_production_settings(self) -> Self:

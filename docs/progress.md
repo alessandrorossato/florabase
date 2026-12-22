@@ -2,6 +2,16 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Contact for online sources (`ONLINE-CONTACT-001`)
+
+- `core/outbound.py` builds every User-Agent sent to GBIF and Wikimedia from `https://florabase.eu`
+  instead of the maintainer's repository, plus the optional, validated `FLORABASE_ONLINE_CONTACT`.
+  The GBIF lookup no longer announces a fixed `Florabase/0.1`.
+- Image copies give the contact only to Wikipedia and Wikimedia hosts over HTTPS, per redirect.
+- No migration, no API change. Checks: backend unit suite (1,875 passed, coverage
+  90.08%), Ruff, mypy, API drift, doc links, impact policy, and the online-source, media and
+  occurrence-map integration suites. Canonical FULL pending.
+
 ## 2026-12-22 — Batch beta.15 F (`ci/batch-beta15-f`)
 
 - Integrated `FORM-VALIDATION-001` on `origin/main` `fa9a49f8` through `feat/form-validation-001-main`,

@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from florabase.attachments.model import Attachment
 from florabase.attachments.storage import AttachmentStorage, AttachmentStorageError
 from florabase.collection_photos.model import MediaAsset
+from florabase.core.config import get_settings
 from florabase.media import api, copies, service
 from florabase.media.fetch import ExternalFetchError
 
@@ -169,3 +170,18 @@ def test_remove_api_errors_roll_back(monkeypatch: pytest.MonkeyPatch, failure: E
     with pytest.raises(HTTPException):
         api.remove_local_copy(uuid7(), database, MagicMock(), MagicMock())
     database.rollback.assert_called_once()
+
+
+def test_configured_contact_reaches_the_image_request(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    database, row, _files = setup(monkeypatch)
+    fetch = MagicMock(return_value=(image(), "image/png"))
+    monkeypatch.setattr(copies, "fetch_image", fetch)
+    monkeypatch.setenv("FLORABASE_ONLINE_CONTACT", "garden@example.org")
+    get_settings.cache_clear()
+    try:
+        copies.save_copy(database, AttachmentStorage(tmp_path), row.id, refresh=False)
+    finally:
+        get_settings.cache_clear()
+    assert fetch.call_args.args[2] == "garden@example.org"
