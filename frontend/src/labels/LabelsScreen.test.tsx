@@ -526,16 +526,16 @@ test("direct composer URL survives authentication and uses saved QR origin indep
   render(<App />);
   await screen.findByRole("spinbutton");
   expect(screen.getByRole("button", { name: "Print" })).toBeEnabled();
-  // Workbench: Labels lives in the Settings workspace, not among primary sections.
+  // Label printing belongs to Collection (SETTINGS-UX-001).
   expect(
     within(
       screen.getByRole("navigation", { name: "Primary navigation" }),
-    ).getByRole("link", { name: "Labels" }),
+    ).getByRole("link", { name: "Print labels" }),
   ).toHaveAttribute("aria-current", "page");
   expect(
     within(screen.getByRole("navigation", { name: "Workspaces" })).getByRole(
       "link",
-      { name: "Settings" },
+      { name: "Collection" },
     ),
   ).toHaveAttribute("aria-current", "true");
 });

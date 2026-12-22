@@ -1,5 +1,5 @@
 import { PageFrame } from "../components/PageFrame";
-import { useEffect, useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   activeCsrfToken,
@@ -7,13 +7,20 @@ import {
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import {
+  Skeleton,
+  SkeletonText,
+  SkeletonValue,
+} from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
+import { useAsyncResource } from "../components/async/useAsyncResource";
+import { useFailingRefresh } from "../components/async/useFailingRefresh";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 
 import { usePhoneWidth } from "../components/usePhoneWidth";
 import {
   EmptyState,
   ErrorState,
-  LoadingState,
   Metric,
   StatusBadge,
 } from "../components/WorkspaceUI";
@@ -40,17 +47,13 @@ import {
   type DashboardResponse,
 } from "./api";
 import { useDashboardSearch } from "./DashboardSearch";
+import { useLocalDay } from "./useLocalDay";
 import "./dashboard.css";
 import "./today.css";
 import { getT } from "../i18n";
 import { collectionCatalog } from "../i18n/catalogs/collection";
 import { dateTimeFormat } from "../i18n/format";
 const t = getT(collectionCatalog);
-
-type State =
-  | { status: "loading" }
-  | { status: "ready"; day: string; value: DashboardResponse }
-  | { status: "error" };
 
 /** The operator's local calendar day, written out; it is never a stored fact. */
 function dayLabel(day: string) {
@@ -95,11 +98,44 @@ function summary(value: DashboardResponse) {
   });
 }
 
+const skeletonRows = [0, 1, 2, 3, 4];
+
+/** One window group with its header and rows, at the height of `.today-work-list`. */
+function WorkRowsSkeleton() {
+  return (
+    <div className="today-work-group">
+      <header>
+        <SkeletonText size="short" />
+      </header>
+      <div className="today-work-list today-skeleton-rows">
+        {skeletonRows.map((row) => (
+          <div key={row}>
+            <SkeletonText size="medium" />
+            <SkeletonText size="long" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ActivityRowsSkeleton() {
+  return (
+    <div className="today-activity today-skeleton-rows">
+      {skeletonRows.map((row) => (
+        <div key={row}>
+          <SkeletonText size="short" />
+          <SkeletonText size="medium" />
+          <SkeletonText size="long" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function DashboardOverview() {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
-  const authorized =
-    auth.state.status === "authenticated" && capability.isAuthorized();
   const demoReadOnly =
     auth.state.status === "authenticated" && auth.state.session.demo_readonly;
   const csrfToken = activeCsrfToken(auth.state);
@@ -108,105 +144,46 @@ export function DashboardOverview() {
   const [confirmComplete, setConfirmComplete] = useState<Activity | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
-  const [day, setDay] = useState(localDay);
-  const [seenDay, setSeenDay] = useState(day);
-  const [state, setState] = useState<State>(() => {
-    const cached = cachedDashboard(capability, day);
-    return cached
-      ? { status: "ready", day, value: cached }
-      : { status: "loading" };
+  const day = useLocalDay();
+  // The local day is the key: after midnight, yesterday's day-scoped lists are never shown.
+  const { state, reload } = useAsyncResource({
+    resourceKey: day,
+    initial: (owner) => cachedDashboard(owner, day),
+    load: async (owner, signal) => {
+      const value: unknown = await getDashboard(owner, signal, day);
+      if (!isDashboardResponse(value))
+        throw new Error(t("dashboardScreen.invalidDashboardResponse"));
+      // Photos are a random pick: a same-day re-read keeps the first ones instead of reshuffling.
+      const next = {
+        ...value,
+        photos: cachedDashboard(owner, day)?.photos ?? value.photos,
+      };
+      if (!signal.aborted) rememberDashboard(owner, day, next);
+      return next;
+    },
   });
-  if (seenDay !== day) {
-    setSeenDay(day);
-    const cached = cachedDashboard(capability, day);
-    setState(
-      cached ? { status: "ready", day, value: cached } : { status: "loading" },
-    );
-  }
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    // Check the calendar locally; no network polling while the day is unchanged.
-    const timer = window.setInterval(() => {
-      setDay(localDay());
-    }, 30000);
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, []);
-  useEffect(() => {
-    if (!authorized) return;
-    const controller = new AbortController();
-    void getDashboard(capability, controller.signal, day)
-      .then((value: unknown) => {
-        if (!isDashboardResponse(value))
-          throw new Error(t("dashboardScreen.invalidDashboardResponse"));
-        if (!controller.signal.aborted)
-          setState((current) => {
-            // Photos are a random pick: keep the shown ones so a same-day re-read does not reshuffle them.
-            const next = {
-              ...value,
-              photos:
-                current.status === "ready" && current.day === day
-                  ? current.value.photos
-                  : value.photos,
-            };
-            rememberDashboard(capability, day, next);
-            return { status: "ready", day, value: next };
-          });
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted || isExpectedAuthCancellation(error))
-          return;
-        if (error instanceof ApiError && error.status === 401) sessionExpired();
-        // A failed quiet re-read keeps the summary already on screen only when it belongs to today.
-        // After midnight, yesterday's day-scoped lists must not stay shown.
-        else
-          setState((current) =>
-            current.status === "ready" && current.day === day
-              ? current
-              : { status: "error" },
-          );
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [attempt, authorized, capability, day, sessionExpired]);
-  if (state.status === "loading")
-    return (
-      <LoadingState>
-        {t("dashboardScreen.loadingCollectionOverview")}
-      </LoadingState>
-    );
-  if (state.status === "error")
-    return (
-      <ErrorState
-        onRetry={() => {
-          setState({ status: "loading" });
-          setAttempt((n) => n + 1);
-        }}
-      >
-        {t("dashboardScreen.florabaseCouldNotLoadToday")}
-      </ErrorState>
-    );
-  const { counts, overview: data } = state.value;
+  const staleRefresh = useFailingRefresh(state);
+  const value = state.status === "ready" ? state.value : null;
+  const counts = value?.counts;
+  const data = value?.overview;
   const windows = [
     {
       key: "overdue",
       label: t("dashboardScreen.overdue"),
-      total: data.overdue,
-      items: data.overdue_items,
+      total: data?.overdue,
+      items: data?.overdue_items ?? [],
     },
     {
       key: "today",
       label: t("dashboardScreen.dueTodayPlain"),
-      total: data.due_today,
-      items: data.due_today_items,
+      total: data?.due_today,
+      items: data?.due_today_items ?? [],
     },
     {
       key: "next_seven_days",
       label: t("dashboardScreen.next7Days"),
-      total: data.next_seven_days,
-      items: data.next_seven_days_items,
+      total: data?.next_seven_days,
+      items: data?.next_seven_days_items ?? [],
     },
   ];
   async function handleConfirmComplete() {
@@ -222,7 +199,7 @@ export function DashboardOverview() {
       );
       lightHaptic();
       setConfirmComplete(null);
-      setAttempt((n) => n + 1);
+      reload();
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) return;
       if (error instanceof ApiError && error.status === 401) {
@@ -236,8 +213,20 @@ export function DashboardOverview() {
     }
   }
 
-  const coverage = (value: number) =>
-    `${String(value)} of ${String(data.current_identities)}`;
+  const coverage = (known: number, all: number) =>
+    `${String(known)} of ${String(all)}`;
+  // Every panel is in place from the first paint; only its data waits, fails or is missing.
+  const panelBody = (
+    skeleton: ReactNode,
+    body: (value: DashboardResponse) => ReactNode,
+  ) =>
+    value ? (
+      body(value)
+    ) : state.status === "error" ? (
+      <EmptyState>{t("dashboardScreen.notAvailable")}</EmptyState>
+    ) : (
+      <Skeleton>{skeleton}</Skeleton>
+    );
 
   const workPanel = (
     <section
@@ -260,18 +249,23 @@ export function DashboardOverview() {
         {windows.map(({ key, label, total }) => (
           <a
             key={key}
-            aria-label={`${label}: ${String(total)}`}
-            href={`#/schedule?window=${key}`}
-            className={
-              key === "overdue" && total > 0 ? "has-attention" : undefined
+            aria-label={
+              total === undefined ? label : `${label}: ${String(total)}`
             }
+            href={`#/schedule?window=${key}`}
+            className={key === "overdue" && total ? "has-attention" : undefined}
           >
-            <strong>{total}</strong>
+            <strong>
+              {total ??
+                (state.status === "loading" ? <SkeletonValue /> : "\u00a0")}
+            </strong>
             <span>{label}</span>
           </a>
         ))}
       </div>
-      {windows.some(({ items }) => items.length) ? (
+      {!data ? (
+        panelBody(<WorkRowsSkeleton />, () => null)
+      ) : windows.some(({ items }) => items.length) ? (
         // Grouped by window, so overdue work never hides today's or the coming week's.
         windows.map(
           ({ key, label, total, items }) =>
@@ -285,7 +279,7 @@ export function DashboardOverview() {
                   <h3 id={`today-work-${key}`}>
                     {label}{" "}
                     <span>
-                      {items.length < total
+                      {total !== undefined && items.length < total
                         ? t("dashboardScreen.earliestOf", {
                             length: String(items.length),
                             total: String(total),
@@ -293,7 +287,7 @@ export function DashboardOverview() {
                         : total}
                     </span>
                   </h3>
-                  {items.length < total && (
+                  {total !== undefined && items.length < total && (
                     <a
                       href={`#/schedule?window=${key}`}
                       aria-label={t("dashboardScreen.allInSchedule", {
@@ -400,35 +394,39 @@ export function DashboardOverview() {
       <p className="today-provenance">
         {t("dashboardScreen.recordedInTheJournalAnd")}
       </p>
-      {data.recent_activity.length ? (
-        <ol className="today-activity">
-          {data.recent_activity.map((entry) => (
-            <li key={entry.key}>
-              <article>
-                <time>{historyDateLabel(entry)}</time>
-                <div>
-                  <span className="today-activity__origin">
-                    <StatusBadge>{historyOrigin(entry).surface}</StatusBadge>
-                    {entry.status === "reversed" && (
-                      <StatusBadge>{t("dashboardScreen.reversed")}</StatusBadge>
-                    )}
-                  </span>
-                  <a href={historyHref(entry.primary, entry.source_kind)}>
-                    {entry.title}
-                  </a>
-                  <p>
-                    {entry.primary.label}
-                    {entry.context ? ` · ${entry.context}` : ""}
-                  </p>
-                </div>
-              </article>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <EmptyState>
-          {t("dashboardScreen.noRecentActivityJournalObservations")}
-        </EmptyState>
+      {panelBody(<ActivityRowsSkeleton />, ({ overview }) =>
+        overview.recent_activity.length ? (
+          <ol className="today-activity">
+            {overview.recent_activity.map((entry) => (
+              <li key={entry.key}>
+                <article>
+                  <time>{historyDateLabel(entry)}</time>
+                  <div>
+                    <span className="today-activity__origin">
+                      <StatusBadge>{historyOrigin(entry).surface}</StatusBadge>
+                      {entry.status === "reversed" && (
+                        <StatusBadge>
+                          {t("dashboardScreen.reversed")}
+                        </StatusBadge>
+                      )}
+                    </span>
+                    <a href={historyHref(entry.primary, entry.source_kind)}>
+                      {entry.title}
+                    </a>
+                    <p>
+                      {entry.primary.label}
+                      {entry.context ? ` · ${entry.context}` : ""}
+                    </p>
+                  </div>
+                </article>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <EmptyState>
+            {t("dashboardScreen.noRecentActivityJournalObservations")}
+          </EmptyState>
+        ),
       )}
     </section>
   );
@@ -467,38 +465,42 @@ export function DashboardOverview() {
         </h2>
       </header>
       <p className="today-provenance">{t("dashboardScreen.activeRecords")}</p>
-      <div className="today-metrics">
-        <Metric
-          label={t("dashboardScreen.individualPlants")}
-          value={counts.active_plants}
-          context={t("dashboardScreen.activeIndividualRecords")}
-          href="#/plants?type=plant"
-        />
-        <Metric
-          label={t("dashboardScreen.plantGroups")}
-          value={counts.active_plant_groups}
-          context={t("dashboardScreen.activeGroupsNotPlantTotals")}
-          href="#/plants?type=group"
-        />
-        <Metric
-          label={t("dashboardScreen.seedLots")}
-          value={counts.active_seed_lots}
-          context={t("dashboardScreen.activeQuantityMayBeUnknown")}
-          href="#/seeds"
-        />
-        <Metric
-          label={t("dashboardScreen.sowings")}
-          value={counts.active_sowings}
-          context={t("dashboardScreen.activePropagationRecords")}
-          href="#/sowings"
-        />
-        <Metric
-          label={t("dashboardScreen.botanicalIdentities")}
-          value={data.current_identities}
-          context={t("dashboardScreen.inCurrentMaterialIncludingStored")}
-          href="#/species-distribution?scope=current"
-        />
-      </div>
+      {state.status === "error" ? (
+        <EmptyState>{t("dashboardScreen.notAvailable")}</EmptyState>
+      ) : (
+        <div className="today-metrics">
+          <Metric
+            label={t("dashboardScreen.individualPlants")}
+            value={counts?.active_plants}
+            context={t("dashboardScreen.activeIndividualRecords")}
+            href="#/plants?type=plant"
+          />
+          <Metric
+            label={t("dashboardScreen.plantGroups")}
+            value={counts?.active_plant_groups}
+            context={t("dashboardScreen.activeGroupsNotPlantTotals")}
+            href="#/plants?type=group"
+          />
+          <Metric
+            label={t("dashboardScreen.seedLots")}
+            value={counts?.active_seed_lots}
+            context={t("dashboardScreen.activeQuantityMayBeUnknown")}
+            href="#/seeds"
+          />
+          <Metric
+            label={t("dashboardScreen.sowings")}
+            value={counts?.active_sowings}
+            context={t("dashboardScreen.activePropagationRecords")}
+            href="#/sowings"
+          />
+          <Metric
+            label={t("dashboardScreen.botanicalIdentities")}
+            value={data?.current_identities}
+            context={t("dashboardScreen.inCurrentMaterialIncludingStored")}
+            href="#/species-distribution?scope=current"
+          />
+        </div>
+      )}
     </section>
   );
 
@@ -513,34 +515,54 @@ export function DashboardOverview() {
       <p className="today-provenance">
         {t("dashboardScreen.derivedCountsOfCurrentRecords")}
       </p>
-      <dl className="today-ledger">
-        <div>
-          <dt>{t("dashboardScreen.activeSowingsWithoutAGermination")}</dt>
-          <dd>{data.sowings_unknown_germination}</dd>
-        </div>
-        <div>
-          <dt>{t("dashboardScreen.activeSowingsWithZeroGerminated")}</dt>
-          <dd>{data.sowings_zero_germination}</dd>
-        </div>
-        <div>
-          <dt>{t("dashboardScreen.activeSowingsWithGerminationRecorded")}</dt>
-          <dd>{data.sowings_with_germination}</dd>
-        </div>
-        <div>
-          <dt>{t("dashboardScreen.purchasedSeedLotsWithoutAn")}</dt>
-          <dd>{data.purchase_packets_without_order}</dd>
-        </div>
-        <div>
-          <dt>
-            {t("dashboardScreen.currentIdentitiesWithReferenceKnowledge")}
-          </dt>
-          <dd>{coverage(data.identities_with_profile)}</dd>
-        </div>
-        <div>
-          <dt>{t("dashboardScreen.currentIdentitiesWithAConfirmed")}</dt>
-          <dd>{coverage(data.identities_with_wfo)}</dd>
-        </div>
-      </dl>
+      {state.status === "error" ? (
+        <EmptyState>{t("dashboardScreen.notAvailable")}</EmptyState>
+      ) : (
+        <dl className="today-ledger">
+          <div>
+            <dt>{t("dashboardScreen.activeSowingsWithoutAGermination")}</dt>
+            <dd>
+              {data ? data.sowings_unknown_germination : <SkeletonValue />}
+            </dd>
+          </div>
+          <div>
+            <dt>{t("dashboardScreen.activeSowingsWithZeroGerminated")}</dt>
+            <dd>{data ? data.sowings_zero_germination : <SkeletonValue />}</dd>
+          </div>
+          <div>
+            <dt>{t("dashboardScreen.activeSowingsWithGerminationRecorded")}</dt>
+            <dd>{data ? data.sowings_with_germination : <SkeletonValue />}</dd>
+          </div>
+          <div>
+            <dt>{t("dashboardScreen.purchasedSeedLotsWithoutAn")}</dt>
+            <dd>
+              {data ? data.purchase_packets_without_order : <SkeletonValue />}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              {t("dashboardScreen.currentIdentitiesWithReferenceKnowledge")}
+            </dt>
+            <dd>
+              {data ? (
+                coverage(data.identities_with_profile, data.current_identities)
+              ) : (
+                <SkeletonValue />
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>{t("dashboardScreen.currentIdentitiesWithAConfirmed")}</dt>
+            <dd>
+              {data ? (
+                coverage(data.identities_with_wfo, data.current_identities)
+              ) : (
+                <SkeletonValue />
+              )}
+            </dd>
+          </div>
+        </dl>
+      )}
       <p className="today-footnote">
         {t.rich("dashboardScreen.aZeroCountIsRecorded", {
           a: (chunks) => <a href="#/sowings">{chunks}</a>,
@@ -555,7 +577,35 @@ export function DashboardOverview() {
   // then pending field captures, then Record grid, then Recent activity and supporting panels.
   return (
     <div className="today">
-      <p className="today-lede">{summary(state.value)}</p>
+      {state.status === "loading" && (
+        <p className="sr-only" role="status">
+          {t("dashboardScreen.loadingCollectionOverview")}
+        </p>
+      )}
+      {state.status === "error" ? (
+        <ErrorState onRetry={reload}>
+          {t("dashboardScreen.florabaseCouldNotLoadToday")}
+        </ErrorState>
+      ) : (
+        <>
+          {staleRefresh && (
+            <StaleNotice
+              onRetry={reload}
+              pending={state.status === "ready" && state.refresh === "pending"}
+            />
+          )}
+          <div className="today-lede">
+            {value ? (
+              summary(value)
+            ) : (
+              <Skeleton>
+                <SkeletonText size="full" />
+                <SkeletonText size="long" />
+              </Skeleton>
+            )}
+          </div>
+        </>
+      )}
 
       {phone ? (
         <div className="today-main">

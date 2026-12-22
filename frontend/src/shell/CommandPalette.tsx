@@ -108,6 +108,8 @@ export function CommandPalette({
   const { capability } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
+  const demoReadOnly =
+    auth.state.status === "authenticated" && auth.state.session.demo_readonly;
   const [query, setQuery] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [active, setActive] = useState(0);
@@ -155,7 +157,7 @@ export function CommandPalette({
 
   const hasFieldCapture = useServerCapability("field-capture");
   const groups = useMemo<Group[]>(() => {
-    const matchingDestinations = allDestinations().filter(
+    const matchingDestinations = allDestinations(demoReadOnly).filter(
       (item) =>
         !trimmed ||
         includes(item.label, trimmed) ||
@@ -285,7 +287,7 @@ export function CommandPalette({
           { label: t("commandPalette.goTo"), options: destinations },
         ];
     return all.filter((group) => group.options.length);
-  }, [trimmed, records, savedViews, hash, hasFieldCapture]);
+  }, [trimmed, records, savedViews, hash, hasFieldCapture, demoReadOnly]);
 
   const options = groups.flatMap((group) => group.options);
   const current = Math.min(active, Math.max(options.length - 1, 0));

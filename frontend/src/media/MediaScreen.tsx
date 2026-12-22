@@ -1,3 +1,7 @@
+import { useShownHash } from "../shell/shownPage";
+import { DetailLoading } from "../components/CollectionUI";
+import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
 import { RecordFrame } from "../components/detail";
 import { PageFrame } from "../components/PageFrame";
 import "./media.css";
@@ -9,14 +13,7 @@ import type { DirectorySort } from "../components/directorySort";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type SyntheticEvent,
-} from "react";
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import { useAuth } from "../auth/context";
 import {
   activeCsrfToken,
@@ -203,10 +200,7 @@ export function MediaScreen({
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const headingId = useId();
-  const hash = useSyncExternalStore(
-    subscribeMediaRoute,
-    () => window.location.hash,
-  );
+  const hash = useShownHash(subscribeMediaRoute);
   const offset = mediaOffset(hash);
   const directoryHash = mediaDirectoryHash(hash);
   const detailHeading = useRef<HTMLHeadingElement>(null);
@@ -293,14 +287,27 @@ export function MediaScreen({
     setEditor(detail);
   }, [routeWantsEdit, detail]);
   const missing = Boolean(initialId) && missingId === initialId;
-  const error = validId ? requestError : t("mediaScreen.thisMediaLinkHasAn");
+  // A failed read belongs to the record or page it was for; a value already on screen stays.
+  const [readFailure, setReadFailure] = useState<{
+    key: string;
+    message: string;
+    count: number;
+  } | null>(null);
+  const readKey = initialId ?? pageKey;
+  const failedRead = readFailure?.key === readKey ? readFailure : null;
+  const hasValue = Boolean(initialId ? detail : page);
+  const error = validId
+    ? (requestError ?? (hasValue ? null : (failedRead?.message ?? null)))
+    : t("mediaScreen.thisMediaLinkHasAn");
   useEffect(() => {
     if (!validId || !authorized) return;
     const controller = new AbortController();
     if (initialId) {
       void getMedia(initialId, capability, controller.signal)
         .then((value) => {
-          if (!controller.signal.aborted) setDetail(value);
+          if (controller.signal.aborted) return;
+          setDetail(value);
+          setReadFailure(null);
         })
         .catch((failure: unknown) => {
           if (!controller.signal.aborted) failureHandler(failure);
@@ -328,7 +335,10 @@ export function MediaScreen({
               typeof focusId === "string" ? focusId : undefined,
               true,
             );
-          } else setPage({ value, key: pageKey });
+          } else {
+            setPage({ value, key: pageKey });
+            setReadFailure(null);
+          }
         })
         .catch((failure: unknown) => {
           if (!controller.signal.aborted) failureHandler(failure);
@@ -347,7 +357,12 @@ export function MediaScreen({
         initialId
       )
         setMissingId(initialId);
-      else setError(mediaError(failure));
+      else
+        setReadFailure((previous) => ({
+          key: readKey,
+          message: mediaError(failure),
+          count: previous?.key === readKey ? previous.count + 1 : 1,
+        }));
     }
   }, [
     authorized,
@@ -362,6 +377,7 @@ export function MediaScreen({
     offset,
     attempt,
     pageKey,
+    readKey,
     sessionExpired,
   ]);
   useEffect(() => {
@@ -763,6 +779,14 @@ export function MediaScreen({
           </button>
         </div>
       )}
+      {failedRead && hasValue && (
+        <StaleNotice
+          failures={failedRead.count}
+          onRetry={() => {
+            setAttempt((value) => value + 1);
+          }}
+        />
+      )}
       {initialId ? (
         !detail ? (
           missing ? (
@@ -773,7 +797,15 @@ export function MediaScreen({
               titleId={headingId}
             />
           ) : (
-            !error && <p role="status">{t("mediaScreen.loadingMediaDetail")}</p>
+            !error && (
+              <DetailLoading
+                eyebrow={t("mediaScreen.mediaAsset")}
+                label={t("mediaScreen.loadingMediaDetail")}
+                parents={[
+                  { label: t("mediaScreen.media"), href: directoryHash },
+                ]}
+              />
+            )
           )
         ) : (
           <article className="media-detail record-detail-shell" key={detail.id}>
@@ -1020,7 +1052,9 @@ export function MediaScreen({
       ) : (
         <>
           {!page && !error && (
-            <p role="status">{t("mediaScreen.loadingMedia")}</p>
+            <LoadingRegion label={t("mediaScreen.loadingMedia")}>
+              <DirectorySkeleton view="tiles" results="line" rows={12} />
+            </LoadingRegion>
           )}
           {page && (
             <div className="media-directory-layout">

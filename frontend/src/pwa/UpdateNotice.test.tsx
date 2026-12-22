@@ -1,4 +1,5 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { AnnouncerProvider } from "../components/announcer/AnnouncerProvider";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -182,10 +183,10 @@ describe("UpdateNotice", () => {
     };
   }
 
-  it("keeps an empty live status region mounted without a visible banner until update", () => {
+  it("announces nothing and shows no banner until there is an update", () => {
     const { watch } = controllableWatch();
-    render(<UpdateNotice watch={watch} />);
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    render(<UpdateNotice watch={watch} />, { wrapper: AnnouncerProvider });
+    expect(document.querySelector("[data-announcer]")).toBeEmptyDOMElement();
     expect(
       screen.queryByRole("complementary", { name: "Florabase update" }),
     ).not.toBeInTheDocument();
@@ -194,14 +195,18 @@ describe("UpdateNotice", () => {
   it("asks before reloading and never reloads on its own", async () => {
     const { watch, announce } = controllableWatch();
     const reload = vi.fn();
-    render(<UpdateNotice watch={watch} reload={reload} />);
-    const liveStatus = screen.getByRole("status");
+    render(<UpdateNotice watch={watch} reload={reload} />, {
+      wrapper: AnnouncerProvider,
+    });
+    const liveRegion = document.querySelector("[data-announcer]");
 
     act(() => {
       announce();
     });
-    expect(liveStatus).toHaveTextContent(/new version of florabase/i);
-    expect(liveStatus).toHaveTextContent(/save any open changes/i);
+    await waitFor(() => {
+      expect(liveRegion).toHaveTextContent(/new version of florabase/i);
+    });
+    expect(liveRegion).toHaveTextContent(/save any open changes/i);
     expect(
       screen.getByRole("complementary", { name: "Florabase update" }),
     ).toBeInTheDocument();
@@ -220,7 +225,6 @@ describe("UpdateNotice", () => {
       announce();
     });
     await userEvent.click(await screen.findByRole("button", { name: "Later" }));
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
     expect(
       screen.queryByRole("complementary", { name: "Florabase update" }),
     ).not.toBeInTheDocument();

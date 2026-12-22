@@ -1,3 +1,11 @@
+import {
+  DirectorySkeleton,
+  LoadingRegion,
+  ToolbarSkeleton,
+} from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
+import { keepAfterFailedRead } from "../components/async/asyncState";
+import { readDirectoryPresentation } from "../components/directoryPresentation";
 import { PageFrame } from "../components/PageFrame";
 import {
   useEffect,
@@ -206,7 +214,7 @@ const tComponents = getT(componentsCatalog);
 
 type InventoryState =
   | { status: "loading" }
-  | { status: "ready"; lots: SeedLotResponse[] }
+  | { status: "ready"; lots: SeedLotResponse[]; failures?: number }
   | { status: "error" };
 interface References {
   identities: BotanicalIdentityResponse[];
@@ -1495,7 +1503,7 @@ export function SeedLotScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setInventory({ status: "error" });
+        else setInventory(keepAfterFailedRead);
       });
     return () => {
       controller.abort();
@@ -1598,7 +1606,7 @@ export function SeedLotScreen({
             {seedPage.title}
           </span>
         ) : (
-          <PageFrame {...seedPage} />
+          <PageFrame {...seedPage} tools={<ToolbarSkeleton />} />
         )}
         {initialId ? (
           <DetailLoading
@@ -1611,7 +1619,9 @@ export function SeedLotScreen({
             className="seed-detail"
           />
         ) : (
-          <p role="status">{t("seedLotScreen.loadingSeedInventory")}</p>
+          <LoadingRegion label={t("seedLotScreen.loadingSeedInventory")}>
+            <DirectorySkeleton view={readDirectoryPresentation("seed_lots")} />
+          </LoadingRegion>
         )}
       </section>
     );
@@ -2876,6 +2886,14 @@ export function SeedLotScreen({
                 detailOpen || isCreatePage ? "is-detail-view" : undefined
               }
             >
+              {inventory.status === "ready" && inventory.failures && (
+                <StaleNotice
+                  failures={inventory.failures}
+                  onRetry={() => {
+                    setAttempt((value) => value + 1);
+                  }}
+                />
+              )}
               {!(detailOpen || isCreatePage) &&
                 inventory.status === "ready" && (
                   <DirectoryResults
@@ -3199,7 +3217,7 @@ export function SeedLotScreen({
                                   failure.status === 401
                                 )
                                   auth.sessionExpired();
-                                else setInventory({ status: "error" });
+                                else setInventory(keepAfterFailedRead);
                               });
                           }}
                           onConversionChanged={() => {
@@ -3214,7 +3232,7 @@ export function SeedLotScreen({
                                   failure.status === 401
                                 )
                                   auth.sessionExpired();
-                                else setInventory({ status: "error" });
+                                else setInventory(keepAfterFailedRead);
                               });
                           }}
                           initialTab={initialTab}
@@ -3271,7 +3289,7 @@ export function SeedLotScreen({
                     if (isExpectedAuthCancellation(failure)) return;
                     if (failure instanceof ApiError && failure.status === 401)
                       auth.sessionExpired();
-                    else setInventory({ status: "error" });
+                    else setInventory(keepAfterFailedRead);
                   });
               }}
             />
@@ -3314,7 +3332,7 @@ export function SeedLotScreen({
                     if (isExpectedAuthCancellation(failure)) return;
                     if (failure instanceof ApiError && failure.status === 401)
                       auth.sessionExpired();
-                    else setInventory({ status: "error" });
+                    else setInventory(keepAfterFailedRead);
                   });
               }}
             />

@@ -34,6 +34,12 @@ to know.
 
 ### Changed
 
+- **Steady pages while loading (`ASYNC-STATE-001`):** pages keep their shape while loading, keep
+  the last data when a refresh fails, and stay visible until the next section is ready. One indicator
+  shows whether you are offline or captures are waiting or sending.
+- **Settings in groups (`SETTINGS-UX-001`):** Settings pages are grouped and each setting says
+  where it applies. Theme is now Appearance, Media is Photo storage, and Print labels moved to
+  Collection and + Record; Settings keeps only the QR destination.
 - **One way to fill in forms (`FORM-VALIDATION-001`):** create and edit forms work the same
   everywhere: all sections on one page, each error next to its field with a summary, and one action
   bar that stays in reach on phones.

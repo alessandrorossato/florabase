@@ -1,3 +1,6 @@
+import { LoadingRegion, TimelineSkeleton } from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
+import { keepAfterFailedRead } from "../components/async/asyncState";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
@@ -37,6 +40,7 @@ type State =
       status: "ready";
       events: EventResponse[];
       rooting: JournalRootingObservation[];
+      failures?: number;
     }
   | { status: "error" };
 
@@ -68,7 +72,7 @@ export function GlobalEventsScreen() {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setState({ status: "error" });
+        else setState(keepAfterFailedRead);
       });
     return () => {
       controller.abort();
@@ -155,7 +159,9 @@ export function GlobalEventsScreen() {
     >
       <OutboxStatusStrip compact />
       {state.status === "loading" && (
-        <p role="status">{t("globalEventsScreen.loadingJournal")}</p>
+        <LoadingRegion label={t("globalEventsScreen.loadingJournal")}>
+          <TimelineSkeleton />
+        </LoadingRegion>
       )}
       {state.status === "error" && (
         <div className="notice notice--error" role="alert">
@@ -172,6 +178,14 @@ export function GlobalEventsScreen() {
       )}
       {state.status === "ready" && (
         <>
+          {state.failures && (
+            <StaleNotice
+              failures={state.failures}
+              onRetry={() => {
+                setAttempt((value) => value + 1);
+              }}
+            />
+          )}
           <DirectoryResults count={visibleCount} />
           {notebookEvents(state.events).length === 0 &&
           state.rooting.length === 0 ? (

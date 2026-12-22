@@ -31,8 +31,9 @@ export const sectionDescriptions: Partial<Record<string, string>> = {
   orders: t("sectionDescriptions.ordersAndTheSeedLots"),
   acquisitions: t("sectionDescriptions.accessionNumbersAndItf2Provenance"),
   account: t("sectionDescriptions.yourPasswordAndTheDevices"),
-  settings: t("sectionDescriptions.lightOrDarkThemeAnd"),
-  "media-settings": t("sectionDescriptions.defaultsForPhotosAndReference"),
+  settings: t("sectionDescriptions.paletteAndLightOrDark"),
+  "media-settings": t("sectionDescriptions.photoSizeAndExternalImages"),
+  "label-settings": t("sectionDescriptions.addressQrCodesOpen"),
   labels: t("sectionDescriptions.printedLabelsAndQrCodes"),
   "import-export": t("sectionDescriptions.bringRecordsInFromCsv"),
   "data-sources": t(

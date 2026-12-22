@@ -1,4 +1,6 @@
 {
+  "async.retrying": "Retrying…",
+  "async.stale": "Could not refresh. This may be out of date.",
   "bottomSheet.close": "Close",
   "breadcrumbPaths.activity": "Activity",
   "breadcrumbPaths.application": "Application",
@@ -222,5 +224,6 @@
   "workspaceUI.active": "Active",
   "workspaceUI.clearSearchAndFilters": "Clear search and filters",
   "workspaceUI.inactive": "Inactive",
-  "workspaceUI.retry": "Retry"
+  "workspaceUI.retry": "Retry",
+  "bottomSheet.closeHint": "Press Escape or swipe down to close."
 }

@@ -1,3 +1,6 @@
+import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
+import { keepAfterFailedRead } from "../components/async/asyncState";
 import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import {
@@ -124,7 +127,11 @@ const tComponents = getT(componentsCatalog);
 
 type DirectoryState =
   | { status: "loading" }
-  | { status: "ready"; identities: BotanicalIdentityResponse[] }
+  | {
+      status: "ready";
+      identities: BotanicalIdentityResponse[];
+      failures?: number;
+    }
   | { status: "error" };
 type CreateState =
   | { status: "idle" }
@@ -1742,7 +1749,7 @@ export function BotanicalIdentityScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setDirectory({ status: "error" });
+        else setDirectory(keepAfterFailedRead);
       });
     return () => {
       controller.abort();
@@ -2003,6 +2010,14 @@ export function BotanicalIdentityScreen({
         className="workspace identity-reference-page"
         aria-label={t("botanicalIdentityScreen.botanicalIdentityDetail")}
       >
+        {directory.status === "ready" && directory.failures && (
+          <StaleNotice
+            failures={directory.failures}
+            onRetry={() => {
+              setLoadAttempt((value) => value + 1);
+            }}
+          />
+        )}
         {directory.status === "loading" || fallbackLoading ? (
           <DetailLoading
             eyebrow={t("botanicalIdentityScreen.botanicalIdentity")}
@@ -2160,6 +2175,14 @@ export function BotanicalIdentityScreen({
         </p>
       )}
       <DirectoryWorkspace>
+        {directory.status === "ready" && directory.failures && (
+          <StaleNotice
+            failures={directory.failures}
+            onRetry={() => {
+              setLoadAttempt((value) => value + 1);
+            }}
+          />
+        )}
         {directory.status === "ready" && (
           <DirectoryResults
             count={filteredIdentities.length}
@@ -2177,9 +2200,11 @@ export function BotanicalIdentityScreen({
             </h3>
 
             {directory.status === "loading" && (
-              <p aria-live="polite" className="notice">
-                {t("botanicalIdentityScreen.loadingBotanicalIdentities")}
-              </p>
+              <LoadingRegion
+                label={t("botanicalIdentityScreen.loadingBotanicalIdentities")}
+              >
+                <DirectorySkeleton />
+              </LoadingRegion>
             )}
             {directory.status === "error" && (
               <div className="notice notice--error" role="alert">

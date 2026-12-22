@@ -89,7 +89,7 @@ function renderShell(
   return { ...view, onNavigate, onSignOut };
 }
 
-test("the navigation model lists every former destination and Settings tool exactly once", () => {
+test("the navigation model lists every page exactly once", () => {
   const sections = workspaces.flatMap((workspace) =>
     workspace.destinations.map((item) => item.section),
   );
@@ -123,6 +123,7 @@ test("the navigation model lists every former destination and Settings tool exac
       "account",
       "settings",
       "media-settings",
+      "label-settings",
       "labels",
       "import-export",
       "data-sources",
@@ -431,6 +432,11 @@ test("phone bar: Today, Collection, Record, Activity and More; More holds the re
       within(more).getByRole("navigation", { name: "Sourcing" }),
     ).getByRole("link", { name: "Orders" }),
   ).toHaveAttribute("aria-current", "page");
+  const settings = within(more).getByRole("navigation", { name: "Settings" });
+  expect(
+    within(settings).getByRole("link", { name: "All settings" }),
+  ).toHaveAttribute("href", "#/settings-overview");
+  expect(within(settings).getAllByRole("list")).toHaveLength(1);
   await user.click(within(more).getByRole("button", { name: "Sign out" }));
   expect(onSignOut).toHaveBeenCalledTimes(1);
   await user.click(within(more).getByRole("link", { name: "Import / Export" }));
@@ -992,6 +998,8 @@ test.each([
   ["dashboard", "#/dashboard", "Today", "page"],
   ["settings-overview", "#/settings-overview", "Settings", "page"],
   ["account", "#/account", "Settings", "true"],
+  ["label-settings", "#/label-settings", "Settings", "true"],
+  ["labels", "#/labels", "Collection", "true"],
 ] as const)(
   "the rail is a navigation of links: on %s exactly one item is current",
   (section, hash, current, value) => {

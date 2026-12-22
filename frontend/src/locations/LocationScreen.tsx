@@ -1,3 +1,7 @@
+import { isLeavingPage } from "../shell/shownPage";
+import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
+import { StaleNotice } from "../components/async/StaleNotice";
+import { keepAfterFailedRead } from "../components/async/asyncState";
 import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import { HierarchyRow } from "../components/HierarchyRow";
@@ -70,7 +74,7 @@ const tComponents = getT(componentsCatalog);
 
 type DirectoryState =
   | { status: "loading" }
-  | { status: "ready"; locations: LocationResponse[] }
+  | { status: "ready"; locations: LocationResponse[]; failures?: number }
   | { status: "error" };
 type SaveState =
   | { status: "idle" }
@@ -533,6 +537,7 @@ export function LocationScreen({
   }
   useEffect(() => {
     const sync = () => {
+      if (isLeavingPage()) return;
       const next = readLocationTab();
       setDetailTab(next);
       setLastLocationTabKey(`${initialId ?? ""}:${next}`);
@@ -627,7 +632,7 @@ export function LocationScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setDirectory({ status: "error" });
+        else setDirectory(keepAfterFailedRead);
       });
     return () => {
       controller.abort();
@@ -993,6 +998,14 @@ export function LocationScreen({
           }
         />
       )}
+      {directory.status === "ready" && directory.failures && (
+        <StaleNotice
+          failures={directory.failures}
+          onRetry={() => {
+            setAttempt((value) => value + 1);
+          }}
+        />
+      )}
       <div className={initialId ? "location-detail-layout" : "reference-split"}>
         {!initialId && (
           <div className="directory-column">
@@ -1008,9 +1021,9 @@ export function LocationScreen({
                 <DirectoryResults count={matching.length} />
               )}
               {directory.status === "loading" && (
-                <p aria-live="polite" className="notice">
-                  {t("locationScreen.loadingLocations")}
-                </p>
+                <LoadingRegion label={t("locationScreen.loadingLocations")}>
+                  <DirectorySkeleton view="tree" results="line" />
+                </LoadingRegion>
               )}
               {directory.status === "error" && (
                 <div className="notice notice--error" role="alert">

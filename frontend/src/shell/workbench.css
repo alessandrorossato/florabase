@@ -140,12 +140,58 @@
       inset-inline: var(--space-2);
       inset-block-end: calc(var(--space-3) + 3.5rem + var(--space-1));
     }
+    .wb-shell--collapsed .wb-rail:has(.wb-connection) .wb-rail__search {
+      inset-block-end: calc(var(--space-3) + 7rem + 2 * var(--space-1));
+    }
     .wb-shell .wb-tab--utility {
       block-size: 3.5rem;
     }
   }
+  /* ASYNC-STATE-001: the one connection indicator, under Settings; nothing while all is well. */
+  .wb-shell .wb-connection {
+    position: relative;
+    flex: none;
+  }
+  .wb-shell .wb-connection__button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    inline-size: 100%;
+    min-block-size: 3.5rem;
+    padding: var(--space-1);
+    color: var(--rail-text);
+    background: transparent;
+    border: 1px solid var(--rail-text-muted);
+    border-radius: var(--radius-small);
+    box-shadow: none;
+    font: 600 0.6875rem/1.2 var(--font-ui);
+    white-space: nowrap;
+  }
+  .wb-shell .wb-connection__panel {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: calc(100% + var(--space-3));
+    z-index: var(--z-floating);
+    inline-size: 18rem;
+    padding: var(--space-3);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-normal);
+    font: var(--type-body);
+  }
+  .wb-shell .wb-connection__panel p {
+    margin: 0 0 var(--space-3);
+  }
+  .wb-shell .wb-connection__panel > :last-child {
+    margin-block-end: 0;
+  }
+
   .wb-shell .wb-rail__search:hover,
   .wb-shell .wb-tab:hover,
+  .wb-shell .wb-connection__button:hover,
   .wb-shell .wb-icon-button:hover {
     color: var(--rail-text);
     background: color-mix(in srgb, var(--rail-text) 9%, transparent);
@@ -437,6 +483,10 @@
     font: var(--type-eyebrow);
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+  /* Settings shows its pages by group; the phone strip keeps one line of links. */
+  .wb-link-group {
+    margin-block-start: var(--space-3);
   }
   .wb-group ul {
     display: grid;
@@ -732,6 +782,24 @@
       gap: var(--space-1);
       margin-inline-start: auto;
     }
+    .wb-shell .wb-connection {
+      margin-inline-start: auto;
+    }
+    .wb-shell .wb-connection + .wb-mobilebar {
+      margin-inline-start: 0;
+    }
+    .wb-shell .wb-connection__button {
+      flex-direction: row;
+      min-block-size: var(--control-height-touch);
+      padding-inline: var(--space-2);
+      border-color: transparent;
+    }
+    .wb-shell .wb-connection__panel {
+      position: fixed;
+      inset-block: calc(var(--wb-obscured-top) + var(--space-1)) auto;
+      inset-inline: var(--space-3);
+      inline-size: auto;
+    }
     .wb-shell .wb-icon-button {
       min-block-size: var(--control-height-touch);
       min-inline-size: var(--control-height-touch);
@@ -752,6 +820,7 @@
       display: none;
     }
     .wb-shell .wb-sections {
+      display: flex;
       overflow-x: auto;
       scrollbar-width: none;
     }
@@ -760,10 +829,21 @@
     .wb-shell--no-strip.wb-shell--collapsed .wb-panel {
       display: none;
     }
+    .wb-shell .wb-sections .wb-link-group {
+      display: contents;
+    }
+    .wb-shell .wb-sections .wb-group__title {
+      display: none;
+    }
     .wb-shell .wb-sections .wb-links {
       display: flex;
+      flex: none;
       gap: var(--space-2);
       padding: var(--space-2) var(--space-3);
+    }
+    .wb-shell .wb-sections .wb-link-group .wb-links {
+      padding-inline-start: 0;
+      margin-inline-start: calc(var(--space-2) - var(--space-3));
     }
     /* Strip links keep their label width and scroll; the panel rule lets list items shrink. */
     .wb-shell .wb-sections .wb-links > li {
@@ -923,18 +1003,6 @@
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1;
-  }
-  .wb-bottombar__record {
-    position: relative;
-  }
-  .wb-bottombar__record .wb-outbox-badge {
-    position: absolute;
-    inset-block-start: 0.25rem;
-    inset-inline-end: 0.35rem;
-    margin-inline-start: 0;
-    min-inline-size: 1.1rem;
-    block-size: 1.1rem;
-    font-size: 0.6875rem;
   }
   .wb-record .wb-record__action .control-icon {
     color: var(--primary);
@@ -1119,6 +1187,31 @@
   }
   .wb-more .wb-sign-out {
     inline-size: 100%;
+  }
+
+  /* ASYNC-STATE-001: another page is on its way while this one stays; not for quick changes. */
+  .wb-page-change {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: var(--z-overlay);
+    block-size: 3px;
+    background: var(--primary);
+    transform-origin: 0 50%;
+    animation: wb-page-change 4s ease-out 300ms both;
+  }
+  @keyframes wb-page-change {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(0.9);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wb-page-change {
+      animation: none;
+    }
   }
 
   /* MOBILE-UX-001 Android Back on Today: "press again to leave". */

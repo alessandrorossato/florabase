@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LoadingRegion, TimelineSkeleton } from "../components/async/Skeleton";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { StatusBadge } from "../components/WorkspaceUI";
@@ -225,7 +226,11 @@ export function HistoryScreen() {
           update({ ...filters, category });
         }}
       />
-      {loading && <p role="status">{t("historyScreen.loadingHistory")}</p>}
+      {loading && (
+        <LoadingRegion label={t("historyScreen.loadingHistory")}>
+          <TimelineSkeleton />
+        </LoadingRegion>
+      )}
       {error && (
         <div className="notice notice--error" role="alert">
           <p>{t("historyScreen.florabaseCouldNotLoadHistory")}</p>

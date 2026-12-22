@@ -1,5 +1,11 @@
 import { expectHeadingOrder } from "../test/headings";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -7,7 +13,7 @@ import { AuthContext, type AuthContextValue } from "../auth/context";
 import type { DashboardResponse } from "../collection/api";
 import { emptyOverview } from "../collection/dashboardFixtures";
 import { acquireTestAuth } from "../test/auth";
-import { SettingsOverview, WorkspaceHome } from "./WorkspaceHome";
+import { WorkspaceHome } from "./WorkspaceHome";
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock("../collection/api", async (importOriginal) => ({
@@ -84,6 +90,7 @@ test("Collection lists every sub-section once with grounded counts, views and fi
     "Plants",
     "Harvests",
     "Locations",
+    "Print labels",
   ]);
   expect(await screen.findByText("40")).toBeVisible();
   expect(within(tile("Seeds")).getByText(/active seed lots/)).toBeVisible();
@@ -104,6 +111,10 @@ test("Collection lists every sub-section once with grounded counts, views and fi
   ).toHaveAttribute("href", "#/seeds?action=create");
   // Sections without a count in the summary never show an invented one.
   expect(within(tile("Cuttings")).queryByText(/\d/)).toBeNull();
+  expect(screen.getByRole("link", { name: "Print labels" })).toHaveAttribute(
+    "href",
+    "#/labels",
+  );
   expect(screen.getByRole("link", { name: "Seeds" })).toHaveAttribute(
     "href",
     "#/seeds",
@@ -161,25 +172,34 @@ test("each home leads with indicators that combine its sections", async () => {
     screen.findByRole("region", { name: `Across ${name}` });
   let view = show("collection");
   let region = await glance("Collection");
-  expect(region).toHaveTextContent("Active items70");
+  // The indicators keep their place from the start; their values follow.
+  await waitFor(() => {
+    expect(region).toHaveTextContent("Active items70");
+  });
   expect(region).toHaveTextContent("Germination recorded75%");
   expect(native).not.toHaveBeenCalled();
   view.unmount();
   view = show("explore");
   region = await glance("Explore");
-  expect(region).toHaveTextContent("WFO confirmed38%");
+  await waitFor(() => {
+    expect(region).toHaveTextContent("WFO confirmed38%");
+  });
   expect(await within(region).findByText("75%")).toBeVisible();
   expect(
     within(region).getByRole("link", { name: "Native range recorded" }),
   ).toHaveAttribute("href", "#/native-ranges");
   // A failed optional read leaves its indicator out.
-  expect(within(region).queryByText("Origin sites mapped")).toBeNull();
+  await waitFor(() => {
+    expect(within(region).queryByText("Origin sites mapped")).toBeNull();
+  });
   view.unmount();
   show("sourcing");
   region = await glance("Sourcing");
   expect(await within(region).findByText("7")).toBeVisible();
-  expect(region).toHaveTextContent("Suppliers2");
-  expect(region).toHaveTextContent("Lots without an order3");
+  await waitFor(() => {
+    expect(region).toHaveTextContent("Suppliers2");
+    expect(region).toHaveTextContent("Lots without an order3");
+  });
 });
 
 test("a failed summary keeps every section usable and can be retried", async () => {
@@ -206,7 +226,7 @@ test("a revisit paints the last counts at once and re-reads them quietly", async
   show("collection");
   // No loading placeholder or late indicator row: the cached summary renders on the first paint.
   expect(screen.getByText("40")).toBeVisible();
-  expect(screen.queryByText("Loading count…")).toBeNull();
+  expect(screen.queryByText("Loading counts…")).toBeNull();
   expect(
     screen.getByRole("heading", { name: /Across Collection/ }),
   ).toBeVisible();
@@ -222,36 +242,5 @@ test("another session never sees the previous session's counts", async () => {
   get.mockReturnValue(new Promise(() => undefined));
   show("collection");
   expect(screen.queryByText("40")).toBeNull();
-  expect(screen.getAllByText("Loading count…").length).toBeGreaterThan(0);
-});
-
-test("the Settings overview lists every Settings section without reading counts (UX-01)", () => {
-  render(
-    <AuthContext.Provider value={auth}>
-      <SettingsOverview />
-    </AuthContext.Provider>,
-  );
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Settings" }),
-  ).toBeVisible();
-  const list = screen.getByRole("list", { name: "Settings sections" });
-  expect(
-    within(list)
-      .getAllByRole("heading", { level: 2 })
-      .map((heading) => heading.textContent),
-  ).toEqual([
-    "Account",
-    "Theme",
-    "Media",
-    "Labels",
-    "Import / Export",
-    "Data sources",
-    "Help",
-    "About",
-  ]);
-  expect(within(list).getByRole("link", { name: "Theme" })).toHaveAttribute(
-    "href",
-    "#/settings",
-  );
-  expect(get).not.toHaveBeenCalled();
+  expect(screen.getByRole("status")).toHaveTextContent("Loading counts…");
 });

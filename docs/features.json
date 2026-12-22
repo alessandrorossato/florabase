@@ -3044,6 +3044,26 @@
       "status": "implemented"
     },
     {
+      "id": "ASYNC-STATE-001",
+      "category": "ui",
+      "description": "Stable loading states: one model for first load, ready, refreshing and error, skeletons sized like the final content, section changes that keep the previous page, one connection indicator in the shell and one announcer for screen readers",
+      "acceptance_criteria": [
+        "Today, workspace homes, directories, record pages, Schedule, History and Media draw their final frame on first load with static skeletons that appear after 150 ms, are hidden from screen readers and never show an invented value",
+        "A refresh keeps the last value; a failed refresh keeps it, says it may be out of date and offers Retry; a failed first load offers Retry; a 401 goes to the session flow",
+        "After opening record A and then B, no data of A is shown under B, and after local midnight yesterday's lists are not shown as today's",
+        "On Today and the workspace homes one slow or failed part does not hide the others",
+        "A section change keeps the previous page until the next one can be drawn, with scroll, focus, title, Back and error recovery as before",
+        "One shell indicator shows offline, captures waiting with a link to the outbox, or sending, keeps Retry connection reachable, and shows nothing while all is well",
+        "Cumulative layout shift on Today and the Collection home is under 0.05 on a throttled connection at phone and desktop widths"
+      ],
+      "dependencies": [
+        "KPI-NO-REMOUNT-001",
+        "SHELL-A11Y-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TEST-DATA-001",
       "category": "testing",
       "description": "Deterministic synthetic golden dataset with independent copies for Feature Review, UAT and performance testing",
@@ -3919,6 +3939,27 @@
       ],
       "dependencies": [
         "UI-FOUNDATIONS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "SETTINGS-UX-001",
+      "category": "ui",
+      "description": "One settings contract (beta.15 wave 3a): shared SettingsPage, SettingsGroup and SettingRow, each setting says where it applies, settings pages in six groups, clearer names, and Print labels as a Collection action instead of a setting; no migration or API change",
+      "acceptance_criteria": [
+        "Account with API tokens and Android reminders, Appearance, Photo storage, QR destination, common-names language, Data sources, Help and About use SettingsPage and SettingsGroup, and every single setting is a SettingRow; tables stay tables",
+        "Every setting shows This browser, This device, This server or Your account as text that is also in the control's accessible description, and it matches where the value is stored",
+        "The Settings overview and the side panel show the same six groups (Account; Appearance; Data and media; Printing and labels; Import and export; Sources and help) from one list, each page once; the phone More sheet has an All settings link",
+        "`#/settings` is named Appearance and `#/media-settings` Photo storage; no two command palette entries share a name; existing routes keep working",
+        "Print labels is in Collection and on the + Record page; `#/labels`, `#/labels?kind=..&record=..`, `#/labels?qr=edit` and the Android scan actions work as before, and `#/labels` highlights Collection only",
+        "The read-only demo keeps its hidden sections hidden and shows no empty group",
+        "One h1 per page, 44px touch targets at 48rem and below, no horizontal overflow at 360px; `docs/develop/ui-contract.md` and the user guide describe the result",
+        "`make check`, `git diff --check origin/main HEAD`, touched tests, and paired 360x800 and 1440x900 light/dark screenshots pass; canonical FULL verification and operator delivery remain pending"
+      ],
+      "dependencies": [
+        "UI-FOUNDATIONS-001",
+        "FORM-VALIDATION-001"
       ],
       "priority": "P2",
       "status": "implemented"

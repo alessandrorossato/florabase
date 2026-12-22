@@ -1,4 +1,4 @@
-import { useContext, useId, useState } from "react";
+import { useContext, useState } from "react";
 import {
   activeCsrfToken,
   ApiError,
@@ -11,6 +11,7 @@ import {
   type UnlabelledCommonNamesPreview,
 } from "../botanical-identities/api";
 import { COMMON_NAME_LANGUAGE_CODES } from "../botanical-identities/names";
+import { SettingRow, SettingsGroup } from "./SettingsPage";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
 
@@ -21,7 +22,6 @@ export function CommonNamesLanguagePanel() {
   const authorized =
     auth?.state.status === "authenticated" && auth.capability.isAuthorized();
   const token = auth ? activeCsrfToken(auth.state) : null;
-  const selectId = useId();
   const [preview, setPreview] = useState<UnlabelledCommonNamesPreview | null>(
     null,
   );
@@ -89,80 +89,74 @@ export function CommonNamesLanguagePanel() {
     }
   }
 
+  const pending = preview !== null && preview.unlabelled_count > 0;
   return (
-    <section
-      className="settings-panel"
-      aria-labelledby="common-names-language-heading"
+    <SettingsGroup
+      title={t("commonNamesLanguage.heading")}
+      description={t("commonNamesLanguage.description")}
     >
-      <h2 id="common-names-language-heading">
-        {t("commonNamesLanguage.heading")}
-      </h2>
-      <p className="settings-panel__description">
-        {t("commonNamesLanguage.description")}
-      </p>
-      {!preview && (
-        <div className="common-names-language__controls">
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={loading}
-            onClick={() => void loadPreview()}
-          >
-            {loading
-              ? t("commonNamesLanguage.loading")
-              : t("commonNamesLanguage.previewAction")}
-          </button>
-        </div>
-      )}
-      {!loading && preview && (
-        <p className="common-names-language__count">
-          {preview.unlabelled_count === 0
+      <SettingRow
+        group={!pending}
+        label={t("commonNamesLanguage.languageLabel")}
+        description={
+          !loading &&
+          preview &&
+          (preview.unlabelled_count === 0
             ? t("commonNamesLanguage.nonePending")
             : t("commonNamesLanguage.previewCount", {
                 count: preview.unlabelled_count,
                 identities: preview.affected_identities,
-              })}
-        </p>
-      )}
-      {!loading && preview && preview.unlabelled_count > 0 && (
-        <div className="common-names-language__controls">
-          <div className="field">
-            <label htmlFor={selectId}>
-              {t("commonNamesLanguage.languageLabel")}
-            </label>
-            <select
-              id={selectId}
-              value={language}
-              disabled={applying}
-              onChange={(event) => {
-                setLanguage(event.target.value);
-              }}
-            >
-              {COMMON_NAME_LANGUAGE_CODES.map((code) => (
-                <option key={code} value={code}>
-                  {code.toUpperCase()}
-                </option>
-              ))}
-            </select>
-          </div>
-          <button
-            className="button--primary"
-            type="button"
-            disabled={applying || !token}
-            onClick={() => void applyLanguage()}
-          >
-            {applying
-              ? t("commonNamesLanguage.applying")
-              : t("commonNamesLanguage.applyAction")}
-          </button>
-        </div>
-      )}
-      {statusMessage && (
-        <p role="status" className="status-message">
-          {statusMessage}
-        </p>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </section>
+              }))
+        }
+        scope="server"
+        status={statusMessage}
+        error={error}
+      >
+        {(control) => (
+          <>
+            {!preview && (
+              <button
+                type="button"
+                className="button--secondary"
+                disabled={loading}
+                onClick={() => void loadPreview()}
+              >
+                {loading
+                  ? t("commonNamesLanguage.loading")
+                  : t("commonNamesLanguage.previewAction")}
+              </button>
+            )}
+            {!loading && pending && (
+              <>
+                <select
+                  {...control}
+                  value={language}
+                  disabled={applying}
+                  onChange={(event) => {
+                    setLanguage(event.target.value);
+                  }}
+                >
+                  {COMMON_NAME_LANGUAGE_CODES.map((code) => (
+                    <option key={code} value={code}>
+                      {code.toUpperCase()}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="button--primary"
+                  type="button"
+                  disabled={applying || !token}
+                  onClick={() => void applyLanguage()}
+                >
+                  {applying
+                    ? t("commonNamesLanguage.applying")
+                    : t("commonNamesLanguage.applyAction")}
+                </button>
+              </>
+            )}
+          </>
+        )}
+      </SettingRow>
+    </SettingsGroup>
   );
 }

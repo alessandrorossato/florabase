@@ -1,3 +1,4 @@
+import { isLeavingPage } from "../shell/shownPage";
 import { readDirectoryState, saveDirectoryState } from "../saved-views/state";
 
 export function mediaOffset(hash: string): number {
@@ -57,10 +58,13 @@ export function navigateMedia(hash: string, focusId?: string, replace = false) {
 }
 
 export function subscribeMediaRoute(sync: () => void) {
-  window.addEventListener("hashchange", sync);
-  window.addEventListener("popstate", sync);
+  const own = () => {
+    if (!isLeavingPage()) sync();
+  };
+  window.addEventListener("hashchange", own);
+  window.addEventListener("popstate", own);
   return () => {
-    window.removeEventListener("hashchange", sync);
-    window.removeEventListener("popstate", sync);
+    window.removeEventListener("hashchange", own);
+    window.removeEventListener("popstate", own);
   };
 }

@@ -1,3 +1,4 @@
+import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { PageFrame } from "../components/PageFrame";
 import { useEffect, useId, useState } from "react";
 
@@ -238,7 +239,9 @@ export function LineageHome() {
             {t("lineageHome.botanicalIdentitiesInTheCollection")}
           </h3>
           {identities === null && (
-            <p role="status">{t("lineageHome.loadingIdentities")}</p>
+            <LoadingRegion label={t("lineageHome.loadingIdentities")}>
+              <DirectorySkeleton view="cards" results="none" rows={12} />
+            </LoadingRegion>
           )}
           {identities === "error" && (
             <p className="notice notice--error" role="alert">

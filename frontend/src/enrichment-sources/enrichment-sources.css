@@ -1,4 +1,14 @@
 @layer features {
+  .setting-row .automatic-sources__languages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .setting-row .automatic-sources__languages input {
+    flex: 1 1 10rem;
+    width: auto;
+  }
   .identity-sources {
     display: grid;
     gap: var(--space-2);
@@ -11,44 +21,12 @@
     justify-content: space-between;
     gap: var(--space-2);
   }
-  .identity-sources__list,
-  .automatic-sources {
+  .identity-sources__list {
     display: grid;
     gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-  .automatic-sources li {
-    display: grid;
-    gap: 0.25rem;
-  }
-  .automatic-sources__online {
-    display: grid;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    margin-block-end: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-small);
-    background: var(--surface-subtle);
-  }
-  .automatic-sources__online-heading {
-    margin: 0;
-    font-size: 1rem;
-  }
-  .automatic-sources__languages {
-    display: grid;
-    gap: var(--space-2);
-  }
-  .automatic-sources__languages-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .automatic-sources__languages-row input {
-    min-width: 12rem;
-    flex: 1 1 12rem;
   }
   .identity-sources__row {
     display: flex;

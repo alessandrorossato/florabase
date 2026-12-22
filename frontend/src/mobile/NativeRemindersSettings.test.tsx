@@ -180,6 +180,13 @@ describe("NativeRemindersSettings", () => {
     expect(screen.getByText(/1 upcoming day scheduled/i)).toBeInTheDocument();
 
     const timeInput = screen.getByLabelText(/Daily reminder time/i);
+    // Reminders live in the app on this phone, never on the server.
+    for (const control of [
+      toggle,
+      timeInput,
+      screen.getByRole("checkbox", { name: /Include overdue activities/i }),
+    ])
+      expect(control).toHaveAccessibleDescription(/Applies to: This device$/);
     fireEvent.change(timeInput, { target: { value: "09:15" } });
     await waitFor(() => {
       expect(harness.adapter.schedule).toHaveBeenCalledTimes(2);
