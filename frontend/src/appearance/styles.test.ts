@@ -478,3 +478,14 @@ test("every disabled form control keeps an inactive background", () => {
     );
   expect(rule?.[1]).toContain("background: var(--surface-subtle)");
 });
+
+test("the taxonomy review panel keeps the workspace height so it can scroll (TAXONOMY-006)", () => {
+  // The workspace clips its overflow: a panel that grew to its content would lose its end.
+  // jsdom has no layout, so this guards the rule; the scroll itself is checked in a browser.
+  const css = readFileSync("src/taxonomy/explorer.css", "utf8");
+  const rule = css
+    .slice(css.indexOf(".taxonomy-screen .taxonomy-workspace {"))
+    .split("}")[0];
+  expect(rule).toContain("overflow: clip");
+  expect(rule).toContain("align-items: stretch");
+});

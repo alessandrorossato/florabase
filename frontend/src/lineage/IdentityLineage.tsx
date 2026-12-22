@@ -1,6 +1,6 @@
 import { PageFrame } from "../components/PageFrame";
 import { FullscreenStage } from "../components/FullscreenStage";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { ApiError, isExpectedAuthCancellation, requestJson } from "../auth/api";
 import { useAuth } from "../auth/context";
@@ -9,14 +9,20 @@ import { DetailEmptyState } from "../components/DetailEmptyState";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 
 import { LifecycleStatus } from "../components/WorkspaceUI";
-import { OriginNote } from "./AncestryExplorer";
+import { Icon, type IconName } from "../components/Icon";
+import { usePhoneWidth } from "../components/usePhoneWidth";
+import { useProtectedImage } from "../photos/useProtectedImage";
+import { Evidence, OriginNote } from "./AncestryExplorer";
 import {
   buildForest,
-  forestLines,
   nodeKey,
+  recordedLines,
   type GraphNode,
   type IdentityLineageGraph,
+  type LineageForest,
   type LineItem,
+  type RecordedLine,
+  type RecordedParent,
 } from "./identityForest";
 import {
   ancestryHref,
@@ -35,78 +41,389 @@ const t = getT(lineageCatalog);
 const nameOf = (node: GraphNode) =>
   node.record.label ?? lineageFallbackLabels[node.record.kind];
 
-function NodeCard({ node }: { node: GraphNode }) {
-  const { record } = node;
+const kindIcons: Record<GraphNode["record"]["kind"], IconName> = {
+  seed_lot: "seed",
+  sowing: "sprout",
+  plant: "plant",
+  plant_group: "layers",
+  vegetative_lot: "cutting",
+  propagation_attempt: "sprout",
+};
+
+/** Lifecycles that need no word under a node: the item is simply there or went on as planned. */
+const quietLifecycles = new Set(["active", "completed", "available"]);
+const statusWord = (node: GraphNode) => {
+  const { lifecycle } = node.record;
+  return lifecycle.charAt(0).toUpperCase() + lifecycle.slice(1);
+};
+
+/** Decorative: the control that holds it names the record and says when it is a species photo. */
+function NodePhoto({ node }: { node: GraphNode }) {
+  const [target, media] = useProtectedImage({
+    rawUrl: node.photo?.thumbnail_url,
+  });
   return (
-    <article
-      className="ancestry-node identity-lineage__node"
-      data-kind={record.kind}
-      data-outside={node.in_identity ? undefined : "true"}
-    >
-      <p className="ancestry-node__meta">
-        <span>{lineageKindLabels[record.kind]}</span>
-        {!node.in_identity && (
-          <span>{t("identityLineage.outsideThisIdentity")}</span>
-        )}
-      </p>
-      <a
-        className="ancestry-node__name"
-        href={recordHref(record.kind, record.id)}
-      >
-        {nameOf(node)}
-      </a>
-      <p className="ancestry-node__facts">
-        <LifecycleStatus state={record.lifecycle} />
-        {!node.in_identity && "botanical_identity" in record && (
-          <span>{record.botanical_identity.display_label}</span>
-        )}
-        <a
-          className="ancestry-node__focus"
-          href={ancestryHref(record.kind, record.id)}
-          aria-label={t("identityLineage.exploreAncestryFrom", {
-            nameOf: nameOf(node),
-          })}
-        >
-          {t("identityLineage.ancestry")}
-        </a>
-      </p>
-    </article>
+    <span ref={target} className="lineage-photo" aria-hidden="true">
+      {media.src ? (
+        <img src={media.src} alt="" decoding="async" />
+      ) : (
+        <Icon name={kindIcons[node.record.kind]} />
+      )}
+    </span>
   );
 }
 
-function Branch({ item }: { item: LineItem }) {
-  const { node, parentKind } = item;
-  const verb = parentKind
-    ? lineageVerbs[`${parentKind}>${node.record.kind}`]
-    : undefined;
-  if (item.reference)
-    return (
-      <li>
-        {verb && <span className="ancestry-verb">{verb}</span>}
-        <p className="identity-lineage__reference">
-          {t.rich("identityLineage.shownAbove", {
-            nameOf: nameOf(node),
-            a: (chunks) => (
-              <a href={recordHref(node.record.kind, node.record.id)}>
-                {chunks}
-              </a>
-            ),
-          })}
-        </p>
-      </li>
-    );
+interface TreeProps {
+  selectedKey: string;
+  select: (key: string) => void;
+  parentCount: (node: GraphNode) => number;
+}
+
+function TreeNode({
+  node,
+  reference = false,
+  selectedKey,
+  select,
+  parentCount,
+}: TreeProps & { node: GraphNode; reference?: boolean }) {
+  const key = nodeKey(node);
+  const parents = parentCount(node);
+  const words = [
+    ...(reference ? [t("identityLineage.alsoShown")] : []),
+    ...(quietLifecycles.has(node.record.lifecycle) ? [] : [statusWord(node)]),
+    ...(node.in_identity ? [] : [t("identityLineage.outsideThisIdentity")]),
+    ...(parents > 1
+      ? [t("identityLineage.parentCount", { count: parents })]
+      : []),
+  ];
+  const label = [
+    nameOf(node),
+    lineageKindLabels[node.record.kind],
+    ...words,
+    ...(node.photo?.source === "identity_cover"
+      ? [t("identityLineage.speciesPhoto")]
+      : []),
+  ].join(", ");
+  return (
+    <button
+      type="button"
+      className="lineage-node"
+      data-kind={node.record.kind}
+      data-outside={node.in_identity ? undefined : "true"}
+      data-reference={reference ? "true" : undefined}
+      aria-pressed={key === selectedKey}
+      aria-label={label}
+      title={nameOf(node)}
+      onClick={() => {
+        select(key);
+      }}
+    >
+      <span className="lineage-node__picture">
+        <NodePhoto node={node} />
+        <span className="lineage-node__kind" aria-hidden="true">
+          <Icon name={kindIcons[node.record.kind]} />
+        </span>
+      </span>
+      <span className="lineage-node__text">
+        <span className="lineage-node__name">{nameOf(node)}</span>
+        {words.length > 0 && (
+          <span className="lineage-node__words">{words.join(" · ")}</span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+function Branch({ item, ...tree }: TreeProps & { item: LineItem }) {
   return (
     <li>
-      {verb && <span className="ancestry-verb">{verb}</span>}
-      <NodeCard node={node} />
+      <TreeNode node={item.node} reference={item.reference} {...tree} />
       {item.children.length > 0 && (
-        <ul className="ancestry-tree">
+        <ul>
           {item.children.map((child) => (
-            <Branch key={nodeKey(child.node)} item={child} />
+            <Branch key={nodeKey(child.node)} item={child} {...tree} />
           ))}
         </ul>
       )}
     </li>
+  );
+}
+
+/** The seed parent alone reads as "produced this"; roles are named once pollen is recorded. */
+function relationship(parent: GraphNode, child: GraphNode, roles: string[]) {
+  if (roles.includes("pollen"))
+    return roles.includes("seed")
+      ? t("identityLineage.seedAndPollenParent")
+      : t("identityLineage.pollenParent");
+  return t("identityLineage.verbThis", {
+    verb: lineageVerbs[`${parent.record.kind}>${child.record.kind}`] ?? "",
+  });
+}
+
+function SelectedRecord({
+  node,
+  parents,
+  select,
+}: {
+  node: GraphNode;
+  parents: RecordedParent[];
+  select: (key: string) => void;
+}) {
+  const { record } = node;
+  const name = nameOf(node);
+  return (
+    <section
+      className="lineage-selected"
+      aria-label={t("identityLineage.selectedItem")}
+    >
+      <NodePhoto node={node} />
+      <div className="lineage-selected__facts" aria-live="polite">
+        <p className="lineage-selected__title">
+          <strong>{name}</strong>
+          <span>{lineageKindLabels[record.kind]}</span>
+          <LifecycleStatus state={record.lifecycle} />
+          {!node.in_identity && (
+            <span>
+              {t("identityLineage.outsideThisIdentity")}
+              {"botanical_identity" in record &&
+                `: ${record.botanical_identity.display_label}`}
+            </span>
+          )}
+          {node.photo?.source === "identity_cover" && (
+            <span>{t("identityLineage.speciesPhoto")}</span>
+          )}
+        </p>
+        {parents.length === 0 ? (
+          node.in_identity && <OriginNote node={node} />
+        ) : (
+          <>
+            <ul
+              className="lineage-selected__parents"
+              aria-label={t("identityLineage.recordedParents")}
+            >
+              {parents.map(({ node: parent, roles }) => (
+                <li key={nodeKey(parent)}>
+                  {t.rich("identityLineage.parentRelationship", {
+                    relationship: relationship(parent, node, roles),
+                    parent: (
+                      <button
+                        type="button"
+                        className="button--quiet"
+                        onClick={() => {
+                          select(nodeKey(parent));
+                        }}
+                      >
+                        {nameOf(parent)}
+                      </button>
+                    ),
+                  })}
+                </li>
+              ))}
+            </ul>
+            <Evidence node={node} parentKind={parents[0].node.record.kind} />
+          </>
+        )}
+      </div>
+      <p className="lineage-selected__actions">
+        <a
+          className="button-link button--secondary"
+          href={ancestryHref(record.kind, record.id)}
+          aria-label={t("identityLineage.exploreAncestryFrom", {
+            nameOf: name,
+          })}
+        >
+          {t("identityLineage.ancestry")}
+        </a>
+        <a
+          className="button-link button--secondary"
+          href={recordHref(record.kind, record.id)}
+          aria-label={t("identityLineage.openItem", { nameOf: name })}
+        >
+          {t("identityLineage.open")}
+        </a>
+      </p>
+    </section>
+  );
+}
+
+/** Up to three pictures that tell lines apart: different photos first, the root's always. */
+function linePictures(nodes: GraphNode[]): GraphNode[] {
+  const seen = new Set<string>();
+  const pictures = nodes.filter((node) => {
+    const url = node.photo?.thumbnail_url;
+    if (!url || seen.has(url)) return false;
+    seen.add(url);
+    return true;
+  });
+  return pictures.length > 0 ? pictures.slice(0, 3) : nodes.slice(0, 1);
+}
+
+const ALONE = "alone";
+
+/** One recorded line at a time as a photo tree, with the selected record described below it. */
+function LineageStage({
+  graph,
+  forest,
+  lines,
+  titleId,
+}: {
+  graph: IdentityLineageGraph;
+  forest: LineageForest;
+  lines: RecordedLine[];
+  titleId: string;
+}) {
+  const phone = usePhoneWidth();
+  const groups = [
+    ...lines.map((line) => ({
+      key: line.key,
+      label: nameOf(line.root.node),
+      nodes: line.nodes,
+      root: line.root,
+    })),
+    ...(forest.independent.length > 0
+      ? [
+          {
+            key: ALONE,
+            label: t("identityLineage.onTheirOwn"),
+            nodes: forest.independent,
+            root: null,
+          },
+        ]
+      : []),
+  ];
+  const [chosen, setChosen] = useState({
+    group: groups[0].key,
+    record: nodeKey(groups[0].nodes[0]),
+  });
+  const group = groups.find(({ key }) => key === chosen.group) ?? groups[0];
+  const selected =
+    group.nodes.find((node) => nodeKey(node) === chosen.record) ??
+    group.nodes[0];
+  const showGroup = (key: string) => {
+    const next = groups.find((item) => item.key === key);
+    if (next) setChosen({ group: key, record: nodeKey(next.nodes[0]) });
+  };
+  // A second parent can start another line: selecting it moves there.
+  const select = (record: string) => {
+    const holds = (item: (typeof groups)[number]) =>
+      item.nodes.some((node) => nodeKey(node) === record);
+    const target = holds(group) ? group : groups.find(holds);
+    if (target) setChosen({ group: target.key, record });
+  };
+  // The parent buttons leave with the selection they describe: focus follows to the tree.
+  const canvas = useRef<HTMLDivElement>(null);
+  const followFocus = useRef(false);
+  useEffect(() => {
+    if (!followFocus.current) return;
+    followFocus.current = false;
+    canvas.current
+      ?.querySelector<HTMLElement>('[aria-pressed="true"]')
+      ?.focus();
+  }, [chosen]);
+  const selectParent = (record: string) => {
+    followFocus.current = true;
+    select(record);
+  };
+  const tree: TreeProps = {
+    selectedKey: nodeKey(selected),
+    select,
+    parentCount: (node) => forest.parents.get(nodeKey(node))?.length ?? 0,
+  };
+  const count = (nodes: GraphNode[]) =>
+    t("identityLineage.itemCount", { count: nodes.length });
+  return (
+    <FullscreenStage
+      className="lineage-stage lineage-tree-stage"
+      titleId={`${titleId}-lines`}
+      title={t("identityLineage.recordedLinesPlain")}
+      label={t("identityLineage.recordedLinesVariantAlt")}
+    >
+      <div className="lineage-tree-stage__body">
+        {phone ? (
+          <label className="lineage-lines__select">
+            {t("identityLineage.showLine")}
+            <select
+              value={group.key}
+              onChange={(event) => {
+                showGroup(event.target.value);
+              }}
+            >
+              {groups.map(({ key, label, nodes }) => (
+                <option key={key} value={key}>
+                  {`${label} · ${count(nodes)}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <ul
+            className="lineage-lines"
+            aria-label={t("identityLineage.recordedLinesPlain")}
+          >
+            {groups.map(({ key, label, nodes }) => (
+              <li key={key}>
+                <button
+                  type="button"
+                  aria-pressed={key === group.key}
+                  onClick={() => {
+                    showGroup(key);
+                  }}
+                >
+                  <span className="lineage-lines__pictures">
+                    {linePictures(nodes).map((node) => (
+                      <NodePhoto key={nodeKey(node)} node={node} />
+                    ))}
+                  </span>
+                  <span className="lineage-lines__text">
+                    <strong>{label}</strong>
+                    <span>{count(nodes)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div
+          key={group.key}
+          ref={canvas}
+          className="lineage-canvas"
+          role="group"
+          aria-label={group.label}
+        >
+          {group.root ? (
+            <ul className="lineage-tree">
+              <Branch item={group.root} {...tree} />
+            </ul>
+          ) : (
+            <>
+              <p className="lineage-canvas__note">
+                {t("identityLineage.onTheirOwnNote")}
+              </p>
+              <ul className="lineage-alone">
+                {group.nodes.map((node) => (
+                  <li key={nodeKey(node)}>
+                    <TreeNode node={node} {...tree} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </div>
+      <SelectedRecord
+        node={selected}
+        parents={forest.parents.get(nodeKey(selected)) ?? []}
+        select={selectParent}
+      />
+      {graph.truncated && (
+        <p className="notice" role="note">
+          {t("identityLineage.showingTheFirstOfRecords", {
+            limit: graph.limit,
+            total: graph.total,
+          })}
+        </p>
+      )}
+    </FullscreenStage>
   );
 }
 
@@ -117,7 +434,7 @@ type State =
   | { status: "ready"; value: IdentityLineageGraph };
 
 /**
- * Recorded lineage across every record of one Botanical identity: each independent start
+ * Recorded lineage across every record of one Botanical identity: one line at a time,
  * with its recorded descendants, plus records explicitly linked from other identities.
  */
 export function IdentityLineage({ identityId }: { identityId: string }) {
@@ -190,9 +507,8 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
 
   const graph = state.value;
   const forest = buildForest(graph);
-  const lineItems = forestLines(forest);
+  const lines = recordedLines(forest);
   const identity = graph.botanical_identity;
-  const relationships = graph.edges.length;
   return (
     <section className="ancestry-explorer" aria-labelledby={titleId}>
       <Breadcrumbs
@@ -207,7 +523,15 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
         title={identity.display_label}
         titleId={titleId}
         titleClassName="scientific-name"
-        description={t("identityLineage.everyRecordOfThisIdentity")}
+        description={
+          graph.total > 0
+            ? t("identityLineage.summary", {
+                total: graph.total,
+                lines: lines.length,
+                alone: forest.independent.length,
+              })
+            : undefined
+        }
         actions={
           <a
             className="button-link button--secondary"
@@ -220,86 +544,19 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
       <InfoDisclosure label={t("identityLineage.howIdentityLineageIsBuilt")}>
         <p>{t("identityLineage.everySeedLotSowingPlant")}</p>
       </InfoDisclosure>
-      {graph.truncated && (
-        <p className="notice" role="note">
-          {t("identityLineage.showingTheFirstOfRecords", {
-            limit: graph.limit,
-            total: graph.total,
-          })}
-        </p>
-      )}
       {graph.total === 0 && (
         <DetailEmptyState>
           {t("identityLineage.noRecordsUseThisIdentity")}
         </DetailEmptyState>
       )}
-
-      <div
-        className="lineage-overview"
-        aria-label={t("identityLineage.identityLineageCounts")}
-      >
-        <span>
-          {t.rich("identityLineage.records", {
-            total: String(graph.total),
-            strong: (chunks) => <strong>{chunks}</strong>,
-          })}
-        </span>
-        <span>
-          {t.rich("identityLineage.recordedRelationships", {
-            relationships: String(relationships),
-            strong: (chunks) => <strong>{chunks}</strong>,
-          })}
-        </span>
-        <span>
-          {t.rich("identityLineage.recordedLines", {
-            length: String(lineItems.length),
-            strong: (chunks) => <strong>{chunks}</strong>,
-          })}
-        </span>
-        <span>
-          {t.rich("identityLineage.withoutRelationships", {
-            length: String(forest.independent.length),
-            strong: (chunks) => <strong>{chunks}</strong>,
-          })}
-        </span>
-      </div>
-      {lineItems.length > 0 && (
-        <FullscreenStage
-          className="ancestry-section lineage-stage"
-          titleId={`${titleId}-lines`}
-          title={t("identityLineage.recordedLinesPlain")}
-          label={t("identityLineage.recordedLinesVariantAlt")}
-        >
-          <ul className="identity-lineage__roots">
-            {lineItems.map((line) => (
-              <li key={nodeKey(line.node)} className="identity-lineage__line">
-                {line.node.in_identity && <OriginNote node={line.node} />}
-                <ul className="ancestry-tree">
-                  <Branch item={line} />
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </FullscreenStage>
-      )}
-
-      {forest.independent.length > 0 && (
-        <section
-          className="ancestry-section lineage-stage"
-          aria-labelledby={`${titleId}-independent`}
-        >
-          <h3 id={`${titleId}-independent`}>
-            {t("identityLineage.withoutRecordedRelationships")}
-          </h3>
-          <ul className="identity-lineage__independent">
-            {forest.independent.map((node) => (
-              <li key={nodeKey(node)}>
-                <NodeCard node={node} />
-                <OriginNote node={node} />
-              </li>
-            ))}
-          </ul>
-        </section>
+      {(lines.length > 0 || forest.independent.length > 0) && (
+        <LineageStage
+          key={identity.id}
+          graph={graph}
+          forest={forest}
+          lines={lines}
+          titleId={titleId}
+        />
       )}
     </section>
   );

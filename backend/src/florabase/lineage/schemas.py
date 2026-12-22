@@ -144,7 +144,15 @@ class AncestryResponse(BaseModel):
     children: AncestryChildren
 
 
+class LineagePhoto(BaseModel):
+    """A stored thumbnail: the record's own photo, or its species' cover as a reference."""
+
+    thumbnail_url: str
+    source: Literal["record", "identity_cover"]
+
+
 class IdentityLineageNode(AncestryNode):
+    photo: LineagePhoto | None = None
     # False for a record outside the identity that one of its records is explicitly linked to.
     in_identity: bool
 

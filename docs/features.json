@@ -1820,6 +1820,23 @@
       "status": "verified"
     },
     {
+      "id": "LINEAGE-005",
+      "category": "lineage",
+      "description": "Identity lineage as a photo tree with the selected record described below it",
+      "acceptance_criteria": [
+        "The identity page lists recorded lines and shows one at a time as a tree of photos with kind icon and name; status, other identity and second parents are words, never colour alone",
+        "Selecting a record shows its kind, status, origin, recorded parents, evidence, Ancestry and Open; records without relationships are listed on their own",
+        "Photos are the record's own, else the species cover marked as Species photo, else the kind icon; only stored copies are used and the query count does not grow with the records",
+        "Nodes are buttons in nested lists, and at phone width the line list is a selector and the tree scrolls in its own box"
+      ],
+      "dependencies": [
+        "LINEAGE-004",
+        "CROSS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "CROSS-001",
       "category": "lineage",
       "description": "Record crosses (pollinations) with seed and pollen parents (collection record, external parent, open, unknown or self), link harvested seed lots to a cross, extend lineage integrity to pollen edges and render a two-parent pedigree",
@@ -2288,6 +2305,20 @@
       "status": "implemented"
     },
     {
+      "id": "TAXONOMY-006",
+      "category": "taxonomy",
+      "description": "The taxonomy review panel scrolls to its last candidate",
+      "acceptance_criteria": [
+        "On screens wider than 850 px, in tree and list view, a review longer than the workspace scrolls inside its own panel, so every candidate and Confirm can be reached with the wheel and the keyboard",
+        "The panel beside it keeps its own scroll, and the phone layout is unchanged"
+      ],
+      "dependencies": [
+        "TAXONOMY-005"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "IDENTITY-USAGE-001",
       "category": "taxonomy",
       "description": "Show every dependency of a BotanicalIdentity in one place, return structured delete blockers, auto-purge source-derived enrichment provenance on delete, allow opt-in cover removal on delete, and offer duplicate merge from the delete dialog",
@@ -2556,6 +2587,23 @@
       "dependencies": [
         "MAPS-DISTRIBUTION-001",
         "ENRICHMENT-006"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "MAPS-BASEMAP-001",
+      "category": "ux",
+      "description": "One bundled natural-relief background shared by every Leaflet map",
+      "acceptance_criteria": [
+        "Collection origins, provenance sites and Species distribution show shaded relief with 1:50m land, lakes, rivers, borders and country names, tuned for light and dark, and make no external request",
+        "The relief gives way to the plain map as it would start to blur; if it cannot load the plain map stays, and if the lines cannot load the existing notice appears",
+        "Markers, accuracy rings, density classes and the optional online basemap are unchanged and readable over the background, whose files load only when a map opens",
+        "Both files are rebuilt by a script from public-domain Natural Earth archives pinned by checksum"
+      ],
+      "dependencies": [
+        "MAPS-DISTRIBUTION-002",
+        "MAPS-ORIGINS-001"
       ],
       "priority": "P2",
       "status": "implemented"

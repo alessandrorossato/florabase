@@ -1,0 +1,61 @@
+@layer features {
+  /* The bundled map background (MAPS-BASEMAP-001). Colours come from the palette, so the plain
+   map follows the theme; the relief photograph is tuned per appearance to stay behind markers. */
+  .leaflet-container.has-basemap {
+    /* The relief's own sea, so the map has no edge where the image ends or fades out. */
+    --basemap-sea: color-mix(in srgb, var(--info) 48%, var(--surface));
+    background: var(--basemap-sea);
+  }
+  :root[data-appearance="dark"] .leaflet-container.has-basemap {
+    --basemap-sea: color-mix(in srgb, var(--info) 21%, var(--background));
+  }
+  .basemap-land {
+    fill: var(--surface);
+    fill-opacity: 1;
+    stroke: none;
+  }
+  .basemap-coast {
+    fill: none;
+    stroke: var(--border-strong);
+    stroke-width: 0.8px;
+  }
+  .basemap-border {
+    stroke: var(--border-strong);
+    stroke-width: 0.8px;
+    stroke-opacity: 0.7;
+  }
+  .basemap-lake {
+    fill: var(--basemap-sea);
+    fill-opacity: 0.8;
+    stroke: var(--border-strong);
+    stroke-width: 0.4px;
+  }
+  .basemap-river {
+    stroke: var(--info);
+    stroke-width: 0.7px;
+    stroke-opacity: 0.45;
+  }
+  img.basemap-relief {
+    filter: saturate(0.6) brightness(1.12) contrast(0.85);
+  }
+  :root[data-appearance="dark"] img.basemap-relief {
+    filter: brightness(0.34) saturate(0.8) contrast(1.1);
+  }
+  .basemap-name {
+    display: grid;
+    place-items: center;
+    color: var(--text-muted);
+    font: var(--type-label);
+    white-space: nowrap;
+  }
+  .basemap-name > span {
+    text-shadow:
+      0 0 3px var(--surface),
+      0 0 3px var(--surface);
+  }
+  @media print, (forced-colors: active) {
+    .leaflet-basemap-relief-pane {
+      display: none;
+    }
+  }
+}

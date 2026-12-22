@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => {
   return {
     map,
     layer,
+    addBasemap: vi.fn(() => Promise.resolve()),
     createMap: vi.fn(() => map),
     tileLayer: vi.fn(() => layer),
     overlayConstruct: vi.fn(),
@@ -31,11 +32,10 @@ const mocks = vi.hoisted(() => {
 vi.mock("leaflet", () => ({
   map: mocks.createMap,
   tileLayer: mocks.tileLayer,
-  polygon: vi.fn(() => mocks.layer),
   latLngBounds: vi.fn((a: unknown, b: unknown) => [a, b]),
 }));
-vi.mock("../native-ranges/geometry", () => ({
-  loadGeometry: vi.fn(() => Promise.resolve({ units: {}, regions: {} })),
+vi.mock("../maps/basemap", () => ({
+  addBasemap: mocks.addBasemap,
 }));
 vi.mock("./DensityGridLayer", () => ({
   WORLD_BOUNDS: "world-bounds",
@@ -68,9 +68,11 @@ test("saved grid renders on one bounded regional map, refresh keeps the viewport
     />,
   );
   await waitFor(() => {
+    // GBIF here; the shared background adds its own source.
     expect(mocks.map.attributionControl.addAttribution).toHaveBeenCalledTimes(
-      2,
+      1,
     );
+    expect(mocks.addBasemap).toHaveBeenCalledTimes(1);
   });
   expect(mocks.tileLayer).not.toHaveBeenCalled();
   expect(mocks.createMap).toHaveBeenCalledTimes(1);
@@ -163,9 +165,11 @@ test("revealed panes resize the existing map and disconnect on unmount", () => {
 test("theme changes keep the map and the saved grid layer without network requests", async () => {
   render(<OccurrenceDensityMap identityId="identity" grid={grid} />);
   await waitFor(() => {
+    // GBIF here; the shared background adds its own source.
     expect(mocks.map.attributionControl.addAttribution).toHaveBeenCalledTimes(
-      2,
+      1,
     );
+    expect(mocks.addBasemap).toHaveBeenCalledTimes(1);
   });
   const fetch = vi.spyOn(globalThis, "fetch");
   window.florabaseAppearance.setAppearance("dark");

@@ -4,7 +4,6 @@ import {
   latLngBounds,
   map as createMap,
   marker as createMarker,
-  polygon,
   tileLayer,
   type Layer,
   type Map as LeafletMap,
@@ -13,7 +12,7 @@ import {
 } from "leaflet";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { loadGeometry } from "../native-ranges/geometry";
+import { addBasemap } from "../maps/basemap";
 import { mapRuntimeConfig } from "./config";
 import "./origins.css";
 import { FullscreenButton } from "../components/FullscreenButton";
@@ -143,44 +142,10 @@ export function ProvenanceMap({
       maxZoom: 19,
     }).setView([20, 0], 2);
     mapRef.current = map;
-    map.createPane("origins-context").style.zIndex = "150";
-    let active = true;
-    void loadGeometry()
-      .then((geometry) => {
-        if (!active) return;
-        for (const path of Object.values(geometry.units)) {
-          // Existing bundled equirectangular drawing vertices, reprojected through Leaflet.
-          const rings = path
-            .split("M")
-            .filter(Boolean)
-            .map((ring) =>
-              ring
-                .replace(/Z/g, "")
-                .split("L")
-                .map((point) => {
-                  const [x, y] = point.split(",").map(Number);
-                  return [
-                    Math.max(-85.051, Math.min(85.051, 90 - y / 2)),
-                    x / 2 - 180,
-                  ] as [number, number];
-                }),
-            );
-          polygon(rings, {
-            pane: "origins-context",
-            interactive: false,
-            color: "var(--border-strong)",
-            weight: 0.5,
-            fillColor: "var(--surface)",
-            fillOpacity: 1,
-          }).addTo(map);
-        }
-        map.attributionControl.addAttribution(
-          'Context: <a href="https://www.naturalearthdata.com/">Natural Earth</a> · 1:110m, public domain',
-        );
-      })
-      .catch(() => {
-        if (active) setLocalError(true);
-      });
+    const basemap = new AbortController();
+    addBasemap(map, basemap.signal).catch(() => {
+      if (!basemap.signal.aborted) setLocalError(true);
+    });
     const resize = () => {
       if (container.clientWidth > 0 && container.clientHeight > 0)
         map.invalidateSize({ pan: false, animate: false });
@@ -191,7 +156,7 @@ export function ProvenanceMap({
     window.addEventListener("resize", resize);
     const markers = markersRef.current;
     return () => {
-      active = false;
+      basemap.abort();
       observer?.disconnect();
       window.removeEventListener("resize", resize);
       layersRef.current = [];

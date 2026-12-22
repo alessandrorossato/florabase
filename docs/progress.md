@@ -2,6 +2,46 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Batch beta.15 E (`ci/batch-beta15-e`)
+
+- Integrated three sources on `origin/main` `1d300a49`, in merge order: `TAXONOMY-006`
+  (`fix/taxonomy-006` `a1dd9be9`), `MAPS-BASEMAP-001` (`feat/maps-basemap-001` `7d3d22ac`) and
+  `LINEAGE-005` (`feat/lineage-005` `77d488e2`). Each enters through a `-main` branch that merges
+  `1d300a49` into it; only `docs/progress.md`, `docs/features.json` and `docs/release/scope-v1.json`
+  conflicted, and both sides were kept. OpenAPI regenerated on the lineage branch with no drift.
+  `feat/lineage-005-main` adds a unit test for photo resolution, because the merged batch fell to
+  89.97% backend unit coverage, and registers the new lineage photo integration test for the
+  verification gate. No migration.
+
+## 2026-12-22 — Taxonomy review panel scrolls (`TAXONOMY-006`)
+
+- While a taxon was being chosen the workspace lost its `stretch` alignment: the review panel grew
+  to its content and `overflow: clip` hid the end, so nothing could scroll. Not a regression of
+  `PROD-FIX-001`, whose focus change assumed a scrolling panel. One CSS rule in `explorer.css`.
+- Checks: Chromium with 20 candidates, tree and list, 1440x900 and 1920x950: the wheel reaches the
+  end of the panel (`scrollTop` 1254 of 1255 and 822 of 823); 390 px unchanged. Source guard in
+  `appearance/styles.test.ts`.
+
+## 2026-12-22 — Natural relief behind the maps (`MAPS-BASEMAP-001`)
+
+- Collection origins, provenance sites and Species distribution share one bundled background
+  (`frontend/src/maps/basemap.ts`): Natural Earth relief, 1:50m land, lakes, rivers, borders and
+  country names. The relief fades out from zoom 5. Native ranges keeps its own 1:110m drawing.
+- Size: 554 KB relief plus 168 KB of gzipped lines, in separate files that only a map requests.
+- `scripts/generate_map_basemap.py` rebuilds both from archives pinned by SHA-256.
+- The "Coordinates recorded" badge in Provenance sites uses the interface font again.
+- Checks: map suites, dark and light Chromium captures at four zoom levels, all five density classes
+  over mountains, forest, desert, ice and sea.
+
+## 2026-12-22 — Lineage as a photo tree (`LINEAGE-005`)
+
+- `GET /lineage/identities/{id}/graph` adds an optional stored `photo` per node (own photo, else
+  species cover) with a constant number of queries. No migration.
+- The identity lineage page is a list of lines, one line as a photo tree and a strip for the selected
+  record. Pollen parents are named; before, a cross looked like a second producer.
+- Checks: lineage suites (backend on PostgreSQL, frontend), Chromium at 1440x900 dark and 390x844
+  light, keyboard, full screen, a cross inside and outside the identity, records without photos.
+
 ## 2026-12-21 — Batch beta.15 D (`ci/batch-beta15-d`)
 
 - Integrated four sources on `origin/main` `30b2c265`, in merge order: `IDENTITY-USAGE-001`
