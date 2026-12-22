@@ -658,7 +658,6 @@
     overflow-y: auto;
     padding: 0.25rem;
   }
-  .media-grid,
   .media-picker-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
@@ -827,12 +826,6 @@
     }
     .media-detail-overview {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .media-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .media-grid .media-image {
-      height: 9rem;
     }
     .media-link-list .actions {
       width: 100%;

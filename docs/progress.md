@@ -2,6 +2,13 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — Media as a photo gallery (`MEDIA-GALLERY-001`)
+
+- The Media list shows whole photos in justified rows by month added, with names on hover and focus,
+  and **Show more** instead of Previous and Next. The address keeps the position, so Back and refresh
+  return to the same place. Frontend only; the detail page, preview and edit dialog are unchanged.
+  Thumbnails stay at 320 px and look slightly soft in tall rows on high-density screens.
+
 ## 2026-12-22 — Batch beta.15 G (`ci/batch-beta15-g`)
 
 - Integrated on `origin/main` `1890cb55`, in order: `SETTINGS-UX-001` (`feat/settings-ux-001` `ae407a8a`),

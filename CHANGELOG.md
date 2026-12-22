@@ -85,6 +85,10 @@ to know.
 - **Lineage as a photo tree (`LINEAGE-005`):** the lineage of a botanical identity shows one recorded
   line at a time as a tree of round photos, with the details of the selected item below it. Items
   without their own photo show the species photo, marked as such. No migration.
+- **Media as a photo gallery (`MEDIA-GALLERY-001`):** Media shows whole photos in rows, grouped by
+  the month they were added, without text below them. The name appears when you point at a photo,
+  and the other information is in the preview and details. **Show more** replaces the pages. No
+  migration.
 
 ### Fixed
 

@@ -94,11 +94,9 @@ these intentional removal semantics. OpenAPI and generated TypeScript declaratio
 
 ## User workflows and privacy
 
-Open **Collection → Media**. Browse 24 assets at a time; search title, original filename or
-attribution, and filter source, record-link state or linked record type. Cards show source,
-record count and separate cover count. Desktop selection deliberately opens a bounded Quick Preview with the complete protected original,
-attribution/licence and actual linked-record and separate Identity-cover context. Gallery cards use
-4:3 cropped thumbnails; preview and detail preserve the complete image framing. Opening
+Open **Explore → Media**. Search title, original filename or attribution, and filter source,
+record-link state or linked record type. Desktop selection deliberately opens a bounded Quick Preview with the complete protected original,
+attribution/licence and actual linked-record and separate Identity-cover context. Opening
 details shows a prominent original, technical/source metadata, links, captions, order and primary state.
 Narrow screens open details directly. Detail URLs preserve search/source/association/target and the
 validated 24-row offset; the Media breadcrumb and browser history restore applicable gallery
@@ -106,6 +104,25 @@ context and invoking-card focus, with a heading fallback when the card is absent
 navigation state, excluded from Saved Views. Detail supports editing shared metadata, linking one supported
 record at a time, editing its context/order, selecting/clearing primary where eligible and unlinking.
 Guarded asset deletion is visually separate and unavailable while references remain.
+
+### The gallery — MEDIA-GALLERY-001
+
+- Photos are shown whole, in rows that fill the width. Each keeps the proportions stored with the
+  asset, so its space is reserved before it loads. The last row of a month is not stretched. The
+  layout is CSS only (`media.css`, `--media-ratio` and `--media-row`): rows are about 160 px high on
+  a computer and 110 px on a phone, and more when few photos fit in one. A photo wider than 3:1 or
+  taller than 1:2 stays whole inside a tile of that shape.
+- With the default order, newest and oldest, photos are grouped under **Added in <month>**. This is
+  `created_at` in the reader's time zone, not the date the photo was taken, which Florabase does not
+  store. Ordered by name there are no months.
+- There is no text under the photos. The name appears on hover and keyboard focus and is always the
+  accessible name. The globe icon marks an external reference that is not stored locally. An asset
+  without a stored image or thumbnail is a square with an icon and its name.
+- **Show more** adds 24 photos below and continues the open month. The address keeps `offset`, the
+  start of the last page shown, in the same history entry. Back and refresh load everything up to
+  that page (at most 96 assets for each request) and return to the photo that was opened.
+- Thumbnails are at most 320 px on the long side, so on a high-density screen the photos of a tall
+  row are slightly soft.
 
 Quick Preview offers **Save local copy** only for an external reference without a saved snapshot.
 The action tells the operator it contacts the source, uses the existing authenticated copy endpoint,

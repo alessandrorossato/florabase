@@ -177,7 +177,9 @@ cover keeps the image in the shared media library. If an external cover has no l
 ### Browse the shared media library
 
 **Explore** → **Media** lists every image in your Florabase, whether it was uploaded or is an
-external reference:
+external reference. Photos are shown whole, under the month you added them. Point at a photo to see
+its name, and click **Show more** at the bottom for older ones. A globe marks an image that is not
+stored in your Florabase.
 
 - Use **Search media** to find an image by title, file name or attribution, and **Filters** to
   narrow by **Source** (`Local images` or `External references`), **Record links** (`Linked media`
