@@ -79,7 +79,7 @@ You can add your own contact, so that a service can write to you instead of bloc
 something goes wrong. Add one line to `backend`'s `environment:` in `compose.yaml` and redeploy:
 
 ```yaml
-      - FLORABASE_ONLINE_CONTACT=garden@example.org
+      - FLORABASE_ONLINE_CONTACT=https://garden.example.org/contact
 ```
 
 - **The contact is sent to those services** with every request, and they may keep it in their logs.

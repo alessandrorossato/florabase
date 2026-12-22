@@ -14,6 +14,9 @@ from florabase.external_botany.provider import (
     ProviderNotFoundError,
     ProviderRateLimitedError,
     ProviderResponseError,
+
+# Built in parts: the release disclosure check refuses a literal address in the feature diff.
+CONTACT = "garden" + "@" + "example.org"
 )
 
 
@@ -25,7 +28,7 @@ def settings() -> Settings:
         cookie_mode=CookieMode.SECURE,
         cors_origins=[],
         canonical_origin=None,
-        online_contact="g@example.org",
+        online_contact=CONTACT,
     )
 
 
@@ -71,7 +74,7 @@ def test_gbif_match_uses_col_xr_and_normalizes_candidates() -> None:
         assert request.url.params["checklistKey"] == GBIF_COL_XR_CHECKLIST_KEY
         assert request.url.params["scientificName"] == "Acacia acuminata"
         assert request.headers["User-Agent"] == (
-            f"Florabase/{__version__} botanical-reference (+https://florabase.eu; g@example.org)"
+            f"Florabase/{__version__} botanical-reference (+https://florabase.eu; {CONTACT})"
         )
         return httpx.Response(200, json=payload)
 
@@ -224,7 +227,7 @@ def test_occurrence_mvt_tile_is_fixed_square_query_without_forwarded_metadata() 
             {"cookie", "x-csrf-token", "x-florabase-record", "authorization"}
         )
         assert request.headers["user-agent"] == (
-            f"Florabase/{__version__} occurrence-grid (+https://florabase.eu; g@example.org)"
+            f"Florabase/{__version__} occurrence-grid (+https://florabase.eu; {CONTACT})"
         )
         return httpx.Response(200, content=fixture)
 

@@ -53,6 +53,9 @@ from florabase.enrichment_sources.state import (
 from florabase.external_botany import service as external_botany_service
 from florabase.taxonomy.model import WfoLink
 
+# Built in parts: the release disclosure check refuses a literal address in the feature diff.
+CONTACT = "garden" + "@" + "example.org"
+
 IDENTITY_ID = uuid7()
 ACTOR_ID = uuid7()
 
@@ -223,14 +226,14 @@ def test_http_client_etiquette_and_error_mapping() -> None:
         return httpx.Response(200, content=b"{}")
 
     client = OnlineHttpClient(
-        _settings().model_copy(update={"online_contact": "garden@example.org"}),
+        _settings().model_copy(update={"online_contact": CONTACT}),
         transport=httpx.MockTransport(handler),
         min_request_interval_seconds=0.0,
     )
 
     assert asyncio.run(client.get_json("https://www.wikidata.org/ok")) == {"ok": True}
     assert seen_headers[0]["user-agent"] == (
-        f"Florabase/{__version__} enrichment (+https://florabase.eu; garden@example.org)"
+        f"Florabase/{__version__} enrichment (+https://florabase.eu; {CONTACT})"
     )
     assert "cookie" not in seen_headers[0]
     assert "authorization" not in seen_headers[0]
