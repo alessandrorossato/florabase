@@ -65,7 +65,8 @@ const NativeShareLayer = lazy(() =>
 const panelPreferenceKey = "florabase.workbench.panel-collapsed.v1";
 
 // Record pages (a specimen sheet) start with the panel collapsed so the record has the
-// width (M8 R1). Opening the panel from the rail on that page keeps it open there.
+// width (M8 R1), and Today has no section list to show (TODAY-PANEL-001). Neither changes the
+// stored preference.
 const recordPagePattern =
   /^#\/(seeds|sowings|plants|plant-groups|harvests|suppliers|orders|locations|identities)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[?/]|$)/i;
 
@@ -375,7 +376,10 @@ export function WorkbenchShell({
 }) {
   const routeWorkspace = workspaceOf(section);
   const [storedCollapsed, setCollapsed] = useState(readCollapsed);
-  const collapsed = storedCollapsed || recordPagePattern.test(page.hash);
+  const collapsed =
+    storedCollapsed ||
+    page.section === "dashboard" ||
+    recordPagePattern.test(page.hash);
   const savedViews = useSavedViewLinks();
   const [removal, setRemoval] = useState<SavedViewLink | null>(null);
   const removalTrigger = useRef<HTMLElement | null>(null);
@@ -768,7 +772,8 @@ export function WorkbenchShell({
                   className={`wb-tab${current ? " wb-tab--here" : ""}${workspace.id === "settings" ? " wb-tab--utility" : ""}`}
                   onClick={(event) => {
                     if (!plainClick(event)) return;
-                    setCollapsed(false);
+                    // Today never shows the panel, so it leaves the preference alone.
+                    if (workspace.id !== "today") setCollapsed(false);
                     follow(event, href);
                   }}
                 >

@@ -4698,6 +4698,23 @@
       ],
       "priority": "P2",
       "status": "implemented"
+    },
+    {
+      "id": "TODAY-PANEL-001",
+      "category": "ui",
+      "description": "Today opens without the side panel of section links, so the page has the full width; other sections keep the panel as the user left it",
+      "acceptance_criteria": [
+        "On desktop Today never shows the side panel; an open panel closes when Today is drawn, not while the previous page is still on screen",
+        "Opening Today does not change the stored panel preference; a rail item of another workspace opens the panel, and a link on Today or Back finds it as it was left",
+        "The Today rail item stays current, focus moves to the page heading as on other pages, no hidden panel control can take focus, and the search field of the page and Ctrl+K stay available",
+        "Hide panel works as before on the other pages and the phone layout does not change; no migration or API change"
+      ],
+      "dependencies": [
+        "SHELL-A11Y-001",
+        "ASYNC-STATE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     }
   ]
 }
