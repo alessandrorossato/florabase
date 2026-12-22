@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 
+import { SkeletonText } from "../components/async/Skeleton";
 import { PageFrame } from "../components/PageFrame";
 import type { SettingScope } from "./settingScope";
 import "./settings.css";
@@ -131,7 +132,10 @@ export function SettingRow({
   const labelId = `${id}-label`;
   const descriptionId = `${id}-description`;
   const scopeId = `${id}-scope`;
-  const describedBy = description ? `${descriptionId} ${scopeId}` : scopeId;
+  const errorId = `${id}-error`;
+  const describedBy = [description && descriptionId, scopeId, error && errorId]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div
       className={`setting-row setting-row--${layout}`}
@@ -160,7 +164,7 @@ export function SettingRow({
         {children({ id, "aria-describedby": describedBy }, labelId)}
       </div>
       {error && (
-        <p className="setting-row__message" role="alert">
+        <p className="setting-row__message" id={errorId} role="alert">
           {error}
         </p>
       )}
@@ -171,6 +175,20 @@ export function SettingRow({
       )}
     </div>
   );
+}
+
+/** The frame of rows that are still loading, for `AsyncBoundary` or `LoadingRegion`. */
+export function SettingRowsSkeleton({ rows = 1 }: { rows?: number }) {
+  return Array.from({ length: rows }, (_, index) => (
+    <div key={index} className="setting-row">
+      <div className="setting-row__text setting-row__text--loading">
+        <SkeletonText size="short" />
+        <SkeletonText size="long" />
+        <SkeletonText size="short" />
+      </div>
+      <SkeletonText size="full" />
+    </div>
+  ));
 }
 
 /** The on/off control of a `toggle` row. */

@@ -27,6 +27,7 @@ export const navigationIcons = {
   settings: "gear",
   "media-settings": "gallery",
   "label-settings": "qr",
+  "recording-defaults": "edit",
   "data-sources": "layers",
   help: "document",
   about: "monitor",
