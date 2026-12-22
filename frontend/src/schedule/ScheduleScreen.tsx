@@ -1,3 +1,4 @@
+import { isLeavingPage } from "../shell/shownPage";
 import { LoadingRegion, TimelineSkeleton } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
 import { FieldLabel } from "../components/FieldLabel";
@@ -728,6 +729,7 @@ export function ScheduleScreen() {
       if (!disposed) clean = route();
     });
     const sync = () => {
+      if (isLeavingPage()) return;
       clean?.();
       clean = route();
     };

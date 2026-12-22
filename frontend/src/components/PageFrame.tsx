@@ -1,4 +1,5 @@
-import { useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { type ReactNode, type RefObject } from "react";
+import { useShownHash } from "../shell/shownPage";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { workspaceBreadcrumbs, type BreadcrumbItem } from "./breadcrumbPaths";
 import "./page-frame.css";
@@ -8,10 +9,6 @@ function subscribeHash(callback: () => void): () => void {
   return () => {
     window.removeEventListener("hashchange", callback);
   };
-}
-
-function getHashSnapshot(): string {
-  return window.location.hash;
 }
 
 export interface PageFrameProps {
@@ -58,7 +55,7 @@ export function PageFrame({
   headerOnly = false,
   children,
 }: PageFrameProps) {
-  const hash = useSyncExternalStore(subscribeHash, getHashSnapshot, () => "");
+  const hash = useShownHash(subscribeHash);
   const titleText = typeof title === "string" ? title : "";
   const breadcrumbs =
     explicitBreadcrumbs ??

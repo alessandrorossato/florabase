@@ -1,3 +1,4 @@
+import { isLeavingPage } from "../shell/shownPage";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
 import { keepAfterFailedRead } from "../components/async/asyncState";
@@ -536,6 +537,7 @@ export function LocationScreen({
   }
   useEffect(() => {
     const sync = () => {
+      if (isLeavingPage()) return;
       const next = readLocationTab();
       setDetailTab(next);
       setLastLocationTabKey(`${initialId ?? ""}:${next}`);

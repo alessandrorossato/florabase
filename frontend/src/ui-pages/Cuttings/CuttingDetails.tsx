@@ -1,3 +1,4 @@
+import { isLeavingPage } from "../../shell/shownPage";
 import { DetailLoading } from "../../components/CollectionUI";
 import { StaleNotice } from "../../components/async/StaleNotice";
 import { FormLayout, FormSection } from "../../components/form/FormLayout";
@@ -185,6 +186,7 @@ function useRecordTab<T extends string>(
   }
   useEffect(() => {
     const sync = () => {
+      if (isLeavingPage()) return;
       const next = readRouteTab(tabs, aliases, initialTab);
       setLastRouteKey(`${base}:${next}`);
       setTab(next);

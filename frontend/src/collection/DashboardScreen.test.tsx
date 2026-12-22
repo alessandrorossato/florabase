@@ -331,6 +331,7 @@ test("sections follow the work-first order in the DOM, which is also the visual 
     "Collection snapshot",
     "To review",
   ]);
+  await screen.findByText(/^Nothing is overdue/);
   expect(container.querySelector(".today")?.firstElementChild).toHaveClass(
     "today-lede",
   );

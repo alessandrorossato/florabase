@@ -1,3 +1,4 @@
+import { useShownHash } from "../shell/shownPage";
 import { DetailLoading } from "../components/CollectionUI";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
@@ -12,14 +13,7 @@ import type { DirectorySort } from "../components/directorySort";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type SyntheticEvent,
-} from "react";
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import { useAuth } from "../auth/context";
 import {
   activeCsrfToken,
@@ -206,10 +200,7 @@ export function MediaScreen({
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const headingId = useId();
-  const hash = useSyncExternalStore(
-    subscribeMediaRoute,
-    () => window.location.hash,
-  );
+  const hash = useShownHash(subscribeMediaRoute);
   const offset = mediaOffset(hash);
   const directoryHash = mediaDirectoryHash(hash);
   const detailHeading = useRef<HTMLHeadingElement>(null);

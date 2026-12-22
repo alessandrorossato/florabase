@@ -34,6 +34,7 @@ export function TaskDialog({
   returnFocusTo,
   fallbackFocusTo,
   modal = true,
+  describedBy,
 }: {
   id?: string;
   title: string;
@@ -45,6 +46,7 @@ export function TaskDialog({
   returnFocusTo?: RefObject<HTMLElement | null>;
   fallbackFocusTo?: RefObject<HTMLElement | null>;
   modal?: boolean;
+  describedBy?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -131,6 +133,7 @@ export function TaskDialog({
     <dialog
       id={id}
       aria-label={title}
+      aria-describedby={describedBy}
       aria-modal={modal || undefined}
       role={modal ? "dialog" : "region"}
       className={`task-dialog${className ? ` ${className}` : ""}`}

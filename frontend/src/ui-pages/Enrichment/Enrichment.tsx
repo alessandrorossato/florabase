@@ -1,3 +1,4 @@
+import { isLeavingPage } from "../../shell/shownPage";
 import {
   DirectorySkeleton,
   LoadingRegion,
@@ -272,6 +273,7 @@ export function Enrichment() {
 
   useEffect(() => {
     const sync = () => {
+      if (isLeavingPage()) return;
       setState(readEnrichmentState());
       setOverviewCursors([null]);
       setOverviewPageIndex(0);

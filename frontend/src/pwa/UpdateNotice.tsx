@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { useAnnounce } from "../components/announcer/context";
 import { ActionButton } from "../components/Action";
 import { useWhatsNewBlocker } from "../whats-new/deferral";
 import { watchForNewRelease } from "./releaseWatcher";
@@ -39,11 +40,13 @@ export function UpdateNotice({
   const visible = available && !dismissed;
   useWhatsNewBlocker("pwa-update-notice", visible);
 
+  const announce = useAnnounce();
+  useEffect(() => {
+    if (visible) announce(UPDATE_MESSAGE);
+  }, [announce, visible]);
+
   return (
     <>
-      <p className="pwa-update-live" role="status">
-        {visible ? UPDATE_MESSAGE : ""}
-      </p>
       {visible && (
         <aside
           className="pwa-update-notice"

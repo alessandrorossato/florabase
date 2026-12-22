@@ -1,3 +1,4 @@
+import { isLeavingPage } from "../shell/shownPage";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
 import { keepAfterFailedRead } from "../components/async/asyncState";
@@ -319,6 +320,7 @@ export function GeographyScreen({
   });
   useEffect(() => {
     const syncEditRoute = () => {
+      if (isLeavingPage()) return;
       const params = new URLSearchParams(
         window.location.hash.split("?", 2)[1] ?? "",
       );

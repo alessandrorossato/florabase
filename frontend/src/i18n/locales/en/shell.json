@@ -4,7 +4,6 @@
   "app.discardUnsavedChangesAndSign": "Discard unsaved changes and sign out",
   "app.discardUnsavedFormChangesAnd": "Discard unsaved form changes and return to the workspace?",
   "app.florabaseCannotCurrentlyReachIts": "Florabase cannot currently reach its application service.",
-  "app.healthRequestFailed": "Health request failed",
   "app.loadingWorkspace": "Loading workspace…",
   "app.loginName": "Login name",
   "app.password": "Password",
@@ -204,5 +203,11 @@
   "workbenchShell.signedInAs": "Signed in as {signedInAs}",
   "workbenchShell.signingOut": "Signing out…",
   "workbenchShell.workspaces": "Workspaces",
-  "workbenchShell.youAreIn": "You are in"
+  "workbenchShell.youAreIn": "You are in",
+  "connectionStatus.offline": "Offline",
+  "connectionStatus.sending": "Sending",
+  "connectionStatus.waiting": "{count, number} waiting",
+  "connectionStatus.connection": "Connection",
+  "connectionStatus.checking": "Checking…",
+  "connectionStatus.connectedAgain": "Connected to Florabase again."
 }
