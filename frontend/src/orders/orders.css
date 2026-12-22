@@ -178,112 +178,6 @@
     margin-top: var(--space-4);
   }
 
-  /* Compact two-column transaction form; footer stays visible in the modal. */
-  .app-content .orders-workspace .order-form {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-width: none;
-    min-height: 0;
-    margin: 0;
-  }
-  .app-content .orders-workspace .edit-workspace-modal .order-form {
-    height: 100%;
-    padding: var(--space-4) var(--space-6);
-  }
-  .app-content .orders-workspace .order-form__header {
-    display: grid;
-    flex-shrink: 0;
-    gap: var(--space-1);
-    margin-bottom: var(--space-3);
-  }
-  .app-content .orders-workspace .order-form__header h3 {
-    margin: 0;
-    font: 400 1.75rem/1.18 var(--font-editorial);
-  }
-  .app-content .orders-workspace .order-form__header p:last-child {
-    max-width: 46rem;
-    margin: 0;
-    color: var(--text-muted);
-    line-height: 1.5;
-  }
-  .app-content .orders-workspace .order-form__grid {
-    display: grid;
-    flex: 1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4) var(--space-6);
-    align-content: start;
-    min-height: 0;
-    margin-inline: -6px;
-    overflow: auto;
-    padding: var(--space-2) 6px;
-    scroll-padding: var(--space-4) 6px;
-  }
-  .app-content .orders-workspace .order-form__column {
-    display: grid;
-    gap: var(--space-3);
-    align-content: start;
-    min-width: 0;
-  }
-  .app-content .orders-workspace .order-form__column h4 {
-    margin: 0;
-    padding-bottom: var(--space-2);
-    border-bottom: 1px solid var(--border);
-    font: var(--type-h3);
-  }
-  .app-content .orders-workspace .order-form__pair {
-    display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(7rem, 0.6fr);
-    gap: var(--space-3);
-    align-items: start;
-  }
-  .app-content .orders-workspace .order-form .field {
-    min-width: 0;
-    margin: 0;
-  }
-  .app-content
-    .orders-workspace
-    .order-form
-    :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-    width: 100%;
-    max-width: none;
-  }
-  .task-dialog #order-currency {
-    max-width: 8rem;
-  }
-  .task-dialog #order-price {
-    max-width: 18rem;
-  }
-  .app-content .orders-workspace .order-form .partial-date {
-    margin: 0;
-  }
-  .app-content .orders-workspace .order-form textarea {
-    min-height: 4.5rem;
-    resize: vertical;
-  }
-  .app-content .orders-workspace .order-form__footer {
-    display: flex;
-    flex-shrink: 0;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--border);
-  }
-  @media (min-width: 48.01rem) {
-    /* The transaction form is shorter than the shared edit canvas. Let the
-     dialog hug it while retaining the standard cap for validation growth. */
-    .app-content .orders-workspace .edit-workspace-modal {
-      height: fit-content;
-      max-height: 88dvh;
-    }
-    .app-content .orders-workspace .edit-workspace-modal .order-form {
-      height: auto;
-      max-height: 88dvh;
-    }
-  }
-
   /* The Supplier filter control stays inside its column. */
   .app-content .orders-workspace .order-supplier-filter {
     min-width: 0;
@@ -339,21 +233,6 @@
     .app-content .orders-workspace .order-fact-group dl > div {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-1);
-    }
-    .app-content .orders-workspace .order-form__grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .app-content .orders-workspace .edit-workspace-modal .order-form {
-      padding: var(--space-3) var(--space-4)
-        calc(var(--space-3) + env(safe-area-inset-bottom));
-    }
-  }
-  @media (max-width: 30rem) {
-    .app-content .orders-workspace .order-form__pair {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .app-content .orders-workspace .edit-workspace-modal .order-form {
-      padding: var(--space-3);
     }
   }
 
@@ -470,10 +349,6 @@
       gap: 0.5rem;
     }
   }
-
-  .seed-form [data-form-panel="acquisition"]:not([hidden]) {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .order-transaction {
     min-width: 0;
     padding: 1rem;
@@ -573,6 +448,15 @@
       padding: var(--space-3) var(--space-4);
     }
     .order-review-dialog__footer {
+      padding: var(--space-3) var(--space-4)
+        calc(var(--space-3) + env(safe-area-inset-bottom));
+    }
+  }
+  .app-content .orders-workspace .edit-workspace-modal .collection-form {
+    padding: var(--space-4) var(--space-6);
+  }
+  @media (max-width: 48rem) {
+    .app-content .orders-workspace .edit-workspace-modal .collection-form {
       padding: var(--space-3) var(--space-4)
         calc(var(--space-3) + env(safe-area-inset-bottom));
     }

@@ -22,6 +22,7 @@ import type { GeographicPlaceResponse } from "./geographic-places/api";
 import type { LocationResponse } from "./locations/api";
 import { openSection } from "./test/navigation";
 import { answerDiscard } from "./test/discard";
+import { expectInvalidField } from "./components/form/formTestHelpers";
 
 const session = {
   user_id: "01900000-0000-7000-8000-000000000001",
@@ -1167,12 +1168,12 @@ test("backend validation is announced in useful language and receives focus", as
     await screen.findByRole("button", { name: "New botanical identity" }),
   );
 
-  await user.type(await screen.findByLabelText("Scientific name"), " {Enter}");
-  expect(screen.getByLabelText("Scientific name")).toHaveValue(" ");
-  const alert = await screen.findByRole("alert");
-  expect(alert).toHaveTextContent("Scientific name cannot be blank.");
-  expect(alert).toHaveFocus();
-  expect(alert).not.toHaveTextContent("value_error");
+  const name = await screen.findByLabelText("Scientific name");
+  await user.type(name, " {Enter}");
+  await expectInvalidField(name, "Enter a value.");
+  expect(name).toHaveValue(" ");
+  await user.type(name, "Acer{Enter}");
+  await expectInvalidField(name, "Value must not be blank");
 });
 
 test("a duplicate offers an accessible action that loads the existing record without CSRF", async () => {
@@ -1405,7 +1406,6 @@ test("profile creation uses PUT with CSRF and announces a multiline save", async
     description,
     "First paragraph.{Enter}{Enter}Second paragraph.",
   );
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.click(screen.getByRole("button", { name: "Save profile" }));
 
   expect(await screen.findByRole("status")).toHaveTextContent(
@@ -1448,11 +1448,9 @@ test("clearing one section updates the profile and clearing the final section re
   await user.click(await screen.findByRole("button", { name: "Edit profile" }));
   const description = await screen.findByLabelText("Description");
   await user.clear(description);
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.click(screen.getByRole("button", { name: "Save profile" }));
   expect(await screen.findByRole("status")).toHaveTextContent(/profile saved/i);
   await user.click(screen.getByRole("button", { name: "Edit profile" }));
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   expect(screen.getByLabelText("Uses")).toHaveValue("Ornamental");
 
   await user.clear(screen.getByLabelText("Uses"));
@@ -1479,7 +1477,6 @@ test("profile validation and network failures are announced without duplicate sa
   const user = await createSelectedIdentity();
 
   await user.click(await screen.findByRole("button", { name: "Add profile" }));
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.click(await screen.findByRole("button", { name: "Save profile" }));
   const validation = await within(
     screen.getByRole("region", { name: "Botanical profile" }),
@@ -1488,11 +1485,9 @@ test("profile validation and network failures are announced without duplicate sa
     /add profile text or a structured native range/i,
   );
   await waitFor(() => {
-    expect(screen.getByLabelText("Description")).toHaveFocus();
+    expect(validation).toHaveFocus();
   });
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.type(screen.getByLabelText("Warnings"), "Handle carefully.");
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.click(screen.getByRole("button", { name: "Save profile" }));
   expect(
     await within(
@@ -1522,7 +1517,6 @@ test("profile session expiry returns to the shared login boundary", async () => 
     await screen.findByLabelText("Description"),
     "Reference text",
   );
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.click(screen.getByRole("button", { name: "Save profile" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -1623,7 +1617,9 @@ test("structured native ranges distinguish paths and support add and remove with
   const editor = await screen.findByRole("dialog", {
     name: "Edit botanical identity",
   });
-  await user.click(within(editor).getByRole("tab", { name: "Native range" }));
+  await user.click(
+    within(editor).getByRole("button", { name: "Native range" }),
+  );
   await within(editor).findByRole("heading", { name: "Native range" });
 
   expect(
@@ -1647,11 +1643,7 @@ test("structured native ranges distinguish paths and support add and remove with
     }),
   );
   await user.click(screen.getByRole("button", { name: "Add place" }));
-  expect(
-    await within(
-      screen.getByRole("region", { name: "Native range" }),
-    ).findByRole("alert"),
-  ).toHaveTextContent(/already/i);
+  await expectInvalidField(selector, /already in this native range/i);
   await user.click(screen.getByRole("button", { name: "Add place" }));
   const remove = await screen.findByRole("button", {
     name: "Remove Georgia from native range",
@@ -1705,7 +1697,9 @@ test("native-range loading failure is explicit and retryable", async () => {
   const editor = await screen.findByRole("dialog", {
     name: "Edit botanical identity",
   });
-  await user.click(within(editor).getByRole("tab", { name: "Native range" }));
+  await user.click(
+    within(editor).getByRole("button", { name: "Native range" }),
+  );
   await within(editor).findByRole("heading", { name: "Native range" });
   expect(
     await within(
@@ -2115,7 +2109,7 @@ test("supplier validation, forbidden saves, and session expiry are explicit", as
             detail: [
               {
                 loc: ["body", "website"],
-                msg: "Value error",
+                msg: "Value error, Website must be an HTTP or HTTPS URL",
                 type: "value_error",
                 input: "bad",
               },
@@ -2134,7 +2128,10 @@ test("supplier validation, forbidden saves, and session expiry are explicit", as
   await user.click(await screen.findByRole("button", { name: "New supplier" }));
   await user.type(await screen.findByLabelText("Name"), "Source");
   await user.click(screen.getByRole("button", { name: "Add supplier" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(/check website/i);
+  await expectInvalidField(
+    screen.getByLabelText("Website"),
+    "Website must be an HTTP or HTTPS URL",
+  );
   expect(screen.getByLabelText("Name")).toHaveValue("Source");
   expect(
     screen.getByRole("heading", { name: "Add supplier", level: 2 }),
@@ -2737,7 +2734,8 @@ test("location loading failures hierarchy conflicts authorization and expiry are
   await user.click(await screen.findByRole("button", { name: "New location" }));
   await user.type(await screen.findByLabelText("Name"), "Shelf");
   await user.click(screen.getByRole("button", { name: "Create location" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
+  await expectInvalidField(
+    screen.getByRole("combobox", { name: "Parent location" }),
     /hierarchy cycle/i,
   );
   expect(screen.getByLabelText("Name")).toHaveValue("Shelf");
@@ -3054,9 +3052,7 @@ test("geography loading, failure, validation, authorization, and session expiry 
     worldPlace.display_path,
   );
   await user.type(screen.getByLabelText("Name"), " {Enter}");
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    /cannot be blank/i,
-  );
+  await expectInvalidField(screen.getByLabelText("Name"), "Enter a value.");
   expect(
     screen.getByRole("button", { name: "New local place" }),
   ).toHaveAttribute("aria-haspopup", "dialog");
@@ -3227,22 +3223,24 @@ test("Botanical identity editor keeps name and profile drafts across its separat
   const user = userEvent.setup();
   render(<App />);
   await screen.findByLabelText("Scientific name");
-  const editor = screen.getByRole("tablist", {
+  const editor = screen.getByRole("navigation", {
     name: "Botanical identity edit sections",
   });
   await user.clear(screen.getByLabelText("Common name"));
   await user.type(screen.getByLabelText("Common name"), "Draft maple");
-  await user.click(within(editor).getByRole("tab", { name: "Reference" }));
+  await user.click(within(editor).getByRole("button", { name: /^Reference/ }));
   const description = await screen.findByLabelText("Description");
   await user.type(description, " Draft profile");
   expect(
     screen.queryByLabelText("Saved botanical profile"),
   ).not.toBeInTheDocument();
-  await user.click(within(editor).getByRole("tab", { name: "Native range" }));
+  await user.click(
+    within(editor).getByRole("button", { name: "Native range" }),
+  );
   await screen.findByRole("heading", { name: /Native range/ });
-  await user.click(within(editor).getByRole("tab", { name: "Identity" }));
+  await user.click(within(editor).getByRole("button", { name: /^Identity/ }));
   expect(screen.getByLabelText("Common name")).toHaveValue("Draft maple");
-  await user.click(within(editor).getByRole("tab", { name: "Reference" }));
+  await user.click(within(editor).getByRole("button", { name: /^Reference/ }));
   expect(screen.getByLabelText("Description")).toHaveValue(
     `${botanicalProfile.description} Draft profile`,
   );
@@ -3261,7 +3259,9 @@ test("Botanical identity editor keeps name and profile drafts across its separat
   await user.click(screen.getByRole("button", { name: "Close" }));
   await answerDiscard(user, "discard");
   expect(
-    screen.queryByRole("tablist", { name: "Botanical identity edit sections" }),
+    screen.queryByRole("navigation", {
+      name: "Botanical identity edit sections",
+    }),
   ).not.toBeInTheDocument();
   expect(screen.getByRole("tablist", { name: "Sections" })).not.toHaveAttribute(
     "inert",
@@ -4168,9 +4168,7 @@ test("Location parent search cannot silently reparent to root and explicit root 
   await user.clear(picker);
   await user.type(picker, "Missing location");
   await user.click(screen.getByRole("button", { name: "Save location" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Choose a Parent location",
-  );
+  await expectInvalidField(picker, /^Choose a Parent location/);
   expect(updates).toBe(0);
   await user.clear(picker);
   await user.click(
@@ -4357,7 +4355,14 @@ function identityVisualFixture({ deleteStatus = 409, saveStatus = 200 } = {}) {
           ) as typeof current),
         };
       return jsonResponse(
-        saveStatus === 200 ? current : { detail: "Duplicate identity" },
+        saveStatus === 200
+          ? current
+          : {
+              detail: {
+                code: "botanical_identity_conflict",
+                message: "Botanical identity already exists",
+              },
+            },
         saveStatus,
       );
     }
@@ -4411,22 +4416,22 @@ test("identity edit opens a contextual native workspace, saves without losing an
   expect(
     within(dialog).queryByRole("button", { name: "Next" }),
   ).not.toBeInTheDocument();
-  const tabs = within(dialog).getByRole("tablist", {
+  const tabs = within(dialog).getByRole("navigation", {
     name: "Botanical identity edit sections",
   });
-  await user.click(within(tabs).getByRole("tab", { name: "Reference" }));
+  await user.click(within(tabs).getByRole("button", { name: /^Reference/ }));
   await user.type(
     await within(dialog).findByLabelText("Description"),
     " Other section draft",
   );
-  await user.click(within(tabs).getByRole("tab", { name: "Identity" }));
+  await user.click(within(tabs).getByRole("button", { name: /^Identity/ }));
   await user.clear(within(dialog).getByLabelText("Common name"));
   await user.type(within(dialog).getByLabelText("Common name"), "Saved maple");
   await user.click(
     within(dialog).getByRole("button", { name: "Save changes" }),
   );
   await within(dialog).findByText("Botanical identity saved.");
-  await user.click(within(tabs).getByRole("tab", { name: "Reference" }));
+  await user.click(within(tabs).getByRole("button", { name: /^Reference/ }));
   expect(within(dialog).getByLabelText("Description")).toHaveValue(
     `${botanicalProfile.description} Other section draft`,
   );

@@ -40,41 +40,6 @@
   .import-order p {
     margin-bottom: 0;
   }
-  .import-progress {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    margin: 0 0 1.4rem;
-    padding: 0;
-    border-bottom: 1px solid var(--border);
-    list-style: none;
-  }
-  .import-progress li {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.55rem 0.2rem 0.7rem;
-    color: var(--text-muted);
-    font-size: 0.82rem;
-    font-weight: 600;
-  }
-  .import-progress li[aria-current="step"] {
-    color: var(--primary);
-    box-shadow: inset 0 -2px var(--primary);
-  }
-  .import-progress li.is-complete {
-    color: var(--primary);
-  }
-  .import-progress__number {
-    display: inline-grid;
-    flex: none;
-    width: 1.4rem;
-    height: 1.4rem;
-    place-items: center;
-    border: 1px solid currentcolor;
-    border-radius: 50%;
-    font-size: 0.72rem;
-  }
   .import-workspace .field input[type="file"],
   .import-workspace .field select {
     max-width: 100%;
@@ -333,9 +298,6 @@
     margin-top: 0.5rem;
     color: var(--primary);
   }
-  .import-progress--sheet {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
   .sheet-import__group {
     padding: var(--space-3) 0;
     border-top: 1px solid var(--border);
@@ -371,9 +333,6 @@
     .import-field-guide {
       padding: 1rem;
     }
-    .import-progress--sheet {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
     /* Phone: one stacked block per column instead of a three-column table. */
     .sheet-import__table {
       max-height: none;
@@ -395,12 +354,6 @@
     }
     .sheet-import__table td:first-of-type {
       color: var(--text-muted);
-    }
-    .import-progress li {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.2rem;
-      font-size: 0.72rem;
     }
     .import-format-actions {
       display: flex;

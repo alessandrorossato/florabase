@@ -187,11 +187,68 @@
     padding: var(--space-4);
     overflow: hidden;
   }
-  .identity-editor > .form-sections > .form-section-footer {
+  /* The header and the list of parts stay; only the open part scrolls. */
+  .identity-editor__parts {
+    flex: none;
+  }
+  .identity-editor__parts ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0 0 var(--space-2);
+    list-style: none;
+    border-block-end: 1px solid var(--border);
+  }
+  .identity-editor__parts button {
+    min-height: var(--control-height-touch);
+    border-color: transparent;
+    background: transparent;
+    color: var(--text);
+  }
+  .identity-editor__parts button:is([aria-current="true"], :hover) {
+    border-color: var(--border-strong);
+    background: var(--primary-subtle);
+    color: var(--primary);
+  }
+  .identity-editor__unsaved {
+    margin-inline-start: var(--space-1);
+    font: var(--type-small);
+    font-style: italic;
+  }
+  .identity-editor__part {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    /* Room for focus rings at the edge of the scroll area. */
+    margin-inline: calc(-1 * var(--space-2));
+    padding-inline: var(--space-2);
+  }
+  .identity-editor__part:not([data-part="identity"]) {
+    padding-block-start: var(--space-3);
+  }
+  .identity-editor__part[hidden] {
     display: none;
   }
-  .identity-editor > .form-sections > .form-section-panel[hidden] {
-    display: none;
+  /* The part scrolls here, not the form inside it. */
+  .task-dialog.edit-workspace-modal
+    .identity-editor
+    .form-layout__body:not(.edit-workspace-modal .task-dialog *) {
+    overflow: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  .task-dialog.edit-workspace-modal
+    .identity-editor
+    .form-layout__actions:not(.edit-workspace-modal .task-dialog *) {
+    position: sticky;
+  }
+  .task-dialog.edit-workspace-modal
+    .identity-editor
+    .native-range
+    .form-layout__actions {
+    position: static;
+    background: transparent;
   }
   .identity-editor .identity-editor-dialog-header > button {
     flex-shrink: 0;
@@ -220,12 +277,6 @@
     }
     .identity-reference-page .identity-summary .entity-title {
       font: var(--type-h2);
-    }
-    .identity-editor-heading {
-      flex-wrap: wrap;
-    }
-    .identity-editor-heading > div {
-      flex: 1 1 12rem;
     }
   }
   .identity-overview-facts {
@@ -821,21 +872,6 @@
   }
   .identity-media-gallery .identity-cover__metadata p {
     margin: 0;
-  }
-  .identity-editor-context {
-    max-width: 30rem;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font: var(--type-small);
-    color: var(--text-muted);
-  }
-  .identity-editor-context
-    :is(.identity-name, .identity-scientific-name, .identity-cultivar) {
-    display: inline;
-    white-space: nowrap;
-    text-wrap: nowrap;
-    font-size: inherit;
   }
 
   /* Final composition: one primary surface per read section, with quiet internal structure. */

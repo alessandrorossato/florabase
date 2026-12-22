@@ -275,26 +275,10 @@
     margin: var(--space-1) 0 0;
     overflow-wrap: anywhere;
   }
-
-  .identity-reference-page .identity-form {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    padding: var(--space-6);
-    margin-block: var(--space-6);
-  }
   .identity-create-dialog {
     width: min(calc(100% - 2rem), 42rem);
     max-height: min(44rem, calc(100vh - 2rem));
     overflow-y: auto;
-  }
-  .identity-create-dialog .identity-form {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  .identity-create-dialog .form-section {
-    margin-block: var(--space-4);
   }
   .form-section {
     border: 0;
@@ -333,11 +317,8 @@
     gap: var(--space-4);
     align-content: start;
   }
-  .identity-cover-dialog > .segmented-control {
+  .identity-cover-dialog .segmented-control {
     width: 100%;
-  }
-  .identity-cover-dialog .form-section {
-    margin: 0;
   }
   .identity-cover-dialog .field :is(label, input) {
     overflow-wrap: anywhere;
@@ -380,9 +361,6 @@
     .identity-card {
       grid-template-columns: 4.5rem minmax(0, 1fr);
     }
-    .identity-reference-page .identity-form {
-      padding: var(--space-4);
-    }
     .entity-title {
       font-size: 2rem;
     }
@@ -400,10 +378,6 @@
     border-radius: 0;
     padding: var(--space-6) 0;
     background: transparent;
-  }
-  .identity-reference-stack .profile-form {
-    background: var(--color-surface);
-    border-color: var(--color-border);
   }
   .identity-reference-stack :is(.profile-content, .profile-empty) {
     padding: var(--space-4) 0;
@@ -1309,22 +1283,6 @@
       position: absolute;
       margin-top: 0;
     }
-  }
-
-  /* F-28: legacy identity sub-tabs keep the 44px house minimum on compact widths. */
-
-  @media (min-width: 64rem) {
-    .identity-reference-page .identity-form {
-      margin-block: 0.75rem;
-      padding: 1rem;
-    }
-    .identity-form .form-section {
-      margin-block: 0.75rem;
-    }
-  }
-  .identity-editor .identity-form {
-    margin: 0;
-    padding: 0;
   }
 
   .record-visual {

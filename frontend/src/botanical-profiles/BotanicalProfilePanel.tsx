@@ -1,5 +1,12 @@
 import { ActionButton } from "../components/Action";
-import { firstValidationField } from "../components/formValidation";
+import { Field } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+  type FormErrorSpec,
+} from "../components/form/formErrors";
 import {
   useCallback,
   useEffect,
@@ -15,7 +22,6 @@ import {
   isPresentationRetainedState,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
-import { FormSections } from "../components/FormSections";
 import { BotanicalNativeRangeManager } from "./BotanicalNativeRangeManager";
 import {
   getBotanicalProfile,
@@ -52,8 +58,18 @@ type LoadState =
 type SaveState =
   | { status: "idle" }
   | { status: "saving" }
-  | { status: "saved"; message: string }
-  | { status: "error"; message: string; field?: string };
+  | { status: "saved"; message: string };
+
+const profileErrorSpec: FormErrorSpec = {
+  codeMessages: {
+    botanical_profile_empty: t("botanicalProfilePanel.addProfileTextOrA"),
+    profile_attribution_verbatim_clear: t(
+      "botanicalProfilePanel.verbatimAttributionClearError",
+    ),
+  },
+  forbidden: t("botanicalProfilePanel.florabaseCouldNotAuthorizeThis"),
+  fallback: t("botanicalProfilePanel.florabaseCouldNotSaveThis"),
+};
 
 const emptyValues: ProfileValues = {
   description: "",
@@ -86,17 +102,6 @@ function isProfileNotFound(error: ApiError): boolean {
   );
 }
 
-function isVerbatimAttributionClearError(error: ApiError): boolean {
-  if (error.status !== 422 || typeof error.body !== "object" || !error.body)
-    return false;
-  const detail = (error.body as { detail?: unknown }).detail;
-  return (
-    typeof detail === "object" &&
-    detail !== null &&
-    (detail as { code?: unknown }).code === "profile_attribution_verbatim_clear"
-  );
-}
-
 export function BotanicalProfilePanel({
   identityId,
   includeNativeRange = true,
@@ -116,6 +121,7 @@ export function BotanicalProfilePanel({
     auth.state.status === "authenticated" && capability.isAuthorized();
   const [loadState, setLoadState] = useState<LoadState>({ status: "loading" });
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
+  const [errors, setErrors] = useState<FormError[]>([]);
   const [values, setValues] = useState<ProfileValues>(emptyValues);
   const [clearAttributionFields, setClearAttributionFields] = useState<
     FieldName[]
@@ -129,7 +135,6 @@ export function BotanicalProfilePanel({
     useState<WcvpProfileEnrichmentResponse | null>(null);
   const [enrichmentAttempt, setEnrichmentAttempt] = useState(0);
   const [originDialogOpen, setOriginDialogOpen] = useState(false);
-  const feedbackRef = useRef<HTMLDivElement>(null);
   const editTriggerRef = useRef<HTMLButtonElement>(null);
   const originProposalTriggerRef = useRef<HTMLButtonElement>(null);
   const demoReadOnly =
@@ -203,10 +208,6 @@ export function BotanicalProfilePanel({
   }, [authorized, capability, identityId, sessionExpired]);
 
   useEffect(() => {
-    if (saveState.status === "error") feedbackRef.current?.focus();
-  }, [saveState]);
-
-  useEffect(() => {
     onEditStateChange?.(
       editing &&
         loadState.status === "ready" &&
@@ -229,9 +230,14 @@ export function BotanicalProfilePanel({
   }
   const csrfToken = activeCsrfToken(auth.state);
 
-  async function save(event: SyntheticEvent<HTMLFormElement>): Promise<void> {
+  async function save(
+    event: SyntheticEvent<HTMLFormElement, SubmitEvent>,
+  ): Promise<void> {
     event.preventDefault();
     if (saveState.status === "saving" || !csrfToken) return;
+    const found = collectErrors(event.currentTarget);
+    setErrors(found);
+    if (found.length) return;
     setSaveState({ status: "saving" });
     const payload: BotanicalProfilePut = {
       ...values,
@@ -272,31 +278,9 @@ export function BotanicalProfilePanel({
       if (error instanceof ApiError && error.status === 401) {
         setSaveState({ status: "idle" });
         sessionExpired();
-      } else if (
-        error instanceof ApiError &&
-        isVerbatimAttributionClearError(error)
-      ) {
-        setSaveState({
-          status: "error",
-          field: firstValidationField(error) ?? "origin_distribution",
-          message: t("botanicalProfilePanel.verbatimAttributionClearError"),
-        });
-      } else if (error instanceof ApiError && error.status === 422) {
-        setSaveState({
-          status: "error",
-          field: firstValidationField(error) ?? "description",
-          message: t("botanicalProfilePanel.addProfileTextOrA"),
-        });
-      } else if (error instanceof ApiError && error.status === 403) {
-        setSaveState({
-          status: "error",
-          message: t("botanicalProfilePanel.florabaseCouldNotAuthorizeThis"),
-        });
       } else {
-        setSaveState({
-          status: "error",
-          message: t("botanicalProfilePanel.florabaseCouldNotSaveThis"),
-        });
+        setSaveState({ status: "idle" });
+        setErrors(formErrorsFrom(error, profileErrorSpec));
       }
     }
   }
@@ -453,209 +437,150 @@ export function BotanicalProfilePanel({
           )}
 
           {editing && (
-            <form
-              aria-busy={saveState.status === "saving"}
-              className="profile-form"
+            <FormLayout
+              errors={errors}
+              pending={saveState.status === "saving"}
               onSubmit={(event) => {
                 void save(event);
               }}
+              header={
+                <h4>
+                  {loadState.profile
+                    ? t("botanicalProfilePanel.editProfile")
+                    : t("botanicalProfilePanel.addProfile")}
+                </h4>
+              }
+              cancel={
+                <button
+                  className="button--secondary"
+                  type="button"
+                  disabled={saveState.status === "saving"}
+                  onClick={() => {
+                    setValues(valuesFromProfile(loadState.profile));
+                    setClearAttributionFields([]);
+                    setClearedBackups({});
+                    setSaveState({ status: "idle" });
+                    setErrors([]);
+                    setEditing(false);
+                    requestAnimationFrame(() => {
+                      editTriggerRef.current?.focus();
+                    });
+                  }}
+                >
+                  {t("botanicalProfilePanel.cancel")}
+                </button>
+              }
+              submit={
+                <button
+                  className="button--primary"
+                  type="submit"
+                  disabled={saveState.status === "saving"}
+                >
+                  {saveState.status === "saving"
+                    ? t("botanicalProfilePanel.savingProfile")
+                    : t("botanicalProfilePanel.saveProfile")}
+                </button>
+              }
             >
-              <h4>
-                {loadState.profile
-                  ? t("botanicalProfilePanel.editProfile")
-                  : t("botanicalProfilePanel.addProfile")}
-              </h4>
-              <FormSections
-                mode="edit"
-                error={
-                  saveState.status === "error" && saveState.field
-                    ? { messages: [saveState.message], field: saveState.field }
-                    : undefined
-                }
-                errorFields={[
-                  {
-                    match: /description/i,
-                    selector: "#profile-description",
-                  },
-                  {
-                    match: /origin distribution/i,
-                    selector: "#profile-origin_distribution",
-                  },
-                  { match: /cultivation/i, selector: "#profile-cultivation" },
-                  { match: /uses/i, selector: "#profile-uses" },
-                  { match: /warnings/i, selector: "#profile-warnings" },
-                ]}
-                disabled={saveState.status === "saving"}
-                panels={[
-                  {
-                    id: "reference",
-                    label: t("botanicalProfilePanel.descriptionOrigin"),
-                    fields: ["description", "origin_distribution"],
-                  },
-                  {
-                    id: "cultivation",
-                    label: t("botanicalProfilePanel.cultivation"),
-                    fields: ["cultivation"],
-                  },
-                  {
-                    id: "uses",
-                    label: t("botanicalProfilePanel.usesWarnings"),
-                    fields: ["uses", "warnings"],
-                  },
-                ].map(({ id, label, fields }) => ({
-                  id,
-                  label,
-                  content: (
-                    <>
-                      {" "}
-                      {sections
-                        .filter(({ field }) => fields.includes(field))
-                        .map(({ field, label }) => (
-                          <div
-                            className={
-                              field === "description"
-                                ? "field field--full"
-                                : "field"
-                            }
-                            key={field}
-                          >
-                            <label htmlFor={`profile-${field}`}>{label}</label>
-                            <textarea
-                              id={`profile-${field}`}
-                              name={field}
-                              maxLength={20000}
-                              rows={field === "description" ? 6 : 4}
-                              value={values[field]}
-                              disabled={saveState.status === "saving"}
-                              aria-describedby={
-                                field === "cultivation"
-                                  ? "profile-cultivation-hint"
-                                  : undefined
-                              }
-                              onChange={(event) => {
+              {sections.map(({ field, label }) => (
+                <div key={field}>
+                  <Field
+                    name={field}
+                    id={`profile-${field}`}
+                    label={label}
+                    help={
+                      field === "cultivation"
+                        ? t(
+                            "botanicalProfilePanel.generalCultivationGuidanceNotMeasurements",
+                          )
+                        : undefined
+                    }
+                  >
+                    {(control) => (
+                      <textarea
+                        {...control}
+                        maxLength={20000}
+                        rows={field === "description" ? 6 : 4}
+                        value={values[field]}
+                        disabled={saveState.status === "saving"}
+                        onChange={(event) => {
+                          setValues((current) => ({
+                            ...current,
+                            [field]: event.target.value,
+                          }));
+                          if (saveState.status !== "idle")
+                            setSaveState({ status: "idle" });
+                        }}
+                      />
+                    )}
+                  </Field>
+                  {loadState.profile?.attributions?.[field] && (
+                    <div className="profile-attribution-editor">
+                      {clearAttributionFields.includes(field) ? (
+                        <>
+                          <small>
+                            {t(
+                              "botanicalProfilePanel.attributionReplacedNotice",
+                            )}
+                          </small>
+                          <button
+                            type="button"
+                            className="button--secondary"
+                            disabled={saveState.status === "saving"}
+                            onClick={() => {
+                              const backup = clearedBackups[field];
+                              if (backup !== undefined) {
                                 setValues((current) => ({
                                   ...current,
-                                  [field]: event.target.value,
+                                  [field]: backup,
                                 }));
-                                if (saveState.status !== "idle")
-                                  setSaveState({ status: "idle" });
-                              }}
-                            />
-                            {field === "cultivation" && (
-                              <small id="profile-cultivation-hint">
-                                {t(
-                                  "botanicalProfilePanel.generalCultivationGuidanceNotMeasurements",
-                                )}
-                              </small>
-                            )}
-                            {loadState.profile?.attributions?.[field] && (
-                              <div className="profile-attribution-editor">
-                                {clearAttributionFields.includes(field) ? (
-                                  <>
-                                    <small>
-                                      {t(
-                                        "botanicalProfilePanel.attributionReplacedNotice",
-                                      )}
-                                    </small>
-                                    <button
-                                      type="button"
-                                      className="button--secondary"
-                                      disabled={saveState.status === "saving"}
-                                      onClick={() => {
-                                        const backup = clearedBackups[field];
-                                        if (backup !== undefined) {
-                                          setValues((current) => ({
-                                            ...current,
-                                            [field]: backup,
-                                          }));
-                                        }
-                                        setClearAttributionFields((current) =>
-                                          current.filter(
-                                            (item) => item !== field,
-                                          ),
-                                        );
-                                        if (saveState.status !== "idle")
-                                          setSaveState({ status: "idle" });
-                                      }}
-                                    >
-                                      {t(
-                                        "botanicalProfilePanel.restoreAttributedText",
-                                      )}
-                                    </button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <small>
-                                      {t(
-                                        "botanicalProfilePanel.attributionEditedNotice",
-                                      )}
-                                    </small>
-                                    <button
-                                      type="button"
-                                      className="button--secondary"
-                                      disabled={saveState.status === "saving"}
-                                      onClick={() => {
-                                        setClearedBackups((current) => ({
-                                          ...current,
-                                          [field]: values[field],
-                                        }));
-                                        setValues((current) => ({
-                                          ...current,
-                                          [field]: "",
-                                        }));
-                                        setClearAttributionFields((current) =>
-                                          current.includes(field)
-                                            ? current
-                                            : [...current, field],
-                                        );
-                                        if (saveState.status !== "idle")
-                                          setSaveState({ status: "idle" });
-                                      }}
-                                    >
-                                      {t(
-                                        "botanicalProfilePanel.replaceWithMyOwnText",
-                                      )}
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        ))}{" "}
-                    </>
-                  ),
-                }))}
-                cancel={
-                  <button
-                    className="button--secondary"
-                    type="button"
-                    disabled={saveState.status === "saving"}
-                    onClick={() => {
-                      setValues(valuesFromProfile(loadState.profile));
-                      setClearAttributionFields([]);
-                      setClearedBackups({});
-                      setSaveState({ status: "idle" });
-                      setEditing(false);
-                      requestAnimationFrame(() => {
-                        editTriggerRef.current?.focus();
-                      });
-                    }}
-                  >
-                    {t("botanicalProfilePanel.cancel")}
-                  </button>
-                }
-                submit={
-                  <button
-                    type="submit"
-                    disabled={saveState.status === "saving"}
-                  >
-                    {saveState.status === "saving"
-                      ? t("botanicalProfilePanel.savingProfile")
-                      : t("botanicalProfilePanel.saveProfile")}
-                  </button>
-                }
-              />
-            </form>
+                              }
+                              setClearAttributionFields((current) =>
+                                current.filter((item) => item !== field),
+                              );
+                              if (saveState.status !== "idle")
+                                setSaveState({ status: "idle" });
+                            }}
+                          >
+                            {t("botanicalProfilePanel.restoreAttributedText")}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <small>
+                            {t("botanicalProfilePanel.attributionEditedNotice")}
+                          </small>
+                          <button
+                            type="button"
+                            className="button--secondary"
+                            disabled={saveState.status === "saving"}
+                            onClick={() => {
+                              setClearedBackups((current) => ({
+                                ...current,
+                                [field]: values[field],
+                              }));
+                              setValues((current) => ({
+                                ...current,
+                                [field]: "",
+                              }));
+                              setClearAttributionFields((current) =>
+                                current.includes(field)
+                                  ? current
+                                  : [...current, field],
+                              );
+                              if (saveState.status !== "idle")
+                                setSaveState({ status: "idle" });
+                            }}
+                          >
+                            {t("botanicalProfilePanel.replaceWithMyOwnText")}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </FormLayout>
           )}
           {referenceTraits && (
             <section
@@ -720,16 +645,6 @@ export function BotanicalProfilePanel({
             <p className="notice notice--success" role="status">
               {saveState.message}
             </p>
-          )}
-          {saveState.status === "error" && (
-            <div
-              className="notice notice--error"
-              role="alert"
-              ref={feedbackRef}
-              tabIndex={-1}
-            >
-              <p>{saveState.message}</p>
-            </div>
           )}
         </>
       )}

@@ -34,8 +34,14 @@ import {
   DirectoryTools,
 } from "../components/DirectoryTools";
 import { EditWorkspace } from "../components/EditWorkspace";
-import { FormSections } from "../components/FormSections";
-import { firstValidationField } from "../components/formValidation";
+import { Field } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
+import { sowingFieldErrors } from "./sowingForm";
 import {
   RecordIdentities,
   useRecordName,
@@ -71,7 +77,7 @@ import { ReadOnlyLocationField } from "../move/LocationField";
 import { MoveDialog } from "../move/MoveDialog";
 import { locationEdit } from "../move/api";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
-import { sowingFormPanels } from "./SowingFormFields";
+import { SowingFormSections } from "./SowingFormFields";
 
 import {
   ApiError,
@@ -110,11 +116,7 @@ import { PhotosSection } from "../photos/PhotosSection";
 import { usePhotoCount } from "../photos/usePhotoCount";
 import { daysLabel, daysSince } from "../components/keyFactValues";
 import { listSeedLots, type SeedLotResponse } from "../seed-lots/api";
-import {
-  hasDateDraft,
-  invalidDateControls,
-  invalidDateErrorField,
-} from "../seed-lots/dateControls";
+import { hasDateDraft } from "../seed-lots/dateControls";
 import {
   createSowing,
   deleteSowing,
@@ -122,8 +124,7 @@ import {
   getSowingGermination,
   getSowingPropagationSummary,
   listSowings,
-  sowingConflictMessage,
-  sowingValidationMessages,
+  sowingErrorSpec,
   updateSowing,
   type PartialDate,
   type SowingCreate,
@@ -153,7 +154,7 @@ type SaveState =
   | { status: "idle" }
   | { status: "saving" }
   | { status: "success"; message: string }
-  | { status: "error"; messages: string[]; field?: string };
+  | { status: "error"; errors: FormError[] };
 type QuantityKind = "unknown" | "seed_count" | "weight";
 
 interface References {
@@ -1148,7 +1149,6 @@ export function SowingScreen({
       window.clearTimeout(timeout);
     };
   }, [initialId, selectedId, isEditModal, closeCreation]);
-  const feedback = useRef<HTMLDivElement>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const selectedTrigger = useRef<HTMLElement | null>(null);
   const dashboardCreationStarted = useRef(false);
@@ -1231,10 +1231,6 @@ export function SowingScreen({
       controller.abort();
     };
   }, [authorized, capability, sessionExpired, detailAttempt, selectedId]);
-
-  useEffect(() => {
-    if (save.status === "error") feedback.current?.focus();
-  }, [save]);
 
   useRecordDetailFocus({
     recordKey: mobileDetail ? selectedId : null,
@@ -1452,47 +1448,31 @@ export function SowingScreen({
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function validate(): string[] {
-    const errors: string[] = [];
-    const quantity = Number(form.quantityValue);
+  function validate(): FormError[] {
+    const errors = sowingFieldErrors(form);
     const germinated = Number(form.germinatedCount);
-    if (!form.seedLotId) errors.push(t("sowingScreen.chooseASeedlot"));
-    if (form.quantityKind !== "unknown") {
-      if (!form.quantityValue || !Number.isFinite(quantity) || quantity <= 0)
-        errors.push(t("sowingScreen.quantitySownMustBeGreater"));
+    if (!form.seedLotId)
+      errors.push({
+        field: "seed_lot_id",
+        message: t("sowingScreen.chooseASeedlot"),
+      });
+    if (form.germinatedCount !== "") {
+      if (!Number.isInteger(germinated) || germinated < 0)
+        errors.push({
+          field: "germinated_count",
+          message: t("sowingScreen.germinatedCountMustBeZero"),
+        });
       else if (
         form.quantityKind === "seed_count" &&
-        !Number.isInteger(quantity)
+        !form.quantityApproximate &&
+        form.quantityValue !== "" &&
+        germinated > Number(form.quantityValue)
       )
-        errors.push(t("sowingScreen.seedCountMustBeA"));
+        errors.push({
+          field: "germinated_count",
+          message: t("sowingScreen.germinatedCountCannotExceedAn"),
+        });
     }
-    if (
-      form.germinatedCount !== "" &&
-      (!Number.isInteger(germinated) || germinated < 0)
-    )
-      errors.push(t("sowingScreen.germinatedCountMustBeZero"));
-    if (
-      form.germinatedCount !== "" &&
-      form.quantityKind === "seed_count" &&
-      !form.quantityApproximate &&
-      Number.isFinite(quantity) &&
-      germinated > quantity
-    )
-      errors.push(t("sowingScreen.germinatedCountCannotExceedAn"));
-    const minimum = Number(form.temperatureMinC);
-    const maximum = Number(form.temperatureMaxC);
-    if (form.temperatureMinC !== "" && !Number.isFinite(minimum))
-      errors.push(t("sowingScreen.enterAValidMinimumTemperature"));
-    if (form.temperatureMaxC !== "" && !Number.isFinite(maximum))
-      errors.push(t("sowingScreen.enterAValidMaximumTemperature"));
-    if (
-      form.temperatureMinC !== "" &&
-      form.temperatureMaxC !== "" &&
-      Number.isFinite(minimum) &&
-      Number.isFinite(maximum) &&
-      minimum > maximum
-    )
-      errors.push(t("sowingScreen.minimumTemperatureCannotBeGreater"));
     return errors;
   }
 
@@ -1501,14 +1481,9 @@ export function SowingScreen({
     const another = addAnother.current;
     addAnother.current = false;
     if (pending) return;
-    const errors = [
-      ...validate(),
-      ...invalidDateControls(event.currentTarget).map(
-        (control) => control.validationMessage,
-      ),
-    ];
+    const errors = collectErrors(event.currentTarget, validate());
     if (errors.length) {
-      setSave({ status: "error", messages: errors });
+      setSave({ status: "error", errors });
       return;
     }
     if (!csrfToken) return;
@@ -1572,29 +1547,10 @@ export function SowingScreen({
       } else if (error instanceof ApiError && error.status === 401) {
         setSave({ status: "idle" });
         sessionExpired();
-      } else if (error instanceof ApiError && error.status === 422) {
+      } else
         setSave({
           status: "error",
-          messages: sowingValidationMessages(error),
-          field: firstValidationField(error),
-        });
-      } else if (error instanceof ApiError && error.status === 409)
-        setSave({
-          status: "error",
-          messages: [
-            sowingConflictMessage(error) ??
-              t("sowingScreen.florabaseCouldNotApplyThese"),
-          ],
-        });
-      else if (error instanceof ApiError && error.status === 403)
-        setSave({
-          status: "error",
-          messages: [t("sowingScreen.florabaseCouldNotAuthorizeThis")],
-        });
-      else
-        setSave({
-          status: "error",
-          messages: [t("sowingScreen.florabaseCouldNotSaveOr")],
+          errors: formErrorsFrom(error, sowingErrorSpec),
         });
     }
   }
@@ -1609,8 +1565,11 @@ export function SowingScreen({
   );
 
   const formNode = editing ? (
-    <form
-      ref={formElement}
+    <FormLayout
+      formRef={formElement}
+      errors={save.status === "error" ? save.errors : undefined}
+      pending={pending}
+      resetKey={`${selectedId ?? "new"}:${String(formResetVersion)}`}
       className="seed-form sowing-form collection-form"
       onClickCapture={(event) => {
         if (!selected || !(event.target instanceof Element)) return;
@@ -1628,87 +1587,102 @@ export function SowingScreen({
         }
       }}
       onSubmit={(event) => void submit(event)}
-      noValidate
+      header={
+        <>
+          <Breadcrumbs
+            items={[
+              { label: t("sowingScreen.sowings"), href: "#/sowings" },
+              {
+                label: selected
+                  ? t("sowingScreen.editSowing")
+                  : t("sowingScreen.newSowingCapitalized"),
+              },
+            ]}
+          />
+          <PageFrame
+            headerOnly
+            keepMobileTitle
+            eyebrow={t("sowingScreen.sowing")}
+            headingLevel={selected ? 2 : 1}
+            title={
+              selected
+                ? t("sowingScreen.editSowing")
+                : t("sowingScreen.recordSowing")
+            }
+            description={
+              selected && (
+                <DetailContext
+                  items={[
+                    {
+                      label: t("sowingScreen.record"),
+                      value: recordName(
+                        selected,
+                        t("sowingScreen.unlabelledSowing"),
+                      ),
+                    },
+                    {
+                      label: t("sowingScreen.botanicalIdentity"),
+                      value: selected.seed_lot.botanical_identity_display_label,
+                    },
+                  ]}
+                />
+              )
+            }
+          />
+        </>
+      }
+      submit={
+        <>
+          <button type="submit" disabled={pending}>
+            {pending
+              ? t("sowingScreen.saving")
+              : selected
+                ? t("sowingScreen.saveChanges")
+                : t("sowingScreen.recordSowing")}
+          </button>
+          {!selected && (
+            <button
+              type="submit"
+              className="button--secondary"
+              disabled={pending}
+              onClick={() => {
+                addAnother.current = true;
+              }}
+            >
+              {t("sowingScreen.saveAndAddAnother")}
+            </button>
+          )}
+        </>
+      }
+      cancel={
+        <button
+          type="button"
+          className="button--secondary"
+          onClick={() => {
+            if (selected) {
+              edit.close();
+              return;
+            }
+            setEditing(false);
+            setSave({ status: "idle" });
+            setMobileDetail(false);
+            closeCreation();
+            closeCollectionPage("#/sowings");
+          }}
+        >
+          {t("sowingScreen.cancel")}
+        </button>
+      }
     >
-      <Breadcrumbs
-        items={[
-          { label: t("sowingScreen.sowings"), href: "#/sowings" },
-          {
-            label: selected
-              ? t("sowingScreen.editSowing")
-              : t("sowingScreen.newSowingCapitalized"),
-          },
-        ]}
-      />
-      <PageFrame
-        headerOnly
-        keepMobileTitle
-        eyebrow={t("sowingScreen.sowing")}
-        headingLevel={selected ? 2 : 1}
-        title={
+      <SowingFormSections
+        form={form}
+        updateForm={(key, value) => {
+          setForm((current) => ({ ...current, [key]: value }));
+        }}
+        locations={references.locations}
+        pending={pending}
+        locationField={
           selected
-            ? t("sowingScreen.editSowing")
-            : t("sowingScreen.recordSowing")
-        }
-        description={
-          selected && (
-            <DetailContext
-              items={[
-                {
-                  label: t("sowingScreen.record"),
-                  value: recordName(
-                    selected,
-                    t("sowingScreen.unlabelledSowing"),
-                  ),
-                },
-                {
-                  label: t("sowingScreen.botanicalIdentity"),
-                  value: selected.seed_lot.botanical_identity_display_label,
-                },
-              ]}
-            />
-          )
-        }
-      />
-      <FormSections
-        resetKey={`${selectedId ?? "new"}:${String(formResetVersion)}`}
-        mode={selected ? "edit" : "page"}
-        disabled={pending}
-        error={save.status === "error" ? save : undefined}
-        errorFields={[
-          invalidDateErrorField,
-          { match: /seedlot|seed lot/i, selector: "#sowing-seed-lot" },
-          {
-            match: /quantity|seed count/i,
-            selector: "#sowing-quantity-value",
-          },
-          { match: /germinated/i, selector: "#germinated-count" },
-          {
-            match: /maximum|temperature max/i,
-            selector: "#temperature-max",
-          },
-          {
-            match: /minimum|temperature/i,
-            selector: "#temperature-min",
-          },
-          { match: /notes/i, selector: "#sowing-notes" },
-          { match: /substrate/i, selector: "#sowing-substrate" },
-          { match: /environment/i, selector: "#sowing-environment" },
-          { match: /location/i, selector: "#sowing-location" },
-          { match: /label/i, selector: "#sowing-label" },
-          { match: /lifecycle/i, selector: "#sowing-lifecycle" },
-          { match: /method/i, selector: "#sowing-method" },
-          { match: /pretreatment/i, selector: "#sowing-pretreatment" },
-          { match: /sowing date/i, selector: "#sowing-date-precision" },
-        ]}
-        panels={sowingFormPanels({
-          form,
-          updateForm: (key, value) => {
-            setForm((current) => ({ ...current, [key]: value }));
-          },
-          locations: references.locations,
-          pending,
-          locationField: selected
             ? (picker) => (
                 <ReadOnlyLocationField
                   label={t("sowingScreen.currentLocation")}
@@ -1734,33 +1708,38 @@ export function SowingScreen({
                   {picker}
                 </ReadOnlyLocationField>
               )
-            : undefined,
-          source: (
-            <ReferencePicker
-              id="sowing-seed-lot"
-              label={t("sowingScreen.seedLotTerm")}
-              required
-              help={t("sowingScreen.oneSourceSeedlotHistoricalLots")}
-              placeholder={t("sowingScreen.chooseASeedLot")}
-              disabled={pending}
-              choices={[...activeSeedLots, ...inactiveSeedLots].map((lot) => ({
-                id: lot.id,
-                label: seedLotLabel(lot),
-              }))}
-              value={form.seedLotId}
-              onChange={(id) => {
-                updateForm("seedLotId", id);
-              }}
-            />
-          ),
-          outcome: (
-            <>
-              <div className="field">
-                <label htmlFor="germinated-count">
-                  {t("sowingScreen.germinatedCount")}{" "}
-                </label>
+            : undefined
+        }
+        source={
+          <ReferencePicker
+            id="sowing-seed-lot"
+            name="seed_lot_id"
+            label={t("sowingScreen.seedLotTerm")}
+            required
+            help={t("sowingScreen.oneSourceSeedlotHistoricalLots")}
+            placeholder={t("sowingScreen.chooseASeedLot")}
+            disabled={pending}
+            choices={[...activeSeedLots, ...inactiveSeedLots].map((lot) => ({
+              id: lot.id,
+              label: seedLotLabel(lot),
+            }))}
+            value={form.seedLotId}
+            onChange={(id) => {
+              updateForm("seedLotId", id);
+            }}
+          />
+        }
+        outcome={
+          <>
+            <Field
+              name="germinated_count"
+              id="germinated-count"
+              label={t("sowingScreen.germinatedCount")}
+              help={t("sowingScreen.use0WhenNoneGerminated")}
+            >
+              {(control) => (
                 <input
-                  id="germinated-count"
+                  {...control}
                   inputMode="numeric"
                   value={form.germinatedCount}
                   disabled={pending}
@@ -1768,14 +1747,16 @@ export function SowingScreen({
                     updateForm("germinatedCount", event.currentTarget.value);
                   }}
                 />
-                <small>{t("sowingScreen.use0WhenNoneGerminated")}</small>
-              </div>
-              <div className="field">
-                <label htmlFor="sowing-lifecycle">
-                  {t("sowingScreen.lifecycle")}
-                </label>
+              )}
+            </Field>
+            <Field
+              name="lifecycle"
+              id="sowing-lifecycle"
+              label={t("sowingScreen.lifecycle")}
+            >
+              {(control) => (
                 <select
-                  id="sowing-lifecycle"
+                  {...control}
                   value={form.lifecycle}
                   disabled={pending}
                   onChange={(event) => {
@@ -1797,106 +1778,50 @@ export function SowingScreen({
                       </option>
                     ))}
                 </select>
-              </div>
-              {form.lifecycle === "completed" && (
-                <div
-                  className="completion-outcome field--full"
-                  aria-live="polite"
-                >
-                  <h4>{t("sowingScreen.finalSowingOutcome")}</h4>
-                  {form.quantityKind === "seed_count" &&
-                  !form.quantityApproximate &&
-                  form.quantityValue !== "" &&
-                  form.germinatedCount !== "" &&
-                  Number(form.germinatedCount) <= Number(form.quantityValue) ? (
-                    <dl>
-                      <div>
-                        <dt>{t("sowingScreen.sown")}</dt>
-                        <dd>{form.quantityValue}</dd>
-                      </div>
-                      <div>
-                        <dt>{t("sowingScreen.germinatedCapitalized")}</dt>
-                        <dd>{form.germinatedCount}</dd>
-                      </div>
-                      <div>
-                        <dt>{t("sowingScreen.notGerminated")}</dt>
-                        <dd>
-                          {String(
-                            Number(form.quantityValue) -
-                              Number(form.germinatedCount),
-                          )}
-                        </dd>
-                      </div>
-                    </dl>
-                  ) : (
-                    <p>{t("sowingScreen.theExactNonGerminatedRemainder")}</p>
-                  )}
-                  <p className="field-help">
-                    {t("sowingScreen.reviewTheGerminatedCountAbove")}
-                  </p>
-                </div>
               )}
-            </>
-          ),
-        })}
-        submit={
-          <>
-            <button type="submit" disabled={pending}>
-              {pending
-                ? t("sowingScreen.saving")
-                : selected
-                  ? t("sowingScreen.saveChanges")
-                  : t("sowingScreen.recordSowing")}
-            </button>
-            {!selected && (
-              <button
-                type="submit"
-                className="button--secondary"
-                disabled={pending}
-                onClick={() => {
-                  addAnother.current = true;
-                }}
+            </Field>
+            {form.lifecycle === "completed" && (
+              <div
+                className="completion-outcome field--full"
+                aria-live="polite"
               >
-                {t("sowingScreen.saveAndAddAnother")}
-              </button>
+                <h4>{t("sowingScreen.finalSowingOutcome")}</h4>
+                {form.quantityKind === "seed_count" &&
+                !form.quantityApproximate &&
+                form.quantityValue !== "" &&
+                form.germinatedCount !== "" &&
+                Number(form.germinatedCount) <= Number(form.quantityValue) ? (
+                  <dl>
+                    <div>
+                      <dt>{t("sowingScreen.sown")}</dt>
+                      <dd>{form.quantityValue}</dd>
+                    </div>
+                    <div>
+                      <dt>{t("sowingScreen.germinatedCapitalized")}</dt>
+                      <dd>{form.germinatedCount}</dd>
+                    </div>
+                    <div>
+                      <dt>{t("sowingScreen.notGerminated")}</dt>
+                      <dd>
+                        {String(
+                          Number(form.quantityValue) -
+                            Number(form.germinatedCount),
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                ) : (
+                  <p>{t("sowingScreen.theExactNonGerminatedRemainder")}</p>
+                )}
+                <p className="field-help">
+                  {t("sowingScreen.reviewTheGerminatedCountAbove")}
+                </p>
+              </div>
             )}
           </>
         }
-        cancel={
-          <button
-            type="button"
-            className="button--secondary"
-            onClick={() => {
-              if (selected) {
-                edit.close();
-                return;
-              }
-              setEditing(false);
-              setSave({ status: "idle" });
-              setMobileDetail(false);
-              closeCreation();
-              closeCollectionPage("#/sowings");
-            }}
-          >
-            {t("sowingScreen.cancel")}
-          </button>
-        }
       />
-      {save.status === "error" && (
-        <div
-          className="notice notice--error"
-          role="alert"
-          tabIndex={-1}
-          ref={feedback}
-        >
-          <ul>
-            {save.messages.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </form>
+    </FormLayout>
   ) : null;
 
   const editor =

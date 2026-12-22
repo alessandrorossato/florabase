@@ -11,8 +11,9 @@ export function WfoNameInput({
   capability: ProtectedRequestCapability;
 }) {
   const field = useRef<HTMLInputElement>(null);
+  const initial = input.value ?? input.defaultValue;
   const [query, setQuery] = useState(
-    typeof input.defaultValue === "string" ? input.defaultValue : "",
+    typeof initial === "string" ? initial : "",
   );
   // A form reset changes the value without an input event; follow it.
   useEffect(() => {

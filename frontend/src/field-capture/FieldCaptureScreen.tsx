@@ -19,7 +19,14 @@ import {
   listBotanicalIdentities,
   type BotanicalIdentityResponse,
 } from "../botanical-identities/api";
-import { FieldLabel } from "../components/FieldLabel";
+import { Field } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+  type FormErrorSpec,
+} from "../components/form/formErrors";
 
 import { ErrorState, LoadingState } from "../components/WorkspaceUI";
 import { getT } from "../i18n";
@@ -264,19 +271,22 @@ function recentRecordsHref(material: FieldCaptureMaterial): string {
   }
 }
 
-function apiErrorMessage(failure: unknown): string {
-  if (failure instanceof ApiError) {
-    const detail = (failure.body as { detail?: unknown } | undefined)?.detail;
-    if (detail && typeof detail === "object" && "message" in detail) {
-      const message = (detail as { message?: unknown }).message;
-      if (typeof message === "string" && message) return message;
-    }
-    if (Array.isArray(detail)) {
-      return t("fieldCaptureScreen.invalidRequest");
-    }
-  }
-  return t("fieldCaptureScreen.couldNotSave");
-}
+const fieldCaptureErrorSpec: FormErrorSpec = {
+  aliases: {
+    identity: "scientific_name",
+    "identity.new": "",
+    "identity.new.wfo": "scientific_name",
+    position: "",
+  },
+  codes: {
+    botanical_identity_not_found: "scientific_name",
+    wfo_name_mismatch: "scientific_name",
+    wfo_not_linkable: "scientific_name",
+    location_not_found: "location_id",
+    location_scope_not_supported: "location_id",
+  },
+  fallback: t("fieldCaptureScreen.couldNotSave"),
+};
 
 function materialLabel(kind: FieldCaptureMaterial): string {
   switch (kind) {
@@ -461,6 +471,8 @@ export function FieldCaptureScreen({
     | "draft_saved"
     | "queued"
   >("editing");
+  const [errors, setErrors] = useState<FormError[]>([]);
+  /** A failure that offers its own way out, next to the actions. */
   const [error, setError] = useState<string | null>(null);
   const [quotaError, setQuotaError] = useState(false);
   const [idempotencyConflict, setIdempotencyConflict] = useState(false);
@@ -990,36 +1002,59 @@ export function FieldCaptureScreen({
     };
   }
 
-  function buildPayload(): FieldCaptureRequest | string {
-    const trimmedName = name.trim();
-    if (!trimmedName) return t("fieldCaptureScreen.enterScientificName");
-
+  /** Everything to correct before the details can be sent; `position` when it is usable. */
+  function positionAndDate(found: FormError[]) {
+    const position = parsePositionInput();
+    if (typeof position === "string")
+      found.push({
+        field: latitude.trim() ? "longitude" : "latitude",
+        message: position,
+      });
     if (
       capturedOn?.precision !== "day" ||
       !capturedOn.month ||
       !capturedOn.day
     ) {
-      return t("fieldCaptureScreen.captureDateRequired");
+      found.push({
+        field: "captured_on",
+        message: t("fieldCaptureScreen.captureDateRequired"),
+      });
+      return null;
     }
+    if (typeof position === "string") return null;
+    return { captured_on: capturedOn, position };
+  }
 
+  function buildPayload(): FieldCaptureRequest | FormError[] {
+    const found: FormError[] = [];
+    const trimmedName = name.trim();
+    if (!trimmedName)
+      found.push({
+        field: "scientific_name",
+        message: t("fieldCaptureScreen.enterScientificName"),
+      });
+    const basics = positionAndDate(found);
     const material = resolvedMaterial();
+    const countError: FormError = {
+      field: "quantity.value",
+      message: t("fieldCaptureScreen.enterCount"),
+    };
     let quantity: FieldCaptureRequest["quantity"] = null;
     if (material === "plant_group") {
       const value = Number(count);
       if (!/^\d+$/.test(count.trim()) || value < 1) {
-        return t("fieldCaptureScreen.enterCount");
+        found.push(countError);
       }
       quantity = { value, is_approximate: quantityKind === "approximate" };
     } else if (material === "vegetative_lot" && count.trim()) {
       const value = Number(count);
       if (!/^\d+$/.test(count.trim()) || value < 1) {
-        return t("fieldCaptureScreen.enterCount");
+        found.push(countError);
       }
       quantity = { value, is_approximate: quantityKind === "approximate" };
     }
 
-    const position = parsePositionInput();
-    if (typeof position === "string") return position;
+    if (!basics || found.length) return found;
 
     return {
       material,
@@ -1039,8 +1074,7 @@ export function FieldCaptureScreen({
                     : null,
               },
             },
-      captured_on: capturedOn,
-      position,
+      ...basics,
       collector: collector.trim() || null,
       collector_number: collectorNumber.trim() || null,
       material_type: material === "vegetative_lot" ? cuttingType : null,
@@ -1063,7 +1097,7 @@ export function FieldCaptureScreen({
     setPhase("editing");
   }
 
-  async function submit(event: SyntheticEvent) {
+  async function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
     if (phase !== "editing") return;
     const isBrowserOffline =
@@ -1071,10 +1105,12 @@ export function FieldCaptureScreen({
     if (!editingOutbox && !isBrowserOffline && !token) return;
 
     const built = buildPayload();
-    if (typeof built === "string") {
-      setError(built);
-      return;
-    }
+    const found = collectErrors(
+      event.currentTarget,
+      Array.isArray(built) ? built : [],
+    );
+    setErrors(found);
+    if (Array.isArray(built) || found.length) return;
 
     setPhase("saving");
     setError(null);
@@ -1162,7 +1198,7 @@ export function FieldCaptureScreen({
         setIdempotencyConflict(true);
         setError(t("fieldCaptureScreen.idempotencyConflict"));
       } else {
-        setError(apiErrorMessage(failure));
+        setErrors(formErrorsFrom(failure, fieldCaptureErrorSpec));
       }
       setPhase("editing");
       return;
@@ -1235,23 +1271,15 @@ export function FieldCaptureScreen({
     const isBrowserOffline =
       offlineAuth || (typeof navigator !== "undefined" && !navigator.onLine);
     if (!editingOutbox && !isBrowserOffline && !token) return;
-    if (
-      capturedOn?.precision !== "day" ||
-      !capturedOn.month ||
-      !capturedOn.day
-    ) {
-      setError(t("fieldCaptureScreen.captureDateRequired"));
-      return;
-    }
-    const parsedPosition = parsePositionInput();
-    if (typeof parsedPosition === "string") {
-      setError(parsedPosition);
-      return;
-    }
+    const found: FormError[] = [];
+    const basics = positionAndDate(found);
+    setErrors(found);
+    if (!basics) return;
+    const { captured_on, position: parsedPosition } = basics;
     if (!photoFile && parsedPosition === null) return;
 
     const draftPayload = {
-      captured_on: capturedOn,
+      captured_on,
       position: parsedPosition
         ? {
             latitude: parsedPosition.latitude,
@@ -1336,7 +1364,7 @@ export function FieldCaptureScreen({
         setIdempotencyConflict(true);
         setError(t("fieldCaptureScreen.idempotencyConflict"));
       } else {
-        setError(apiErrorMessage(failure));
+        setErrors(formErrorsFrom(failure, fieldCaptureErrorSpec));
       }
       setPhase("editing");
       return;
@@ -1479,6 +1507,7 @@ export function FieldCaptureScreen({
     setLabel("");
     setNotes("");
     setCapturedOn(today());
+    setErrors([]);
     setError(null);
     setQuotaError(false);
     setIdempotencyConflict(false);
@@ -1845,12 +1874,41 @@ export function FieldCaptureScreen({
           {t("fieldCaptureScreen.couldNotLoadReferences")}
         </ErrorState>
       ) : (
-        <form
-          className="field-capture-form"
+        <FormLayout
+          errors={errors}
+          pending={busy}
           onSubmit={(event) => {
             void submit(event);
           }}
-          noValidate
+          submit={
+            <>
+              <button
+                type="submit"
+                className="button button--primary"
+                disabled={busy}
+              >
+                {phase === "saving"
+                  ? t("fieldCaptureScreen.saving")
+                  : phase === "uploading_photo"
+                    ? t("fieldCaptureScreen.uploadingPhoto")
+                    : t("fieldCaptureScreen.saveCapture")}
+              </button>
+              {!draftId && hasFieldCaptureDrafts && (
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  disabled={!canSaveForLater}
+                  onClick={() => {
+                    void saveForLater();
+                  }}
+                >
+                  {phase === "saving_draft"
+                    ? t("fieldCaptureScreen.savingDraft")
+                    : t("fieldCaptureScreen.saveForLater")}
+                </button>
+              )}
+            </>
+          }
         >
           {editingOutbox && (
             <div
@@ -2018,23 +2076,26 @@ export function FieldCaptureScreen({
                         </label>
                       ))}
                     </fieldset>
-                    <div className="field">
-                      <label htmlFor={ids.count}>
-                        {t("fieldCaptureScreen.cuttingCount")}
-                      </label>
-                      <input
-                        id={ids.count}
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        step={1}
-                        disabled={busy}
-                        value={count}
-                        onChange={(event) => {
-                          setCount(event.currentTarget.value);
-                        }}
-                      />
-                    </div>
+                    <Field
+                      name="quantity.value"
+                      id={ids.count}
+                      label={t("fieldCaptureScreen.cuttingCount")}
+                    >
+                      {(control) => (
+                        <input
+                          {...control}
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          step={1}
+                          disabled={busy}
+                          value={count}
+                          onChange={(event) => {
+                            setCount(event.currentTarget.value);
+                          }}
+                        />
+                      )}
+                    </Field>
                   </div>
                 )}
 
@@ -2071,24 +2132,28 @@ export function FieldCaptureScreen({
                     </fieldset>
                     {wholePlantMode === "plant_group" && (
                       <div className="field-capture-group-count">
-                        <div className="field">
-                          <FieldLabel required htmlFor={ids.count}>
-                            {t("fieldCaptureScreen.howManyPlants")}
-                          </FieldLabel>
-                          <input
-                            id={ids.count}
-                            type="number"
-                            inputMode="numeric"
-                            min={1}
-                            step={1}
-                            required
-                            disabled={busy}
-                            value={count}
-                            onChange={(event) => {
-                              setCount(event.currentTarget.value);
-                            }}
-                          />
-                        </div>
+                        <Field
+                          name="quantity.value"
+                          id={ids.count}
+                          label={t("fieldCaptureScreen.howManyPlants")}
+                          required
+                        >
+                          {(control) => (
+                            <input
+                              {...control}
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              step={1}
+
+                              disabled={busy}
+                              value={count}
+                              onChange={(event) => {
+                                setCount(event.currentTarget.value);
+                              }}
+                            />
+                          )}
+                        </Field>
                         <label className="field-capture-checkbox">
                           <input
                             type="checkbox"
@@ -2119,6 +2184,7 @@ export function FieldCaptureScreen({
                   {t("fieldCaptureScreen.species")}
                 </h2>
                 <QuickAddNameField
+                  fieldName="scientific_name"
                   identities={references.identities}
                   capability={capability}
                   value={name}
@@ -2131,34 +2197,40 @@ export function FieldCaptureScreen({
                 />
                 {choice.kind !== "existing" && (
                   <div className="field-capture-two-col">
-                    <div className="field">
-                      <label htmlFor={ids.cultivar}>
-                        {t("fieldCaptureScreen.cultivar")}
-                      </label>
-                      <input
-                        id={ids.cultivar}
-                        type="text"
-                        disabled={busy}
-                        value={cultivar}
-                        onChange={(event) => {
-                          setCultivar(event.currentTarget.value);
-                        }}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor={ids.common}>
-                        {t("fieldCaptureScreen.commonName")}
-                      </label>
-                      <input
-                        id={ids.common}
-                        type="text"
-                        disabled={busy}
-                        value={commonName}
-                        onChange={(event) => {
-                          setCommonName(event.currentTarget.value);
-                        }}
-                      />
-                    </div>
+                    <Field
+                      name="cultivar_name"
+                      id={ids.cultivar}
+                      label={t("fieldCaptureScreen.cultivar")}
+                    >
+                      {(control) => (
+                        <input
+                          {...control}
+                          type="text"
+                          disabled={busy}
+                          value={cultivar}
+                          onChange={(event) => {
+                            setCultivar(event.currentTarget.value);
+                          }}
+                        />
+                      )}
+                    </Field>
+                    <Field
+                      name="common_name"
+                      id={ids.common}
+                      label={t("fieldCaptureScreen.commonName")}
+                    >
+                      {(control) => (
+                        <input
+                          {...control}
+                          type="text"
+                          disabled={busy}
+                          value={commonName}
+                          onChange={(event) => {
+                            setCommonName(event.currentTarget.value);
+                          }}
+                        />
+                      )}
+                    </Field>
                   </div>
                 )}
               </section>
@@ -2203,6 +2275,7 @@ export function FieldCaptureScreen({
                 </summary>
                 <div className="field-capture-optional__body">
                   <PartialDateField
+                    fieldName="captured_on"
                     id={ids.date}
                     label={t("fieldCaptureScreen.captureDate")}
                     value={capturedOn}
@@ -2210,52 +2283,64 @@ export function FieldCaptureScreen({
                     onChange={setCapturedOn}
                   />
                   <div className="field-capture-two-col">
-                    <div className="field">
-                      <label htmlFor={ids.collector}>
-                        {t("fieldCaptureScreen.collector")}
-                      </label>
+                    <Field
+                      name="collector"
+                      id={ids.collector}
+                      label={t("fieldCaptureScreen.collector")}
+                    >
+                      {(control) => (
+                        <input
+                          {...control}
+                          type="text"
+                          placeholder={currentUserName}
+                          disabled={busy}
+                          value={collector}
+                          onChange={(event) => {
+                            setCollector(event.currentTarget.value);
+                          }}
+                        />
+                      )}
+                    </Field>
+                    <Field
+                      name="collector_number"
+                      id={ids.collectorNumber}
+                      label={t("fieldCaptureScreen.collectorNumber")}
+                    >
+                      {(control) => (
+                        <input
+                          {...control}
+                          type="text"
+                          disabled={busy}
+                          value={collectorNumber}
+                          onChange={(event) => {
+                            setCollectorNumber(event.currentTarget.value);
+                          }}
+                        />
+                      )}
+                    </Field>
+                  </div>
+                  <Field
+                    name="site_name"
+                    id={ids.siteName}
+                    label={t("fieldCaptureScreen.siteNameOverride")}
+                  >
+                    {(control) => (
                       <input
-                        id={ids.collector}
+                        {...control}
                         type="text"
-                        placeholder={currentUserName}
+                        placeholder={t(
+                          "fieldCaptureScreen.siteNamePlaceholder",
+                        )}
                         disabled={busy}
-                        value={collector}
+                        value={siteName}
                         onChange={(event) => {
-                          setCollector(event.currentTarget.value);
+                          setSiteName(event.currentTarget.value);
                         }}
                       />
-                    </div>
-                    <div className="field">
-                      <label htmlFor={ids.collectorNumber}>
-                        {t("fieldCaptureScreen.collectorNumber")}
-                      </label>
-                      <input
-                        id={ids.collectorNumber}
-                        type="text"
-                        disabled={busy}
-                        value={collectorNumber}
-                        onChange={(event) => {
-                          setCollectorNumber(event.currentTarget.value);
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label htmlFor={ids.siteName}>
-                      {t("fieldCaptureScreen.siteNameOverride")}
-                    </label>
-                    <input
-                      id={ids.siteName}
-                      type="text"
-                      placeholder={t("fieldCaptureScreen.siteNamePlaceholder")}
-                      disabled={busy}
-                      value={siteName}
-                      onChange={(event) => {
-                        setSiteName(event.currentTarget.value);
-                      }}
-                    />
-                  </div>
+                    )}
+                  </Field>
                   <ReferencePicker
+                    fieldName="location_id"
                     label={t("fieldCaptureScreen.collectionLocation")}
                     value={locationId}
                     disabled={busy}
@@ -2269,34 +2354,40 @@ export function FieldCaptureScreen({
                     }))}
                     onChange={setLocationId}
                   />
-                  <div className="field">
-                    <label htmlFor={ids.label}>
-                      {t("fieldCaptureScreen.label")}
-                    </label>
-                    <input
-                      id={ids.label}
-                      type="text"
-                      disabled={busy}
-                      value={label}
-                      onChange={(event) => {
-                        setLabel(event.currentTarget.value);
-                      }}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor={ids.notes}>
-                      {t("fieldCaptureScreen.notes")}
-                    </label>
-                    <textarea
-                      id={ids.notes}
-                      rows={3}
-                      disabled={busy}
-                      value={notes}
-                      onChange={(event) => {
-                        setNotes(event.currentTarget.value);
-                      }}
-                    />
-                  </div>
+                  <Field
+                    name="label"
+                    id={ids.label}
+                    label={t("fieldCaptureScreen.label")}
+                  >
+                    {(control) => (
+                      <input
+                        {...control}
+                        type="text"
+                        disabled={busy}
+                        value={label}
+                        onChange={(event) => {
+                          setLabel(event.currentTarget.value);
+                        }}
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    name="notes"
+                    id={ids.notes}
+                    label={t("fieldCaptureScreen.notes")}
+                  >
+                    {(control) => (
+                      <textarea
+                        {...control}
+                        rows={3}
+                        disabled={busy}
+                        value={notes}
+                        onChange={(event) => {
+                          setNotes(event.currentTarget.value);
+                        }}
+                      />
+                    )}
+                  </Field>
                 </div>
               </details>
             </>
@@ -2341,35 +2432,7 @@ export function FieldCaptureScreen({
               )}
             </div>
           )}
-
-          <div className="field-capture-submit field-capture-actions">
-            <button
-              type="submit"
-              className="button button--primary field-capture-submit__button"
-              disabled={busy}
-            >
-              {phase === "saving"
-                ? t("fieldCaptureScreen.saving")
-                : phase === "uploading_photo"
-                  ? t("fieldCaptureScreen.uploadingPhoto")
-                  : t("fieldCaptureScreen.saveCapture")}
-            </button>
-            {!draftId && hasFieldCaptureDrafts && (
-              <button
-                type="button"
-                className="button button--secondary field-capture-submit__button"
-                disabled={!canSaveForLater}
-                onClick={() => {
-                  void saveForLater();
-                }}
-              >
-                {phase === "saving_draft"
-                  ? t("fieldCaptureScreen.savingDraft")
-                  : t("fieldCaptureScreen.saveForLater")}
-              </button>
-            )}
-          </div>
-        </form>
+        </FormLayout>
       )}
     </section>
   );

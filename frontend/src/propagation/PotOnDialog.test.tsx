@@ -10,6 +10,7 @@ import type { PlantGroupResponse, PlantResponse } from "../plants/api";
 import type { SowingResponse } from "../sowings/api";
 import { acquireTestAuth } from "../test/auth";
 import { expandLabelPattern, previewLabelSample } from "./api";
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { PotOnDialog, PotOnLauncher } from "./PotOnDialog";
 
 let auth: AuthContextValue;
@@ -515,9 +516,10 @@ describe("PotOnDialog", () => {
     await user.clear(countField);
     await user.type(countField, "21");
     await user.click(screen.getByRole("button", { name: "Review & confirm" }));
-    expect(
-      screen.getByText(/cannot exceed the exact group quantity of 20/i),
-    ).toBeInTheDocument();
+    await expectInvalidField(
+      countField,
+      /cannot exceed the exact group quantity of 20/i,
+    );
 
     await user.clear(countField);
     await user.type(countField, "5");
@@ -560,6 +562,58 @@ describe("PotOnDialog", () => {
     expect(
       screen.getByText(/approximate quantity \(~10\)/i),
     ).toBeInTheDocument();
+  });
+
+  test("a refusal at confirmation returns to the details with every field marked", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      if (init?.method !== "POST")
+        throw new Error(`Unexpected fetch: ${requestPath(input)}`);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            detail: [
+              {
+                loc: ["body", "plant_group", "quantity", "value"],
+                msg: "Input should be less than or equal to 500",
+                type: "less_than_equal",
+                ctx: { le: 500 },
+              },
+              {
+                loc: ["body", "plant_group", "notes"],
+                msg: "String should have at most 20000 characters",
+                type: "string_too_long",
+                ctx: { max_length: 20000 },
+              },
+            ],
+          }),
+          { status: 422, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    });
+    renderWithAuth(
+      <PotOnDialog
+        source={{ kind: "sowing", sowing: baseSowing }}
+        identities={[identity]}
+        locations={[plantLocation]}
+        onClose={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("radio", { name: /One Plant group/i }));
+    await user.click(screen.getByRole("button", { name: "Review & confirm" }));
+    await user.click(screen.getByRole("button", { name: "Confirm pot-on" }));
+    await expectInvalidField(
+      await screen.findByLabelText(/Number of seedlings/i),
+      "Enter a value of at most 500.",
+    );
+    await expectInvalidField(
+      screen.getByLabelText("Notes"),
+      "Use at most 20000 characters.",
+      { focused: false },
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "2 fields need attention",
+    );
   });
 
   test("creates a new botanical identity from the picker and pots on into it", async () => {

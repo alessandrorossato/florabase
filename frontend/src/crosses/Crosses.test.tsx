@@ -1,3 +1,5 @@
+import { expectInvalidField } from "../components/form/formTestHelpers";
+import { ApiError } from "../auth/api";
 import {
   cleanup,
   render,
@@ -438,4 +440,45 @@ test("CrossesCard lists crosses and allows manual status changes", async () => {
       auth.capability,
     );
   });
+});
+
+test("CrossDialog asks for the pollen parent and shows a used code next to it", async () => {
+  const user = userEvent.setup();
+  render(
+    <AuthContext.Provider value={auth}>
+      <CrossDialog
+        seedParent={{ kind: "plant", id: "plant-seed", label: "Mother Hoya" }}
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    </AuthContext.Provider>,
+  );
+  const picker = await screen.findByRole("combobox", { name: "Pollen Plant" });
+  await user.click(screen.getByRole("button", { name: "Record cross" }));
+  await expectInvalidField(picker, "Enter a value.");
+  expect(createCross).not.toHaveBeenCalled();
+
+  await user.click(
+    screen.getByRole("radio", {
+      name: "External parent",
+    }),
+  );
+  const name = screen.getByLabelText("Clone or cultivar name");
+  await user.click(screen.getByRole("button", { name: "Record cross" }));
+  await expectInvalidField(name, "Enter a value.");
+  await user.type(name, "Hoya 'Lisa'");
+  await user.type(screen.getByLabelText("Cross code"), "2026-07");
+  vi.mocked(createCross).mockRejectedValueOnce(
+    new ApiError(409, null, {
+      detail: {
+        code: "cross_code_taken",
+        message: "Another cross already uses this code",
+      },
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Record cross" }));
+  await expectInvalidField(
+    screen.getByLabelText("Cross code"),
+    "Another cross already uses this code",
+  );
 });

@@ -1,3 +1,4 @@
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -231,6 +232,83 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
       expect(step1Input).toHaveFocus();
     });
     expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it("+ Record marks each step's fields and returns to the first one the server refused", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string, init?: RequestInit) => {
+        if (init?.method === "POST")
+          return Promise.resolve(
+            jsonResponse(
+              {
+                detail: [
+                  {
+                    loc: ["body", "supplier", "new", "name"],
+                    msg: "Value error, Text must be a single line",
+                    type: "value_error",
+                  },
+                  {
+                    loc: ["body", "material", "seed_lot", "quantity", "value"],
+                    msg: "Input should be greater than 0",
+                    type: "greater_than",
+                    ctx: { gt: 0 },
+                  },
+                ],
+              },
+              422,
+            ),
+          );
+        return Promise.resolve(
+          jsonResponse(input.startsWith("/api/v1/orders") ? { items: [] } : []),
+        );
+      }),
+    );
+    render(
+      <AuthContext.Provider value={auth}>
+        <RecordScreen initialFlow="got-seeds" onNavigate={vi.fn()} />
+      </AuthContext.Provider>,
+    );
+    const next = () => user.click(screen.getByRole("button", { name: "Next" }));
+    const species = await screen.findByRole("combobox", { name: /Species/ });
+    await next();
+    await expectInvalidField(
+      species,
+      "Enter a species name before continuing.",
+    );
+    await user.type(species, "Acer palmatum");
+    await next();
+    await user.click(screen.getByRole("radio", { name: "+ New supplier" }));
+    await next();
+    await expectInvalidField(
+      screen.getByLabelText(/Supplier name/),
+      "Enter the new supplier's name.",
+    );
+    await user.type(screen.getByLabelText(/Supplier name/), "Alpine Seeds");
+    await next();
+    await user.click(screen.getByRole("radio", { name: "Seed count" }));
+    await next();
+    await expectInvalidField(
+      screen.getByLabelText(/^Amount$/),
+      "Enter a valid positive number for quantity.",
+    );
+    await user.type(screen.getByLabelText(/^Amount$/), "12");
+    await next();
+    await user.click(screen.getByRole("button", { name: "Save and open" }));
+
+    // Back on the source step, with only that step's error.
+    await expectInvalidField(
+      await screen.findByLabelText(/Supplier name/),
+      "Text must be a single line",
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Supplier name/), " Ltd");
+    await next();
+    await expectInvalidField(
+      screen.getByLabelText(/^Amount$/),
+      "Enter a value greater than 0.",
+    );
   });
 
   it("deep-link parent picker navigates to existing workflow with parent preselected", async () => {
@@ -718,6 +796,8 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
     );
 
     const input = await screen.findByRole("combobox", { name: /Species/i });
+    await user.click(screen.getByRole("button", { name: "Save species" }));
+    await expectInvalidField(input, "Enter a species name before continuing.");
     await user.type(input, "Quercus");
     await user.click(
       await screen.findByRole("option", { name: /Quercus suber/i }),

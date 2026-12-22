@@ -13,7 +13,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { App } from "../App";
 import { useProtectedImage } from "../photos/useProtectedImage";
-import { openFormSection } from "../test/formSections";
+import { expectFormSection } from "../test/formSections";
 import * as authApiModule from "./api";
 import {
   activeCsrfToken,
@@ -258,7 +258,7 @@ test("reauthentication preserves EditWorkspace Plant draft, traps Escape/Tab, un
   await user.clear(labelInput);
   await user.type(labelInput, "Avocado #1 edited draft");
 
-  await openFormSection(user, "Lifecycle & notes");
+  expectFormSection("Lifecycle & notes");
   const notesInput = within(editDialog).getByLabelText("Notes");
   await user.clear(notesInput);
   await user.type(notesInput, "Sensitive unsaved graft note.");

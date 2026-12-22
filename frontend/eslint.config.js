@@ -75,6 +75,29 @@ export default tseslint.config(
     },
   },
   {
+    // FORM-VALIDATION-001: one form contract (docs/develop/ui-contract.md, "Forms").
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      // The shared tab bar.
+      "src/components/detail/RecordTabs.tsx",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: 'Property[key.name="match"] > Literal[regex]',
+          message:
+            "Do not find a field by the words of an error message. Use formErrorsFrom() with an error spec and Field.",
+        },
+        {
+          selector: 'JSXAttribute[name.name="role"] > Literal[value="tablist"]',
+          message:
+            "Use RecordTabs for record tabs. Forms show all sections on one page with FormSection.",
+        },
+      ],
+    },
+  },
+  {
     // I18N-001: user-visible text comes from message catalogs (docs/develop/i18n.md).
     files: ["src/**/*.tsx"],
     ignores: [

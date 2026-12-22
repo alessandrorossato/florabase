@@ -12,12 +12,6 @@ export function invalidDateControls(form: HTMLFormElement): HTMLInputElement[] {
   );
 }
 
-/** FormSections `errorFields` entry that reveals and focuses the control named above. */
-export const invalidDateErrorField = {
-  match: /is incomplete: enter a valid/,
-  selector: "input[data-date-control]:invalid",
-};
-
 /**
  * True while a date field holds typed input that is not yet a value. The form state still
  * reads null there, so dirty checks that compare form state must also ask this.

@@ -30,6 +30,9 @@ to know.
 
 ### Changed
 
+- **One way to fill in forms (`FORM-VALIDATION-001`):** create and edit forms work the same
+  everywhere: all sections on one page, each error next to its field with a summary, and one action
+  bar that stays in reach on phones.
 - **Natural relief on the maps (`MAPS-BASEMAP-001`):** Collection origins, provenance sites and
   Species distribution show mountains, seas, rivers, borders and country names, in light and dark.
   The background is part of Florabase (about 0.7 MB, loaded only when a map opens) and makes no

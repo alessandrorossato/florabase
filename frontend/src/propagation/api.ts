@@ -1,3 +1,4 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 import type { components } from "../api/schema";
 import {
   ApiError,
@@ -202,3 +203,42 @@ export function propagationErrorDetail(error: ApiError): {
   }
   return {};
 }
+
+/** Aliases drop the wrapper of the transition payload, so forms share the record's own keys. */
+export const seedLotSowingErrorSpec: FormErrorSpec = {
+  aliases: { sowing: "" },
+  codes: {
+    location_not_found: "location_id",
+    location_scope_not_supported: "location_id",
+    seed_lot_quantity_exceeded: "quantity.value",
+    partial_usage_quantity_required: "quantity.value",
+    incompatible_seed_quantities: "quantity.value",
+    exact_source_requires_exact_usage: "quantity.value",
+    use_all_exact_quantity_mismatch: "quantity.value",
+    approximate_remainder_required: "source_adjustment.resulting_quantity",
+    invalid_approximate_remainder: "source_adjustment.resulting_quantity",
+    exact_remainder_is_derived: "source_adjustment.resulting_quantity",
+    unknown_source_numeric_remainder: "source_adjustment.resulting_quantity",
+  },
+  codeMessages: {
+    propagation_concurrency_conflict: t(
+      "seedLotSowingWizard.theSourceSeedlotChangedOr",
+    ),
+  },
+  fallback: t("seedLotSowingWizard.florabaseCouldNotCreateThe"),
+};
+
+export const sowingDescendantErrorSpec: FormErrorSpec = {
+  aliases: { plant: "", plant_group: "" },
+  codes: {
+    botanical_identity_not_found: "botanical_identity_id",
+    location_not_found: "location_id",
+    location_scope_not_supported: "location_id",
+  },
+  codeMessages: {
+    propagation_concurrency_conflict: t(
+      "sowingDescendantWizard.theSourceSowingChangedBefore",
+    ),
+  },
+  fallback: t("api.florabaseCouldNotCreateThisRecord"),
+};

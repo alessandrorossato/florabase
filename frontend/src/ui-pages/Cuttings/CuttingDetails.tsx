@@ -1,3 +1,10 @@
+import { FormLayout, FormSection } from "../../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+  type FormErrorSpec,
+} from "../../components/form/formErrors";
 import {
   useEffect,
   useRef,
@@ -28,7 +35,7 @@ import {
 } from "../../acquisitions/LinkedAcquisition";
 import { answerForSource } from "../../acquisitions/provenance";
 import { setRecordRoute } from "../../components/recordNavigation";
-import { FormActions, FormSection } from "../../components/ReferenceUI";
+import { FormActions } from "../../components/ReferenceUI";
 import { TaskDialog } from "../../components/TaskDialog";
 import { useEditRoute } from "../../components/useEditRoute";
 import { useUnsavedChangesGuard } from "../../components/useUnsavedChangesGuard";
@@ -66,13 +73,16 @@ import {
   attempts,
   countLabel,
   cuttingError,
+  cuttingErrorSpec,
   deleteVegetativeLot,
   lots,
+  oneLocation,
   materialLabels,
   rootingLabel,
   useSaveCutting,
   sourceLabels,
   useCuttingData,
+  withCodes,
   type Attempt,
   type AttemptDetail,
   type AttemptSummary,
@@ -83,6 +93,7 @@ import {
   type ReceiptEligibility,
   type RootingObservation,
 } from "./api";
+import { outcomeErrors, setupErrors } from "./cuttingRules";
 import { getT } from "../../i18n";
 import { cuttingsCatalog } from "../../i18n/catalogs/cuttings";
 import { ApiError } from "../../auth/api";
@@ -976,6 +987,8 @@ function LotRecord({
 function SaveDialog({
   title,
   label,
+  check,
+  errorSpec = cuttingErrorSpec,
   onSave,
   close,
   onSavedClose,
@@ -987,6 +1000,9 @@ function SaveDialog({
 }: {
   title: string;
   label: string;
+  /** Rules the browser's own limits cannot express. */
+  check?: () => FormError[];
+  errorSpec?: FormErrorSpec;
   onSave: () => Promise<void>;
   close: () => void;
   onSavedClose?: () => void;
@@ -998,7 +1014,7 @@ function SaveDialog({
 }) {
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<FormError[]>([]);
   const unsavedGuard = useUnsavedChangesGuard({
     title: t("cuttingDetails.discardUnsavedChanges"),
   });
@@ -1017,9 +1033,11 @@ function SaveDialog({
   return (
     <>
       <TaskDialog title={title} returnFocusTo={returnFocusTo} onClose={dismiss}>
-        <h3>{title}</h3>
-        <form
-          onChange={markDirty}
+        <FormLayout
+          errors={errors}
+          pending={busy}
+          header={<h2>{title}</h2>}
+          onChangeCapture={markDirty}
           onKeyDownCapture={(event) => {
             if (
               event.key === "Enter" &&
@@ -1040,9 +1058,11 @@ function SaveDialog({
           onSubmit={(event) => {
             event.preventDefault();
             if (busy) return;
+            const found = collectErrors(event.currentTarget, check?.());
+            setErrors(found);
+            if (found.length) return;
             setBusy(true);
             onBusyChange?.(true);
-            setError("");
             void onSave()
               .then(
                 () => {
@@ -1050,7 +1070,7 @@ function SaveDialog({
                   (onSavedClose ?? close)();
                 },
                 (reason: unknown) => {
-                  setError(cuttingError(reason));
+                  setErrors(formErrorsFrom(reason, errorSpec));
                 },
               )
               .finally(() => {
@@ -1058,8 +1078,7 @@ function SaveDialog({
                 onBusyChange?.(false);
               });
           }}
-        >
-          <FormActions>
+          cancel={
             <button
               type="button"
               className="button--secondary"
@@ -1068,19 +1087,17 @@ function SaveDialog({
             >
               {t("cuttingDetails.cancel")}
             </button>
-            <button type="submit" disabled={busy}>
+          }
+          submit={
+            <button className="button--primary" type="submit" disabled={busy}>
               {busy ? t("cuttingDetails.saving") : label}
             </button>
-          </FormActions>
-          <fieldset disabled={busy} className="form-section">
+          }
+        >
+          <fieldset disabled={busy} className="form-layout__fields">
             {children}
           </fieldset>
-          {error && (
-            <p role="alert" className="notice notice--error">
-              {error}
-            </p>
-          )}
-        </form>
+        </FormLayout>
       </TaskDialog>
       {unsavedGuard.dialog}
     </>
@@ -1142,6 +1159,7 @@ function LotEditDialog({
     <SaveDialog
       title={t("cuttingDetails.editVegetativeLot")}
       label={t("cuttingDetails.saveLot")}
+      errorSpec={withCodes(oneLocation)}
       returnFocusTo={returnFocusTo}
       onDirtyChange={onDirtyChange}
       onBusyChange={onBusyChange}
@@ -1201,6 +1219,7 @@ function LotEditDialog({
           onChanged={refresh}
         />
         <Choice
+          name="lifecycle"
           label={t("cuttingDetails.lotStatus")}
           value={status}
           onChange={setStatus}
@@ -1212,6 +1231,7 @@ function LotEditDialog({
           ]}
         />
         <QuantityField
+          name="quantity"
           label={t("cuttingDetails.remainingQuantity")}
           value={quantity}
           onChange={setQuantity}
@@ -1244,6 +1264,11 @@ function StartDialog({
     <SaveDialog
       title={t("cuttingDetails.startRootingAttempt")}
       label={t("cuttingDetails.startAttempt")}
+      check={() => setupErrors(setup, "propagation_attempt.")}
+      errorSpec={withCodes({
+        location_not_found: "propagation_attempt.location_id",
+        location_scope_not_supported: "propagation_attempt.location_id",
+      })}
       close={close}
       onSave={async () => {
         const result = await saveCutting<Schema["AttemptTransitionResponse"]>(
@@ -1265,6 +1290,7 @@ function StartDialog({
       }}
     >
       <Choice
+        name="source_adjustment.mode"
         label={t("cuttingDetails.materialUse")}
         value={mode}
         items={[
@@ -1276,13 +1302,15 @@ function StartDialog({
       />
       {mode === "partial" && lot.quantity?.is_approximate && (
         <QuantityField
+          name="source_adjustment.resulting_quantity"
           label={t("cuttingDetails.confirmedRemainingQuantity")}
           value={remainder}
           onChange={setRemainder}
         />
       )}
-      <FormSection title={t("cuttingDetails.rootingSetup")}>
+      <FormSection id="setup" title={t("cuttingDetails.rootingSetup")}>
         <AttemptSetupFields
+          prefix="propagation_attempt."
           setup={setup}
           onChange={setSetup}
           disabled={false}
@@ -1321,6 +1349,7 @@ function ObservationDialog({
           : t("cuttingDetails.logRootingObservation")
       }
       label={t("cuttingDetails.saveObservation")}
+      errorSpec={withCodes({ observed_count_exceeds_quantity: "rooted_count" })}
       close={close}
       onSave={async () => {
         const path = `${attempts}/${attempt.id}/observations`;
@@ -1332,8 +1361,9 @@ function ObservationDialog({
         refresh();
       }}
     >
-      <FormSection title={t("cuttingDetails.rootingCheck")}>
+      <FormSection id="check" title={t("cuttingDetails.rootingCheck")}>
         <Choice
+          name="stage"
           label={t("cuttingDetails.stage")}
           value={values.stage}
           items={[
@@ -1349,6 +1379,7 @@ function ObservationDialog({
         />
         <PartialDateField
           id="rooting-observed"
+          fieldName="observed_on"
           label={t("cuttingDetails.observedOn")}
           value={values.observed_on ?? null}
           disabled={false}
@@ -1357,6 +1388,7 @@ function ObservationDialog({
           }}
         />
         <CountField
+          name="rooted_count"
           label={t("cuttingDetails.observedRootedCount")}
           value={values.rooted_count}
           onChange={(rooted_count) => {
@@ -1394,6 +1426,7 @@ function EstablishDialog({
     <SaveDialog
       title={t("cuttingDetails.establishPlantOrPlantGroup")}
       label={t("cuttingDetails.establish")}
+      errorSpec={withCodes(oneLocation)}
       close={close}
       onSave={async () => {
         const { quantity, ...plant } = values;
@@ -1404,8 +1437,12 @@ function EstablishDialog({
         refresh();
       }}
     >
-      <FormSection title={t("cuttingDetails.establishedSpecimen")}>
+      <FormSection
+        id="specimen"
+        title={t("cuttingDetails.establishedSpecimen")}
+      >
         <Choice
+          name="kind"
           label={t("cuttingDetails.result")}
           value={kind}
           items={[
@@ -1415,6 +1452,7 @@ function EstablishDialog({
           onChange={setKind}
         />
         <TextField
+          name="label"
           label={t("cuttingDetails.label")}
           value={values.label}
           onChange={(label) => {
@@ -1423,6 +1461,7 @@ function EstablishDialog({
         />
         {kind === "plant_group" && (
           <QuantityField
+            name="quantity"
             label={t("cuttingDetails.groupQuantity")}
             value={values.quantity}
             onChange={(quantity) => {
@@ -1432,6 +1471,7 @@ function EstablishDialog({
         )}
         <PartialDateField
           id="cutting-established"
+          fieldName="collection_entry_date"
           label={t("cuttingDetails.collectionEntryDate")}
           value={values.collection_entry_date ?? null}
           disabled={false}
@@ -1447,6 +1487,7 @@ function EstablishDialog({
           }}
         />
         <Choice
+          name="resulting_attempt_lifecycle"
           label={t("cuttingDetails.attemptAfterEstablishment")}
           value={values.resulting_attempt_lifecycle}
           items={[
@@ -1511,6 +1552,14 @@ function AttemptEditDialog({
     <SaveDialog
       title={t("cuttingDetails.editRootingAttempt")}
       label={t("cuttingDetails.saveAttempt")}
+      check={() => [
+        ...outcomeErrors({ ...setup, lifecycle, rooted, ended }),
+        ...setupErrors(setup),
+      ]}
+      errorSpec={withCodes({
+        ...oneLocation,
+        observed_count_exceeds_quantity: "quantity",
+      })}
       returnFocusTo={returnFocusTo}
       onDirtyChange={onDirtyChange}
       onBusyChange={onBusyChange}
@@ -1532,8 +1581,9 @@ function AttemptEditDialog({
         refresh();
       }}
     >
-      <FormSection title={t("cuttingDetails.outcome")}>
+      <FormSection id="outcome" title={t("cuttingDetails.outcome")}>
         <Choice
+          name="lifecycle"
           label={t("cuttingDetails.status")}
           value={lifecycle}
           items={[
@@ -1545,19 +1595,21 @@ function AttemptEditDialog({
           onChange={setLifecycle}
         />
         <CountField
+          name="rooted_count"
           label={t("cuttingDetails.rootedCount")}
           value={rooted}
           onChange={setRooted}
         />
         <PartialDateField
           id="cutting-ended"
+          fieldName="ended_on"
           label={t("cuttingDetails.endedOn")}
           value={ended}
           disabled={false}
           onChange={setEnded}
         />
       </FormSection>
-      <FormSection title={t("cuttingDetails.rootingSetup")}>
+      <FormSection id="setup" title={t("cuttingDetails.rootingSetup")}>
         <AttemptSetupFields
           setup={setup}
           onChange={setSetup}

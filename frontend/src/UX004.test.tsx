@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { expectInvalidField } from "./components/form/formTestHelpers";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
@@ -344,7 +345,7 @@ test("Reference is textual, contextual editing returns correctly, and Maps stays
   await user.click(within(sectionTabs).getByRole("tab", { name: "Photos" }));
   await screen.findByRole("button", { name: "Set cover image" });
   await user.click(screen.getByRole("button", { name: "Set cover image" }));
-  expect(screen.getByRole("dialog")).toHaveTextContent("Upload image");
+  expect(screen.getByRole("dialog")).toHaveTextContent("Image file");
   await user.keyboard("{Escape}");
   expect(screen.getByRole("button", { name: "Set cover image" })).toHaveFocus();
   await user.click(within(sectionTabs).getByRole("tab", { name: "Reference" }));
@@ -359,7 +360,7 @@ test("Reference is textual, contextual editing returns correctly, and Maps stays
     name: "Edit botanical identity",
   });
   expect(
-    within(editor).getByRole("tab", { name: "Reference", selected: true }),
+    within(editor).getByRole("button", { name: "Reference", current: true }),
   ).toBeVisible();
   expect(
     await within(editor).findByRole("textbox", { name: "Description" }),
@@ -386,9 +387,9 @@ test("Reference is textual, contextual editing returns correctly, and Maps stays
     name: "Edit botanical identity",
   });
   expect(
-    within(rangeEditor).getByRole("tab", {
+    within(rangeEditor).getByRole("button", {
       name: "Native range",
-      selected: true,
+      current: true,
     }),
   ).toBeVisible();
   await user.click(
@@ -444,7 +445,7 @@ test("identity forms use named grouping with existing help and close with predic
   const dialog = screen.getByRole("dialog", {
     name: "Create a botanical identity",
   });
-  const fields = screen.getByRole("group", { name: "Botanical name" });
+  const fields = screen.getByRole("region", { name: "Botanical name" });
   expect(dialog).toContainElement(fields);
   expect(within(fields).getByLabelText("Scientific name")).toHaveFocus();
   expect(
@@ -531,15 +532,10 @@ test("edit validation stays linked to the field and retains contextual help", as
   const user = userEvent.setup();
   render(<App />);
   const scientificName = await screen.findByLabelText("Scientific name");
-  await user.clear(scientificName);
-  await user.type(scientificName, "   ");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Scientific name cannot be blank.",
-  );
-  expect(scientificName).toHaveAttribute("aria-invalid", "true");
+  await expectInvalidField(scientificName, "Value must not be blank");
   expect(scientificName).toHaveAccessibleDescription(
-    /without implying.*lineage.*Scientific name cannot be blank/,
+    /without implying.*lineage.*Value must not be blank/,
   );
   expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
 });

@@ -1,3 +1,10 @@
+import { Field } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import { useEffect, useId, useState, type SyntheticEvent } from "react";
 
 import {
@@ -44,7 +51,7 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
   const [authorship, setAuthorship] = useState("");
   const [commonNames, setCommonNames] = useState<CommonNameDraft[]>([]);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormError[]>([]);
   const [saved, setSaved] = useState<{
     id: string;
     label: string;
@@ -75,16 +82,19 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
     event.preventDefault();
     if (saving || !token) return;
     const trimmed = name.trim();
-    if (!trimmed) {
-      setError(t("species.enterSpecies"));
-      return;
-    }
+    const found = collectErrors(
+      event.currentTarget,
+      trimmed
+        ? []
+        : [{ field: "scientific_name", message: t("species.enterSpecies") }],
+    );
+    setErrors(found);
+    if (found.length) return;
     if (choice.kind === "existing") {
       window.location.hash = `#/identities/${choice.identity.id}`;
       return;
     }
     setSaving(true);
-    setError(null);
     try {
       const commonPayload = commonNamesToPayload(commonNames);
       const created = await createBotanicalIdentity(
@@ -147,7 +157,12 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
         sessionExpired();
         return;
       }
-      setError(t("addSpecies.error"));
+      setErrors(
+        formErrorsFrom(failure, {
+          fallback: t("addSpecies.error"),
+          codes: { botanical_identity_conflict: "scientific_name" },
+        }),
+      );
     } finally {
       setSaving(false);
     }
@@ -174,10 +189,20 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
       ) : identities === null ? (
         <LoadingState>{t("loading.references")}</LoadingState>
       ) : (
-        <form
+        <FormLayout
           className="record-step-form"
+          errors={errors}
+          pending={saving}
           onSubmit={(event) => void submit(event)}
-          noValidate
+          submit={
+            <button
+              className="button--primary"
+              type="submit"
+              disabled={saving || !token}
+            >
+              {saving ? t("addSpecies.saving") : t("addSpecies.submit")}
+            </button>
+          }
         >
           {saved && (
             <p
@@ -208,6 +233,7 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
             choice={choice}
             disabled={saving}
             label={t("steps.species")}
+            fieldName="scientific_name"
             onChange={(val, next) => {
               setName(val);
               setChoice(next);
@@ -217,33 +243,40 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
             <details className="record-more-details">
               <summary>{t("species.moreNames")}</summary>
               <div className="record-more-details__body">
-                <div className="field">
-                  <label htmlFor={`${id}-cultivar`}>
-                    {tNames("botanicalIdentityScreen.cultivar")}
-                  </label>
-                  <input
-                    id={`${id}-cultivar`}
-                    value={cultivar}
-                    disabled={saving}
-                    onChange={(event) => {
-                      setCultivar(event.currentTarget.value);
-                    }}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor={`${id}-author`}>
-                    {tNames("names.authorship")}
-                  </label>
-                  <input
-                    id={`${id}-author`}
-                    value={authorship}
-                    disabled={saving}
-                    onChange={(event) => {
-                      setAuthorship(event.currentTarget.value);
-                    }}
-                  />
-                </div>
+                <Field
+                  name="cultivar_name"
+                  id={`${id}-cultivar`}
+                  label={tNames("botanicalIdentityScreen.cultivar")}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      value={cultivar}
+                      disabled={saving}
+                      onChange={(event) => {
+                        setCultivar(event.currentTarget.value);
+                      }}
+                    />
+                  )}
+                </Field>
+                <Field
+                  name="authorship"
+                  id={`${id}-author`}
+                  label={tNames("names.authorship")}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      value={authorship}
+                      disabled={saving}
+                      onChange={(event) => {
+                        setAuthorship(event.currentTarget.value);
+                      }}
+                    />
+                  )}
+                </Field>
                 <CommonNamesField
+                  fieldName="common_names"
                   idPrefix={`${id}-cn`}
                   value={commonNames}
                   onChange={setCommonNames}
@@ -252,15 +285,8 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
               </div>
             </details>
           )}
-          {error && (
-            <p className="notice notice--error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="form-actions">
-            <button type="submit" disabled={saving || !token}>
-              {saving ? t("addSpecies.saving") : t("addSpecies.submit")}
-            </button>
+
+          <p className="record-flow-links">
             <a
               className="button-link button--secondary"
               href="#/reference-catalog"
@@ -273,8 +299,8 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
             >
               {t("addSpecies.fullForm")}
             </a>
-          </div>
-        </form>
+          </p>
+        </FormLayout>
       )}
     </section>
   );

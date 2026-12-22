@@ -4,6 +4,9 @@ import { FieldLabel } from "../components/FieldLabel";
 import { FormResetContext } from "../components/formResetContext";
 import type { PartialDate } from "./api";
 import { FieldHelp } from "../components/ContextualHelp";
+import { describedBy } from "../components/aria";
+import { FieldError } from "../components/form/Field";
+import { useFieldError } from "../components/form/formContext";
 import { getT } from "../i18n";
 import { seedLotsCatalog } from "../i18n/catalogs/seedLots";
 const t = getT(seedLotsCatalog);
@@ -92,6 +95,7 @@ export function PartialDateField({
   helpText,
   hidePrecisionLabel = false,
   unknownOption = true,
+  fieldName,
 }: {
   id: string;
   label: string;
@@ -103,7 +107,10 @@ export function PartialDateField({
   hidePrecisionLabel?: boolean;
   /** False where "unknown" is chosen elsewhere: precision then starts at Complete date. */
   unknownOption?: boolean;
+  /** Form key for errors in a FormLayout. */
+  fieldName?: string;
 }) {
+  const error = useFieldError(fieldName, label);
   const fallback = unknownOption ? "" : "day";
   const resetKey = useContext(FormResetContext);
   const [draft, setDraft] = useState(() => draftOf(value, fallback));
@@ -116,6 +123,7 @@ export function PartialDateField({
     setDraft(draftOf(value, fallback));
   }
   const problem = problemOf(draft);
+  const invalid = error.describedBy !== undefined;
   const message = problem
     ? t("partialDateField.isIncompleteEnterAValid", {
         label,
@@ -147,7 +155,10 @@ export function PartialDateField({
     day: t("partialDateField.day"),
   };
   return (
-    <fieldset className="partial-date partial-date--stacked">
+    <fieldset
+      className="partial-date partial-date--stacked"
+      data-field={fieldName}
+    >
       <legend>{label}</legend>
       <div className="field">
         <label
@@ -157,7 +168,11 @@ export function PartialDateField({
           {t("partialDateField.labelPrecision", { label })}
         </label>
         <select
-          aria-describedby={showHelp ? helpId : undefined}
+          aria-describedby={describedBy(
+            showHelp && helpId,
+            !problem && error.describedBy,
+          )}
+          aria-invalid={(!problem && invalid) || undefined}
           id={`${id}-precision`}
           disabled={disabled}
           value={draft.precision}
@@ -197,8 +212,12 @@ export function PartialDateField({
                 id={`${id}-${part}`}
                 data-date-control={part}
                 aria-required="true"
-                aria-describedby={
-                  problem?.part === part ? problemId : undefined
+                aria-describedby={describedBy(
+                  problem?.part === part && !invalid && problemId,
+                  (!problem || problem.part === part) && error.describedBy,
+                )}
+                aria-invalid={
+                  (invalid && (!problem || problem.part === part)) || undefined
                 }
                 type="number"
                 min="1"
@@ -213,7 +232,7 @@ export function PartialDateField({
           ))}
         </div>
       )}
-      {problem && (
+      {problem && !invalid && (
         <p className="field-help" id={problemId}>
           {t("partialDateField.enterAValid1Or", {
             part: problem.part,
@@ -221,6 +240,7 @@ export function PartialDateField({
           })}
         </p>
       )}
+      <FieldError id={error.errorId} messages={error.messages} />
     </fieldset>
   );
 }

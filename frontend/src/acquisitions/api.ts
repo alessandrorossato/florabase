@@ -1,3 +1,4 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 /** ACQUISITION-001: acquisitions with ITF2 provenance, accession numbers and material links. */
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
@@ -170,3 +171,13 @@ export function unlinkMaterial(
     { capability, ...json("DELETE", token) },
   );
 }
+
+/** Codes of an acquisition and of linking a material to it. */
+export const acquisitionErrorSpec: FormErrorSpec = {
+  codes: {
+    accession_number_taken: "accession_number",
+    acquisition_on_derived_record: "record_id",
+    acquisition_not_found: "acquisition_id",
+  },
+  fallback: t("acquisitionsScreen.couldNotSaveRetry"),
+};

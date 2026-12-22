@@ -1,3 +1,4 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 /** CROSS-001: crosses (pollinations), external parents and the two-line pedigree. */
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
@@ -173,3 +174,14 @@ export function crossError(failure: unknown, fallback: string): string {
     return String(detail.message);
   return fallback;
 }
+
+export const crossErrorSpec: FormErrorSpec = {
+  aliases: { "pollen.external_parent_id": "pollen.external_parent.name" },
+  codes: {
+    cross_code_taken: "code",
+    self_cross_by_record: "pollen.id",
+    external_parent_not_found: "pollen.external_parent.name",
+    external_parent_name_taken: "pollen.external_parent.name",
+  },
+  fallback: t("crossDialog.couldNotRecordTheCross"),
+};

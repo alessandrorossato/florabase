@@ -1,3 +1,4 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 import type { ReferenceChoice } from "../seed-lots/ReferencePicker";
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
@@ -97,3 +98,13 @@ export function identityChoices(
     ).values(),
   ].sort((a, b) => a.label.localeCompare(b.label));
 }
+
+export const harvestErrorSpec: FormErrorSpec = {
+  codes: {
+    plant_not_found: "plant_id",
+    plant_group_not_found: "plant_group_id",
+    invalid_harvest_item: "items",
+    harvest_item_has_inventory: "items",
+  },
+  fallback: t("harvestForm.couldNotSaveTheHarvest"),
+};

@@ -46,7 +46,13 @@ import { DirectoryTools } from "../components/DirectoryTools";
 import { DirectorySortSelect } from "../components/DirectorySort";
 import type { DirectorySort } from "../components/directorySort";
 import { EditWorkspace } from "../components/EditWorkspace";
-import { FieldLabel } from "../components/FieldLabel";
+import { Field } from "../components/form/Field";
+import { FormLayout, FormSection } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import { DirectorySearch } from "../components/ReferenceUI";
 import {
   closeCollectionPage,
@@ -74,6 +80,7 @@ import {
   listOrders,
   orderDate,
   orderError,
+  orderErrorSpec,
   orderPrice,
   orderTitle,
   saveOrder,
@@ -153,8 +160,8 @@ function OrderForm({
   initial,
   suppliers,
   pending,
-  error,
-  errorRef,
+  errors,
+  onErrors,
   onSave,
   onCancel,
   onDirtyChange,
@@ -162,8 +169,8 @@ function OrderForm({
   initial?: OrderRecord;
   suppliers: SupplierListResponse[];
   pending: boolean;
-  error: string;
-  errorRef: RefObject<HTMLDivElement | null>;
+  errors: FormError[];
+  onErrors: (errors: FormError[]) => void;
   onSave: (payload: OrderCreate) => void;
   onCancel: () => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -172,8 +179,9 @@ function OrderForm({
     orderFormValues(initial),
   );
   const baseline = useRef(JSON.stringify(orderFormValues(initial)));
-  const hasPrice = Boolean(values.price.trim());
-  const hasCurrency = Boolean(values.currency);
+  // The API can hold a shipping cost this form does not show; it needs the currency too.
+  const hasShipping = Boolean(initial?.shipping_cost);
+  const hasAmount = Boolean(values.price.trim()) || hasShipping;
   const supplierChoices = useMemo(() => {
     const choices = suppliers.map((supplier) => ({
       id: supplier.id,
@@ -203,140 +211,35 @@ function OrderForm({
   function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
     if (pending) return;
-    onSave(orderPayload(values));
+    const own: FormError[] =
+      values.currency && !/^[A-Z]{3}$/.test(values.currency)
+        ? [{ field: "currency", message: t("orderScreen.currencyFormat") }]
+        : [];
+    const found = collectErrors(event.currentTarget, own);
+    onErrors(found);
+    if (!found.length) onSave(orderPayload(values));
   }
 
   return (
-    <form className="order-form collection-form" onSubmit={submit}>
-      <header className="order-form__header">
-        <p className="eyebrow">
-          {initial
-            ? t("orderScreen.purchaseTransaction")
-            : t("orderScreen.newPurchaseTransaction")}
-        </p>
-        <h3>
-          {initial ? t("orderScreen.editOrder") : t("orderScreen.newOrder")}
-        </h3>
-        <p>{t("orderScreen.recordTheTransactionFirstPhysical")}</p>
-      </header>
-      {error && (
-        <div
-          className="notice notice--error"
-          ref={errorRef}
-          role="alert"
-          tabIndex={-1}
-        >
-          {error}
-        </div>
-      )}
-      <div className="order-form__grid">
-        <section className="order-form__column" aria-labelledby="order-context">
-          <h4 id="order-context">{t("orderScreen.orderContext")}</h4>
-          <ReferencePicker
-            label={t("orderScreen.supplier")}
-            choices={supplierChoices}
-            value={values.supplier}
-            onChange={(supplier) => {
-              change({ supplier });
-            }}
-            disabled={pending}
-            placeholder={t("orderScreen.noSupplierSelected")}
-            openOnFocus={false}
-          />
-          <PartialDateField
-            id="order-date"
-            label={t("orderScreen.orderDate")}
-            value={values.orderedOn}
-            disabled={pending}
-            showHelp={false}
-            hidePrecisionLabel
-            onChange={(orderedOn) => {
-              change({ orderedOn });
-            }}
-          />
-          <div className="field">
-            <label htmlFor="order-reference">
-              {t("orderScreen.orderReference")}
-            </label>
-            <input
-              id="order-reference"
-              name="reference"
-              maxLength={255}
-              disabled={pending}
-              value={values.reference}
-              onChange={(event) => {
-                change({ reference: event.currentTarget.value });
-              }}
-            />
-          </div>
-        </section>
-        <section
-          className="order-form__column"
-          aria-labelledby="order-transaction-fields"
-        >
-          <h4 id="order-transaction-fields">
-            {t("orderScreen.transactionAndNotes")}
-          </h4>
-          <div className="order-form__pair">
-            <div className="field">
-              <FieldLabel htmlFor="order-price" required={hasCurrency}>
-                {t("orderScreen.totalPrice")}
-              </FieldLabel>
-              <input
-                id="order-price"
-                aria-required={hasCurrency || undefined}
-                aria-describedby="order-price-help"
-                name="price"
-                type="text"
-                inputMode="decimal"
-                pattern="[0-9]{1,24}(\.[0-9]{1,24})?"
-                disabled={pending}
-                value={values.price}
-                onChange={(event) => {
-                  change({ price: event.currentTarget.value });
-                }}
-              />
-            </div>
-            <div className="field">
-              <FieldLabel htmlFor="order-currency" required={hasPrice}>
-                {t("orderScreen.currency")}
-              </FieldLabel>
-              <input
-                id="order-currency"
-                aria-required={hasPrice || undefined}
-                aria-describedby="order-price-help"
-                name="currency"
-                maxLength={3}
-                pattern="[A-Z]{3}"
-                placeholder={"EUR"}
-                disabled={pending}
-                value={values.currency}
-                onChange={(event) => {
-                  change({ currency: event.currentTarget.value });
-                }}
-              />
-            </div>
-          </div>
-          <p id="order-price-help" className="field-help">
-            {t("orderScreen.exactAmountAndThreeLetter")}
+    <FormLayout
+      className="collection-form"
+      errors={errors}
+      pending={pending}
+      onSubmit={submit}
+      header={
+        <>
+          <p className="eyebrow">
+            {initial
+              ? t("orderScreen.purchaseTransaction")
+              : t("orderScreen.newPurchaseTransaction")}
           </p>
-          <div className="field">
-            <label htmlFor="order-notes">{t("orderScreen.notes")}</label>
-            <textarea
-              id="order-notes"
-              name="notes"
-              maxLength={20000}
-              rows={3}
-              disabled={pending}
-              value={values.notes}
-              onChange={(event) => {
-                change({ notes: event.currentTarget.value });
-              }}
-            />
-          </div>
-        </section>
-      </div>
-      <div className="order-form__footer">
+          <h2>
+            {initial ? t("orderScreen.editOrder") : t("orderScreen.newOrder")}
+          </h2>
+          <p>{t("orderScreen.recordTheTransactionFirstPhysical")}</p>
+        </>
+      }
+      cancel={
         <button
           className="button--secondary"
           type="button"
@@ -345,15 +248,114 @@ function OrderForm({
         >
           {t("orderScreen.cancel")}
         </button>
-        <button type="submit" disabled={pending}>
+      }
+      submit={
+        <button className="button--primary" type="submit" disabled={pending}>
           {pending
             ? t("orderScreen.saving")
             : initial
               ? t("orderScreen.saveChanges")
               : t("orderScreen.createOrder")}
         </button>
-      </div>
-    </form>
+      }
+    >
+      <FormSection id="context" title={t("orderScreen.orderContext")}>
+        <ReferencePicker
+          fieldName="supplier_id"
+          label={t("orderScreen.supplier")}
+          choices={supplierChoices}
+          value={values.supplier}
+          onChange={(supplier) => {
+            change({ supplier });
+          }}
+          disabled={pending}
+          placeholder={t("orderScreen.noSupplierSelected")}
+          openOnFocus={false}
+        />
+        <Field name="order_reference" label={t("orderScreen.orderReference")}>
+          {(control) => (
+            <input
+              {...control}
+              maxLength={255}
+              disabled={pending}
+              value={values.reference}
+              onChange={(event) => {
+                change({ reference: event.currentTarget.value });
+              }}
+            />
+          )}
+        </Field>
+        <PartialDateField
+          id="order-date"
+          fieldName="ordered_on"
+          label={t("orderScreen.orderDate")}
+          value={values.orderedOn}
+          disabled={pending}
+          showHelp={false}
+          hidePrecisionLabel
+          onChange={(orderedOn) => {
+            change({ orderedOn });
+          }}
+        />
+      </FormSection>
+      <FormSection
+        id="transaction"
+        title={t("orderScreen.transactionAndNotes")}
+        description={t("orderScreen.exactAmountAndThreeLetter")}
+      >
+        <Field
+          name="total_price"
+          label={t("orderScreen.totalPrice")}
+          required={Boolean(values.currency) && !hasShipping}
+        >
+          {(control) => (
+            <input
+              {...control}
+              type="text"
+              inputMode="decimal"
+              pattern="[0-9]{1,24}(\.[0-9]{1,24})?"
+              disabled={pending}
+              value={values.price}
+              onChange={(event) => {
+                change({ price: event.currentTarget.value });
+              }}
+            />
+          )}
+        </Field>
+        <Field
+          name="currency"
+          label={t("orderScreen.currency")}
+          required={hasAmount}
+        >
+          {(control) => (
+            <input
+              {...control}
+              maxLength={3}
+              placeholder={"EUR"}
+              disabled={pending}
+              value={values.currency}
+              onChange={(event) => {
+                change({ currency: event.currentTarget.value });
+              }}
+            />
+          )}
+        </Field>
+        <Field name="notes" label={t("orderScreen.notes")}>
+          {(control) => (
+            <textarea
+              {...control}
+              maxLength={20000}
+              rows={3}
+              disabled={pending}
+              value={values.notes}
+              onChange={(event) => {
+                change({ notes: event.currentTarget.value });
+              }}
+            />
+          )}
+        </Field>
+      </FormSection>
+    </FormLayout>
   );
 }
 
@@ -663,7 +665,7 @@ export function OrderScreen({
   const [editing, setEditing] = useState(false);
   const [formOpen, setFormOpen] = useState(startCreating);
   const [formDirty, setFormDirty] = useState(false);
-  const [formError, setFormError] = useState("");
+  const [formErrors, setFormErrors] = useState<FormError[]>([]);
   const [savePending, setSavePending] = useState(false);
   const [success, setSuccess] = useState("");
   const [linking, setLinking] = useState(false);
@@ -692,7 +694,6 @@ export function OrderScreen({
     setLotOffsetState({ id: initialId ?? "", offset });
   };
   const detailFeedback = useRef<HTMLDivElement>(null);
-  const formFeedback = useRef<HTMLDivElement>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const createTrigger = useRef<HTMLButtonElement>(null);
   const editTrigger = useRef<HTMLButtonElement>(null);
@@ -716,7 +717,7 @@ export function OrderScreen({
       setEditing(false);
       setTarget(null);
       setFormDirty(false);
-      setFormError("");
+      setFormErrors([]);
       // A contextual edit returns focus to its Edit trigger (TaskDialog); only a
       // direct edit URL, with no trigger, falls back to the detail heading.
       if (initialId && !editTrigger.current?.isConnected)
@@ -861,12 +862,12 @@ export function OrderScreen({
         setTarget(null);
         setFormOpen(true);
         setFormDirty(false);
-        setFormError("");
+        setFormErrors([]);
         return;
       }
       setFormOpen(false);
       setFormDirty(false);
-      setFormError("");
+      setFormErrors([]);
     }, 0);
     return () => {
       window.clearTimeout(timeout);
@@ -888,7 +889,7 @@ export function OrderScreen({
     const timeout = window.setTimeout(() => {
       setTarget(source);
       setFormDirty(false);
-      setFormError("");
+      setFormErrors([]);
       setEditing(true);
     }, 0);
     return () => {
@@ -904,7 +905,7 @@ export function OrderScreen({
       setEditing(false);
       setTarget(null);
       setFormDirty(false);
-      setFormError("");
+      setFormErrors([]);
       if (initialId && !editTrigger.current?.isConnected)
         restoreDetailHeading.current = true;
     }, 0);
@@ -914,10 +915,6 @@ export function OrderScreen({
   }, [editing, initialId, initialTab]);
 
   useCollectionPageReturnFocus(!initialId && !formOpen && !editing);
-
-  useEffect(() => {
-    if (formError) formFeedback.current?.focus();
-  }, [formError]);
 
   useEffect(() => {
     if (detailError) detailFeedback.current?.focus();
@@ -1007,7 +1004,7 @@ export function OrderScreen({
     if (savePending || !csrf) return;
     const existing = target;
     setSavePending(true);
-    setFormError("");
+    setFormErrors([]);
     try {
       const result = await saveOrder(existing?.id, payload, csrf, capability);
       setFormOpen(false);
@@ -1032,7 +1029,7 @@ export function OrderScreen({
       if (isExpectedAuthCancellation(error)) return;
       if (error instanceof ApiError && error.status === 401)
         auth.sessionExpired();
-      else setFormError(orderError(error));
+      else setFormErrors(formErrorsFrom(error, orderErrorSpec));
     } finally {
       setSavePending(false);
     }
@@ -1066,7 +1063,7 @@ export function OrderScreen({
     setTarget(null);
     setFormOpen(true);
     setFormDirty(false);
-    setFormError("");
+    setFormErrors([]);
     setSuccess("");
     openCollectionPage("#/orders?action=create");
   }
@@ -1080,7 +1077,7 @@ export function OrderScreen({
     setTarget(record);
     setEditing(true);
     setFormDirty(false);
-    setFormError("");
+    setFormErrors([]);
     setSuccess("");
     edit.open(`#/orders/${record.id}?tab=edit`);
   }
@@ -1090,7 +1087,7 @@ export function OrderScreen({
     unsavedGuard.confirm(formDirty, () => {
       setFormOpen(false);
       setFormDirty(false);
-      setFormError("");
+      setFormErrors([]);
       closeCollectionPage("#/orders");
     });
   }
@@ -1110,8 +1107,8 @@ export function OrderScreen({
         initial={initial}
         suppliers={suppliers ?? []}
         pending={savePending}
-        error={formError}
-        errorRef={formFeedback}
+        errors={formErrors}
+        onErrors={setFormErrors}
         onSave={(payload) => {
           void save(payload);
         }}

@@ -11,16 +11,22 @@ import {
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
-import { FieldLabel } from "../components/FieldLabel";
+import { Field } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import { TaskDialog } from "../components/TaskDialog";
 import { OccurrenceDateChoice } from "../events/OccurrenceDateChoice";
 import { listLocations, type LocationResponse } from "../locations/api";
 import { localDay } from "../schedule/calendar";
-import { hasDateDraft, invalidDateControls } from "../seed-lots/dateControls";
 import type { PartialDate } from "../seed-lots/api";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
   createMove,
+  moveErrorSpec,
   MOVE_SCOPES,
   previewMove,
   type MovePreview,
@@ -62,10 +68,8 @@ export function MoveDialog({
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
-  const errorId = useId();
   const dateId = useId();
   const reasonId = useId();
-  const dateForm = useRef<HTMLFormElement>(null);
   const [occurredOn, setOccurredOn] = useState<PartialDate | null>(todayDate);
   const [reason, setReason] = useState("");
   const [locations, setLocations] = useState<LocationResponse[] | null>(null);
@@ -74,8 +78,8 @@ export function MoveDialog({
   const [preview, setPreview] = useState<MovePreview | null>(null);
   const [result, setResult] = useState<MoveResult | null>(null);
   const [busy, setBusy] = useState<"preview" | "apply" | null>(null);
-  const [error, setError] = useState("");
-  const [conflicts, setConflicts] = useState<string[]>([]);
+  const [errors, setErrors] = useState<FormError[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const cancel =
     onCancel ??
@@ -91,7 +95,7 @@ export function MoveDialog({
         if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError(t("moveDialog.couldNotLoadLocationsRetry"));
+        else setLoadFailed(true);
       });
     return () => {
       abort.abort();
@@ -116,33 +120,60 @@ export function MoveDialog({
       sessionExpired();
       return;
     }
-    if (failure instanceof ApiError && failure.status === 403) {
-      setError(t("moveDialog.sessionProtectionChangedNoRecords"));
-      setConflicts([]);
-      setPreview(null);
-      return;
-    }
     const detail =
       failure instanceof ApiError
         ? (
             failure.body as
               | {
                   detail?: {
-                    message?: string;
                     rows?: { label: string; message?: string | null }[];
                   };
                 }
               | undefined
           )?.detail
         : undefined;
-    setError(detail?.message ?? t("moveDialog.couldNotCompleteTheMove"));
-    setConflicts(
-      detail?.rows?.map(
-        (row) =>
-          `${row.label}${row.message ? `: ${row.message}` : t("moveDialog.changedSincePreview")}`,
-      ) ?? [],
-    );
+    setErrors([
+      ...formErrorsFrom(failure, moveErrorSpec),
+      ...(detail?.rows ?? []).map((row) => ({
+        field: null,
+        message: `${row.label}${row.message ? `: ${row.message}` : t("moveDialog.changedSincePreview")}`,
+      })),
+    ]);
     setPreview(null);
+  };
+  /** Shows what is missing; true when nothing is. */
+  const check = (form: HTMLFormElement, applying: boolean) => {
+    // The preview needs only the Location; the date can still be changed after it.
+    const found = collectErrors(form).filter(
+      ({ field }) => applying || field === "target_location_id",
+    );
+    setErrors(found);
+    return !found.length;
+  };
+  const requestPreview = () => {
+    setBusy("preview");
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+    void previewMove(targets, target, token, capability, abort.signal)
+      .then((value) => {
+        if (!abort.signal.aborted) setPreview(value);
+      })
+      .catch((failure: unknown) => {
+        if (!abort.signal.aborted) showError(failure);
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setBusy(null);
+      });
+  };
+  const apply = (reviewed: MovePreview, date: PartialDate) => {
+    setBusy("apply");
+    void createMove(reviewed, date, reason, token, capability)
+      .then(setResult)
+      .catch(showError)
+      .finally(() => {
+        setBusy(null);
+      });
   };
 
   if (result) {
@@ -210,36 +241,104 @@ export function MoveDialog({
         if (busy !== "apply") cancel();
       }}
     >
-      <h2 className="bulk-move-title">{title}</h2>
-      <p>
-        {single
-          ? t("moveDialog.moveThisAndRecordIt", {
-              value: NOUN[targets[0].kind],
-            })
-          : t("moveDialog.selectedReviewBeforeApplyingEach", {
-              length: String(targets.length),
-            })}
-      </p>
-      <ReferencePicker
-        label={t("moveDialog.targetLocation")}
-        value={target}
-        choices={choices}
-        disabled={Boolean(busy) || !locations}
-        required
-        onChange={(value) => {
-          setTarget(value);
-          setPreview(null);
-          setError("");
-          setConflicts([]);
-        }}
-      />
-      <form
-        ref={dateForm}
-        className="bulk-move-date"
+      <FormLayout
+        errors={errors}
+        pending={busy !== null}
         onSubmit={(event) => {
           event.preventDefault();
+          if (busy || !check(event.currentTarget, preview !== null)) return;
+          if (!preview) requestPreview();
+          else if (preview.can_apply && occurredOn) apply(preview, occurredOn);
         }}
+        header={
+          <>
+            {" "}
+            <h2 className="bulk-move-title">{title}</h2>
+            <p>
+              {single
+                ? t("moveDialog.moveThisAndRecordIt", {
+                    value: NOUN[targets[0].kind],
+                  })
+                : t("moveDialog.selectedReviewBeforeApplyingEach", {
+                    length: String(targets.length),
+                  })}
+            </p>
+          </>
+        }
+        cancel={
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={busy === "apply"}
+            onClick={cancel}
+          >
+            {t("moveDialog.cancel")}
+          </button>
+        }
+        submit={
+          <>
+            <button
+              type={preview ? "button" : "submit"}
+              className={preview ? "button--secondary" : "button--primary"}
+              disabled={!locations || Boolean(busy)}
+              onClick={(event) => {
+                const { form } = event.currentTarget;
+                if (preview && form && check(form, false)) requestPreview();
+              }}
+            >
+              {busy === "preview"
+                ? t("moveDialog.previewing")
+                : preview
+                  ? t("moveDialog.refreshPreview")
+                  : t("moveDialog.previewMove")}
+            </button>
+            <button
+              className="button--primary"
+              type={preview ? "submit" : "button"}
+              disabled={!preview?.can_apply || Boolean(busy)}
+            >
+              {busy === "apply"
+                ? t("moveDialog.moving")
+                : t("moveDialog.applyMove", {
+                    value: preview ? ` (${String(preview.move_count)})` : "",
+                  })}
+            </button>
+          </>
+        }
       >
+        <ReferencePicker
+          fieldName="target_location_id"
+          label={t("moveDialog.targetLocation")}
+          value={target}
+          choices={choices}
+          disabled={Boolean(busy) || !locations}
+          required
+          onChange={(value) => {
+            setTarget(value);
+            setPreview(null);
+          }}
+        />
+        {!locations && !loadFailed && (
+          <p role="status">{t("moveDialog.loadingLocations")}</p>
+        )}
+        {loadFailed && (
+          <div role="alert">
+            <p>{t("moveDialog.couldNotLoadLocationsRetry")}</p>
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={() => {
+                setLoadFailed(false);
+                setAttempt((value) => value + 1);
+              }}
+            >
+              {t("moveDialog.retryLocations")}
+            </button>
+          </div>
+        )}
+        {locations && !choices.length && (
+          <p role="status">{t("moveDialog.noActiveLocationSupportsEvery")}</p>
+        )}
         <OccurrenceDateChoice
           id={dateId}
           value={occurredOn}
@@ -248,165 +347,62 @@ export function MoveDialog({
           unknownUnavailable={t("moveDialog.aMoveIsAlwaysDated")}
           onChange={setOccurredOn}
         />
-        <div className="field">
-          <FieldLabel htmlFor={reasonId}>{t("moveDialog.reason")}</FieldLabel>
-          <input
-            id={reasonId}
-            type="text"
-            maxLength={2000}
-            value={reason}
-            disabled={busy === "apply"}
-            placeholder={t("moveDialog.optionalEGMovedFor")}
-            onChange={(event) => {
-              setReason(event.currentTarget.value);
-            }}
-          />
-        </div>
-      </form>
-      {!locations && !error && (
-        <p role="status">{t("moveDialog.loadingLocations")}</p>
-      )}
-      {!locations && error && (
-        <button
-          type="button"
-          onClick={() => {
-            setError("");
-            setAttempt((value) => value + 1);
-          }}
-        >
-          {t("moveDialog.retryLocations")}
-        </button>
-      )}
-      {locations && !choices.length && (
-        <p role="status">{t("moveDialog.noActiveLocationSupportsEvery")}</p>
-      )}
-      {error && (
-        <div role="alert" id={errorId} tabIndex={-1}>
-          <p>{error}</p>
-          {conflicts.length > 0 && (
+        <Field name="reason" id={reasonId} label={t("moveDialog.reason")}>
+          {(control) => (
+            <input
+              {...control}
+              type="text"
+              maxLength={2000}
+              value={reason}
+              disabled={busy === "apply"}
+              placeholder={t("moveDialog.optionalEGMovedFor")}
+              onChange={(event) => {
+                setReason(event.currentTarget.value);
+              }}
+            />
+          )}
+        </Field>
+        {preview && (
+          <section
+            className="bulk-preview"
+            aria-label={t("moveDialog.movePreview")}
+          >
+            <p role="status">
+              {t("moveDialog.willMoveAlreadyThereSelected", {
+                move_count: String(preview.move_count),
+                unchanged_count: String(preview.unchanged_count),
+                selected_count: String(preview.selected_count),
+              })}
+            </p>
+            <p>
+              {t.rich("moveDialog.target", {
+                target_location: preview.target_location,
+                strong: (chunks) => <strong>{chunks}</strong>,
+              })}
+            </p>
             <ul>
-              {conflicts.map((row, index) => (
-                <li key={index}>{row}</li>
+              {preview.rows.map((row) => (
+                <li key={`${row.kind}:${row.id}`}>
+                  <strong>{row.label}</strong>
+                  <small>{NOUN[row.kind]}</small>
+                  <span>
+                    {row.current_location ??
+                      t("moveDialog.locationNotRecorded")}{" "}
+                    → {preview.target_location}
+                  </span>
+                  <span>
+                    {row.status === "unchanged"
+                      ? t("moveDialog.alreadyAtThisLocation")
+                      : row.status === "conflict"
+                        ? row.message
+                        : t("moveDialog.willMove")}
+                  </span>
+                </li>
               ))}
             </ul>
-          )}
-        </div>
-      )}
-      {preview && (
-        <section
-          className="bulk-preview"
-          aria-label={t("moveDialog.movePreview")}
-        >
-          <p role="status">
-            {t("moveDialog.willMoveAlreadyThereSelected", {
-              move_count: String(preview.move_count),
-              unchanged_count: String(preview.unchanged_count),
-              selected_count: String(preview.selected_count),
-            })}
-          </p>
-          <p>
-            {t.rich("moveDialog.target", {
-              target_location: preview.target_location,
-              strong: (chunks) => <strong>{chunks}</strong>,
-            })}
-          </p>
-          <ul>
-            {preview.rows.map((row) => (
-              <li key={`${row.kind}:${row.id}`}>
-                <strong>{row.label}</strong>
-                <small>{NOUN[row.kind]}</small>
-                <span>
-                  {row.current_location ?? t("moveDialog.locationNotRecorded")}{" "}
-                  → {preview.target_location}
-                </span>
-                <span>
-                  {row.status === "unchanged"
-                    ? t("moveDialog.alreadyAtThisLocation")
-                    : row.status === "conflict"
-                      ? row.message
-                      : t("moveDialog.willMove")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <div className="form-actions">
-        <button
-          type="button"
-          className="button--secondary"
-          disabled={busy === "apply"}
-          onClick={cancel}
-        >
-          {t("moveDialog.cancel")}
-        </button>
-        <button
-          type="button"
-          className={preview ? "button--secondary" : "button--primary"}
-          disabled={!target || Boolean(busy)}
-          aria-describedby={error ? errorId : undefined}
-          onClick={() => {
-            setBusy("preview");
-            setError("");
-            setConflicts([]);
-            controller.current?.abort();
-            const abort = new AbortController();
-            controller.current = abort;
-            void previewMove(targets, target, token, capability, abort.signal)
-              .then((value) => {
-                if (!abort.signal.aborted) setPreview(value);
-              })
-              .catch((failure: unknown) => {
-                if (!abort.signal.aborted) showError(failure);
-              })
-              .finally(() => {
-                if (!abort.signal.aborted) setBusy(null);
-              });
-          }}
-        >
-          {busy === "preview"
-            ? t("moveDialog.previewing")
-            : preview
-              ? t("moveDialog.refreshPreview")
-              : t("moveDialog.previewMove")}
-        </button>
-        <button
-          className="button--primary"
-          type="button"
-          disabled={!preview?.can_apply || Boolean(busy)}
-          onClick={() => {
-            if (!preview) return;
-            if (dateForm.current) {
-              const invalid = invalidDateControls(dateForm.current);
-              if (
-                invalid.length > 0 ||
-                hasDateDraft(dateForm.current) ||
-                !occurredOn
-              ) {
-                setError(t("moveDialog.chooseWhenTheMoveHappened"));
-                setConflicts([]);
-                invalid[0]?.focus();
-                return;
-              }
-            }
-            if (!occurredOn) return;
-            setBusy("apply");
-            setError("");
-            void createMove(preview, occurredOn, reason, token, capability)
-              .then(setResult)
-              .catch(showError)
-              .finally(() => {
-                setBusy(null);
-              });
-          }}
-        >
-          {busy === "apply"
-            ? t("moveDialog.moving")
-            : t("moveDialog.applyMove", {
-                value: preview ? ` (${String(preview.move_count)})` : "",
-              })}
-        </button>
-      </div>
+          </section>
+        )}
+      </FormLayout>
     </TaskDialog>
   );
 }

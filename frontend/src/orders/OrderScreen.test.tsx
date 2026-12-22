@@ -9,6 +9,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
@@ -237,7 +238,6 @@ test("new Order keeps unknown date and absent price, then sends the exact suppli
   const create = screen.getByRole("button", { name: "New Order" });
   await user.click(create);
   const dialog = screen.getByRole("dialog", { name: "New Order" });
-  expect(dialog.querySelector(".order-form__grid")).toBeInTheDocument();
   expect(
     within(dialog).getByText("Order date precision", { selector: "label" }),
   ).toHaveClass("sr-only");
@@ -1016,4 +1016,90 @@ test("UI-POLISH-008 Order detail tab switching uses replaceState and supports le
   );
   replaceSpy.mockRestore();
   pushSpy.mockRestore();
+});
+
+test("an Order shows every refused value at its field (FORM-VALIDATION-001)", async () => {
+  const user = userEvent.setup();
+  mount();
+  await orderRow();
+  await user.click(screen.getByRole("button", { name: "New Order" }));
+  const price = screen.getByLabelText("Total price");
+  const currency = screen.getByLabelText("Currency");
+  await user.type(price, "12,50");
+  await user.click(screen.getByRole("button", { name: "Create Order" }));
+  await expectInvalidField(price, "Enter a number.");
+  await expectInvalidField(currency, "Enter a value.", { focused: false });
+  expect(saveOrder).not.toHaveBeenCalled();
+
+  await user.clear(price);
+  await user.type(currency, "eur");
+  await user.click(screen.getByRole("button", { name: "Create Order" }));
+  await expectInvalidField(price, "Enter a value.");
+  await expectInvalidField(currency, /three capital letters/i, {
+    focused: false,
+  });
+
+  await user.clear(currency);
+  vi.mocked(saveOrder).mockRejectedValueOnce(
+    new ApiError(422, null, {
+      detail: [
+        {
+          loc: ["body", "order_reference"],
+          msg: "Value error, Order reference must not contain control characters",
+          type: "value_error",
+        },
+        {
+          loc: ["body", "ordered_on", "year"],
+          msg: "Input should be less than or equal to 9999",
+          type: "less_than_equal",
+          ctx: { le: 9999 },
+        },
+      ],
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Create Order" }));
+  expect(
+    await screen.findByText(
+      "Order reference must not contain control characters",
+    ),
+  ).toBeVisible();
+  expect(screen.getByLabelText("Order reference")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  expect(screen.getByText("Enter a value of at most 9999.")).toBeVisible();
+
+  vi.mocked(saveOrder).mockRejectedValueOnce(
+    new ApiError(409, null, {
+      detail: {
+        code: "supplier_retired",
+        message: "Choose an active Supplier for a new Order link",
+      },
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Create Order" }));
+  await expectInvalidField(
+    screen.getByRole("combobox", { name: "Supplier" }),
+    "Choose an active Supplier for a new Order link",
+  );
+});
+
+test("a recorded shipping cost keeps the currency valid without a price", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getOrder).mockResolvedValue({
+    ...detail,
+    total_price: null,
+    shipping_cost: "4.00",
+  });
+  mountRouted(`#/orders/${id}?tab=edit`);
+  const dialog = await screen.findByRole("dialog", { name: "Edit Order" });
+  expect(within(dialog).getByLabelText("Total price")).not.toBeRequired();
+  const currency = within(dialog).getByLabelText("Currency");
+  expect(currency).toBeRequired();
+  await user.clear(currency);
+  await user.click(
+    within(dialog).getByRole("button", { name: "Save changes" }),
+  );
+  await expectInvalidField(currency, "Enter a value.");
+  expect(saveOrder).not.toHaveBeenCalled();
 });

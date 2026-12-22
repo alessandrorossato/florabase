@@ -1,3 +1,6 @@
+import { describedBy } from "../components/aria";
+import { FieldError } from "../components/form/Field";
+import { useFieldError } from "../components/form/formContext";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { ProtectedRequestCapability } from "../auth/api";
 import type { BotanicalIdentityResponse } from "../botanical-identities/api";
@@ -77,6 +80,7 @@ export function QuickAddNameField({
   choice,
   disabled,
   label,
+  fieldName,
   onChange,
 }: {
   identities: BotanicalIdentityResponse[];
@@ -85,11 +89,17 @@ export function QuickAddNameField({
   choice: NameChoice;
   disabled: boolean;
   label?: string;
+  /** Form key for errors in a FormLayout. */
+  fieldName?: string;
   onChange: (value: string, choice: NameChoice) => void;
 }) {
   const inputId = useId();
   const listId = useId();
   const statusId = useId();
+  const error = useFieldError(
+    fieldName,
+    label ?? t("nameField.scientificName"),
+  );
   const [open, setOpen] = useState(false);
   // -1: nothing is highlighted until the user moves into the list.
   const [active, setActive] = useState(-1);
@@ -173,7 +183,7 @@ export function QuickAddNameField({
   });
 
   return (
-    <div ref={rootRef} className="field quick-add-name">
+    <div ref={rootRef} className="field quick-add-name" data-field={fieldName}>
       <FieldLabel required htmlFor={inputId}>
         {label ?? t("nameField.scientificName")}
       </FieldLabel>
@@ -189,7 +199,8 @@ export function QuickAddNameField({
             ? `${listId}-${String(active)}`
             : undefined
         }
-        aria-describedby={statusId}
+        aria-describedby={describedBy(statusId, error.describedBy)}
+        aria-invalid={error.describedBy !== undefined || undefined}
         autoComplete="off"
         required
         disabled={disabled}
@@ -269,6 +280,7 @@ export function QuickAddNameField({
       <p className="field-help" id={statusId} role="status">
         {status}
       </p>
+      <FieldError id={error.errorId} messages={error.messages} />
     </div>
   );
 }

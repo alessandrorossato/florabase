@@ -1,3 +1,5 @@
+import { FieldError } from "../components/form/Field";
+import { useFieldError } from "../components/form/formContext";
 import { useState } from "react";
 import { getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
@@ -15,6 +17,8 @@ interface CommonNamesFieldProps {
   value: CommonNameDraft[];
   onChange: (next: CommonNameDraft[]) => void;
   disabled?: boolean;
+  /** Form key for errors in a FormLayout. */
+  fieldName?: string;
 }
 
 export function CommonNamesField({
@@ -22,7 +26,9 @@ export function CommonNamesField({
   value,
   onChange,
   disabled = false,
+  fieldName,
 }: CommonNamesFieldProps) {
+  const error = useFieldError(fieldName, t("commonNames.label"));
   const [emptyRowId] = useState(() => nextCommonNameDraftId());
   const rows: CommonNameDraft[] =
     value.length > 0
@@ -106,7 +112,7 @@ export function CommonNamesField({
   }
 
   return (
-    <div className="field common-names-field">
+    <div className="field common-names-field" data-field={fieldName}>
       <div className="common-names-field__header">
         <span className="common-names-field__label">
           {t("commonNames.label")}
@@ -123,6 +129,8 @@ export function CommonNamesField({
               type="text"
               maxLength={160}
               value={row.name}
+              aria-invalid={error.describedBy !== undefined || undefined}
+              aria-describedby={error.describedBy}
               disabled={disabled}
               placeholder={t("commonNames.namePlaceholder")}
               aria-label={
@@ -207,6 +215,7 @@ export function CommonNamesField({
           </li>
         ))}
       </ul>
+      <FieldError id={error.errorId} messages={error.messages} />
       <div className="common-names-field__actions">
         <button
           type="button"

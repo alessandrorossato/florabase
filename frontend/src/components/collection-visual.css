@@ -18,19 +18,9 @@
   }
   .app-content
     :is(.sowings-workspace, .plants-workspace)
-    .form-section-panel:not([hidden]) {
-    gap: var(--space-3) var(--space-6);
-    align-content: start;
-  }
-  .app-content
-    :is(.sowings-workspace, .plants-workspace)
     .collection-form
     textarea {
     max-width: none;
-  }
-  .sowing-form [data-form-panel="essentials"] > .field:first-of-type,
-  .plant-form [data-form-panel="essentials"] > .reference-picker {
-    grid-column: 1 / -1;
   }
   .app-content
     :is(.sowings-workspace, .plants-workspace)
@@ -38,19 +28,6 @@
     .collection-form {
     max-width: none;
     height: 100%;
-  }
-  :is(.sowings-workspace, .plants-workspace)
-    .form-sections--edit
-    .form-section-footer {
-    background: var(--surface);
-    padding-block: var(--space-3);
-  }
-  @media (min-height: 40rem) and (min-width: 48.01rem) {
-    :is(.sowing-form, .plant-form)
-      .form-sections--edit
-      :is(input, select, textarea) {
-      scroll-margin-block-end: 6rem;
-    }
   }
   .app-content :is(.sowings-workspace, .plants-workspace) .collection-overview {
     display: grid;
@@ -130,9 +107,6 @@
     text-transform: none;
     letter-spacing: normal;
   }
-  .propagation-form [data-form-panel="essentials"] > .field:first-of-type {
-    grid-column: 1 / -1;
-  }
 
   /* Contextual propagation uses the same UI typography as direct Collection entry. */
   .app-content .propagation-workspace .workspace-intro h2 {
@@ -184,13 +158,6 @@
     > .detail-header {
     margin-block: var(--space-2);
     padding-block: var(--space-2);
-  }
-  .app-content
-    .plants-workspace
-    .edit-workspace-modal
-    .form-section-panel
-    > .partial-date-grid {
-    grid-column: auto;
   }
   .app-content :is(.sowings-workspace, .plants-workspace) .collection-overview {
     gap: var(--space-4) var(--space-8);

@@ -1,3 +1,9 @@
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 /**
  * ACQUISITION-001: the acquisition shown on a material record. A record created from a
  * parent shows its ancestor's acquisition read-only; a directly acquired record can link,
@@ -19,6 +25,7 @@ import {
   listAcquisitions,
   materialHref,
   unlinkMaterial,
+  acquisitionErrorSpec,
   type Acquisition,
   type MaterialAcquisition,
   type MaterialKind,
@@ -209,7 +216,8 @@ export function ChooseAcquisitionDialog({
   const [choices, setChoices] = useState<Acquisition[] | null>(null);
   const [value, setValue] = useState(current);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<FormError[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -221,7 +229,7 @@ export function ChooseAcquisitionDialog({
         if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError(t("linkedAcquisition.couldNotLoadAcquisitions"));
+        else setLoadFailed(true);
       });
     return () => {
       abort.abort();
@@ -236,33 +244,58 @@ export function ChooseAcquisitionDialog({
         if (!busy) onCancel();
       }}
     >
-      <h2>{t("linkedAcquisition.chooseAnAcquisition")}</h2>
-      <form
+      <FormLayout
         onSubmit={(event) => {
           event.preventDefault();
-          if (!value) return;
+          const found = collectErrors(event.currentTarget);
+          setErrors(found);
+          if (found.length) return;
           setBusy(true);
-          setError("");
           onChoose(value)
             .catch((failure: unknown) => {
               if (isExpectedAuthCancellation(failure)) return;
               if (failure instanceof ApiError && failure.status === 401)
                 sessionExpired();
               else
-                setError(
-                  errorMessage(
-                    failure,
-                    t("linkedAcquisition.couldNotLinkRetry"),
-                  ),
+                setErrors(
+                  formErrorsFrom(failure, {
+                    ...acquisitionErrorSpec,
+                    fallback: t("linkedAcquisition.couldNotLinkRetry"),
+                  }),
                 );
             })
             .finally(() => {
               setBusy(false);
             });
         }}
+        errors={errors}
+        pending={busy}
+        header={<h2>{t("linkedAcquisition.chooseAnAcquisition")}</h2>}
+        cancel={
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            {t("linkedAcquisition.cancel")}
+          </button>
+        }
+        submit={
+          <button
+            className="button--primary"
+            type="submit"
+            disabled={busy || !choices}
+          >
+            {busy
+              ? t("linkedAcquisition.linking")
+              : t("linkedAcquisition.link")}
+          </button>
+        }
       >
         {choices ? (
           <ReferencePicker
+            fieldName="acquisition_id"
             label={t("linkedAcquisition.acquisition")}
             required
             disabled={busy}
@@ -282,28 +315,12 @@ export function ChooseAcquisitionDialog({
               </>
             }
           />
+        ) : loadFailed ? (
+          <p role="alert">{t("linkedAcquisition.couldNotLoadAcquisitions")}</p>
         ) : (
-          !error && (
-            <p role="status">{t("linkedAcquisition.loadingAcquisitions")}</p>
-          )
+          <p role="status">{t("linkedAcquisition.loadingAcquisitions")}</p>
         )}
-        {error && <p role="alert">{error}</p>}
-        <div className="form-actions">
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            {t("linkedAcquisition.cancel")}
-          </button>
-          <button type="submit" disabled={busy || !value}>
-            {busy
-              ? t("linkedAcquisition.linking")
-              : t("linkedAcquisition.link")}
-          </button>
-        </div>
-      </form>
+      </FormLayout>
     </TaskDialog>
   );
 }

@@ -3,7 +3,13 @@ import { useId, useState, type ReactNode, type SyntheticEvent } from "react";
 import type { components } from "../../api/schema";
 import type { BotanicalIdentityResponse } from "../../botanical-identities/api";
 import { botanicalIdentityChoice } from "../../botanical-identities/names";
-import { FormActions, FormSection } from "../../components/ReferenceUI";
+import { Field, FieldGroup } from "../../components/form/Field";
+import { FormLayout, FormSection } from "../../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../../components/form/formErrors";
 import { ErrorState, LoadingState } from "../../components/WorkspaceUI";
 import { useUnsavedChangesGuard } from "../../components/useUnsavedChangesGuard";
 import {
@@ -32,15 +38,18 @@ import { ReferencePicker } from "../../seed-lots/ReferencePicker";
 import type { SupplierListResponse } from "../../suppliers/api";
 import {
   attempts,
-  cuttingError,
+  cuttingErrorSpec,
   lots,
+  oneLocation,
   materialLabels,
   useSaveCutting,
   sourceLabels,
   useCuttingData,
+  withCodes,
   type CuttingQuantity,
   type LotWrite,
 } from "./api";
+import { setupErrors } from "./cuttingRules";
 import { getT } from "../../i18n";
 import { cuttingsCatalog } from "../../i18n/catalogs/cuttings";
 const t = getT(cuttingsCatalog);
@@ -54,64 +63,68 @@ interface ChoiceItem {
 type QtyMode = "unknown" | "exact" | "approximate";
 
 export function Choice<T extends string>({
+  name,
   label,
   value,
   items,
   onChange,
   disabled = false,
 }: {
+  name: string;
   label: string;
   value: T;
   items: readonly { id: T; label: string }[];
   onChange: (value: T) => void;
   disabled?: boolean;
 }) {
-  const id = useId();
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <select
-        id={id}
-        value={value}
-        onChange={(event) => {
-          onChange(event.currentTarget.value as T);
-        }}
-        disabled={disabled}
-      >
-        {items.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.label}
-          </option>
-        ))}
-      </select>
-    </div>
+    <Field name={name} label={label}>
+      {(control) => (
+        <select
+          {...control}
+          value={value}
+          onChange={(event) => {
+            onChange(event.currentTarget.value as T);
+          }}
+          disabled={disabled}
+        >
+          {items.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
 
 export function TextField({
+  name,
   label,
   value,
   onChange,
   maxLength = 255,
 }: {
+  name: string;
   label: string;
   value?: string | null;
   onChange: (value: string) => void;
   maxLength?: number;
 }) {
-  const id = useId();
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        value={value ?? ""}
-        maxLength={maxLength}
-        onChange={(event) => {
-          onChange(event.currentTarget.value);
-        }}
-      />
-    </div>
+    <Field name={name} label={label}>
+      {(control) => (
+        <input
+          {...control}
+          value={value ?? ""}
+          maxLength={maxLength}
+          onChange={(event) => {
+            onChange(event.currentTarget.value);
+          }}
+        />
+      )}
+    </Field>
   );
 }
 
@@ -122,59 +135,63 @@ export function NotesField({
   value?: string | null;
   onChange: (value: string) => void;
 }) {
-  const id = useId();
   return (
-    <div className="field field--full">
-      <label htmlFor={id}>{t("cuttingForm.notes")}</label>
-      <textarea
-        id={id}
-        maxLength={20_000}
-        value={value ?? ""}
-        onChange={(event) => {
-          onChange(event.currentTarget.value);
-        }}
-      />
-    </div>
+    <Field name="notes" label={t("cuttingForm.notes")} className="field--full">
+      {(control) => (
+        <textarea
+          {...control}
+          maxLength={20_000}
+          value={value ?? ""}
+          onChange={(event) => {
+            onChange(event.currentTarget.value);
+          }}
+        />
+      )}
+    </Field>
   );
 }
 
 export function CountField({
+  name,
   label,
   value,
   onChange,
   minimum = 0,
 }: {
+  name: string;
   label: string;
   value?: number | null;
   onChange: (value: number | null) => void;
   minimum?: number;
 }) {
-  const id = useId();
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type="number"
-        min={minimum}
-        max={2_147_483_647}
-        step={1}
-        value={value ?? ""}
-        onChange={(event) => {
-          const next = event.currentTarget.valueAsNumber;
-          onChange(Number.isFinite(next) ? next : null);
-        }}
-      />
-    </div>
+    <Field name={name} label={label}>
+      {(control) => (
+        <input
+          {...control}
+          type="number"
+          min={minimum}
+          max={2_147_483_647}
+          step={1}
+          value={value ?? ""}
+          onChange={(event) => {
+            const next = event.currentTarget.valueAsNumber;
+            onChange(Number.isFinite(next) ? next : null);
+          }}
+        />
+      )}
+    </Field>
   );
 }
 
 export function QuantityField({
+  name,
   label,
   value,
   onChange,
   minimum = 1,
 }: {
+  name: string;
   label: string;
   value?: CuttingQuantity | null;
   onChange: (value: CuttingQuantity | null) => void;
@@ -186,49 +203,50 @@ export function QuantityField({
       : "exact"
     : "unknown";
   return (
-    <fieldset className="form-section">
-      <legend>{label}</legend>
-      <div className="form-grid">
-        <Choice
-          label={t("cuttingForm.precision", { label })}
-          value={mode}
-          items={[
-            { id: "unknown", label: t("cuttingForm.unknown") },
-            { id: "exact", label: t("cuttingForm.exactCount") },
-            { id: "approximate", label: t("cuttingForm.approximateCount") },
-          ]}
-          onChange={(next: QtyMode) => {
-            onChange(
-              next === "unknown"
-                ? null
-                : {
-                    value: value?.value ?? Math.max(1, minimum),
-                    is_approximate: next === "approximate",
-                  },
-            );
+    <FieldGroup name={name} label={label} className="cutting-quantity">
+      <Choice
+        name={`${name}.is_approximate`}
+        label={t("cuttingForm.precision", { label })}
+        value={mode}
+        items={[
+          { id: "unknown", label: t("cuttingForm.unknown") },
+          { id: "exact", label: t("cuttingForm.exactCount") },
+          { id: "approximate", label: t("cuttingForm.approximateCount") },
+        ]}
+        onChange={(next: QtyMode) => {
+          onChange(
+            next === "unknown"
+              ? null
+              : {
+                  value: value?.value ?? Math.max(1, minimum),
+                  is_approximate: next === "approximate",
+                },
+          );
+        }}
+      />
+      {value && (
+        <CountField
+          name={`${name}.value`}
+          label={t("cuttingForm.count", { label })}
+          minimum={minimum}
+          value={value.value}
+          onChange={(next) => {
+            onChange({ ...value, value: next ?? 0 });
           }}
         />
-        {value && (
-          <CountField
-            label={t("cuttingForm.count", { label })}
-            minimum={minimum}
-            value={value.value}
-            onChange={(next) => {
-              onChange({ ...value, value: next ?? 0 });
-            }}
-          />
-        )}
-      </div>
-    </fieldset>
+      )}
+    </FieldGroup>
   );
 }
 
 export function LocationField({
+  name = "location_id",
   scope,
   value,
   onChange,
   disabled = false,
 }: {
+  name?: string;
   scope: LocationUsageScope;
   value?: string | null;
   onChange: (value: string | null) => void;
@@ -244,6 +262,7 @@ export function LocationField({
     );
   return (
     <ReferencePicker
+      fieldName={name}
       label={t("cuttingForm.location")}
       value={value ?? ""}
       disabled={disabled || locations.state === "loading"}
@@ -272,17 +291,21 @@ export function AttemptSetupFields({
   disabled,
   sameDate = false,
   showQuantity = true,
+  prefix = "",
 }: {
   setup: Setup;
   onChange: (value: Setup) => void;
   disabled: boolean;
   sameDate?: boolean;
   showQuantity?: boolean;
+  /** Where the setup sits in the request, such as "propagation_attempt.". */
+  prefix?: string;
 }) {
   const id = useId();
   return (
     <>
       <TextField
+        name={`${prefix}label`}
         label={t("cuttingForm.attemptLabel")}
         value={setup.label}
         onChange={(label) => {
@@ -291,6 +314,7 @@ export function AttemptSetupFields({
       />
       {!sameDate && (
         <PartialDateField
+          fieldName={`${prefix}started_on`}
           id={`${id}-started`}
           label={t("cuttingForm.startedOn")}
           value={setup.started_on ?? null}
@@ -302,6 +326,7 @@ export function AttemptSetupFields({
       )}
       {showQuantity && (
         <QuantityField
+          name={`${prefix}quantity`}
           label={t("cuttingForm.startingQuantity")}
           value={setup.quantity}
           onChange={(quantity) => {
@@ -310,6 +335,7 @@ export function AttemptSetupFields({
         />
       )}
       <LocationField
+        name={`${prefix}location_id`}
         scope="propagation_attempts"
         value={setup.location_id}
         disabled={disabled}
@@ -318,6 +344,7 @@ export function AttemptSetupFields({
         }}
       />
       <TextField
+        name={`${prefix}substrate`}
         label={t("cuttingForm.substrate")}
         maxLength={500}
         value={setup.substrate}
@@ -326,6 +353,7 @@ export function AttemptSetupFields({
         }}
       />
       <TextField
+        name={`${prefix}hormone_treatment`}
         label={t("cuttingForm.hormoneTreatment")}
         maxLength={500}
         value={setup.hormone_treatment}
@@ -334,6 +362,7 @@ export function AttemptSetupFields({
         }}
       />
       <TextField
+        name={`${prefix}container`}
         label={t("cuttingForm.container")}
         maxLength={500}
         value={setup.container}
@@ -342,6 +371,7 @@ export function AttemptSetupFields({
         }}
       />
       <TextField
+        name={`${prefix}environment`}
         label={t("cuttingForm.environment")}
         maxLength={500}
         value={setup.environment}
@@ -350,25 +380,32 @@ export function AttemptSetupFields({
         }}
       />
       {(["temperature_min_c", "temperature_max_c"] as const).map((key) => (
-        <div key={key} className="field">
-          <label htmlFor={`${id}-${key}`}>
-            {key === "temperature_min_c"
+        <Field
+          key={key}
+          name={`${prefix}${key}`}
+          label={`${
+            key === "temperature_min_c"
               ? t("cuttingForm.minimum")
-              : t("cuttingForm.maximum")}{" "}
-            {t("cuttingForm.temperatureC")}
-          </label>
-          <input
-            id={`${id}-${key}`}
-            type="number"
-            min={-50}
-            max={70}
-            step={0.01}
-            value={setup[key] ?? ""}
-            onChange={(event) => {
-              onChange({ ...setup, [key]: event.currentTarget.value || null });
-            }}
-          />
-        </div>
+              : t("cuttingForm.maximum")
+          } ${t("cuttingForm.temperatureC")}`}
+        >
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              min={-50}
+              max={70}
+              step={0.01}
+              value={setup[key] ?? ""}
+              onChange={(event) => {
+                onChange({
+                  ...setup,
+                  [key]: event.currentTarget.value || null,
+                });
+              }}
+            />
+          )}
+        </Field>
       ))}
     </>
   );
@@ -397,6 +434,7 @@ function MotherPicker({
   return (
     <>
       <Choice
+        name="mother_kind"
         label={t("cuttingForm.motherRecordType")}
         value={kind}
         items={[
@@ -419,6 +457,7 @@ function MotherPicker({
         </ErrorState>
       )}
       <ReferencePicker
+        fieldName="mother"
         label={t("cuttingForm.motherSpecimen")}
         disabled={disabled || data.state !== "ready"}
         value={
@@ -487,6 +526,7 @@ function ExternalOriginFields({
   ) {
     return (
       <ReferencePicker
+        fieldName={key}
         label={label}
         choices={items}
         value={lot[key] ?? ""}
@@ -613,8 +653,9 @@ export function LotFields({
           {t("cuttingForm.couldNotLoadBotanicalIdentities")}
         </ErrorState>
       )}
-      <FormSection title={t("cuttingForm.sourceAndMaterial")}>
+      <FormSection id="source" title={t("cuttingForm.sourceAndMaterial")}>
         <Choice
+          name="material_type"
           label={t("cuttingForm.materialType")}
           items={choices(materialLabels)}
           value={lot.material_type}
@@ -659,6 +700,7 @@ export function LotFields({
               ),
               detail: (
                 <TextField
+                  name="source_detail"
                   label={t("cuttingForm.sourceDetail")}
                   value={lot.source_detail}
                   onChange={(source_detail) => {
@@ -688,6 +730,7 @@ export function LotFields({
         ) : (
           <>
             <Choice
+              name="source_kind"
               label={t("cuttingForm.source")}
               items={choices(
                 wild
@@ -728,6 +771,7 @@ export function LotFields({
             )}
             {lot.source_kind === "other" && (
               <TextField
+                name="source_detail"
                 label={t("cuttingForm.sourceDetail")}
                 value={lot.source_detail}
                 onChange={(source_detail) => {
@@ -752,6 +796,7 @@ export function LotFields({
           />
         ) : (
           <ReferencePicker
+            fieldName="botanical_identity_id"
             label={t("cuttingForm.botanicalIdentity")}
             required={!knownMother}
             value={lot.botanical_identity_id ?? ""}
@@ -772,6 +817,7 @@ export function LotFields({
           />
         )}
         <TextField
+          name="label"
           label={t("cuttingForm.materialLotLabel")}
           value={lot.label}
           onChange={(label) => {
@@ -779,6 +825,7 @@ export function LotFields({
           }}
         />
         <PartialDateField
+          fieldName="taken_on"
           id="cuttings-taken"
           label={t("cuttingForm.takenOrAcquiredOn")}
           value={lot.taken_on ?? null}
@@ -843,7 +890,7 @@ export function CuttingForm({
   const [setup, setSetup] = useState<Setup>({});
   const [remainder, setRemainder] = useState<CuttingQuantity | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<FormError[]>([]);
   const saveCutting = useSaveCutting(token);
   const knownMother = Boolean(lot.mother_plant_id ?? lot.mother_plant_group_id);
   const useExactLotCount =
@@ -852,12 +899,16 @@ export function CuttingForm({
   async function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
     if (pending) return;
-    if (!lot.botanical_identity_id && !knownMother) {
-      setError(t("cuttingForm.selectABotanicalIdentityOr"));
-      return;
-    }
+    const own = immediate ? setupErrors(setup, "propagation_attempt.") : [];
+    if (!lot.botanical_identity_id && !knownMother)
+      own.push({
+        field: "botanical_identity_id",
+        message: t("cuttingForm.selectABotanicalIdentityOr"),
+      });
+    const found = collectErrors(event.currentTarget, own);
+    setErrors(found);
+    if (found.length) return;
     setPending(true);
-    setError("");
     // ACQUISITION-001: the inline acquisition, only when the answer records one.
     const acquisition = knownMother
       ? null
@@ -895,7 +946,13 @@ export function CuttingForm({
         setRecordRoute(`#/cuttings/lots/${result.id}`, true);
       }
     } catch (reason) {
-      setError(cuttingError(reason));
+      setErrors(
+        formErrorsFrom(
+          reason,
+          // With an attempt there are two locations, and the code does not say which.
+          immediate ? cuttingErrorSpec : withCodes(oneLocation),
+        ),
+      );
     } finally {
       setPending(false);
     }
@@ -914,88 +971,13 @@ export function CuttingForm({
         }
         eyebrow={t("cuttingForm.cuttings")}
       />
-      <form
+      <FormLayout
+        errors={errors}
+        pending={pending}
         onSubmit={(event) => {
           void submit(event);
         }}
-      >
-        <fieldset disabled={pending} className="form-section">
-          <LotFields
-            lot={lot}
-            change={setLot}
-            disabled={pending}
-            provenance={{
-              ...provenance,
-              onChange: (answer, accession) => {
-                setProvenance({ answer, accession });
-              },
-            }}
-          >
-            <QuantityField
-              label={t("cuttingForm.initialLotQuantity")}
-              value={lot.initial_quantity}
-              onChange={(initial_quantity) => {
-                setLot({ ...lot, initial_quantity });
-              }}
-            />
-          </LotFields>
-          <FormSection title={t("cuttingForm.rootingSetup")}>
-            <label>
-              <input
-                type="checkbox"
-                checked={immediate}
-                onChange={(event) => {
-                  setImmediate(event.currentTarget.checked);
-                }}
-              />{" "}
-              {t("cuttingForm.startRootingAttemptImmediately")}
-            </label>
-            {immediate && (
-              <>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={useAll}
-                    onChange={(event) => {
-                      setUseAll(event.currentTarget.checked);
-                    }}
-                  />{" "}
-                  {t("cuttingForm.useAllCuttingsInThis")}
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={sameDate}
-                    onChange={(event) => {
-                      setSameDate(event.currentTarget.checked);
-                    }}
-                  />{" "}
-                  {t("cuttingForm.useTheTakenOrAcquired")}
-                </label>
-                {!useAll && lot.initial_quantity?.is_approximate && (
-                  <QuantityField
-                    label={t("cuttingForm.confirmedRemainingQuantity")}
-                    value={remainder}
-                    onChange={setRemainder}
-                  />
-                )}
-                <AttemptSetupFields
-                  setup={setup}
-                  showQuantity={!useExactLotCount}
-                  onChange={setSetup}
-                  disabled={pending}
-                  sameDate={sameDate}
-                />
-              </>
-            )}
-          </FormSection>
-        </fieldset>
-        {error && (
-          <p className="notice notice--error" role="alert">
-            {error}
-          </p>
-        )}
-        <FormActions>
+        cancel={
           <button
             className="button--secondary"
             type="button"
@@ -1008,11 +990,88 @@ export function CuttingForm({
           >
             {t("cuttingForm.cancel")}
           </button>
-          <button type="submit" disabled={pending}>
+        }
+        submit={
+          <button className="button--primary" type="submit" disabled={pending}>
             {pending ? t("cuttingForm.saving") : t("cuttingForm.saveCuttings")}
           </button>
-        </FormActions>
-      </form>
+        }
+      >
+        <fieldset disabled={pending} className="form-layout__fields">
+          <LotFields
+            lot={lot}
+            change={setLot}
+            disabled={pending}
+            provenance={{
+              ...provenance,
+              onChange: (answer, accession) => {
+                setProvenance({ answer, accession });
+              },
+            }}
+          >
+            <QuantityField
+              name="initial_quantity"
+              label={t("cuttingForm.initialLotQuantity")}
+              value={lot.initial_quantity}
+              onChange={(initial_quantity) => {
+                setLot({ ...lot, initial_quantity });
+              }}
+            />
+          </LotFields>
+          <FormSection id="rooting" title={t("cuttingForm.rootingSetup")}>
+            <label className="checkbox-label field--full">
+              <input
+                type="checkbox"
+                checked={immediate}
+                onChange={(event) => {
+                  setImmediate(event.currentTarget.checked);
+                }}
+              />{" "}
+              {t("cuttingForm.startRootingAttemptImmediately")}
+            </label>
+            {immediate && (
+              <>
+                <label className="checkbox-label field--full">
+                  <input
+                    type="checkbox"
+                    checked={useAll}
+                    onChange={(event) => {
+                      setUseAll(event.currentTarget.checked);
+                    }}
+                  />{" "}
+                  {t("cuttingForm.useAllCuttingsInThis")}
+                </label>
+                <label className="checkbox-label field--full">
+                  <input
+                    type="checkbox"
+                    checked={sameDate}
+                    onChange={(event) => {
+                      setSameDate(event.currentTarget.checked);
+                    }}
+                  />{" "}
+                  {t("cuttingForm.useTheTakenOrAcquired")}
+                </label>
+                {!useAll && lot.initial_quantity?.is_approximate && (
+                  <QuantityField
+                    name="source_adjustment.resulting_quantity"
+                    label={t("cuttingForm.confirmedRemainingQuantity")}
+                    value={remainder}
+                    onChange={setRemainder}
+                  />
+                )}
+                <AttemptSetupFields
+                  prefix="propagation_attempt."
+                  setup={setup}
+                  showQuantity={!useExactLotCount}
+                  onChange={setSetup}
+                  disabled={pending}
+                  sameDate={sameDate}
+                />
+              </>
+            )}
+          </FormSection>
+        </fieldset>
+      </FormLayout>
       {unsavedGuard.dialog}
     </section>
   );

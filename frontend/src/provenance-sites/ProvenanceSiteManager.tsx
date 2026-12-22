@@ -2,11 +2,15 @@ import { SiteSourceRecords } from "../geography/SiteSourceRecords";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import "../geography/geography.css";
 import { ActionButton } from "../components/Action";
-import { FieldLabel } from "../components/FieldLabel";
+import { Field } from "../components/form/Field";
+import { FormLayout, FormSection } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { CoordinateFields } from "./CoordinateFields";
-import { FormSections } from "../components/FormSections";
-import { firstValidationField } from "../components/formValidation";
 import {
   lazy,
   Suspense,
@@ -19,7 +23,6 @@ import {
 
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
-import { FieldHelp } from "../components/ContextualHelp";
 import { loadWorkspaceChunk } from "../components/workspaceChunk";
 import {
   OverflowMenu,
@@ -34,6 +37,7 @@ import {
   deleteProvenanceSite,
   listProvenanceSites,
   updateProvenanceSite,
+  provenanceSiteErrorSpec,
   type ProvenanceSiteResponse,
 } from "./api";
 import { getT } from "../i18n";
@@ -119,12 +123,7 @@ export function ProvenanceSiteManager({
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
   const [form, setForm] = useState<SiteForm>(blank);
   const [message, setMessage] = useState<string | null>(null);
-  const [validationField, setValidationField] = useState<string | undefined>();
-  const sectionError = useMemo(
-    () =>
-      message ? { messages: [message], field: validationField } : undefined,
-    [message, validationField],
-  );
+  const [errors, setErrors] = useState<FormError[]>([]);
   const [pending, setPending] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [editing, setEditing] = useState(startCreating);
@@ -140,7 +139,7 @@ export function ProvenanceSiteManager({
       setSelectedId(null);
       setForm(blank);
       setMessage(null);
-      setValidationField(undefined);
+      setErrors([]);
       setEditing(true);
     }
   }
@@ -206,9 +205,23 @@ export function ProvenanceSiteManager({
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
+    const own: FormError[] = [];
+    if (Boolean(form.latitude) !== Boolean(form.longitude))
+      own.push({
+        field: form.latitude ? "longitude" : "latitude",
+        message: t("provenanceSiteManager.latitudeAndLongitudeTogether"),
+      });
+    else if (form.accuracy && !form.latitude)
+      own.push({
+        field: "coordinate_accuracy_m",
+        message: t("provenanceSiteManager.accuracyNeedsCoordinates"),
+      });
+    const found = collectErrors(event.currentTarget, own);
+    setErrors(found);
+    if (found.length) return;
     setPending(true);
     setMessage(null);
-    setValidationField(undefined);
     const payload = {
       name: form.name,
       geographic_place_id: form.geographicPlaceId || null,
@@ -231,13 +244,7 @@ export function ProvenanceSiteManager({
         sessionExpired();
         return;
       }
-      if (error instanceof ApiError && error.status === 422)
-        setValidationField(firstValidationField(error));
-      setMessage(
-        error instanceof ApiError && error.status === 422
-          ? t("provenanceSiteManager.checkTheCoordinatePairAnd")
-          : t("provenanceSiteManager.florabaseCouldNotSaveThis"),
-      );
+      setErrors(formErrorsFrom(error, provenanceSiteErrorSpec));
     } finally {
       setPending(false);
     }
@@ -646,178 +653,146 @@ export function ProvenanceSiteManager({
             setEditing(false);
           }}
         >
-          <form
+          <FormLayout
             className="identity-form"
-            onSubmit={(event) => {
-              void submit(event);
-            }}
-            aria-busy={pending}
+            errors={errors}
+            pending={pending}
+            resetKey={selectedId ?? "new"}
+            onSubmit={(event) => void submit(event)}
+            header={
+              <h2>
+                {selectedId
+                  ? t("provenanceSiteManager.editProvenanceSite")
+                  : t("provenanceSiteManager.createProvenanceSite")}
+              </h2>
+            }
+            cancel={
+              <button
+                type="button"
+                className="button--secondary"
+                disabled={pending}
+                onClick={() => {
+                  setEditing(false);
+                }}
+              >
+                {t("provenanceSiteManager.cancel")}
+              </button>
+            }
+            submit={
+              <button type="submit" disabled={pending}>
+                {pending
+                  ? t("provenanceSiteManager.saving")
+                  : t("provenanceSiteManager.saveProvenanceSite")}
+              </button>
+            }
           >
-            <h4>
-              {selectedId
-                ? t("provenanceSiteManager.editProvenanceSite")
-                : t("provenanceSiteManager.createProvenanceSite")}
-            </h4>
-            <FormSections
-              mode={selectedId ? "edit" : "create"}
-              disabled={pending}
-              error={sectionError}
-              errorFields={[
-                {
-                  match: /longitude/i,
-                  selector: "#site-longitude, #site-longitude-degrees",
-                },
-                { match: /accuracy/i, selector: "#site-accuracy" },
-                {
-                  match: /coordinate|latitude/i,
-                  selector: "#site-latitude, #site-latitude-degrees",
-                },
-                { match: /name/i, selector: "#site-name" },
-                { match: /geographic place/i, selector: "#site-place" },
-                { match: /notes/i, selector: "#site-notes" },
-              ]}
-              panels={[
-                {
-                  id: "essentials",
-                  label: t("provenanceSiteManager.essentials"),
-                  content: (
-                    <>
-                      <div className="field">
-                        <FieldLabel required htmlFor="site-name">
-                          {t("provenanceSiteManager.provenanceSiteName")}
-                        </FieldLabel>
-                        <input
-                          aria-describedby="provenance-site-name-help"
-                          id="site-name"
-                          ref={nameInput}
-                          disabled={pending}
-                          required
-                          maxLength={255}
-                          value={form.name}
-                          onChange={(event) => {
-                            setForm({
-                              ...form,
-                              name: event.currentTarget.value,
-                            });
-                          }}
-                        />
-                        <FieldHelp id="provenance-site-name-help">
-                          {t(
-                            "provenanceSiteManager.aPrecisePlaceWhereBiological",
-                          )}
-                        </FieldHelp>
-                      </div>
-                      <ReferencePicker
-                        id="site-place"
-                        label={t("provenanceSiteManager.geographicPlace")}
-                        placeholder={t("provenanceSiteManager.notRecorded")}
-                        disabled={pending}
-                        choices={places.map((place) => ({
-                          id: place.id,
-                          label: place.display_path,
-                          retired: Boolean(place.retired_at),
-                        }))}
-                        value={form.geographicPlaceId}
-                        onChange={(geographicPlaceId) => {
-                          setForm({ ...form, geographicPlaceId });
-                        }}
-                      />
-                    </>
-                  ),
-                },
-                {
-                  id: "coordinates",
-                  label: t("provenanceSiteManager.coordinates"),
-                  content: (
-                    <>
-                      <CoordinateFields
-                        latitude={form.latitude}
-                        longitude={form.longitude}
-                        disabled={pending}
-                        onChange={(latitude, longitude) => {
-                          setForm((current) => ({
-                            ...current,
-                            latitude,
-                            longitude,
-                          }));
-                        }}
-                      />
-                      <div className="field">
-                        <label htmlFor="site-accuracy">
-                          {t(
-                            "provenanceSiteManager.coordinateAccuracyInMetres",
-                          )}
-                        </label>
-                        <input
-                          id="site-accuracy"
-                          disabled={pending}
-                          type="number"
-                          step="0.001"
-                          min="0"
-                          value={form.accuracy}
-                          onChange={(event) => {
-                            setForm({
-                              ...form,
-                              accuracy: event.currentTarget.value,
-                            });
-                          }}
-                        />
-                      </div>
-                    </>
-                  ),
-                },
-                {
-                  id: "notes",
-                  label: t("provenanceSiteManager.notes"),
-                  content: (
-                    <>
-                      <div className="field">
-                        <label htmlFor="site-notes">
-                          {t("provenanceSiteManager.notes")}
-                        </label>
-                        <textarea
-                          id="site-notes"
-                          disabled={pending}
-                          maxLength={20000}
-                          value={form.notes}
-                          onChange={(event) => {
-                            setForm({
-                              ...form,
-                              notes: event.currentTarget.value,
-                            });
-                          }}
-                        />
-                      </div>
-                    </>
-                  ),
-                },
-              ]}
-              cancel={
-                <button
-                  type="button"
-                  className="button--secondary"
-                  disabled={pending}
-                  onClick={() => {
-                    setEditing(false);
-                  }}
-                >
-                  {t("provenanceSiteManager.cancel")}
-                </button>
-              }
-              submit={
-                <button type="submit" disabled={pending}>
-                  {pending
-                    ? t("provenanceSiteManager.saving")
-                    : t("provenanceSiteManager.saveProvenanceSite")}
-                </button>
-              }
-            />
-            {message && (
-              <p role="status" className="notice">
-                {message}
-              </p>
-            )}
-          </form>
+            <FormSection
+              id="essentials"
+              title={t("provenanceSiteManager.essentials")}
+            >
+              <Field
+                name="name"
+                id="site-name"
+                label={t("provenanceSiteManager.provenanceSiteName")}
+                required
+                help={t("provenanceSiteManager.aPrecisePlaceWhereBiological")}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    ref={nameInput}
+                    disabled={pending}
+
+                    maxLength={255}
+                    value={form.name}
+                    onChange={(event) => {
+                      setForm({
+                        ...form,
+                        name: event.currentTarget.value,
+                      });
+                    }}
+                  />
+                )}
+              </Field>
+              <ReferencePicker
+                id="site-place"
+                fieldName="geographic_place_id"
+                label={t("provenanceSiteManager.geographicPlace")}
+                placeholder={t("provenanceSiteManager.notRecorded")}
+                disabled={pending}
+                choices={places.map((place) => ({
+                  id: place.id,
+                  label: place.display_path,
+                  retired: Boolean(place.retired_at),
+                }))}
+                value={form.geographicPlaceId}
+                onChange={(geographicPlaceId) => {
+                  setForm({ ...form, geographicPlaceId });
+                }}
+              />
+            </FormSection>
+            <FormSection
+              id="coordinates"
+              title={t("provenanceSiteManager.coordinates")}
+            >
+              <CoordinateFields
+                latitude={form.latitude}
+                longitude={form.longitude}
+                disabled={pending}
+                onChange={(latitude, longitude) => {
+                  setForm((current) => ({
+                    ...current,
+                    latitude,
+                    longitude,
+                  }));
+                }}
+              />
+              <Field
+                name="coordinate_accuracy_m"
+                id="site-accuracy"
+                label={t("provenanceSiteManager.coordinateAccuracyInMetres")}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    disabled={pending}
+                    type="number"
+                    step="0.001"
+                    min="0"
+                    value={form.accuracy}
+                    onChange={(event) => {
+                      setForm({
+                        ...form,
+                        accuracy: event.currentTarget.value,
+                      });
+                    }}
+                  />
+                )}
+              </Field>
+            </FormSection>
+            <FormSection id="notes" title={t("provenanceSiteManager.notes")}>
+              <Field
+                name="notes"
+                id="site-notes"
+                label={t("provenanceSiteManager.notes")}
+              >
+                {(control) => (
+                  <textarea
+                    {...control}
+                    disabled={pending}
+                    maxLength={20000}
+                    value={form.notes}
+                    onChange={(event) => {
+                      setForm({
+                        ...form,
+                        notes: event.currentTarget.value,
+                      });
+                    }}
+                  />
+                )}
+              </Field>
+            </FormSection>
+          </FormLayout>
         </TaskDialog>
       )}
     </section>

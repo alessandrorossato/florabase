@@ -1,9 +1,6 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 import type { components } from "../api/schema";
-import {
-  ApiError,
-  requestJson,
-  type ProtectedRequestCapability,
-} from "../auth/api";
+import { requestJson, type ProtectedRequestCapability } from "../auth/api";
 import { getT } from "../i18n";
 import { geographicPlacesCatalog } from "../i18n/catalogs/geographicPlaces";
 const t = getT(geographicPlacesCatalog);
@@ -14,47 +11,31 @@ export type GeographicPlaceUpdate =
   components["schemas"]["GeographicPlaceUpdate"];
 export type GeographicPlaceResponse =
   components["schemas"]["GeographicPlaceResponse"];
-type HTTPValidationError = components["schemas"]["HTTPValidationError"];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-export function geographyValidationMessages(error: ApiError): string[] {
-  if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return [t("api.checkTheLocalPlaceDetails")];
-  const detail = error.body as HTTPValidationError;
-  return Array.from(
-    new Set(
-      (detail.detail ?? []).map((item) => {
-        const field = item.loc.at(-1);
-        if (field === "name" && item.msg.toLowerCase().includes("blank"))
-          return t("api.nameCannotBeBlank");
-        if (field === "name" && item.type === "string_too_long")
-          return t("api.nameIsTooLong");
-        if (field === "parent_id") return t("api.chooseAParentGeographicPlace");
-        return t("api.checkTheLocalPlaceDetails");
-      }),
+export const geographyErrorSpec: FormErrorSpec = {
+  codes: {
+    geographic_place_parent_not_found: "parent_id",
+    geographic_place_cycle: "parent_id",
+    geographic_place_retired_ancestor: "parent_id",
+  },
+  codeMessages: {
+    geographic_place_cycle: t("api.thatParentWouldCreateA"),
+    geographic_place_active_descendants: t(
+      "api.retireActiveDescendantsBeforeRetiring",
     ),
-  );
-}
-
-export function geographyConflictMessage(error: ApiError): string | null {
-  if (!isRecord(error.body) || !isRecord(error.body.detail)) return null;
-  const code = error.body.detail.code;
-  if (code === "geographic_place_cycle") return t("api.thatParentWouldCreateA");
-  if (code === "geographic_place_active_descendants")
-    return t("api.retireActiveDescendantsBeforeRetiring");
-  if (code === "geographic_place_retired_ancestor")
-    return t("api.reactivateRetiredAncestorsBeforeMaking");
-  if (code === "geographic_place_parent_not_found")
-    return t("api.theSelectedParentNoLonger");
-  if (code === "canonical_geographic_place_immutable")
-    return t("api.canonicalGeographicPlacesAreMaintained");
-  if (code === "geographic_place_has_native_ranges")
-    return t("api.removeBotanicalNativeRangeReferences");
-  return null;
-}
+    geographic_place_retired_ancestor: t(
+      "api.reactivateRetiredAncestorsBeforeMaking",
+    ),
+    geographic_place_parent_not_found: t("api.theSelectedParentNoLonger"),
+    canonical_geographic_place_immutable: t(
+      "api.canonicalGeographicPlacesAreMaintained",
+    ),
+    geographic_place_has_native_ranges: t(
+      "api.removeBotanicalNativeRangeReferences",
+    ),
+  },
+  forbidden: t("geographyScreen.florabaseCouldNotAuthorizeThis"),
+  fallback: t("geographyScreen.florabaseCouldNotSaveOr"),
+};
 
 export function listGeographicPlaces(
   capability: ProtectedRequestCapability,

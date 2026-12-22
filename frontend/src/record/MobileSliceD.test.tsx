@@ -101,7 +101,7 @@ afterEach(() => {
 });
 
 describe("MOBILE-UX-001 slice d phone flows", () => {
-  it("step flow renders sticky [data-phone-action-bar] footer and Back closes flow before leaving #/record", async () => {
+  it("step flow keeps its actions in the shared action bar and Back closes flow before leaving #/record", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((input: RequestInfo | URL) => {
@@ -133,9 +133,7 @@ describe("MOBILE-UX-001 slice d phone flows", () => {
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     const nextButton = await screen.findByRole("button", { name: "Next" });
-    expect(nextButton.closest("[data-phone-action-bar]")).toHaveClass(
-      "record-step-footer",
-    );
+    expect(nextButton.closest(".form-layout__actions")).not.toBeNull();
 
     const outcome = handleBack({
       canGoBack: true,
