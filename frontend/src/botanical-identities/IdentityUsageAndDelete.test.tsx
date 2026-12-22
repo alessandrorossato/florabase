@@ -234,8 +234,11 @@ test("BotanicalIdentityDeleteDialog supports opt-in cover removal and delete", a
   });
   expect(deleteBtn).toBeDisabled();
 
+  // The usage list arrives after the dialog's buttons; wait for its checkbox.
   await user.click(
-    screen.getByLabelText("Remove cover image link and delete this identity"),
+    await screen.findByLabelText(
+      "Remove cover image link and delete this identity",
+    ),
   );
   const confirmWithCoverBtn = screen.getByRole("button", {
     name: "Remove cover image and delete",
