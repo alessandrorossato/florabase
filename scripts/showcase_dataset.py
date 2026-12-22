@@ -1,0 +1,840 @@
+#!/usr/bin/env python3
+"""DEMO-002 showcase runtime: fills one empty, isolated instance through the real API routes.
+
+Requests run in process (ASGI, no socket) inside one outer transaction, so any failure leaves an
+empty database and media root. Only a UAT instance or a disposable test database is accepted.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+from collections import Counter
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from datetime import date, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from uuid import uuid7
+
+import golden_dataset as golden
+import showcase_plan as plan
+from fastapi.testclient import TestClient
+from PIL import Image
+from sqlalchemy import Connection, Engine
+from sqlalchemy.orm import Session
+
+from florabase.auth.dependencies import AuthenticatedActor, require_authenticated_actor
+from florabase.auth.service import bootstrap_owner
+from florabase.core.config import Settings, get_settings
+from florabase.db.session import get_database_session, get_engine
+from florabase.field_captures.exif_strip import strip_location_metadata
+from florabase.main import app
+from florabase.media import copies
+
+OWNER = "golden-owner"
+OWNER_PASSWORD = "disposable-golden-owner-password"
+PROFILE = "showcase"
+API = "/api/v1"
+Record = dict[str, Any]
+TARGETS = {
+    "seed_lots": "seed_lot",
+    "sowings": "sowing",
+    "groups": "plant_group",
+    "plants": "plant",
+    "cutting_lots": "vegetative_lot",
+    "attempts": "propagation_attempt",
+    "locations": "location",
+    "harvests": "harvest",
+}
+
+
+class ShowcaseError(RuntimeError):
+    """The showcase was refused or failed; nothing was kept."""
+
+
+def read_pack(root: Path | None, photos: list[Record]) -> dict[str, Path]:
+    """Every photo of the manifest as a decodable JPEG, or nothing at all when no pack is given."""
+    if root is None:
+        return {}
+    found = {}
+    for photo in photos:
+        path = root / f"{photo['id']}.jpg"
+        try:
+            with Image.open(path) as image:
+                image.load()
+                valid = image.format == "JPEG"
+        except OSError as error:
+            raise ShowcaseError(f"Photo pack: {path.name} is missing or unreadable") from error
+        if not valid:
+            raise ShowcaseError(f"Photo pack: {path.name} is not a JPEG")
+        found[photo["id"]] = path
+    return found
+
+
+def quantity(value: Record | None, count_kind: str) -> Record | None:
+    """{"count": 40} or {"g": "1.5"} as an API quantity."""
+    if value is None:
+        return None
+    approximate = value.get("approx", False)
+    if "count" in value:
+        return {"kind": count_kind, "value": str(value["count"]), "is_approximate": approximate}
+    unit = next(unit for unit in ("mg", "g", "kg") if unit in value)
+    return {"kind": "weight", "value": value[unit], "unit": unit, "is_approximate": approximate}
+
+
+def count(value: int | None, approximate: bool = False) -> Record | None:
+    return None if value is None else {"value": value, "is_approximate": approximate}
+
+
+class Builder:
+    """Creates the content in dependency order; ids by content key."""
+
+    def __init__(self, client: TestClient, content: plan.Content, anchor: date) -> None:
+        self.client, self.content, self.anchor = client, content, anchor
+        self.records = plan.index(content)
+        self.ids: dict[str, str] = {}
+        self.payloads: dict[str, Record] = {}
+        self.stock: dict[str, int] = {}
+        self.photo_counts: Counter[str] = Counter()
+
+    def call(self, method: str, path: str, body: Any = None) -> Any:
+        response = self.client.request(
+            method, API + path, json=body, headers={"Idempotency-Key": str(uuid7())}
+        )
+        if response.status_code >= 400:
+            raise ShowcaseError(f"{method} {path}: {response.status_code} {response.text[:600]}")
+        return response.json() if response.content else None
+
+    def when(self, value: str, parent: date | None = None) -> Record:
+        payload: Record = plan.partial(value, self.anchor, parent)
+        return payload
+
+    def ref(self, key: str | None) -> str | None:
+        return None if key is None else self.ids[key]
+
+    def build(self) -> None:
+        self.reference_data()
+        for kind, create in (
+            ("seed_lots", self.seed_lot),
+            ("plants", self.plant),
+            ("groups", self.group),
+            ("cutting_lots", self.cutting_lot),
+            ("attempts", self.attempt),
+            ("sowings", self.sowing),
+        ):
+            for key in self.records[kind]:
+                self.ensure(key, create)
+        self.crosses_without_seed()
+        for row in self.content["harvests"]:
+            self.ensure(row["key"], self.harvest)
+        self.identifications()
+        self.journal()
+        self.finish_lifecycles()
+        self.schedule()
+
+    def ensure(self, key: str, create: Callable[[Record], None]) -> str:
+        """Create a record, and first whatever it comes from."""
+        if key not in self.ids:
+            kind = next(kind for kind, rows in self.records.items() if key in rows)
+            create(self.records[kind][key])
+        return self.ids[key]
+
+    # Reference data ---------------------------------------------------------------------------
+
+    def reference_data(self) -> None:
+        settings = self.call("GET", "/application-settings")
+        self.call(
+            "PUT",
+            "/application-settings",
+            {
+                **settings,
+                "accession_template": self.content["accession_template"],
+                "default_currency": "EUR",
+            },
+        )
+        for row in self.content["identities"]:
+            current = {
+                key: row[key] for key in ("scientific_name", "cultivar_name", "common_names")
+            }
+            former = row.get("entered_as")
+            created = self.call(
+                "POST",
+                "/botanical-identities",
+                {**current, "scientific_name": former or row["scientific_name"]},
+            )
+            self.ids[row["key"]] = created["id"]
+            if former:
+                self.call(
+                    "POST",
+                    f"/botanical-identities/{created['id']}/reconciliation/correct-name",
+                    {
+                        **current,
+                        "source_provider": "operator",
+                        "identity_updated_at": created["updated_at"],
+                        "notes": f"Received as {former}; recorded under the accepted name.",
+                    },
+                )
+        for row in self.content["locations"]:
+            self.post(
+                row,
+                "/locations",
+                {
+                    "name": row["name"],
+                    "parent_id": self.ref(row["parent"]),
+                    "usage_scopes": row["scopes"],
+                },
+            )
+        places = {
+            place["source_code"]: place["id"]
+            for place in self.call("GET", "/geographic-places")
+            if place["place_kind"] == "canonical"
+        }
+        for row in self.content["suppliers"]:
+            self.post(
+                row,
+                "/suppliers",
+                {
+                    "name": row["name"],
+                    "kind": row["supplier_kind"],
+                    "geographic_place_id": places[row["country"]],
+                    "notes": row.get("notes"),
+                },
+            )
+        for row in self.content["orders"]:
+            self.post(
+                row,
+                "/orders",
+                {
+                    "supplier_id": self.ids[row["supplier"]],
+                    "ordered_on": self.when(row["on"]),
+                    "order_reference": row["reference"],
+                    "total_price": row["total"],
+                    "shipping_cost": row["shipping"],
+                    "currency": row["currency"],
+                    "notes": row["notes"],
+                },
+            )
+        for row in self.content["sites"]:
+            self.post(
+                row,
+                "/provenance-sites",
+                {
+                    "name": row["name"],
+                    "geographic_place_id": places[row["country"]],
+                    "latitude": row["latitude"],
+                    "longitude": row["longitude"],
+                    "coordinate_accuracy_m": row["accuracy_m"],
+                    "notes": row["notes"],
+                },
+            )
+        # Accession numbers follow the order in which material arrived.
+        arrived = sorted(
+            self.content["acquisitions"], key=lambda row: plan.day(row["received_on"], self.anchor)
+        )
+        for row in arrived:
+            fields = ("provenance_type", "collector", "collector_number", "notes")
+            self.post(
+                row,
+                "/acquisitions",
+                {key: row[key] for key in fields} | {"received_on": self.when(row["received_on"])},
+            )
+
+    def post(self, row: Record, path: str, body: Record) -> Any:
+        created = self.call("POST", path, body)
+        self.ids[row["key"]] = created["id"]
+        self.payloads[row["key"]] = body
+        return created
+
+    # Seeds, sowings and plants ----------------------------------------------------------------
+
+    def seed_lot(self, row: Record) -> None:
+        if "source" not in row:  # Produced by one of this collection's harvests.
+            harvest = next(
+                harvest
+                for harvest, seed in plan.conversions(self.content)
+                if seed["seed_lot"] == row["key"]
+            )
+            self.ensure(harvest["key"], self.harvest)
+            return
+        order = self.records["orders"].get(row.get("order"), {})
+        self.post(
+            row,
+            "/seed-lots",
+            {
+                "botanical_identity_id": self.ids[row["identity"]],
+                "label": row["label"],
+                "source_kind": row["source"],
+                "acquisition_date": self.when(row["acquired"]),
+                "harvest_date": self.when(row["harvested"]) if "harvested" in row else None,
+                "expected_viability_until": (
+                    self.when(row["viability"]) if "viability" in row else None
+                ),
+                "quantity": quantity(row["quantity"], "seed_count"),
+                "order_id": self.ref(row.get("order")),
+                "supplier_id": self.ref(row.get("supplier") or order.get("supplier")),
+                "provenance_site_id": self.ref(row.get("site")),
+                "acquisition_id": self.ref(row.get("acquisition")),
+                "location_id": self.ref(row.get("location")),
+                "lifecycle": "discarded" if row.get("lifecycle") == "discarded" else "active",
+                "notes": row.get("notes"),
+            },
+        )
+        self.stock[row["key"]] = (row["quantity"] or {}).get("count", 0)
+
+    def sowing(self, row: Record) -> None:
+        lot = self.records["seed_lots"][row["seed_lot"]]
+        lot_id = self.ensure(row["seed_lot"], self.seed_lot)
+        approximate = (lot["quantity"] or {}).get("approx", False)
+        if lot.get("lifecycle") == "exhausted":
+            adjustment: Record = {"mode": "use_all"}
+        elif not row["count"] or "count" not in lot["quantity"]:
+            adjustment = {"mode": "none"}
+        else:
+            self.stock[row["seed_lot"]] -= row["count"]
+            rest = {"count": self.stock[row["seed_lot"]], "approx": True} if approximate else None
+            adjustment = {"mode": "partial", "resulting_quantity": quantity(rest, "seed_count")}
+        low, high = row.get("temp", (None, None))
+        details = {
+            "label": row["label"],
+            "sowing_date": self.when(row["on"]),
+            "quantity": quantity({"count": row["count"]} if row["count"] else None, "seed_count"),
+            "location_id": self.ids[row["location"]],
+            "substrate": row.get("substrate"),
+            "method_container": row.get("container"),
+            "environment": row.get("environment"),
+            "pretreatment": row.get("pretreatment"),
+            "temperature_min_c": low,
+            "temperature_max_c": high,
+            "notes": row.get("notes"),
+        }
+        created = self.call(
+            "POST",
+            f"/seed-lots/{lot_id}/create-sowing",
+            {"sowing": details, "source_adjustment": adjustment},
+        )["sowing"]
+        self.ids[row["key"]] = created["id"]
+        self.payloads[row["key"]] = {**details, "seed_lot_id": lot_id}
+        start = plan.day(row["on"], self.anchor)
+        for days, germinated in row["germination"] or []:
+            self.call(
+                "POST",
+                f"/sowings/{created['id']}/germination-observations",
+                {
+                    "observed_on": (start + timedelta(days=days)).isoformat(),
+                    "newly_germinated_count": germinated,
+                },
+            )
+
+    def group(self, row: Record) -> None:
+        sowing = self.ensure(row["sowing"], self.sowing)
+        body = {
+            **self.descendant(row),
+            "botanical_identity_id": self.ids[row["identity"]],
+            "quantity": count(row["count"], row.get("approx", False)),
+        }
+        created = self.call(
+            "POST",
+            f"/sowings/{sowing}/create-plant-group",
+            {"plant_group": body, "resulting_sowing_lifecycle": "active"},
+        )["plant_group"]
+        self.ids[row["key"]] = created["id"]
+
+    def descendant(self, row: Record) -> Record:
+        return {
+            "label": row["label"],
+            "collection_entry_date": self.when(row["entry"]),
+            "location_id": self.ids[row["location"]],
+            "notes": row.get("notes"),
+        }
+
+    def plant(self, row: Record) -> None:
+        body = self.descendant(row)
+        if "group" in row:
+            group = self.ensure(row["group"], self.group)
+            created = self.call("POST", f"/plant-groups/{group}/extract-plant", body)["plant"]
+        elif "sowing" in row:
+            sowing = self.ensure(row["sowing"], self.sowing)
+            identity = {"botanical_identity_id": self.ids[row["identity"]]}
+            created = self.call(
+                "POST",
+                f"/sowings/{sowing}/create-plant",
+                {"plant": {**body, **identity}, "resulting_sowing_lifecycle": "active"},
+            )["plant"]
+        elif "attempt" in row:
+            attempt = self.ensure(row["attempt"], self.attempt)
+            created = self.call(
+                "POST",
+                f"/propagation-attempts/{attempt}/plants",
+                {**body, "resulting_attempt_lifecycle": "active"},
+            )
+        else:
+            order = self.records["orders"].get(row.get("order"), {})
+            created = self.call(
+                "POST",
+                "/plants",
+                {
+                    **body,
+                    "botanical_identity_id": self.ids[row["identity"]],
+                    "direct_origin_kind": row["origin"],
+                    "supplier_id": self.ref(row.get("supplier") or order.get("supplier")),
+                    "acquisition_id": self.ref(row.get("acquisition")),
+                },
+            )
+        self.ids[row["key"]] = created["id"]
+
+    # Cuttings ---------------------------------------------------------------------------------
+
+    def mother(self, key: str) -> Record:
+        plant = key in self.records["plants"]
+        return {
+            "kind": "plant" if plant else "plant_group",
+            "id": self.ensure(key, self.plant if plant else self.group),
+        }
+
+    def cutting_lot(self, row: Record) -> None:
+        mother = self.mother(row["mother"]) if "mother" in row else None
+        self.post(
+            row,
+            "/vegetative-lots",
+            {
+                "botanical_identity_id": None if mother else self.ids[row["identity"]],
+                "label": row["label"],
+                "material_type": row["material"],
+                "source_kind": row["source"],
+                "taken_on": self.when(row["taken"]),
+                "initial_quantity": count(row["count"]),
+                "supplier_id": self.ref(row.get("supplier")),
+                "acquisition_id": self.ref(row.get("acquisition")),
+                "location_id": self.ids[row["location"]],
+                "notes": row.get("notes"),
+                **({f"mother_{mother['kind']}_id": mother["id"]} if mother else {}),
+            },
+        )
+
+    def attempt(self, row: Record) -> None:
+        lot = self.ensure(row["lot"], self.cutting_lot)
+        low, high = row.get("temp", (None, None))
+        setup = {
+            "label": row["label"],
+            "started_on": self.when(row["on"]),
+            "quantity": count(row["count"]),
+            "location_id": self.ids[self.records["cutting_lots"][row["lot"]]["location"]],
+            "substrate": row.get("substrate"),
+            "container": row.get("container"),
+            "environment": row.get("environment"),
+            "hormone_treatment": row.get("hormone"),
+            "temperature_min_c": low,
+            "temperature_max_c": high,
+            "notes": row.get("notes"),
+        }
+        created = self.call(
+            "POST",
+            f"/vegetative-lots/{lot}/propagation-attempts",
+            {"propagation_attempt": setup, "source_adjustment": {"mode": "partial"}},
+        )["propagation_attempt"]
+        self.ids[row["key"]], self.payloads[row["key"]] = created["id"], setup
+        start = plan.day(row["on"], self.anchor)
+        for item in row["observations"]:
+            self.call(
+                "POST",
+                f"/propagation-attempts/{created['id']}/observations",
+                {
+                    "observed_on": self.when(item["on"], start),
+                    "stage": item["stage"],
+                    "rooted_count": item.get("rooted"),
+                    "notes": item.get("notes"),
+                },
+            )
+        self.update_attempt(row, "active")
+
+    def update_attempt(self, row: Record, lifecycle: str) -> None:
+        path = f"/propagation-attempts/{self.ids[row['key']]}"
+        ended = row.get("ended") if lifecycle != "active" else None
+        start = plan.day(row["on"], self.anchor)
+        self.call(
+            "PUT",
+            path,
+            {
+                **self.payloads[row["key"]],
+                "lifecycle": lifecycle,
+                "rooted_count": row["rooted"],
+                "ended_on": self.when(ended, start) if ended else None,
+                "expected_updated_at": self.call("GET", path)["updated_at"],
+            },
+        )
+
+    # Crosses and harvests ---------------------------------------------------------------------
+
+    def cross(self, row: Record) -> None:
+        if external := row.get("pollen_external"):
+            pollen: Record = {
+                "kind": "external",
+                "external_parent": {
+                    "name": external["name"],
+                    "botanical_identity_id": self.ids[external["identity"]],
+                },
+            }
+        else:
+            pollen = self.mother(row["pollen"])
+        self.post(
+            row,
+            "/crosses",
+            {
+                "code": row["code"],
+                "occurred_on": self.when(row["on"]),
+                "seed_parent": self.mother(row["seed_parent"]),
+                "pollen": pollen,
+                "status": row["status"],
+                "notes": row.get("notes"),
+            },
+        )
+
+    def crosses_without_seed(self) -> None:
+        for row in self.content["crosses"]:
+            self.ensure(row["key"], self.cross)
+
+    def harvest(self, row: Record) -> None:
+        source = self.mother(row["source"])
+        created = self.post(
+            row,
+            "/harvests",
+            {
+                "label": row["label"],
+                "occurred_on": self.when(row["on"]),
+                f"{source['kind']}_id": source["id"],
+                "items": [
+                    {"material_kind": item["material"], "quantity": quantity(item, "item_count")}
+                    for item in row["items"]
+                ],
+                "notes": row.get("notes"),
+            },
+        )
+        lines = {item["material_kind"]: item["id"] for item in created["items"]}
+        for item in row["items"]:
+            if (seed := item.get("convert")) is None:
+                continue
+            stock = self.call(
+                "POST",
+                f"/harvest-items/{lines[item['material']]}/inventory",
+                {"state": "active", "quantity": quantity(item, "item_count")},
+            )
+            lot = self.call(
+                "POST",
+                f"/harvest-inventory/{stock['id']}/create-seed-lot",
+                {
+                    "mode": "use_all",
+                    "botanical_identity_id": self.ids[seed["identity"]],
+                    "cross_id": self.ensure(seed["cross"], self.cross) if "cross" in seed else None,
+                    "label": seed["label"],
+                    "location_id": self.ids["fridge"],
+                    "quantity": quantity(seed, "seed_count"),
+                },
+            )
+            self.ids[seed["seed_lot"]] = lot["seed_lot_id"]
+            self.stock[seed["seed_lot"]] = seed["count"]
+
+    # What happened afterwards -------------------------------------------------------------------
+
+    def identifications(self) -> None:
+        for row in self.content["identifications"]:
+            path = f"/plants/{self.ids[row['target']]}/identifications"
+            first = self.call("GET", path)["current"]
+            self.call("PATCH", f"{path}/{first['id']}", {"qualifier": row["qualifier_before"]})
+            plant = self.records["plants"][row["target"]]
+            self.call(
+                "POST",
+                path,
+                {
+                    "botanical_identity_id": self.ids[plant["identity"]],
+                    "basis": row["basis"],
+                    "determined_by": row["by"],
+                    "determined_on": self.when(row["on"]),
+                    "remarks": row["remarks"],
+                },
+            )
+
+    def journal(self) -> None:
+        """Every event of the collection in calendar order, each record's ending last."""
+        entries: list[tuple[date, bool, str, Record, str]] = []
+        for kind, path in (("plants", "plants"), ("groups", "plant-groups")):
+            for row in self.content[kind]:
+                entry = plan.day(row["entry"], self.anchor)
+                for event in row.get("events", []):
+                    ending = event["kind"] in plan.ENDING_EVENTS
+                    for happened in plan.occurrences(event, entry, self.anchor):
+                        entries.append((happened, ending, row["key"], event, path))
+        for happened, _, key, event, path in sorted(entries, key=lambda item: item[:2]):
+            body: Record = {"occurred_on": plan.exact(happened), "notes": event.get("notes")}
+            if event["kind"] == "transfer":
+                body["recipient"] = event["recipient"]
+                self.call("POST", f"/{path}/{self.ids[key]}/transfer", body)
+                continue
+            body["kind"] = event["kind"]
+            if "phase" in event:
+                body["phenology"] = {"phase": event["phase"]}
+            if "to" in event:
+                body["destination_location_id"] = self.ids[event["to"]]
+            if "height_cm" in event:
+                body["measurement"] = {
+                    "quantity": "height",
+                    "value": event["height_cm"],
+                    "unit": "cm",
+                    "is_approximate": event.get("approx", False),
+                }
+            self.call("POST", f"/{path}/{self.ids[key]}/events", body)
+
+    def finish_lifecycles(self) -> None:
+        for row in self.content["attempts"]:
+            if row["lifecycle"] != "active":
+                self.update_attempt(row, row["lifecycle"])
+        for row in self.content["sowings"]:
+            if row["lifecycle"] != "active":
+                self.call(
+                    "PUT",
+                    f"/sowings/{self.ids[row['key']]}",
+                    {**self.payloads[row["key"]], "lifecycle": row["lifecycle"]},
+                )
+        for row in self.content["groups"]:
+            if row.get("lifecycle", "active") != "active":
+                path = f"/plant-groups/{self.ids[row['key']]}"
+                current = self.call("GET", path)
+                self.call(
+                    "PUT",
+                    path,
+                    {
+                        **self.descendant(row),
+                        "botanical_identity_id": self.ids[row["identity"]],
+                        "originating_sowing_id": self.ids[row["sowing"]],
+                        "quantity": current["quantity"],
+                        "lifecycle": row["lifecycle"],
+                    },
+                )
+
+    def schedule(self) -> None:
+        for row in self.content["schedule"]:
+            kind, key = row["target"]
+            created = self.call(
+                "POST",
+                "/schedule",
+                {
+                    "activity_kind": row["activity"],
+                    "title": row["title"],
+                    "due_on": plan.day(row["due"], self.anchor).isoformat(),
+                    "target": {"kind": TARGETS[kind], "id": self.ids[key]},
+                },
+            )
+            self.ids[row["key"]] = created["id"]
+            if row.get("status") == "completed":
+                self.call(
+                    "POST",
+                    f"/schedule/{created['id']}/complete",
+                    {"expected_version": created["version"]},
+                )
+
+    # Photos -------------------------------------------------------------------------------------
+
+    def photos(self, photos: list[Record], pack: dict[str, Path]) -> None:
+        for photo in photos:
+            licence = {
+                "attribution": photo["author"],
+                "licence_label": photo["licence"],
+                "licence_url": photo["licence_url"] or None,
+            }
+            credit = {
+                **licence,
+                "image_url": photo["image_url"],
+                "source_url": photo["source_page"],
+            }
+            if photo["cover"]:
+                cover = self.call(
+                    "PUT",
+                    f"/botanical-identities/{self.ids[photo['identity']]}/cover-image/external",
+                    {**credit, "privacy_acknowledged": True},
+                )
+                asset = cover["media_asset_id"]
+                self.call(
+                    "PATCH",
+                    f"/media-assets/{asset}",
+                    {**licence, "title": photo["caption"]},
+                )
+            else:
+                asset = self.call(
+                    "POST", "/media-assets/external", {**credit, "title": photo["caption"]}
+                )["id"]
+            if photo["id"] in pack:
+                with pack_photo(pack[photo["id"]]):
+                    self.call("POST", f"/media-assets/{asset}/save-local-copy")
+            for key in photo["records"]:
+                self.link_photo(key, asset, photo["caption"])
+
+    def link_photo(self, key: str, asset: str, caption: str) -> None:
+        """A record's first photo also represents it in lists and headers."""
+        kind = next(kind for kind, rows in self.records.items() if key in rows)
+        path = f"/collection-records/{TARGETS[kind]}/{self.ids[key]}"
+        order = self.photo_counts[key]
+        self.photo_counts[key] += 1
+        link = self.call(
+            "POST",
+            f"{path}/media-links",
+            {"media_asset_id": asset, "caption": caption, "display_order": order},
+        )
+        if order == 0 and kind != "sowings":  # Sowings have no representative photo.
+            self.call("PUT", f"{path}/primary-photo", {"kind": "external", "photo_id": link["id"]})
+
+
+@contextmanager
+def pack_photo(path: Path) -> Iterator[None]:
+    """The real save path with its one network call replaced by the pack's file."""
+    fetch = copies.fetch_image
+    content = strip_location_metadata(path.read_bytes(), "image/jpeg")
+    copies.fetch_image = lambda *_: (content, "image/jpeg")
+    try:
+        yield
+    finally:
+        copies.fetch_image = fetch
+
+
+@contextmanager
+def owner_client(connection: Connection, settings: Settings) -> Iterator[TestClient]:
+    """The application as its owner, every request a savepoint of the caller's transaction."""
+
+    def session() -> Iterator[Session]:
+        with Session(bind=connection, join_transaction_mode="create_savepoint") as database:
+            try:
+                yield database
+                database.commit()
+            except Exception:
+                database.rollback()
+                raise
+
+    with Session(bind=connection, join_transaction_mode="create_savepoint") as database:
+        user = bootstrap_owner(database, OWNER, OWNER_PASSWORD, "Collection owner")
+        actor = AuthenticatedActor(
+            user_id=user.id,
+            login_name=user.login_name,
+            display_name=user.display_name,
+            owner=True,
+            session=SimpleNamespace(id=None, token_digest=b""),
+            transport="bearer",
+        )
+        database.commit()
+    app.dependency_overrides |= {
+        get_database_session: session,
+        get_settings: lambda: settings,
+        require_authenticated_actor: lambda: actor,
+    }
+    try:
+        # Not a context manager: application startup would begin background reference setup.
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def generate(
+    engine: Engine,
+    root: Path,
+    settings: Settings,
+    *,
+    anchor: date,
+    pack_root: Path | None = None,
+    fail_at: str | None = None,
+) -> Record:
+    content, photos = plan.load_content(), plan.load_photos()
+    if found := plan.problems(content, photos, anchor):
+        raise ShowcaseError(f"Content is inconsistent: {found[0]}")
+    pack = read_pack(pack_root, photos)
+    existing: Record | None = golden.read_ledger(root)
+    if existing is not None:
+        if existing.get("plan_sha256") == plan.digest() and existing.get("state") == "ready":
+            return existing
+        raise ShowcaseError("This instance already holds another dataset; no data changed")
+    with Session(engine) as database:
+        golden.require_pristine(database, root)
+    ledger: Record = {
+        "dataset": content["dataset"],
+        "version": content["schema_version"],
+        "profile": PROFILE,
+        "seed": 0,
+        "anchor_date": anchor.isoformat(),
+        "volume": len(content["plants"]),
+        "plan_sha256": plan.digest(),
+        "schema_revision": golden.code_head(),
+        "state": "ready",
+        "local_photos": len(pack),
+    }
+    try:
+        with engine.connect() as connection, connection.begin():
+            # A fresh database has no statistics yet, so JIT would compile every small query.
+            connection.exec_driver_sql("SET LOCAL jit = off")
+            with owner_client(connection, settings) as client:
+                builder = Builder(client, content, anchor)
+                builder.build()
+                builder.photos(photos, pack)
+                if fail_at == "end":
+                    raise ShowcaseError("Injected failure before completion")
+            ledger["records"] = builder.ids
+            # Last write before the commit: a ledger exists only beside a complete collection.
+            golden.write_ledger(root, ledger)
+    except Exception:
+        for child in root.iterdir():  # Proven empty above, so everything here is this run's own.
+            shutil.rmtree(child) if child.is_dir() else child.unlink()
+        raise
+    return ledger
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("action", choices=["generate"])
+    parser.add_argument("--copy", help="golden_<name>: fill that disposable test copy")
+    parser.add_argument("--photos", type=Path, help="photo pack directory; links only without it")
+    parser.add_argument("--anchor", type=date.fromisoformat, help="YYYY-MM-DD, default today")
+    parser.add_argument(
+        "--fail-at", choices=["end"], help="Regression hook: fail before the commit"
+    )
+    args = parser.parse_args()
+    descriptor = None
+    try:
+        settings = get_settings()
+        if args.copy:
+            os.environ.update(golden.copy_environment(args.copy, settings))
+            get_settings.cache_clear()
+            get_engine.cache_clear()
+            settings = get_settings()
+        descriptor = golden.lock_copy(golden.configured_copy(settings))
+        golden.deny_network()
+        with Session(get_engine()) as database:
+            root = golden.require_target(settings, database)
+        ledger = generate(
+            get_engine(),
+            root,
+            settings,
+            anchor=args.anchor or date.today(),
+            pack_root=args.photos,
+            fail_at=args.fail_at,
+        )
+        print(
+            json.dumps(
+                {
+                    "state": ledger["state"],
+                    "anchor_date": ledger["anchor_date"],
+                    "records": len(ledger["records"]),
+                    "local_photos": ledger["local_photos"],
+                }
+            )
+        )
+        return 0
+    except Exception as error:
+        print(f"Showcase refused/failed: {type(error).__name__}: {error}", file=sys.stderr)
+        return 1
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
