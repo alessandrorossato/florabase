@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — One async state model (`ASYNC-STATE-001`, beta.15 wave 3b)
+
+- One async state model with shared skeletons; the last value stays on refresh and failure with a
+  stale notice and Retry; the previous page stays during a section change; one connection
+  indicator re-checks `/api/v1/health` on network change and every 30 s while unreachable; one
+  announcer. Layout shift on a slow network is under 0.05 on every home. F-16 (phone keyboard
+  viewport) is not done; skeletons and `useAnnounce` in Settings, labels and appearance are left.
+- Merged with `SETTINGS-UX-001` for the batch: `App.tsx` keeps the 3b shell with the 3a
+  `#/label-settings` route, and `SettingsOverview` lives only in `settings/`. `make check` on the
+  author's tip passed (frontend 2,148, backend 1,846 tests). Canonical FULL pending.
+
 ## 2026-12-22 — One settings contract (`SETTINGS-UX-001`, beta.15 wave 3a)
 
 - Every Settings page except Import / Export uses `SettingsPage`, `SettingsGroup` and `SettingRow`;
