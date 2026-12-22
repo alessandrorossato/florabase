@@ -2,7 +2,6 @@ import { PageFrame } from "../components/PageFrame";
 import { useId } from "react";
 
 import type { ProtectedRequestCapability } from "../auth/api";
-import { useAuth } from "../auth/context";
 import {
   cachedDashboard,
   getDashboard,
