@@ -92,6 +92,14 @@ test-integration: ## Run PostgreSQL-backed integration tests in a disposable Com
 golden-dataset-check: ## Generate and validate isolated SMOKE golden copies in a disposable Compose project
 	./scripts/test-integration.sh backend/tests/integration/test_golden_dataset.py
 
+.PHONY: showcase-dataset-check showcase-photos
+showcase-dataset-check: ## Generate the DEMO-002 showcase in a disposable Compose project; manual
+	./scripts/test-integration.sh backend/tests/integration/test_showcase_dataset.py
+
+showcase-photos: ## Download the credited showcase photo pack; PHOTOS=/absolute/pack/directory
+	@test -n "$(PHOTOS)" || { echo "Set PHOTOS=/absolute/pack/directory" >&2; exit 2; }
+	@python3 ./scripts/showcase_photos.py "$(PHOTOS)"
+
 .PHONY: golden-dataset-comprehensive-check
 golden-dataset-comprehensive-check: ## Generate, verify and damage COMPREHENSIVE golden copies in a disposable Compose project; manual
 	./scripts/test-integration.sh backend/tests/integration/test_golden_comprehensive.py
@@ -332,6 +340,7 @@ feature-review-bootstrap-owner: ## Create isolated Review owner interactively
 test-environment-workflow: ## Test source/config/migration/resource isolation in local fixtures
 	@python3 ./scripts/test-environment-workflow.py
 	@python3 ./scripts/test-dev-golden.py
+	@python3 ./scripts/test-showcase.py
 
 smoke-environment-workflow: ## Run isolated real Compose smoke (never changes operator DEV)
 	@python3 ./scripts/smoke-environment-workflow.py
@@ -381,6 +390,10 @@ WORKFLOW_RUFF_FILES := \
 	/workflow/review_dataset_v5.py \
 	/workflow/golden_plan.py \
 	/workflow/golden_dataset.py \
+	/workflow/showcase_plan.py \
+	/workflow/showcase_photos.py \
+	/workflow/showcase_dataset.py \
+	/workflow/test-showcase.py \
 	/workflow/dev_golden.py \
 	/workflow/dev_golden_snapshot.py \
 	/workflow/dev_golden_payload.py \
@@ -426,6 +439,9 @@ WORKFLOW_MYPY_STRICT_FILES := \
 	/workflow/smoke-environment-workflow.py \
 	/workflow/smoke-dev-recovery.py \
 	/workflow/smoke-dev-upgrade.py \
+	/workflow/showcase_plan.py \
+	/workflow/showcase_photos.py \
+	/workflow/test-showcase.py \
 	/workflow/dev_golden.py \
 	/workflow/dev_golden_snapshot.py \
 	/workflow/test-dev-golden.py \
@@ -460,6 +476,7 @@ WORKFLOW_APP_MYPY_FILES := \
 	/workflow/review_dataset_v5.py \
 	/workflow/golden_plan.py \
 	/workflow/golden_dataset.py \
+	/workflow/showcase_dataset.py \
 	/workflow/dev_golden_payload.py \
 	/app/scripts/verify_migration_cycle.py
 
@@ -518,15 +535,17 @@ uat-preview-remove: ## Retire ONLY owning UAT state; CONFIRM_REMOVE_UAT_PREVIEW=
 
 UAT_INSTANCE_HELPER := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))scripts/uat_instance.py
 PROFILE ?=
+PHOTOS ?=
 
 .PHONY: uat-instance-up uat-instance-status uat-instance-seed uat-instance-validate uat-instance-stop uat-instance-reset uat-instance-remove uat-instance-list smoke-uat-instance
-uat-instance-up: ## Start/rebuild THIS worktree's own UAT instance (port 15180-15183); PROFILE=smoke|comprehensive on first use
+uat-instance-up: ## Start/rebuild THIS worktree's own UAT instance (port 15180-15183); PROFILE=smoke|comprehensive|showcase on first use
 	@python3 "$(UAT_INSTANCE_HELPER)" up --profile "$(PROFILE)"
 
 uat-instance-status: ## Show this worktree's instance: project, port, source/SHA, migrations, dataset manifest
 	@python3 "$(UAT_INSTANCE_HELPER)" status
 
-uat-instance-seed: ## Explicitly generate the instance's golden SMOKE/COMPREHENSIVE dataset (idempotent)
+uat-instance-seed: export SHOWCASE_PHOTOS := $(PHOTOS)
+uat-instance-seed: ## Explicitly generate the instance's dataset (idempotent); showcase accepts PHOTOS=/abs/pack
 	@python3 "$(UAT_INSTANCE_HELPER)" seed --profile "$(PROFILE)"
 
 uat-instance-validate: ## Verify the instance dataset against the reviewed golden baseline (exit 0/1/3/4)
@@ -536,7 +555,8 @@ uat-instance-stop: ## Stop this worktree's instance, preserving its DB/media/dep
 	@python3 "$(UAT_INSTANCE_HELPER)" stop
 
 uat-instance-reset: export CONFIRM_RESET_UAT_INSTANCE := $(CONFIRM_RESET_UAT_INSTANCE)
-uat-instance-reset: ## Recreate ONLY this instance and reseed; CONFIRM_RESET_UAT_INSTANCE=<its project> [PROFILE=...]
+uat-instance-reset: export SHOWCASE_PHOTOS := $(PHOTOS)
+uat-instance-reset: ## Recreate ONLY this instance and reseed; CONFIRM_RESET_UAT_INSTANCE=<its project> [PROFILE=... PHOTOS=...]
 	@python3 "$(UAT_INSTANCE_HELPER)" reset --profile "$(PROFILE)"
 
 uat-instance-remove: export CONFIRM_REMOVE_UAT_INSTANCE := $(CONFIRM_REMOVE_UAT_INSTANCE)

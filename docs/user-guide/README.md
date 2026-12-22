@@ -24,7 +24,7 @@ When you open your Florabase web address in a browser, the sign-in screen appear
 <!-- TODO(DOC-04 screenshot): Sign-in screen, empty form, highlight Login name, Password and Sign in button -->
 
 Once signed in, Florabase opens on **Today**. Your session stays active in the browser until you
-click **Sign out** in the bottom-left panel footer (or in **Account and settings** on a phone).
+click **Sign out** in the bottom-left panel footer of any page except **Today** (or in **Account and settings** on a phone).
 
 ## How the app is laid out
 
@@ -86,7 +86,7 @@ Florabase uses a workspace layout called the **Workbench**:
   Escape to close the list. Short fixed choices (such as **Kind** or **Precision**) stay ordinary
   drop-down lists.
 
-<!-- TODO(DOC-04 screenshot): Workbench on Today, desktop layout, highlight left workspace rail, section panel with + New, Record button, and Search -->
+<!-- TODO(DOC-04 screenshot): Workbench on Today, desktop layout, highlight left workspace rail, Record button, and Search -->
 
 ## Reading order
 

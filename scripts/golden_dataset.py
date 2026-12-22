@@ -553,7 +553,7 @@ def media_copy(
     """The real save path with the one network call replaced by fixed bytes."""
     content, _, media_type = generated_upload(payload)
     fetch = media_copies.fetch_image
-    media_copies.fetch_image = lambda _url, _limit: (content, media_type)
+    media_copies.fetch_image = lambda _url, _limit, _contact=None: (content, media_type)
     try:
         media_copies.save_copy(database, storage, payload["asset_id"], refresh=payload["refresh"])
     finally:

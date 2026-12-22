@@ -39,6 +39,9 @@ to know.
 
 ### Changed
 
+- **A cleaner Today (`TODAY-PANEL-001`):** on a computer, Today opens without the side panel of
+  sections. The panel comes back when you open another section from the menu. Sign out and the quick
+  theme switch are in that panel, for example under Settings.
 - **Steady pages while loading (`ASYNC-STATE-001`):** pages keep their shape while loading, keep
   the last data when a refresh fails, and stay visible until the next section is ready. One indicator
   shows whether you are offline or captures are waiting or sending.
