@@ -72,9 +72,9 @@ test("restoration defers workspaces and navigation loads only the selected works
   );
   expect(loaded).toEqual(["dashboard"]);
   const user = userEvent.setup();
-  await openSection(user, "Theme");
-  await screen.findByRole("heading", { name: "Theme" }, { timeout: 5000 });
-  await openSection(user, "Labels");
+  await openSection(user, "Appearance");
+  await screen.findByRole("heading", { name: "Appearance" }, { timeout: 5000 });
+  await openSection(user, "Print labels");
   await screen.findByRole(
     "heading",
     { name: "Labels workspace" },

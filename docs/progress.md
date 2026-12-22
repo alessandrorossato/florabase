@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-22 — One settings contract (`SETTINGS-UX-001`, beta.15 wave 3a)
+
+- Every Settings page except Import / Export uses `SettingsPage`, `SettingsGroup` and `SettingRow`;
+  six groups appear in the overview and the side panel, and each setting names its scope (this
+  browser, this device, this server or your account). Theme is renamed Appearance and Media Photo
+  storage; Print labels moved to Collection and + Record, and `#/label-settings` holds the QR
+  destination. Old links keep working.
+- `make check` passed (frontend 2,146, backend 1,846 tests). Independent review with a browser check
+  of the overview and QR destination at 1440x900 and 360x800. Known: at 1440x900 Sign out sits below
+  the side-panel fold and needs a scroll. Canonical FULL pending.
+
 ## 2026-12-22 — Batch beta.15 F (`ci/batch-beta15-f`)
 
 - Integrated `FORM-VALIDATION-001` on `origin/main` `fa9a49f8` through `feat/form-validation-001-main`,

@@ -1,9 +1,8 @@
-import { PageFrame } from "../components/PageFrame";
-
-import { workspaces } from "../shell/navigation";
+import { useOptionalAuth } from "../auth/context";
+import { visibleWorkspace, workspaces } from "../shell/navigation";
 import { sectionDescriptions } from "../shell/sectionDescriptions";
 import { useReleaseDocs } from "./releaseDocs";
-import "./settings.css";
+import { SettingsGroup, SettingsPage } from "./SettingsPage";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
 const t = getT(settingsCatalog);
@@ -11,54 +10,51 @@ const t = getT(settingsCatalog);
 /** Settings → Help: what each workspace and page is for, built from the navigation itself. */
 export function HelpScreen() {
   const { blobBase, tag } = useReleaseDocs();
+  const auth = useOptionalAuth();
+  const demoReadOnly =
+    auth?.state.status === "authenticated" && auth.state.session.demo_readonly;
   return (
-    <section
-      className="workspace ui-page settings-workspace"
-      aria-labelledby="help-heading"
+    <SettingsPage
+      title={t("helpScreen.help")}
+      titleId="help-heading"
+      description={t("helpScreen.whatEachPartOfFlorabase")}
     >
-      <PageFrame
-        title={t("helpScreen.help")}
-        titleId="help-heading"
-        eyebrow={t("helpScreen.settings")}
-        description={t("helpScreen.whatEachPartOfFlorabase")}
-      />
-      <div className="settings-content help-content">
-        <section className="settings-panel" aria-labelledby="help-user-guide">
-          <h3 id="help-user-guide">{t("helpScreen.userGuideHeading")}</h3>
-          <p>{t("helpScreen.userGuideDescription")}</p>
-          <p>
-            <a
-              href={`${blobBase}/docs/user-guide/README.md`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t("helpScreen.userGuideLink", { tag })}
-            </a>
-          </p>
-        </section>
-        <section className="settings-panel" aria-labelledby="help-concepts">
-          <h3 id="help-concepts">{t("helpScreen.keyIdeas")}</h3>
-          <dl className="help-concepts">
-            <dt>{t("helpScreen.botanicalIdentity")}</dt>
-            <dd>{t("helpScreen.theNameAPlantIs")}</dd>
-            <dt>{t("helpScreen.collectionRecords")}</dt>
-            <dd>{t("helpScreen.seedLotsSowingsPlantsAnd")}</dd>
-            <dt>{t("helpScreen.lineage")}</dt>
-            <dd>{t("helpScreen.onlyRelationshipsYouRecordSown")}</dd>
-            <dt>{t("helpScreen.journalHistoryAndSchedule")}</dt>
-            <dd>{t("helpScreen.theJournalIsWhatYou")}</dd>
-            <dt>{t("helpScreen.collectionAndExplore")}</dt>
-            <dd>{t("helpScreen.collectionPagesShowOneRecord")}</dd>
-          </dl>
-        </section>
-        {workspaces.map((workspace) => (
-          <section
-            key={workspace.id}
-            className="settings-panel"
-            aria-labelledby={`help-${workspace.id}`}
+      <SettingsGroup
+        title={t("helpScreen.userGuideHeading")}
+        description={t("helpScreen.userGuideDescription")}
+      >
+        <p>
+          <a
+            href={`${blobBase}/docs/user-guide/README.md`}
+            target="_blank"
+            rel="noopener noreferrer"
           >
-            <h3 id={`help-${workspace.id}`}>{workspace.label}</h3>
-            <p>{workspace.summary}</p>
+            {t("helpScreen.userGuideLink", { tag })}
+          </a>
+        </p>
+      </SettingsGroup>
+      <SettingsGroup title={t("helpScreen.keyIdeas")}>
+        <dl className="help-concepts">
+          <dt>{t("helpScreen.botanicalIdentity")}</dt>
+          <dd>{t("helpScreen.theNameAPlantIs")}</dd>
+          <dt>{t("helpScreen.collectionRecords")}</dt>
+          <dd>{t("helpScreen.seedLotsSowingsPlantsAnd")}</dd>
+          <dt>{t("helpScreen.lineage")}</dt>
+          <dd>{t("helpScreen.onlyRelationshipsYouRecordSown")}</dd>
+          <dt>{t("helpScreen.journalHistoryAndSchedule")}</dt>
+          <dd>{t("helpScreen.theJournalIsWhatYou")}</dd>
+          <dt>{t("helpScreen.collectionAndExplore")}</dt>
+          <dd>{t("helpScreen.collectionPagesShowOneRecord")}</dd>
+        </dl>
+      </SettingsGroup>
+      {workspaces
+        .map((item) => visibleWorkspace(item, demoReadOnly))
+        .map((workspace) => (
+          <SettingsGroup
+            key={workspace.id}
+            title={workspace.label}
+            description={workspace.summary}
+          >
             <dl className="help-sections">
               {workspace.destinations.map((item) => (
                 <div key={item.section}>
@@ -77,9 +73,8 @@ export function HelpScreen() {
                 </div>
               ))}
             </dl>
-          </section>
+          </SettingsGroup>
         ))}
-      </div>
-    </section>
+    </SettingsPage>
   );
 }

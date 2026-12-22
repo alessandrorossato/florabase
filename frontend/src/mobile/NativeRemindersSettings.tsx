@@ -7,6 +7,11 @@ import {
   type ReminderCoordinator,
 } from "./reminders";
 import { isValidReminderTime } from "./remindersPlan";
+import {
+  SettingRow,
+  SettingsGroup,
+  SettingToggle,
+} from "../settings/SettingsPage";
 import "./native-onboarding.css";
 import { getT } from "../i18n";
 import { mobileCatalog } from "../i18n/catalogs/mobile";
@@ -132,38 +137,42 @@ export function NativeRemindersSettings({
   const scheduledDayCount = plan?.days.length ?? 0;
 
   return (
-    <section className="settings-panel" aria-labelledby="reminders-heading">
-      <h3 id="reminders-heading">{t("nativeRemindersSettings.reminders")}</h3>
-      <p>
-        {t("nativeRemindersSettings.scheduleOneDailyLocalDigest")}
-        {plan !== null
-          ? t("nativeRemindersSettings.lastUpdated", {
-              updatedTimestamp: formatUpdatedTimestamp(plan.updatedAt),
-            })
-          : "."}
-      </p>
-
-      <div className="mobile-reminders__controls">
-        <label className="mobile-reminders__checkbox">
-          <input
-            type="checkbox"
+    <SettingsGroup
+      title={t("nativeRemindersSettings.reminders")}
+      description={
+        <>
+          {t("nativeRemindersSettings.scheduleOneDailyLocalDigest")}
+          {plan !== null
+            ? t("nativeRemindersSettings.lastUpdated", {
+                updatedTimestamp: formatUpdatedTimestamp(plan.updatedAt),
+              })
+            : "."}
+        </>
+      }
+    >
+      <SettingRow
+        layout="toggle"
+        label={t("nativeRemindersSettings.enableDailyScheduleRemindersOn")}
+        scope="device"
+      >
+        {(control) => (
+          <SettingToggle
+            control={control}
             checked={settings.enabled}
             disabled={controlsDisabled}
-            onChange={(event) => {
-              void handleToggleEnabled(event.currentTarget.checked);
+            onChange={(checked) => {
+              void handleToggleEnabled(checked);
             }}
           />
-          <span>
-            {t("nativeRemindersSettings.enableDailyScheduleRemindersOn")}
-          </span>
-        </label>
-
-        <div className="field mobile-reminders__time">
-          <label htmlFor="mobile-reminder-time">
-            {t("nativeRemindersSettings.dailyReminderTimeDeviceLocal")}
-          </label>
+        )}
+      </SettingRow>
+      <SettingRow
+        label={t("nativeRemindersSettings.dailyReminderTimeDeviceLocal")}
+        scope="device"
+      >
+        {(control) => (
           <input
-            id="mobile-reminder-time"
+            {...control}
             type="time"
             value={settings.time}
             disabled={controlsDisabled}
@@ -171,20 +180,24 @@ export function NativeRemindersSettings({
               void handleTimeChange(event.currentTarget.value);
             }}
           />
-        </div>
-
-        <label className="mobile-reminders__checkbox">
-          <input
-            type="checkbox"
+        )}
+      </SettingRow>
+      <SettingRow
+        layout="toggle"
+        label={t("nativeRemindersSettings.includeOverdueActivities")}
+        scope="device"
+      >
+        {(control) => (
+          <SettingToggle
+            control={control}
             checked={settings.includeOverdue}
             disabled={controlsDisabled}
-            onChange={(event) => {
-              void handleIncludeOverdueChange(event.currentTarget.checked);
+            onChange={(checked) => {
+              void handleIncludeOverdueChange(checked);
             }}
           />
-          <span>{t("nativeRemindersSettings.includeOverdueActivities")}</span>
-        </label>
-      </div>
+        )}
+      </SettingRow>
 
       {permissionDenied && (
         <div className="notice notice--warning" role="alert">
@@ -225,6 +238,6 @@ export function NativeRemindersSettings({
       <p className="mobile-reminders__meta">
         {t("nativeRemindersSettings.lockScreenNotificationsHideActivity")}
       </p>
-    </section>
+    </SettingsGroup>
   );
 }

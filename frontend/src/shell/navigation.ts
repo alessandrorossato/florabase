@@ -31,6 +31,7 @@ export type Section =
   | "settings"
   | "settings-overview"
   | "media-settings"
+  | "label-settings"
   | "help"
   | "data-sources"
   | "about"
@@ -73,12 +74,20 @@ export interface Destination {
   children?: SubDestination[];
 }
 
+export interface DestinationGroup {
+  id: string;
+  label: string;
+  destinations: Destination[];
+}
+
 export interface Workspace {
   id: WorkspaceId;
   label: string;
   icon: IconName;
   summary: string;
   destinations: Destination[];
+  /** Settings only: its destinations except the overview, by group. */
+  groups?: DestinationGroup[];
 }
 
 function pathOf(hash: string) {
@@ -106,10 +115,49 @@ const destination = (
   children,
 });
 
+/** The Settings pages by group, on the overview and in the side panel (SETTINGS-UX-001). */
+const settingsGroups: DestinationGroup[] = [
+  {
+    id: "account",
+    label: t("settingsGroups.account"),
+    destinations: [destination("account", t("navigation.account"))],
+  },
+  {
+    id: "appearance",
+    label: t("settingsGroups.appearance"),
+    destinations: [destination("settings", t("navigation.appearance"))],
+  },
+  {
+    id: "data-and-media",
+    label: t("settingsGroups.dataAndMedia"),
+    destinations: [destination("media-settings", t("navigation.photoStorage"))],
+  },
+  {
+    id: "printing-and-labels",
+    label: t("settingsGroups.printingAndLabels"),
+    destinations: [
+      destination("label-settings", t("navigation.qrDestination")),
+    ],
+  },
+  {
+    id: "import-and-export",
+    label: t("settingsGroups.importAndExport"),
+    destinations: [destination("import-export", t("navigation.importExport"))],
+  },
+  {
+    id: "sources-and-help",
+    label: t("settingsGroups.sourcesAndHelp"),
+    destinations: [
+      destination("data-sources", t("navigation.dataSources")),
+      destination("help", t("navigation.help")),
+      destination("about", t("navigation.about")),
+    ],
+  },
+];
+
 /**
  * Workbench information architecture: five workspaces from the frozen v0.1 IA
- * (Overview is presented as Today) plus Settings with its Tools. Every former
- * sidebar destination and every Settings tool appears exactly once.
+ * (Overview is presented as Today) plus Settings. Every page appears exactly once.
  */
 export const workspaces: Workspace[] = [
   {
@@ -134,6 +182,7 @@ export const workspaces: Workspace[] = [
       destination("plants", t("navigation.plants")),
       destination("harvests", t("navigation.harvests")),
       destination("locations", t("navigation.locations")),
+      destination("labels", t("navigation.printLabels")),
     ],
   },
   {
@@ -210,22 +259,16 @@ export const workspaces: Workspace[] = [
     id: "settings",
     label: t("navigation.settings"),
     icon: "gear",
-    summary: t("navigation.themeMediaDefaultsPrintedLabels"),
+    summary: t("navigation.settingsSummary"),
     destinations: [
       {
         section: "settings-overview",
         label: t("navigation.overview"),
         icon: "overview",
       },
-      destination("account", t("navigation.account")),
-      destination("settings", t("navigation.theme")),
-      destination("media-settings", t("navigation.media")),
-      destination("labels", t("navigation.labels")),
-      destination("import-export", t("navigation.importExport")),
-      destination("data-sources", t("navigation.dataSources")),
-      destination("help", t("navigation.help")),
-      destination("about", t("navigation.about")),
+      ...settingsGroups.flatMap((group) => group.destinations),
     ],
+    groups: settingsGroups,
   },
 ];
 
@@ -240,7 +283,32 @@ export function workspaceHref(id: WorkspaceId): string {
 
 /** Settings sections a read-only demo visitor never sees. */
 export const demoHiddenSettingsSections: ReadonlySet<Section> =
-  new Set<Section>(["account", "media-settings", "import-export"]);
+  new Set<Section>([
+    "account",
+    "media-settings",
+    "label-settings",
+    "import-export",
+  ]);
+
+/** A workspace as this visitor sees it: the demo leaves out hidden sections and empty groups. */
+export function visibleWorkspace(
+  workspace: Workspace,
+  demoReadOnly: boolean,
+): Workspace {
+  if (!demoReadOnly) return workspace;
+  const shown = (item: Destination) =>
+    !demoHiddenSettingsSections.has(item.section);
+  return {
+    ...workspace,
+    destinations: workspace.destinations.filter(shown),
+    groups: workspace.groups
+      ?.map((group) => ({
+        ...group,
+        destinations: group.destinations.filter(shown),
+      }))
+      .filter((group) => group.destinations.length > 0),
+  };
+}
 
 export const primaryWorkspaces = workspaces.filter(
   (workspace) => workspace.id !== "settings",
@@ -278,12 +346,19 @@ export function workspaceOf(section: Section): Workspace {
   );
 }
 
+/** Outside its own menu a workspace's home is named after the workspace. */
+function destinationName(workspace: Workspace, item: Destination): string {
+  return isWorkspaceHome(item.section) || item.section === "settings-overview"
+    ? t("navigation.workspaceOverview", { workspace: workspace.label })
+    : item.label;
+}
+
 /** Flattened destinations, used by the command palette. */
-export function allDestinations() {
+export function allDestinations(demoReadOnly = false) {
   return workspaces.flatMap((workspace) =>
-    workspace.destinations.flatMap((item) => [
+    visibleWorkspace(workspace, demoReadOnly).destinations.flatMap((item) => [
       {
-        label: item.label,
+        label: destinationName(workspace, item),
         href: `#/${item.section}`,
         icon: item.icon,
         workspace: workspace.label,
@@ -341,12 +416,7 @@ export function destinationOfHash(
       const path = hash.split("?", 1)[0];
       if (path === `#/${item.section}`)
         return {
-          // Every home is labelled "Overview" in its menu; elsewhere it names its workspace.
-          label:
-            item.section === workspace.id ||
-            item.section === "settings-overview"
-              ? `${workspace.label} overview`
-              : item.label,
+          label: destinationName(workspace, item),
           href: `#/${item.section}`,
           icon: item.icon,
         };

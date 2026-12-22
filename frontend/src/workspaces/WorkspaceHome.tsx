@@ -23,7 +23,6 @@ import { useFailingRefresh } from "../components/async/useFailingRefresh";
 import { Icon } from "../components/Icon";
 
 import {
-  demoHiddenSettingsSections,
   workspaces,
   type Destination,
   type Section,
@@ -513,37 +512,5 @@ function SectionTiles({
         );
       })}
     </ul>
-  );
-}
-
-/**
- * Settings overview (SHELL-A11Y-001 UX-01): the Settings rail item opens this page, which lists
- * every Settings section with what it holds. Settings has no counts.
- */
-export function SettingsOverview() {
-  const titleId = useId();
-  const auth = useAuth();
-  const workspace = workspaces.find((item) => item.id === "settings");
-  if (!workspace) return null;
-  const demoReadOnly =
-    auth.state.status === "authenticated" && auth.state.session.demo_readonly;
-  const sections = workspace.destinations.filter(
-    (item) =>
-      item.section !== "settings-overview" &&
-      !(demoReadOnly && demoHiddenSettingsSections.has(item.section)),
-  );
-  return (
-    <section
-      aria-labelledby={titleId}
-      className="workspace ui-page workspace-home"
-    >
-      <PageFrame
-        title={workspace.label}
-        titleId={titleId}
-        eyebrow={t("workspaceHome.overview")}
-        description={workspace.summary}
-      />
-      <SectionTiles label={workspace.label} sections={sections} />
-    </section>
   );
 }

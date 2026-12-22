@@ -11,7 +11,7 @@ afterEach(() => {
 
 test("explains that external images are always stored locally with no licence or toggle inputs", () => {
   render(<MediaSettingsScreen />);
-  expect(screen.getByRole("heading", { name: "Media" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Photo storage" })).toBeVisible();
   expect(
     screen.getByText(/External image URLs are always downloaded and stored/),
   ).toBeVisible();
@@ -27,7 +27,6 @@ test("explains that external images are always stored locally with no licence or
 test("the per-device photo size defaults to Standard and is remembered", async () => {
   const user = userEvent.setup();
   render(<MediaSettingsScreen />);
-  expect(screen.getByRole("heading", { name: "This device" })).toBeVisible();
   const select = screen.getByRole("combobox", {
     name: "Photo size when taking or adding photos",
   });

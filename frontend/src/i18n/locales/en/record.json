@@ -180,5 +180,6 @@
   "scan.starting": "Starting the camera…",
   "scan.pointing": "Point the camera at a Florabase label.",
   "scan.unrecognised": "That code is not a Florabase label. Try another label.",
-  "scan.denied": "The camera is unavailable or permission was declined."
+  "scan.denied": "The camera is unavailable or permission was declined.",
+  "page.printLabels": "Print labels"
 }

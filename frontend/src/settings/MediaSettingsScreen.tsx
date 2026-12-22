@@ -1,7 +1,7 @@
-import { PageFrame } from "../components/PageFrame";
-import { useId, useState } from "react";
+import { useState } from "react";
 
-import "./settings.css";
+import { SettingRow, SettingsGroup, SettingsPage } from "./SettingsPage";
+import { localScope } from "./settingScope";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
 import {
@@ -19,49 +19,25 @@ const photoSizeLabels: Record<PhotoSize, string> = {
   small: t("mediaSettingsScreen.photoSizeSmall"),
 };
 
-/** Settings → Media: explains Florabase's fixed local-copy media policy. */
+/** Settings → Photo storage: photo size on this device and the fixed local-copy policy. */
 export function MediaSettingsScreen() {
-  const photoSizeId = useId();
   const [photoSize, setPhotoSize] = useState<PhotoSize>(readPhotoSize);
   return (
-    <section
-      className="workspace ui-page settings-workspace"
-      aria-labelledby="media-settings-heading"
+    <SettingsPage
+      title={t("mediaSettingsScreen.photoStorage")}
+      titleId="media-settings-heading"
+      description={t("mediaSettingsScreen.howPhotosAreSaved")}
     >
-      <PageFrame
-        title={t("mediaSettingsScreen.media")}
-        titleId="media-settings-heading"
-        eyebrow={t("mediaSettingsScreen.settings")}
-        description={t("mediaSettingsScreen.defaultsForNewPhotosAnd")}
-      />
-      <div className="settings-content">
-        <section
-          className="settings-panel"
-          aria-labelledby="media-settings-copy"
+      <SettingsGroup title={t("mediaSettingsScreen.newPhotos")}>
+        <SettingRow
+          label={t("mediaSettingsScreen.photoSize")}
+          description={t("mediaSettingsScreen.photoSizeHelp")}
+          scope={localScope()}
         >
-          <h3 id="media-settings-copy">
-            {t("mediaSettingsScreen.externalImages")}
-          </h3>
-          <p>{t("mediaSettingsScreen.externalImagesAlwaysSavedLocally")}</p>
-          <p className="field-help">
-            {t("mediaSettingsScreen.existingMetadataReadOnly")}
-          </p>
-        </section>
-        <section
-          className="settings-panel"
-          aria-labelledby="media-settings-device"
-        >
-          <h3 id="media-settings-device">
-            {t("mediaSettingsScreen.thisDevice")}
-          </h3>
-          <div className="field">
-            <label htmlFor={photoSizeId}>
-              {t("mediaSettingsScreen.photoSize")}
-            </label>
+          {(control) => (
             <select
-              id={photoSizeId}
+              {...control}
               value={photoSize}
-              aria-describedby={`${photoSizeId}-help`}
               onChange={(event) => {
                 const next = event.currentTarget.value as PhotoSize;
                 setPhotoSize(next);
@@ -74,12 +50,17 @@ export function MediaSettingsScreen() {
                 </option>
               ))}
             </select>
-            <p id={`${photoSizeId}-help`} className="field-help">
-              {t("mediaSettingsScreen.photoSizeHelp")}
-            </p>
-          </div>
-        </section>
-      </div>
-    </section>
+          )}
+        </SettingRow>
+      </SettingsGroup>
+      <SettingsGroup
+        title={t("mediaSettingsScreen.externalImages")}
+        description={t("mediaSettingsScreen.externalImagesAlwaysSavedLocally")}
+      >
+        <p className="field-help">
+          {t("mediaSettingsScreen.existingMetadataReadOnly")}
+        </p>
+      </SettingsGroup>
+    </SettingsPage>
   );
 }

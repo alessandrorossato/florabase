@@ -1,4 +1,3 @@
-import { PageFrame } from "../components/PageFrame";
 import {
   lazy,
   Suspense,
@@ -31,7 +30,7 @@ import type { FormError } from "../components/form/formErrors";
 import { isRecordTaskNavigation } from "../components/recordNavigation";
 import { isNativeShell } from "../mobile/runtime";
 import { ApiTokensPanel } from "./ApiTokensPanel";
-import "./settings.css";
+import { SettingsGroup, SettingsPage } from "./SettingsPage";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
 import { formatDateTime } from "../i18n/format";
@@ -397,230 +396,218 @@ export function AccountScreen({
   }
 
   return (
-    <section
-      className="workspace ui-page settings-workspace"
-      aria-labelledby="account-heading"
+    <SettingsPage
+      title={t("accountScreen.account")}
+      titleId="account-heading"
+      description={t("accountScreen.passwordTokensAndDevices")}
     >
-      <PageFrame
-        title={t("accountScreen.account")}
-        titleId="account-heading"
-        eyebrow={t("accountScreen.settings")}
-      />
-      <div className="settings-content">
-        {authenticatedOwner && (
-          <section
-            className="settings-panel"
-            aria-labelledby="change-password-heading"
-          >
-            <h2 id="change-password-heading">
-              {t("accountScreen.changePassword")}
-            </h2>
-            {nativeMode ? (
-              <p>{t("accountScreen.changeYourPasswordInThe")}</p>
-            ) : (
-              <>
-                <p>{t("accountScreen.otherBrowserSessionsAndConnected")}</p>
-                <FormLayout
-                  aria-labelledby="change-password-heading"
-                  errors={errors}
-                  pending={pending}
-                  onSubmit={(event) => void submit(event)}
-                  submit={
-                    <button
-                      className="button--primary"
-                      type="submit"
-                      disabled={pending}
-                    >
-                      {pending
-                        ? t("accountScreen.changingPassword")
-                        : t("accountScreen.changePassword")}
-                    </button>
-                  }
-                >
-                  {(
+      {authenticatedOwner && (
+        <SettingsGroup
+          id="change-password-heading"
+          title={t("accountScreen.changePassword")}
+          scope="account"
+        >
+          {nativeMode ? (
+            <p>{t("accountScreen.changeYourPasswordInThe")}</p>
+          ) : (
+            <>
+              <p>{t("accountScreen.otherBrowserSessionsAndConnected")}</p>
+              <FormLayout
+                aria-labelledby="change-password-heading"
+                errors={errors}
+                pending={pending}
+                onSubmit={(event) => void submit(event)}
+                submit={
+                  <button
+                    className="button--primary"
+                    type="submit"
+                    disabled={pending}
+                  >
+                    {pending
+                      ? t("accountScreen.changingPassword")
+                      : t("accountScreen.changePassword")}
+                  </button>
+                }
+              >
+                {(
+                  [
                     [
-                      [
-                        "current",
-                        "current_password",
-                        t("accountScreen.currentPassword"),
-                        currentInput,
-                        "current-password",
-                      ],
-                      [
-                        "new",
-                        "new_password",
-                        t("accountScreen.newPassword"),
-                        newInput,
-                        "new-password",
-                      ],
-                      [
-                        "confirm",
-                        "confirm_password",
-                        t("accountScreen.confirmNewPassword"),
-                        confirmInput,
-                        "new-password",
-                      ],
-                    ] as const
-                  ).map(([field, name, label, ref, autoComplete]) => (
-                    <Field
-                      key={field}
-                      name={name}
-                      id={`account-password-${field}`}
-                      label={label}
-                      required
-                      help={
-                        field === "new"
-                          ? t("accountScreen.n12To1024Characters")
-                          : undefined
-                      }
-                    >
-                      {(control) => (
-                        <input
-                          {...control}
-                          ref={ref}
-                          name={`account-password-${field}`}
-                          type="password"
-                          autoComplete={autoComplete}
-                          disabled={pending}
-                          onChange={noteInput}
-                        />
-                      )}
-                    </Field>
-                  ))}
-                  <div className="field">
-                    <label className="checkbox-label">
+                      "current",
+                      "current_password",
+                      t("accountScreen.currentPassword"),
+                      currentInput,
+                      "current-password",
+                    ],
+                    [
+                      "new",
+                      "new_password",
+                      t("accountScreen.newPassword"),
+                      newInput,
+                      "new-password",
+                    ],
+                    [
+                      "confirm",
+                      "confirm_password",
+                      t("accountScreen.confirmNewPassword"),
+                      confirmInput,
+                      "new-password",
+                    ],
+                  ] as const
+                ).map(([field, name, label, ref, autoComplete]) => (
+                  <Field
+                    key={field}
+                    name={name}
+                    id={`account-password-${field}`}
+                    label={label}
+                    required
+                    help={
+                      field === "new"
+                        ? t("accountScreen.n12To1024Characters")
+                        : undefined
+                    }
+                  >
+                    {(control) => (
                       <input
-                        ref={revokeTokensInput}
-                        type="checkbox"
-                        name="account-password-revoke-tokens"
+                        {...control}
+                        ref={ref}
+                        name={`account-password-${field}`}
+                        type="password"
+                        autoComplete={autoComplete}
                         disabled={pending}
-                        aria-describedby="account-password-tokens-note"
-                      />{" "}
-                      {t("accountScreen.alsoRevokeApiTokens")}
-                    </label>
-                    <p id="account-password-tokens-note">
-                      {t("accountScreen.apiTokensKeepWorking")}
-                    </p>
-                  </div>
-                  {success && (
-                    <p role="status">{t("accountScreen.passwordChanged")}</p>
-                  )}
-                </FormLayout>
-              </>
-            )}
-          </section>
-        )}
-
-        {authenticatedOwner && !nativeMode && <ApiTokensPanel />}
-
-        {isAuthenticated && (
-          <section
-            className="settings-panel"
-            aria-labelledby="connected-devices-heading"
-          >
-            <div className="device-sessions-header">
-              <h2 id="connected-devices-heading">
-                {t("accountScreen.connectedDevices")}
-              </h2>
-              {devices.length > 0 && (
-                <button
-                  type="button"
-                  className="button--danger"
-                  disabled={revokingAll || revokingId !== null}
-                  onClick={() => {
-                    setConfirmingRevokeAll(true);
-                  }}
-                >
-                  {revokingAll
-                    ? t("accountScreen.revoking")
-                    : t("accountScreen.revokeAllDevices")}
-                </button>
-              )}
-            </div>
-            <p>{t("accountScreen.signedInAndroidAppSessions")}</p>
-            {devicesError && (
-              <p className="notice notice--error" role="alert">
-                {devicesError}
-              </p>
-            )}
-            {devicesStatus && <p role="status">{devicesStatus}</p>}
-            {devicesLoading ? (
-              <p aria-live="polite">
-                {t("accountScreen.loadingConnectedDevices")}
-              </p>
-            ) : devices.length === 0 ? (
-              <p className="device-sessions-empty">
-                {t("accountScreen.noMobileDevicesAreCurrently")}
-              </p>
-            ) : (
-              <ul className="device-sessions-list">
-                {devices.map((item) => (
-                  <li key={item.id} className="device-sessions-item">
-                    <div className="device-sessions-meta">
-                      <div className="device-sessions-title">
-                        <strong>{item.device_label}</strong>
-                        {item.current && (
-                          <span className="device-sessions-badge">
-                            {t("accountScreen.thisDevice")}
-                          </span>
-                        )}
-                      </div>
-                      <span className="device-sessions-dates">
-                        {t("accountScreen.signedInLastSeen", {
-                          deviceTimestamp: formatDeviceTimestamp(
-                            item.created_at,
-                          ),
-                          deviceTimestamp2: formatDeviceTimestamp(
-                            item.last_seen_at,
-                          ),
-                        })}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="button--danger"
-                      disabled={revokingAll || revokingId !== null}
-                      aria-label={t("accountScreen.revoke", {
-                        device_label: item.device_label,
-                      })}
-                      onClick={() => {
-                        void handleRevokeDevice(item);
-                      }}
-                    >
-                      {revokingId === item.id
-                        ? t("accountScreen.revoking")
-                        : t("accountScreen.revokePlain")}
-                    </button>
-                  </li>
+                        onChange={noteInput}
+                      />
+                    )}
+                  </Field>
                 ))}
-              </ul>
-            )}
-          </section>
-        )}
+                <div className="field">
+                  <label className="checkbox-label">
+                    <input
+                      ref={revokeTokensInput}
+                      type="checkbox"
+                      name="account-password-revoke-tokens"
+                      disabled={pending}
+                      aria-describedby="account-password-tokens-note"
+                    />{" "}
+                    {t("accountScreen.alsoRevokeApiTokens")}
+                  </label>
+                  <p id="account-password-tokens-note">
+                    {t("accountScreen.apiTokensKeepWorking")}
+                  </p>
+                </div>
+                {success && (
+                  <p role="status">{t("accountScreen.passwordChanged")}</p>
+                )}
+              </FormLayout>
+            </>
+          )}
+        </SettingsGroup>
+      )}
 
-        {isAuthenticated && isNativeShell() && (
-          <Suspense fallback={null}>
-            <NativeRemindersSettings />
-          </Suspense>
-        )}
-        {confirmingRevokeAll && (
-          <ConfirmDialog
-            title={t("accountScreen.revokeAllDevices")}
-            description={t("accountScreen.revokeAllConnectedMobileDevices")}
-            confirmLabel={t("accountScreen.revokeAllDevices")}
-            pendingLabel={t("accountScreen.revoking")}
-            pending={revokingAll}
-            error={devicesError}
-            onConfirm={() => {
-              void handleRevokeAllDevices();
-            }}
-            onClose={() => {
-              setConfirmingRevokeAll(false);
-            }}
-          />
-        )}
-        {unsavedGuard.dialog}
-      </div>
-    </section>
+      {authenticatedOwner && !nativeMode && <ApiTokensPanel />}
+
+      {isAuthenticated && (
+        <SettingsGroup
+          id="connected-devices-heading"
+          title={t("accountScreen.connectedDevices")}
+          description={t("accountScreen.signedInAndroidAppSessions")}
+          scope="account"
+          actions={
+            devices.length > 0 && (
+              <button
+                type="button"
+                className="button--danger"
+                disabled={revokingAll || revokingId !== null}
+                onClick={() => {
+                  setConfirmingRevokeAll(true);
+                }}
+              >
+                {revokingAll
+                  ? t("accountScreen.revoking")
+                  : t("accountScreen.revokeAllDevices")}
+              </button>
+            )
+          }
+        >
+          {devicesError && (
+            <p className="notice notice--error" role="alert">
+              {devicesError}
+            </p>
+          )}
+          {devicesStatus && <p role="status">{devicesStatus}</p>}
+          {devicesLoading ? (
+            <p aria-live="polite">
+              {t("accountScreen.loadingConnectedDevices")}
+            </p>
+          ) : devices.length === 0 ? (
+            <p className="device-sessions-empty">
+              {t("accountScreen.noMobileDevicesAreCurrently")}
+            </p>
+          ) : (
+            <ul className="device-sessions-list">
+              {devices.map((item) => (
+                <li key={item.id} className="device-sessions-item">
+                  <div className="device-sessions-meta">
+                    <div className="device-sessions-title">
+                      <strong>{item.device_label}</strong>
+                      {item.current && (
+                        <span className="device-sessions-badge">
+                          {t("accountScreen.thisDevice")}
+                        </span>
+                      )}
+                    </div>
+                    <span className="device-sessions-dates">
+                      {t("accountScreen.signedInLastSeen", {
+                        deviceTimestamp: formatDeviceTimestamp(item.created_at),
+                        deviceTimestamp2: formatDeviceTimestamp(
+                          item.last_seen_at,
+                        ),
+                      })}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="button--danger"
+                    disabled={revokingAll || revokingId !== null}
+                    aria-label={t("accountScreen.revoke", {
+                      device_label: item.device_label,
+                    })}
+                    onClick={() => {
+                      void handleRevokeDevice(item);
+                    }}
+                  >
+                    {revokingId === item.id
+                      ? t("accountScreen.revoking")
+                      : t("accountScreen.revokePlain")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SettingsGroup>
+      )}
+
+      {isAuthenticated && isNativeShell() && (
+        <Suspense fallback={null}>
+          <NativeRemindersSettings />
+        </Suspense>
+      )}
+      {confirmingRevokeAll && (
+        <ConfirmDialog
+          title={t("accountScreen.revokeAllDevices")}
+          description={t("accountScreen.revokeAllConnectedMobileDevices")}
+          confirmLabel={t("accountScreen.revokeAllDevices")}
+          pendingLabel={t("accountScreen.revoking")}
+          pending={revokingAll}
+          error={devicesError}
+          onConfirm={() => {
+            void handleRevokeAllDevices();
+          }}
+          onClose={() => {
+            setConfirmingRevokeAll(false);
+          }}
+        />
+      )}
+      {unsavedGuard.dialog}
+    </SettingsPage>
   );
 }

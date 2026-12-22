@@ -285,6 +285,27 @@ The phone keyboard still covers the bottom of the page as each browser decides.
 would sit above the keyboard and take space from the form, and the header would need its own top
 inset. It needs a check on a real phone first.
 
+## Settings pages (`SETTINGS-UX-001`)
+
+Every page of the Settings workspace is built from the parts in `frontend/src/settings/SettingsPage.tsx`.
+
+- **`SettingsPage`** is the page frame: one `<h1>`, a short description, then the groups.
+- **`SettingsGroup`** is a titled block (`<h2>`). `hideTitle` is for a page with one group whose name repeats the page
+  title. Tables, lists and forms stay as they are inside a group; the group then takes the `scope`.
+- **`SettingRow`** is one setting: label, optional description, where it applies, its control, optional status or error.
+  Use `layout="toggle"` with `SettingToggle` for on/off, `layout="stacked"` for a wide control, and `group` when the
+  control is a set of radios or a button.
+- **`scope` says who a change affects and follows the storage, never the wording:** `localScope()` for values in local
+  storage or Capacitor Preferences (**This browser**, or **This device** in the Android app), `device` for app-only
+  settings, `server` for values in the database shared by everyone, `account` for the password, API tokens and signed-in
+  devices. It is visible text and part of the control's description.
+- **Groups of pages** live once in `settingsGroups` (`shell/navigation.ts`): Account, Appearance, Data and media, Printing
+  and labels, Import and export, Sources and help. The overview and the side panel both read it. Add a new page there,
+  never as a loose link.
+- **Hidden in the demo:** list the section in `demoHiddenSettingsSections`. `visibleWorkspace` removes the entry and any
+  group it leaves empty.
+- **Actions are not settings.** Print labels belongs to Collection; Settings keeps only the QR destination.
+
 ## Use this, not that
 
 | Need | Use this | Not that |
@@ -294,6 +315,7 @@ inset. It needs a check on a real phone first.
 | Record detail page | `RecordFrame` (`components/detail/RecordFrame.tsx`) | `RecordHeader`, `DetailHeader`, `DetailPage` (retired) |
 | Record or flow tabs | `RecordTabs` (`components/detail/RecordTabs.tsx`) | `DetailTabs` (retired) or hand-written `role="tablist"` |
 | Create or edit form | `FormLayout`, `FormSection`, `Field` (`components/form/`) | `role="tablist"` in a form, an error list above the form |
+| Settings page | `SettingsPage`, `SettingsGroup`, `SettingRow` (`settings/SettingsPage.tsx`) with a `scope` | `settings-panel` markup by hand, a preference that does not say where it applies |
 | Error from the server | `formErrorsFrom(error, spec)` with codes | Matching the words of a message |
 | Steps of a flow | `FormSteps` (`components/form/FormSteps.tsx`) | A custom step list or progress text |
 | Server read | `useAsyncResource` + `AsyncBoundary` (`components/async/`) | A new `loading / ready / error` union that drops the value on refresh |
@@ -325,7 +347,7 @@ inset. It needs a check on a real phone first.
   contextual `Create or record` overflow; `LifecycleStatus` owns compact textual chips; no idle
   Quick Preview column.
 - **Navigation and appearance**: primary workspaces are Today (Overview), Collection, Activity,
-  Explore, Sourcing, and Settings. The rail/More sheet and Settings → Theme share one System / Light
+  Explore, Sourcing, and Settings. The rail/More sheet and Settings → Appearance share one System / Light
   / Dark segmented control and independent Botanical / Herbarium / Mineral palette radios.
 - **Scaffolding**: `make ui-page NAME=<PascalCase> ARCHETYPE=directory|activity|record` runs
   `scripts/ui_page.py` to generate a bounded `PageFrame` or `RecordFrame` composition without

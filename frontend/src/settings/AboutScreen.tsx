@@ -1,4 +1,3 @@
-import { PageFrame } from "../components/PageFrame";
 import { useEffect, useMemo, useState } from "react";
 
 import { ActionButton } from "../components/Action";
@@ -14,7 +13,13 @@ import {
   subscribeWhatsNewSettingsChanged,
 } from "../whats-new/storage";
 import { WhatsNewDialog } from "../whats-new/WhatsNewDialog";
-import "./settings.css";
+import {
+  SettingRow,
+  SettingsGroup,
+  SettingsPage,
+  SettingToggle,
+} from "./SettingsPage";
+import { localScope } from "./settingScope";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
 import { whatsNewCatalog } from "../i18n/catalogs/whatsNew";
@@ -62,112 +67,103 @@ export function AboutScreen() {
   );
 
   return (
-    <section
-      className="workspace ui-page settings-workspace"
-      aria-labelledby="about-heading"
+    <SettingsPage
+      title={t("aboutScreen.about")}
+      titleId="about-heading"
+      description={t("aboutScreen.whichFlorabaseReleaseIsRunning")}
     >
-      <PageFrame
-        title={t("aboutScreen.about")}
-        titleId="about-heading"
-        eyebrow={t("aboutScreen.settings")}
-        description={t("aboutScreen.whichFlorabaseReleaseIsRunning")}
-      />
-      <div className="settings-content">
-        <section className="settings-panel" aria-labelledby="about-release">
-          <h3 id="about-release">{t("aboutScreen.release")}</h3>
-          <dl className="help-concepts">
-            <dt>{t("aboutScreen.version")}</dt>
-            <dd>{t("aboutScreen.florabase", { version })}</dd>
-            <dt>{t("aboutScreen.imageRevision")}</dt>
-            <dd>
-              {release === undefined ? (
-                <span role="status">{t("aboutScreen.checking")}</span>
-              ) : release === null ? (
-                t("aboutScreen.developmentBuildNoReleaseMetadata")
-              ) : (
-                <code>{shortRevision(release.revision)}</code>
-              )}
-            </dd>
-            <dt>{t("aboutScreen.project")}</dt>
-            <dd>
-              <a href={project} target="_blank" rel="noopener noreferrer">
-                {project}
-              </a>
-            </dd>
-          </dl>
-        </section>
-        <section className="settings-panel" aria-labelledby="about-changes">
-          <h3 id="about-changes">{t("aboutScreen.whatChanged")}</h3>
-          <ul>
-            <li>
-              <a
-                href={`${blobBase}/CHANGELOG.md`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t("aboutScreen.changelogFor", { tag })}
-              </a>
-            </li>
-            <li>
-              <a
-                href={`${project}/releases/tag/${tag}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t("aboutScreen.releaseNotesFor", { tag })}
-              </a>
-            </li>
-          </ul>
-          <div className="whats-new-about-controls">
-            <label className="whats-new-about-toggle">
-              <input
-                type="checkbox"
-                checked={whatsNewEnabled}
-                onChange={(event) => {
-                  const next = event.currentTarget.checked;
-                  setWhatsNewEnabled(next);
-                  void whatsNewStore.setEnabled(next);
-                }}
-              />
-              <span>{tWhatsNew("settingsToggleLabel")}</span>
-            </label>
-            <p className="whats-new-about-hint">
-              {tWhatsNew("settingsToggleHint")}
-            </p>
-            <div className="whats-new-about-actions">
-              <ActionButton
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setWhatsNewOpen(true);
-                }}
-              >
-                {tWhatsNew("viewWhatsNew")}
-              </ActionButton>
-            </div>
-          </div>
-        </section>
-        <section className="settings-panel" aria-labelledby="about-licence">
-          <h3 id="about-licence">{t("aboutScreen.licence")}</h3>
-          <p>{t("aboutScreen.florabaseIsFreeSoftwareUnder")}</p>
-          <ul>
-            <li>
-              <a href="/LICENSE" target="_blank" rel="noopener noreferrer">
-                {t("aboutScreen.licenceText")}
-              </a>
-            </li>
-            <li>
-              <a
-                href="/THIRD_PARTY_NOTICES.txt"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t("aboutScreen.thirdPartyNotices")}
-              </a>
-            </li>
-          </ul>
-        </section>
-      </div>
+      <SettingsGroup title={t("aboutScreen.release")}>
+        <dl className="help-concepts">
+          <dt>{t("aboutScreen.version")}</dt>
+          <dd>{t("aboutScreen.florabase", { version })}</dd>
+          <dt>{t("aboutScreen.imageRevision")}</dt>
+          <dd>
+            {release === undefined ? (
+              <span role="status">{t("aboutScreen.checking")}</span>
+            ) : release === null ? (
+              t("aboutScreen.developmentBuildNoReleaseMetadata")
+            ) : (
+              <code>{shortRevision(release.revision)}</code>
+            )}
+          </dd>
+          <dt>{t("aboutScreen.project")}</dt>
+          <dd>
+            <a href={project} target="_blank" rel="noopener noreferrer">
+              {project}
+            </a>
+          </dd>
+        </dl>
+      </SettingsGroup>
+      <SettingsGroup title={t("aboutScreen.whatChanged")}>
+        <ul>
+          <li>
+            <a
+              href={`${blobBase}/CHANGELOG.md`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("aboutScreen.changelogFor", { tag })}
+            </a>
+          </li>
+          <li>
+            <a
+              href={`${project}/releases/tag/${tag}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("aboutScreen.releaseNotesFor", { tag })}
+            </a>
+          </li>
+        </ul>
+        <SettingRow
+          layout="toggle"
+          label={tWhatsNew("settingsToggleLabel")}
+          scope={localScope()}
+        >
+          {(control) => (
+            <SettingToggle
+              control={control}
+              checked={whatsNewEnabled}
+              onChange={(next) => {
+                setWhatsNewEnabled(next);
+                void whatsNewStore.setEnabled(next);
+              }}
+            />
+          )}
+        </SettingRow>
+        <div className="actions">
+          <ActionButton
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setWhatsNewOpen(true);
+            }}
+          >
+            {tWhatsNew("viewWhatsNew")}
+          </ActionButton>
+        </div>
+      </SettingsGroup>
+      <SettingsGroup
+        title={t("aboutScreen.licence")}
+        description={t("aboutScreen.florabaseIsFreeSoftwareUnder")}
+      >
+        <ul>
+          <li>
+            <a href="/LICENSE" target="_blank" rel="noopener noreferrer">
+              {t("aboutScreen.licenceText")}
+            </a>
+          </li>
+          <li>
+            <a
+              href="/THIRD_PARTY_NOTICES.txt"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("aboutScreen.thirdPartyNotices")}
+            </a>
+          </li>
+        </ul>
+      </SettingsGroup>
       {whatsNewOpen && (
         <WhatsNewDialog
           releases={latestWhatsNew.releases}
@@ -178,6 +174,6 @@ export function AboutScreen() {
           }}
         />
       )}
-    </section>
+    </SettingsPage>
   );
 }

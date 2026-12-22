@@ -1,7 +1,6 @@
 {
   "appearanceSettings.aa": "Aa",
-  "appearanceSettings.appearance": "Appearance",
-  "appearanceSettings.appliesImmediatelyToThisBrowser": "Applies immediately to this browser, including the sign-in screen.",
+  "appearanceSettings.appliesImmediatelyToThisBrowser": "Changes apply at once, also on the sign-in screen.",
   "appearanceSettings.colorTheme": "Colour palette",
   "appearanceSettings.lightOrDark": "Light or dark",
   "appearanceSettings.namedAppearance": "Currently {value}.",
@@ -12,5 +11,6 @@
   "theme.herbarium": "Herbarium",
   "theme.light": "Light",
   "theme.mineral": "Mineral",
-  "theme.system": "System"
+  "theme.system": "System",
+  "appearanceSettings.appearance": "Appearance"
 }
