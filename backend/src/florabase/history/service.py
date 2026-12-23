@@ -8,6 +8,7 @@ from sqlalchemy import (
     Integer,
     Select,
     String,
+    Text,
     and_,
     case,
     cast,
@@ -617,6 +618,36 @@ _ENTRY_TYPES: dict[HistoryEntryType, tuple[str, ...]] = {
     ),
     HistoryEntryType.STATUS: ("transfer", "death", "loss", "discarded"),
 }
+# Same wording as the Journal (frontend eventData.rootingStageLabels).
+_ROOTING_STAGES = {
+    "callus": "Callus",
+    "root_initials": "Root initials",
+    "rooted": "Rooted",
+    "loss": "Loss",
+    "inspection": "Inspection",
+}
+
+
+def _events_moved_within(q: str) -> Select[Any]:
+    """Events whose destination has ``q`` in its path, parent Locations included."""
+    # Start from the roots, so a persisted parent cycle is never entered.
+    paths = (
+        select(Location.id, cast(Location.name, Text).label("path"))
+        .where(Location.parent_id.is_(None))
+        .cte("location_paths", recursive=True)
+    )
+    paths = paths.union_all(
+        select(Location.id, paths.c.path + " \u2192 " + Location.name).join(
+            paths, Location.parent_id == paths.c.id
+        )
+    )
+    return (
+        select(Event.id)
+        .join(paths, paths.c.id == Event.destination_location_id)
+        .where(paths.c.path.icontains(q, autoescape=True))
+    )
+
+
 # Recorded by an action elsewhere: part of the diary only when the operator added a note.
 _ACTION_KINDS = ("movement", "transfer", "death", "loss", "discarded", "harvest")
 
@@ -693,6 +724,16 @@ def history_statement(
                 source_label.icontains(q.strip(), autoescape=True),
                 rows.c.notes.icontains(q.strip(), autoescape=True),
                 rows.c.identity["label"].astext.icontains(q.strip(), autoescape=True),
+                and_(
+                    rows.c.source_kind == "rooting_observation",
+                    case(_ROOTING_STAGES, value=rows.c.subtype, else_="").icontains(
+                        q.strip(), autoescape=True
+                    ),
+                ),
+                and_(
+                    rows.c.source_kind == "event",
+                    rows.c.source_id.in_(_events_moved_within(q.strip())),
+                ),
             )
         )
     if scope is HistoryScope.DIARY:

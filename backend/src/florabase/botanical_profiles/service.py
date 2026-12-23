@@ -28,6 +28,7 @@ from florabase.botanical_profiles.schemas import (
 )
 from florabase.geographic_places.model import GeographicPlace
 from florabase.geographic_places.service import display_path, list_geographic_places
+from florabase.native_range_enrichment.service import source_areas
 
 
 class BotanicalIdentityNotFoundError(Exception):
@@ -299,14 +300,22 @@ def list_botanical_native_ranges(
             )
         )
     )
-    responses = [
-        BotanicalNativeRangeResponse.from_models(
+    evidence = source_areas(database, botanical_identity_id)
+
+    def response(native_range: BotanicalProfileNativeRange) -> BotanicalNativeRangeResponse:
+        place = by_id[native_range.geographic_place_id]
+        applied = evidence.get(place.id)
+        # A range recorded again by hand after the application is no longer WCVP's.
+        choice = applied[1] if applied and native_range.created_at <= applied[0] else None
+        return BotanicalNativeRangeResponse.from_models(
             native_range,
-            by_id[native_range.geographic_place_id],
-            geographic_place_path=display_path(by_id[native_range.geographic_place_id], places),
+            place,
+            geographic_place_path=display_path(place, places),
+            coverage=choice.coverage if choice else None,
+            source_areas=choice.areas if choice else None,
         )
-        for native_range in native_ranges
-    ]
+
+    responses = [response(native_range) for native_range in native_ranges]
     return sorted(
         responses,
         key=lambda item: (item.geographic_place_path.casefold(), item.geographic_place_id),

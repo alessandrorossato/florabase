@@ -52,6 +52,11 @@ class GeographicPlaceResponse(BaseModel):
     direct_usage_count: int = 0
     native_range_count: int = 0
     supplier_count: int = 0
+    # The same four counts for this place and every place beneath it, each item counted once.
+    subtree_provenance_site_count: int = 0
+    subtree_direct_usage_count: int = 0
+    subtree_native_range_count: int = 0
+    subtree_supplier_count: int = 0
     source_name: str | None
     source_version: str | None
     source_code_type: str | None
@@ -70,6 +75,10 @@ class GeographicPlaceResponse(BaseModel):
         direct_usage_count: int = 0,
         native_range_count: int = 0,
         supplier_count: int = 0,
+        subtree_provenance_site_count: int = 0,
+        subtree_direct_usage_count: int = 0,
+        subtree_native_range_count: int = 0,
+        subtree_supplier_count: int = 0,
     ) -> Self:
         return cls.model_validate(
             {
@@ -84,5 +93,9 @@ class GeographicPlaceResponse(BaseModel):
                 "direct_usage_count": direct_usage_count,
                 "native_range_count": native_range_count,
                 "supplier_count": supplier_count,
+                "subtree_provenance_site_count": subtree_provenance_site_count,
+                "subtree_direct_usage_count": subtree_direct_usage_count,
+                "subtree_native_range_count": subtree_native_range_count,
+                "subtree_supplier_count": subtree_supplier_count,
             }
         )

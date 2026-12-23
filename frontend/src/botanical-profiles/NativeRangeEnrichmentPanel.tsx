@@ -611,6 +611,15 @@ export function NativeRangeEnrichmentPanel({
                           {choice.change}: {choice.name}
                         </strong>
                         <small>{choice.path}</small>
+                        {choice.coverage === "part" && (
+                          <small>
+                            {choice.areas && choice.areas.length > 0
+                              ? t("nativeRange.partOfCountryAreas", {
+                                  areas: choice.areas.join(", "),
+                                })
+                              : t("nativeRange.partOfCountry")}
+                          </small>
+                        )}
                         {choice.change === "CURRENT-ONLY" && (
                           <small>
                             {t(
@@ -660,7 +669,11 @@ export function NativeRangeEnrichmentPanel({
                       <small>
                         {assertion.mapping === "equivalent"
                           ? t("nativeRangeEnrichmentPanel.mappedEquivalentUnit")
-                          : t("nativeRangeEnrichmentPanel.unmappedSource")}
+                          : assertion.mapping === "part_of_country"
+                            ? t(
+                                "nativeRangeEnrichmentPanel.mappedPartOfCountry",
+                              )
+                            : t("nativeRangeEnrichmentPanel.unmappedSource")}
                         {assertion.note.trim() ? ` · ${assertion.note}` : ""}
                       </small>
                       <small>

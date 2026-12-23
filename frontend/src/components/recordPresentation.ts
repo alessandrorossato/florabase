@@ -1,6 +1,12 @@
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useCallback, useContext, useEffect } from "react";
 import type { BotanicalIdentityResponse } from "../botanical-identities/api";
+import {
+  botanicalIdentitySearchTerms,
+  foldSearchText,
+  preferredCommonName,
+} from "../botanical-identities/names";
 import type { IdentificationQualifier } from "../identifications/api";
+import { activeLocale } from "../i18n";
 import {
   formatQualifiedName,
   formatQualifierShort,
@@ -82,6 +88,33 @@ export function useRecordName() {
   const identities = useContext(RecordIdentities);
   return (record: NamedRecord | null | undefined, fallback: string) =>
     recordDisplayName(record, fallback, identities);
+}
+
+/**
+ * Names a record picker shows and searches besides the record's own label, so material can be
+ * found by any common name of its identity. Empty until the shell has read the identities.
+ */
+export function useIdentityNames() {
+  const identities = useContext(RecordIdentities);
+  return useCallback(
+    (identityId: string | null | undefined, shownLabel = "") => {
+      const identity = identityId ? identities.get(identityId) : undefined;
+      if (!identity) return { searchTerms: [] as string[] };
+      const common = preferredCommonName(identity, activeLocale());
+      return {
+        // Not repeated when the label already carries it.
+        description:
+          common && !foldSearchText(shownLabel).includes(foldSearchText(common))
+            ? common
+            : undefined,
+        searchTerms: [
+          identity.display_label,
+          ...botanicalIdentitySearchTerms(identity),
+        ],
+      };
+    },
+    [identities],
+  );
 }
 
 export const RecordIdentityWriter = createContext<

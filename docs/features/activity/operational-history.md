@@ -96,8 +96,9 @@ lists its own. Changing scope keeps the search text.
 
 `GET /api/v1/history` serves both. `scope=diary` applies the exclusions in SQL before the count and
 page; `entry_type` (care, observations, cultivation, status) narrows Events. The search `q` is an
-authenticated literal substring of at most 200 characters over titles, context, notes, record labels
-and botanical names. Each item adds `notes`, `identity` (the botanical identity of the primary
+authenticated literal substring of at most 200 characters over titles, context, notes, record labels,
+botanical names, rooting stage names and the full path of a move's destination, parent Locations
+included. Each item adds `notes`, `identity` (the botanical identity of the primary
 record) and `photo`, with `photo_of` saying whether the photo belongs to the entry itself or is the
 record's primary photo.
 

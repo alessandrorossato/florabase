@@ -71,7 +71,12 @@ Open **Sourcing** → **Acquisitions** to see every acquisition with its type, c
 linked records. Search by accession number, collector or collector number, and filter by ITF2 type
 under **Filters**.
 
-- **New acquisition** records one before any material, for example when a parcel arrives.
+- **New acquisition** groups things that arrived together, for example a parcel. You rarely need it for
+  a single plant or seed lot: answering **Where did it come from?** on that record is enough. The form
+  asks the same question first and works out the ITF2 type from your answer; the collector fields
+  appear only for **Collected in the wild**. Under **What arrived?** you can link several records at
+  once, or leave it empty and link them later. The accession number and notes are under **Accession
+  number and notes**.
 - On an acquisition's page, **Link material…** links existing records, **Edit** changes its details,
   and **Delete** removes it once nothing is linked.
 

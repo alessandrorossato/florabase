@@ -13,6 +13,8 @@ import {
   ErrorState,
   LoadingState,
 } from "../components/WorkspaceUI";
+import { useIdentityNames } from "../components/recordPresentation";
+import { foldSearchText } from "../botanical-identities/names";
 import { CrossDialog } from "../crosses/CrossDialog";
 import { entryHref } from "../events/entryRequest";
 import { MoveDialog } from "../move/MoveDialog";
@@ -252,6 +254,7 @@ export function ParentPickerFlow({
                   p.botanical_identity.display_label,
                   plantKind,
                 ),
+                identityId: p.botanical_identity_id,
               })),
             ...groups
               .filter((g) => g.lifecycle === "active")
@@ -264,6 +267,7 @@ export function ParentPickerFlow({
                   g.botanical_identity.display_label,
                   groupKind,
                 ),
+                identityId: g.botanical_identity_id,
               })),
             ...seeds
               .filter((s) => s.lifecycle === "active")
@@ -276,6 +280,7 @@ export function ParentPickerFlow({
                   s.botanical_identity.display_label,
                   seedKind,
                 ),
+                identityId: s.botanical_identity_id,
               })),
             ...sowings
               .filter((s) => s.lifecycle === "active")
@@ -288,6 +293,7 @@ export function ParentPickerFlow({
                   s.seed_lot.botanical_identity_display_label,
                   sowingKind,
                 ),
+                identityId: s.seed_lot.botanical_identity_id,
               })),
             ...lots
               .filter((l) => l.lifecycle === "active")
@@ -297,6 +303,7 @@ export function ParentPickerFlow({
                 kind: "vegetative_lot" as const,
                 title: l.label ?? cuttingMaterialLabel(l.material_type),
                 subtitle: lotKind,
+                identityId: l.botanical_identity_id,
               })),
           ]);
           setLotItems([]);
@@ -321,16 +328,32 @@ export function ParentPickerFlow({
 
   const activeList =
     flow === "took-cuttings" && cuttingsSourceTab === "lots" ? lotItems : items;
+  const identityNames = useIdentityNames();
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase();
-    if (!q) return activeList;
-    return activeList.filter(
-      (item) =>
-        item.title.toLocaleLowerCase().includes(q) ||
-        item.subtitle.toLocaleLowerCase().includes(q),
-    );
-  }, [activeList, query]);
+    const q = foldSearchText(query);
+    return activeList.flatMap((item) => {
+      const names = identityNames(
+        item.identityId,
+        `${item.title} ${item.subtitle}`,
+      );
+      if (
+        q &&
+        ![item.title, item.subtitle, ...names.searchTerms].some((text) =>
+          foldSearchText(text).includes(q),
+        )
+      )
+        return [];
+      return [
+        {
+          ...item,
+          subtitle: [names.description, item.subtitle]
+            .filter(Boolean)
+            .join(" · "),
+        },
+      ];
+    });
+  }, [activeList, identityNames, query]);
 
   const selectedItems = useMemo(
     () => items.filter((item) => selectedKeys.has(item.key)),
