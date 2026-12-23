@@ -32,14 +32,14 @@
 ## 2026-12-23 — Places totals, provenance point on a map, acquisition form
 
 - On `feat/places-origins-acquisitions` (writer `claude-places`, based on
-  `feat/native-range-countries` `d406f3f6`; no migration): `GEOGRAPHY-004`, `PROVENANCE-MAP-001` and
+  `feat/native-range-countries`, merged up to `e919749e`; no migration): `GEOGRAPHY-004`, `PROVENANCE-MAP-001` and
   `ACQUISITION-002`. The operator approved the three sketches on 2026-12-23.
 - The Geographic Places API adds four subtree counts; direct counts and deletion rules are unchanged.
   New `GET /api/v1/towns` reads a list shipped with the backend.
 - Checks: ruff; focused backend unit tests; integration tests for acquisitions (15 passed) and for
   places and provenance sites (9 passed); frontend typecheck, eslint on the changed folders and
   the whole vitest suite; pages viewed in a browser with sample data. FULL not run on this branch.
-- One `SessionRecovery.test.tsx` test ("reauthentication preserves EditWorkspace Plant draft") fails
+- One `SessionRecovery.test.tsx` test ("reauthentication preserves EditWorkspace Plant draft") fails often
   here and on the base commit `d406f3f6` alike, so it comes from the base branch.
 - Open: the GeoNames town list is not included yet (it waits for the operator's approval of the
   download). Without it the town search is not offered.
