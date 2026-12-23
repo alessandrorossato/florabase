@@ -1220,6 +1220,16 @@ test("closing the details gives the tree the full width until the next selection
   ).toBeNull();
   expect(readState().taxon).toBe("");
   expect(screen.getByRole("region", { name: "Taxonomic tree" })).toHaveFocus();
+  // Back restores the taxon in the address, and the panel with it.
+  act(() => {
+    window.history.replaceState(
+      null,
+      "",
+      `#/taxonomy?view=tree&taxon=${genusId}`,
+    );
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await user.click(screen.getByRole("button", { name: "Close details" }));
   await user.click(
     screen.getByRole("button", { name: "Ocimum, genus, 1 identity" }),
   );
@@ -1292,7 +1302,7 @@ test("the menu holds Recheck all, the catalogue and the source; a working source
   expect(screen.getByRole("button", { name: "Recheck all" })).toBeVisible();
 });
 
-test("on a phone a tapped taxon opens its details in a sheet, a linked one does not", async () => {
+test("on a phone a link or a tap opens the details sheet, and a search does not reopen it", async () => {
   window.matchMedia = vi.fn(
     (query: string) =>
       ({
@@ -1305,18 +1315,24 @@ test("on a phone a tapped taxon opens its details in a sheet, a linked one does 
   window.history.replaceState(null, "", `#/taxonomy?taxon=${genusId}`);
   const user = userEvent.setup();
   render(<TaxonomyScreen />);
-  const row = await screen.findByRole("button", {
-    name: /^Ocimum genus/,
-  });
+  const close = async () => {
+    const sheet = await screen.findByRole("dialog", { name: "Ocimum" });
+    expect(
+      within(sheet).getByRole("link", { name: /^Local basil/ }),
+    ).toBeVisible();
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Ocimum" })).toBeNull();
+    expect(readState().taxon).toBe(genusId);
+  };
+  await close();
+  await user.type(
+    screen.getByRole("searchbox", { name: "Search collection taxonomy" }),
+    "Basil",
+  );
+  const row = await screen.findByRole("button", { name: /^Ocimum genus/ });
   expect(screen.queryByRole("dialog", { name: "Ocimum" })).toBeNull();
   await user.click(row);
-  const sheet = screen.getByRole("dialog", { name: "Ocimum" });
-  expect(
-    within(sheet).getByRole("link", { name: /^Local basil/ }),
-  ).toBeVisible();
-  await user.click(within(sheet).getByRole("button", { name: "Close" }));
-  expect(screen.queryByRole("dialog", { name: "Ocimum" })).toBeNull();
-  expect(readState().taxon).toBe(genusId);
+  await close();
 });
 
 test("a taxon chosen from the path is shown again after Collapse all", async () => {

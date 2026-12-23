@@ -91,7 +91,8 @@ The details panel shows the rank, the name, the path, and **In your collection**
 that taxon with All, Living, Current and Historical, under the filters in use. With no taxon selected
 it lists the whole collection. **Show only this branch** limits both views (`branch`). Author, WFO
 identifier, release and every source rank are under **Source details**. Closing the panel clears the
-selection. On a phone the details open in a bottom sheet when a taxon is tapped, not from a link.
+selection. Back restores both. On a phone the details open in a bottom sheet, from a tap
+or from a link that names a taxon; a new search does not reopen a closed sheet.
 
 The **More** menu holds Recheck all, Browse catalogue and the source release, licence and checksum. A
 source that is missing, preparing or broken is still reported on the page.

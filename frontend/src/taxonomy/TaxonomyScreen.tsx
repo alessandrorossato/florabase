@@ -263,6 +263,8 @@ function CollectionTree({
   refresh,
   fullscreen,
   toggleFullscreen,
+  sheetOpen,
+  setSheetOpen,
 }: {
   data: Tree;
   state: TaxonomyState;
@@ -270,13 +272,15 @@ function CollectionTree({
   refresh: () => void;
   fullscreen: boolean;
   toggleFullscreen: () => void;
+  /** Phone details; the page keeps this, because a new search mounts the tree again. */
+  sheetOpen: boolean;
+  setSheetOpen: (open: boolean) => void;
 }) {
   const allRanks = state.ranks === "all";
   const phone = usePhoneWidth();
   const tree = state.view === "tree";
-  // Closing the panel clears the selection; the next choice opens it again.
+  // Closing the panel clears the selection; any selection, also from Back, shows it again.
   const [detailsOpen, setDetailsOpen] = useState(true);
-  const [sheetOpen, setSheetOpen] = useState(false);
   const [closed, setClosed] = useState<Set<string>>(new Set()),
     [opened, setOpened] = useState<Set<string>>(new Set());
   const inspector = useRef<HTMLElement>(null),
@@ -401,7 +405,8 @@ function CollectionTree({
     state.taxon && !selected
       ? t("taxonomyScreen.selectedTaxonIsMissingOr")
       : undefined;
-  const showDetails = !reviewing && !phone && detailsOpen;
+  const showDetails =
+    !reviewing && !phone && (detailsOpen || Boolean(state.taxon));
   const details = (
     <TaxonDetails
       key={
@@ -783,6 +788,7 @@ export function TaxonomyScreen() {
   }, []);
   const [state, setState] = useState(readState),
     [attempt, setAttempt] = useState(0);
+  const [sheetOpen, setSheetOpen] = useState(Boolean(state.taxon));
   const [result, setResult] = useState<{
     key: string;
     data?: Tree;
@@ -803,6 +809,7 @@ export function TaxonomyScreen() {
       if (window.location.hash.split("?")[0] === "#/taxonomy") {
         const next = readState();
         if (next.view !== "tree") leaveFullscreen();
+        if (next.taxon !== state.taxon) setSheetOpen(Boolean(next.taxon));
         setState(next);
       }
     };
@@ -812,7 +819,7 @@ export function TaxonomyScreen() {
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("popstate", sync);
     };
-  }, [leaveFullscreen]);
+  }, [leaveFullscreen, state.taxon]);
   useEffect(() => {
     if (!authorized) return;
     const controller = new AbortController();
@@ -1133,6 +1140,8 @@ export function TaxonomyScreen() {
               state={state}
               update={update}
               fullscreen={fullscreen}
+              sheetOpen={sheetOpen}
+              setSheetOpen={setSheetOpen}
               toggleFullscreen={toggleFullscreen}
               refresh={() => {
                 setAttempt((value) => value + 1);
