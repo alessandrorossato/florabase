@@ -47,7 +47,7 @@ export function isCacheableRead(path: string, method?: string): boolean {
 const OFFLINE_ONLY = [
   // One segment below a record: its journal, moves, identifications, names and profile.
   `(plants|plant-groups|seed-lots|sowings|vegetative-lots|propagation-attempts|harvests)/${UUID}/(events|moves|identifications|lineage|germination|propagation-summary)`,
-  `botanical-identities/${UUID}/(collection|synonyms|profile|taxonomy|external-taxon-link)`,
+  `botanical-identities/${UUID}/(collection|synonyms|usage|profile|profile/native-ranges|taxonomy|external-taxon-link)`,
   `collection-records/[a-z_-]+/${UUID}/(photos|primary-photo|media-links)`,
   `lineage/[a-z_-]+/${UUID}(/children)?`,
   "events/rooting-observations",

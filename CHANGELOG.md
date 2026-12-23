@@ -16,6 +16,13 @@ to know.
 - **A more native phone app (`MOBILE-NATIVE-001`):** pull a page down to refresh it (Android app),
   pages slide in the direction you move, and swiping a row shows Log care, Move or Complete.
 
+### Fixed
+
+- **Android app:** it reconnects by itself when the network or the server comes back, and waiting
+  field captures are sent at once; this needs the new install-time permission to see the network
+  state. The status bar is readable in the light theme on Android 15 and later, and the bottom bar
+  no longer takes room while the keyboard is open.
+
 ## v0.1.0-beta.15 — 2026-12-22
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.14`. Two database migrations

@@ -12,11 +12,17 @@
 - Browser trial at 390 px on a comprehensive UAT instance with a stand-in for the Capacitor bridge:
   offline start of Today, lists, a plant, Journal and Schedule, reconnection, and the three
   gestures in light and dark. It found and fixed an open row widening the page.
+- After measuring in the API 36 emulator: the app asks for `ACCESS_NETWORK_STATE`, without which the
+  WebView never reported a connection coming back, and asks an unreachable server again every 30 s
+  while visible. `BarColourPlugin.java` colours the area behind the bars, which Android 15+ leaves
+  white. The bottom bar hides with the keyboard; an identity's usage and native ranges are kept.
+  Emulator, debug build: reconnected 1.1-1.2 s after airplane mode in 3 of 3 cold starts, 15 s after
+  a server restart with a typed journal entry intact; a queued capture left within 2 s.
 - A seed lot never opened on the device takes its sowings from the saved list of all sowings, for
   the narrower `?seed_lot_id=` read of `fix/list-speed-002`.
-- Checks: typecheck, ESLint, stylelint ratchet, Prettier and document links; the whole frontend
-  suite (2,223 tests) before the last change to the read cache, then cache, shell, auth, App, mobile
-  and swipe tests again (407). Not run: backend suites, Android build, `make feature-verify`.
+- Checks: typecheck, ESLint, stylelint ratchet, Prettier, document links, feature graph, the whole
+  frontend suite (2,230 tests), `make test-beta-runtime` and a debug APK. Not run: backend suites,
+  a release APK, `make feature-verify`.
 - Open: not tried on a real phone. Pages shown offline still draw buttons such as Edit; their form
   either says it is not available offline or fails to save.
 

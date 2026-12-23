@@ -21,6 +21,7 @@ import { ThemeControl } from "../components/ThemeControl";
 import { CommandPalette } from "./CommandPalette";
 import { installBackButton } from "../mobile/backButton";
 import { lightHaptic } from "../mobile/haptics";
+import { useKeyboardOpen } from "./useKeyboardOpen";
 import { isNativeShell } from "../mobile/runtime";
 import { requestNativeScan } from "../mobile/scanRequest";
 import { syncSystemBars } from "../mobile/systemBars";
@@ -379,6 +380,8 @@ export function WorkbenchShell({
     syncSystemBars(rail.current);
   }, [palette, effectiveAppearance]);
 
+  const keyboardOpen = useKeyboardOpen();
+
   // MOBILE-UX-001: Android Back closes the innermost layer, then goes back, then exits.
   const [exitHint, setExitHint] = useState(false);
   useEffect(() => {
@@ -585,6 +588,7 @@ export function WorkbenchShell({
     <div
       ref={shell}
       className={`application-shell wb-shell${collapsed ? " wb-shell--collapsed" : ""}${noStrip ? " wb-shell--no-strip" : ""}`}
+      data-keyboard-open={keyboardOpen || undefined}
     >
       {/* UX-42: the first focusable element; hash routing needs a focus move, not a jump. */}
       <a

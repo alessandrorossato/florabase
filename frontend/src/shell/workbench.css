@@ -859,7 +859,9 @@
       color: var(--rail-active);
     }
     /* Owner decision (MOBILE-UX-001): a page's sticky action bar replaces the bottom bar. */
-    .wb-shell:has([data-phone-action-bar]) .wb-bottombar {
+    .wb-shell:has([data-phone-action-bar]) .wb-bottombar,
+    /* With the keyboard open the little room left is for the form. */
+    .wb-shell[data-keyboard-open] .wb-bottombar {
       display: none;
     }
     .task-dialog.wb-sheet {

@@ -323,6 +323,11 @@ state: a save fails as it does with an unreachable server and is not queued; onl
 records offline. Photos are not kept, so placeholders are shown. With a very weak signal the app
 waits at most 10 seconds for the server when it starts, then opens the copies.
 
+The app reconnects by itself: at once when the phone's connection comes back (this needs the
+`ACCESS_NETWORK_STATE` permission, without which the WebView never notices), when you return to the
+app, and otherwise every 30 seconds while it is on screen, for example after a server restart. An
+open form keeps its text. Captures waiting to be sent leave at the same moment.
+
 ## Phone navigation, Back and system bars (`MOBILE-UX-001`)
 
 At phone width (the Android app and the PWA alike) the bottom bar has five slots: **Today**,
@@ -342,7 +347,10 @@ and filters. Saved views are a row above the list that scrolls sideways. Desktop
   and groups, **Move** for seed lots, sowings and cuttings lots, **Complete** for planned activities.
 - **Page transitions** follow the direction you move in and are off with *Reduce motion*.
 - **Status bar:** `@capacitor/status-bar` 8.0.4 follows the header colour of the active palette
-  and light/dark appearance; the PWA updates `<meta name="theme-color">` the same way.
+  and light/dark appearance; the PWA updates `<meta name="theme-color">` the same way. Android 15
+  and later ignore a status bar colour, so the in-repo `BarColourPlugin.java` colours the window
+  behind the transparent bars and picks light or dark icons.
+- **Keyboard:** while it is open the bottom bar is hidden, so the form has the room.
 - **Haptics:** `@capacitor/haptics` 8.0.2 gives one light tap on Record, on a decoded scan,
   when a pull is long enough to refresh and when a swiped row opens. It
   never vibrates with *Reduce motion* turned on. It adds the normal install-time
@@ -374,7 +382,7 @@ The Android app can schedule **local** daily digest reminders for planned Schedu
 
 ### Permissions and revocation
 
-- **Merged permissions:** `INTERNET`, `CAMERA` (label scanner, see above), `POST_NOTIFICATIONS` (Android 13+ runtime permission), `RECEIVE_BOOT_COMPLETED`, and `WAKE_LOCK` (no `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM`).
+- **Merged permissions:** `INTERNET`, `ACCESS_NETWORK_STATE` (install-time: tells the app when a connection is lost or comes back), `CAMERA` (label scanner, see above), `POST_NOTIFICATIONS` (Android 13+ runtime permission), `RECEIVE_BOOT_COMPLETED`, and `WAKE_LOCK` (no `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM`).
 - **When asked:** `POST_NOTIFICATIONS` is requested **only** when you toggle Reminders on — never at startup or during background recomputes.
 - **If denied or revoked later:** If you deny the prompt or later disable notifications in Android Settings, the Reminders panel displays the disabled state with step-by-step instructions (**Android Settings → Apps → Florabase → Notifications**), clears pending reminders, and stops attempting to schedule until you re-enable notifications.
 

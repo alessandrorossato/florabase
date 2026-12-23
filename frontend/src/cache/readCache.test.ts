@@ -33,6 +33,8 @@ describe("OFFLINE-READ-001 copies for an unreachable server", () => {
     for (const path of [
       "/api/v1/plants",
       `/api/v1/plants/${record}/events`,
+      `/api/v1/botanical-identities/${record}/usage`,
+      `/api/v1/botanical-identities/${record}/profile/native-ranges`,
       "/api/v1/suppliers?limit=50",
       "/api/v1/suppliers",
     ])

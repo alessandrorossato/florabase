@@ -1257,6 +1257,8 @@ function loginErrorMessage(error: unknown): string {
 }
 
 const NATIVE_RESTORE_TIMEOUT_MS = 10_000;
+/** While the app is open without its server, it asks again this often. */
+const OFFLINE_RETRY_MS = 30_000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: "restoring" });
@@ -2028,13 +2030,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     expireAuthenticatedSession();
   }, [expireAuthenticatedSession]);
 
-  const probeOfflineReconnect = useCallback(() => {
+  /** Ends when the server has answered, or when it is clear that it does not. */
+  const probeOfflineReconnect = useCallback(async () => {
     const capturedGate = providerGateRef.current;
     if (!isActiveProvider(capturedGate) || !capturedGate) return;
     if (stateRef.current.status !== "offline") return;
     const offlineUserId = stateRef.current.session.user_id;
     const attempt = ++generation.current;
-    void enqueueAuthCookieOperation(async () => {
+    await enqueueAuthCookieOperation(async () => {
       if (attempt !== generation.current || !isActiveProvider(capturedGate)) {
         return;
       }
@@ -2046,7 +2049,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           commitState({ status: "unauthenticated" });
           return;
         }
-        const session = await getSession();
+        // A request that hangs on a weak signal must not hold back the next one.
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => {
+          controller.abort();
+        }, NATIVE_RESTORE_TIMEOUT_MS);
+        const session = await getSession(controller.signal).finally(() => {
+          window.clearTimeout(timer);
+        });
         if (attempt !== generation.current || !isActiveProvider(capturedGate)) {
           return;
         }
@@ -2102,17 +2112,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (state.status !== "offline") return;
     const handleReconnect = () => {
-      probeOfflineReconnect();
+      void probeOfflineReconnect();
     };
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
-        probeOfflineReconnect();
+        void probeOfflineReconnect();
       }
     };
+    // A server that restarts while the phone keeps its network causes no event at all.
+    let ended = false;
+    let timer: number | undefined;
+    const askAgainLater = () => {
+      if (ended) return;
+      timer = window.setTimeout(() => {
+        if (document.visibilityState !== "visible") askAgainLater();
+        else void probeOfflineReconnect().finally(askAgainLater);
+      }, OFFLINE_RETRY_MS);
+    };
+    askAgainLater();
     window.addEventListener("online", handleReconnect);
     document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener(OUTBOX_RESUME_EVENT, handleReconnect);
     return () => {
+      ended = true;
+      window.clearTimeout(timer);
       window.removeEventListener("online", handleReconnect);
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener(OUTBOX_RESUME_EVENT, handleReconnect);
@@ -2123,7 +2146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const capturedGate = providerGateRef.current;
     if (!isActiveProvider(capturedGate) || !capturedGate) return;
     if (stateRef.current.status === "offline") {
-      probeOfflineReconnect();
+      void probeOfflineReconnect();
       return;
     }
     generation.current += 1;
