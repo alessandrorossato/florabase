@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Record without the side panel (`fix/record-side-panel`)
+
+- On `fix/record-side-panel` from `origin/main` `874a2f26`, with batch beta16-b `6c98d8dc` merged in
+  (writer `claude-record-panel`; frontend and docs, no migration, no API change). Operator request: on desktop **What do you want to record?** and
+  Quick add keep the section panel closed, with the rule Today already has (`TODAY-PANEL-001`). The
+  rail stays, with Search in it, and the stored preference is not changed. The phone layout is unchanged.
+- Sign out, the quick theme switch and Recent are in that panel, so they are not on Record on desktop.
+- FULL not run here; it belongs to the batch.
+
 ## 2026-12-23 — Batch beta16-b (second of beta.16)
 
 - `ci/batch-beta16-b` from `origin/main` `874a2f26`: native ranges by country with the clearer

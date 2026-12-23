@@ -20,6 +20,8 @@ to know.
 
 ### Changed
 
+- **Record uses the full width:** on a computer the side panel is hidden while you choose what to
+  record, as on Today. Your choice to show or hide it on the other pages does not change.
 - **Places (`GEOGRAPHY-004`):** a place shows the total of everything beneath it, each item counted
   once, next to its own count. Rows are more compact; codes moved to the place's details.
 - **New acquisition (`ACQUISITION-002`):** the form starts from **Where did it come from?**, shows

@@ -4813,7 +4813,8 @@
         "On desktop Today never shows the side panel; an open panel closes when Today is drawn, not while the previous page is still on screen",
         "Opening Today does not change the stored panel preference; a rail item of another workspace opens the panel, and a link on Today or Back finds it as it was left",
         "The Today rail item stays current, focus moves to the page heading as on other pages, no hidden panel control can take focus, and the search field of the page and Ctrl+K stay available",
-        "Hide panel works as before on the other pages and the phone layout does not change; no migration or API change"
+        "Hide panel works as before on the other pages and the phone layout does not change; no migration or API change",
+        "The + Record pages (#/record and #/quick-add) hide the panel in the same way: Record stays current in the rail and the stored preference does not change"
       ],
       "dependencies": [
         "SHELL-A11Y-001",
