@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from typing import cast
 from uuid import UUID, uuid7
 
 from sqlalchemy import select
@@ -12,9 +13,12 @@ from florabase.geographic_places.model import GeographicPlace
 from florabase.geographic_places.service import display_path, list_geographic_places
 from florabase.native_range_enrichment.crosswalk import (
     CROSSWALK_VERSIONS,
-    EQUIVALENT,
     GEOGRAPHY_SOURCE,
+    PLACED,
+    SPLITS,
     classify,
+    covers_country,
+    current_crosswalk,
     frozen_equivalences,
 )
 from florabase.native_range_enrichment.model import (
@@ -37,6 +41,8 @@ from florabase.native_range_enrichment.source import (
     WcvpSource,
 )
 from florabase.taxonomy.staleness import name_key
+
+PLACED_MAPPINGS = frozenset({"equivalent", "part_of_country"})
 
 
 class EnrichmentConflictError(Exception):
@@ -185,10 +191,11 @@ def propose(database: Session, identity_id: UUID, source: WcvpSource) -> Proposa
         for p in current
     }
     assertions = []
+    units: dict[UUID, set[str]] = {}
     for row in rows:
         assertion = classify(row)
-        if assertion.mapping == "equivalent" and assertion.status == "native":
-            place = by_code.get(EQUIVALENT[row["area_code_l3"]])
+        if assertion.mapping in PLACED_MAPPINGS and assertion.status == "native":
+            place = by_code.get(PLACED[row["area_code_l3"]])
             if place is None or place.retired_at is not None:
                 assertion.mapping = "unresolved"
                 assertion.note = "The exact canonical GeographicPlace is unavailable."
@@ -206,7 +213,14 @@ def propose(database: Session, identity_id: UUID, source: WcvpSource) -> Proposa
                 if place.id in current:
                     choice.change = "KEEP"
                 choice.assertions.append(assertion.assertion_id)
+                choice.areas.append(row.get("area") or row["area_code_l3"])
+                units.setdefault(place.id, set()).add(row["area_code_l3"])
         assertions.append(assertion)
+    for place_id, codes in units.items():
+        choice = choices[place_id]
+        choice.areas.sort(key=str.casefold)
+        if not covers_country(choice.code or "", codes):
+            choice.coverage = "part"
     evidence = ProposalEvidence(
         link_version=link.version,
         identity_snapshot=identity_snapshot(identity),
@@ -215,7 +229,7 @@ def propose(database: Session, identity_id: UUID, source: WcvpSource) -> Proposa
         source=metadata,
         taxon=taxon,
         retrieved_at=datetime.now(UTC),
-        crosswalk_version=CROSSWALK_VERSIONS[metadata.version][1],
+        crosswalk_version=current_crosswalk(metadata.version),
         choices=sorted(choices.values(), key=lambda p: (p.path.casefold(), p.place_id)),
         assertions=assertions,
     )
@@ -304,7 +318,8 @@ def apply(
         )
     # In the historical allowlist CR could only come from COS. Freeze that original
     # decision in history, while refusing a new write under the withdrawn mapping.
-    if equivalences.get("COS") == "CR" and any(p.source_code == "CR" for p in places):
+    historical = proposal.crosswalk_version == CROSSWALK_VERSIONS[release.version][0]
+    if historical and any(p.source_code == "CR" for p in places):
         raise WithdrawnRangeMappingError(
             "Costa Rica is no longer selectable from the historical COS mapping, which excludes "
             "Cocos Island. Deselect Costa Rica and retry, or retrieve a new proposal."
@@ -314,7 +329,7 @@ def apply(
         choice = choices[place.id]
         if not choice.assertions or any(
             (assertion := assertions.get(assertion_id)) is None
-            or assertion.mapping != "equivalent"
+            or assertion.mapping not in PLACED_MAPPINGS
             or assertion.status != "native"
             or assertion.place_ids != [place.id]
             or assertion.original.get("plant_name_id") != proposal.taxon.external_id
@@ -365,3 +380,125 @@ def apply(
         kept=kept,
         destination_version=range_version(database, identity_id),
     )
+
+
+def source_areas(database: Session, identity_id: UUID) -> dict[UUID, tuple[datetime, RangeChoice]]:
+    """The newest WCVP evidence of each place that WCVP added, with the time it was added.
+
+    A place the owner had already recorded is only kept by an application, so it stays theirs.
+    """
+    evidence: dict[UUID, RangeChoice] = {}
+    added: dict[UUID, datetime] = {}
+    applications = database.execute(
+        select(NativeRangeApplication, NativeRangeProposal.evidence)
+        .join(NativeRangeProposal, NativeRangeProposal.id == NativeRangeApplication.proposal_id)
+        .where(NativeRangeApplication.identity_id == identity_id)
+        .order_by(NativeRangeApplication.applied_at.desc(), NativeRangeApplication.proposal_id)
+    )
+    for application, raw in applications:
+        for choice in ProposalEvidence.model_validate(raw).choices:
+            if choice.assertions:
+                evidence.setdefault(choice.place_id, choice)
+        for place_id in cast(list[str], application.evidence["added"]):
+            added.setdefault(UUID(place_id), application.applied_at)
+    return {
+        place_id: (applied_at, evidence[place_id])
+        for place_id, applied_at in added.items()
+        if place_id in evidence
+    }
+
+
+def can_extend(database: Session, identity_id: UUID) -> bool:
+    """Whether the recorded ranges are an untouched WCVP result from an older crosswalk.
+
+    Only then may a refresh add the places the older crosswalk could not name: every range came
+    from WCVP, nothing was left out by hand and nothing changed since.
+    """
+    applications = list(
+        database.scalars(
+            select(NativeRangeApplication)
+            .where(NativeRangeApplication.identity_id == identity_id)
+            .order_by(NativeRangeApplication.applied_at.desc())
+        )
+    )
+    if not applications:
+        return False
+    if applications[0].evidence.get("destination_version_after") != range_version(
+        database, identity_id
+    ):
+        return False
+    added: set[str] = set()
+    for index, application in enumerate(applications):
+        proposal = database.get(NativeRangeProposal, application.proposal_id)
+        if proposal is None:
+            return False
+        evidence = ProposalEvidence.model_validate(proposal.evidence)
+        if index == 0 and evidence.crosswalk_version == current_crosswalk(evidence.source.version):
+            return False
+        selected = set(cast(list[str], application.evidence["selected_place_ids"]))
+        if any(c.change == "ADD" and str(c.place_id) not in selected for c in evidence.choices):
+            return False
+        added.update(cast(list[str], application.evidence["added"]))
+    return {str(place) for place in current_ids(database, identity_id)} <= added
+
+
+def _area_name(row: dict[str, str]) -> str:
+    """The name of a source unit; some WCVP rows name only a region or a continent."""
+    names = (row.get(key) for key in ("area", "area_code_l3", "region", "continent"))
+    return next((name for name in names if name), "?")
+
+
+def _settled(code: str, recorded: set[str | None], named: set[str]) -> bool:
+    """Whether the recorded countries already answer for a unit that could not be placed."""
+    countries = set(SPLITS.get(code, ()))
+    if not countries:
+        # Nothing to choose from: it is worth a look only while the range is empty.
+        return bool(recorded)
+    return bool(recorded & (countries - named)) or countries <= recorded
+
+
+def range_gap(
+    database: Session, identity_id: UUID, source: WcvpSource
+) -> tuple[str, str | None] | None:
+    """Why the linked taxon's native range is missing or incomplete, or None when it is not."""
+    link = database.get(WcvpLink, identity_id)
+    if link is None:
+        return None
+    native = [
+        assertion
+        for assertion in map(classify, source.distribution(link.external_id))
+        if assertion.status == "native"
+    ]
+    if not native:
+        # An identifier confirmed in another release may be missing here: that says nothing.
+        if link.source != source.metadata().model_dump(mode="json"):
+            return None
+        return ("native_range_not_listed", None)
+    recorded: set[str | None] = set(
+        database.scalars(
+            select(GeographicPlace.source_code)
+            .join(
+                BotanicalProfileNativeRange,
+                BotanicalProfileNativeRange.geographic_place_id == GeographicPlace.id,
+            )
+            .where(BotanicalProfileNativeRange.botanical_profile_id == identity_id)
+        )
+    )
+    # Countries WCVP itself names through another unit say nothing about a unit across several.
+    named = {
+        PLACED[assertion.original["area_code_l3"]]
+        for assertion in native
+        if assertion.mapping in PLACED_MAPPINGS
+    }
+    unplaced = sorted(
+        {
+            _area_name(assertion.original)
+            for assertion in native
+            if assertion.mapping not in PLACED_MAPPINGS
+            and not _settled(assertion.original["area_code_l3"], recorded, named)
+        }
+    )
+    if not unplaced:
+        return None
+    names = ", ".join(unplaced)
+    return ("native_range_unplaced", names if len(names) <= 500 else f"{names[:499]}…")

@@ -77,6 +77,9 @@ KNOWN_REASON_CODES: frozenset[str] = frozenset(
         "cross_source_formatting_difference",
         "cross_source_conflict",
         "native_range_review",
+        # Linked, but the native range is missing or incomplete
+        "native_range_not_listed",
+        "native_range_unplaced",
         "review_required",
         "provider_ineligible",
         # GBIF / Wikidata / Commons review & terminal states

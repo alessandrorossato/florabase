@@ -185,7 +185,7 @@ export function SourceReasonPopover({
       return (
         <a
           className="enrichment-popover__link"
-          href={`#/identities/${encodeURIComponent(identityId)}?tab=reference#identity-source`}
+          href={`#/identities/${encodeURIComponent(identityId)}?tab=source`}
           onClick={close}
         >
           {action.label}
@@ -207,7 +207,7 @@ export function SourceReasonPopover({
       return (
         <a
           className="enrichment-popover__link"
-          href={`#/identities/${encodeURIComponent(identityId)}?tab=reference`}
+          href={`#/identities/${encodeURIComponent(identityId)}?tab=native-range`}
           onClick={close}
         >
           {action.label}

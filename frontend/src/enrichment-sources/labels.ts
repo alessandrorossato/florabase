@@ -79,6 +79,10 @@ export function statusLabel(source: IdentitySource): string {
   }
   switch (source.status) {
     case "linked":
+      if (source.reason_code === "native_range_unplaced")
+        return t("status.linkedIncomplete");
+      if (source.reason_code === "native_range_not_listed")
+        return t("status.linkedNoRange");
       return t("status.linked");
     case "not_found":
       return t("status.not_found");
@@ -103,7 +107,11 @@ export function statusTone(source: IdentitySource): string {
   ) {
     return "neutral";
   }
-  if (source.status === "linked") return "ready";
+  if (source.status === "linked") {
+    if (source.reason_code === "native_range_unplaced") return "warning";
+    if (source.reason_code === "native_range_not_listed") return "neutral";
+    return "ready";
+  }
   if (source.status === "needs_review" || source.status === "failed")
     return "warning";
   return "neutral";

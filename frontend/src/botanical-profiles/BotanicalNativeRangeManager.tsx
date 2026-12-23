@@ -22,6 +22,7 @@ import {
   type FormError,
   type FormErrorSpec,
 } from "../components/form/formErrors";
+import { partAreas } from "./nativeRangeCoverage";
 import { NativeRangeEnrichmentPanel } from "./NativeRangeEnrichmentPanel";
 import {
   listGeographicPlaces,
@@ -36,6 +37,17 @@ import {
 import { getT } from "../i18n";
 import { botanicalProfilesCatalog } from "../i18n/catalogs/botanicalProfiles";
 const t = getT(botanicalProfilesCatalog);
+
+function PartOfCountry({ areas }: { areas: string[] | null }) {
+  if (!areas) return null;
+  return (
+    <small>
+      {areas.length > 0
+        ? t("nativeRange.partOfCountryAreas", { areas: areas.join(", ") })
+        : t("nativeRange.partOfCountry")}
+    </small>
+  );
+}
 
 const rangeErrorSpec: FormErrorSpec = {
   codes: {
@@ -251,6 +263,7 @@ export function BotanicalNativeRangeManager({
                   <div>
                     <strong>{range.geographic_place_name}</strong>
                     <small>{range.geographic_place_path}</small>
+                    <PartOfCountry areas={partAreas(range)} />
                   </div>
                   {managing && (
                     <button
