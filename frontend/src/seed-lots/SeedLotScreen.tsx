@@ -169,7 +169,7 @@ import {
   listProvenanceSites,
   type ProvenanceSiteResponse,
 } from "../provenance-sites/api";
-import { listSowings, type SowingResponse } from "../sowings/api";
+import { listSeedLotSowings, type SowingResponse } from "../sowings/api";
 import {
   createSupplier,
   listSuppliers,
@@ -555,7 +555,7 @@ function Detail({
   useEffect(() => {
     if (!authorized) return;
     const controller = new AbortController();
-    void listSowings(capability, controller.signal)
+    void listSeedLotSowings(lot.id, capability, controller.signal)
       .then((items) => {
         if (!controller.signal.aborted) {
           const filtered = Array.isArray(items)

@@ -365,6 +365,26 @@ def test_identity_sources_rereads_an_unplaced_range(monkeypatch: pytest.MonkeyPa
     assert wcvp_state() == ("native_range_unplaced", "Ireland")
 
 
+def test_range_accepted_is_worked_out_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    context = _context(MagicMock(), MagicMock(), MagicMock())
+    answers: list[bool | Exception] = [True, False, WcvpUnavailable("missing")]
+
+    def answer(*_args: object) -> bool:
+        value = answers.pop(0)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    monkeypatch.setattr(service, "empty_on_purpose", answer)
+    decided = cast(Any, SimpleNamespace(details={"accepted_areas": {"UKR": {}}}))
+    assert service._range_accepted(context, IDENTITY, decided) is True
+    # A stored decision is not enough on its own.
+    assert service._range_accepted(context, IDENTITY, decided) is False
+    assert service._range_accepted(context, IDENTITY, decided) is False
+    assert answers == []
+    assert service._range_accepted(context, IDENTITY, None) is False
+
+
 def test_api_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
     actor = cast(Any, SimpleNamespace(owner=True))
     database, wfo, wcvp, settings = MagicMock(), MagicMock(), MagicMock(), MagicMock()

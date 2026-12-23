@@ -90,3 +90,26 @@ class ApplyWrite(BaseModel):
         if len(set(self.selected_place_ids)) != len(self.selected_place_ids):
             raise ValueError("Select each proposed place only once")
         return self
+
+
+class RangeAreaCountry(BaseModel):
+    place_id: UUID
+    name: str
+
+
+class RangeArea(BaseModel):
+    """A native area of the source that could not be placed on one country."""
+
+    key: str
+    name: str
+    # Countries of the area that the owner can still add, and those already recorded.
+    countries: list[RangeAreaCountry]
+    recorded: list[str]
+    # The owner said the recorded range is fine without placing this area.
+    accepted: bool
+
+
+class RangeAreaWrite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: str = Field(min_length=1, max_length=200)
+    accepted: bool

@@ -38,7 +38,11 @@ import { EmptyState } from "../components/WorkspaceUI";
 import { componentsCatalog } from "../i18n/catalogs/components";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
-import { IdentityEditor, type IdentityEditorPart } from "./IdentityEditor";
+import {
+  editorPartFromRoute,
+  type IdentityEditorPart,
+} from "./identityEditorParts";
+import { IdentityEditor } from "./IdentityEditor";
 import {
   blankIdentityNames,
   identityNamesPayload,
@@ -191,7 +195,8 @@ function IdentityDetails({
     "origins" | "native-range" | "occurrences" | undefined
   >(() => identityMapLayer(initialTab));
   const [lastRouteTab, setLastRouteTab] = useState(initialTab);
-  const [editorPart, setEditorPart] = useState<IdentityEditorPart>("identity");
+  const [editorPart, setEditorPart] =
+    useState<IdentityEditorPart>(editorPartFromRoute);
   const [nameSuggestion, setNameSuggestion] =
     useState<IdentityNameSuggestion | null>(null);
   const [recheckOpen, setRecheckOpen] = useState(false);
@@ -241,6 +246,7 @@ function IdentityDetails({
   if (lastRouteTab !== initialTab) {
     setLastRouteTab(initialTab);
     if (initialTab === "edit" && !editing) {
+      setEditorPart(editorPartFromRoute());
       setEditing(true);
     } else if (initialTab !== "edit") {
       setTab(identitySection(initialTab));
@@ -1510,6 +1516,9 @@ function IdentityDetails({
                   }}
                   onOpenGbifReview={() => {
                     openReferenceAdvanced("identity-source");
+                  }}
+                  onReviewRange={() => {
+                    openIdentityEditor("native-range");
                   }}
                   onEditName={(suggestion) => {
                     openIdentityEditor("identity", undefined, suggestion);

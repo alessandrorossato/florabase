@@ -43,6 +43,7 @@ export function ReferencePicker({
   name,
   fieldName = name,
   describedBy: externalDescription,
+  choicesState,
 }: {
   label: string;
   choices: ReferenceChoice[];
@@ -64,7 +65,10 @@ export function ReferencePicker({
   fieldName?: string;
   /** Help rendered outside the picker. */
   describedBy?: string;
+  /** Set while the choices are read on demand; the picker waits, or offers a retry. */
+  choicesState?: { status: "loading" | "error" | "ready"; retry: () => void };
 }) {
+  const waiting = choicesState !== undefined && choicesState.status !== "ready";
   const error = useFieldError(fieldName, label);
   const generatedId = useId();
   const inputId = id ?? generatedId;
@@ -354,9 +358,13 @@ export function ReferencePicker({
               ? `${listId}-${matches[activeIndex].id}`
               : undefined
           }
-          placeholder={placeholder}
+          placeholder={
+            choicesState?.status === "loading"
+              ? t("referencePicker.loadingChoices")
+              : placeholder
+          }
           autoComplete="off"
-          disabled={disabled}
+          disabled={disabled || waiting}
           required={required && !value}
           aria-required={required || undefined}
           value={value && selected ? selected.label : query}
@@ -473,6 +481,14 @@ export function ReferencePicker({
           )}
       </div>
       {help && <FieldHelp id={helpId}>{help}</FieldHelp>}
+      {choicesState?.status === "error" && (
+        <div className="notice notice--error" role="alert">
+          <p>{t("referencePicker.couldNotLoadChoices")}</p>
+          <button type="button" onClick={choicesState.retry}>
+            {t("referencePicker.retryChoices")}
+          </button>
+        </div>
+      )}
       {selected?.retired && (
         <small id={retiredId}>
           {t("referencePicker.currentSelectionIs", {

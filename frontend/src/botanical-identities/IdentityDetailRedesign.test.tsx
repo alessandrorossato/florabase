@@ -390,3 +390,25 @@ test("closing the editor opened from Reference gives focus back to its button an
   expect(edit).toBeInTheDocument();
   expect(edit).toHaveFocus();
 });
+
+test("the edit route can open the native range part directly", async () => {
+  mockIdentityFetch((path) =>
+    path === "/api/v1/geographic-places" ? json([]) : undefined,
+  );
+  window.history.replaceState(
+    null,
+    "",
+    `#/identities/${identityId}?tab=edit&part=native-range`,
+  );
+  render(
+    <AuthContext.Provider value={auth}>
+      <BotanicalIdentityScreen initialId={identityId} initialTab="edit" />
+    </AuthContext.Provider>,
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Edit botanical identity",
+  });
+  expect(
+    within(dialog).getByRole("button", { name: "Native range" }),
+  ).toHaveAttribute("aria-current", "true");
+});

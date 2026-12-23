@@ -20,6 +20,8 @@ to know.
 
 ### Changed
 
+- **Record uses the full width:** on a computer the side panel is hidden while you choose what to
+  record, as on Today. Your choice to show or hide it on the other pages does not change.
 - **Places (`GEOGRAPHY-004`):** a place shows the total of everything beneath it, each item counted
   once, next to its own count. Rows are more compact; codes moved to the place's details.
 - **New acquisition (`ACQUISITION-002`):** the form starts from **Where did it come from?**, shows
@@ -29,6 +31,9 @@ to know.
   are listed for you to choose by hand. **Refresh all sources** completes the plants already linked,
   except where the range was edited by hand. A range you emptied is filled again unless you exclude
   WCVP for that identity.
+- **Native areas across several countries:** **Review native range** opens the editor with the list of
+  open areas. Add the right country with one press, or choose **Leave as it is** and undo it later.
+  The Enrichment page follows at once.
 - **Clearer Reference tab of a botanical identity:** first what needs attention and why, then what
   Florabase knows with the source of each fact, then what each source added. Links, manual search
   and exclusions are under **Advanced**.
@@ -50,6 +55,10 @@ to know.
   on species. The details panel lists the identities you have in a group, and on a phone it opens as
   a sheet from the bottom. Recheck all, Browse catalogue and the source information are in the
   **More** menu.
+- **Lighter seed, Sowings and Plants pages:** a seed lot reads only its own sowings, and Sowings and
+  Plants read the full lists of seed lots and sowings only when you open a form that needs them.
+- **API:** `GET /api/v1/sowings` accepts an optional `seed_lot_id`, a plant's `originating_sowing` also
+  names its seed lot (`seed_lot_label`), and `limit` on the list endpoints answers faster.
 
 ### Fixed
 

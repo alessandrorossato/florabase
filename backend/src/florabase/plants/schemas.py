@@ -206,6 +206,7 @@ class OriginatingSowingSummary(BaseModel):
     label: str | None
     lifecycle: SowingLifecycle
     seed_lot_id: UUID
+    seed_lot_label: str | None = None
     botanical_identity_id: UUID
     botanical_identity_display_label: str
 

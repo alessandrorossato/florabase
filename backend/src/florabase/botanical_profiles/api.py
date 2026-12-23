@@ -42,6 +42,8 @@ from florabase.botanical_profiles.service import (
 )
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
+from florabase.native_range_enrichment.service import sync_range_state
+from florabase.native_range_enrichment.source import WcvpSource
 
 router = APIRouter(
     prefix="/botanical-identities/{botanical_identity_id}/profile",
@@ -249,12 +251,14 @@ def add_native_range(
     response: Response,
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> BotanicalNativeRangeResponse:
     require_owner(actor)
     try:
         native_range = add_botanical_native_range(
             database, botanical_identity_id, payload.geographic_place_id
         )
+        sync_range_state(database, botanical_identity_id, WcvpSource.from_settings(settings))
     except BotanicalIdentityNotFoundError as error:
         raise _identity_not_found() from error
     except GeographicPlaceNotFoundError as error:
@@ -284,10 +288,12 @@ def remove_native_range(
     geographic_place_id: UUID,
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> Response:
     require_owner(actor)
     try:
         remove_botanical_native_range(database, botanical_identity_id, geographic_place_id)
+        sync_range_state(database, botanical_identity_id, WcvpSource.from_settings(settings))
     except BotanicalIdentityNotFoundError as error:
         raise _identity_not_found() from error
     except BotanicalNativeRangeNotFoundError as error:

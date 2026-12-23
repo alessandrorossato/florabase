@@ -33,17 +33,20 @@ import {
   identityNamesPayload,
   type IdentityNameSuggestion,
 } from "./identityNameForm";
+import {
+  identityEditorParts,
+  type IdentityEditorPart,
+} from "./identityEditorParts";
 import { IdentityNameFields } from "./IdentityNameFields";
 const t = getT(botanicalIdentitiesCatalog);
 const tComponents = getT(componentsCatalog);
 
-const parts = [
-  { id: "identity", label: t("botanicalIdentityScreen.identity") },
-  { id: "reference", label: t("botanicalIdentityScreen.reference") },
-  { id: "native-range", label: t("botanicalIdentityScreen.nativeRange") },
-  { id: "media", label: t("botanicalIdentityScreen.media") },
-] as const;
-export type IdentityEditorPart = (typeof parts)[number]["id"];
+const partLabels: Record<IdentityEditorPart, string> = {
+  identity: t("botanicalIdentityScreen.identity"),
+  reference: t("botanicalIdentityScreen.reference"),
+  "native-range": t("botanicalIdentityScreen.nativeRange"),
+  media: t("botanicalIdentityScreen.media"),
+};
 type EditState = (dirty: boolean, pending: boolean) => void;
 
 const nameErrorSpec = {
@@ -310,7 +313,7 @@ export function IdentityEditor({
           )}
         >
           <ul>
-            {parts.map(({ id, label }) => (
+            {identityEditorParts.map((id) => (
               <li key={id}>
                 <button
                   type="button"
@@ -320,7 +323,7 @@ export function IdentityEditor({
                     setActive(id);
                   }}
                 >
-                  {label}{" "}
+                  {partLabels[id]}{" "}
                   {states[id]?.dirty && (
                     <span className="identity-editor__unsaved">
                       {t("botanicalIdentityScreen.unsaved")}
@@ -331,7 +334,7 @@ export function IdentityEditor({
             ))}
           </ul>
         </nav>
-        {parts.map(({ id }) => (
+        {identityEditorParts.map((id) => (
           <div
             key={id}
             className="identity-editor__part"

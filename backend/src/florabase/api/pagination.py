@@ -9,8 +9,9 @@ Without ``limit`` or ``cursor`` the whole list is returned, as before.
 import base64
 import binascii
 import json
-from collections.abc import Sequence
-from typing import Annotated, Any, Protocol
+from collections.abc import Callable, Sequence
+from operator import attrgetter
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import HTTPException, Query, Request, Response, status
@@ -53,11 +54,6 @@ PAGINATED_LIST: dict[int | str, dict[str, Any]] = {
 }
 
 
-class _Identified(Protocol):
-    @property
-    def id(self) -> UUID: ...
-
-
 def _encode(anchor: UUID, position: int) -> str:
     raw = json.dumps({"a": str(anchor), "p": position}, separators=(",", ":")).encode()
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
@@ -82,16 +78,20 @@ def _decode(cursor: str) -> tuple[UUID, int]:
     return anchor, position
 
 
-def paginate[T: _Identified](
+def paginate[T](
     items: Sequence[T],
     request: Request,
     response: Response,
     limit: int | None,
     cursor: str | None,
+    *,
+    identify: Callable[[T], UUID] = attrgetter("id"),
 ) -> list[T]:
     """Return one page of ``items`` (already in the list's order) and set the next-page headers.
 
-    shortcut: the full ordered list is still built and sliced in memory; push keyset predicates
+    Page the rows and build responses for that page only: the responses are most of the cost.
+
+    shortcut: every row is still read and sliced in memory; push keyset predicates
     into SQL if a collection outgrows ~10k rows. The cursor is opaque, so that stays compatible.
     """
     if limit is None and cursor is None:
@@ -101,11 +101,11 @@ def paginate[T: _Identified](
     if cursor is not None:
         anchor, position = _decode(cursor)
         # Resume after the anchor row; if it was deleted meanwhile, resume at its old position.
-        index = next((i for i, item in enumerate(items) if item.id == anchor), None)
+        index = next((i for i, item in enumerate(items) if identify(item) == anchor), None)
         start = index + 1 if index is not None else min(position, len(items))
     page = list(items[start : start + size])
     if page and start + size < len(items):
-        next_cursor = _encode(page[-1].id, start + len(page) - 1)
+        next_cursor = _encode(identify(page[-1]), start + len(page) - 1)
         query = request.url.include_query_params(cursor=next_cursor, limit=size).query
         response.headers[NEXT_CURSOR_HEADER] = next_cursor
         response.headers["Link"] = f'<{request.url.path}?{query}>; rel="next"'

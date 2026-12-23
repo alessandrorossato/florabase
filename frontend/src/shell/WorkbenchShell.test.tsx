@@ -884,6 +884,66 @@ test.each([
   },
 );
 
+test.each([
+  ["record", "false", false],
+  ["record", "true", true],
+  ["quick-add", "false", false],
+  ["quick-add", "true", true],
+] as const)(
+  "#/%s hides the panel and keeps the stored preference %s for the next section",
+  async (task, stored, hiddenElsewhere) => {
+    localStorage.setItem("florabase.workbench.panel-collapsed.v1", stored);
+    vi.stubGlobal("fetch", savedViewsFetch([]));
+    const user = userEvent.setup();
+    const props = {
+      signedInAs: "Test Owner",
+      signingOut: false,
+      onSignOut: vi.fn(),
+      onNavigate: vi.fn(),
+    };
+    const at = (
+      section: "plants" | "record" | "quick-add",
+      page?: { section: "plants"; hash: string },
+    ) => (
+      <AuthContext.Provider value={auth}>
+        <WorkbenchShell
+          section={section}
+          hash={`#/${section}`}
+          page={page}
+          {...props}
+        >
+          <section aria-label="Workspace content" className="app-content" />
+        </WorkbenchShell>
+      </AuthContext.Provider>
+    );
+    const { container, rerender } = render(at("plants"));
+    const shell = container.querySelector(".wb-shell");
+    const expectHidden = (hidden: boolean) => {
+      expect(shell?.classList.contains("wb-shell--collapsed")).toBe(hidden);
+    };
+    expectHidden(hiddenElsewhere);
+
+    const record = within(
+      screen.getByRole("complementary", { name: "Application sidebar" }),
+    ).getByRole("button", { name: "Record" });
+    await user.click(record);
+    expect(props.onNavigate).toHaveBeenCalledWith("#/record");
+    // The panel goes with the page it belongs to, not before Record is drawn.
+    rerender(at(task, { section: "plants", hash: "#/plants" }));
+    expectHidden(hiddenElsewhere);
+    rerender(at(task));
+    expectHidden(true);
+    expect(record).toHaveAttribute("aria-current", "page");
+    expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
+      stored,
+    );
+
+    // A link on Record, or Back, finds the panel as it was left.
+    rerender(at("plants"));
+    expectHidden(hiddenElsewhere);
+  },
+);
+
 test("the rail opens the panel again when leaving Today", async () => {
   localStorage.setItem("florabase.workbench.panel-collapsed.v1", "true");
   vi.stubGlobal("fetch", savedViewsFetch([]));

@@ -244,12 +244,14 @@ def test_proposal_routes_delegate_and_scope_ids(monkeypatch: pytest.MonkeyPatch)
     assert api.read_proposal(identity_id, first, session, actor()) == proposal_result
 
     monkeypatch.setattr(service, "apply", lambda *_: application_result)
+    monkeypatch.setattr(service, "sync_range_state", lambda *_: None)
     applied_result = api.apply_proposal(
         identity_id,
         proposal_id,
         ApplyWrite(selected_place_ids=[uuid7()]),
         session,
         actor(owner=True),
+        source(object()),
     )
     assert applied_result == application_result
 
@@ -274,6 +276,7 @@ def test_proposal_routes_delegate_and_scope_ids(monkeypatch: pytest.MonkeyPatch)
             ApplyWrite(selected_place_ids=[uuid7()]),
             session,
             actor(owner=True),
+            source(object()),
         )
     assert stale.value.status_code == 409
 

@@ -57,6 +57,16 @@ def test_pages_follow_the_cursor_to_the_last_page() -> None:
     assert NEXT_CURSOR_HEADER not in response.headers
 
 
+def test_rows_without_an_id_name_theirs_so_only_the_page_is_built() -> None:
+    wrapped = [(row, "projection") for row in ROWS]
+    response = Response()
+    first = paginate(
+        wrapped, request("limit=2"), response, 2, None, identify=lambda item: item[0].id
+    )
+    assert first == wrapped[:2]
+    assert _decode(response.headers[NEXT_CURSOR_HEADER])[0] in {row.id for row in ROWS}
+
+
 def response_cursor(row: Row, position: int) -> str:
     return _encode(row.id, position)
 
