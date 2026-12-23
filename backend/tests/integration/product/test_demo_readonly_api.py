@@ -128,6 +128,20 @@ def test_demo_readonly_allows_unauthenticated_reads_and_blocks_all_writes(
             )
             assert search_resp.status_code == 403
             assert search_resp.json()["detail"]["code"] == DEMO_EXTERNAL_LOOKUP_DISABLED_CODE
+
+            # Owner-only admin GET routes & exports are refused with 403 demo_read_only (DEMO-003).
+            for blocked_path in (
+                "/api/v1/exports/full.zip",
+                "/api/v1/exports/full/summary",
+                "/api/v1/exports/plants.csv",
+                f"/api/v1/botanical-identities/{identity.id}/enrichment-sources/diagnostics",
+                "/api/v1/field-captures/drafts",
+                f"/api/v1/field-captures/drafts/{uuid7()}",
+                f"/api/v1/attachments/{uuid7()}",
+            ):
+                blocked_resp = client.get(blocked_path)
+                assert blocked_resp.status_code == 403, blocked_path
+                assert blocked_resp.json()["detail"]["code"] == DEMO_READONLY_CODE, blocked_path
             provider.search_payload.assert_not_awaited()
 
             # The saved density grid is a local read; refreshing it is a blocked mutation.

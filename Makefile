@@ -399,6 +399,7 @@ WORKFLOW_RUFF_FILES := \
 	/workflow/golden_dataset.py \
 	/workflow/showcase_plan.py \
 	/workflow/showcase_photos.py \
+	/workflow/showcase_gbif_pack.py \
 	/workflow/showcase_dataset.py \
 	/workflow/test-showcase.py \
 	/workflow/dev_golden.py \
@@ -488,6 +489,7 @@ WORKFLOW_APP_MYPY_FILES := \
 	/workflow/review_dataset_v5.py \
 	/workflow/golden_plan.py \
 	/workflow/golden_dataset.py \
+	/workflow/showcase_gbif_pack.py \
 	/workflow/showcase_dataset.py \
 	/workflow/dev_golden_payload.py \
 	/app/scripts/verify_migration_cycle.py

@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from florabase.auth.demo_readonly import raise_demo_readonly
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -20,6 +21,7 @@ from florabase.auth.dependencies import (
     require_owner,
 )
 from florabase.botanical_identities.service import BotanicalIdentityConflictError
+from florabase.core.config import Settings, get_settings
 from florabase.data_export.api import router as data_export_router
 from florabase.db.session import get_database_session
 from florabase.import_export.service import (
@@ -401,6 +403,9 @@ def export_records(
     kind: ImportKind,
     _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    settings: Annotated[Settings | None, Depends(get_settings)] = None,
 ) -> Response:
+    if settings is not None and settings.demo_readonly:
+        raise_demo_readonly()
     _kind(kind)
     return _csv_response(export_csv(database, kind), f"florabase-{kind}.csv")

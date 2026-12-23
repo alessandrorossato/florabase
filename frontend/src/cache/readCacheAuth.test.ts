@@ -3,7 +3,7 @@ import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { logout, requestJson } from "../auth/AuthProvider";
 import { acquireTestAuth } from "../test/auth";
-import { readCached } from "./readCache";
+import { readCached, writeCached } from "./readCache";
 
 const SCOPE = `${window.location.origin}|00000000-0000-0000-0000-000000000001`;
 const saved = (path: string) => readCached(SCOPE, path);
@@ -76,5 +76,33 @@ describe("READ-CACHE-001 wiring", () => {
     await vi.waitFor(async () => {
       expect(await saved("/api/v1/plants")).toBeUndefined();
     });
+  });
+
+  it("disables and clears the on-device IndexedDB read cache in public demo mode (DEMO-003)", async () => {
+    // Seed an earlier copy in IndexedDB before entering demo mode.
+    await writeCached(SCOPE, "/api/v1/plants", [{ id: "stale-yesterday" }]);
+    expect(await saved("/api/v1/plants")).toEqual([{ id: "stale-yesterday" }]);
+
+    const { capability } = await acquireTestAuth({
+      csrfToken: "csrf",
+      session: { demo_readonly: true, owner: false },
+    });
+    // Entering demo mode must delete copies saved earlier.
+    await vi.waitFor(async () => {
+      expect(await saved("/api/v1/plants")).toBeUndefined();
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify([{ id: "demo-p1" }]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    const fresh = await requestJson("/api/v1/plants", { capability });
+    expect(fresh).toEqual([{ id: "demo-p1" }]);
+    // Nothing is written to the IndexedDB read cache in demo mode.
+    expect(await saved("/api/v1/plants")).toBeUndefined();
   });
 });

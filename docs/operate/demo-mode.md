@@ -1,11 +1,11 @@
-# Public Read-Only Demo Mode (`DEMO-001`)
+# Public Read-Only Demo Mode (`DEMO-001` / `DEMO-003`)
 
-> Summary: Opt-in public read-only demo mode (FLORABASE_DEMO_READONLY), marker guard, FLORABASE_WORKERS, GET route audit, and guided tour (DEMO-001).
+> Summary: Opt-in public read-only demo mode (FLORABASE_DEMO_READONLY), marker guard, FLORABASE_WORKERS, exhaustive GET route audit, guarded showcase provisioning, and guided tour (DEMO-001, DEMO-003).
 
 Florabase supports an explicit, opt-in **public read-only demo mode** (`FLORABASE_DEMO_READONLY=true`)
-designed for hosting a public showcase instance (such as `https://demo.example.org`) backed by the
-sample [Golden dataset](../develop/dev-golden.md) without exposing owner credentials, allowing database writes,
-or forwarding public visitor traffic to external botanical providers.
+designed for hosting a public showcase instance (such as `https://demo.florabase.eu`) backed by the
+curated showcase dataset (`DEMO-002`, regenerated nightly) without exposing owner credentials,
+allowing database writes, or forwarding public visitor traffic to external botanical providers.
 
 By default, `FLORABASE_DEMO_READONLY` is `false` and **none** of the demo middleware, auto-session
 resolution, or guided-tour UI is active. Standard production authentication (`G-SEC` / `ENG-03`)
@@ -54,24 +54,73 @@ serving requests. When accepted, the backend logs a loud startup warning:
    - The frontend shell hides `Sign out`, `Record`, `+ New`, saved-view removal buttons, and
      owner-only Settings destinations (`Account`, `Photo storage`, `QR destination`, `Import / Export`), while preserving
      read-only and local client tools (`Appearance`, `Print labels` in Collection, `Data sources`, `Help`, `About`).
-4. **GET route side-effect audit (zero DB writes, zero outbound GBIF calls):**
+4. **Exhaustive GET route side-effect audit (all `/api/v1` GET routes, enforced by automated test):**
+   - `backend/tests/product/test_demo_readonly.py` (`test_every_get_route_is_classified_for_demo_mode`)
+     fails CI whenever a new `/api/v1` GET route is added without an explicit demo-mode classification.
+   - **Explicitly blocked in demo mode (`403 demo_read_only`, zero DB writes, zero heavy work):**
+     - `GET /api/v1/exports/full.zip` and `GET /api/v1/exports/full/summary` (refused before export
+       slot acquisition or DB snapshot);
+     - `GET /api/v1/exports/{kind}.csv`;
+     - `GET /api/v1/botanical-identities/{identity_id}/enrichment-sources/diagnostics`;
+     - `GET /api/v1/field-captures/drafts` and `GET /api/v1/field-captures/drafts/{draft_id}`;
+     - `GET /api/v1/attachments/{attachment_id}` (internal metadata; `GET /api/v1/attachments/{attachment_id}/content`
+       remains allowed for public photo viewing).
+     The frontend hides/skips these calls in demo mode so visitors never see `403` errors.
    - `external_botany` (`GET /botanical-identities/{id}/external-taxa/search`): strictly
      **cache-only** in demo mode. Cached entries are served normally; cache misses return `403`
      (`demo_external_lookup_disabled`) without calling GBIF or inserting `ExternalProviderCache`
      rows. The species distribution grid is only refreshed by an owner `POST`, which demo mode
-     blocks ([ADR 0025](../decisions/0025-species-distribution-density-grid.md)).
+     blocks ([ADR 0025](../decisions/0025-species-distribution-density-grid.md)); for the public
+     demo, static pre-fetched GBIF grids can be imported offline during nightly provisioning.
    - `external_botany` (`GET /external-taxon-link`, `GET /occurrence-map/grid`),
-     `botanical_identities`, `native_range_enrichment`, `taxonomy`, `media` metadata, and
-     `attachments`: pure local DB, local SQLite snapshot, or local original file reads.
-   - **Bounded thumbnail derivatives** (`GET /media-assets/{id}/thumbnail`,
+     `botanical_identities`, `native_range_enrichment`, `taxonomy`, `town_search` (`GET /towns`),
+     `history` (`GET /history`), `media` metadata, and `attachments` content: pure local DB, local
+     SQLite snapshot, or local original file reads.
+   - **Lock-free bounded thumbnail derivatives** (`GET /media-assets/{id}/thumbnail`,
      `GET /botanical-identities/{id}/cover-image/thumbnail`,
-     `GET /collection-photos/{id}/thumbnail`): may lazily generate and persist at most one
-     deterministic 320px WebP file per pre-existing seeded media asset into `.thumbnails/` on first
-     view (bounded by the fixed demo dataset; zero DB writes, zero outbound HTTP calls; can be
-     pre-warmed before opening the demo publicly).
-5. **Zero extra bundle weight for normal owners:** The frontend lazy-loads `DemoExperience` (slim
+     `GET /collection-photos/{id}/thumbnail`): in demo mode, thumbnail reads skip `SELECT ... FOR UPDATE`
+     row locks so concurrent anonymous visitors never serialize on database write locks (normal
+     installations retain row locking). Thumbnails are pre-warmed during nightly showcase provisioning.
+5. **On-device read cache disabled in demo mode:** Because showcase record UUIDs change at every
+   nightly reset, `AuthProvider` disables and clears the browser's IndexedDB `readCache` whenever
+   `session.demo_readonly === true`, preventing returning visitors from being served stale lists
+   referencing yesterday's deleted IDs.
+6. **Zero extra bundle weight for normal owners:** The frontend lazy-loads `DemoExperience` (slim
    top banner, read-only mutation notice, and 7-step interactive guided tour across real workspaces)
    only when `session.demo_readonly === true`.
+
+## Guarded nightly showcase provisioning (`DEMO-003`)
+
+To provision the public demo safely inside a one-shot container using the published backend image
+without ever risking a real collection:
+
+```bash
+FLORABASE_DEMO_PROVISION=1 \
+FLORABASE_DEMO_READONLY=false \
+FLORABASE_DATABASE_URL=postgresql+psycopg://florabase:<password>@postgres:5432/florabase_demo_next \
+FLORABASE_ATTACHMENT_STORAGE_ROOT=/var/lib/florabase/media.next \
+python /opt/florabase-demo/scripts/showcase_dataset.py generate \
+  --demo-target \
+  --photos /opt/florabase-demo/photos \
+  --gbif-pack /opt/florabase-demo/gbif-grids.json
+```
+
+Safety invariants enforced by `--demo-target`:
+
+- Refuses unless `FLORABASE_DEMO_PROVISION=1` is set and `FLORABASE_DEMO_READONLY` is `false`.
+- Accepts **only** an empty (migrated to Alembic head, zero rows) database named `florabase_demo_next`
+  and an empty attachment directory named `media.next`. Refuses `florabase`, `florabase_demo`, any
+  other name, and any populated target.
+- Disables outbound network sockets (`deny_network()`) before generation.
+- Generates a random 32-byte owner password, never prints or stores it, and discards it after
+  seeding. Never expose a showcase database with `FLORABASE_DEMO_READONLY=false` on a reachable port.
+- Runs local WFO/WCVP enrichment via the real `POST /api/v1/enrichment/run` endpoint when local
+  reference databases are mounted, imports the validated static GBIF pack (if supplied), and
+  pre-warms/verifies all 95 photo thumbnails before exiting `0`.
+- Static GBIF packs are fetched once politely from an operator workstation with
+  `scripts/showcase_gbif_pack.py fetch --out gbif-grids.json` (identifying itself with the repository
+  URL in `User-Agent`, recording fetch date, source, and GBIF attribution) and validated strictly
+  before import.
 
 ## Guided tour entry
 

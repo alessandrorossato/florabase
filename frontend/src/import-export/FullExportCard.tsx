@@ -49,7 +49,7 @@ export function FullExportCard() {
   );
 
   async function loadSummary() {
-    if (summary || !authorized) return;
+    if (demo || summary || !authorized) return;
     setSummaryError(false);
     try {
       setSummary(
@@ -64,7 +64,7 @@ export function FullExportCard() {
   }
 
   async function download() {
-    if (busy || !authorized) return;
+    if (demo || busy || !authorized) return;
     setBusy(true);
     setError(null);
     try {
@@ -147,7 +147,7 @@ export function FullExportCard() {
       <div className="actions">
         <ActionButton
           icon="download"
-          disabled={busy || !authorized}
+          disabled={demo || busy || !authorized}
           onClick={() => void download()}
         >
           {busy

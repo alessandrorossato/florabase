@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
 import shutil
 import sys
 from collections import Counter
@@ -19,13 +20,15 @@ from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import golden_dataset as golden
+import showcase_gbif_pack as gbif_pack_mod
 import showcase_plan as plan
 from fastapi.testclient import TestClient
 from PIL import Image
-from sqlalchemy import Connection, Engine
+from sqlalchemy import Connection, Engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from florabase.auth.dependencies import AuthenticatedActor, require_authenticated_actor
@@ -38,6 +41,8 @@ from florabase.media import copies
 
 OWNER = "golden-owner"
 OWNER_PASSWORD = "disposable-golden-owner-password"
+DEMO_STAGING_DATABASE = "florabase_demo_next"
+DEMO_STAGING_MEDIA_DIR = "media.next"
 PROFILE = "showcase"
 API = "/api/v1"
 Record = dict[str, Any]
@@ -699,8 +704,38 @@ def pack_photo(path: Path) -> Iterator[None]:
         copies.fetch_image = fetch
 
 
+def require_demo_target(settings: Settings, database: Session) -> Path:
+    """DEMO-003 R1 guard: accept ONLY migrated-empty florabase_demo_next + empty media.next."""
+    if os.environ.get("FLORABASE_DEMO_PROVISION") != "1":
+        raise ShowcaseError("Demo target refused: FLORABASE_DEMO_PROVISION=1 is required")
+    if settings.demo_readonly:
+        raise ShowcaseError("Demo target refused: FLORABASE_DEMO_READONLY must be false")
+    url = make_url(settings.database_url)
+    if url.database != DEMO_STAGING_DATABASE:
+        raise ShowcaseError(
+            f"Demo target refused: database must be {DEMO_STAGING_DATABASE!r}, got {url.database!r}"
+        )
+    root = Path(settings.attachment_storage_root)
+    if root.name != DEMO_STAGING_MEDIA_DIR or not root.is_dir():
+        raise ShowcaseError(
+            f"Demo target refused: attachment storage root must be an existing "
+            f"'{DEMO_STAGING_MEDIA_DIR}' directory, got {root}"
+        )
+    actual_db = database.scalar(text("SELECT current_database()"))
+    if actual_db != DEMO_STAGING_DATABASE:
+        raise ShowcaseError(
+            f"Demo target refused: connected database {actual_db!r} != {DEMO_STAGING_DATABASE!r}"
+        )
+    revision = database.scalar(text("SELECT version_num FROM alembic_version"))
+    if revision != golden.code_head():
+        raise ShowcaseError(f"Demo target refused: schema revision {revision!r} is not code head")
+    return root
+
+
 @contextmanager
-def owner_client(connection: Connection, settings: Settings) -> Iterator[TestClient]:
+def owner_client(
+    connection: Connection, settings: Settings, *, random_password: bool = False
+) -> Iterator[TestClient]:
     """The application as its owner, every request a savepoint of the caller's transaction."""
 
     def session() -> Iterator[Session]:
@@ -712,8 +747,10 @@ def owner_client(connection: Connection, settings: Settings) -> Iterator[TestCli
                 database.rollback()
                 raise
 
+    # R4: in demo provisioning, generate a random owner password, never print or store it, and discard it.
+    password = secrets.token_urlsafe(32) if random_password else OWNER_PASSWORD
     with Session(bind=connection, join_transaction_mode="create_savepoint") as database:
-        user = bootstrap_owner(database, OWNER, OWNER_PASSWORD, "Collection owner")
+        user = bootstrap_owner(database, OWNER, password, "Collection owner")
         actor = AuthenticatedActor(
             user_id=user.id,
             login_name=user.login_name,
@@ -735,6 +772,151 @@ def owner_client(connection: Connection, settings: Settings) -> Iterator[TestCli
         app.dependency_overrides.clear()
 
 
+DEMO_COUNT_TABLES: tuple[tuple[str, str], ...] = (
+    ("botanical_identities", "identities"),
+    ("locations", "locations"),
+    ("suppliers", "suppliers"),
+    ("orders", "orders"),
+    ("provenance_sites", "sites"),
+    ("acquisitions", "acquisitions"),
+    ("sowings", "sowings"),
+    ("plant_groups", "groups"),
+    ("plants", "plants"),
+    ("vegetative_lots", "cutting_lots"),
+    ("propagation_attempts", "attempts"),
+    ("crosses", "crosses"),
+    ("harvests", "harvests"),
+)
+
+
+def _verify_database_counts(connection: Connection, content: plan.Content) -> None:
+    """Compare actual database row counts against the showcase plan before commit (DEMO-003 B2)."""
+    mismatches: list[str] = []
+    for table, kind in DEMO_COUNT_TABLES:
+        expected = len(content[kind])
+        actual = int(connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one())
+        if actual != expected:
+            mismatches.append(f"{table}={actual} (expected {expected})")
+    expected_seed_lots = len(plan.index(content)["seed_lots"])
+    actual_seed_lots = int(connection.execute(text("SELECT count(*) FROM seed_lots")).scalar_one())
+    if actual_seed_lots != expected_seed_lots:
+        mismatches.append(f"seed_lots={actual_seed_lots} (expected {expected_seed_lots})")
+    if mismatches:
+        raise ShowcaseError("Database row count verification failed: " + ", ".join(mismatches))
+
+
+def _enrich_local_references(
+    client: TestClient,
+    settings: Settings,
+    identity_ids: list[str],
+    *,
+    demo_target: bool,
+) -> dict[str, int] | str:
+    """Run local WFO and WCVP enrichment through the real API and verify outcomes (DEMO-003 B3)."""
+    configured: list[str] = []
+    if settings.wfo_snapshot_path is not None:
+        configured.append("wfo")
+    if settings.wcvp_v16_snapshot_path is not None or settings.wcvp_snapshot_path is not None:
+        configured.append("wcvp")
+
+    if not configured:
+        return "not_configured"
+
+    sources_resp = client.get(f"{API}/enrichment-sources")
+    if sources_resp.status_code != 200:
+        raise ShowcaseError(f"Local reference status check failed: HTTP {sources_resp.status_code}")
+    sources_by_key = {
+        str(item["key"]): item for item in sources_resp.json() if isinstance(item, dict)
+    }
+    not_ready = [
+        f"{key} (availability={sources_by_key.get(key, {}).get('availability', 'missing')})"
+        for key in configured
+        if sources_by_key.get(key, {}).get("availability") != "ready"
+    ]
+    if not_ready:
+        if demo_target:
+            raise ShowcaseError(
+                "Configured local reference source(s) not ready in demo target: "
+                + ", ".join(not_ready)
+            )
+        return "not_configured"
+
+    if not identity_ids:
+        return {"linked": 0, "needs_review": 0, "not_found": 0}
+
+    run_resp = client.post(
+        f"{API}/enrichment/run",
+        json={"identity_ids": identity_ids},
+        headers={"Idempotency-Key": str(uuid7())},
+    )
+    if run_resp.status_code >= 400:
+        raise ShowcaseError(
+            f"Local reference enrichment failed: {run_resp.status_code} {run_resp.text[:400]}"
+        )
+    body = run_resp.json()
+    failed_count = int(body.get("failed", 0))
+    unavailable_count = int(body.get("unavailable", 0))
+    bad_results: list[str] = []
+    for res in body.get("results", []):
+        outcome = res.get("outcome")
+        per_source = res.get("sources") or {}
+        bad_sources = [
+            f"{src}={st}" for src, st in per_source.items() if st in ("failed", "unavailable")
+        ]
+        if outcome in ("failed", "unavailable") or bad_sources:
+            bad_results.append(
+                f"{res.get('identity_id')} (outcome={outcome}, sources={','.join(bad_sources)})"
+            )
+    if failed_count > 0 or unavailable_count > 0 or bad_results:
+        raise ShowcaseError(
+            f"Local reference enrichment reported failed={failed_count}, "
+            f"unavailable={unavailable_count}: {'; '.join(bad_results[:10])}"
+        )
+    return {
+        "linked": int(body.get("linked", 0)),
+        "needs_review": int(body.get("needs_review", 0)),
+        "not_found": int(body.get("not_found", 0)),
+    }
+
+
+def _warm_and_verify_thumbnails(client: TestClient, expected_local_photos: int) -> int:
+    """Pre-warm and verify every local thumbnail in demo provisioning mode."""
+    items: list[dict[str, Any]] = []
+    offset = 0
+    page_size = 100
+    while True:
+        media_resp = client.get(
+            f"{API}/media-assets", params={"limit": page_size, "offset": offset}
+        )
+        if media_resp.status_code != 200:
+            raise ShowcaseError(
+                f"Thumbnail verification failed to list media: {media_resp.status_code}"
+            )
+        payload = media_resp.json()
+        batch = payload["items"] if isinstance(payload, dict) else payload
+        if not batch:
+            break
+        items.extend(batch)
+        if len(batch) < page_size:
+            break
+        offset += len(batch)
+    warmed = 0
+    for item in items:
+        if not item.get("thumbnail_url"):
+            continue
+        thumb = client.get(f"{API}/media-assets/{item['id']}/thumbnail")
+        if thumb.status_code != 200 or not thumb.content:
+            raise ShowcaseError(
+                f"Thumbnail pre-warm failed for asset {item['id']}: HTTP {thumb.status_code}"
+            )
+        warmed += 1
+    if warmed != expected_local_photos:
+        raise ShowcaseError(
+            f"Thumbnail count mismatch: warmed {warmed}, expected {expected_local_photos}"
+        )
+    return warmed
+
+
 def generate(
     engine: Engine,
     root: Path,
@@ -742,15 +924,22 @@ def generate(
     *,
     anchor: date,
     pack_root: Path | None = None,
+    gbif_pack_path: Path | None = None,
+    demo_target: bool = False,
     fail_at: str | None = None,
 ) -> Record:
     content, photos = plan.load_content(), plan.load_photos()
     if found := plan.problems(content, photos, anchor):
         raise ShowcaseError(f"Content is inconsistent: {found[0]}")
     pack = read_pack(pack_root, photos)
+    gbif_pack = gbif_pack_mod.load_gbif_pack(gbif_pack_path) if gbif_pack_path else None
     existing: Record | None = golden.read_ledger(root)
     if existing is not None:
-        if existing.get("plan_sha256") == plan.digest() and existing.get("state") == "ready":
+        if (
+            not demo_target
+            and existing.get("plan_sha256") == plan.digest()
+            and existing.get("state") == "ready"
+        ):
             return existing
         raise ShowcaseError("This instance already holds another dataset; no data changed")
     with Session(engine) as database:
@@ -771,10 +960,28 @@ def generate(
         with engine.connect() as connection, connection.begin():
             # A fresh database has no statistics yet, so JIT would compile every small query.
             connection.exec_driver_sql("SET LOCAL jit = off")
-            with owner_client(connection, settings) as client:
+            with owner_client(connection, settings, random_password=demo_target) as client:
                 builder = Builder(client, content, anchor)
                 builder.build()
                 builder.photos(photos, pack)
+                identity_ids = [builder.ids[row["key"]] for row in content["identities"]]
+                local_refs = _enrich_local_references(
+                    client, settings, identity_ids, demo_target=demo_target
+                )
+                if gbif_pack is not None:
+                    by_name = {
+                        row["scientific_name"]: UUID(builder.ids[row["key"]])
+                        for row in content["identities"]
+                    }
+                    with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
+                        ledger["gbif_grids"] = gbif_pack_mod.import_gbif_pack(
+                            db, by_name, gbif_pack, require_complete=demo_target
+                        )
+                        db.commit()
+                if demo_target:
+                    _verify_database_counts(connection, content)
+                    ledger["warmed_thumbnails"] = _warm_and_verify_thumbnails(client, len(pack))
+                ledger["local_references"] = local_refs
                 if fail_at == "end":
                     raise ShowcaseError("Injected failure before completion")
             ledger["records"] = builder.ids
@@ -791,7 +998,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("action", choices=["generate"])
     parser.add_argument("--copy", help="golden_<name>: fill that disposable test copy")
+    parser.add_argument(
+        "--demo-target",
+        action="store_true",
+        help="DEMO-003: fill migrated-empty florabase_demo_next + media.next with random owner password",
+    )
     parser.add_argument("--photos", type=Path, help="photo pack directory; links only without it")
+    parser.add_argument("--gbif-pack", type=Path, help="optional validated static GBIF grids JSON")
     parser.add_argument("--anchor", type=date.fromisoformat, help="YYYY-MM-DD, default today")
     parser.add_argument(
         "--fail-at", choices=["end"], help="Regression hook: fail before the commit"
@@ -800,21 +1013,30 @@ def main() -> int:
     descriptor = None
     try:
         settings = get_settings()
+        if args.demo_target and args.copy:
+            raise ShowcaseError("--demo-target and --copy cannot be combined")
         if args.copy:
             os.environ.update(golden.copy_environment(args.copy, settings))
             get_settings.cache_clear()
             get_engine.cache_clear()
             settings = get_settings()
-        descriptor = golden.lock_copy(golden.configured_copy(settings))
+        if not args.demo_target:
+            descriptor = golden.lock_copy(golden.configured_copy(settings))
         golden.deny_network()
         with Session(get_engine()) as database:
-            root = golden.require_target(settings, database)
+            root = (
+                require_demo_target(settings, database)
+                if args.demo_target
+                else golden.require_target(settings, database)
+            )
         ledger = generate(
             get_engine(),
             root,
             settings,
             anchor=args.anchor or date.today(),
             pack_root=args.photos,
+            gbif_pack_path=args.gbif_pack,
+            demo_target=args.demo_target,
             fail_at=args.fail_at,
         )
         print(
@@ -824,6 +1046,9 @@ def main() -> int:
                     "anchor_date": ledger["anchor_date"],
                     "records": len(ledger["records"]),
                     "local_photos": ledger["local_photos"],
+                    "warmed_thumbnails": ledger.get("warmed_thumbnails", 0),
+                    "gbif_grids": ledger.get("gbif_grids", 0),
+                    "local_references": ledger.get("local_references", "not_configured"),
                 }
             )
         )

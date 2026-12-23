@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
 from florabase.attachments.api import get_attachment_storage
 from florabase.attachments.storage import AttachmentStorage
+from florabase.auth.demo_readonly import raise_demo_readonly
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -225,7 +226,10 @@ def identity_diagnostics(
     database: Database,
     wfo: WfoDep,
     wcvp: WcvpDep,
+    settings: Annotated[Settings | None, Depends(get_settings)] = None,
 ) -> IdentityEnrichmentDiagnosticsResponse:
+    if settings is not None and settings.demo_readonly:
+        raise_demo_readonly()
     require_owner(actor)
     try:
         return diagnostics.build_identity_diagnostics(
