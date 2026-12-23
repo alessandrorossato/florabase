@@ -29,6 +29,9 @@ to know.
   are listed for you to choose by hand. **Refresh all sources** completes the plants already linked,
   except where the range was edited by hand. A range you emptied is filled again unless you exclude
   WCVP for that identity.
+- **Native areas across several countries:** **Review native range** opens the editor with the list of
+  open areas. Add the right country with one press, or choose **Leave as it is** and undo it later.
+  The Enrichment page follows at once.
 - **Clearer Reference tab of a botanical identity:** first what needs attention and why, then what
   Florabase knows with the source of each fact, then what each source added. Links, manual search
   and exclusions are under **Advanced**.
@@ -46,6 +49,10 @@ to know.
 - **Faster lists on large collections:** lists travel compressed (about 7 to 11 times smaller), which
   matters most away from home and in the Android app, and the seed list no longer waits for
   PostgreSQL to compile its query on every visit.
+- **Taxonomy page:** the list and the tree now show the same groups, with full names and photos only
+  on species. The details panel lists the identities you have in a group, and on a phone it opens as
+  a sheet from the bottom. Recheck all, Browse catalogue and the source information are in the
+  **More** menu.
 
 ### Fixed
 

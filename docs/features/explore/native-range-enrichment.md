@@ -54,6 +54,21 @@ Ireland, `GB` alone does not answer for `IRE`. An area with no country to choose
 row that names only a region) is reported only while the range is empty. The Reference tab works this
 out again each time it is opened, so it follows changes made by hand.
 
+**Areas left as they are.** The owner can also close an area without recording a country, and open it
+again: WCVP may name Ukraine through Crimea and also as "Ukraine", which covers Moldova too.
+`GET …/native-range-enrichment/areas` lists the areas still to place and those left as they are;
+`PUT` on the same path changes one. It never changes the recorded range. The decision is kept with
+the stored WCVP outcome (`accepted_areas` in `enrichment_source_states.details`) and survives every
+refresh. It holds only while its basis is the same: the linked taxon, the countries of the area and
+which of them WCVP names through another area. A new release that changes one of these opens that
+area again; other decisions stand and new areas are asked on their own.
+
+The native range part of the identity editor (`?tab=edit&part=native-range`) lists these areas first.
+One country settles an area, but its row stays with the other countries until the owner presses
+**Done** or closes the editor.
+Adding or removing a country and leaving an area also update the stored outcome, so the Enrichment
+page is right without a refresh and without reading WCVP for each row.
+
 **Refresh.** A refresh fills an empty range, also one the owner emptied by hand: exclude WCVP for
 that identity to keep it empty. It also completes a range that an older crosswalk filled only in
 part, but only if every range came from WCVP, nothing was deselected, nothing changed since and the

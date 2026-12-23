@@ -191,66 +191,48 @@ export function TaxonomyFilters({
       </fieldset>
       <fieldset className="taxonomy-filter-categories">
         <legend>{t("taxonomyFilters.displayPreferences")}</legend>
-        {state.view === "tree" ? (
-          <>
-            <DirectoryFilterSelect
-              label={t("taxonomyFilters.showRanksThrough")}
-              value={state.through ?? "all"}
-              options={[
-                { value: "all", label: t("taxonomyFilters.everySourceRank") },
-                { value: "family", label: t("taxonomyFilters.throughFamily") },
-                { value: "genus", label: t("taxonomyFilters.throughGenus") },
-                {
-                  value: "species",
-                  label: t("taxonomyFilters.throughSpecies"),
-                },
-              ]}
-              onChange={(through) => {
-                update({
-                  ...state,
-                  through: through === "all" ? undefined : through,
-                });
-              }}
-            />
-            <label>
-              <input
-                type="checkbox"
-                checked={state.photos !== "hide"}
-                onChange={(e) => {
-                  update({
-                    ...state,
-                    photos: e.target.checked ? undefined : "hide",
-                  });
-                }}
-              />
-              {t("taxonomyFilters.showRepresentativeNodeThumbnails")}
-            </label>
-            <p className="field-help">
-              {t("taxonomyFilters.treeDepthLimitsTheDisplay")}
-            </p>
-          </>
-        ) : (
-          <label>
-            <input
-              type="checkbox"
-              checked={state.ranks === "all"}
-              onChange={(e) => {
-                update({
-                  ...state,
-                  ranks: e.target.checked ? "all" : undefined,
-                });
-              }}
-            />
-            {t("taxonomyFilters.showEverySourceRank")}
-          </label>
+        {state.view === "tree" && (
+          <DirectoryFilterSelect
+            label={t("taxonomyFilters.showRanksThrough")}
+            value={state.through ?? "all"}
+            options={[
+              { value: "all", label: t("taxonomyFilters.everyLevel") },
+              { value: "family", label: t("taxonomyFilters.throughFamily") },
+              { value: "genus", label: t("taxonomyFilters.throughGenus") },
+              { value: "species", label: t("taxonomyFilters.throughSpecies") },
+            ]}
+            onChange={(through) => {
+              update({
+                ...state,
+                through: through === "all" ? undefined : through,
+              });
+            }}
+          />
         )}
         <label>
-          <input type="checkbox" checked disabled />
-          {t("taxonomyFilters.representedBranchesOnly")}
+          <input
+            type="checkbox"
+            checked={state.ranks === "all"}
+            onChange={(e) => {
+              update({ ...state, ranks: e.target.checked ? "all" : undefined });
+            }}
+          />
+          {t("taxonomyFilters.showEverySourceRank")}
         </label>
-        <p className="field-help">
-          {t("taxonomyFilters.thisCollectionPrunedApiDoes")}
-        </p>
+        <p className="field-help">{t("taxonomyFilters.everyRankHelp")}</p>
+        <label>
+          <input
+            type="checkbox"
+            checked={state.photos !== "hide"}
+            onChange={(e) => {
+              update({
+                ...state,
+                photos: e.target.checked ? undefined : "hide",
+              });
+            }}
+          />
+          {t("taxonomyFilters.showSpeciesPhotos")}
+        </label>
       </fieldset>
     </>
   );

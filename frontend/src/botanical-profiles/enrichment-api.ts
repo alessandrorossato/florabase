@@ -10,6 +10,7 @@ function versionQuery(version: WcvpVersion) {
 
 export type SourceStatus = components["schemas"]["SourceStatus"];
 export type WcvpTaxon = components["schemas"]["Taxon"];
+export type RangeArea = components["schemas"]["RangeArea"];
 export type RangeProposal = components["schemas"]["ProposalResponse"];
 
 function path(identity: string) {
@@ -28,6 +29,34 @@ function write<T>(
     headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+export function listRangeAreas(
+  identity: string,
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+) {
+  return requestJson<RangeArea[]>(`${path(identity)}/areas`, {
+    capability,
+    signal,
+  });
+}
+export function acceptRangeArea(
+  identity: string,
+  key: string,
+  accepted: boolean,
+  csrf: string,
+  capability: ProtectedRequestCapability,
+) {
+  return write<RangeArea[]>(
+    `${path(identity)}/areas`,
+    "PUT",
+    csrf,
+    capability,
+    {
+      key,
+      accepted,
+    },
+  );
 }
 export function getRangeSource(
   identity: string,

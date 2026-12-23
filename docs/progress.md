@@ -69,6 +69,19 @@
   whole frontend suite, typecheck, ESLint and the stylelint ratchet; a browser look on a showcase UAT
   instance at 1440 and 390 px, light and dark. FULL belongs to the batch.
 
+## 2026-12-23 — Native areas the owner leaves as they are
+
+- On `feat/native-range-settle`, stacked on `feat/native-range-countries` `f1fa2432` (writer
+  `claude-reference-tab`). The owner can close an area across several countries without recording one,
+  and undo it; the decision survives refreshes and opens again when a WCVP release changes what it
+  relied on ([guide](features/explore/native-range-enrichment.md)). The range editor lists the open
+  areas and opens directly from Reference and from the Enrichment page, whose stored reason now
+  follows changes made by hand. No migration; two new operations and one optional response field.
+- Checks: all backend unit tests, 195 related integration tests, mypy, Ruff, OpenAPI and schema drift,
+  typecheck, ESLint and Stylelint on the touched folders, all Vitest files (only the known Plant draft
+  test of `SessionRecovery.test.tsx` fails), and the editor in a browser at 1440 px and 390 px with a
+  mocked API. Open: a real phone, independent review, canonical FULL.
+
 ## 2026-12-23 — Native ranges by country and a clearer Reference tab
 
 - On `feat/native-range-countries` from `origin/main` `2dc05929` (writers `claude-beta16`, then
@@ -143,6 +156,20 @@
   change). The Journal search again finds a rooting check by its stage name and a move by the parent
   Locations of its destination, still filtered and paged in SQL.
 - Checks: ruff, mypy, unit `test_history.py`, integration `test_history.py` and `test_dashboard.py`.
+
+## 2026-12-23 — TAXONOMY-UX-001: Taxonomy page review
+
+- On `feat/taxonomy-ux-001` from `origin/main` `2dc05929` (writer `claude-taxonomy-ux`; frontend
+  only, no migration, no API change). The owner approved the sketch before the code.
+- `displayNodes` in `graph.ts` leaves out unbranched intermediate ranks for both views; the page owns
+  expansion, so List and Tree share Expand all, Collapse all and branch focus. `TaxonDetails` replaces
+  the KPI popovers with an inline identity list. The source line moved into the More menu; source
+  problems still show on the page.
+- Checks: Vitest on `src/taxonomy` (60), `src/i18n`, `src/appearance` and three shared component
+  files (84), `App.test.tsx` (128); typecheck, ESLint on the touched folders, Prettier, the stylelint
+  ratchet, document links and the feature graph.
+- Rendered with a mock API at 1849, 1600, 1280 (light), 1200 and 390 px. Not run: `make check`, the
+  FULL gate, and a check with the owner's collection on DEV.
 
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 

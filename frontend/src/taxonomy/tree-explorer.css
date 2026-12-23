@@ -4,31 +4,12 @@
     gap: var(--space-1);
     align-items: center;
   }
-  .taxonomy-view-switch button[aria-pressed="true"] {
-    background: var(--primary-subtle);
-    color: var(--primary);
-    border-color: var(--primary);
-  }
-  .taxonomy-screen .taxonomy-workspace.taxonomy-workspace--graph {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
-    height: max(32rem, calc(100dvh - 19rem));
-    align-items: stretch;
+  .taxonomy-screen .taxonomy-workspace.taxonomy-workspace--explore {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
   }
   .taxonomy-screen
-    .taxonomy-workspace.taxonomy-workspace--graph.taxonomy-workspace--wide {
+    .taxonomy-workspace.taxonomy-workspace--explore.taxonomy-workspace--wide {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .taxonomy-workspace--graph .taxonomy-browser {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .taxonomy-workspace--graph .taxonomy-inspector {
-    overflow: auto;
-    scrollbar-gutter: stable;
-  }
-  .taxonomy-inspector[hidden] {
-    display: none;
   }
   .tree-explorer {
     display: flex;
@@ -37,52 +18,43 @@
     min-height: 0;
     min-width: 0;
   }
-  .tree-explorer-tools {
+  .tree-stage {
+    position: relative;
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    padding: var(--space-2);
-    border-bottom: 1px solid var(--border);
-  }
-  .tree-explorer-tools .control-action {
-    font: var(--type-small);
-    padding-inline: var(--space-2);
-  }
-  .overflow-popover.tree-branch-controls__panel {
-    width: min(30rem, calc(100vw - 1.5rem));
-    max-width: none;
-    padding: var(--space-3);
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-3);
-    font: var(--type-small);
-  }
-  .tree-branch-controls__panel p {
-    grid-column: 1 / -1;
-    margin: 0;
-    color: var(--text-muted);
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
   }
   .tree-camera-controls {
+    position: absolute;
+    right: var(--space-3);
+    bottom: var(--space-3);
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    padding: var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+    overflow: clip;
   }
-  .tree-camera-controls .control-action {
-    font: var(--type-small);
+  .tree-camera-controls .control-icon-button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .tree-camera-controls .control-icon-button:hover {
+    background: var(--surface-hover);
+  }
+  .taxonomy-screen .tree-camera-controls button:focus-visible {
+    outline-offset: -3px;
+  }
+  .tree-camera-controls .control-icon-button__label {
+    display: none;
   }
   .tree-camera-controls output {
     min-width: 2.8rem;
     text-align: center;
     font: var(--type-small);
     font-variant-numeric: tabular-nums;
-  }
-  .tree-camera-help {
-    font: var(--type-small);
-    color: var(--text-muted);
-    flex: 1 1 12rem;
   }
   .tree-canvas {
     position: relative;
@@ -146,7 +118,8 @@
     min-width: 0;
     border: 0;
     border-radius: var(--radius-normal);
-    padding: var(--space-2);
+    /* The right side is the expand button's: it never covers the name or the count. */
+    padding: var(--space-1) 26px var(--space-1) var(--space-3);
     background: transparent;
     color: var(--text);
     text-align: left;
@@ -160,12 +133,19 @@
   .tree-node-copy {
     flex: 1;
     min-width: 0;
-    overflow-wrap: anywhere;
   }
   .tree-node-copy strong {
-    display: block;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: break-word;
     font-size: 14px;
     line-height: 1.2;
+  }
+  .tree-node-copy strong.taxonomy-scientific {
+    font-size: 15px;
+    line-height: 1.15;
   }
   .tree-node-copy small {
     display: block;
@@ -174,19 +154,34 @@
   }
   .taxonomy-screen button.tree-node-expand {
     position: absolute;
-    right: -13px;
-    top: calc(50% - 15px);
-    width: 28px;
-    min-width: 28px;
-    min-height: 30px;
+    right: -22px;
+    top: calc(50% - 22px);
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
     padding: 0;
-    border-radius: var(--radius-small);
-    background: var(--surface);
+    border: 0;
+    background: transparent;
     color: var(--primary);
+  }
+  .tree-node-expand > span {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
     border: 1px solid var(--primary);
-    font-size: 18px;
+    border-radius: 50%;
+    background: var(--surface);
+    font-size: 17px;
+    line-height: 1;
   }
   .taxonomy-screen button.tree-node-expand:not(:disabled):hover {
+    background: transparent;
+  }
+  .tree-node-expand:hover > span {
     background: var(--primary-subtle);
   }
   .taxon-cover {
@@ -206,92 +201,31 @@
     height: 100%;
     object-fit: cover;
   }
-  .tree-explorer-caption,
   .tree-focus-note {
     font: var(--type-small);
     color: var(--text-muted);
     padding: var(--space-2) var(--space-3);
     margin: 0;
-    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
   }
   .tree-focus-note button {
     font: inherit;
     min-height: 2rem;
     padding: var(--space-1);
   }
-  .taxonomy-identity-with-cover {
-    display: flex;
-    gap: var(--space-3);
-    align-items: start;
-  }
-  .taxonomy-identity-with-cover > .taxon-cover {
-    flex-basis: 48px;
-    width: 48px;
-    height: 56px;
-  }
-  .taxonomy-cover-credit {
-    font: var(--type-small);
-    color: var(--text-muted);
-    margin: var(--space-1) 0;
-  }
-  .taxonomy-cover-credit a {
-    margin-right: var(--space-2);
-  }
   @media (max-width: 1100px) {
-    .taxonomy-screen .taxonomy-workspace.taxonomy-workspace--graph {
-      grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem);
+    .taxonomy-screen .taxonomy-workspace.taxonomy-workspace--explore {
+      grid-template-columns: minmax(0, 1fr) minmax(16rem, 19rem);
     }
   }
-  @media (max-width: 850px) {
-    .taxonomy-screen .taxonomy-workspace.taxonomy-workspace--graph {
-      height: auto;
+  @media (max-width: 48rem) {
+    .taxonomy-screen .taxonomy-workspace.taxonomy-workspace--explore {
       grid-template-columns: minmax(0, 1fr);
     }
-    .tree-canvas {
+    .tree-stage {
       flex: none;
-      height: 26rem;
-      min-height: 26rem;
+      height: max(20rem, calc(100dvh - 28.5rem));
     }
-    .taxonomy-workspace--graph .taxonomy-inspector {
-      overflow: visible;
-    }
-    .tree-camera-help {
-      display: none;
-    }
-    .overflow-popover.tree-branch-controls__panel {
-      grid-template-columns: minmax(0, 1fr);
-      max-height: 22rem;
-      overflow: auto;
-    }
-    .taxonomy-screen button.tree-node-expand {
-      min-height: var(--control-height-touch);
-      min-width: var(--control-height-touch);
-      right: -22px;
-    }
-    .taxonomy-view-switch .control-action {
-      flex: 1;
-    }
-  }
-
-  .taxonomy-screen.taxonomy-screen--tree {
-    gap: var(--space-2);
-  }
-  .taxonomy-screen.taxonomy-screen--tree .page-header {
-    margin-top: 0;
-  }
-  .taxonomy-workspace--graph .taxonomy-identities > li:has(.taxon-cover) {
-    display: grid;
-    grid-template-columns: 3rem minmax(0, 1fr);
-    column-gap: var(--space-2);
-  }
-  .taxonomy-workspace--graph .taxonomy-identities > li > .taxon-cover {
-    grid-row: 1 / span 4;
-  }
-  .taxonomy-workspace--graph
-    .taxonomy-identities
-    > li:has(.taxon-cover)
-    > :not(.taxon-cover) {
-    grid-column: 2;
   }
 
   /* F-28: focus-note action keeps the 44px house minimum on compact widths. */

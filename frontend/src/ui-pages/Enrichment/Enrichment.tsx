@@ -43,7 +43,11 @@ import {
   type EnrichmentSourceCell,
   type SourceSetting,
 } from "../../enrichment-sources/api";
-import { cellChipMeta, sourceName } from "../../enrichment-sources/labels";
+import {
+  cellChipMeta,
+  linkedRangeLabel,
+  sourceName,
+} from "../../enrichment-sources/labels";
 import { SourceReasonPopover } from "../../enrichment-sources/SourceReasonPopover";
 import "../../enrichment-sources/enrichment-sources.css";
 import { getT } from "../../i18n";
@@ -171,7 +175,8 @@ function SourceStatusChip({
   const isInteractive =
     !effective.excluded &&
     !effective.pending &&
-    effective.status !== "linked" &&
+    (effective.status !== "linked" ||
+      linkedRangeLabel(effective.reason_code) !== null) &&
     effective.status !== "dismissed";
 
   if (isInteractive) {

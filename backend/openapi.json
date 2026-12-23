@@ -12444,6 +12444,11 @@
               }
             ]
           },
+          "range_accepted": {
+            "default": false,
+            "title": "Range Accepted",
+            "type": "boolean"
+          },
           "reason": {
             "anyOf": [
               {
@@ -21739,6 +21744,86 @@
           "source_taxon_id"
         ],
         "title": "QuickAddWfoChoice",
+        "type": "object"
+      },
+      "RangeArea": {
+        "description": "A native area of the source that could not be placed on one country.",
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/RangeAreaCountry"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "recorded": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recorded",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "countries",
+          "recorded",
+          "accepted"
+        ],
+        "title": "RangeArea",
+        "type": "object"
+      },
+      "RangeAreaCountry": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "place_id": {
+            "format": "uuid",
+            "title": "Place Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "place_id",
+          "name"
+        ],
+        "title": "RangeAreaCountry",
+        "type": "object"
+      },
+      "RangeAreaWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "accepted"
+        ],
+        "title": "RangeAreaWrite",
         "type": "object"
       },
       "RangeChoice": {
@@ -36720,6 +36805,174 @@
         "x-florabase-stability": "internal"
       }
     },
+    "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/areas": {
+      "get": {
+        "operationId": "listNativeRangeAreas",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "default": "16",
+              "enum": [
+                "15",
+                "16"
+              ],
+              "title": "Version",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RangeArea"
+                  },
+                  "title": "Response Listnativerangeareas",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Areas",
+        "tags": [
+          "native range enrichment"
+        ],
+        "x-florabase-stability": "internal"
+      },
+      "put": {
+        "operationId": "acceptNativeRangeArea",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "default": "16",
+              "enum": [
+                "15",
+                "16"
+              ],
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RangeAreaWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RangeArea"
+                  },
+                  "title": "Response Acceptnativerangearea",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Accept Area",
+        "tags": [
+          "native range enrichment"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
     "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/link": {
       "put": {
         "operationId": "confirmWcvpTaxon",
@@ -37039,6 +37292,20 @@
             "schema": {
               "format": "uuid",
               "title": "Proposal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "default": "16",
+              "enum": [
+                "15",
+                "16"
+              ],
+              "title": "Version",
               "type": "string"
             }
           },
