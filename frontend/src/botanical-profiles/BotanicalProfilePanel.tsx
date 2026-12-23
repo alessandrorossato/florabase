@@ -1,4 +1,5 @@
 import { ActionButton } from "../components/Action";
+import { NotRecordedInline } from "../components/detail/FactsList";
 import { Field } from "../components/form/Field";
 import { FormLayout } from "../components/form/FormLayout";
 import {
@@ -12,6 +13,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ReactNode,
   type SyntheticEvent,
 } from "react";
 
@@ -27,10 +29,12 @@ import {
   getBotanicalProfile,
   getWcvpProfileEnrichment,
   putBotanicalProfile,
+  type BotanicalNativeRangeResponse,
   type BotanicalProfilePut,
   type BotanicalProfileResponse,
   type WcvpProfileEnrichmentResponse,
 } from "./api";
+import { NativeRangeSummary } from "./NativeRangeSummary";
 import { ProfileFieldAttributionLine } from "./ProfileFieldAttributionLine";
 import { WcvpOriginProposalDialog } from "./WcvpOriginProposalDialog";
 import "./profile-enrichment.css";
@@ -55,6 +59,12 @@ type LoadState =
   | { status: "loading" }
   | { status: "ready"; profile: BotanicalProfileResponse | null }
   | { status: "error"; message: string };
+export interface KnownFacts {
+  acceptedName: ReactNode;
+  ranges: readonly BotanicalNativeRangeResponse[] | null;
+  onViewMap: () => void;
+  onReviewRange: () => void;
+}
 type SaveState =
   | { status: "idle" }
   | { status: "saving" }
@@ -108,8 +118,11 @@ export function BotanicalProfilePanel({
   startEditing = false,
   onEditStateChange,
   onEditRequest,
+  knownFacts,
 }: {
   identityId: string;
+  /** Identity → Reference: show one list of facts, each with its source, opening with these. */
+  knownFacts?: KnownFacts;
   onEditRequest?: () => void;
   includeNativeRange?: boolean;
   startEditing?: boolean;
@@ -304,6 +317,22 @@ export function BotanicalProfilePanel({
       ? { traits: wcvpEnrichment.traits, source: wcvpEnrichment.source }
       : null;
 
+  const traitsSource = referenceTraits && (
+    <ProfileFieldAttributionLine
+      provider={referenceTraits.source.provider}
+      sourceVersion={referenceTraits.source.version}
+      licenceLabel={referenceTraits.source.licence_label}
+      licenceUrl={referenceTraits.source.licence_url}
+      sourceUrl={referenceTraits.source.source_url}
+      attributionText={referenceTraits.source.attribution_text}
+    />
+  );
+  const rangeSource = knownFacts?.ranges?.some((range) => range.coverage)
+    ? wcvpEnrichment?.source
+    : null;
+  const savedProfile =
+    loadState.status === "ready" ? loadState.profile : null;
+
   return (
     <section
       aria-labelledby="botanical-profile-title"
@@ -311,7 +340,9 @@ export function BotanicalProfilePanel({
     >
       <div className="profile-heading section-heading">
         <h3 id="botanical-profile-title">
-          {t("botanicalProfilePanel.botanicalProfile")}
+          {knownFacts
+            ? t("knownFacts.title")
+            : t("botanicalProfilePanel.botanicalProfile")}
         </h3>
         <div className="profile-heading-actions">
           {canProposeOrigin && (
@@ -343,6 +374,93 @@ export function BotanicalProfilePanel({
         </div>
       </div>
 
+      {knownFacts && (
+        <dl className="facts-list">
+          {knownFacts.acceptedName && (
+            <div className="facts-list__row">
+              <dt>{t("knownFacts.acceptedName")}</dt>
+              <dd>{knownFacts.acceptedName}</dd>
+            </div>
+          )}
+          {knownFacts.ranges && (
+            <div className="facts-list__row">
+              <dt>{t("knownFacts.nativeRange")}</dt>
+              <dd>
+                {knownFacts.ranges.length > 0 ? (
+                  <>
+                    <NativeRangeSummary ranges={knownFacts.ranges} />
+                    {" · "}
+                    <button
+                      type="button"
+                      className="facts-list__inline-action"
+                      onClick={knownFacts.onViewMap}
+                    >
+                      {t("knownFacts.viewOnMap")}
+                    </button>
+                  </>
+                ) : (
+                  <NotRecordedInline
+                    actionLabel={t("knownFacts.review")}
+                    onAction={knownFacts.onReviewRange}
+                  />
+                )}
+                {rangeSource && (
+                  <ProfileFieldAttributionLine
+                    provider={rangeSource.provider}
+                    sourceVersion={rangeSource.version}
+                    licenceLabel={rangeSource.licence_label}
+                    licenceUrl={rangeSource.licence_url}
+                    sourceUrl={rangeSource.source_url}
+                    attributionText={rangeSource.attribution_text}
+                  />
+                )}
+              </dd>
+            </div>
+          )}
+          {referenceTraits?.traits.lifeform_description && (
+            <div className="facts-list__row">
+              <dt>{t("botanicalProfilePanel.lifeformLabel")}</dt>
+              <dd>
+                {referenceTraits.traits.lifeform_description}
+                {traitsSource}
+              </dd>
+            </div>
+          )}
+          {referenceTraits?.traits.climate_description && (
+            <div className="facts-list__row">
+              <dt>{t("botanicalProfilePanel.climateLabel")}</dt>
+              <dd>
+                {referenceTraits.traits.climate_description}
+                {traitsSource}
+              </dd>
+            </div>
+          )}
+          {!editing &&
+            sections.map(({ field, label }) => {
+              const content = savedProfile?.[field];
+              const attribution = savedProfile?.attributions?.[field];
+              return content ? (
+                <div key={field} className="facts-list__row">
+                  <dt>{label}</dt>
+                  <dd>
+                    <p className="known-facts__text">{content}</p>
+                    {attribution && (
+                      <ProfileFieldAttributionLine
+                        provider={attribution.provider}
+                        sourceVersion={attribution.source_version}
+                        licenceLabel={attribution.licence_label}
+                        licenceUrl={attribution.licence_url}
+                        sourceUrl={attribution.source_url}
+                        modified={attribution.modified}
+                        attributionText={attribution.attribution_text}
+                      />
+                    )}
+                  </dd>
+                </div>
+              ) : null;
+            })}
+        </dl>
+      )}
       {loadState.status === "loading" && (
         <p aria-live="polite" className="notice">
           {t("botanicalProfilePanel.loadingBotanicalProfile")}
@@ -384,7 +502,7 @@ export function BotanicalProfilePanel({
             </div>
           ) : (
             <>
-              {!editing && (
+              {!editing && !knownFacts && (
                 <div
                   className="profile-content"
                   aria-label={t("botanicalProfilePanel.savedBotanicalProfile")}
@@ -582,7 +700,7 @@ export function BotanicalProfilePanel({
               ))}
             </FormLayout>
           )}
-          {referenceTraits && (
+          {referenceTraits && !knownFacts && (
             <section
               className="profile-reference-traits"
               aria-labelledby="profile-reference-traits-heading"
@@ -607,14 +725,7 @@ export function BotanicalProfilePanel({
                   </div>
                 )}
               </dl>
-              <ProfileFieldAttributionLine
-                provider={referenceTraits.source.provider}
-                sourceVersion={referenceTraits.source.version}
-                licenceLabel={referenceTraits.source.licence_label}
-                licenceUrl={referenceTraits.source.licence_url}
-                sourceUrl={referenceTraits.source.source_url}
-                attributionText={referenceTraits.source.attribution_text}
-              />
+              {traitsSource}
             </section>
           )}
           {includeNativeRange && (

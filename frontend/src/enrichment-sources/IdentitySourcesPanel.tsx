@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
@@ -16,9 +16,16 @@ import {
   type IdentitySource,
   type IdentitySources,
   type NameSuggestion,
+  type PhotoSuggestion,
 } from "./api";
 import { IdentityDiagnosticsDetails } from "./IdentityDiagnosticsDetails";
-import { sourceFills, sourceName, statusLabel, statusTone } from "./labels";
+import {
+  isOnlineChecking,
+  sourceFills,
+  sourceName,
+  statusLabel,
+  statusTone,
+} from "./labels";
 import { reasonAction, reasonExplanation } from "./reasons";
 import "./enrichment-sources.css";
 const t = getT(enrichmentSourcesCatalog);
@@ -51,19 +58,99 @@ function conflictMessage(error: unknown): string | null {
   return null;
 }
 
-/** Identity → Reference: one line per source, a single refresh, photo suggestions and exclusions. */
+/** What the identity holds from the sources, to say what each one added. */
+export interface SourceContributions {
+  /** Every recorded native area, and how many of them came from WCVP. */
+  ranges: { total: number; fromWcvp: number } | null;
+  description: "wikipedia" | "other" | null;
+}
+
+function addedText(
+  source: IdentitySource,
+  contributions: SourceContributions | null,
+): string {
+  switch (source.key) {
+    case "wfo":
+      return t("added.wfo");
+    case "gbif":
+      return t("added.gbif");
+    case "wikidata":
+      return t("added.wikidata");
+    case "commons":
+      return source.reason_code === "photo_added"
+        ? t("added.commons")
+        : t("added.linked");
+    case "wikipedia":
+      if (contributions?.description === "wikipedia")
+        return t("added.wikipedia");
+      return contributions?.description
+        ? t("added.wikipediaKept")
+        : t("added.linked");
+    case "wcvp": {
+      const ranges = contributions?.ranges;
+      if (!ranges) return sourceFills(source.key);
+      if (ranges.fromWcvp > 0)
+        return t("added.wcvp", { count: ranges.fromWcvp });
+      return ranges.total > 0 ? t("added.wcvpKept") : t("added.wcvpEmpty");
+    }
+    default:
+      return t("added.linked");
+  }
+}
+
+function isActive(source: IdentitySource): boolean {
+  return (
+    source.enabled &&
+    !source.excluded &&
+    source.availability === "ready" &&
+    !isOnlineChecking(source)
+  );
+}
+
+/** WCVP is linked, says nothing is wrong, and yet no native range is recorded. */
+function rangeStillEmpty(
+  source: IdentitySource,
+  contributions: SourceContributions | null,
+): boolean {
+  return (
+    source.key === "wcvp" &&
+    source.status === "linked" &&
+    !source.reason_code &&
+    contributions?.ranges?.total === 0
+  );
+}
+
+/** Identity → Reference: what needs the owner, what is known, what each source added, and the rest. */
 export function IdentitySourcesPanel({
   identityId,
   csrfToken,
   onChanged,
   onOpenWfoReview,
   onEditName,
+  refreshKey = "",
+  contributions = null,
+  staleLink = false,
+  facts,
+  advanced,
+  advancedOpen = false,
+  onAdvancedOpenChange,
 }: {
   identityId: string;
   csrfToken: string;
   onChanged: () => void;
   onOpenWfoReview?: () => void;
   onEditName?: (suggestion?: NameSuggestion | null) => void;
+  /** Reads the sources again when it changes, without losing what is open below. */
+  refreshKey?: string;
+  contributions?: SourceContributions | null;
+  /** The identity was renamed after its WFO link was confirmed. */
+  staleLink?: boolean;
+  /** "What we know", between the open points and the sources. */
+  facts?: ReactNode;
+  /** The technical panels; they are built only once the owner opens them. */
+  advanced?: ReactNode;
+  advancedOpen?: boolean;
+  onAdvancedOpenChange?: (open: boolean) => void;
 }) {
   const auth = useAuth();
   const { capability } = auth;
@@ -79,6 +166,8 @@ export function IdentitySourcesPanel({
   const [diagnosticsRefreshKey, setDiagnosticsRefreshKey] = useState(0);
   const [photoBusy, setPhotoBusy] = useState<"accept" | "dismiss" | null>(null);
   const [pollingOnline, setPollingOnline] = useState(false);
+  const [advancedSeen, setAdvancedSeen] = useState(advancedOpen);
+  if (advancedOpen && !advancedSeen) setAdvancedSeen(true);
   const onChangedRef = useRef(onChanged);
   useEffect(() => {
     onChangedRef.current = onChanged;
@@ -101,7 +190,7 @@ export function IdentitySourcesPanel({
     return () => {
       controller.abort();
     };
-  }, [identityId, capability]);
+  }, [identityId, capability, refreshKey]);
 
   useEffect(() => {
     if (!pollingOnline) return;
@@ -231,7 +320,11 @@ export function IdentitySourcesPanel({
       );
     }
     if (action.kind === "open_gbif_review") {
-      return <a href="#identity-source">{action.label}</a>;
+      return (
+        <a href={`#/identities/${encodeURIComponent(identityId)}?tab=source`}>
+          {action.label}
+        </a>
+      );
     }
     if (action.kind === "edit_name") {
       if (!readOnly && onEditName) {
@@ -250,7 +343,9 @@ export function IdentitySourcesPanel({
       return null;
     }
     return (
-      <a href={`#/identities/${encodeURIComponent(identityId)}?tab=reference`}>
+      <a
+        href={`#/identities/${encodeURIComponent(identityId)}?tab=native-range`}
+      >
         {action.label}
       </a>
     );
@@ -308,52 +403,12 @@ export function IdentitySourcesPanel({
     }
   }
 
-  return (
-    <section className="identity-sources" aria-labelledby="identity-sources">
-      <div className="identity-sources__header">
-        <h3 id="identity-sources">{t("panel.title")}</h3>
-        {!readOnly && data && (
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={busy || photoBusy !== null}
-            onClick={() => {
-              void run(() =>
-                refreshIdentitySources(identityId, csrfToken, capability),
-              );
-            }}
-          >
-            {busy ? t("panel.refreshing") : t("panel.refresh")}
-          </button>
-        )}
-      </div>
-      <p className="field-help">{t("panel.intro")}</p>
-      {data?.species_level && (
-        <p className="identity-sources__note">{t("panel.speciesLevel")}</p>
-      )}
-      {!data && !error && <p role="status">{t("panel.loading")}</p>}
-      {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error}</p>}
-      {data && (
-        <ul className="identity-sources__list">
-          {data.sources.map((source) => {
-            const suggestion = source.photo_suggestion ?? null;
-            return (
-              <li key={source.key}>
-                <div className="identity-sources__row">
-                  <span>
-                    <strong>{sourceName(source.key)}</strong>
-                    <span className="field-help">
-                      {sourceFills(source.key)}
-                    </span>
-                  </span>
-                  <span
-                    className={`identity-sources__status identity-sources__status--${statusTone(source)}`}
-                  >
-                    {statusLabel(source)}
-                  </span>
-                </div>
-                {suggestion && !source.excluded && (
+  function refreshAll() {
+    void run(() => refreshIdentitySources(identityId, csrfToken, capability));
+  }
+
+  function renderPhotoSuggestion(suggestion: PhotoSuggestion) {
+    return (
                   <div className="identity-sources__photo-suggestion">
                     {isSafeHttpsUrl(suggestion.thumbnail_url) && (
                       <img
@@ -431,38 +486,161 @@ export function IdentitySourcesPanel({
                       )}
                     </div>
                   </div>
+    );
+  }
+
+  function renderReason(source: IdentitySource) {
+    const explanation = reasonExplanation(
+      source.reason_code ??
+        (source.availability !== "ready" ? source.availability : null),
+      source.reason,
+    );
+    const nextAction = renderNextAction(source);
+    if (!explanation.headline && !nextAction) return null;
+    return (
+      <div className="identity-sources__reason-block">
+        {explanation.headline && (
+          <p className="identity-sources__reason">{explanation.headline}</p>
+        )}
+        {explanation.detail && (
+          <p className="field-help identity-sources__reason">
+            {explanation.detail}
+          </p>
+        )}
+        {nextAction}
+      </div>
+    );
+  }
+
+  const sources = data?.sources ?? [];
+  const attention = sources.filter(
+    (source) =>
+      !source.excluded &&
+      (Boolean(source.photo_suggestion) ||
+        (isActive(source) &&
+          (source.status === "needs_review" ||
+            source.status === "failed" ||
+            source.reason_code === "native_range_unplaced" ||
+            rangeStillEmpty(source, contributions)))),
+  );
+  const attentionKeys = new Set(attention.map((source) => source.key));
+  // The WFO source may already ask for the same review.
+  const showStaleLink = staleLink && !attentionKeys.has("wfo");
+  const attentionCount = attention.length + (showStaleLink ? 1 : 0);
+
+  return (
+    <div className="identity-reference">
+      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+      {data && (
+        <section
+          className="identity-attention"
+          aria-labelledby="identity-attention"
+        >
+          <h3 id="identity-attention">
+            {t("attention.title", { count: attentionCount })}
+          </h3>
+          {attentionCount === 0 ? (
+            <p className="field-help">{t("attention.none")}</p>
+          ) : (
+            <ul className="identity-attention__list">
+              {showStaleLink && (
+                <li>
+                  <strong>{sourceName("wfo")}</strong>
+                  <p className="identity-sources__reason">
+                    {t("attention.staleLink")}
+                  </p>
+                  {!readOnly && onOpenWfoReview && (
+                    <button
+                      type="button"
+                      className="button--secondary identity-sources__reason-action"
+                      onClick={onOpenWfoReview}
+                    >
+                      {t("action.reviewWfo")}
+                    </button>
+                  )}
+                </li>
+              )}
+              {attention.map((source) => (
+                <li key={source.key}>
+                  <strong>{sourceName(source.key)}</strong>
+                  {source.photo_suggestion ? (
+                    renderPhotoSuggestion(source.photo_suggestion)
+                  ) : rangeStillEmpty(source, contributions) ? (
+                    <div className="identity-sources__reason-block">
+                      <p className="identity-sources__reason">
+                        {t("attention.nativeRangeEmpty")}
+                      </p>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          className="button--secondary identity-sources__reason-action"
+                          disabled={busy || photoBusy !== null}
+                          onClick={refreshAll}
+                        >
+                          {t("action.refreshNow")}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    renderReason(source)
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {facts}
+      <section className="identity-sources" aria-labelledby="identity-sources">
+        <div className="identity-sources__header">
+          <h3 id="identity-sources">{t("panel.title")}</h3>
+          {!readOnly && data && (
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={busy || photoBusy !== null}
+              onClick={refreshAll}
+            >
+              {busy ? t("panel.refreshing") : t("panel.refresh")}
+            </button>
+          )}
+        </div>
+        <p className="field-help">{t("panel.intro")}</p>
+        {data?.species_level && (
+          <p className="identity-sources__note">{t("panel.speciesLevel")}</p>
+        )}
+        {!data && !error && <p role="status">{t("panel.loading")}</p>}
+        {data && (
+          <ul className="identity-sources__list">
+            {sources.map((source) => (
+              <li key={source.key}>
+                <div className="identity-sources__row">
+                  <strong>{sourceName(source.key)}</strong>
+                  <span
+                    className={`identity-sources__status identity-sources__status--${statusTone(source)}`}
+                  >
+                    {statusLabel(source)}
+                  </span>
+                </div>
+                {attentionKeys.has(source.key) ? (
+                  <p className="field-help identity-sources__reason">
+                    {t("attention.waiting")}
+                  </p>
+                ) : source.excluded ? null : source.status === "linked" &&
+                  source.reason_code !== "native_range_not_listed" ? (
+                  <p className="identity-sources__reason">
+                    {addedText(source, contributions)}
+                  </p>
+                ) : (
+                  (renderReason(source) ?? (
+                    <p className="field-help identity-sources__reason">
+                      {sourceFills(source.key)}
+                    </p>
+                  ))
                 )}
-                {!source.excluded &&
-                  !suggestion &&
-                  source.status !== "linked" &&
-                  (() => {
-                    const explanation = reasonExplanation(
-                      source.reason_code ??
-                        (source.availability !== "ready"
-                          ? source.availability
-                          : null),
-                      source.reason,
-                    );
-                    const nextAction = renderNextAction(source);
-                    if (!explanation.headline && !nextAction) return null;
-                    return (
-                      <div className="identity-sources__reason-block">
-                        {explanation.headline && (
-                          <p className="identity-sources__reason">
-                            {explanation.headline}
-                          </p>
-                        )}
-                        {explanation.detail && (
-                          <p className="field-help identity-sources__reason">
-                            {explanation.detail}
-                          </p>
-                        )}
-                        {nextAction}
-                      </div>
-                    );
-                  })()}
                 {source.checked_at && (
-                  <p className="field-help">
+                  <p className="field-help identity-sources__reason">
                     {t("panel.checked", {
                       date: dateTimeFormat(
                         { dateStyle: "medium", timeStyle: "short" },
@@ -471,45 +649,69 @@ export function IdentitySourcesPanel({
                     })}
                   </p>
                 )}
-                {!readOnly && (
-                  <details className="identity-sources__advanced">
-                    <summary>{t("panel.advanced")}</summary>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={source.excluded}
-                        disabled={busy || photoBusy !== null}
-                        onChange={(event) => {
-                          const excluded = event.currentTarget.checked;
-                          void run(() =>
-                            setIdentitySourceExcluded(
-                              identityId,
-                              source.key,
-                              excluded,
-                              csrfToken,
-                              capability,
-                            ),
-                          );
-                        }}
-                      />{" "}
-                      {t("panel.exclude")}
-                    </label>
-                    <p className="field-help">{t("panel.excludeHelp")}</p>
-                  </details>
-                )}
               </li>
-            );
-          })}
-        </ul>
-      )}
-      {!readOnly && data && (
-        <IdentityDiagnosticsDetails
-          identityId={identityId}
-          capability={capability}
-          refreshKey={diagnosticsRefreshKey}
-          onEditName={onEditName}
-        />
-      )}
-    </section>
+            ))}
+          </ul>
+        )}
+        {!readOnly && data && (
+          <IdentityDiagnosticsDetails
+            identityId={identityId}
+            capability={capability}
+            refreshKey={diagnosticsRefreshKey}
+            onEditName={onEditName}
+          />
+        )}
+      </section>
+      <details
+        id="identity-advanced"
+        className="identity-reference__advanced"
+        open={advancedOpen}
+        onToggle={(event) => {
+          onAdvancedOpenChange?.(event.currentTarget.open);
+          if (event.currentTarget.open) setAdvancedSeen(true);
+        }}
+      >
+        <summary>{t("panel.advanced")}</summary>
+        {advancedSeen && (
+          <div className="identity-reference__advanced-body">
+            {advanced}
+            {!readOnly && data && (
+              <section aria-labelledby="identity-exclusions">
+                <h3 id="identity-exclusions">{t("panel.exclusions")}</h3>
+                <p className="field-help">{t("panel.excludeHelp")}</p>
+                <ul className="identity-sources__exclusions">
+                  {sources.map((source) => (
+                    <li key={source.key}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={source.excluded}
+                          disabled={busy || photoBusy !== null}
+                          onChange={(event) => {
+                            const excluded = event.currentTarget.checked;
+                            void run(() =>
+                              setIdentitySourceExcluded(
+                                identityId,
+                                source.key,
+                                excluded,
+                                csrfToken,
+                                capability,
+                              ),
+                            );
+                          }}
+                        />{" "}
+                        {t("panel.excludeSource", {
+                          source: sourceName(source.key),
+                        })}
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        )}
+      </details>
+    </div>
   );
 }
