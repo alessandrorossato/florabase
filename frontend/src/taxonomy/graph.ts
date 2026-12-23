@@ -3,13 +3,72 @@ import { getT } from "../i18n";
 import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
 const t = getT(taxonomyCatalog);
 
-export const NODE_WIDTH = 176;
-export const NODE_HEIGHT = 80;
+export const NODE_WIDTH = 216;
+export const NODE_HEIGHT = 64;
+const READABLE_ZOOM = 0.9;
 export const GRAPH_LIMIT = 240;
 export interface GraphIndex {
   nodes: Map<string, Node>;
   children: Map<string | null, string[]>;
   roots: string[];
+}
+const speciesRanks = ["species", "subspecies", "variety", "form"];
+const mainRanks = new Set([
+  "kingdom",
+  "phylum",
+  "class",
+  "order",
+  "family",
+  "genus",
+  ...speciesRanks,
+]);
+/** Ranks that name one kind of plant, so a photo of one identity can stand for them. */
+export function isSpeciesRank(rank: string): boolean {
+  return speciesRanks.includes(rank);
+}
+export function isItalicRank(rank: string): boolean {
+  return rank === "genus" || isSpeciesRank(rank);
+}
+
+/**
+ * The taxa both views show: main ranks, and any other rank where the collection branches or that
+ * the user chose. A hidden rank's children hang from its nearest shown ancestor.
+ */
+export function displayNodes(
+  nodes: Node[],
+  allRanks: boolean,
+  keep: (string | undefined)[] = [],
+): Node[] {
+  if (allRanks) return nodes;
+  const byId = new Map(nodes.map((node) => [node.taxon.source_taxon_id, node]));
+  const childCount = new Map<string, number>();
+  for (const node of nodes)
+    if (node.parent_id)
+      childCount.set(node.parent_id, (childCount.get(node.parent_id) ?? 0) + 1);
+  const shown = new Set(
+    nodes
+      .filter(
+        ({ taxon }) =>
+          mainRanks.has(taxon.rank) ||
+          (childCount.get(taxon.source_taxon_id) ?? 0) > 1 ||
+          keep.includes(taxon.source_taxon_id),
+      )
+      .map((node) => node.taxon.source_taxon_id),
+  );
+  return nodes
+    .filter((node) => shown.has(node.taxon.source_taxon_id))
+    .map((node) => {
+      let parent = node.parent_id;
+      // Broken source data can loop; stop instead of following it forever.
+      const seen = new Set<string>();
+      while (parent && !shown.has(parent)) {
+        parent = seen.has(parent)
+          ? null
+          : (byId.get(parent)?.parent_id ?? null);
+        if (parent) seen.add(parent);
+      }
+      return parent === node.parent_id ? node : { ...node, parent_id: parent };
+    });
 }
 export function graphIndex(nodes: Node[]): GraphIndex {
   const byId = new Map(nodes.map((node) => [node.taxon.source_taxon_id, node]));
@@ -52,6 +111,24 @@ export function initialExpansion(index: GraphIndex): Set<string> {
   }
   return open;
 }
+/** Everything reachable from the roots through open branches. */
+export function reachable(index: GraphIndex, expanded: Set<string>): string[] {
+  const result = [...index.roots];
+  for (const id of result)
+    if (expanded.has(id)) result.push(...(index.children.get(id) ?? []));
+  return result;
+}
+/** A focused branch: its ancestors, itself and everything below. Empty when it is not shown. */
+export function branchIds(index: GraphIndex, branch = ""): Set<string> {
+  const result = new Set(ancestry(index, branch));
+  if (!result.size) return result;
+  const pending = [branch];
+  for (const id of pending) {
+    result.add(id);
+    pending.push(...(index.children.get(id) ?? []));
+  }
+  return result;
+}
 export interface PlacedNode {
   node: Node;
   id: string;
@@ -67,7 +144,7 @@ export interface GraphLayout {
   limited: boolean;
 }
 
-/** Source edges only. Rank limits stop at an actual source rank, never invent a missing rank. */
+/** Edges follow the index. Rank limits stop at an actual source rank, never invent a missing one. */
 export function layoutGraph(
   index: GraphIndex,
   expanded: Set<string>,
@@ -75,18 +152,7 @@ export function layoutGraph(
   through = "",
   limit = GRAPH_LIMIT,
 ): GraphLayout {
-  const spine = new Set(ancestry(index, branch));
-  const allowed = new Set<string>();
-  if (branch && index.nodes.has(branch)) {
-    const pending = [branch];
-    while (pending.length) {
-      const id = pending.pop();
-      if (!id || allowed.has(id)) continue;
-      allowed.add(id);
-      pending.push(...(index.children.get(id) ?? []));
-    }
-    for (const id of spine) allowed.add(id);
-  }
+  const allowed = branchIds(index, branch);
   const stack = [...index.roots]
     .reverse()
     .map((id) => ({ id, parent: null as string | null, depth: 0 }));
@@ -104,7 +170,7 @@ export function layoutGraph(
       limited = true;
       break;
     }
-    rows.push({ ...item, node, x: 28 + item.depth * (NODE_WIDTH + 42), y: 0 });
+    rows.push({ ...item, node, x: 28 + item.depth * (NODE_WIDTH + 48), y: 0 });
     if (expanded.has(item.id) && node.taxon.rank !== through) {
       for (const id of [...(index.children.get(item.id) ?? [])].reverse())
         stack.push({ id, parent: item.id, depth: item.depth + 1 });
@@ -152,6 +218,32 @@ export function fitCamera(
     zoom,
     x: (size.width - layout.width * zoom) / 2,
     y: (size.height - layout.height * zoom) / 2,
+  };
+}
+/**
+ * The first view keeps names readable: everything when it fits, otherwise the start of the tree,
+ * moved only as far as needed to show the target and the taxa just below it.
+ */
+export function startCamera(
+  layout: GraphLayout,
+  size: { width: number; height: number },
+  targetId: string,
+): Camera {
+  const fit = fitCamera(layout, size);
+  const target = layout.nodes.find((node) => node.id === targetId);
+  if (fit.zoom >= READABLE_ZOOM || !target) return fit;
+  const zoom = READABLE_ZOOM,
+    margin = 16;
+  const below = layout.nodes.find((node) => node.parent === targetId);
+  const right = ((below ?? target).x + NODE_WIDTH) * zoom + margin * 2;
+  const start = margin - Math.min(...layout.nodes.map((node) => node.x)) * zoom;
+  return {
+    zoom,
+    x: Math.max(margin - target.x * zoom, Math.min(start, size.width - right)),
+    y:
+      layout.height * zoom <= size.height
+        ? (size.height - layout.height * zoom) / 2
+        : size.height / 2 - (target.y + NODE_HEIGHT / 2) * zoom,
   };
 }
 export function zoomCamera(

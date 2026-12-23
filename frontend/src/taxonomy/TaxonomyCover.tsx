@@ -9,10 +9,13 @@ const t = getT(taxonomyCatalog);
 export function TaxonomyCover({
   identity,
   representative = false,
+  decorative = false,
   load = true,
 }: {
   identity?: Identity;
   representative?: boolean;
+  /** The name is already beside the photo. */
+  decorative?: boolean;
   load?: boolean;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
@@ -41,11 +44,13 @@ export function TaxonomyCover({
         <img
           src={media.src}
           alt={
-            representative
-              ? t("taxonomyCover.coverOfRepresentative", {
-                  label: identity.display_label,
-                })
-              : t("taxonomyCover.coverOf", { label: identity.display_label })
+            decorative
+              ? ""
+              : representative
+                ? t("taxonomyCover.coverOfRepresentative", {
+                    label: identity.display_label,
+                  })
+                : t("taxonomyCover.coverOf", { label: identity.display_label })
           }
           loading="lazy"
           decoding="async"
