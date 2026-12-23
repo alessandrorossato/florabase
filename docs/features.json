@@ -1661,6 +1661,40 @@
       "status": "implemented"
     },
     {
+      "id": "GEOGRAPHY-004",
+      "category": "geography",
+      "description": "Places show the total of everything beneath each place, each item counted once, next to the place's own count",
+      "acceptance_criteria": [
+        "The Geographic Places API adds subtree counts for provenance sites, direct material links, native ranges and suppliers; a species or supplier linked to several places beneath one parent counts once there, and the direct counts and deletion rules do not change",
+        "A place row shows the total and, when it differs, how much is linked to the place itself; an empty place says so, and screen readers get the same information in words",
+        "Rows flag only local and retired places; the code and its standard are in the place's details",
+        "No migration; backend unit and PostgreSQL integration tests and frontend tests cover the counts"
+      ],
+      "dependencies": [
+        "GEOGRAPHY-003"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "PROVENANCE-MAP-001",
+      "category": "geography",
+      "description": "Place a provenance site by marking a point on a map, with a town search; typed coordinates are the advanced option",
+      "acceptance_criteria": [
+        "The provenance site form shows a map by default: tapping or dragging sets the point, a keyboard user can place it at the centre of the map, and the device position is requested only on an explicit press; a site can still be saved without a point",
+        "Typed coordinates stay available in a collapsed section, stay in step with the map and keep their validation; the accuracy is filled with an estimate that follows the zoom and can be changed",
+        "The built-in map works offline; detailed online tiles are offered only where the operator enabled them and load only after the person chooses them",
+        "A town search moves the map without placing a point, reads a list shipped with Florabase and never contacts a geocoding service; without the list the search is not offered",
+        "No migration; frontend tests and backend tests for the town search pass"
+      ],
+      "dependencies": [
+        "GEOGRAPHY-003",
+        "MAP-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "MAP-001",
       "category": "map",
       "description": "Collection provenance map",
@@ -1906,6 +1940,22 @@
       "dependencies": [
         "CROSS-001",
         "LINEAGE-004"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "ACQUISITION-002",
+      "category": "lineage",
+      "description": "The New acquisition form starts from where the material came from and can link what arrived",
+      "acceptance_criteria": [
+        "The form asks Where did it come from? first with four answers and derives the ITF2 type; the collector fields appear only for wild material or when they already hold a value",
+        "Several plants, plant groups, seed lots and cuttings can be linked while creating the acquisition; if a link fails the acquisition is kept, the failure is shown, and saving again does not create a second one",
+        "Accession number and notes are in a collapsed section that opens when one of its fields is invalid",
+        "No migration or API change; frontend tests cover each answer, linking and retry"
+      ],
+      "dependencies": [
+        "ACQUISITION-001"
       ],
       "priority": "P2",
       "status": "implemented"

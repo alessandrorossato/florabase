@@ -86,6 +86,24 @@
 - Checks: typecheck, ESLint on touched folders, Prettier, mypy, Ruff, focused Vitest runs and the
   Schedule integration module (18 passed). Open: phone check, independent review, canonical FULL.
 
+## 2026-12-23 — Places totals, provenance point on a map, acquisition form
+
+- On `feat/places-origins-acquisitions` (writer `claude-places`, based on
+  `feat/native-range-countries`, merged up to `f1fa2432`; no migration): `GEOGRAPHY-004`, `PROVENANCE-MAP-001` and
+  `ACQUISITION-002`. The operator approved the three sketches on 2026-12-23.
+- The Geographic Places API adds four subtree counts; direct counts and deletion rules are unchanged.
+  New `GET /api/v1/towns` reads a list shipped with the backend.
+- Checks: ruff; focused backend unit tests; integration tests for acquisitions (15 passed) and for
+  places and provenance sites (9 passed); frontend typecheck, eslint on the changed folders and
+  the whole vitest suite; pages viewed in a browser with sample data. FULL not run on this branch.
+- One `SessionRecovery.test.tsx` test ("reauthentication preserves EditWorkspace Plant draft") fails often
+  here and on the base commit `d406f3f6` alike, so it comes from the base branch.
+- Town list: GeoNames `cities1000` of 2026-12-23, reduced to 162,556 towns (4.4 MB compressed, about
+  10 MB in memory after the first search, 6 to 14 ms per search measured in the development
+  container). Source, checksums and changes are in the
+  [notice](../backend/src/florabase/town_search/data/GEONAMES-NOTICE.md). The operator approved the
+  download on 2026-12-23.
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).

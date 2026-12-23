@@ -427,6 +427,10 @@ const worldPlace = {
   place_type: null,
   provenance_site_count: 0,
   direct_usage_count: 0,
+  subtree_provenance_site_count: 0,
+  subtree_direct_usage_count: 0,
+  subtree_native_range_count: 0,
+  subtree_supplier_count: 0,
   native_range_count: 0,
   supplier_count: 0,
   source_name: "unicode_cldr" as string | null,
@@ -2841,9 +2845,9 @@ test("Geography navigation loads, filters, and selects broad and country canonic
   expect(window.location.hash).toContain(`place=${brazilPlace.id}`);
   expect(screen.getByText(brazilPlace.display_path)).toBeVisible();
   expect(screen.getByText(/Canonical CLDR place/)).toBeInTheDocument();
-  expect(screen.getByLabelText("Direct place relationships")).toHaveTextContent(
-    "Native ranges",
-  );
+  expect(
+    screen.getByLabelText("Linked here and in the places beneath"),
+  ).toHaveTextContent("Native ranges");
   expect(
     screen.queryByRole("heading", { name: "Edit local place" }),
   ).not.toBeInTheDocument();
