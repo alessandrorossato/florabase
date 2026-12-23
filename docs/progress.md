@@ -2,6 +2,20 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Batch beta16-c (third of beta.16)
+
+- `ci/batch-beta16-c` from `origin/main` `6c98d8dc`: the Android app reads the collection offline and
+  has native gestures, the reviewed Taxonomy page, native areas the owner leaves as they are, lighter
+  seed, Sowings and Plants pages, and Record without the side panel. No migration.
+  Manifest: [batch-beta16-c.json](release/evidence/batches/batch-beta16-c.json).
+- Five reviewed branches in three stacked sources: `fix/list-speed-002-main` also holds
+  `feat/native-range-settle` and `fix/record-side-panel`.
+- On the joined tree before the last commit, which changes only `readCache.ts` and its test: static
+  checks, 2,272 frontend tests, 1,943 backend unit tests (coverage 90.31%), 1,084 integration tests
+  and the workflow stages passed.
+- Open: not tried on a real phone. Offline, a few buttons inside tabs are still drawn, and the native
+  range editor is not kept.
+
 ## 2026-12-23 — Record without the side panel (`fix/record-side-panel`)
 
 - On `fix/record-side-panel` from `origin/main` `874a2f26`, with batch beta16-b `6c98d8dc` merged in
