@@ -3243,6 +3243,23 @@
       "status": "in_progress"
     },
     {
+      "id": "MULTIARCH-001",
+      "category": "infrastructure",
+      "description": "Verify native linux/arm64 builds and compose.yaml runtime for all three Florabase images and design multi-architecture publication without disturbing the linux/amd64 release pipeline",
+      "acceptance_criteria": [
+        "An informational GitHub Actions workflow on ubuntu-24.04-arm runs weekly, on workflow_dispatch, and on image-affecting pull requests with contents: read only, no secrets, no push, and full-SHA pinned actions",
+        "scripts/arm64-images.py refuses non-native hosts or Docker servers, builds postgres/backend/frontend natively, verifies arm64 metadata, runs the real compose.yaml stack on an empty prepared data folder with first-owner bootstrap, exercises readiness, sign-in, record creation, photo upload/thumbnail and restart persistence, reports image sizes and idle memory, and cleans up only its own resources",
+        "Unit tests in scripts/test-arm64-images.py are wired into workflow-check and pass offline without touching release/ or loosening linux/amd64 release guards",
+        "docs/archive/MULTIARCH-001/publication-design.md documents the file-by-file multi-arch publication changes, Alpine apk skew handling, real arm64 host certification (2 GB vs 4 GB), amd64 compatibility, phased plan and 1.1 timing recommendation",
+        "Multi-architecture GHCR publication, per-platform Trivy/SBOM/smoke/attestation and real arm64 host certification remain for the follow-up publication increment"
+      ],
+      "dependencies": [
+        "BETA-IMAGE-001"
+      ],
+      "priority": "P2",
+      "status": "in_progress"
+    },
+    {
       "id": "beta-postgres-repro-001",
       "category": "infrastructure",
       "description": "Rehearse every safe pre-publication beta distribution stage on GitHub-hosted infrastructure",
