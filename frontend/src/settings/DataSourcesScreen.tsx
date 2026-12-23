@@ -255,7 +255,7 @@ export function DataSourcesScreen() {
         </div>
       </SettingsGroup>
       {isAuthenticated && <AutomaticSourcesPanel readOnly={demoReadOnly} />}
-      <CommonNamesLanguagePanel />
+      {!demoReadOnly && <CommonNamesLanguagePanel />}
       <SettingsGroup
         title={t("dataSourcesScreen.integrationStandardPlanned")}
         description={t("dataSourcesScreen.newReferencesAndBulkInput")}

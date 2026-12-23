@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   activeCsrfToken,
@@ -98,7 +99,7 @@ export function IdentificationCard({
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const csrfToken = activeCsrfToken(auth.state);
-  const canWrite = Boolean(csrfToken);
+  const canWrite = useCanWrite();
 
   const [reloadTick, setReloadTick] = useState(0);
   const fetchKey = `${kind}:${recordId}:${String(refreshKey ?? "")}:${String(reloadTick)}`;

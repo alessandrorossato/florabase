@@ -1,3 +1,4 @@
+import { WriteOnly } from "../components/WriteOnly";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
 import { PageFrame } from "../components/PageFrame";
@@ -602,16 +603,18 @@ export function HarvestScreen({
           savedViews={<SavedViews surface="harvests" state={view.savedState} />}
           actions={
             !displayId && (
-              <button
-                className="button--primary"
-                type="button"
-                data-collection-return="create"
-                onClick={() => {
-                  openEditor("new");
-                }}
-              >
-                {t("harvestScreen.recordHarvest")}
-              </button>
+              <WriteOnly>
+                <button
+                  className="button--primary"
+                  type="button"
+                  data-collection-return="create"
+                  onClick={() => {
+                    openEditor("new");
+                  }}
+                >
+                  {t("harvestScreen.recordHarvest")}
+                </button>
+              </WriteOnly>
             )
           }
           filters={
@@ -1048,15 +1051,17 @@ export function HarvestScreen({
         <StoredMaterialDirectory
           surfaces={surfaces}
           actions={
-            <ActionButton
-              icon="add"
-              data-collection-return="create"
-              onClick={() => {
-                openEditor("new");
-              }}
-            >
-              {t("harvestScreen.recordHarvest")}
-            </ActionButton>
+            <WriteOnly>
+              <ActionButton
+                icon="add"
+                data-collection-return="create"
+                onClick={() => {
+                  openEditor("new");
+                }}
+              >
+                {t("harvestScreen.recordHarvest")}
+              </ActionButton>
+            </WriteOnly>
           }
         />
       ) : (
@@ -1094,6 +1099,7 @@ export function HarvestScreen({
                           }
                         : {
                             label: t("harvestScreen.recordFirstHarvest"),
+                            writes: true,
                             variant: "primary",
                             onClick: () => {
                               openEditor("new");

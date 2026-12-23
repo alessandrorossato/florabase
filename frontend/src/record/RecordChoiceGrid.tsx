@@ -16,14 +16,12 @@ const t = getT(recordCatalog);
 
 export function RecordChoiceGrid({
   choices,
-  disabled = false,
   compact = false,
   ariaLabel,
   onSelect,
 }: {
   /** Optional filtered/ordered subset; defaults to all visible choices. */
   choices?: readonly RecordChoice[];
-  disabled?: boolean;
   compact?: boolean;
   ariaLabel?: string;
   onSelect?: (
@@ -44,52 +42,29 @@ export function RecordChoiceGrid({
     >
       {list.map((choice) => (
         <li key={choice.id} className="record-grid__item">
-          {disabled ? (
-            <button
-              type="button"
-              className="record-tile"
-              disabled
-              aria-disabled="true"
-            >
-              <span className="record-tile__icon" aria-hidden="true">
-                <Icon name={choice.icon} />
-              </span>
-              <span className="record-tile__body">
-                <span className="record-tile__label">{choice.label}</span>
-                {!compact && (
-                  <span className="record-tile__desc">
-                    {choice.description}
-                  </span>
+          <a
+            href={choice.href}
+            className="record-tile"
+            data-choice-id={choice.id satisfies RecordChoiceId}
+            onClick={(event) => {
+              onSelect?.(choice, event);
+            }}
+          >
+            <span className="record-tile__icon" aria-hidden="true">
+              <Icon name={choice.icon} />
+            </span>
+            <span className="record-tile__body">
+              <span className="record-tile__label">
+                {choice.label}
+                {choice.id === "wild-capture" && waitingCount > 0 && (
+                  <span className="wb-outbox-badge">{waitingCount}</span>
                 )}
               </span>
-            </button>
-          ) : (
-            <a
-              href={choice.href}
-              className="record-tile"
-              data-choice-id={choice.id satisfies RecordChoiceId}
-              onClick={(event) => {
-                onSelect?.(choice, event);
-              }}
-            >
-              <span className="record-tile__icon" aria-hidden="true">
-                <Icon name={choice.icon} />
-              </span>
-              <span className="record-tile__body">
-                <span className="record-tile__label">
-                  {choice.label}
-                  {choice.id === "wild-capture" && waitingCount > 0 && (
-                    <span className="wb-outbox-badge">{waitingCount}</span>
-                  )}
-                </span>
-                {!compact && (
-                  <span className="record-tile__desc">
-                    {choice.description}
-                  </span>
-                )}
-              </span>
-            </a>
-          )}
+              {!compact && (
+                <span className="record-tile__desc">{choice.description}</span>
+              )}
+            </span>
+          </a>
         </li>
       ))}
     </ul>

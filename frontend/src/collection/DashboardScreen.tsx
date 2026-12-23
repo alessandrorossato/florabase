@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { SwipeActions } from "../components/SwipeActions";
 import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { PageFrame } from "../components/PageFrame";
@@ -142,6 +143,7 @@ export function DashboardOverview() {
   const demoReadOnly =
     auth.state.status === "authenticated" && auth.state.session.demo_readonly;
   const csrfToken = activeCsrfToken(auth.state);
+  const canWrite = useCanWrite();
   const phone = usePhoneWidth();
   const storageScope = currentRecordScope(auth.state);
   const [confirmComplete, setConfirmComplete] = useState<Activity | null>(null);
@@ -452,7 +454,7 @@ export function DashboardOverview() {
     </section>
   );
 
-  const recordPanel = (
+  const recordPanel = canWrite && (
     <section
       className="today-panel today-record"
       aria-labelledby="record-title"
@@ -466,7 +468,6 @@ export function DashboardOverview() {
       </p>
       <RecordChoiceGrid
         compact
-        disabled={demoReadOnly}
         ariaLabel={t("dashboardScreen.recordChoices")}
         onSelect={(choice) => {
           recordChoiceUsage(storageScope, choice.id);

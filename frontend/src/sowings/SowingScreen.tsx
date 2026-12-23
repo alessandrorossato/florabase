@@ -1,3 +1,4 @@
+import { WriteOnly } from "../components/WriteOnly";
 import { useRowQuickActions } from "../bulk/useRowQuickActions";
 import {
   DirectorySkeleton,
@@ -2018,7 +2019,7 @@ export function SowingScreen({
                     : []),
                 ]}
                 actions={
-                  <>
+                  <WriteOnly>
                     <ActionButton
                       icon="add"
                       type="button"
@@ -2034,7 +2035,7 @@ export function SowingScreen({
                     >
                       {t("sowingScreen.newSowing")}
                     </ActionButton>
-                  </>
+                  </WriteOnly>
                 }
               />
             }
@@ -2101,6 +2102,7 @@ export function SowingScreen({
                     hasSeedLots
                       ? {
                           label: t("sowingScreen.startFirstSowing"),
+                          writes: true,
                           variant: "primary",
                           onClick: () => {
                             startCreate();
@@ -2108,6 +2110,7 @@ export function SowingScreen({
                         }
                       : {
                           label: t("sowingScreen.createASeedlotFromSeeds"),
+                          writes: true,
                           href: "#/seeds?action=create",
                         }
                   }

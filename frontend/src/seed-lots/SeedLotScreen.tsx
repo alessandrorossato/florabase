@@ -1,3 +1,5 @@
+import { WriteOnly } from "../components/WriteOnly";
+import { useCanWrite } from "../auth/useCanWrite";
 import { useRowQuickActions } from "../bulk/useRowQuickActions";
 import {
   DirectorySkeleton,
@@ -547,7 +549,7 @@ function Detail({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const qrTrigger = useRef<HTMLButtonElement | null>(null);
-  const canWrite = Boolean(activeCsrfToken(auth.state));
+  const canWrite = useCanWrite();
   const [relatedSowings, setRelatedSowings] = useState<{
     capability: ProtectedRequestCapability;
     lotId: string;
@@ -668,6 +670,7 @@ function Detail({
       label: tLabels("labelQrDialog.showQrCode"),
       icon: "qr" as const,
       quick: true,
+      reads: true,
       onSelect: (trigger) => {
         qrTrigger.current = trigger;
         setShowQr(true);
@@ -677,6 +680,7 @@ function Detail({
       id: "print",
       label: t("seedLotScreen.printLabel"),
       icon: "print" as const,
+      reads: true,
       href: labelComposerHref("seed-lot", lot.id),
     },
   ];
@@ -2844,7 +2848,7 @@ export function SeedLotScreen({
                         : []),
                     ]}
                     actions={
-                      <>
+                      <WriteOnly>
                         <ActionButton
                           icon="add"
                           type="button"
@@ -2859,7 +2863,7 @@ export function SeedLotScreen({
                         >
                           {t("seedLotScreen.newSeedLot")}
                         </ActionButton>
-                      </>
+                      </WriteOnly>
                     }
                   />
                 }
@@ -2937,6 +2941,7 @@ export function SeedLotScreen({
                     <EmptyState
                       action={{
                         label: t("seedLotScreen.addFirstSeedLot"),
+                        writes: true,
                         variant: "primary",
                         onClick: () => {
                           startCreate();

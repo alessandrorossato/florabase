@@ -88,6 +88,15 @@ serving requests. When accepted, the backend logs a loud startup warning:
 6. **Zero extra bundle weight for normal owners:** The frontend lazy-loads `DemoExperience` (slim
    top banner, read-only mutation notice, and 7-step interactive guided tour across real workspaces)
    only when `session.demo_readonly === true`.
+7. **No action that cannot be saved:** the pages use one rule, `useCanWrite()` (`demo_readonly` and
+   the sign-in state, never the CSRF token), to leave out every control that starts a change:
+   create, edit, delete, add photo, bulk selection, record menus, empty-state invitations and the
+   command palette's **Create** group. Reading, filters, maps, lineage, QR codes and labels stay,
+   and a menu with nothing left is not shown. An address that opens a form (`readOnlyAddress()`)
+   opens the page it belongs to; `#/record`, `#/quick-add` and `#/field-capture` show one short
+   notice with a link to Today. The **This public demo is read-only** message remains as a safety
+   net. A new control that changes data must use the same rule and join the table in
+   `frontend/src/shell/demo/demoReadOnly.test.tsx`.
 
 ## Guarded nightly showcase provisioning (`DEMO-003`)
 

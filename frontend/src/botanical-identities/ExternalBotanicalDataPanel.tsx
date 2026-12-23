@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { FieldLabel } from "../components/FieldLabel";
 import { useEffect, useState, type SyntheticEvent } from "react";
 
@@ -59,6 +60,7 @@ export function ExternalBotanicalDataPanel({
   view?: "all" | "source" | "occurrences";
 }) {
   const auth = useAuth();
+  const canWrite = useCanWrite();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -180,7 +182,7 @@ export function ExternalBotanicalDataPanel({
     }
   }
 
-  const showSearch = !link || changing;
+  const showSearch = canWrite && (!link || changing);
   return (
     <section
       className={`external-botany external-botany--${view}`}
@@ -256,48 +258,52 @@ export function ExternalBotanicalDataPanel({
             >
               {t("externalBotanicalDataPanel.viewTaxonOnGbif")}
             </a>
-            <button
-              className="button--secondary"
-              disabled={busyId !== null}
-              type="button"
-              onClick={() => void refresh()}
-            >
-              {busyId === "refresh"
-                ? t("externalBotanicalDataPanel.refreshing")
-                : t("externalBotanicalDataPanel.refresh")}
-            </button>
-            <OverflowMenu
-              ariaLabel={t(
-                "externalBotanicalDataPanel.moreExternalBotanicalDataActions",
-              )}
-            >
+            {canWrite && (
               <>
                 <button
                   className="button--secondary"
                   disabled={busyId !== null}
                   type="button"
-                  onClick={() => {
-                    setChanging((value) => !value);
-                  }}
+                  onClick={() => void refresh()}
                 >
-                  {changing
-                    ? t("externalBotanicalDataPanel.cancelChange")
-                    : t("externalBotanicalDataPanel.changeLink")}
+                  {busyId === "refresh"
+                    ? t("externalBotanicalDataPanel.refreshing")
+                    : t("externalBotanicalDataPanel.refresh")}
                 </button>
-                <button
-                  className="button--danger"
-                  disabled={busyId !== null}
-                  type="button"
-                  onClick={() => {
-                    void remove();
-                  }}
+                <OverflowMenu
+                  ariaLabel={t(
+                    "externalBotanicalDataPanel.moreExternalBotanicalDataActions",
+                  )}
                 >
-                  {busyId === "unlink"
-                    ? t("externalBotanicalDataPanel.unlinking")
-                    : t("externalBotanicalDataPanel.unlink")}
-                </button>
+                  <>
+                    <button
+                      className="button--secondary"
+                      disabled={busyId !== null}
+                      type="button"
+                      onClick={() => {
+                        setChanging((value) => !value);
+                      }}
+                    >
+                      {changing
+                        ? t("externalBotanicalDataPanel.cancelChange")
+                        : t("externalBotanicalDataPanel.changeLink")}
+                    </button>
+                    <button
+                      className="button--danger"
+                      disabled={busyId !== null}
+                      type="button"
+                      onClick={() => {
+                        void remove();
+                      }}
+                    >
+                      {busyId === "unlink"
+                        ? t("externalBotanicalDataPanel.unlinking")
+                        : t("externalBotanicalDataPanel.unlink")}
+                    </button>
+                  </>
+                </OverflowMenu>
               </>
-            </OverflowMenu>
+            )}
           </div>
         </article>
       )}

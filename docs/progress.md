@@ -2,6 +2,23 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — The public demo offers only what it can do (follow-up of `DEMO-003`)
+
+- `fix/demo-readonly-actions` from `origin/main` `fe2693d7` (writer `claude-demo-actions`; frontend
+  and documentation only, no migration, no contract change).
+- One rule, `useCanWrite()`, replaces the per-page guesses from the CSRF token, which the Android app
+  always has. Pages, record menus, bulk selection, empty states, workspace cards and the command
+  palette leave out what changes data; reading actions such as **Print label** and **Show QR code**
+  stay. Addresses of forms open their reading page; Record and Field capture show one short notice.
+- The offline pages of an owner use the same rule, so Today no longer shows the disabled Record
+  panel there. Field capture without a connection is unchanged.
+- Checked in Chromium on a disposable showcase instance: 133 addresses at desktop width and 139 at
+  phone width, with tabs and menus, had no control left that starts a change and sent only GET
+  requests; the seven tour steps work; as the owner, every action found before is still there.
+  Offline reading is covered by its tests. Not run: a real Android device.
+- Checks: `make format-check`, `make lint`, `make typecheck`, `make doc-links` and
+  `make test-frontend` (2,302 tests).
+
 ## 2026-12-23 — Batch beta16-d (fourth of beta.16)
 
 - `ci/batch-beta16-d` from `origin/main` `e3f01174`: refreshed backend packages, bounded Dependabot

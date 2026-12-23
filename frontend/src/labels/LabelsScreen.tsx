@@ -1,3 +1,4 @@
+import { WriteOnly } from "../components/WriteOnly";
 import { useAnnounce } from "../components/announcer/context";
 import { LoadingRegion, SkeletonText } from "../components/async/Skeleton";
 import { PageFrame } from "../components/PageFrame";
@@ -316,16 +317,18 @@ export function LabelsScreen({
               </p>
             )}
           </div>
-          <ActionButton
-            icon="edit"
-            type="button"
-            className="button--secondary"
-            onClick={() => {
-              setEditingQr(true);
-            }}
-          >
-            {t("labelsScreen.editQrDestination")}
-          </ActionButton>
+          <WriteOnly>
+            <ActionButton
+              icon="edit"
+              type="button"
+              className="button--secondary"
+              onClick={() => {
+                setEditingQr(true);
+              }}
+            >
+              {t("labelsScreen.editQrDestination")}
+            </ActionButton>
+          </WriteOnly>
         </section>
       )}
       {editingQr && configuration.status === "ready" && (
@@ -381,18 +384,20 @@ export function LabelsScreen({
                   {t("labelsScreen.default")}
                 </span>
               ) : (
-                <button
-                  type="button"
-                  className="button--secondary"
-                  disabled={configuration.status !== "ready" || savingDefault}
-                  onClick={() => {
-                    void setAsDefault();
-                  }}
-                >
-                  {savingDefault
-                    ? t("labelsScreen.saving")
-                    : t("labelsScreen.setAsDefault")}
-                </button>
+                <WriteOnly>
+                  <button
+                    type="button"
+                    className="button--secondary"
+                    disabled={configuration.status !== "ready" || savingDefault}
+                    onClick={() => {
+                      void setAsDefault();
+                    }}
+                  >
+                    {savingDefault
+                      ? t("labelsScreen.saving")
+                      : t("labelsScreen.setAsDefault")}
+                  </button>
+                </WriteOnly>
               )}
             </div>
             {defaultError && <p role="alert">{defaultError}</p>}

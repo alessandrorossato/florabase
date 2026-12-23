@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { ActionButton } from "../components/Action";
 import { NotRecordedInline } from "../components/detail/FactsList";
 import { Field } from "../components/form/Field";
@@ -132,6 +133,7 @@ export function BotanicalProfilePanel({
   onEditStateChange?: (dirty: boolean, pending: boolean) => void;
 }) {
   const auth = useAuth();
+  const canWrite = useCanWrite();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -373,7 +375,8 @@ export function BotanicalProfilePanel({
               {t("botanicalProfilePanel.checkWcvpOrigin")}
             </button>
           )}
-          {onEditRequest &&
+          {canWrite &&
+            onEditRequest &&
             !editing &&
             loadState.status === "ready" &&
             loadState.profile && (
@@ -502,7 +505,7 @@ export function BotanicalProfilePanel({
           {loadState.profile === null ? (
             <div className="profile-empty">
               <p>{t("botanicalProfilePanel.noBotanicalProfileYet")}</p>
-              {!editing && (
+              {canWrite && !editing && (
                 <button
                   className="button--primary"
                   type="button"
@@ -554,7 +557,7 @@ export function BotanicalProfilePanel({
                   })}
                 </div>
               )}
-              {!editing && !onEditRequest && (
+              {canWrite && !editing && !onEditRequest && (
                 <ActionButton
                   icon="edit"
                   className="button--secondary"

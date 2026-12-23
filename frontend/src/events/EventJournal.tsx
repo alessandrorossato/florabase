@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { ActionButton } from "../components/Action";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import { FieldLabel } from "../components/FieldLabel";
@@ -258,6 +259,7 @@ export function EventJournal({
 }) {
   const auth = useAuth();
   const lookOnly = useLookOnly();
+  const canWrite = useCanWrite() && !lookOnly;
   const { capability, sessionExpired } = auth;
   const journal = useJournalReader();
   const entryForm = useRef<HTMLFormElement>(null);
@@ -268,7 +270,7 @@ export function EventJournal({
   const [filter, setFilter] = useState<EventFilter>("all");
   // "?entry=new" (Record sheet, palette) or UX-10 one-click CTA opens this form once.
   const [editor, setEditor] = useState<EventResponse | "create" | null>(() =>
-    hasEntryRequest() || openCreateRequest > 0 ? "create" : null,
+    canWrite && (hasEntryRequest() || openCreateRequest > 0) ? "create" : null,
   );
   const lastCreateRequest = useRef(openCreateRequest);
   useEffect(() => {
@@ -593,7 +595,7 @@ export function EventJournal({
           <p className="eyebrow">{t("eventJournal.journal")}</p>
           <h4 id={`events-${targetId}`}>{t("eventJournal.journalEntries")}</h4>
         </div>
-        {!lookOnly && (
+        {canWrite && (
           <button
             className="button--primary"
             type="button"
@@ -640,7 +642,7 @@ export function EventJournal({
         <div className="event-empty">
           <h5>{t("eventJournal.noJournalEntriesYet")}</h5>
           <p>{t("eventJournal.entriesRecordObservationsCultivationWork")}</p>
-          {!lookOnly && (
+          {canWrite && (
             <button
               className="button--primary"
               type="button"
@@ -651,7 +653,7 @@ export function EventJournal({
               {t("eventJournal.addTheFirstEntry")}
             </button>
           )}
-          {!lookOnly && (
+          {canWrite && (
             <button
               type="button"
               className="button--secondary"
@@ -772,7 +774,7 @@ export function EventJournal({
                         >
                           {t("eventJournal.photos")}
                         </button>
-                        {!lookOnly &&
+                        {canWrite &&
                           !item.harvest_id &&
                           !["extraction", "reintegration"].includes(
                             item.kind,
@@ -796,6 +798,7 @@ export function EventJournal({
                             {t("eventJournal.openStructuredHarvest")}
                           </a>
                         ) : item.operation_kind ? (
+                          canWrite &&
                           item.kind === "extraction" &&
                           item.operation_status === "applied" &&
                           item.resulting_plant ? (
@@ -813,7 +816,7 @@ export function EventJournal({
                                 : t("eventJournal.authoritativeOperation")}
                             </span>
                           )
-                        ) : lookOnly ? null : (
+                        ) : !canWrite ? null : (
                           <button
                             type="button"
                             className="button--secondary"

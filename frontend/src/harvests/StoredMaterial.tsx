@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
@@ -187,6 +188,7 @@ export function StoredMaterialSection({
   dispositionRequest?: { seq: number; inventoryId: string } | null;
 }) {
   const operationReturn = useRef<HTMLElement | null>(null);
+  const canWrite = useCanWrite();
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
@@ -447,22 +449,24 @@ export function StoredMaterialSection({
                         }}
                       >
                         {!inventory ? (
-                          <button
-                            type="button"
-                            className="button--secondary"
-                            onClick={() => {
-                              setEditor({ item });
-                            }}
-                          >
-                            {t("storedMaterial.trackStoredMaterial")}
-                          </button>
+                          canWrite && (
+                            <button
+                              type="button"
+                              className="button--secondary"
+                              onClick={() => {
+                                setEditor({ item });
+                              }}
+                            >
+                              {t("storedMaterial.trackStoredMaterial")}
+                            </button>
+                          )
                         ) : (
                           <OverflowMenu
                             ariaLabel={t("storedMaterial.moreActions", {
                               materialLabel,
                             })}
                           >
-                            {inventory.state === "active" && (
+                            {canWrite && inventory.state === "active" && (
                               <button
                                 type="button"
                                 className="button--secondary"
@@ -477,7 +481,7 @@ export function StoredMaterialSection({
                                 {t("storedMaterial.recordDisposition")}
                               </button>
                             )}
-                            {inventory.state === "active" && (
+                            {canWrite && inventory.state === "active" && (
                               <button
                                 type="button"
                                 className="button--secondary"
@@ -497,7 +501,8 @@ export function StoredMaterialSection({
                             >
                               {t("storedMaterial.movesHistory")}
                             </button>
-                            {inventory.state === "active" &&
+                            {canWrite &&
+                              inventory.state === "active" &&
                               item.material_kind === "seed" && (
                                 <button
                                   type="button"
@@ -531,17 +536,19 @@ export function StoredMaterialSection({
                             >
                               {t("storedMaterial.printLabel")}
                             </ActionLink>
-                            <ActionButton
-                              icon="edit"
-                              type="button"
-                              className="button--secondary"
-                              onClick={() => {
-                                setEditor({ item, inventory });
-                              }}
-                            >
-                              {t("storedMaterial.editStoredMaterial")}
-                            </ActionButton>
-                            {!inventory.has_dispositions && (
+                            {canWrite && (
+                              <ActionButton
+                                icon="edit"
+                                type="button"
+                                className="button--secondary"
+                                onClick={() => {
+                                  setEditor({ item, inventory });
+                                }}
+                              >
+                                {t("storedMaterial.editStoredMaterial")}
+                              </ActionButton>
+                            )}
+                            {canWrite && !inventory.has_dispositions && (
                               <button
                                 type="button"
                                 className="button--secondary"
@@ -730,6 +737,7 @@ export function StoredMaterialDirectory({
   surfaces,
 }: { actions?: ReactNode; surfaces?: ReactNode } = {}) {
   const recordIdentities = useContext(RecordIdentities);
+  const canWrite = useCanWrite();
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
@@ -1076,6 +1084,7 @@ export function StoredMaterialDirectory({
                     }
                   : {
                       label: t("harvestScreen.recordHarvest"),
+                      writes: true,
                       variant: "primary",
                       href: "#/harvests?action=create",
                     }
@@ -1174,7 +1183,8 @@ export function StoredMaterialDirectory({
                             {rowContent}
                           </DirectoryTrigger>
                         )}
-                        {!bulk.active &&
+                        {canWrite &&
+                          !bulk.active &&
                           row.material_kind === "seed" &&
                           row.state === "active" && (
                             <div className="ui-directory-record-actions">

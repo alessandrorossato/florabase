@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { useShownHash } from "../shell/shownPage";
 import { DetailLoading } from "../components/CollectionUI";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
@@ -199,6 +200,7 @@ export function MediaScreen({
   initialEdit?: boolean;
 }) {
   const auth = useAuth();
+  const canWrite = useCanWrite();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -545,44 +547,46 @@ export function MediaScreen({
           {hostname(d.image_url) ?? t("mediaScreen.itsSource")}.
         </p>
       )}
-      <div className="actions">
-        <button
-          type="button"
-          disabled={pending || d.deletion_pending}
-          onClick={() => {
-            void action(
-              async () => {
-                await (d.content_url ? refreshLocalCopy : saveLocalCopy)(
-                  d.id,
-                  token,
-                  capability,
-                );
-              },
-              d.content_url
-                ? t("mediaScreen.localCopyRefreshed")
-                : t("mediaScreen.localCopySaved"),
-            );
-          }}
-        >
-          {pending
-            ? t("mediaScreen.savingLocalCopy")
-            : d.content_url
-              ? t("mediaScreen.refreshLocalCopy")
-              : t("mediaScreen.saveLocalCopy")}
-        </button>
-        {(d.content_url !== null || d.local_copy_cleanup_pending) && (
+      {canWrite && (
+        <div className="actions">
           <button
             type="button"
-            className="button--secondary"
             disabled={pending || d.deletion_pending}
             onClick={() => {
-              setRemoving("copy");
+              void action(
+                async () => {
+                  await (d.content_url ? refreshLocalCopy : saveLocalCopy)(
+                    d.id,
+                    token,
+                    capability,
+                  );
+                },
+                d.content_url
+                  ? t("mediaScreen.localCopyRefreshed")
+                  : t("mediaScreen.localCopySaved"),
+              );
             }}
           >
-            {t("mediaScreen.removeLocalCopy")}
+            {pending
+              ? t("mediaScreen.savingLocalCopy")
+              : d.content_url
+                ? t("mediaScreen.refreshLocalCopy")
+                : t("mediaScreen.saveLocalCopy")}
           </button>
-        )}
-      </div>
+          {(d.content_url !== null || d.local_copy_cleanup_pending) && (
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={pending || d.deletion_pending}
+              onClick={() => {
+                setRemoving("copy");
+              }}
+            >
+              {t("mediaScreen.removeLocalCopy")}
+            </button>
+          )}
+        </div>
+      )}
       {d.local_copy_cleanup_pending && (
         <p role="status">{t("mediaScreen.previousLocalCopyCleanupIs")}</p>
       )}
@@ -663,15 +667,17 @@ export function MediaScreen({
                 <SavedViews surface="media" state={view.savedState} />
               }
               actions={
-                <button
-                  className="button--primary"
-                  type="button"
-                  onClick={() => {
-                    setEditor("new");
-                  }}
-                >
-                  {t("mediaScreen.addNewMedia")}
-                </button>
+                canWrite && (
+                  <button
+                    className="button--primary"
+                    type="button"
+                    onClick={() => {
+                      setEditor("new");
+                    }}
+                  >
+                    {t("mediaScreen.addNewMedia")}
+                  </button>
+                )
               }
               filters={
                 <>
@@ -955,85 +961,87 @@ export function MediaScreen({
                               })}
                             </p>
                           </div>
-                          <div className="actions">
-                            <ActionButton
-                              icon="edit"
-                              type="button"
-                              className="button--secondary"
-                              disabled={pending || detail.deletion_pending}
-                              onClick={() => {
-                                setEditingLink(link);
-                              }}
-                            >
-                              {t("mediaScreen.editLinkDetails")}
-                            </ActionButton>
-                            {(link.target_type === "seed_lot" ||
-                              link.target_type === "plant" ||
-                              link.target_type === "plant_group" ||
-                              link.target_type === "harvest" ||
-                              link.target_type === "supplier") && (
-                              <button
+                          {canWrite && (
+                            <div className="actions">
+                              <ActionButton
+                                icon="edit"
                                 type="button"
                                 className="button--secondary"
                                 disabled={pending || detail.deletion_pending}
                                 onClick={() => {
-                                  const type = link.target_type;
-                                  if (
-                                    type !== "seed_lot" &&
-                                    type !== "plant" &&
-                                    type !== "plant_group" &&
-                                    type !== "harvest" &&
-                                    type !== "supplier"
-                                  )
-                                    return;
-                                  void action(
-                                    async () => {
-                                      if (link.is_primary)
-                                        await clearPrimaryPhoto(
-                                          type,
-                                          link.target_id,
-                                          token,
-                                          capability,
-                                        );
-                                      else
-                                        await setPrimaryPhoto(
-                                          type,
-                                          link.target_id,
-                                          {
-                                            kind: detail.kind,
-                                            photo_id: link.id,
-                                          },
-                                          token,
-                                          capability,
-                                        );
-                                    },
-                                    link.is_primary
-                                      ? t(
-                                          "mediaScreen.primaryDesignationCleared",
-                                        )
-                                      : t(
-                                          "mediaScreen.primaryImageSelectedForThis",
-                                        ),
-                                  );
+                                  setEditingLink(link);
                                 }}
                               >
-                                {link.is_primary
-                                  ? t("mediaScreen.clearPrimary")
-                                  : t("mediaScreen.setAsPrimary")}
+                                {t("mediaScreen.editLinkDetails")}
+                              </ActionButton>
+                              {(link.target_type === "seed_lot" ||
+                                link.target_type === "plant" ||
+                                link.target_type === "plant_group" ||
+                                link.target_type === "harvest" ||
+                                link.target_type === "supplier") && (
+                                <button
+                                  type="button"
+                                  className="button--secondary"
+                                  disabled={pending || detail.deletion_pending}
+                                  onClick={() => {
+                                    const type = link.target_type;
+                                    if (
+                                      type !== "seed_lot" &&
+                                      type !== "plant" &&
+                                      type !== "plant_group" &&
+                                      type !== "harvest" &&
+                                      type !== "supplier"
+                                    )
+                                      return;
+                                    void action(
+                                      async () => {
+                                        if (link.is_primary)
+                                          await clearPrimaryPhoto(
+                                            type,
+                                            link.target_id,
+                                            token,
+                                            capability,
+                                          );
+                                        else
+                                          await setPrimaryPhoto(
+                                            type,
+                                            link.target_id,
+                                            {
+                                              kind: detail.kind,
+                                              photo_id: link.id,
+                                            },
+                                            token,
+                                            capability,
+                                          );
+                                      },
+                                      link.is_primary
+                                        ? t(
+                                            "mediaScreen.primaryDesignationCleared",
+                                          )
+                                        : t(
+                                            "mediaScreen.primaryImageSelectedForThis",
+                                          ),
+                                    );
+                                  }}
+                                >
+                                  {link.is_primary
+                                    ? t("mediaScreen.clearPrimary")
+                                    : t("mediaScreen.setAsPrimary")}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="button--danger"
+                                disabled={pending}
+                                onClick={() => {
+                                  setError(null);
+                                  setRemoving(link);
+                                }}
+                              >
+                                {t("mediaScreen.unlinkFromThisRecord")}
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              className="button--danger"
-                              disabled={pending}
-                              onClick={() => {
-                                setError(null);
-                                setRemoving(link);
-                              }}
-                            >
-                              {t("mediaScreen.unlinkFromThisRecord")}
-                            </button>
-                          </div>
+                            </div>
+                          )}
                         </li>
                       );
                     })}
@@ -1054,34 +1062,37 @@ export function MediaScreen({
                   </ul>
                 )}
               </section>
-              {detail.kind === "external" &&
+              {canWrite &&
+                detail.kind === "external" &&
                 detail.content_url &&
                 localCopy(detail)}
             </div>
-            <section className="media-delete-section">
-              <h3>{t("mediaScreen.deleteMediaAsset")}</h3>
-              <p>
-                {detail.can_delete
-                  ? t("mediaScreen.thisAssetIsFullyUnreferenced")
-                  : t("mediaScreen.deletionBlockedRecordLinkS", {
-                      collection_link_count: detail.collection_link_count,
-                      cover_reference_count: detail.cover_reference_count,
-                    })}
-              </p>
-              <button
-                className="button--danger"
-                type="button"
-                disabled={pending || !detail.can_delete}
-                onClick={() => {
-                  setError(null);
-                  setRemoving("asset");
-                }}
-              >
-                {detail.deletion_pending
-                  ? t("mediaScreen.retryAssetDeletion")
-                  : t("mediaScreen.deleteMediaAsset")}
-              </button>
-            </section>
+            {canWrite && (
+              <section className="media-delete-section">
+                <h3>{t("mediaScreen.deleteMediaAsset")}</h3>
+                <p>
+                  {detail.can_delete
+                    ? t("mediaScreen.thisAssetIsFullyUnreferenced")
+                    : t("mediaScreen.deletionBlockedRecordLinkS", {
+                        collection_link_count: detail.collection_link_count,
+                        cover_reference_count: detail.cover_reference_count,
+                      })}
+                </p>
+                <button
+                  className="button--danger"
+                  type="button"
+                  disabled={pending || !detail.can_delete}
+                  onClick={() => {
+                    setError(null);
+                    setRemoving("asset");
+                  }}
+                >
+                  {detail.deletion_pending
+                    ? t("mediaScreen.retryAssetDeletion")
+                    : t("mediaScreen.deleteMediaAsset")}
+                </button>
+              </section>
+            )}
           </article>
         )
       ) : (
@@ -1124,6 +1135,7 @@ export function MediaScreen({
                           }
                         : {
                             label: t("mediaScreen.addFirstMedia"),
+                            writes: true,
                             variant: "primary",
                             onClick: () => {
                               setEditor("new");

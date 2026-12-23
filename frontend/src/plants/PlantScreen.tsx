@@ -1,3 +1,5 @@
+import { WriteOnly } from "../components/WriteOnly";
+import { useCanWrite } from "../auth/useCanWrite";
 import { useRowQuickActions } from "../bulk/useRowQuickActions";
 import {
   DirectorySkeleton,
@@ -554,7 +556,7 @@ function Detail({
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
-  const canWrite = Boolean(activeCsrfToken(auth.state));
+  const canWrite = useCanWrite();
 
   const value = record.value;
   const currentRecordKey = recordKey(record);
@@ -753,6 +755,7 @@ function Detail({
       label: tLabels("labelQrDialog.showQrCode"),
       icon: "qr" as const,
       quick: true,
+      reads: true,
       onSelect: (trigger) => {
         qrTrigger.current = trigger;
         setShowQr(true);
@@ -762,6 +765,7 @@ function Detail({
       id: "print",
       label: t("plantScreen.printLabel"),
       icon: "print" as const,
+      reads: true,
       href: labelComposerHref(
         record.kind === "plant" ? "plant" : "plant-group",
         value.id,
@@ -3778,7 +3782,7 @@ export function PlantScreen({
                         : []),
                     ]}
                     actions={
-                      <>
+                      <WriteOnly>
                         <ActionButton
                           icon="add"
                           type="button"
@@ -3794,7 +3798,7 @@ export function PlantScreen({
                         >
                           {t("plantScreen.newPlantOrGroup")}
                         </ActionButton>
-                      </>
+                      </WriteOnly>
                     }
                   />
                 }
@@ -3879,6 +3883,7 @@ export function PlantScreen({
                         references.identities.length > 0
                           ? {
                               label: t("plantScreen.addFirstPlant"),
+                              writes: true,
                               variant: "primary",
                               onClick: () => {
                                 startCreate();

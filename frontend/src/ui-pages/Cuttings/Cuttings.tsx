@@ -1,3 +1,4 @@
+import { WriteOnly } from "../../components/WriteOnly";
 import { useRowQuickActions } from "../../bulk/useRowQuickActions";
 import {
   DirectorySkeleton,
@@ -337,18 +338,20 @@ function CuttingsDirectory({
                 <SavedViews surface="cuttings" state={directory.savedState} />
               }
               actions={
-                <a
-                  className="button-link button--primary"
-                  ref={fallback}
-                  data-collection-return="create"
-                  href={
-                    sourceId
-                      ? `#/cuttings/new?sourceType=${sourceType ?? "plant"}&source=${sourceId}`
-                      : "#/cuttings/new"
-                  }
-                >
-                  {t("cuttings.takeOrAddCuttings")}
-                </a>
+                <WriteOnly>
+                  <a
+                    className="button-link button--primary"
+                    ref={fallback}
+                    data-collection-return="create"
+                    href={
+                      sourceId
+                        ? `#/cuttings/new?sourceType=${sourceType ?? "plant"}&source=${sourceId}`
+                        : "#/cuttings/new"
+                    }
+                  >
+                    {t("cuttings.takeOrAddCuttings")}
+                  </a>
+                </WriteOnly>
               }
               filters={shownFilters.map((name) => (
                 <DirectoryFilterSelect
@@ -426,6 +429,7 @@ function CuttingsDirectory({
                       }
                     : {
                         label: t("cuttings.addFirstCutting"),
+                        writes: true,
                         variant: "primary",
                         href: sourceId
                           ? `#/cuttings/new?sourceType=${sourceType ?? "plant"}&source=${encodeURIComponent(sourceId)}`

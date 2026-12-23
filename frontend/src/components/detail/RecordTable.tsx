@@ -1,3 +1,4 @@
+import { useCanWrite } from "../../auth/useCanWrite";
 import { useMemo, useState, type ReactNode } from "react";
 import { Icon } from "../Icon";
 import { OverflowMenu } from "../ReferenceUI";
@@ -36,7 +37,7 @@ export function RecordTable<T extends { id: string }>({
   summary,
   statusOptions,
   getStatus,
-  rowActions,
+  rowActions: editingActions,
   emptyMessage = t("detail.tableEmpty"),
   toolbarExtra,
 }: {
@@ -49,6 +50,8 @@ export function RecordTable<T extends { id: string }>({
   emptyMessage?: string;
   toolbarExtra?: ReactNode;
 }) {
+  // Every row action changes the record.
+  const rowActions = useCanWrite() ? editingActions : undefined;
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const filtered = useMemo(() => {
