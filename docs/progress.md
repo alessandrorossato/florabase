@@ -2,6 +2,23 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Safe restore, dependencies and test fixes
+
+- On `fix/safe-restore` from `origin/main` `2dc05929` (writer `claude-restore`; no migration, no API
+  change). `scripts/restore.sh` loads the dump into a second database in one transaction, copies the
+  current pair, exchanges the databases and undoes everything on failure; `SAFETY_COPY=no` opts out.
+  It uses only existing `attachment_artifacts.py` commands, so it also works with an older backend image.
+- `make smoke-restore` passed on disposable stacks: unloadable dump, failed copy, failed and mismatched
+  photo restore, Ctrl-C before and during the replacement, restore of the safety copy, missing database.
+- Dependabot #303: FastAPI 0.168.3, python-multipart 0.0.37, Ruff 0.17.8
+  ([baseline](develop/dependency-maintenance-baseline.md#dependabot-sweep-2026-12d)). Backend unit tests,
+  lint, types, `api-check` and the four upload integration suites passed.
+- Tests: `MaterialDeleteDialog` "blocks over the cap" waits for the dialog to open (failure reproduced
+  by delaying it); `SessionRecovery` loads its lazy workspaces before the tests (cold failure seen on
+  main, eight parallel runs passed after the change).
+- The update notice needed no change: `ASYNC-STATE-001` already gave it a persistent live region.
+- FULL not run here; it belongs to the batch.
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).

@@ -81,6 +81,9 @@ PY
   grep -Fq 'ATTACHMENTS_FILE' "${restore}" || fail "restore does not require attachment content"
   grep -Fq 'attachment_artifacts.py restore' "${restore}" || fail "restore does not restore content"
   grep -Fq 'attachment_artifacts.py verify' "${restore}" || fail "restore does not verify content"
+  grep -Fq -- '--single-transaction' "${restore}" || fail "restore does not load atomically"
+  ! grep -Fq 'dropdb --if-exists --force --username "$POSTGRES_USER" "$POSTGRES_DB"' "${restore}" ||
+    fail "restore drops the current database before the backup is loaded"
   grep -Fq 'ATTACHMENTS_FILE' "${makefile}" || fail "Make restore does not pass the content artifact"
 }
 
