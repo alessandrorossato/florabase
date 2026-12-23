@@ -65,6 +65,31 @@
   lists and an uncompressed `/api/v1/auth/`.
 - FULL is recorded by the batch receipt.
 
+## 2026-12-23 — Backend indirect dependency refresh and Python 3.15 / PostgreSQL 19 deferrals (`fix/deps-2026-12d`)
+
+- On `fix/deps-2026-12d` from `origin/main` `874a2f26` (writer `neon-deps-2026-12d`; no migration, no
+  product change). Refreshed indirect backend dependencies in three isolated commits (>24 h release
+  age; `pygments` `2.21.1` and `psycopg` `3.3.11` excluded as <24 h old, `sqlalchemy` kept on
+  `2.0.59`): Commit 1 (`fastapi` `0.168.3 → 0.168.4` + 19 indirect runtime/dev packages), Commit 2
+  (`starlette` `1.6.0 → 1.11.2`), Commit 3 (`pydantic` `2.13.4 → 2.14.4`, `pydantic-core`
+  `2.46.4 → 2.50.5`).
+- Regenerated OpenAPI under Pydantic `2.14.4`: 43 `Decimal` regex `pattern` lines removed in
+  `backend/openapi.json`, 6 in `backend/tests/fixtures/openapi-public-v1.json`, 0 changes in
+  `frontend/src/api/schema.d.ts`; public API meaning and runtime validation unchanged.
+- Added read-only `make dependency-outdated` and linked it in `docs/release/rel-01-tooling.md` and
+  [dependency-maintenance-baseline.md](develop/dependency-maintenance-baseline.md#indirect-backend-refresh-and-python-315--postgresql-19-deferrals-2026-12d).
+- Added bounded Dependabot Docker ignores in `.github/dependabot.yml` for `python` (`>=3.15, <3.16`,
+  #304) and `library/postgres` (`>=19, <20`, #302), extended `scripts/test-dependabot-policy.mjs`,
+  and documented the post-1.0 PostgreSQL 18→19 upgrade design with disposable `postgres:19.0-alpine`
+  dump/restore and integration-suite evidence (1,045/1,046 passed; sole failure asserts PG 18) in
+  [postgresql-19-upgrade.md](archive/DEPENDENCY-MAINTENANCE/postgresql-19-upgrade.md).
+- Checks (on rebuilt backend image holding the new versions): `make workflow-check` (including
+  `make test-dependabot-policy`, `make test-beta-images`, `make test-beta-runtime`), `make check`
+  (backend 1,875 passed @ 90.01% coverage, frontend 238 files / 2,198 tests, `api-check`,
+  `doc-links`), `make test-integration` (1,064 passed, 68 skipped), `make release-preflight-local`
+  (clean Trivy scan, `BETA_RELEASE_REHEARSAL_PASSED`), and `git diff --check origin/main HEAD`.
+  Canonical FULL belongs to independent review / batch assembly.
+
 ## 2026-12-23 — Batch beta16-a (first of beta.16)
 
 - `ci/batch-beta16-a` from `origin/main` `2dc05929`: safer `make restore` with Dependabot #303, stored
@@ -241,6 +266,24 @@
   ratchet, document links and the feature graph.
 - Rendered with a mock API at 1849, 1600, 1280 (light), 1200 and 390 px. Not run: `make check`, the
   FULL gate, and a check with the owner's collection on DEV.
+
+## 2026-12-23 — Native ARM64 image check and publication design (`MULTIARCH-001`)
+
+- On `ci/multiarch-001` from `origin/main` `2dc05929` (writer `neon-multiarch-001`; infrastructure and
+  design only, no migration, no change under `release/`).
+- Verified all 13 unique Alpine `v3.24` `apk` pins across `postgres/Dockerfile`, `backend/Dockerfile`,
+  and `frontend/Dockerfile` exist identically in both `x86_64` and `aarch64` `APKINDEX.tar.gz`.
+- Added informational `.github/workflows/arm64-images.yml` (`ubuntu-24.04-arm`, `contents: read`,
+  no secrets/push, weekly schedule, `workflow_dispatch`, and image-affecting `pull_request` paths)
+  backed by `scripts/arm64-images.py` and offline unit tests in `scripts/test-arm64-images.py` wired
+  into `make workflow-check`.
+- Documented the multi-architecture publication plan in
+  [publication-design.md](archive/MULTIARCH-001/publication-design.md), recommending publication in
+  `1.1` (`post-1.0`) rather than before `1.0`. Registered `MULTIARCH-001` as `in_progress` in
+  `docs/features.json` and `post-1.0` in `docs/release/scope-v1.json`.
+- Unproven locally: the native `linux/arm64` run on `ubuntu-24.04-arm` has not executed yet (this
+  workstation is `linux/amd64`; the same script passed locally with `--expected-platform linux/amd64`
+  and refused default `linux/arm64`).
 
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 

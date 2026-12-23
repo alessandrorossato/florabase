@@ -127,10 +127,14 @@ current supported line are still proposed.
 | Node (`frontend/Dockerfile`) | 24 | 25 and 26 | Node 26 no longer ships Corepack, so the image build fails (#262) | pnpm is installed and pinned without Corepack, or Node 24 approaches its end of life |
 | nginx (`frontend/Dockerfile`) | 1.30.9 | 1.31.x | Florabase follows the stable nginx branch (even minor); 1.31.x is mainline (#293) | nginx 1.32 stable is published |
 | TypeScript (`/mobile`) | 6.0 | 7.x | TypeScript 7 removes the JavaScript compiler API that `cap config` relies on: it failed under Node 22, while `cap sync` passed under Node 24 through Capacitor's fallback (#270) | The frontend and mobile toolchains move to TypeScript 7 together |
+| Python (`backend/Dockerfile`) | 3.14 | 3.15.x | Image build fails on the newer Alpine base (`apk` pins missing), `requires-python` is `>=3.14,<3.15`, and Python 3.14 remains supported for years (#304) | After 1.0, when a planned Python 3.15 runtime bump updates `requires-python`, `apk` pins and wheels together |
+| PostgreSQL (`postgres/Dockerfile`) | 18.6 | 19.x | On-disk cluster format changes; `florabase-postgres-entrypoint.sh` refuses PG 18 data on a PG 19 image, and backend `pg_dump` 18 cannot back up a PG 19 server (#302) | After 1.0, when the documented [PostgreSQL 18→19 upgrade path](../archive/DEPENDENCY-MAINTENANCE/postgresql-19-upgrade.md) and `postgresql19-client` backend update are scheduled together |
 
 **Review this table, and the deferrals above it, when preparing each release.** An `ignore` with
 `versions` also hides a security update inside the ignored range, so check the advisories of the
-version in use at the same time.
+version in use at the same time. Also run read-only `make dependency-outdated` to notice stale
+indirect backend packages that Dependabot does not propose because `backend/pyproject.toml` does not
+name them directly.
 
 ## Dependabot defer policy
 
@@ -389,3 +393,54 @@ for after 1.0.
   first boundary. Its new `FormParser` field limits do not apply, because Starlette drives
   `MultipartParser` with its own limits.
 - **Generated API contract:** unchanged under FastAPI 0.168.3.
+
+### Indirect backend refresh and Python 3.15 / PostgreSQL 19 deferrals (2026-12d)
+
+On `fix/deps-2026-12d` from `origin/main` `874a2f26` (no product change, no migration, no feature ID):
+
+- **Direct patch and indirect backend upgrades (three isolated commits, >24 h release-age filter):**
+  - Commit 1: `fastapi` `0.168.3 → 0.168.4` (`backend/pyproject.toml`), plus indirect runtime packages
+    `annotated-doc` `0.0.5 → 0.0.7`, `anyio` `4.14.2 → 4.16.0`, `argon2-cffi-bindings`
+    `26.1.0 → 26.2.0`, `certifi` `2026.10.18 → 2026.11.20`, `click` `8.5.0 → 8.5.1`, `greenlet`
+    `3.5.5 → 3.5.6`, `idna` `3.19 → 3.22`, `mako` `1.4.1 → 1.4.3`, `markupsafe` `3.0.3 → 3.0.4`,
+    `opentelemetry-api` `1.45.1 → 1.46.2`, `pycparser` `3.0 → 3.12`, `python-dotenv`
+    `1.2.3 → 1.2.4`, `typing-inspection` `0.4.4 → 0.4.5`, and dev-only indirect packages `build`
+    `1.5.0 → 1.6.1`, `coverage` `7.15.4 → 7.18.0`, `iniconfig` `2.3.0 → 2.3.1`, `packaging`
+    `26.3 → 26.4`, `pluggy` `1.6.0 → 1.7.0`, `pyproject-hooks` `1.2.0 → 1.3.3`.
+  - Commit 2: `starlette` `1.6.0 → 1.11.2`.
+  - Commit 3: `pydantic` `2.13.4 → 2.14.4` and `pydantic-core` `2.46.4 → 2.50.5`.
+  - **Excluded (<24 h old on 2026-12-23):** `pygments` `2.21.1` (kept `2.21.0`) and `psycopg` /
+    `psycopg-binary` `3.3.11` (kept `3.3.10`). `sqlalchemy` stays on `2.0.59`.
+- **Release-note and security review:**
+  - **Starlette `1.6.0 → 1.11.2`:** Form/upload limits unchanged (`max_fields=1000`,
+    `max_files=1000`, `max_part_size=1 MiB`); 1.7.0 returns HTTP 400 on invalid multipart input;
+    1.10.0 streamlines URL-encoded `FormParser`; 1.11.0 decodes multipart text as UTF-8 with
+    `latin-1` fallback regardless of outer `charset`. Florabase uses pure ASGI middlewares in
+    `main.py` (no `BaseHTTPMiddleware`). `FileResponse` (used by `attachments/api.py`) stops on
+    client disconnect (1.8.0), ignores `Range` on non-200 / non-GET-HEAD / weak `If-Range`
+    (1.7.0–1.10.0), and uses descriptor-based `os.fstat(fd)` (1.11.1). `StreamingResponse` (used by
+    `data_export/api.py`) normalizes typed `memoryview` chunks (1.11.0). `TestClient` streams
+    responses (1.9.0) and drops deprecated AnyIO `BlockingPortal` imports (1.7.0). Security/hardening
+    fixes: trailing-newline route anchor `\Z` (1.11.1), bounded compound route parameter matching
+    against regex backtracking (1.11.2), Windows `StaticFiles` colon rejection (1.11.2, not used).
+  - **Pydantic `2.13.4 → 2.14.4` / `pydantic-core` `2.46.4 → 2.50.5`:** Includes four upstream
+    security fixes — `GHSA-gj4f-r7mf-jjxh` (CVE-2026-133426, `Fraction` unbounded exponent),
+    `GHSA-955g-x97g-8mcp` (CVE-2026-133428, `MultiHostUrl` quadratic parsing), `GHSA-qpmf-fgh3-ff25`
+    (CVE-2026-133429, `extra='allow'` JSON key validation bypass) and `GHSA-3r8g-cqwr-jr29`
+    (CVE-2026-133424, aliased `TypedDict`/dataclass extra-data overwrite); Florabase does not use
+    those constructs (no exploitability claimed). `SecretStr`/`SecretBytes` gain constant-time
+    comparison (2.14.0). Validation behaviour and error messages are unchanged for Florabase.
+  - **Generated API contract:** Pydantic 2.14 removes the non-standard lookahead regex `pattern`
+    from `Decimal` string branches in JSON Schema (`backend/openapi.json`: 43 removed `pattern`
+    lines; `backend/tests/fixtures/openapi-public-v1.json`: 6 removed `pattern` lines;
+    `frontend/src/api/schema.d.ts`: 0 changes). Runtime `Decimal` validation and public API meaning
+    are unchanged (`test_public_api_contract.py` reports zero breaking changes).
+- **Stale indirect detection:** Added read-only `make dependency-outdated` (mounts `backend`
+  read-only and runs `pip-compile --upgrade --dry-run`) and linked it in the release-preparation
+  checklist ([rel-01-tooling.md](../release/rel-01-tooling.md)).
+- **Docker deferrals:** Added bounded Dependabot ignores in `.github/dependabot.yml` for `python`
+  (`>=3.15, <3.16`, #304) and `library/postgres` (`>=19, <20`, #302), with boundary and pin
+  assertions in `scripts/test-dependabot-policy.mjs`. Python 3.14 and PostgreSQL 18.x updates
+  (including digest bumps) remain eligible.
+- **PostgreSQL 19 upgrade design:** Recorded in
+  [postgresql-19-upgrade.md](../archive/DEPENDENCY-MAINTENANCE/postgresql-19-upgrade.md).
