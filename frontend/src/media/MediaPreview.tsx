@@ -5,33 +5,33 @@ import { getT } from "../i18n";
 import { mediaCatalog } from "../i18n/catalogs/media";
 const t = getT(mediaCatalog);
 
+/** Shows only the copy stored in Florabase; the source host is never contacted. */
 export function MediaPreview({
   asset,
   full = false,
-  allowExternal = false,
 }: {
   asset: MediaAsset;
   full?: boolean;
-  allowExternal?: boolean;
 }) {
-  const [loadExternal, setLoadExternal] = useState(false);
   const [broken, setBroken] = useState(false);
   const alt =
     asset.title ?? asset.original_filename ?? t("mediaPreview.mediaImage");
-  const rawSrc = asset.deletion_pending
-    ? null
-    : asset.content_url != null
-      ? full
-        ? asset.content_url
-        : asset.thumbnail_url
-      : loadExternal
-        ? asset.image_url
-        : null;
+  const stored = !asset.deletion_pending && asset.content_url != null;
+  const rawSrc = stored
+    ? full
+      ? asset.content_url
+      : asset.thumbnail_url
+    : null;
   const [mediaTarget, media] = useProtectedImage({
     rawUrl: rawSrc,
     onError: () => {
       setBroken(true);
     },
+  });
+  // An original can take a while; its thumbnail stands in until it arrives.
+  const [standInTarget, standIn] = useProtectedImage({
+    rawUrl: stored && full ? asset.thumbnail_url : null,
+    lazy: false,
   });
   if (broken || media.failed)
     return (
@@ -39,7 +39,7 @@ export function MediaPreview({
         {t("mediaPreview.imageUnavailable")}
       </div>
     );
-  if (rawSrc && media.src && !asset.deletion_pending)
+  if (rawSrc && media.src)
     return (
       <img
         ref={mediaTarget}
@@ -54,8 +54,28 @@ export function MediaPreview({
         }}
       />
     );
+  if (rawSrc)
+    return (
+      <div ref={mediaTarget} className="media-loading">
+        {standIn.src ? (
+          <img
+            ref={standInTarget}
+            className="media-image"
+            src={standIn.src}
+            alt=""
+          />
+        ) : (
+          <div className="media-image media-placeholder" />
+        )}
+        {full && (
+          <p className="media-loading__status" role="status">
+            {t("mediaPreview.loadingImage")}
+          </p>
+        )}
+      </div>
+    );
   return (
-    <div ref={mediaTarget} className="media-image media-placeholder">
+    <div className="media-image media-placeholder">
       <span aria-hidden="true">▧</span>
       <span>
         {asset.deletion_pending
@@ -64,27 +84,6 @@ export function MediaPreview({
             ? t("mediaPreview.notStoredLocally")
             : t("mediaPreview.imageUnavailable")}
       </span>
-      {allowExternal &&
-        asset.kind === "external" &&
-        asset.image_url &&
-        !asset.deletion_pending && (
-          <>
-            <p>
-              {t("mediaPreview.loadingContactsAndSharesNormal", {
-                hostname: new URL(asset.image_url).hostname,
-              })}
-            </p>
-            <button
-              type="button"
-              className="button--secondary"
-              onClick={() => {
-                setLoadExternal(true);
-              }}
-            >
-              {t("mediaPreview.previewOnce")}
-            </button>
-          </>
-        )}
     </div>
   );
 }

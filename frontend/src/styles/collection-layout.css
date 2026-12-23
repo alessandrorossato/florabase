@@ -709,6 +709,21 @@
     margin: 0;
     font-size: 0.8rem;
   }
+  .media-loading {
+    position: relative;
+    min-width: 0;
+  }
+  .media-loading__status {
+    position: absolute;
+    inset-block-end: var(--space-3);
+    inset-inline-start: var(--space-3);
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-small);
+    background: var(--surface);
+    color: var(--text);
+    font: var(--type-small);
+  }
   .media-pagination {
     padding: 1rem 0 0.5rem;
     flex-wrap: wrap;

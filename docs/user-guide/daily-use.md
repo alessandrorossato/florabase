@@ -164,13 +164,13 @@ photos of your seed lots, sowings, plants, groups and harvests stay with those r
 3. In the **Set identity cover** dialog, choose where the image comes from:
    - **Upload local image**: choose an **Image file** (JPEG, PNG, or WebP; maximum 25 MiB).
    - **Use external image**: paste the **Image URL** (the image itself) and the **Source/page URL**
-     (the page where you found it), then tick the privacy notice. Florabase downloads and stores a
-     protected local copy automatically while keeping the source URL recorded.
+     (the page where you found it). Florabase downloads and stores a protected local copy
+     automatically while keeping the source URL recorded.
 4. Click **Save cover**.
 
 To replace the image later, click **Change cover**; to drop it, click **Remove cover**. Removing a
-cover keeps the image in the shared media library. If an external cover has no local copy yet, the
-**Photos** tab offers **Save local copy**.
+cover keeps the image in the shared media library. If an external cover has no local copy yet, a
+placeholder is shown and the **Photos** tab offers **Save local copy**.
 
 <!-- TODO(DOC-04 screenshot): Botanical identity Media tab with a cover image, highlight Change cover and Collection record photos -->
 

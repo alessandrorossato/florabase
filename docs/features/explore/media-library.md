@@ -141,9 +141,11 @@ This copies no binary. Photos also links to media detail. Shared attribution is 
 captions and order remain per record. Native controls and the existing trapped-focus PhotoDialog
 provide keyboard navigation, Escape closing and return to the initiating control.
 
-An **external reference** retains its canonical URL and attribution. **Preview once** explicitly
-loads a remote image in the current detail/Photos view, with `no-referrer`; it stores no snapshot.
-**Save local copy** explicitly fetches the image into Florabase's protected storage. The asset stays
+An **external reference** retains its canonical URL and attribution as the history of where the image
+came from. Media, Quick Preview and Photos show only the stored copy: they never load the remote
+image in the browser. While a stored original loads, its thumbnail stands in with **Loading image…**.
+**Save local copy** fetches the image into Florabase's protected storage. It is offered for older
+link-only references and for images whose download failed, also on the photo card. The asset stays
 external with the same UUID and references. A **local MediaAsset** remains a separate uploaded-image
 kind; saving an external snapshot creates no second MediaAsset.
 
@@ -153,8 +155,8 @@ not stored locally from local copy saved; detail records the saved UTC date. **R
 explicitly fetches the canonical URL and replaces the snapshot and derivatives; a failed fetch,
 decode or derivative preparation preserves the previous copy. **Remove local copy** confirms removal
 of saved bytes only and retains URL, attribution, links, captions/order, primary selections and covers.
-An absent copy returns to the existing external opt-in policy. BotanicalIdentity's acknowledged
-Botany cover permission remains separate and never authorizes automatic remote loads in Collection.
+An absent copy leaves a placeholder and **Save local copy**. Identity covers follow
+the same rule on every page: a cover that is still only a link is never loaded from its host.
 
 **Settings → Photo storage** (`UI-POLISH-007`, superseding `MEDIA-SETTINGS-001` form inputs) explains the
 fixed media storage policy. Adding an external image URL in Media, Photos or identity covers always
@@ -405,7 +407,7 @@ Supplier list counts and primary summaries use at most four SELECTs (list plus t
 primary helper), regardless of directory size; an external-only primary directory uses three.
 Directory and Quick Preview use protected thumbnails only. Detail reuses shared Photos plus media
 detail actions for metadata and Save/Refresh/Remove local copy. Reference-only external primaries show
-a neutral placeholder until explicit Preview once; saved copies use authenticated thumbnails. All
+a neutral placeholder until a local copy is saved; saved copies use authenticated thumbnails. All
 existing authentication, owner mutation, CSRF/Origin, attribution/licence and fetch safety apply.
 
 Revision `20261005_0033`, parent `20261004_0032`, adds nullable Supplier FKs, exact-target checks,

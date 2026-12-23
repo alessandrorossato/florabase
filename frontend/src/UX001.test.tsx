@@ -441,7 +441,7 @@ test("Botanical identity directory uses bounded local thumbnails and configured 
     }),
   ).toBeVisible();
   await waitFor(() => {
-    expect(directory.querySelectorAll("img")).toHaveLength(2);
+    expect(directory.querySelectorAll("img")).toHaveLength(1);
   });
   const images = Array.from(directory.querySelectorAll("img"));
   expect(images[0]?.getAttribute("src")).toMatch(/^blob:/);
@@ -449,12 +449,6 @@ test("Botanical identity directory uses bounded local thumbnails and configured 
     `/api/v1/botanical-identities/${identity.id}/cover-image/thumbnail`,
     expect.objectContaining({ credentials: "same-origin" }),
   );
-  expect(images[1]).toHaveAttribute(
-    "src",
-    externalCoverIdentity.compact_external_cover_url,
-  );
-  expect(images[1]).toHaveAttribute("loading", "lazy");
-  expect(images[1]).toHaveAttribute("referrerpolicy", "no-referrer");
   expect(fetch.mock.calls.some(([path]) => path.startsWith("https://"))).toBe(
     false,
   );

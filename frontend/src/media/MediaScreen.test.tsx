@@ -479,21 +479,72 @@ test("detail linker supports one-record-at-a-time selection without unsupported 
   });
 });
 
-test("external reference stays unloaded until explicit opt-in and failures show a placeholder", async () => {
+test("a link-only reference never offers or loads the remote image", () => {
   const external = asset({
     kind: "external",
     image_url: "https://images.example.test/photo.jpg",
     thumbnail_url: null,
     content_url: null,
   });
-  const user = userEvent.setup();
-  mount(<MediaPreview asset={external} full allowExternal />);
+  mount(<MediaPreview asset={external} full />);
+  expect(screen.getByText("Not stored locally")).toBeVisible();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  expect(screen.getByText(/including your IP address/)).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Preview once" }));
-  const image = screen.getByRole("img", { name: "Garden image" });
-  expect(image).toHaveAttribute("referrerpolicy", "no-referrer");
-  expect(image).toHaveAttribute("src", external.image_url);
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+test("a saved external image shows its thumbnail and a loading state until the original arrives", async () => {
+  const saved = asset({
+    kind: "external",
+    image_url: "https://images.example.test/photo.jpg",
+  });
+  let sendOriginal: (response: Response) => void = () => undefined;
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+    requestUrl(input).endsWith("/content")
+      ? new Promise<Response>((resolve) => {
+          sendOriginal = resolve;
+        })
+      : Promise.resolve(
+          new Response(new Blob(["thumb"], { type: "image/png" })),
+        ),
+  );
+  const { container } = mount(<MediaPreview asset={saved} full />);
+  expect(screen.getByRole("status")).toHaveTextContent("Loading image…");
+  expect(screen.queryByText("Not stored locally")).toBeNull();
+  await waitFor(() => {
+    expect(container.querySelector("img")?.getAttribute("src")).toMatch(
+      /^blob:/,
+    );
+  });
+  // The thumbnail only stands in: the image itself is not announced yet.
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(screen.getByRole("status")).toHaveTextContent("Loading image…");
+
+  await waitFor(() => {
+    expect(fetch).toHaveBeenCalledWith(saved.content_url, expect.anything());
+  });
+  sendOriginal(new Response(new Blob(["img"], { type: "image/png" })));
+  expect(
+    await screen.findByRole("img", { name: "Garden image" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(
+    fetch.mock.calls.every(([input]) =>
+      requestUrl(input).startsWith("/api/v1/"),
+    ),
+  ).toBe(true);
+});
+
+test("a saved image whose original cannot be read says so instead of loading forever", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+    Promise.resolve(
+      requestUrl(input).endsWith("/content")
+        ? json({ detail: "Missing" }, 404)
+        : new Response(new Blob(["thumb"], { type: "image/png" })),
+    ),
+  );
+  mount(<MediaPreview asset={asset()} full />);
+  expect(await screen.findByText("Image unavailable")).toBeVisible();
+  expect(screen.queryByText("Loading image…")).toBeNull();
 });
 
 test("asset deletion is separate, confirmed and server reference guards stay visible", async () => {
@@ -583,7 +634,7 @@ test("external detail explicitly saves, refreshes and removes the persistent loc
     await screen.findByRole("button", { name: "Save local copy" }),
   ).toBeVisible();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Preview once" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Preview once" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Save local copy" }));
   expect(
     await screen.findByText("External reference · local copy saved"),
@@ -720,8 +771,8 @@ test("Quick Preview saves an external reference only on request and refreshes ga
     within(preview).getByText("External reference · not stored locally"),
   ).toBeVisible();
   expect(
-    within(preview).getByRole("button", { name: "Preview once" }),
-  ).toBeVisible();
+    within(preview).queryByRole("button", { name: "Preview once" }),
+  ).toBeNull();
   expect(
     within(preview).getByRole("button", { name: "Save local copy" }),
   ).toBeVisible();
@@ -1376,7 +1427,7 @@ test("mobile activation carries exact filters and offset straight to details wit
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("preview failure is recoverable and does not load an external reference without opt-in", async () => {
+test("preview failure is recoverable and never loads an external reference", async () => {
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({ matches: false })),
@@ -1406,7 +1457,7 @@ test("preview failure is recoverable and does not load an external reference wit
     within(preview).getByRole("button", { name: "Retry preview" }),
   );
   expect(
-    await within(preview).findByRole("button", { name: "Preview once" }),
+    await within(preview).findByRole("button", { name: "Save local copy" }),
   ).toBeVisible();
   expect(screen.queryByRole("img")).toBeNull();
   await user.click(

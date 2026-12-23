@@ -104,7 +104,6 @@ function ProtectedSectionImage({
   rawUrl,
   alt,
   className,
-  onLoad,
   onBroken,
   wrapper = false,
   detailsHref,
@@ -112,7 +111,6 @@ function ProtectedSectionImage({
   rawUrl: string;
   alt: string;
   className?: string;
-  onLoad?: () => void;
   onBroken: () => void;
   wrapper?: boolean;
   detailsHref?: string;
@@ -131,7 +129,6 @@ function ProtectedSectionImage({
       loading="lazy"
       referrerPolicy={media.referrerPolicy}
       src={media.src}
-      onLoad={onLoad}
       onError={onBroken}
     />
   ) : null;
@@ -161,16 +158,20 @@ function ExternalPreview({
   alt,
   compact = false,
   detailsHref,
+  busy,
+  onSave,
 }: {
   photo: ExternalImage;
   alt: string;
   compact?: boolean;
   detailsHref?: string;
+  /** Another action of the section is running. */
+  busy: boolean;
+  onSave: (mediaAssetId: string) => Promise<void>;
 }) {
-  const [state, setState] = useState<"hidden" | "loading" | "loaded" | "error">(
-    "hidden",
-  );
-  if (photo.thumbnail_url && state === "error")
+  const [broken, setBroken] = useState(false);
+  const [saving, setSaving] = useState(false);
+  if (photo.thumbnail_url && broken)
     return <p role="status">{t("photosSection.theSavedLocalImageIs")}</p>;
   if (photo.thumbnail_url)
     return (
@@ -180,71 +181,36 @@ function ExternalPreview({
         className="collection-photo-image"
         detailsHref={detailsHref}
         onBroken={() => {
-          setState("error");
+          setBroken(true);
         }}
       />
     );
-  if (state === "hidden")
-    return (
-      <div className="external-preview-disclosure">
-        {compact ? (
-          <>
-            <strong>{t("photosSection.externalImage")}</strong>
-            <span>{new URL(photo.image_url).hostname}</span>
-            <p className="field-help">
-              {t("photosSection.previewContactsThisHostAnd")}
-            </p>
-          </>
-        ) : (
-          <p>
-            {t("photosSection.loadingThisImageContactsAnd", {
-              hostname: new URL(photo.image_url).hostname,
-            })}
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            setState("loading");
-          }}
-        >
-          {t("photosSection.previewOnce")}
-        </button>
-      </div>
-    );
-  if (state === "error")
-    return (
-      <div className="notice notice--error" role="alert">
-        <p>{t("photosSection.theExternalImageIsUnavailable")}</p>
-        <button
-          type="button"
-          onClick={() => {
-            setState("hidden");
-          }}
-        >
-          {t("photosSection.dismiss")}
-        </button>
-      </div>
-    );
+  // Older references, and those whose download failed, hold only the link.
+  const assetId = photo.media_asset_id;
   return (
-    <div>
-      {state === "loading" && (
-        <p role="status" className={compact ? "gallery-loading" : undefined}>
-          {t("photosSection.loadingExternalImage")}
-        </p>
+    <div className="external-preview-disclosure">
+      {compact && <strong>{t("photosSection.notStoredLocally")}</strong>}
+      <span>{new URL(photo.image_url).hostname}</span>
+      {assetId && (
+        <button
+          type="button"
+          className="button--secondary"
+          disabled={busy || saving}
+          aria-label={
+            saving ? undefined : t("photosSection.saveLocalCopyOf", { alt })
+          }
+          onClick={() => {
+            setSaving(true);
+            void onSave(assetId).finally(() => {
+              setSaving(false);
+            });
+          }}
+        >
+          {saving
+            ? t("photosSection.saving")
+            : t("photosSection.saveLocalCopy")}
+        </button>
       )}
-      <ProtectedSectionImage
-        rawUrl={photo.image_url}
-        alt={alt}
-        className="collection-photo-image"
-        detailsHref={detailsHref}
-        onLoad={() => {
-          setState("loaded");
-        }}
-        onBroken={() => {
-          setState("error");
-        }}
-      />
     </div>
   );
 }
@@ -483,15 +449,15 @@ export function PhotosSection({
     }
   }
 
-  async function retryCopy() {
-    if (!failedCopy || pending || !csrfToken) return;
+  async function saveCopy(mediaAssetId: string) {
+    if (pending || !csrfToken) return;
     setPending(true);
     setError(null);
     let saved = false;
     try {
-      await saveLocalCopy(failedCopy, csrfToken, capability);
+      await saveLocalCopy(mediaAssetId, csrfToken, capability);
       saved = true;
-      setFailedCopy(null);
+      setFailedCopy((failed) => (failed === mediaAssetId ? null : failed));
       await refresh(t("photosSection.localCopySaved"), true);
     } catch (failure) {
       if (isExpectedAuthCancellation(failure)) return;
@@ -765,6 +731,8 @@ export function PhotosSection({
                       photo={photo}
                       alt={alt}
                       compact={presentation === "compact"}
+                      busy={pending}
+                      onSave={saveCopy}
                       detailsHref={
                         presentation === "compact" && photo.media_asset_id
                           ? `#/media/${photo.media_asset_id}`
@@ -1013,7 +981,7 @@ export function PhotosSection({
             type="button"
             className="button--secondary"
             disabled={pending}
-            onClick={() => void retryCopy()}
+            onClick={() => void saveCopy(failedCopy)}
           >
             {t("photosSection.retrySave")}
           </button>
