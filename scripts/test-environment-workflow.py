@@ -807,7 +807,9 @@ class EnvironmentTests(unittest.TestCase):
             for line in makefile.splitlines()
             if "$(DEV_NET_COMPOSE)" in line and not line.startswith("DEV_NET_COMPOSE")
         ]
-        self.assertEqual(len(net_targets), 4)
+        # DEV references, the three lockfile updates and the read-only dependency report.
+        self.assertEqual(len(net_targets), 5)
+        self.assertIn('-v "$(CURDIR)/backend:/work:ro" -w /work backend python3 -c', makefile)
 
     def test_quality_frontend_lockfile_dispatch_skips_dev_state_init(self) -> None:
         quality = Environment(self.repo, "quality", quality_network=True)

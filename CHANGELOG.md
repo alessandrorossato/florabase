@@ -84,7 +84,8 @@ to know.
 
 ### Security
 
-- Dependencies: FastAPI 0.168.3 and python-multipart 0.0.37, which reads uploads more strictly.
+- Dependencies: FastAPI 0.168.4, Starlette 1.11.2, Pydantic 2.14.4 with upstream security fixes, and
+  python-multipart 0.0.37, which reads uploads more strictly.
 
 ## v0.1.0-beta.15 — 2026-12-22
 
