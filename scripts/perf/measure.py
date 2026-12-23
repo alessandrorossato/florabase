@@ -299,9 +299,9 @@ def _collect_software_versions() -> dict[str, str]:
 
 def _collect_image_metadata(invocation: PerfInvocation | None = None) -> list[dict[str, Any]]:
     tags = (
-        [invocation.backend_image, invocation.frontend_image, "postgres:18.6-alpine"]
+        [invocation.backend_image, invocation.frontend_image, "postgres:18.7-alpine3.24"]
         if invocation is not None
-        else [f"{PROJECT}-backend", f"{PROJECT}-frontend", "postgres:18.6-alpine"]
+        else [f"{PROJECT}-backend", f"{PROJECT}-frontend", "postgres:18.7-alpine3.24"]
     )
     raw = _docker_output("image", "inspect", *tags, "--format", "{{json .}}")
     items: list[dict[str, Any]] = []

@@ -5,19 +5,19 @@
   ],
   "postgresql": {
     "repository": "ghcr.io/alessandrorossato/florabase-postgres",
-    "version": "18.6-alpine-florabase.9",
-    "reference": "ghcr.io/alessandrorossato/florabase-postgres:18.6-alpine-florabase.9@sha256:9887fad72def98cd92c50826e17d3735f9401a1b3006442fd23990ce6d28ed03",
-    "index_digest": "sha256:9887fad72def98cd92c50826e17d3735f9401a1b3006442fd23990ce6d28ed03",
-    "platform_digest": "sha256:230c878eda2f4d32f757cd1d517073b500b9e761f8b2bec94f72323e6a7da840",
+    "version": "18.7-alpine3.24-florabase.10",
+    "reference": "ghcr.io/alessandrorossato/florabase-postgres:18.7-alpine3.24-florabase.10@sha256:901cebc81916a9efce06b71f6d06844cd5a7e087095c1e5ac5331e8ab56f6b8c",
+    "index_digest": "sha256:901cebc81916a9efce06b71f6d06844cd5a7e087095c1e5ac5331e8ab56f6b8c",
+    "platform_digest": "sha256:e2dbf6d5ef7354e67a14370a4bd0a6066ba41e9d75e61895e0cee8d81c966379",
     "platform": "linux/amd64",
     "source_date_epoch": 1762387200,
     "upstream": {
       "repository": "docker.io/library/postgres",
-      "version": "18.6-alpine",
-      "reference": "docker.io/library/postgres:18.6-alpine@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395",
-      "index_digest": "sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395",
+      "version": "18.7-alpine3.24",
+      "reference": "docker.io/library/postgres:18.7-alpine3.24@sha256:35e905948140421ac0f2eb620a4c387d3d9de12d20e6654f14917dbd2851e0df",
+      "index_digest": "sha256:35e905948140421ac0f2eb620a4c387d3d9de12d20e6654f14917dbd2851e0df",
       "platform": "linux/amd64",
-      "platform_digest": "sha256:300ebd02c6d4de9ee27ad7f6855d5d21b4d3a4a5117767c1197d284c635d9736"
+      "platform_digest": "sha256:f8268a942c5954345f4fdd8b424c2006f17a950e6c8124ece804ba525d06e54f"
     }
   },
   "scanner": "aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c",

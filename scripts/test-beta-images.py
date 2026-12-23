@@ -1003,9 +1003,9 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(image=field), self.assertRaises(ValueError):
                 validate_manifest(changed)
         for field, invalid in (
-            ("reference", "postgres:18.6-alpine"),
+            ("reference", "postgres:18.7-alpine3.24"),
             ("repository", "docker.io/library/postgres"),
-            ("version", "18.6-alpine"),
+            ("version", "18.7-alpine3.24"),
             ("platform_digest", "bad"),
             ("platform", "linux/arm64"),
             ("source_date_epoch", "1762387200"),

@@ -5,11 +5,12 @@
 #
 # The removal is a whiteout: gosu's original bytes remain in the unchanged upstream layer, but the
 # container filesystem has no gosu. See docs/security/beta-distribution-001/postgresql-image.md.
-FROM docker.io/library/postgres:18.6-alpine@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395
+FROM docker.io/library/postgres:18.7-alpine3.24@sha256:35e905948140421ac0f2eb620a4c387d3d9de12d20e6654f14917dbd2851e0df
 COPY --chmod=0755 florabase-postgres-entrypoint.sh /usr/local/bin/florabase-postgres-entrypoint
 COPY --chmod=0755 florabase-postgres-refuse-root.sh /usr/local/bin/florabase-postgres-refuse-root
 COPY LICENSE /usr/share/licenses/florabase/LICENSE
-# Apply the zlib, Kerberos, libxslt, libxml2, OpenSSL and BusyBox fixes the pinned base predates.
+# Apply the Kerberos and BusyBox fixes the pinned base predates, and hold the zlib, libxslt, libxml2
+# and OpenSSL versions it already has.
 # Exact package pins fail the build if superseded. Remove apk.log because it records wall-clock
 # install times. Then remove the unused gosu executable, and make the upstream entrypoint refuse
 # root on its second line. docker-ensure-initdb.sh (and its docker-enforce-initdb.sh link) source
@@ -32,12 +33,12 @@ RUN cp /etc/shadow /tmp/shadow.before \
     && test "$(sed -n 2p /usr/local/bin/docker-entrypoint.sh)" = "florabase-postgres-refuse-root || exit 64" \
     && grep -q '^source /usr/local/bin/docker-entrypoint.sh$' /usr/local/bin/docker-ensure-initdb.sh
 LABEL org.opencontainers.image.title="Florabase PostgreSQL" \
-    org.opencontainers.image.description="Official postgres:18.6-alpine without gosu; runs only as 70:70" \
-    org.opencontainers.image.version="18.6-alpine-florabase.9" \
+    org.opencontainers.image.description="Official postgres:18.7-alpine3.24 without gosu; runs only as 70:70" \
+    org.opencontainers.image.version="18.7-alpine3.24-florabase.10" \
     org.opencontainers.image.source="https://github.com/alessandrorossato/florabase" \
     org.opencontainers.image.licenses="PostgreSQL AND AGPL-3.0-or-later" \
-    org.opencontainers.image.base.name="docker.io/library/postgres:18.6-alpine" \
-    org.opencontainers.image.base.digest="sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395"
+    org.opencontainers.image.base.name="docker.io/library/postgres:18.7-alpine3.24" \
+    org.opencontainers.image.base.digest="sha256:35e905948140421ac0f2eb620a4c387d3d9de12d20e6654f14917dbd2851e0df"
 ENV PGDATA=/var/lib/postgresql/postgres/18/docker \
     POSTGRES_DB=florabase \
     POSTGRES_USER=florabase
