@@ -4580,6 +4580,24 @@
       "status": "implemented"
     },
     {
+      "id": "DEMO-003",
+      "category": "ops",
+      "description": "Public demo readiness hardening: exhaustive GET route demo classification test covering all 154 /api/v1 GET routes, blocking exports/diagnostics/field-capture drafts/attachment metadata in demo mode, lock-free thumbnail reads in demo mode, disabling on-device read cache in demo mode, and guarded offline showcase provisioning (--demo-target) with static GBIF distribution pack import",
+      "acceptance_criteria": [
+        "Automated test fails if any /api/v1 GET route is added without an explicit demo-mode classification",
+        "Full ZIP export, export summary, CSV exports, enrichment diagnostics, field-capture drafts and attachment metadata return 403 demo_read_only in demo mode while /attachments/{id}/content remains accessible and the frontend avoids calling blocked endpoints",
+        "Thumbnail GET routes skip SELECT ... FOR UPDATE row locks only when demo_readonly=true while normal installations retain row locking",
+        "Frontend disables and clears the on-device readCache in demo mode so nightly ID resets never serve stale lists",
+        "showcase_dataset.py generate --demo-target refuses any database other than empty florabase_demo_next or media root other than empty media.next, requires FLORABASE_DEMO_PROVISION=1 with demo_readonly=false, uses a random discarded owner password, imports a validated offline GBIF distribution pack, and pre-warms thumbnails before exit 0"
+      ],
+      "dependencies": [
+        "DEMO-001",
+        "DEMO-002"
+      ],
+      "priority": "P1",
+      "status": "implemented"
+    },
+    {
       "id": "DEMO-001",
       "category": "ops",
       "description": "Opt-in public read-only demo mode (FLORABASE_DEMO_READONLY) with explicit startup marker guard, cache-only external provider GETs, neutral visitor identity, optional Uvicorn worker scaling (FLORABASE_WORKERS), and lazy-loaded interactive guided tour across real workspaces while preserving standard production authentication unchanged",

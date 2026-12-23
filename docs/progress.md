@@ -2,6 +2,32 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Public demo readiness hardening (`DEMO-003`)
+
+- On `feat/demo-003` from `origin/main` `6c98d8dc` (writer `neon-demo-003`; no migration, no OpenAPI
+  contract change).
+- Re-audited all 154 `/api/v1` GET routes (including `GET /api/v1/towns` and `GET /api/v1/history`)
+  and added an exhaustive classification test (`test_every_get_route_is_classified_for_demo_mode`)
+  that fails CI when any GET route lacks a demo-mode classification.
+- Blocked full-archive ZIP export, export summary, CSV exports, enrichment diagnostics,
+  field-capture drafts, and raw attachment metadata with `403 demo_read_only` in demo mode while
+  keeping `/attachments/{id}/content` and thumbnails accessible; updated frontend screens to avoid
+  calling blocked routes in demo mode; skipped `SELECT ... FOR UPDATE` row locks on the three
+  thumbnail endpoints only when `demo_readonly=true`; disabled and cleared the IndexedDB `readCache`
+  in demo mode so nightly ID resets never serve stale lists.
+- Added guarded offline demo provisioning (`scripts/showcase_dataset.py generate --demo-target`
+  requiring `FLORABASE_DEMO_PROVISION=1`, `demo_readonly=false`, empty `florabase_demo_next` at
+  Alembic head, empty `media.next`, random discarded owner password, local WFO/WCVP linking when
+  mounted, and paginated thumbnail pre-warming) plus `scripts/showcase_gbif_pack.py` for polite
+  offline GBIF density grid fetching and strict import validation.
+- Checks: `make doc-links`, `make format-check`, `make lint`, `make typecheck` (mypy 562 files +
+  frontend tsc), `make api-check`, `make test-backend` (1,930 passed, 90.26% coverage),
+  `make test-frontend` (242 files / 2,222 passed), `make workflow-check`, `python3 ./scripts/test-showcase.py`
+  (12 passed), `make showcase-dataset-check` (5 passed), demo & export integration tests (15 passed),
+  and joint rehearsal with `florabase-site` `feat/demo-infra-003` (`compose.demo.yaml` +
+  `reset-demo.sh` + local runtime images + 95-photo pack + static GBIF pack + 2 consecutive resets
+  + headless Chromium 12-route audit with 0 console errors and 0 HTTP `>=400` responses).
+
 ## 2026-12-23 — Batch beta16-b (second of beta.16)
 
 - `ci/batch-beta16-b` from `origin/main` `874a2f26`: native ranges by country with the clearer
