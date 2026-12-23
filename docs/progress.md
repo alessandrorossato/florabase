@@ -2,6 +2,20 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Batch beta16-b (second of beta.16)
+
+- `ci/batch-beta16-b` from `origin/main` `874a2f26`: native ranges by country with the clearer
+  Reference tab, Places totals with the provenance map and the new acquisition form, and faster lists
+  with the Journal search follow-up. No migration.
+  Manifest: [batch-beta16-b.json](release/evidence/batches/batch-beta16-b.json).
+- On the joined sources: static checks, 2,221 frontend tests and the whole integration suite (1,079
+  passed) succeeded. Backend unit coverage was 89.81%, so unit tests were added; it is now 90.26%.
+- Two FULL runs stopped in their first stages. The town search files are now registered for
+  verification, the packed town list was repacked with the same content because its bytes looked like
+  an e-mail address to the disclosure check, and the nginx contract test now expects compressed API
+  lists and an uncompressed `/api/v1/auth/`.
+- FULL is recorded by the batch receipt.
+
 ## 2026-12-23 — Batch beta16-a (first of beta.16)
 
 - `ci/batch-beta16-a` from `origin/main` `2dc05929`: safer `make restore` with Dependabot #303, stored
