@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActionButton, IconButton } from "../components/Action";
-import { OverflowMenu } from "../components/ReferenceUI";
-import type { Identity, Tree } from "./api";
+import { IconButton } from "../components/Action";
+import type { Identity } from "./api";
 import type { TaxonomyState } from "./state";
 import { TaxonomyCover } from "./TaxonomyCover";
 import {
   ancestry,
   edgePath,
   fitCamera,
-  graphIndex,
-  initialExpansion,
+  isItalicRank,
   layoutGraph,
   NODE_HEIGHT,
   NODE_WIDTH,
+  startCamera,
   zoomCamera,
   type Camera,
   type GraphIndex,
@@ -24,38 +23,27 @@ import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
 const t = getT(taxonomyCatalog);
 
 export function TreeExplorer({
-  data,
+  index,
+  covers,
   state,
-  update,
+  expanded,
+  toggle,
   select,
-  detailsOpen,
-  toggleDetails,
+  reveal,
   fullscreen = false,
   toggleFullscreen,
 }: {
-  data: Tree;
+  index: GraphIndex;
+  covers: Map<string, Identity>;
   state: TaxonomyState;
-  update: (state: TaxonomyState) => void;
+  expanded: Set<string>;
+  toggle: (id: string) => void;
   select: (id: string) => void;
-  detailsOpen: boolean;
-  toggleDetails: () => void;
+  /** Focus the branch of a selection the diagram does not show. */
+  reveal: (id: string) => void;
   fullscreen?: boolean;
   toggleFullscreen?: () => void;
 }) {
-  const index = useMemo(() => graphIndex(data.nodes), [data.nodes]);
-  const [opened, setOpened] = useState<Set<string>>(() => new Set());
-  const [closed, setClosed] = useState<Set<string>>(() => new Set());
-  const [reset, setReset] = useState(0);
-  const path = ancestry(index, state.taxon);
-  const expanded = initialExpansion(index);
-  for (const id of [
-    ...opened,
-    ...path.slice(0, -1),
-    ...ancestry(index, state.branch ?? ""),
-    ...(index.children.get(state.branch ?? "") ?? []),
-  ])
-    expanded.add(id);
-  for (const id of closed) expanded.delete(id);
   const expansionKey = [...expanded].sort().join(",");
   const layout = useMemo(
     () =>
@@ -67,130 +55,8 @@ export function TreeExplorer({
       ),
     [index, expansionKey, state.branch, state.through],
   );
-  const identities = useMemo(
-    () => new Map(data.identities.map((identity) => [identity.id, identity])),
-    [data.identities],
-  );
-  const covers = useMemo(() => {
-    const result = new Map<string, Identity>();
-    for (const node of data.nodes) {
-      const representative = node.identity_ids
-        .filter((id) => identities.get(id)?.cover)
-        .sort()[0];
-      if (representative) {
-        const identity = identities.get(representative);
-        if (identity) result.set(node.taxon.source_taxon_id, identity);
-      }
-    }
-    return result;
-  }, [data.nodes, identities]);
-  function toggle(id: string) {
-    if (expanded.has(id)) {
-      setClosed(new Set(closed).add(id));
-      setOpened(new Set([...opened].filter((item) => item !== id)));
-    } else {
-      setOpened(new Set(opened).add(id));
-      setClosed(new Set([...closed].filter((item) => item !== id)));
-    }
-  }
-  function focus(id: string) {
-    update({
-      ...state,
-      branch: id || undefined,
-      through: undefined,
-      taxon: id || state.taxon,
-    });
-    setOpened(
-      new Set([
-        ...opened,
-        ...ancestry(index, id),
-        id,
-        ...(index.children.get(id) ?? []),
-      ]),
-    );
-    setClosed(new Set());
-  }
   return (
     <div className="tree-explorer">
-      <div className="tree-explorer-tools">
-        {toggleFullscreen && (
-          <ActionButton
-            icon="maximize"
-            variant="secondary"
-            onClick={toggleFullscreen}
-          >
-            {fullscreen
-              ? t("treeExplorer.exitFullscreen")
-              : t("treeExplorer.fullscreen")}
-          </ActionButton>
-        )}
-        <OverflowMenu
-          label={t("treeExplorer.branches")}
-          popoverClassName="tree-branch-controls__panel"
-        >
-          <ActionButton
-            variant="quiet"
-            onClick={() => {
-              setOpened(new Set(layout.nodes.map((node) => node.id)));
-              setClosed(new Set());
-            }}
-          >
-            {t("treeExplorer.expandDisplayed")}
-          </ActionButton>
-          <ActionButton
-            variant="quiet"
-            onClick={() => {
-              setOpened(new Set());
-              setClosed(new Set(index.nodes.keys()));
-            }}
-          >
-            {t("treeExplorer.collapseAll")}
-          </ActionButton>
-          <p>{t("treeExplorer.expandProgressivelyWithinThe240")}</p>
-        </OverflowMenu>
-        <ActionButton
-          variant="quiet"
-          disabled={!state.taxon || !index.nodes.has(state.taxon)}
-          onClick={() => {
-            focus(state.taxon);
-          }}
-        >
-          {t("treeExplorer.focusSelectedBranch")}
-        </ActionButton>
-        <ActionButton
-          variant="quiet"
-          onClick={() => {
-            setClosed(new Set());
-            setOpened(new Set());
-            setReset((n) => n + 1);
-            update({ ...state, branch: undefined, through: undefined });
-          }}
-        >
-          {t("treeExplorer.resetView")}
-        </ActionButton>
-        <ActionButton variant="secondary" onClick={toggleDetails}>
-          {detailsOpen
-            ? t("treeExplorer.hideDetails")
-            : t("treeExplorer.showDetails")}
-        </ActionButton>
-      </div>
-      {state.branch && (
-        <p className="tree-focus-note">
-          {t("treeExplorer.focusedBranch")}{" "}
-          {index.nodes.get(state.branch)?.taxon.scientific_name ??
-            t("treeExplorer.noLongerEligible")}
-          .{" "}
-          <button
-            type="button"
-            className="button--quiet"
-            onClick={() => {
-              focus("");
-            }}
-          >
-            {t("treeExplorer.clearBranchFocus")}
-          </button>
-        </p>
-      )}
       {state.taxon &&
         !layout.nodes.some((node) => node.id === state.taxon) &&
         index.nodes.has(state.taxon) && (
@@ -200,7 +66,7 @@ export function TreeExplorer({
               type="button"
               className="button--quiet"
               onClick={() => {
-                focus(state.taxon);
+                reveal(state.taxon);
               }}
             >
               {t("treeExplorer.revealSelection")}
@@ -208,7 +74,7 @@ export function TreeExplorer({
           </p>
         )}
       <TreeDiagram
-        key={`${state.branch ?? ""}:${state.through ?? ""}:${String(reset)}`}
+        key={`${state.branch ?? ""}:${state.through ?? ""}`}
         layout={layout}
         index={index}
         expanded={expanded}
@@ -216,18 +82,16 @@ export function TreeExplorer({
         focus={state.branch}
         through={state.through}
         covers={covers}
-        photos={state.photos !== "hide"}
         toggle={toggle}
         select={select}
+        fullscreen={fullscreen}
+        toggleFullscreen={toggleFullscreen}
       />
-      <p className="tree-explorer-caption">
-        {t("treeExplorer.displayedTaxaEligibleIdentitiesRepresented", {
-          length: layout.nodes.length,
-          represented: data.counts.represented,
-        })}
-        {layout.limited ? t("treeExplorer.displayLimitReached240Nodes") : ""}{" "}
-        {t("treeExplorer.taxonomicClassificationWithoutEvolutionaryDistance")}
-      </p>
+      {layout.limited && (
+        <p className="tree-focus-note" role="status">
+          {t("treeExplorer.displayLimitReached240Nodes")}
+        </p>
+      )}
     </div>
   );
 }
@@ -240,9 +104,10 @@ function TreeDiagram({
   focus,
   through,
   covers,
-  photos,
   toggle,
   select,
+  fullscreen,
+  toggleFullscreen,
 }: {
   layout: GraphLayout;
   index: GraphIndex;
@@ -251,9 +116,10 @@ function TreeDiagram({
   focus?: string;
   through?: string;
   covers: Map<string, Identity>;
-  photos: boolean;
   toggle: (id: string) => void;
   select: (id: string) => void;
+  fullscreen: boolean;
+  toggleFullscreen?: () => void;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 800, height: 480 });
@@ -266,20 +132,10 @@ function TreeDiagram({
   const base = useMemo(() => {
     const target =
       layout.nodes.find((node) => node.id === (focus ?? selected)) ??
-      layout.nodes[0];
-    const fit = fitCamera(layout, size);
-    if (
-      layout.nodes.length > 0 &&
-      (focus || size.width < 600 || fit.zoom < 0.55)
-    ) {
-      const zoom = 0.85;
-      return {
-        zoom,
-        x: size.width / 2 - (target.x + NODE_WIDTH / 2) * zoom,
-        y: size.height / 2 - (target.y + NODE_HEIGHT / 2) * zoom,
-      };
-    }
-    return fit;
+      layout.nodes.at(0);
+    return target
+      ? startCamera(layout, size, target.id)
+      : fitCamera(layout, size);
   }, [layout, size, focus, selected]);
   const active = camera ?? base;
   const path = new Set(ancestry(index, selected));
@@ -358,44 +214,10 @@ function TreeDiagram({
     );
   });
   return (
-    <>
-      <div
-        className="tree-camera-controls"
-        role="group"
-        aria-label={t("treeExplorer.diagramCamera")}
-      >
-        <ActionButton
-          variant="secondary"
-          onClick={() => {
-            setCamera(fitCamera(layout, size));
-          }}
-        >
-          {t("treeExplorer.fitToView")}
-        </ActionButton>
-        <IconButton
-          icon="add"
-          label={t("treeExplorer.zoomIn")}
-          tooltip={t("treeExplorer.zoomIntoTheTaxonomyDiagram")}
-          onClick={() => {
-            zoom(1.35);
-          }}
-        />
-        <output aria-label={t("treeExplorer.diagramZoom")}>
-          {Math.round(active.zoom * 100)}%
-        </output>
-        <ActionButton
-          variant="secondary"
-          aria-label={t("treeExplorer.zoomOut")}
-          onClick={() => {
-            zoom(1 / 1.35);
-          }}
-        >
-          −
-        </ActionButton>
-        <span className="tree-camera-help" id="tree-camera-help">
-          {t("treeExplorer.dragScrollToPanCtrl")}
-        </span>
-      </div>
+    <div className="tree-stage">
+      <p className="sr-only" id="tree-camera-help">
+        {t("treeExplorer.dragScrollToPanCtrl")}
+      </p>
       <div
         className="tree-canvas"
         ref={viewport}
@@ -611,31 +433,30 @@ function TreeDiagram({
                       }
                     }}
                   >
-                    <TaxonomyCover
-                      identity={representative}
-                      representative
-                      load={photos && active.zoom >= 0.18 && i < 48}
-                    />
+                    {representative && (
+                      <TaxonomyCover
+                        identity={representative}
+                        representative
+                        load={active.zoom >= 0.18 && i < 48}
+                      />
+                    )}
                     <span className="tree-node-copy">
                       <strong
                         className={
-                          [
-                            "genus",
-                            "species",
-                            "subspecies",
-                            "variety",
-                            "form",
-                          ].includes(node.taxon.rank)
+                          isItalicRank(node.taxon.rank)
                             ? "taxonomy-scientific"
                             : undefined
                         }
+                        title={node.taxon.scientific_name}
                       >
                         {node.taxon.scientific_name}
                       </strong>
-                      <small>{node.taxon.rank}</small>
-                    </span>
-                    <span className="taxonomy-count">
-                      {node.counts.represented}
+                      <small>
+                        {t("treeExplorer.rankAndCount", {
+                          rank: node.taxon.rank,
+                          count: node.counts.represented,
+                        })}
+                      </small>
                     </span>
                   </button>
                   {children.length > 0 && node.taxon.rank !== through && (
@@ -656,7 +477,9 @@ function TreeDiagram({
                         toggle(id);
                       }}
                     >
-                      {expanded.has(id) ? "−" : "+"}
+                      <span aria-hidden="true">
+                        {expanded.has(id) ? "−" : "+"}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -665,6 +488,55 @@ function TreeDiagram({
           </div>
         )}
       </div>
-    </>
+      <div
+        className="tree-camera-controls"
+        role="group"
+        aria-label={t("treeExplorer.diagramCamera")}
+      >
+        <IconButton
+          icon="zoom-out"
+          label={t("treeExplorer.zoomOut")}
+          tooltip={t("treeExplorer.zoomOut")}
+          onClick={() => {
+            zoom(1 / 1.35);
+          }}
+        />
+        <output aria-label={t("treeExplorer.diagramZoom")}>
+          {Math.round(active.zoom * 100)}%
+        </output>
+        <IconButton
+          icon="add"
+          label={t("treeExplorer.zoomIn")}
+          tooltip={t("treeExplorer.zoomIn")}
+          onClick={() => {
+            zoom(1.35);
+          }}
+        />
+        <IconButton
+          icon="fit"
+          label={t("treeExplorer.fitToView")}
+          tooltip={t("treeExplorer.fitToView")}
+          onClick={() => {
+            setCamera(fitCamera(layout, size));
+          }}
+        />
+        {toggleFullscreen && (
+          <IconButton
+            icon={fullscreen ? "close" : "maximize"}
+            label={
+              fullscreen
+                ? t("treeExplorer.exitFullscreen")
+                : t("treeExplorer.fullscreen")
+            }
+            tooltip={
+              fullscreen
+                ? t("treeExplorer.exitFullscreen")
+                : t("treeExplorer.fullscreen")
+            }
+            onClick={toggleFullscreen}
+          />
+        )}
+      </div>
+    </div>
   );
 }

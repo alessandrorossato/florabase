@@ -129,6 +129,7 @@
     "ENRICHMENT-008": "best-effort",
     "ONLINE-CONTACT-001": "best-effort",
     "TODAY-PANEL-001": "best-effort",
+    "TAXONOMY-UX-001": "best-effort",
     "TAXONOMY-001": "baseline",
     "TAXONOMY-002": "certify",
     "NAMES-001": "best-effort",

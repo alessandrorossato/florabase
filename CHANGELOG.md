@@ -46,6 +46,10 @@ to know.
 - **Faster lists on large collections:** lists travel compressed (about 7 to 11 times smaller), which
   matters most away from home and in the Android app, and the seed list no longer waits for
   PostgreSQL to compile its query on every visit.
+- **Taxonomy page:** the list and the tree now show the same groups, with full names and photos only
+  on species. The details panel lists the identities you have in a group, and on a phone it opens as
+  a sheet from the bottom. Recheck all, Browse catalogue and the source information are in the
+  **More** menu.
 
 ### Fixed
 

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   ancestry,
+  displayNodes,
   edgePath,
   fitCamera,
   graphIndex,
@@ -9,6 +10,7 @@ import {
   layoutGraph,
   NODE_HEIGHT,
   NODE_WIDTH,
+  startCamera,
   zoomCamera,
 } from "./graph";
 import { ids, largeGraph, node, sample } from "./graph.fixture";
@@ -116,4 +118,51 @@ test("fit and zoom keep a stable world anchor with explicit zoom limits", () => 
   expect(zoomCamera(c, 1e-9, point).zoom).toBe(0.03);
   expect(NODE_WIDTH).toBeGreaterThan(100);
   expect(NODE_HEIGHT).toBeGreaterThan(44);
+});
+
+test("both views leave out unbranched intermediate ranks and join across them", () => {
+  const shown = displayNodes(sample.nodes, false);
+  expect(shown.map((n) => n.taxon.scientific_name)).not.toContain(
+    "Nepetoideae",
+  );
+  expect(
+    shown.find((n) => n.taxon.source_taxon_id === ids.genus)?.parent_id,
+  ).toBe(ids.family);
+  expect(displayNodes(sample.nodes, true)).toBe(sample.nodes);
+  expect(displayNodes(sample.nodes, false, [ids.subfamily])).toHaveLength(
+    sample.nodes.length,
+  );
+  const branching = [
+    ...sample.nodes,
+    node("wfo-9000000009", "Salvia", "genus", ids.subfamily),
+  ];
+  expect(displayNodes(branching, false)).toHaveLength(branching.length);
+});
+test("a loop between hidden ranks ends instead of hanging", () => {
+  const shown = displayNodes(
+    [
+      node("a", "A", "clade", "b"),
+      node("b", "B", "clade", "a"),
+      node(ids.genus, "Ocimum", "genus", "a"),
+    ],
+    false,
+    [],
+  );
+  expect(shown.map((n) => n.taxon.source_taxon_id)).toContain(ids.genus);
+});
+test("the first view keeps names readable and the target with its next level in sight", () => {
+  const index = graphIndex(sample.nodes),
+    layout = layoutGraph(index, new Set(index.nodes.keys()));
+  const at = (camera: { x: number; zoom: number }, id: string) =>
+    camera.x + (layout.nodes.find((n) => n.id === id)?.x ?? 0) * camera.zoom;
+  const wide = { width: 5000, height: 2000 };
+  expect(startCamera(layout, wide, ids.root)).toEqual(fitCamera(layout, wide));
+  const phone = { width: 360, height: 420 };
+  const start = startCamera(layout, phone, ids.root);
+  expect(start.zoom).toBeGreaterThanOrEqual(0.85);
+  expect(at(start, ids.root)).toBeCloseTo(16);
+  expect(at(start, ids.family)).toBeLessThan(phone.width);
+  const deep = startCamera(layout, { width: 800, height: 480 }, ids.genus);
+  expect(at(deep, ids.genus)).toBeGreaterThan(0);
+  expect(at(deep, ids.species) + NODE_WIDTH * deep.zoom).toBeLessThan(800);
 });

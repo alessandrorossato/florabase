@@ -26,24 +26,6 @@
     background: var(--surface);
     overflow: clip;
   }
-  .taxonomy-source-summary {
-    font: var(--type-small);
-    max-width: 23rem;
-  }
-  .taxonomy-source-summary details {
-    margin-top: var(--space-1);
-  }
-  .taxonomy-source-summary summary {
-    color: var(--text-muted);
-    overflow-wrap: anywhere;
-  }
-  .taxonomy-source-summary details p {
-    margin-block: var(--space-2);
-  }
-  .taxonomy-source-status {
-    color: var(--success);
-    font: var(--type-small);
-  }
   .taxonomy-source-notice {
     display: flex;
     flex-wrap: wrap;
@@ -67,7 +49,7 @@
     padding-inline: var(--space-3);
     border-bottom: 1px solid var(--border);
   }
-  .taxonomy-browser-tabs button {
+  .taxonomy-browser-tabs > button {
     display: flex;
     gap: var(--space-2);
     align-items: center;
@@ -106,17 +88,10 @@
   .taxonomy-tree-tools {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
     gap: var(--space-2);
-    padding: 0 var(--space-4) var(--space-2);
-    font: var(--type-small);
-    color: var(--text-muted);
+    margin-left: auto;
   }
-  .taxonomy-tree-tools > span {
-    margin-right: auto;
-  }
-  .taxonomy-tree-tools button,
-  .taxonomy-browser-footer button {
+  .taxonomy-screen .taxonomy-tree-tools button {
     color: var(--primary);
     background: transparent;
     border: 0;
@@ -127,7 +102,6 @@
   .taxonomy-tree-scroll {
     /* Contain absolutely positioned sr-only text so it cannot grow the document scroll. */
     position: relative;
-    max-height: 31rem;
     overflow: auto;
     scrollbar-gutter: stable;
     padding: 0 var(--space-2) var(--space-3);
@@ -179,8 +153,7 @@
       .taxonomy-browser-tabs button,
       .taxonomy-disclosure,
       .taxonomy-classification button,
-      .taxonomy-tree-tools button,
-      .taxonomy-browser-footer button
+      .taxonomy-tree-tools button
     ):not(:disabled):hover {
     color: var(--primary);
     background: var(--primary-subtle);
@@ -215,10 +188,7 @@
     color: var(--text);
   }
   .taxonomy-browser-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-2);
+    margin: 0;
     border-top: 1px solid var(--border);
     padding: var(--space-2) var(--space-4);
     color: var(--text-muted);
@@ -265,8 +235,6 @@
   .taxonomy-source-facts dd {
     margin: 0;
   }
-  .taxonomy-classification,
-  .taxonomy-coverage,
   .taxonomy-linked {
     border-top: 1px solid var(--border);
     padding-top: var(--space-3);
@@ -306,33 +274,10 @@
   .taxonomy-classification button span {
     color: var(--text-muted);
   }
-  .taxonomy-coverage dl {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-2);
-    margin: var(--space-3) 0;
-  }
-  .taxonomy-coverage dl div {
-    display: flex;
-    flex-direction: column-reverse;
-    gap: var(--space-1);
-  }
-  .taxonomy-coverage dt {
-    color: var(--text-muted);
-    font: var(--type-small);
-  }
-  .taxonomy-coverage dd {
-    font: var(--type-h2);
-    margin: 0;
-    font-variant-numeric: tabular-nums;
-  }
   .taxonomy-screen .taxonomy-meta {
     color: var(--text-muted);
     opacity: 1;
     font: var(--type-small);
-  }
-  .taxonomy-coverage p {
-    margin: 0;
   }
   .taxonomy-linked h4 {
     display: flex;
@@ -356,20 +301,6 @@
     font: var(--type-small);
     margin-bottom: 0;
   }
-  .taxonomy-boundary {
-    margin-top: var(--space-3);
-  }
-  .taxonomy-genera {
-    margin-top: var(--space-3);
-    font: var(--type-small);
-  }
-  .taxonomy-genera ul {
-    display: flex;
-    flex-wrap: wrap;
-    list-style: none;
-    padding: 0;
-    gap: var(--space-2);
-  }
   .taxonomy-empty {
     padding: var(--space-6) var(--space-4);
     color: var(--text-muted);
@@ -378,8 +309,129 @@
     color: var(--text);
     font: var(--type-h3);
   }
-  .taxonomy-clear {
-    margin-top: var(--space-2);
+  .taxon-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .taxon-heading .control-icon-button__label {
+    display: none;
+  }
+  .taxon-heading .control-icon-button {
+    flex: none;
+    margin: calc(-1 * var(--space-2));
+    margin-left: 0;
+  }
+  .taxon-path {
+    font: var(--type-small);
+    color: var(--text-muted);
+  }
+  .taxon-path li {
+    align-items: center;
+  }
+  .taxon-collection {
+    margin-block: var(--space-3);
+  }
+  .taxon-collection h4 {
+    font: var(--type-h3);
+    margin: 0 0 var(--space-2);
+  }
+  .taxon-subsets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+  .taxonomy-screen button.taxon-subset {
+    min-height: 2rem;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: 1rem;
+    background: transparent;
+    color: var(--text);
+    font: var(--type-small);
+    font-variant-numeric: tabular-nums;
+  }
+  .taxonomy-screen button.taxon-subset:not(:disabled):hover {
+    background: var(--surface-hover);
+  }
+  .taxonomy-screen button.taxon-subset[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: var(--primary-subtle);
+    color: var(--primary);
+  }
+  .taxonomy-screen .taxon-identities > li {
+    padding-block: 0;
+  }
+  .taxon-identities > li > a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 3.5rem;
+    padding-block: var(--space-2);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .taxon-identities > li > a:hover {
+    background: var(--surface-hover);
+  }
+  .taxon-identities > li > a > .control-icon {
+    flex: none;
+    color: var(--text-muted);
+  }
+  .taxon-identity-copy {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    font: var(--type-strong);
+    overflow-wrap: break-word;
+  }
+  .taxon-identities > li > a > .taxonomy-meta {
+    white-space: nowrap;
+  }
+  .taxon-source {
+    margin-top: var(--space-4);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+    font: var(--type-small);
+  }
+  .taxon-source summary {
+    color: var(--text-muted);
+    min-height: 2rem;
+  }
+  .taxon-source ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .taxon-sheet .eyebrow {
+    margin: 0;
+  }
+  .taxonomy-branches .taxon-cover {
+    flex-basis: 32px;
+    width: 32px;
+    height: 32px;
+  }
+  .overflow-popover.taxonomy-menu {
+    max-width: min(20rem, calc(100vw - 1.5rem));
+  }
+  .overflow-popover.taxonomy-menu > .control-action {
+    justify-content: flex-start;
+  }
+  .taxonomy-menu__about {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border-top: 1px solid var(--border);
+    font: var(--type-small);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .taxonomy-menu__about p {
+    margin: 0;
   }
   .taxonomy-review-list {
     /* Contain absolutely positioned sr-only text so it cannot grow the document scroll. */
@@ -471,9 +523,6 @@
     background: var(--surface-subtle);
     border-radius: var(--radius-small);
   }
-  .taxonomy-source-summary details code {
-    overflow-wrap: anywhere;
-  }
   .taxonomy-reviewed-identity {
     border-left: 3px solid var(--info);
     padding-left: var(--space-3);
@@ -520,7 +569,7 @@
       grid-template-columns: 6rem minmax(0, 1fr);
     }
   }
-  @media (max-width: 850px) {
+  @media (max-width: 48rem) {
     .taxonomy-screen .directory-search {
       min-width: 0;
     }
@@ -531,7 +580,9 @@
       border-left: 0;
       border-top: 1px solid var(--border);
     }
-    .taxonomy-tree-scroll,
+    .taxonomy-tree-scroll {
+      max-height: none;
+    }
     .taxonomy-review-list {
       max-height: 22rem;
     }
@@ -542,17 +593,20 @@
     .taxonomy-screen .taxonomy-branches--deep {
       padding-left: 0.25rem;
     }
-    .taxonomy-source-summary {
-      max-width: 100%;
-    }
   }
 
   /* F-28: taxonomy tree and footer actions keep the 44px house minimum on compact widths. */
   @media (max-width: 48rem) {
-    .taxonomy-tree-tools button,
-    .taxonomy-browser-footer button,
-    .taxonomy-classification button {
+    .taxonomy-screen .taxonomy-tree-tools button,
+    .taxonomy-screen .taxonomy-classification button,
+    .taxonomy-screen button.taxon-subset,
+    .taxon-source summary {
       min-height: var(--control-height-touch);
+    }
+    .taxonomy-browser > .taxonomy-tree-tools {
+      margin: 0;
+      padding-inline: var(--space-3);
+      border-top: 1px solid var(--border);
     }
     .taxonomy-identity-link {
       min-height: var(--control-height-touch);
