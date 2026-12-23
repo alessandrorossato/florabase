@@ -366,6 +366,7 @@
         "frontend/src/seed-lots/"
       ],
       "backend": [
+        "backend/tests/test_list_pages.py",
         "backend/tests/test_seed_lot.py",
         "backend/tests/test_seed_lot_model.py",
         "backend/tests/test_seed_lot_schemas.py"
@@ -399,6 +400,7 @@
       ],
       "backend": [
         "backend/tests/test_germination.py",
+        "backend/tests/test_list_pages.py",
         "backend/tests/test_sowing.py",
         "backend/tests/test_sowing_model.py",
         "backend/tests/test_sowing_schemas.py"
@@ -430,6 +432,7 @@
         "frontend/src/plants/"
       ],
       "backend": [
+        "backend/tests/test_list_pages.py",
         "backend/tests/test_plant.py",
         "backend/tests/test_plant_model.py",
         "backend/tests/test_plant_schemas.py"
@@ -499,7 +502,8 @@
       "backend": [
         "backend/tests/test_event.py",
         "backend/tests/test_event_model.py",
-        "backend/tests/test_event_schemas.py"
+        "backend/tests/test_event_schemas.py",
+        "backend/tests/test_list_pages.py"
       ],
       "integration": [
         "backend/tests/integration/test_event_api.py",
