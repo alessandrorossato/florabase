@@ -41,4 +41,14 @@ describe("Nginx PWA Configuration", () => {
     expect(nginxContent).toContain("location = /index.html {");
     expect(nginxContent).toContain('add_header Cache-Control "no-cache";');
   });
+
+  it("compresses API lists but never the auth responses that carry secrets", () => {
+    const block = (start: string) => {
+      const from = nginxContent.indexOf(start);
+      expect(from).toBeGreaterThan(-1);
+      return nginxContent.slice(from, nginxContent.indexOf("\n    }", from));
+    };
+    expect(block("location /api/ {")).toContain("gzip_types application/json;");
+    expect(block("location ^~ /api/v1/auth/ {")).not.toContain("gzip");
+  });
 });

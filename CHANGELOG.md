@@ -7,8 +7,33 @@ to know.
 
 ## Unreleased
 
+### Added
+
+- **Find material by common name:** the pickers in **+ Record**, crosses, harvests, cuttings,
+  sowings, new plants, acquisitions and Schedule also search every common name of the botanical
+  identity, in any language. The **+ Record** search ignores accents and shows the common name in
+  each row.
+- **Provenance site on a map (`PROVENANCE-MAP-001`):** tap the map to place the point, or use the
+  device position. **Go to a town** finds more than 160,000 towns offline (GeoNames, CC BY 4.0); it
+  adds about 4.4 MB to the backend image. Typed coordinates are under **Enter coordinates**. The
+  detailed online map is offered only where online tiles are enabled.
+
 ### Changed
 
+- **Places (`GEOGRAPHY-004`):** a place shows the total of everything beneath it, each item counted
+  once, next to its own count. Rows are more compact; codes moved to the place's details.
+- **New acquisition (`ACQUISITION-002`):** the form starts from **Where did it come from?**, shows
+  the collector fields only for wild material, and can link plants, seeds and cuttings at once.
+- **Native ranges by country:** the areas of Kew WCVP are now placed on their country, and marked as
+  a part when they cover only a piece of it, such as Brazil South. Areas that span several countries
+  are listed for you to choose by hand. **Refresh all sources** completes the plants already linked,
+  except where the range was edited by hand. A range you emptied is filled again unless you exclude
+  WCVP for that identity.
+- **Clearer Reference tab of a botanical identity:** first what needs attention and why, then what
+  Florabase knows with the source of each fact, then what each source added. Links, manual search
+  and exclusions are under **Advanced**.
+- **Botanical identity Overview:** one way to add a synonym instead of two. Where the identity is
+  used is shown when you delete it.
 - **Images are always shown from Florabase:** Media, Photos and identity covers no longer load a
   picture from its original website. "Preview once" and the privacy tick for external covers are
   gone; the link stays as the source. A photo or cover that is still only a link shows a placeholder
@@ -18,6 +43,9 @@ to know.
   sowings, germination, harvests, moves and completed work. Your note is the main text of an entry,
   each type has its own icon, photos taken for an entry are larger, and the search also finds words
   in your notes and botanical names. Old History links and saved views still work. No migration.
+- **Faster lists on large collections:** lists travel compressed (about 7 to 11 times smaller), which
+  matters most away from home and in the Android app, and the seed list no longer waits for
+  PostgreSQL to compile its query on every visit.
 
 ### Fixed
 

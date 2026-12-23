@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import Connection, event, select, text
 from sqlalchemy.orm import Session
 
+from florabase.cuttings.model import PropagationAttempt, RootingObservation, VegetativeLot
 from florabase.events.model import Event
 from florabase.events.schemas import EventCreate, EventUpdate, TransferCreate
 from florabase.events.service import create_event, delete_event, transfer_target, update_event
@@ -657,6 +658,52 @@ def test_history_search_filters_before_count_and_page_without_like_wildcards(db:
     out_of_range = list_history(db, q="Terrace", offset=50)
     assert out_of_range.total == 1
     assert out_of_range.items == []
+
+
+def test_search_finds_rooting_stages_and_the_parents_of_a_destination(db: Session) -> None:
+    plant, _, identity = fixtures(db)
+    glasshouse = Location(name="Glasshouse")
+    db.add(glasshouse)
+    db.flush()
+    shelf = Location(name="Shelf 7", parent_id=glasshouse.id)
+    db.add(shelf)
+    db.flush()
+    moves = [
+        create_event(
+            db,
+            "plant",
+            plant.id,
+            EventCreate(kind="movement", notes="Lighter spot", destination_location_id=place.id),
+        )
+        for place in (glasshouse, shelf)
+    ]
+    lot = VegetativeLot(
+        botanical_identity_id=identity.id,
+        material_type="stem_cutting",
+        source_kind="purchased",
+    )
+    db.add(lot)
+    db.flush()
+    attempt = PropagationAttempt(vegetative_lot_id=lot.id)
+    db.add(attempt)
+    db.flush()
+    checks = {
+        stage: RootingObservation(propagation_attempt_id=attempt.id, stage=stage)
+        for stage in ("callus", "root_initials")
+    }
+    db.add_all(checks.values())
+    db.flush()
+
+    def ids(query: str) -> set[Any]:
+        return {row.source_id for row in list_history(db, q=query, scope=Scope.DIARY).items}
+
+    assert ids("root initials") == {checks["root_initials"].id}
+    assert ids("CALLUS") == {checks["callus"].id}
+    assert ids("glasshouse") == {move.id for move in moves}
+    assert ids("Shelf 7") == {moves[1].id}
+    assert ids("glasshouse \u2192 shelf") == {moves[1].id}
+    page = list_history(db, q="glasshouse", scope=Scope.DIARY, limit=1)
+    assert (page.total, len(page.items)) == (2, 1)
 
 
 def test_primary_record_multiselect_combines_with_fact_search_year_and_paging(db: Session) -> None:

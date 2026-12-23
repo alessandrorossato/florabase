@@ -22,8 +22,13 @@ _readiness_ok_until = 0.0
 
 
 def database_connect_args(url: str, *, options: str = "") -> dict[str, Any]:
-    """Pin PostgreSQL sessions to UTC and fall back to FLORABASE_DB_PASSWORD when needed."""
-    session_options = "-c timezone=UTC" if not options else f"{options} -c timezone=UTC"
+    """Pin PostgreSQL sessions to UTC and fall back to FLORABASE_DB_PASSWORD when needed.
+
+    JIT stays off: these are short interactive queries, and compiling the lineage walk behind a
+    large list took about 1.8 s per request against a few milliseconds of execution.
+    """
+    pinned = "-c jit=off -c timezone=UTC"
+    session_options = f"{options} {pinned}" if options else pinned
     args: dict[str, Any] = {"options": session_options}
     parsed = make_url(url)
     if (

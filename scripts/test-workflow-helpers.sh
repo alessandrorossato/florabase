@@ -52,7 +52,9 @@ assert "add_header X-Request-ID $florabase_request_id always;" in text
 assert text.count("proxy_set_header X-Request-ID $florabase_request_id;") == 2
 assert "access_log /dev/stdout florabase_access;" in text
 assert "access_log /dev/stdout florabase_auth;" in text
-assert text.count("gzip on;") == 1
+# Static files and API lists are compressed; the credential and CSRF routes never are.
+assert text.count("gzip on;") == 2
+assert "gzip" not in text.split("location ^~ /api/v1/auth/ {", 1)[1].split("\n    }", 1)[0]
 
 formats = re.findall(r"log_format\s+\S+\s+'([^']+)';", text)
 assert len(formats) == 2

@@ -491,7 +491,7 @@ def event_responses(database: Session, projections: list[EventProjection]) -> li
         if projections
         else {}
     )
-    locations = list_locations(database)
+    locations = {location.id: location for location in list_locations(database)}
     corrections: dict[UUID, list[MeasurementCorrectionResponse]] = {}
     if projections:
         for row in database.scalars(

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -251,7 +252,7 @@ def _require(locations: list[Location], location_id: UUID) -> Location:
         raise LocationNotFoundError from exc
 
 
-def _ancestors(location: Location, by_id: dict[UUID, Location]) -> list[Location]:
+def _ancestors(location: Location, by_id: Mapping[UUID, Location]) -> list[Location]:
     ancestors: list[Location] = []
     seen = {location.id}
     parent_id = location.parent_id
@@ -267,8 +268,9 @@ def _ancestors(location: Location, by_id: dict[UUID, Location]) -> list[Location
     return ancestors
 
 
-def display_path(location: Location, locations: list[Location]) -> str:
-    by_id = {item.id: item for item in locations}
+def display_path(location: Location, locations: list[Location] | Mapping[UUID, Location]) -> str:
+    """Pass a mapping when formatting many rows, so the index is not rebuilt for each one."""
+    by_id = {item.id: item for item in locations} if isinstance(locations, list) else locations
     return " → ".join(
         [ancestor.name for ancestor in reversed(_ancestors(location, by_id))] + [location.name]
     )

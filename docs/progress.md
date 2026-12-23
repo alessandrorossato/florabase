@@ -104,6 +104,32 @@
   [notice](../backend/src/florabase/town_search/data/GEONAMES-NOTICE.md). The operator approved the
   download on 2026-12-23.
 
+## 2026-12-23 — Faster large lists (`fix/list-speed-001`)
+
+- From `origin/main` `2dc05929` (writer `claude-list-speed`; no migration, no API contract change).
+  Measured on disposable stacks from the published beta.15 images with synthetic Golden data (429 and
+  2,161 seed lots; the larger one also has 2,990 sowings, 1,142 plants and 4,791 events). The host was
+  busy with other work (load average 10 to 38), so times are indicative and sizes are exact.
+- `jit=off` for every backend PostgreSQL session. With only autovacuum statistics, the acquisition
+  walk behind `/seed-lots` was JIT-compiled on every request: 1.8 s of compilation each time, median
+  2.4 s per request before and 0.4 s after (2,161 lots, 9 requests). After a manual `ANALYZE` the
+  planner did not use JIT, so an installation is affected only when its statistics lead there.
+- nginx compresses `application/json` under `/api/`, not `/api/v1/auth/`. `/seed-lots` goes from
+  2,827 to 265 KB, `/sowings` from 2,734 to 361 KB, `/plants` from 1,372 to 138 KB.
+- Location paths index the locations once per list, not once per row: 11 to 19% less CPU in the
+  response builders of seed lots, sowings and plants.
+- Checks: ruff, strict mypy, 7 backend unit files, 6 PostgreSQL integration files (160 tests) and the
+  nginx configuration test. Not run: the complete suites, the FULL gate, a measurement on the NAS.
+- Open: screens still load whole lists, some only to fill a form; `limit` on list endpoints still
+  builds the whole list first.
+
+## 2026-12-23 — Journal search follow-up (`JOURNAL-TIMELINE-001`)
+
+- On `fix/journal-search`, stacked on `feat/journal-timeline-001` `9a42725d` (no migration, no API
+  change). The Journal search again finds a rooting check by its stage name and a move by the parent
+  Locations of its destination, still filtered and paged in SQL.
+- Checks: ruff, mypy, unit `test_history.py`, integration `test_history.py` and `test_dashboard.py`.
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).
