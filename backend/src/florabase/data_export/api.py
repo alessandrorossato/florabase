@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from florabase.attachments.storage import AttachmentStorage, AttachmentStorageError
+from florabase.auth.demo_readonly import raise_demo_readonly
 from florabase.auth.dependencies import AuthenticatedActor, require_authenticated_actor
 from florabase.core.config import Settings, get_settings
 from florabase.data_export.service import ExportOptions, stream_export, summary
@@ -23,6 +24,12 @@ router = APIRouter(tags=["import-export"])
 # so only a few may run at once in this process; the rest answer 429 instead of starving the pool.
 MAX_CONCURRENT_EXPORTS = 2
 EXPORT_SLOTS = threading.BoundedSemaphore(MAX_CONCURRENT_EXPORTS)
+
+
+def reject_export_in_demo(settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    """Refuse full exports in public demo mode before acquiring a slot or DB snapshot."""
+    if settings.demo_readonly:
+        raise_demo_readonly()
 
 
 def reserve_export_slot() -> Generator[None]:
@@ -83,12 +90,14 @@ def read_full_export_summary(
     database: Annotated[Session, Depends(get_database_session, scope="function")],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> FullExportSummary:
+    if settings.demo_readonly:
+        raise_demo_readonly()
     result = summary(database)
     return FullExportSummary(
         records=result.records,
         attachments=result.attachments,
         attachment_bytes=result.attachment_bytes,
-        files_allowed=not settings.demo_readonly,
+        files_allowed=True,
     )
 
 
@@ -103,14 +112,14 @@ def read_full_export_summary(
 )
 def export_full_data(
     _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
+    _demo_guard: Annotated[None, Depends(reject_export_in_demo)],
     # Declared before the snapshot, so a refused request never opens a database connection.
     _slot: Annotated[None, Depends(reserve_export_slot)],
     database: Annotated[Session, Depends(get_export_session)],
     settings: Annotated[Settings, Depends(get_settings)],
     include_files: Annotated[bool, Query()] = False,
 ) -> StreamingResponse:
-    # Demo mode allows the export but never hands out the shared photo files.
-    files = include_files and not settings.demo_readonly
+    files = include_files
     storage = get_export_storage(settings) if files else None
     stamp = datetime.now(UTC)
     filename = f"florabase-export-{stamp:%Y%m%dT%H%M%SZ}.zip"

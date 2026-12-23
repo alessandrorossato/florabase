@@ -384,3 +384,277 @@ def test_demo_readonly_dependency_defense_in_depth_and_transient_session(tmp_pat
     with pytest.raises(HTTPException) as std_exc:
         require_authenticated_actor(get_request, database, standard)
     assert std_exc.value.status_code == 401
+
+
+# DEMO-003: Exhaustive classification of every GET route on /api/v1.
+# Adding a new GET route without auditing and classifying it here fails CI automatically.
+DEMO_GET_ROUTE_CLASSIFICATIONS: dict[str, str] = {
+    "/api/v1/acquisitions": "public_read",
+    "/api/v1/acquisitions/accession-preview": "public_read",
+    "/api/v1/acquisitions/{acquisition_id}": "public_read",
+    "/api/v1/application-settings": "public_read",
+    "/api/v1/attachments/{attachment_id}": "demo_blocked",
+    "/api/v1/attachments/{attachment_id}/content": "public_read",
+    "/api/v1/auth/device-sessions": "demo_empty",
+    "/api/v1/auth/session": "demo_neutral_session",
+    "/api/v1/auth/tokens": "demo_empty",
+    "/api/v1/botanical-identities": "public_read",
+    "/api/v1/botanical-identities/common-names/unlabelled": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}/collection": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}/cover-image": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}/cover-image/thumbnail": "demo_thumbnail",
+    "/api/v1/botanical-identities/{botanical_identity_id}/external-taxa/search": "demo_cache_only",
+    "/api/v1/botanical-identities/{botanical_identity_id}/external-taxon-link": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/grid": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}/profile": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}/profile/enrichment/wcvp": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}/profile/native-ranges": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}/reconciliation": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}/synonyms": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}/usage": "public_read",
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources": "public_read",
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources/diagnostics": "demo_blocked",
+    "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/proposals": "public_read",
+    (
+        "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/proposals/{proposal_id}"
+    ): "public_read",
+    "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/source": "public_read",
+    "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/taxa": "public_read",
+    "/api/v1/botanical-identities/{identity_id}/taxonomy": "public_read",
+    "/api/v1/botanical-identities/{identity_id}/taxonomy/candidates": "public_read",
+    "/api/v1/collection-photos/local/{photo_id}/thumbnail": "demo_thumbnail",
+    "/api/v1/collection-records/{target_type}/{target_id}/photos": "public_read",
+    "/api/v1/collection-records/{target_type}/{target_id}/primary-photo": "public_read",
+    "/api/v1/crosses": "public_read",
+    "/api/v1/crosses/{cross_id}": "public_read",
+    "/api/v1/cutting-operations/{receipt_id}/reversal": "public_read",
+    "/api/v1/dashboard": "public_read",
+    "/api/v1/enrichment-sources": "public_read",
+    "/api/v1/enrichment-sources/online": "public_read",
+    "/api/v1/enrichment/identities": "public_read",
+    "/api/v1/enrichment/review": "public_read",
+    "/api/v1/events": "public_read",
+    "/api/v1/events/rooting-observations": "public_read",
+    "/api/v1/events/{event_id}": "public_read",
+    "/api/v1/explore/native-ranges/identities": "public_read",
+    "/api/v1/explore/native-ranges/identities/{identity_id}": "public_read",
+    "/api/v1/explore/native-ranges/overview": "public_read",
+    "/api/v1/explore/native-ranges/selection": "public_read",
+    "/api/v1/explore/native-ranges/territories/identities": "public_read",
+    "/api/v1/explore/species-distribution/identities": "public_read",
+    "/api/v1/explore/species-distribution/identities/{identity_id}": "public_read",
+    "/api/v1/explore/taxonomy/candidates": "public_read",
+    "/api/v1/explore/taxonomy/nodes/{source_taxon_id}": "public_read",
+    "/api/v1/explore/taxonomy/tree": "public_read",
+    "/api/v1/exports/full.zip": "demo_blocked",
+    "/api/v1/exports/full/summary": "demo_blocked",
+    "/api/v1/exports/{kind}.csv": "demo_blocked",
+    "/api/v1/external-parents": "public_read",
+    "/api/v1/external-parents/{parent_id}": "public_read",
+    "/api/v1/field-captures/drafts": "demo_blocked",
+    "/api/v1/field-captures/drafts/{draft_id}": "demo_blocked",
+    "/api/v1/geographic-places": "public_read",
+    "/api/v1/geographic-places/{place_id}": "public_read",
+    "/api/v1/harvest-inventory": "public_read",
+    "/api/v1/harvest-inventory/{inventory_id}": "public_read",
+    "/api/v1/harvest-inventory/{inventory_id}/dispositions": "public_read",
+    "/api/v1/harvest-inventory/{record_id}/moves": "public_read",
+    "/api/v1/harvest-seed-conversions": "public_read",
+    "/api/v1/harvest-seed-conversions/{conversion_id}/reversal": "public_read",
+    "/api/v1/harvests": "public_read",
+    "/api/v1/harvests/{harvest_id}": "public_read",
+    "/api/v1/health": "public_read",
+    "/api/v1/history": "public_read",
+    "/api/v1/imports/examples/{kind}.csv": "public_read",
+    "/api/v1/imports/formats/{kind}": "public_read",
+    "/api/v1/imports/templates/{kind}.csv": "public_read",
+    "/api/v1/lineage/identities/{identity_id}/graph": "public_read",
+    "/api/v1/lineage/{kind}/{item_id}": "public_read",
+    "/api/v1/lineage/{kind}/{item_id}/children": "public_read",
+    "/api/v1/locations": "public_read",
+    "/api/v1/locations/{location_id}": "public_read",
+    "/api/v1/media-assets": "public_read",
+    "/api/v1/media-assets/{asset_id}": "public_read",
+    "/api/v1/media-assets/{asset_id}/thumbnail": "demo_thumbnail",
+    "/api/v1/media-targets/{target_type}": "public_read",
+    "/api/v1/openapi-public.json": "public_read",
+    "/api/v1/orders": "public_read",
+    "/api/v1/orders/{order_id}": "public_read",
+    "/api/v1/orders/{order_id}/seed-lot-choices": "public_read",
+    "/api/v1/plant-groups": "public_read",
+    "/api/v1/plant-groups/{plant_group_id}": "public_read",
+    "/api/v1/plant-groups/{plant_group_id}/events": "public_read",
+    "/api/v1/plant-groups/{plant_group_id}/lineage": "public_read",
+    "/api/v1/plant-groups/{record_id}/delete-preview": "demo_blocked",
+    "/api/v1/plant-groups/{record_id}/identifications": "public_read",
+    "/api/v1/plant-groups/{record_id}/moves": "public_read",
+    "/api/v1/plant-groups/{record_id}/pedigree": "public_read",
+    "/api/v1/plant-groups/{result_id}/creation-reversal": "public_read",
+    "/api/v1/plants": "public_read",
+    "/api/v1/plants/{plant_id}": "public_read",
+    "/api/v1/plants/{plant_id}/events": "public_read",
+    "/api/v1/plants/{plant_id}/lineage": "public_read",
+    "/api/v1/plants/{plant_id}/reintegration": "public_read",
+    "/api/v1/plants/{record_id}/delete-preview": "demo_blocked",
+    "/api/v1/plants/{record_id}/identifications": "public_read",
+    "/api/v1/plants/{record_id}/moves": "public_read",
+    "/api/v1/plants/{record_id}/pedigree": "public_read",
+    "/api/v1/plants/{result_id}/creation-reversal": "public_read",
+    "/api/v1/propagation-attempts": "public_read",
+    "/api/v1/propagation-attempts/{attempt_id}": "public_read",
+    "/api/v1/propagation-attempts/{attempt_id}/lineage": "public_read",
+    "/api/v1/propagation-attempts/{attempt_id}/propagation-summary": "public_read",
+    "/api/v1/provenance-sites": "public_read",
+    "/api/v1/provenance-sites/map": "public_read",
+    "/api/v1/provenance-sites/{site_id}": "public_read",
+    "/api/v1/ready": "public_read",
+    "/api/v1/reference-catalog/wfo/families": "public_read",
+    "/api/v1/reference-catalog/wfo/families/{family_id}/genera": "public_read",
+    "/api/v1/reference-catalog/wfo/genera/{genus_id}/taxa": "public_read",
+    "/api/v1/reference-catalog/wfo/search": "public_read",
+    "/api/v1/saved-views": "public_read",
+    "/api/v1/schedule": "public_read",
+    "/api/v1/schedule/targets/{kind}": "public_read",
+    "/api/v1/schedule/targets/{kind}/{identifier}": "public_read",
+    "/api/v1/schedule/{identifier}": "public_read",
+    "/api/v1/search": "public_read",
+    "/api/v1/seed-lots": "public_read",
+    "/api/v1/seed-lots/{record_id}/delete-preview": "demo_blocked",
+    "/api/v1/seed-lots/{record_id}/identifications": "public_read",
+    "/api/v1/seed-lots/{record_id}/moves": "public_read",
+    "/api/v1/seed-lots/{record_id}/pedigree": "public_read",
+    "/api/v1/seed-lots/{seed_lot_id}": "public_read",
+    "/api/v1/seed-lots/{seed_lot_id}/lineage": "public_read",
+    "/api/v1/sourcing/summary": "public_read",
+    "/api/v1/sowings": "public_read",
+    "/api/v1/sowings/{record_id}/delete-preview": "demo_blocked",
+    "/api/v1/sowings/{record_id}/moves": "public_read",
+    "/api/v1/sowings/{result_id}/creation-reversal": "public_read",
+    "/api/v1/sowings/{sowing_id}": "public_read",
+    "/api/v1/sowings/{sowing_id}/germination": "public_read",
+    "/api/v1/sowings/{sowing_id}/propagation-summary": "public_read",
+    "/api/v1/suppliers": "public_read",
+    "/api/v1/suppliers/{supplier_id}": "public_read",
+    "/api/v1/system/info": "public_read",
+    "/api/v1/system/references": "public_read",
+    "/api/v1/towns": "public_read",
+    "/api/v1/vegetative-lots": "public_read",
+    "/api/v1/vegetative-lots/{lot_id}": "public_read",
+    "/api/v1/vegetative-lots/{lot_id}/lineage": "public_read",
+    "/api/v1/vegetative-lots/{record_id}/delete-preview": "demo_blocked",
+    "/api/v1/vegetative-lots/{record_id}/identifications": "public_read",
+    "/api/v1/vegetative-lots/{record_id}/moves": "public_read",
+}
+
+
+def test_every_get_route_is_classified_for_demo_mode(tmp_path: Path) -> None:
+    """Fail CI whenever a GET route is added without a DEMO-003 classification."""
+    settings = _demo_settings(tmp_path, demo_readonly=False)
+    with patch("florabase.main.get_settings", return_value=settings):
+        app = create_app()
+    paths = app.openapi().get("paths", {})
+    actual = {
+        path
+        for path, operations in paths.items()
+        if isinstance(operations, dict) and "get" in operations and path.startswith("/api/v1")
+    }
+    expected = set(DEMO_GET_ROUTE_CLASSIFICATIONS)
+    unclassified = sorted(actual - expected)
+    stale = sorted(expected - actual)
+    assert not unclassified, f"Unclassified GET routes in DEMO-003 audit: {unclassified}"
+    assert not stale, f"Stale GET routes in DEMO-003 audit: {stale}"
+
+
+def test_demo_blocked_get_routes_return_403(tmp_path: Path) -> None:
+    """Every route classified as demo_blocked returns 403 demo_read_only in demo mode."""
+    settings = _demo_settings(tmp_path, demo_readonly=True)
+    _write_demo_marker(tmp_path)
+    owner = _owner_user()
+    database = MagicMock()
+    database.scalars.return_value.one_or_none.return_value = owner
+
+    with patch("florabase.main.get_settings", return_value=settings):
+        app = create_app()
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_database_session] = lambda: database
+
+    sample_id = str(uuid7())
+    with TestClient(app, base_url="https://demo.example.org") as client:
+        for template, classification in sorted(DEMO_GET_ROUTE_CLASSIFICATIONS.items()):
+            if classification != "demo_blocked":
+                continue
+            path = (
+                template.replace("{kind}", "plants")
+                .replace("{attachment_id}", sample_id)
+                .replace("{identity_id}", sample_id)
+                .replace("{draft_id}", sample_id)
+                .replace("{record_id}", sample_id)
+            )
+            response = client.get(path)
+            assert response.status_code == 403, (
+                f"Expected 403 for {path}, got {response.status_code}"
+            )
+            assert response.json()["detail"]["code"] == DEMO_READONLY_CODE, path
+
+
+@pytest.mark.parametrize("demo_readonly", [True, False])
+def test_thumbnail_endpoints_skip_row_locks_only_in_demo_mode(
+    tmp_path: Path, demo_readonly: bool
+) -> None:
+    """H5: skip FOR UPDATE row locks on thumbnail GETs only in demo_readonly mode."""
+    from florabase.collection_photos import api as cp_api
+    from florabase.media import api as media_api
+    from florabase.media import service as media_service
+
+    settings = _demo_settings(tmp_path, demo_readonly=demo_readonly)
+    asset = MagicMock(id=uuid7(), attachment_id=uuid7())
+    attachment = MagicMock(
+        id=asset.attachment_id, sha256="abc", storage_key="k", byte_size=10, state="active"
+    )
+    photo_row = MagicMock(media_asset_id=asset.id)
+    storage = MagicMock()
+    actor = MagicMock()
+
+    # 1. GET /media-assets/{asset_id}/thumbnail
+    db1 = MagicMock()
+    db1.get.return_value = attachment
+    with (
+        patch.object(media_service, "require_asset", return_value=asset) as mock_req,
+        patch.object(media_service, "require_active"),
+        patch.object(media_service, "asset_thumbnail", return_value=b"webp"),
+    ):
+        resp = media_api.thumbnail(asset.id, db1, storage, actor, None, settings)
+        assert resp.status_code == 200
+        mock_req.assert_called_once_with(db1, asset.id, lock=not demo_readonly)
+
+    # 2. GET /collection-photos/local/{photo_id}/thumbnail
+    db2 = MagicMock()
+    with (
+        patch.object(cp_api, "get_local_photo", return_value=(photo_row, attachment)),
+        patch("florabase.media.service.require_asset", return_value=asset) as mock_cp_req,
+        patch("florabase.media.service.require_active"),
+        patch("florabase.media.service.asset_thumbnail", return_value=b"webp"),
+    ):
+        resp = cp_api.get_collection_photo_thumbnail(uuid7(), actor, db2, storage, None, settings)
+        assert resp.status_code == 200
+        mock_cp_req.assert_called_once_with(db2, photo_row.media_asset_id, lock=not demo_readonly)
+
+    # 3. GET /botanical-identities/{id}/cover-image/thumbnail
+    db3 = MagicMock()
+    db3.scalar.return_value = asset
+    with (
+        patch.object(cp_api, "local_identity_cover_attachment", return_value=attachment),
+        patch("florabase.media.service.require_active"),
+        patch("florabase.media.service.asset_thumbnail", return_value=b"webp"),
+    ):
+        resp = cp_api.get_botanical_identity_cover_thumbnail(
+            uuid7(), actor, db3, storage, None, settings
+        )
+        assert resp.status_code == 200
+        stmt = db3.scalar.call_args.args[0]
+        compiled_sql = str(stmt.compile())
+        if demo_readonly:
+            assert "FOR UPDATE" not in compiled_sql
+        else:
+            assert "FOR UPDATE" in compiled_sql

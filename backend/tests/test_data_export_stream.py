@@ -4,7 +4,6 @@ The PostgreSQL behaviour (snapshot, real tables, golden dataset) is covered by
 tests/integration/test_data_export.py; these tests pin the archive layout and edge cases.
 """
 
-import asyncio
 import csv
 import hashlib
 import io
@@ -356,20 +355,17 @@ def test_export_session_opens_a_read_only_snapshot(monkeypatch: pytest.MonkeyPat
     assert finished == ["rollback", "closed"]
 
 
-def test_endpoints_force_files_off_in_demo_mode() -> None:
+def test_endpoints_refused_in_demo_mode() -> None:
     session = cast(Session, _FakeSession(_data()))
     demo = _settings(demo_readonly=True)
-    result = export_api.read_full_export_summary(None, session, demo)  # type: ignore[arg-type]
-    assert result.files_allowed is False
-    response = export_api.export_full_data(None, None, session, demo, include_files=True)  # type: ignore[arg-type]
-    assert response.media_type == "application/zip"
-    assert response.headers["cache-control"] == "no-store"
-    assert response.headers["content-disposition"].startswith(
-        'attachment; filename="florabase-export-'
-    )
+    with pytest.raises(HTTPException) as summary_exc:
+        export_api.read_full_export_summary(None, session, demo)  # type: ignore[arg-type]
+    assert summary_exc.value.status_code == 403
+    assert isinstance(summary_exc.value.detail, dict)
+    assert summary_exc.value.detail["code"] == "demo_read_only"
 
-    async def body() -> bytes:
-        return b"".join([chunk async for chunk in response.body_iterator])  # type: ignore[misc]
-
-    archive = zipfile.ZipFile(io.BytesIO(asyncio.run(body())))
-    assert json.loads(archive.read(MANIFEST_NAME))["include_files"] is False
+    with pytest.raises(HTTPException) as export_exc:
+        export_api.reject_export_in_demo(demo)
+    assert export_exc.value.status_code == 403
+    assert isinstance(export_exc.value.detail, dict)
+    assert export_exc.value.detail["code"] == "demo_read_only"
