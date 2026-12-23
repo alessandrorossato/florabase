@@ -1,6 +1,5 @@
-import type { ReactElement } from "react";
+import { useMemo, useState, type ReactElement } from "react";
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -18,8 +17,8 @@ import {
   vi,
 } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
-import { dismissTopLayer } from "../components/controlLayers";
 import { acquireTestAuth } from "../test/auth";
+import type { Identity, Node } from "./api";
 import * as graph from "./graph";
 import { TaxonomyFilters } from "./TaxonomyFilters";
 import { TreeExplorer } from "./TreeExplorer";
@@ -49,28 +48,58 @@ afterAll(() => {
   delete (HTMLElement.prototype as Partial<HTMLElement>).hasPointerCapture;
   delete (HTMLElement.prototype as Partial<HTMLElement>).releasePointerCapture;
 });
-function setup() {
-  const update = vi.fn(),
-    select = vi.fn();
-  const view = render(
-    wrap(
-      <TreeExplorer
-        data={sample}
-        state={{
-          scope: "all",
-          record: [],
-          q: "",
-          taxon: ids.species,
-          view: "tree",
-        }}
-        update={update}
-        select={select}
-        detailsOpen
-        toggleDetails={vi.fn()}
-      />,
-    ),
+const covers = new Map(
+  sample.identities[0].cover ? [[ids.species, sample.identities[0]]] : [],
+);
+/** The page owns expansion, so a small host stands in for it. */
+function Host({
+  nodes = sample.nodes,
+  photos = covers,
+  taxon = ids.species,
+  select,
+}: {
+  nodes?: Node[];
+  photos?: Map<string, Identity>;
+  taxon?: string;
+  select: (id: string) => void;
+}) {
+  const index = useMemo(() => graph.graphIndex(nodes), [nodes]);
+  const [expanded, setExpanded] = useState(
+    () =>
+      new Set([
+        ...graph.initialExpansion(index),
+        ...graph.ancestry(index, taxon).slice(0, -1),
+      ]),
   );
-  return { ...view, update, select };
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setExpanded(new Set(graph.reachable(index, expanded)));
+        }}
+      >
+        Next level
+      </button>
+      <TreeExplorer
+        index={index}
+        covers={photos}
+        state={{ scope: "all", record: [], q: "", taxon, view: "tree" }}
+        expanded={expanded}
+        toggle={(id) => {
+          const next = new Set(expanded);
+          if (!next.delete(id)) next.add(id);
+          setExpanded(next);
+        }}
+        select={select}
+        reveal={vi.fn()}
+      />
+    </>
+  );
+}
+function setup() {
+  const select = vi.fn();
+  return { ...render(wrap(<Host select={select} />)), select };
 }
 test("select and disclosure are separate, with keyboard parent/child traversal", async () => {
   const user = userEvent.setup(),
@@ -235,26 +264,13 @@ test("large graph DOM and thumbnail work are bounded", async () => {
       ),
     );
   const nodes = largeGraph();
-  const data = {
-    ...sample,
-    nodes,
-    identities: Array.from({ length: 5000 }, (_, i) => ({
-      ...sample.identities[0],
-      id: "identity-" + String(i),
-    })),
-    counts: { represented: 5000, living: 5000, current: 5000, historical: 0 },
-  };
+  const photos = new Map(
+    nodes
+      .filter((node) => node.taxon.rank === "species")
+      .map((node) => [node.taxon.source_taxon_id, sample.identities[0]]),
+  );
   render(
-    wrap(
-      <TreeExplorer
-        data={data}
-        state={{ scope: "all", record: [], q: "", taxon: "", view: "tree" }}
-        update={vi.fn()}
-        select={vi.fn()}
-        detailsOpen
-        toggleDetails={vi.fn()}
-      />,
-    ),
+    wrap(<Host nodes={nodes} photos={photos} taxon="" select={vi.fn()} />),
   );
   const diagram = screen.getByRole("region", {
     name: "Interactive taxonomy diagram",
@@ -262,15 +278,14 @@ test("large graph DOM and thumbnail work are bounded", async () => {
   expect(within(diagram).getAllByRole("button").length).toBeLessThanOrEqual(
     480,
   );
-  const initialImages = await within(diagram).findAllByRole("img");
-  expect(initialImages.length).toBeLessThanOrEqual(48);
+  // Higher ranks carry no photo: one species cannot stand for a whole family.
+  expect(within(diagram).queryAllByRole("img")).toHaveLength(0);
   const user = userEvent.setup();
-  expect(initialImages.length).toBeGreaterThan(0);
-  for (let i = 0; i < 4; i++) {
-    await user.click(screen.getByRole("button", { name: "Branches" }));
-    await user.click(screen.getByRole("button", { name: "Expand displayed" }));
-  }
-  expect(screen.getByText(/Display limit reached/)).toBeInTheDocument();
+  for (let i = 0; i < 5; i++)
+    await user.click(screen.getByRole("button", { name: "Next level" }));
+  expect(
+    screen.getByText(/The tree shows 240 groups at most/),
+  ).toBeInTheDocument();
   expect(diagram.querySelectorAll(".tree-node").length).toBeLessThanOrEqual(
     240,
   );
@@ -296,6 +311,8 @@ test("pointer drag, pinch, wheel and fit use the camera without selecting a node
     name: "Interactive taxonomy diagram",
   });
   const world = diagram.querySelector(".tree-world");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Fit to view" }));
   const before = world?.getAttribute("style");
   function pointer(type: string, id: number, x: number, y: number) {
     const event = new Event(type, { bubbles: true });
@@ -326,63 +343,6 @@ test("pointer drag, pinch, wheel and fit use the camera without selecting a node
     clientY: 100,
   });
   expect(select).not.toHaveBeenCalled();
-  await userEvent
-    .setup()
-    .click(screen.getByRole("button", { name: "Fit to view" }));
+  await user.click(screen.getByRole("button", { name: "Fit to view" }));
   expect(world?.getAttribute("style")).toBe(before);
-});
-
-test("Branches popover closes on outside tap, Escape, phone Back and actions with focus return", async () => {
-  setup();
-  const user = userEvent.setup();
-  const trigger = screen.getByRole("button", { name: "Branches" });
-
-  await user.click(trigger);
-  expect(
-    screen.getByRole("button", { name: "Expand displayed" }),
-  ).toBeVisible();
-
-  // Outside tap closes
-  fireEvent.pointerDown(
-    screen.getByRole("region", { name: "Interactive taxonomy diagram" }),
-    { pointerType: "mouse" },
-  );
-  expect(
-    screen.queryByRole("button", { name: "Expand displayed" }),
-  ).not.toBeInTheDocument();
-  expect(trigger).toHaveFocus();
-
-  // Escape closes and returns focus
-  await user.click(trigger);
-  expect(
-    screen.getByRole("button", { name: "Expand displayed" }),
-  ).toBeVisible();
-  await user.keyboard("{Escape}");
-  expect(
-    screen.queryByRole("button", { name: "Expand displayed" }),
-  ).not.toBeInTheDocument();
-  expect(trigger).toHaveFocus();
-
-  // Phone Back (dismissTopLayer) closes and returns focus
-  await user.click(trigger);
-  expect(
-    screen.getByRole("button", { name: "Expand displayed" }),
-  ).toBeVisible();
-  let handled = false;
-  act(() => {
-    handled = dismissTopLayer();
-  });
-  expect(handled).toBe(true);
-  expect(
-    screen.queryByRole("button", { name: "Expand displayed" }),
-  ).not.toBeInTheDocument();
-  expect(trigger).toHaveFocus();
-
-  // Both branch actions close the popover and return focus
-  for (const name of ["Expand displayed", "Collapse all"]) {
-    await user.click(trigger);
-    await user.click(screen.getByRole("button", { name }));
-    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
-  }
 });

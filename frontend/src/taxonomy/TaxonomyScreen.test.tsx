@@ -180,26 +180,19 @@ test("classification expansion, selection, distinct counts and unresolved identi
   );
   expect(window.location.hash).toContain(`taxon=${genusId}`);
   const detail = screen.getByRole("region", { name: "Selected taxon detail" });
-  expect(
-    within(detail).getByRole("region", {
-      name: "Collection representation counts",
-    }),
-  ).toHaveTextContent("Historical");
-  for (const label of [
-    "Identities: 1",
-    "Living: 1",
-    "Current: 1",
-    "Historical: 0",
-  ])
+  for (const label of ["All 1", "Living 1", "Current 1", "Historical 0"])
     expect(within(detail).getByRole("button", { name: label })).toBeVisible();
+  expect(
+    within(detail).getByRole("link", { name: /^Local basil/ }),
+  ).toHaveAttribute("href", taxonomyIdentityHash(identityId, readState()));
   await user.click(
-    within(detail).getByRole("button", { name: "Identities: 1" }),
+    within(detail).getByRole("button", { name: "Historical 0" }),
   );
-  expect(screen.getByRole("link", { name: "Local basil" })).toHaveAttribute(
-    "href",
-    taxonomyIdentityHash(identityId, readState()),
-  );
-  await user.keyboard("{Escape}");
+  expect(
+    within(detail).getByText(
+      "No historical identities here with these filters.",
+    ),
+  ).toBeVisible();
   const before = vi.mocked(getTree).mock.calls.length;
   await user.click(screen.getByRole("button", { name: "Collapse Ocimum" }));
   expect(vi.mocked(getTree).mock.calls).toHaveLength(before);
@@ -235,11 +228,11 @@ test("compressed intermediate ranks remain in the full path and can be restored 
   const user = userEvent.setup();
   render(<TaxonomyScreen />);
   const path = await screen.findByRole("navigation", {
-    name: "Source classification",
+    name: "Classification",
   });
-  expect(
-    within(path).getByRole("button", { name: "Nepetoideae subfamily" }),
-  ).toBeVisible();
+  expect(path).toHaveTextContent("PlantaeOcimumOcimum basilicum");
+  await user.click(screen.getByText("Source details"));
+  expect(screen.getByText("Nepetoideae (subfamily)")).toBeVisible();
   expect(
     screen.queryByRole("button", { name: "Nepetoideae subfamily 1 identity" }),
   ).toBeNull();
@@ -320,13 +313,11 @@ test("optional source absence and empty filter results stay explicit", async () 
     identities: [unresolved, { ...unresolved, id: "identity-3" }],
   });
   render(<TaxonomyScreen />);
-  await screen.findByText("WFO source not installed");
+  await screen.findByText(/The optional WFO source is/);
   expect(
     screen.getByRole("button", { name: "Retry source" }),
   ).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Classification —" }),
-  ).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Classified —" })).toBeDisabled();
   expect(
     screen.getByRole("button", { name: "Local identities 2" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -952,7 +943,9 @@ test("review selection and return context are canonical and cannot redirect exte
 test("inspector jump controls move keyboard focus and the filter drawer restores focus", async () => {
   const user = userEvent.setup();
   render(<TaxonomyScreen />);
-  await screen.findByRole("button", { name: "Needs review 1" });
+  await user.click(
+    await screen.findByRole("button", { name: "Needs review 1" }),
+  );
   await user.click(screen.getByRole("button", { name: "Inspect selection ↓" }));
   expect(
     screen.getByRole("region", { name: "Selected taxon detail" }),
@@ -1007,11 +1000,11 @@ test("Tree Explorer mode preserves filters/selection, restores URL state and kee
     link: null,
     related: [],
   });
-  await user.click(screen.getByRole("button", { name: "Tree explorer" }));
+  await user.click(screen.getByRole("button", { name: "Tree" }));
   cleanup();
   render(<TaxonomyScreen />);
   expect(
-    await screen.findByText(/The diagram needs the configured WFO source/),
+    await screen.findByText(/The tree needs the World Flora Online source/),
   ).toBeVisible();
   expect(
     screen.queryByRole("region", { name: "Interactive taxonomy diagram" }),
@@ -1052,16 +1045,6 @@ test("compressed directory header and fullscreen fallback preserve the same grap
   ).toBe(diagram);
   expect(diagram.querySelector(".tree-world")).toBe(world);
   expect(world?.getAttribute("style")).toBe(camera);
-  await user.click(screen.getByRole("button", { name: "Hide details" }));
-  expect(
-    screen.queryByRole("region", { name: "Selected taxon detail" }),
-  ).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Show details" }));
-  await user.click(screen.getByRole("button", { name: "Identities: 1" }));
-  await user.keyboard("{Escape}");
-  expect(
-    screen.getByRole("dialog", { name: "Collection taxonomy workspace" }),
-  ).toBeVisible();
   await user.keyboard("{Escape}");
   expect(
     screen.queryByRole("dialog", { name: "Collection taxonomy workspace" }),
@@ -1165,7 +1148,7 @@ test("logout-failed retains loaded taxonomy tree without issuing new protected r
       <TaxonomyScreen />
     </AuthContext.Provider>,
   );
-  await screen.findByRole("navigation", { name: "Source classification" });
+  await screen.findByRole("navigation", { name: "Classification" });
   const callsBeforeLock = vi.mocked(getTree).mock.calls.length;
 
   view.rerender(
@@ -1193,7 +1176,7 @@ test("logout-failed retains loaded taxonomy tree without issuing new protected r
   await Promise.resolve();
   expect(vi.mocked(getTree).mock.calls.length).toBe(callsBeforeLock);
   expect(
-    screen.getByRole("navigation", { name: "Source classification" }),
+    screen.getByRole("navigation", { name: "Classification" }),
   ).toBeVisible();
 });
 
@@ -1207,8 +1190,9 @@ test("displays preparing message when WFO reference data is being prepared in th
     message: "Reference data is being prepared in the background.",
   });
   render(<TaxonomyScreen />);
-  expect(await screen.findByText("WFO source preparing…")).toBeVisible();
-  expect(screen.getByText("Reference data is being prepared…")).toBeVisible();
+  expect(
+    await screen.findByText("Reference data is being prepared…"),
+  ).toBeVisible();
   // The structured flag drives the notice; the server sentence is not repeated next to it.
   expect(
     screen.queryByText(/prepared in the background/),
@@ -1218,4 +1202,132 @@ test("displays preparing message when WFO reference data is being prepared in th
       "Retry checks whether background preparation has finished.",
     ),
   ).toBeVisible();
+});
+
+test("closing the details gives the tree the full width until the next selection", async () => {
+  window.history.replaceState(
+    null,
+    "",
+    `#/taxonomy?view=tree&taxon=${genusId}`,
+  );
+  const user = userEvent.setup();
+  render(<TaxonomyScreen />);
+  await user.click(
+    await screen.findByRole("button", { name: "Close details" }),
+  );
+  expect(
+    screen.queryByRole("region", { name: "Selected taxon detail" }),
+  ).toBeNull();
+  expect(readState().taxon).toBe("");
+  expect(screen.getByRole("region", { name: "Taxonomic tree" })).toHaveFocus();
+  await user.click(
+    screen.getByRole("button", { name: "Ocimum, genus, 1 identity" }),
+  );
+  expect(
+    screen.getByRole("region", { name: "Selected taxon detail" }),
+  ).toBeVisible();
+});
+
+test.each(["", "&view=tree"])(
+  "Expand all, Collapse all and one branch work the same in both views%s",
+  async (view) => {
+    vi.mocked(getTree).mockResolvedValue({
+      ...tree,
+      nodes: [
+        ...tree.nodes,
+        {
+          taxon: taxon("wfo-4000000009", "Aloe", "genus", rootId),
+          parent_id: rootId,
+          counts,
+          identity_ids: [identityId],
+        },
+      ],
+    });
+    window.history.replaceState(null, "", `#/taxonomy?scope=all${view}`);
+    const user = userEvent.setup();
+    render(<TaxonomyScreen />);
+    const browser = await screen.findByRole("region", {
+      name: "Taxonomic tree",
+    });
+    const names = () =>
+      within(browser)
+        .getAllByRole("button", { name: /1 identity/ })
+        .map(
+          (button) =>
+            button.getAttribute("aria-label")?.split(",")[0] ??
+            button.textContent,
+        );
+    await user.click(screen.getByRole("button", { name: "Collapse all" }));
+    expect(names()).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Expand all" }));
+    expect(names()).toHaveLength(4);
+    await user.click(
+      within(browser).getByRole("button", { name: /^Ocimum,? genus/ }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Show only this branch" }),
+    );
+    expect(names()).toHaveLength(3);
+    expect(readState().branch).toBe(genusId);
+    await user.click(screen.getByRole("button", { name: "Show all branches" }));
+    expect(readState().branch).toBeUndefined();
+  },
+);
+
+test("the menu holds Recheck all, the catalogue and the source; a working source adds no line", async () => {
+  const user = userEvent.setup();
+  render(<TaxonomyScreen />);
+  expect(
+    await screen.findByText(
+      "1 identity in 0 families. Names from World Flora Online, 2026-06.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText(source.citation)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Recheck all" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  expect(screen.getByText(source.citation)).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Browse catalogue" }),
+  ).toHaveAttribute("href", "#/reference-catalog");
+  expect(screen.getByRole("button", { name: "Recheck all" })).toBeVisible();
+});
+
+test("on a phone a tapped taxon opens its details in a sheet, a linked one does not", async () => {
+  window.matchMedia = vi.fn(
+    (query: string) =>
+      ({
+        matches: query === "(max-width: 48rem)",
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }) as unknown as MediaQueryList,
+  );
+  window.history.replaceState(null, "", `#/taxonomy?taxon=${genusId}`);
+  const user = userEvent.setup();
+  render(<TaxonomyScreen />);
+  const row = await screen.findByRole("button", {
+    name: /^Ocimum genus/,
+  });
+  expect(screen.queryByRole("dialog", { name: "Ocimum" })).toBeNull();
+  await user.click(row);
+  const sheet = screen.getByRole("dialog", { name: "Ocimum" });
+  expect(
+    within(sheet).getByRole("link", { name: /^Local basil/ }),
+  ).toBeVisible();
+  await user.click(within(sheet).getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog", { name: "Ocimum" })).toBeNull();
+  expect(readState().taxon).toBe(genusId);
+});
+
+test("a taxon chosen from the path is shown again after Collapse all", async () => {
+  window.history.replaceState(null, "", `#/taxonomy?taxon=${speciesId}`);
+  const user = userEvent.setup();
+  render(<TaxonomyScreen />);
+  const path = await screen.findByRole("navigation", {
+    name: "Classification",
+  });
+  await user.click(screen.getByRole("button", { name: "Collapse all" }));
+  expect(screen.queryByRole("button", { name: /^Ocimum genus/ })).toBeNull();
+  await user.click(within(path).getByRole("button", { name: "Ocimum" }));
+  expect(screen.getByRole("button", { name: /^Ocimum genus/ })).toBeVisible();
 });

@@ -7,8 +7,9 @@ import {
   getBotanicalIdentity,
   type BotanicalIdentityResponse,
 } from "../botanical-identities/api";
-import { ActionButton, ActionLink } from "../components/Action";
+import { ActionButton, ActionLink, IconButton } from "../components/Action";
 import { Breadcrumbs } from "../components/CollectionUI";
+import { BottomSheet } from "../components/BottomSheet";
 import { DirectoryTools } from "../components/DirectoryTools";
 import { Icon } from "../components/Icon";
 import { BotanicalName, DirectorySearch } from "../components/ReferenceUI";
@@ -16,11 +17,25 @@ import { getTree, type Tree, type Node, type Identity } from "./api";
 import { IdentityTaxonomyPanel } from "./IdentityTaxonomyPanel";
 import { TreeExplorer } from "./TreeExplorer";
 
-import { TaxonomyKpis } from "./TaxonomyKpis";
+import { TaxonDetails } from "./TaxonDetails";
+import { TaxonomyCover } from "./TaxonomyCover";
+import {
+  ancestry,
+  branchIds,
+  displayNodes,
+  graphIndex,
+  GRAPH_LIMIT,
+  initialExpansion,
+  isItalicRank,
+  isSpeciesRank,
+  reachable,
+  type GraphIndex,
+} from "./graph";
 import { TaxonomyFilters } from "./TaxonomyFilters";
 import { TaxonomyRecheckDialog } from "./TaxonomyRecheckDialog";
 import { facetTree } from "./facets";
 import { TaskDialog } from "../components/TaskDialog";
+import { usePhoneWidth } from "../components/usePhoneWidth";
 import { OverflowMenu } from "../components/ReferenceUI";
 import "./refinement.css";
 import {
@@ -38,30 +53,19 @@ import { getT } from "../i18n";
 import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
 const t = getT(taxonomyCatalog);
 
-const major = new Set([
-  "kingdom",
-  "phylum",
-  "class",
-  "order",
-  "family",
-  "genus",
-  "species",
-  "subspecies",
-  "variety",
-  "form",
-]);
-
 function Branch({
   node,
   children,
   expanded,
   selected,
+  covers,
   toggle,
   select,
   depth,
 }: {
   node: Node;
   children: Map<string | null, Node[]>;
+  covers: Map<string, Identity>;
   expanded: Set<string>;
   selected: string;
   toggle: (id: string) => void;
@@ -70,7 +74,8 @@ function Branch({
 }) {
   const id = node.taxon.source_taxon_id,
     descendants = children.get(id) ?? [],
-    open = expanded.has(id);
+    open = expanded.has(id),
+    cover = covers.get(id);
   return (
     <li>
       <div
@@ -105,13 +110,12 @@ function Branch({
             select(id);
           }}
         >
+          {cover && (
+            <TaxonomyCover identity={cover} representative decorative />
+          )}
           <span
             className={
-              ["genus", "species", "subspecies", "variety", "form"].includes(
-                node.taxon.rank,
-              )
-                ? "taxonomy-scientific"
-                : undefined
+              isItalicRank(node.taxon.rank) ? "taxonomy-scientific" : undefined
             }
           >
             {node.taxon.scientific_name}
@@ -142,6 +146,7 @@ function Branch({
               children={children}
               expanded={expanded}
               selected={selected}
+              covers={covers}
               toggle={toggle}
               select={select}
               depth={depth + 1}
@@ -258,7 +263,6 @@ function CollectionTree({
   refresh,
   fullscreen,
   toggleFullscreen,
-  onOpenRecheck,
 }: {
   data: Tree;
   state: TaxonomyState;
@@ -266,94 +270,113 @@ function CollectionTree({
   refresh: () => void;
   fullscreen: boolean;
   toggleFullscreen: () => void;
-  onOpenRecheck?: () => void;
 }) {
   const allRanks = state.ranks === "all";
+  const phone = usePhoneWidth();
+  const tree = state.view === "tree";
+  // Closing the panel clears the selection; the next choice opens it again.
   const [detailsOpen, setDetailsOpen] = useState(true);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [closed, setClosed] = useState<Set<string>>(new Set()),
     [opened, setOpened] = useState<Set<string>>(new Set());
   const inspector = useRef<HTMLElement>(null),
     browser = useRef<HTMLElement>(null);
-  const byId = useMemo(
-    () => new Map(data.nodes.map((node) => [node.taxon.source_taxon_id, node])),
-    [data],
+  const sourceIndex = useMemo(() => graphIndex(data.nodes), [data]);
+  const index = useMemo(
+    () =>
+      graphIndex(
+        displayNodes(data.nodes, allRanks, [state.taxon, state.branch]),
+      ),
+    [data, allRanks, state.taxon, state.branch],
   );
-  const visible = useMemo(() => {
-    const branching = new Map<string, number>();
-    for (const node of data.nodes)
-      if (node.parent_id)
-        branching.set(node.parent_id, (branching.get(node.parent_id) ?? 0) + 1);
-    const focusIds = new Set<string>();
-    if (state.branch && byId.has(state.branch)) {
-      for (const node of data.nodes) {
-        let current: Node | undefined = node;
-        while (current) {
-          if (current.taxon.source_taxon_id === state.branch) {
-            focusIds.add(node.taxon.source_taxon_id);
-            break;
-          }
-          current = current.parent_id ? byId.get(current.parent_id) : undefined;
-        }
-      }
-      let parent: Node | undefined = byId.get(state.branch);
-      while (parent) {
-        focusIds.add(parent.taxon.source_taxon_id);
-        parent = parent.parent_id ? byId.get(parent.parent_id) : undefined;
-      }
-    }
-    return new Set(
-      data.nodes
-        .filter(
-          (node) =>
-            (!focusIds.size || focusIds.has(node.taxon.source_taxon_id)) &&
-            (allRanks ||
-              major.has(node.taxon.rank) ||
-              (branching.get(node.taxon.source_taxon_id) ?? 0) > 1 ||
-              node.taxon.source_taxon_id === state.taxon),
-        )
-        .map((node) => node.taxon.source_taxon_id),
-    );
-  }, [data, byId, allRanks, state]);
   const children = useMemo(() => {
+    const focused = branchIds(index, state.branch);
     const result = new Map<string | null, Node[]>();
+    for (const [parent, ids] of index.children)
+      result.set(
+        parent,
+        ids.flatMap((id) => {
+          const node = index.nodes.get(id);
+          return node && (!focused.size || focused.has(id)) ? [node] : [];
+        }),
+      );
+    return result;
+  }, [index, state.branch]);
+  const covers = useMemo(() => {
+    const result = new Map<string, Identity>();
+    if (state.photos === "hide") return result;
+    const identities = new Map(data.identities.map((row) => [row.id, row]));
     for (const node of data.nodes) {
-      if (!visible.has(node.taxon.source_taxon_id)) continue;
-      let parent = node.parent_id;
-      while (parent && !visible.has(parent))
-        parent = byId.get(parent)?.parent_id ?? null;
-      result.set(parent, [...(result.get(parent) ?? []), node]);
+      if (!isSpeciesRank(node.taxon.rank)) continue;
+      const id = node.identity_ids
+        .filter((item) => identities.get(item)?.cover)
+        .sort()[0];
+      const identity = id ? identities.get(id) : undefined;
+      if (identity) result.set(node.taxon.source_taxon_id, identity);
     }
     return result;
-  }, [data, byId, visible]);
-  const expanded = new Set(
-    data.nodes
-      .filter(
-        (node) =>
-          ![
-            "order",
-            "genus",
-            "species",
-            "subspecies",
-            "variety",
-            "form",
-          ].includes(node.taxon.rank),
-      )
-      .map((node) => node.taxon.source_taxon_id),
-  );
-  for (const id of opened) expanded.add(id);
+  }, [data, state.photos]);
+  const expanded = tree
+    ? initialExpansion(index)
+    : new Set(
+        [...index.nodes.values()]
+          .filter(
+            ({ taxon }) =>
+              taxon.rank !== "order" &&
+              taxon.rank !== "genus" &&
+              !isSpeciesRank(taxon.rank),
+          )
+          .map((node) => node.taxon.source_taxon_id),
+      );
+  for (const id of [
+    ...opened,
+    ...ancestry(index, state.taxon).slice(0, -1),
+    ...ancestry(index, state.branch ?? ""),
+  ])
+    expanded.add(id);
   for (const id of closed) expanded.delete(id);
-  let ancestor = byId.get(state.taxon)?.parent_id;
-  while (ancestor) {
-    if (!closed.has(ancestor)) expanded.add(ancestor);
-    ancestor = byId.get(ancestor)?.parent_id;
-  }
-  const selected = byId.get(state.taxon),
-    path: Node[] = [];
-  let current = selected;
-  while (current) {
-    path.unshift(current);
-    current = current.parent_id ? byId.get(current.parent_id) : undefined;
-  }
+  const toggle = (id: string) => {
+    const nextOpened = new Set(opened),
+      nextClosed = new Set(closed);
+    if (expanded.has(id)) {
+      nextClosed.add(id);
+      nextOpened.delete(id);
+    } else {
+      nextOpened.add(id);
+      nextClosed.delete(id);
+    }
+    setOpened(nextOpened);
+    setClosed(nextClosed);
+  };
+  const expandAll = () => {
+    // The diagram draws a bounded number of taxa, so a large one opens one level at a time.
+    setOpened(
+      new Set(
+        tree && index.nodes.size > GRAPH_LIMIT
+          ? reachable(index, expanded)
+          : index.nodes.keys(),
+      ),
+    );
+    setClosed(new Set());
+  };
+  const collapseAll = () => {
+    setOpened(new Set());
+    setClosed(new Set(index.nodes.keys()));
+  };
+  const focusBranch = (id: string) => {
+    setClosed(new Set());
+    if (id) setOpened(new Set(opened).add(id));
+    setSheetOpen(false);
+    update({
+      ...state,
+      branch: id || undefined,
+      through: undefined,
+      taxon: id || state.taxon,
+    });
+  };
+  const selected = index.nodes.get(state.taxon);
+  const nodePath = (from: GraphIndex) =>
+    ancestry(from, state.taxon).flatMap((id) => from.nodes.get(id) ?? []);
   const unresolved = data.identities.filter(
     (identity) => !identity.classification_ids?.length,
   );
@@ -363,22 +386,65 @@ function CollectionTree({
     : unresolved[0];
   const select = (taxon: string) => {
     setDetailsOpen(true);
+    setSheetOpen(phone);
+    // A taxon chosen from the path may sit in a collapsed branch: open the way to it.
+    const above = ancestry(index, taxon).slice(0, -1);
+    setClosed(new Set([...closed].filter((id) => !above.includes(id))));
     update({ ...state, taxon, panel: undefined, identity: undefined });
   };
-  const genera = selected
-    ? data.nodes.filter(
-        (node) =>
-          node.taxon.rank === "genus" &&
-          node.identity_ids.some((id) => selected.identity_ids.includes(id)),
-      )
-    : [];
+  const closeDetails = () => {
+    setDetailsOpen(false);
+    update({ ...state, taxon: "" });
+    browser.current?.focus();
+  };
+  const missingSelection =
+    state.taxon && !selected
+      ? t("taxonomyScreen.selectedTaxonIsMissingOr")
+      : undefined;
+  const showDetails = !reviewing && !phone && detailsOpen;
+  const details = (
+    <TaxonDetails
+      key={
+        state.taxon +
+        JSON.stringify([
+          state.scope,
+          state.record,
+          state.status,
+          state.media,
+          state.q,
+        ])
+      }
+      selected={selected}
+      identities={data.identities.filter((identity) =>
+        selected
+          ? selected.identity_ids.includes(identity.id)
+          : identity.classification_ids?.length,
+      )}
+      path={nodePath(index)}
+      sourcePath={nodePath(sourceIndex)}
+      source={data.source}
+      state={state}
+      select={select}
+      focusBranch={focusBranch}
+    />
+  );
+  const treeTools = !reviewing && index.nodes.size > 0 && (
+    <div className="taxonomy-tree-tools">
+      <button type="button" onClick={expandAll}>
+        {t("taxonomyScreen.expandAll")}
+      </button>
+      <button type="button" onClick={collapseAll}>
+        {t("taxonomyScreen.collapseAll")}
+      </button>
+    </div>
+  );
   const jump = (target: HTMLElement | null) => {
     target?.focus();
     target?.scrollIntoView({ block: "start" });
   };
   return (
     <div
-      className={`taxonomy-workspace${state.view === "tree" && !reviewing ? " taxonomy-workspace--graph" : ""}${!detailsOpen ? " taxonomy-workspace--wide" : ""}`}
+      className={`taxonomy-workspace${reviewing ? "" : " taxonomy-workspace--explore"}${reviewing || showDetails ? "" : " taxonomy-workspace--wide"}`}
     >
       <section
         aria-label={t("taxonomyScreen.taxonomicTree")}
@@ -399,9 +465,7 @@ function CollectionTree({
               update({ ...state, panel: undefined, identity: undefined });
             }}
           >
-            {state.view === "tree"
-              ? t("taxonomyScreen.represented")
-              : t("taxonomyScreen.classification")}{" "}
+            {t("taxonomyScreen.classified")}{" "}
             <span>
               {data.source_available
                 ? data.counts.represented - data.unresolved
@@ -420,125 +484,53 @@ function CollectionTree({
               : t("taxonomyScreen.localIdentities")}{" "}
             <span>{unresolved.length}</span>
           </button>
-          {onOpenRecheck && (
-            <button
-              type="button"
-              className="taxonomy-recheck-trigger"
-              onClick={onOpenRecheck}
-            >
-              {t("taxonomyScreen.recheckAll")}
-            </button>
-          )}
+          {!phone && treeTools}
         </div>
-        {!reviewing && state.view === "tree" ? (
+        {!reviewing && phone && missingSelection && (
+          <p role="status" className="taxonomy-list-help">
+            {missingSelection}
+          </p>
+        )}
+        {!reviewing && tree ? (
           <TreeExplorer
-            data={data}
+            index={index}
+            covers={covers}
             state={state}
-            update={update}
+            expanded={expanded}
+            toggle={toggle}
             select={select}
+            reveal={focusBranch}
             fullscreen={fullscreen}
             toggleFullscreen={toggleFullscreen}
-            detailsOpen={detailsOpen}
-            toggleDetails={() => {
-              setDetailsOpen((value) => !value);
-            }}
           />
         ) : !reviewing ? (
-          <>
-            <div className="taxonomy-list-meta">
-              <span>
-                {t("taxonomyScreen.representedPlacedFamilies", {
-                  represented: String(data.counts.represented),
-                  length: data.nodes.filter(
-                    (node) => node.taxon.rank === "family",
-                  ).length,
-                })}
-              </span>
-            </div>
-            <div className="taxonomy-tree-tools">
-              <span>{t("taxonomyScreen.countsAreDistinctIdentities")}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpened(
-                    new Set(
-                      data.nodes.map((node) => node.taxon.source_taxon_id),
-                    ),
-                  );
-                  setClosed(new Set());
-                }}
-              >
-                {t("taxonomyScreen.expandAll")}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpened(new Set());
-                  setClosed(
-                    new Set(
-                      data.nodes.map((node) => node.taxon.source_taxon_id),
-                    ),
-                  );
-                }}
-              >
-                {t("taxonomyScreen.collapseAll")}
-              </button>
-            </div>
-            <div className="taxonomy-tree-scroll">
-              <ul
-                className="taxonomy-branches taxonomy-branches--root"
-                aria-label={t("taxonomyScreen.taxonomicClassification")}
-              >
-                {(children.get(null) ?? []).map((node) => (
-                  <Branch
-                    key={node.taxon.source_taxon_id}
-                    node={node}
-                    children={children}
-                    expanded={expanded}
-                    selected={state.taxon}
-                    depth={0}
-                    select={select}
-                    toggle={(id) => {
-                      if (expanded.has(id)) {
-                        setClosed(new Set(closed).add(id));
-                        const next = new Set(opened);
-                        next.delete(id);
-                        setOpened(next);
-                      } else {
-                        setOpened(new Set(opened).add(id));
-                        const next = new Set(closed);
-                        next.delete(id);
-                        setClosed(next);
-                      }
-                    }}
-                  />
-                ))}
-              </ul>
-              {!data.nodes.length && (
-                <p className="taxonomy-empty">
-                  {data.counts.represented
-                    ? t("taxonomyScreen.noIdentitiesUnderTheseFilters")
-                    : t("taxonomyScreen.noRepresentedIdentitiesMatchThese")}
-                </p>
-              )}
-            </div>
-            <div className="taxonomy-browser-footer">
-              <span>
-                {t("taxonomyScreen.unresolved", {
-                  unresolved: String(data.unresolved),
-                })}
-              </span>
-              <button
-                className="button--primary"
-                type="button"
-                onClick={() => {
-                  update({ ...state, panel: "unresolved" });
-                }}
-              >
-                {t("taxonomyScreen.reviewLinks")}
-              </button>
-            </div>
-          </>
+          <div className="taxonomy-tree-scroll">
+            <ul
+              className="taxonomy-branches taxonomy-branches--root"
+              aria-label={t("taxonomyScreen.taxonomicClassification")}
+            >
+              {(children.get(null) ?? []).map((node) => (
+                <Branch
+                  key={node.taxon.source_taxon_id}
+                  node={node}
+                  children={children}
+                  expanded={expanded}
+                  selected={state.taxon}
+                  depth={0}
+                  select={select}
+                  covers={covers}
+                  toggle={toggle}
+                />
+              ))}
+            </ul>
+            {!data.nodes.length && (
+              <p className="taxonomy-empty">
+                {data.counts.represented
+                  ? t("taxonomyScreen.noIdentitiesUnderTheseFilters")
+                  : t("taxonomyScreen.noRepresentedIdentitiesMatchThese")}
+              </p>
+            )}
+          </div>
         ) : (
           <>
             <div className="taxonomy-list-meta">
@@ -604,177 +596,116 @@ function CollectionTree({
             )}
           </>
         )}
-        <ActionButton
-          variant="quiet"
-          className="taxonomy-mobile-jump"
-          onClick={() => {
-            jump(inspector.current);
-          }}
-        >
-          {t("taxonomyScreen.inspectSelection")}
-        </ActionButton>
-      </section>
-      <section
-        aria-label={t("taxonomyScreen.selectedTaxonDetail")}
-        className="taxonomy-inspector"
-        hidden={state.view === "tree" && !reviewing && !detailsOpen}
-        ref={inspector}
-        tabIndex={-1}
-      >
-        <ActionButton
-          variant="quiet"
-          className="taxonomy-mobile-jump"
-          onClick={() => {
-            jump(browser.current);
-          }}
-        >
-          {t("taxonomyScreen.backToHierarchy")}
-        </ActionButton>
-        {reviewing ? (
-          selectedIdentity ? (
-            <IdentityReview
-              key={`${selectedIdentity.id}:${String(data.source_available)}:${data.source?.version ?? ""}:${data.source?.checksum ?? ""}`}
-              identity={selectedIdentity}
-              state={state}
-              refresh={() => {
-                update({
-                  ...state,
-                  panel: "unresolved",
-                  identity: selectedIdentity.id,
-                });
-                refresh();
-              }}
-            />
-          ) : (
-            <p className="taxonomy-empty">
-              {state.identity
-                ? t("taxonomyScreen.selectedIdentityIsNoLonger")
-                : t("taxonomyScreen.selectAnIdentityToReview")}
-            </p>
-          )
-        ) : !selected ? (
-          <div className="taxonomy-empty">
-            <h3>
-              {state.taxon
-                ? t("taxonomyScreen.selectedTaxonIsMissingOr")
-                : t("taxonomyScreen.selectATaxon")}
-            </h3>
-            <p>{t("taxonomyScreen.inspectItsSourceClassificationAnd")}</p>
-          </div>
-        ) : (
-          <>
-            <header className="taxonomy-inspector-heading">
-              <p className="eyebrow">{selected.taxon.rank}</p>
-              <h3 className="taxonomy-scientific">
-                {selected.taxon.scientific_name}
-              </h3>
-              <p className="taxonomy-meta">
-                {selected.taxon.authorship ||
-                  t("taxonomyScreen.authorshipNotSupplied")}
-              </p>
-              <span className="taxonomy-source-status">
-                {t("taxonomyScreen.acceptedSourceConcept")}
-              </span>
-            </header>
-            <dl className="taxonomy-source-facts">
-              <div>
-                <dt>{t("taxonomyScreen.rank")}</dt>
-                <dd>{selected.taxon.rank}</dd>
-              </div>
-              <div>
-                <dt>{t("taxonomyScreen.wfoIdentifier")}</dt>
-                <dd>
-                  <code>{selected.taxon.source_taxon_id}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>{t("taxonomyScreen.sourceVersion")}</dt>
-                <dd>{data.source?.version}</dd>
-              </div>
-            </dl>
-            <TaxonomyKpis
-              key={
-                state.taxon +
-                JSON.stringify([
-                  state.scope,
-                  state.record,
-                  state.status,
-                  state.media,
-                  state.q,
-                ])
-              }
-              identities={data.identities.filter((identity) =>
-                selected.identity_ids.includes(identity.id),
-              )}
-              state={state}
-            />
-            <nav
-              aria-label={t("taxonomyScreen.sourceClassification")}
-              className="taxonomy-classification"
-            >
-              <h4>{t("taxonomyScreen.fullClassificationPath")}</h4>
-              <ol>
-                {path.map((node) => (
-                  <li key={node.taxon.source_taxon_id}>
-                    <button
-                      type="button"
-                      aria-current={
-                        node.taxon.source_taxon_id === state.taxon
-                          ? "location"
-                          : undefined
-                      }
-                      onClick={() => {
-                        select(node.taxon.source_taxon_id);
-                      }}
-                    >
-                      {node.taxon.scientific_name}{" "}
-                      <span>{node.taxon.rank}</span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-            {genera.length > 0 && (
-              <details className="taxonomy-genera">
-                <summary>
-                  {t("taxonomyScreen.representedGenera", {
-                    length: String(genera.length),
-                  })}
-                </summary>
-                <ul>
-                  {genera.map((node) => (
-                    <li key={node.taxon.source_taxon_id}>
-                      <button
-                        type="button"
-                        className="button--quiet"
-                        onClick={() => {
-                          select(node.taxon.source_taxon_id);
-                        }}
-                      >
-                        {node.taxon.scientific_name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-            <p className="taxonomy-meta taxonomy-boundary">
-              {t("taxonomyScreen.classificationDoesNotMeasureGenetic")}
-            </p>
-          </>
+        {phone && treeTools}
+        {!reviewing && (
+          <p className="taxonomy-browser-footer">
+            {t("taxonomyScreen.summary", {
+              identities: data.counts.represented - data.unresolved,
+              families: data.nodes.filter(
+                (node) => node.taxon.rank === "family",
+              ).length,
+              version: data.source?.version ?? "",
+            })}
+          </p>
         )}
-        {state.taxon && !reviewing && (
-          <button
-            type="button"
-            className="button--quiet taxonomy-clear"
+        {reviewing && (
+          <ActionButton
+            variant="quiet"
+            className="taxonomy-mobile-jump"
             onClick={() => {
-              select("");
+              jump(inspector.current);
             }}
           >
-            {t("taxonomyScreen.clearSelectedTaxon")}
-          </button>
+            {t("taxonomyScreen.inspectSelection")}
+          </ActionButton>
         )}
       </section>
+      {(reviewing || showDetails) && (
+        <section
+          aria-label={t("taxonomyScreen.selectedTaxonDetail")}
+          className="taxonomy-inspector"
+          ref={inspector}
+          tabIndex={-1}
+        >
+          {reviewing && (
+            <ActionButton
+              variant="quiet"
+              className="taxonomy-mobile-jump"
+              onClick={() => {
+                jump(browser.current);
+              }}
+            >
+              {t("taxonomyScreen.backToHierarchy")}
+            </ActionButton>
+          )}
+          {reviewing ? (
+            selectedIdentity ? (
+              <IdentityReview
+                key={`${selectedIdentity.id}:${String(data.source_available)}:${data.source?.version ?? ""}:${data.source?.checksum ?? ""}`}
+                identity={selectedIdentity}
+                state={state}
+                refresh={() => {
+                  update({
+                    ...state,
+                    panel: "unresolved",
+                    identity: selectedIdentity.id,
+                  });
+                  refresh();
+                }}
+              />
+            ) : (
+              <p className="taxonomy-empty">
+                {state.identity
+                  ? t("taxonomyScreen.selectedIdentityIsNoLonger")
+                  : t("taxonomyScreen.selectAnIdentityToReview")}
+              </p>
+            )
+          ) : (
+            <>
+              <header className="taxonomy-inspector-heading taxon-heading">
+                <div>
+                  {selected && <p className="eyebrow">{selected.taxon.rank}</p>}
+                  <h3
+                    className={
+                      selected && isItalicRank(selected.taxon.rank)
+                        ? "taxonomy-scientific"
+                        : undefined
+                    }
+                  >
+                    {selected?.taxon.scientific_name ??
+                      t("taxonDetails.inYourCollection")}
+                  </h3>
+                </div>
+                <IconButton
+                  icon="close"
+                  className="button--quiet"
+                  label={t("taxonomyScreen.closeDetails")}
+                  tooltip={t("taxonomyScreen.closeDetails")}
+                  onClick={closeDetails}
+                />
+              </header>
+              {missingSelection ? (
+                <p role="status">{missingSelection}</p>
+              ) : (
+                details
+              )}
+            </>
+          )}
+        </section>
+      )}
+      {phone && sheetOpen && !reviewing && selected && (
+        <BottomSheet
+          title={selected.taxon.scientific_name}
+          className="taxon-sheet"
+          fallbackFocusTo={browser}
+          onClose={() => {
+            setSheetOpen(false);
+          }}
+        >
+          <p className="eyebrow">{selected.taxon.rank}</p>
+          {details}
+        </BottomSheet>
+      )}
     </div>
   );
 }
@@ -993,10 +924,7 @@ export function TaxonomyScreen() {
   const missingSource =
     !data?.source_available && data?.message?.includes("not installed");
   return (
-    <div
-      ref={fullscreenHost}
-      className={`taxonomy-screen taxonomy-refined${state.view === "tree" ? " taxonomy-screen--tree" : ""}`}
-    >
+    <div ref={fullscreenHost} className="taxonomy-screen taxonomy-refined">
       <TaskDialog
         title={t("taxonomyScreen.collectionTaxonomyWorkspace")}
         modal={fullscreen}
@@ -1056,7 +984,7 @@ export function TaxonomyScreen() {
                           update({ ...state, view: "tree" });
                         }}
                       >
-                        {t("taxonomyScreen.treeExplorer")}
+                        {t("taxonomyScreen.tree")}
                       </ActionButton>
                     )}
                   </div>
@@ -1068,66 +996,59 @@ export function TaxonomyScreen() {
                 <TaxonomyFilters data={rawData} state={state} update={update} />
               }
               actions={
-                <ActionLink
-                  className="button--secondary"
-                  icon="search"
-                  href="#/reference-catalog"
-                >
-                  {t("taxonomyScreen.browseCatalogue")}
-                </ActionLink>
+                <OverflowMenu popoverClassName="taxonomy-menu">
+                  {!demoReadOnly && (
+                    <ActionButton
+                      variant="quiet"
+                      icon="refresh"
+                      onClick={() => {
+                        setRecheckOpen(true);
+                      }}
+                    >
+                      {t("taxonomyScreen.recheckAll")}
+                    </ActionButton>
+                  )}
+                  <ActionLink
+                    variant="quiet"
+                    icon="search"
+                    href="#/reference-catalog"
+                  >
+                    {t("taxonomyScreen.browseCatalogue")}
+                  </ActionLink>
+                  <div className="taxonomy-menu__about">
+                    <p>{t("taxonomyScreen.aboutClassification")}</p>
+                    {data?.source && (
+                      <>
+                        <p>{data.source.citation}</p>
+                        <p>
+                          <a
+                            href="https://zenodo.org/records/20782718"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {t("taxonomyScreen.sourceRelease")}
+                          </a>{" "}
+                          ·{" "}
+                          <a
+                            href={data.source.license}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {"CC0"}
+                          </a>
+                        </p>
+                        <p>
+                          {t("taxonomyScreen.snapshotChecksum")}{" "}
+                          <code>{data.source.checksum}</code>
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </OverflowMenu>
               }
             />
           }
         />
-        <div className="taxonomy-source-line">
-          {" "}
-          <div className="taxonomy-source-summary">
-            <span
-              className={
-                data?.source_available
-                  ? "taxonomy-source-status"
-                  : "taxonomy-meta"
-              }
-            >
-              {!data
-                ? t("taxonomyScreen.checkingWfoSource")
-                : data.source_available
-                  ? t("taxonomyScreen.wfoSourceAvailable")
-                  : preparingSource
-                    ? t("taxonomyScreen.wfoSourcePreparing")
-                    : missingSource
-                      ? t("taxonomyScreen.wfoSourceNotInstalled")
-                      : t("taxonomyScreen.wfoSourceUnavailable")}
-            </span>
-            {data?.source && (
-              <details>
-                <summary>{data.source.version}</summary>
-                <p>{data.source.citation}</p>
-                <p>
-                  {t("taxonomyScreen.snapshotChecksum")}{" "}
-                  <code>{data.source.checksum}</code>
-                </p>
-                <a
-                  href="https://zenodo.org/records/20782718"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {t("taxonomyScreen.sourceRelease")}
-                </a>{" "}
-                ·{" "}
-                <a href={data.source.license} target="_blank" rel="noreferrer">
-                  {"CC0"}
-                </a>
-              </details>
-            )}
-          </div>
-          <OverflowMenu
-            label={t("taxonomyScreen.aboutTaxonomySearch")}
-            ariaLabel={t("taxonomyScreen.aboutTaxonomySearch")}
-          >
-            <p>{t("taxonomyScreen.collectionSearchIsSeparateFrom")}</p>
-          </OverflowMenu>
-        </div>
         {fullscreenNotice && (
           <p role="status" className="taxonomy-fullscreen-notice">
             {fullscreenNotice}
@@ -1213,13 +1134,6 @@ export function TaxonomyScreen() {
               update={update}
               fullscreen={fullscreen}
               toggleFullscreen={toggleFullscreen}
-              onOpenRecheck={
-                demoReadOnly
-                  ? undefined
-                  : () => {
-                      setRecheckOpen(true);
-                    }
-              }
               refresh={() => {
                 setAttempt((value) => value + 1);
               }}

@@ -444,7 +444,7 @@ test("compact-width guardrails keep the named controls at the 44px touch target"
       "src/taxonomy/explorer.css",
       [
         ".taxonomy-tree-tools button",
-        ".taxonomy-browser-footer button",
+        "button.taxon-subset",
         ".taxonomy-classification button",
         ".taxonomy-identity-link",
       ],

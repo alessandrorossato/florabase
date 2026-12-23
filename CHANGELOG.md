@@ -7,6 +7,13 @@ to know.
 
 ## Unreleased
 
+### Changed
+
+- **Taxonomy page:** the list and the tree now show the same groups, with full names and photos only
+  on species. The details panel lists the identities you have in a group, and on a phone it opens as
+  a sheet from the bottom. Recheck all, Browse catalogue and the source information are in the
+  **More** menu.
+
 ## v0.1.0-beta.15 — 2026-12-22
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.14`. Two database migrations

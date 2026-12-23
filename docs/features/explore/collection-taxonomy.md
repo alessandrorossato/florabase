@@ -75,15 +75,28 @@ and identity/profile workflows usable and explains source unavailability without
 
 ## Hierarchy, details and navigation
 
-Accessible nested lists use native keyboard buttons with `aria-expanded` and labelled expansion,
-`aria-pressed` selection, visible focus and an explicit Selected label/border. Default presentation
-emphasizes major ranks, branching ranks and the selected node. Nonbranching intermediate ranks may be
-compressed visually, never removed from source evidence or counts. Show every source rank restores
-them; node details and identity breadcrumbs retain the full path. Higher ranks/families start open,
-genera start collapsed. Expansion is transient. Deep indentation contracts on mobile; tree/detail
-stack below 850px rather than becoming a horizontally scrolling diagram.
+The page has two views of the same classification, **List** and **Tree** (`TAXONOMY-UX-001`), with the
+same tabs (**Classified**, **Needs review**), the same levels, **Expand all** and **Collapse all**.
+Both show the main ranks, any rank where the collection branches, and the selected taxon. Other
+intermediate ranks are left out, never removed from source evidence or counts; the filter **Show
+every source rank** restores them. When a level is left out, its children hang from the nearest level
+shown. Photos appear from species down only, and the filter **Show species photos** hides them.
 
-Node detail shows filter-respecting representation counts, genera and identities. BotanicalIdentity
+The list uses nested lists with native buttons, `aria-expanded`, `aria-pressed` and visible focus.
+Families start open, orders and genera start closed. The tree draws at most 240 taxa; **Expand all**
+opens a larger one level by level. It starts at a readable size, from the left edge when it does not
+fit; zoom, fit and fullscreen are in the corner of the canvas. Expansion is transient.
+
+The details panel shows the rank, the name, the path, and **In your collection**: the identities of
+that taxon with All, Living, Current and Historical, under the filters in use. With no taxon selected
+it lists the whole collection. **Show only this branch** limits both views (`branch`). Author, WFO
+identifier, release and every source rank are under **Source details**. Closing the panel clears the
+selection. On a phone the details open in a bottom sheet when a taxon is tapped, not from a link.
+
+The **More** menu holds Recheck all, Browse catalogue and the source release, licence and checksum. A
+source that is missing, preparing or broken is still reported on the page.
+
+BotanicalIdentity
 shows a read-only full source breadcrumb and View in Taxonomy navigation. Related in my collection
 orders Same source taxon, Same genus, Same family, Same order, then deterministic display label/UUID.
 Those are classification labels, with no genetic-distance claim. The identity panel explicitly uses
@@ -121,7 +134,7 @@ bounded to 64, fetched union to 100,000 nodes, installed index to 1 GB. The whol
 
 ## Bulk taxonomy recheck (`TAXONOMY-004`)
 
-**Recheck all** is available in **Explore → Taxonomy** (defaulting to represented identities) and in
+**Recheck all** is available in the **More** menu of **Explore → Taxonomy** (defaulting to represented identities) and in
 **Settings → Data sources** under World Flora Online (defaulting to all active identities, including
 reference-only catalogue entries). It is hidden in read-only demo mode.
 
