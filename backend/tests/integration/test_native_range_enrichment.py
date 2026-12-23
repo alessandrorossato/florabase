@@ -20,8 +20,10 @@ from florabase.botanical_identities.service import (
 from florabase.botanical_profiles.model import BotanicalProfile, BotanicalProfileNativeRange
 from florabase.botanical_profiles.service import (
     add_botanical_native_range,
+    list_botanical_native_ranges,
     remove_botanical_native_range,
 )
+from florabase.enrichment_sources.registry import _fill_native_range
 from florabase.geographic_places.model import GeographicPlace
 from florabase.native_range_enrichment.model import (
     NativeRangeApplication,
@@ -38,10 +40,12 @@ from florabase.native_range_enrichment.service import (
     EnrichmentConflictError,
     WithdrawnRangeMappingError,
     apply,
+    can_extend,
     confirm_link,
     current_ids,
     inspect_proposal,
     propose,
+    range_gap,
     range_version,
 )
 from florabase.native_range_enrichment.snapshot import (
@@ -151,19 +155,19 @@ def test_v1_cos_evidence_is_frozen_but_only_safe_choices_can_apply(
                 "INSERT INTO distributions VALUES (?, ?, ?)", (code, "100", json.dumps(payload))
             )
     fresh = propose(database, identity.id, source)
-    assert fresh.crosswalk_version == f"wcvp{source.release.version}-wgsrpd2-cldr48.2.1-v2"
+    assert fresh.crosswalk_version == f"wcvp{source.release.version}-wgsrpd2-cldr48.2.1-v3"
     link = database.get(WcvpLink, identity.id)
     assert link is not None
     assert fresh.link_version == link.version
     mappings = {a.original["area_code_l3"]: a.mapping for a in fresh.assertions}
     assert (mappings["COS"], mappings["FIN"], mappings["BLT"]) == (
-        "partial",
-        "unsupported_split",
+        "equivalent",
+        "equivalent",
         "unsupported_split",
     )
     assert next(c for c in fresh.choices if c.code == "AL").change == "ADD"
     assert [c.change for c in fresh.choices if c.code == "CR"] == (
-        ["CURRENT-ONLY"] if already_recorded else []
+        ["KEEP"] if already_recorded else ["ADD"]
     )
 
     # Reproduce the old stored shape without calling the current classifier for v1.
@@ -262,21 +266,28 @@ def test_v1_cos_evidence_is_frozen_but_only_safe_choices_can_apply(
 def test_compare_selective_apply_preserves_manual_and_qualifiers_and_receipt(
     database: Session, identity: BotanicalIdentity, source: WcvpSource
 ) -> None:
-    manual = place(database, "IT")
+    manual = place(database, "FR")
     bolivia = place(database, "BO")
     add_botanical_native_range(database, identity.id, manual.id)
     add_botanical_native_range(database, identity.id, bolivia.id)
     linked(database, identity, source)
     proposal = propose(database, identity.id, source)
     assert {p.code: p.change for p in proposal.choices} == {
-        "IT": "CURRENT-ONLY",
+        "FR": "CURRENT-ONLY",
         "BO": "KEEP",
         "PE": "ADD",
+        "IT": "ADD",
     }
+    italy = next(c for c in proposal.choices if c.code == "IT")
+    assert (italy.coverage, italy.areas) == ("part", ["ITA"])
+    assert next(c for c in proposal.choices if c.code == "PE").coverage == "whole"
     assert len(proposal.assertions) == 8
-    assert [a.mapping for a in proposal.assertions[2:4]] == ["partial", "unsupported_split"]
+    assert [a.mapping for a in proposal.assertions[2:4]] == [
+        "part_of_country",
+        "unsupported_split",
+    ]
     assert [a.status for a in proposal.assertions[4:7]] == ["introduced", "qualified", "qualified"]
-    assert all(not a.place_ids for a in proposal.assertions[2:])
+    assert all(not a.place_ids for a in proposal.assertions[3:])
     result = apply(
         database,
         identity.id,
@@ -666,7 +677,7 @@ def test_dual_version_frozen_apply_and_explicit_reconfirmation(
         )
     fresh = propose(database, identity.id, v16)
     assert fresh.source.version == "16"
-    assert fresh.crosswalk_version == "wcvp16-wgsrpd2-cldr48.2.1-v2"
+    assert fresh.crosswalk_version == "wcvp16-wgsrpd2-cldr48.2.1-v3"
     path16.unlink()
     result = apply(
         database, identity.id, fresh.id, ApplyWrite(selected_place_ids=[place(database, "PE").id])
@@ -749,3 +760,85 @@ def test_apply_refreshes_geography_after_another_transaction_changes_it(
                 changed.source_version = previous
                 cleanup.delete(cleanup.get(BotanicalIdentity, identity_id))
                 cleanup.commit()
+
+
+def older_result(
+    database: Session, identity: BotanicalIdentity, source: WcvpSource, *, leave_out: bool = False
+) -> None:
+    """Record what crosswalk v2 used to apply for the fixture: Bolivia and Peru, not Italy."""
+    linked(database, identity, source)
+    fresh = propose(database, identity.id, source)
+    evidence = fresh.model_dump(
+        mode="json", exclude={"id", "created_at", "applied_at", "application"}
+    )
+    evidence["crosswalk_version"] = f"wcvp{source.release.version}-wgsrpd2-cldr48.2.1-v2"
+    evidence["choices"] = [c for c in evidence["choices"] if c["code"] != "IT"]
+    for assertion in evidence["assertions"]:
+        if assertion["original"]["area_code_l3"] == "ITA":
+            assertion.update(mapping="partial", place_ids=[])
+    old = NativeRangeProposal(identity_id=identity.id, evidence=evidence)
+    database.add(old)
+    database.flush()
+    codes = ["BO"] if leave_out else ["BO", "PE"]
+    apply(
+        database,
+        identity.id,
+        old.id,
+        ApplyWrite(selected_place_ids=[place(database, code).id for code in codes]),
+    )
+
+
+def recorded_codes(database: Session, identity: BotanicalIdentity) -> set[str | None]:
+    return {
+        place.source_code
+        for place in database.scalars(
+            select(GeographicPlace).where(
+                GeographicPlace.id.in_(current_ids(database, identity.id))
+            )
+        )
+    }
+
+
+def test_refresh_completes_an_untouched_older_result(
+    database: Session, identity: BotanicalIdentity, source: WcvpSource
+) -> None:
+    older_result(database, identity, source)
+    assert can_extend(database, identity.id)
+    _fill_native_range(database, identity.id, source)
+    assert recorded_codes(database, identity) == {"BO", "PE", "IT"}
+    assert not can_extend(database, identity.id)
+    ranges = {
+        r.geographic_place_name: r for r in list_botanical_native_ranges(database, identity.id)
+    }
+    assert (ranges["Italy"].coverage, ranges["Italy"].source_areas) == ("part", ["ITA"])
+    assert ranges["Peru"].coverage == "whole"
+
+
+@pytest.mark.parametrize("change", ["added", "removed", "left_out"])
+def test_refresh_never_changes_a_range_edited_by_hand(
+    database: Session, identity: BotanicalIdentity, source: WcvpSource, change: str
+) -> None:
+    older_result(database, identity, source, leave_out=change == "left_out")
+    if change == "added":
+        add_botanical_native_range(database, identity.id, place(database, "FR").id)
+    if change == "removed":
+        remove_botanical_native_range(database, identity.id, place(database, "PE").id)
+    before = recorded_codes(database, identity)
+    assert not can_extend(database, identity.id)
+    _fill_native_range(database, identity.id, source)
+    assert recorded_codes(database, identity) == before
+
+
+def test_range_gap_names_units_that_could_not_be_placed(
+    database: Session, identity: BotanicalIdentity, source: WcvpSource
+) -> None:
+    assert range_gap(database, identity.id, source) is None
+    linked(database, identity, source)
+    assert range_gap(database, identity.id, source) == ("native_range_unplaced", "CZE, UNKNOWN")
+    # Recording one of the countries the split unit covers settles that unit.
+    add_botanical_native_range(database, identity.id, place(database, "CZ").id)
+    assert range_gap(database, identity.id, source) == ("native_range_unplaced", "UNKNOWN")
+    assert source.path is not None
+    with sqlite3.connect(source.path) as index:
+        index.execute("DELETE FROM distributions")
+    assert range_gap(database, identity.id, source) == ("native_range_not_listed", None)

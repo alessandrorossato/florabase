@@ -253,6 +253,9 @@ class BotanicalNativeRangeResponse(BaseModel):
     geographic_place_id: UUID
     geographic_place_name: str
     geographic_place_path: str
+    # Known only for ranges applied from WCVP: "part" when it names just some areas.
+    coverage: Literal["whole", "part"] | None = None
+    source_areas: list[str] = Field(default_factory=list)
     created_at: datetime
 
     @classmethod
@@ -262,11 +265,15 @@ class BotanicalNativeRangeResponse(BaseModel):
         place: GeographicPlace,
         *,
         geographic_place_path: str,
+        coverage: Literal["whole", "part"] | None = None,
+        source_areas: list[str] | None = None,
     ) -> Self:
         return cls(
             botanical_profile_id=native_range.botanical_profile_id,
             geographic_place_id=native_range.geographic_place_id,
             geographic_place_name=place.name,
             geographic_place_path=geographic_place_path,
+            coverage=coverage,
+            source_areas=source_areas or [],
             created_at=native_range.created_at,
         )

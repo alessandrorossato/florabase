@@ -1413,7 +1413,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 300,
             "minItems": 1,
             "title": "Selected Place Ids",
             "type": "array"
@@ -3161,6 +3161,21 @@
             "title": "Botanical Profile Id",
             "type": "string"
           },
+          "coverage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "whole",
+                  "part"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3178,6 +3193,13 @@
           "geographic_place_path": {
             "title": "Geographic Place Path",
             "type": "string"
+          },
+          "source_areas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Areas",
+            "type": "array"
           }
         },
         "required": [
@@ -21637,6 +21659,13 @@
       },
       "RangeChoice": {
         "properties": {
+          "areas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
           "assertions": {
             "items": {
               "type": "string"
@@ -21663,6 +21692,15 @@
               }
             ],
             "title": "Code"
+          },
+          "coverage": {
+            "default": "whole",
+            "enum": [
+              "whole",
+              "part"
+            ],
+            "title": "Coverage",
+            "type": "string"
           },
           "name": {
             "title": "Name",
@@ -25478,6 +25516,7 @@
           "mapping": {
             "enum": [
               "equivalent",
+              "part_of_country",
               "unresolved",
               "partial",
               "unsupported_split"

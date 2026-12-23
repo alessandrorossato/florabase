@@ -227,7 +227,7 @@ class WcvpLocalSource:
                 return applied
         else:
             try:
-                _fill_native_range_if_empty(database, identity_id, wcvp)
+                _fill_native_range(database, identity_id, wcvp)
             except (EnrichmentConflictError, EnrichmentNotFoundError) as error:
                 database.rollback()
                 return SourceResult("needs_review", "native_range_review", str(error)[:500])
@@ -240,11 +240,20 @@ class WcvpLocalSource:
         except ProfileEnrichmentConflictError:
             # The link and range stand; the profile field is simply left for manual review.
             database.rollback()
-        return SourceResult("linked")
+        return wcvp_linked(database, identity_id, wcvp)
 
 
-def _fill_native_range_if_empty(database: Session, identity_id: UUID, wcvp: WcvpSource) -> None:
-    if range_service.current_ids(database, identity_id):
+def wcvp_linked(database: Session, identity_id: UUID, wcvp: WcvpSource) -> SourceResult:
+    """A linked result that also says when the native range is missing or incomplete."""
+    gap = range_service.range_gap(database, identity_id, wcvp)
+    return SourceResult("linked", *gap) if gap else SourceResult("linked")
+
+
+def _fill_native_range(database: Session, identity_id: UUID, wcvp: WcvpSource) -> None:
+    """Fill an empty range, or complete one that an older crosswalk filled only in part."""
+    if range_service.current_ids(database, identity_id) and not range_service.can_extend(
+        database, identity_id
+    ):
         return
     proposal = range_service.propose(database, identity_id, wcvp)
     add = [choice.place_id for choice in proposal.choices if choice.change == "ADD"]
