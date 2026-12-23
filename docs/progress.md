@@ -69,6 +69,19 @@
   whole frontend suite, typecheck, ESLint and the stylelint ratchet; a browser look on a showcase UAT
   instance at 1440 and 390 px, light and dark. FULL belongs to the batch.
 
+## 2026-12-23 — Native areas the owner leaves as they are
+
+- On `feat/native-range-settle`, stacked on `feat/native-range-countries` `f1fa2432` (writer
+  `claude-reference-tab`). The owner can close an area across several countries without recording one,
+  and undo it; the decision survives refreshes and opens again when a WCVP release changes what it
+  relied on ([guide](features/explore/native-range-enrichment.md)). The range editor lists the open
+  areas and opens directly from Reference and from the Enrichment page, whose stored reason now
+  follows changes made by hand. No migration; two new operations and one optional response field.
+- Checks: all backend unit tests, 195 related integration tests, mypy, Ruff, OpenAPI and schema drift,
+  typecheck, ESLint and Stylelint on the touched folders, all Vitest files (only the known Plant draft
+  test of `SessionRecovery.test.tsx` fails), and the editor in a browser at 1440 px and 390 px with a
+  mocked API. Open: a real phone, independent review, canonical FULL.
+
 ## 2026-12-23 — Native ranges by country and a clearer Reference tab
 
 - On `feat/native-range-countries` from `origin/main` `2dc05929` (writers `claude-beta16`, then

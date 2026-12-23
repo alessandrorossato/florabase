@@ -29,6 +29,9 @@ to know.
   are listed for you to choose by hand. **Refresh all sources** completes the plants already linked,
   except where the range was edited by hand. A range you emptied is filled again unless you exclude
   WCVP for that identity.
+- **Native areas across several countries:** **Review native range** opens the editor with the list of
+  open areas. Add the right country with one press, or choose **Leave as it is** and undo it later.
+  The Enrichment page follows at once.
 - **Clearer Reference tab of a botanical identity:** first what needs attention and why, then what
   Florabase knows with the source of each fact, then what each source added. Links, manual search
   and exclusions are under **Advanced**.

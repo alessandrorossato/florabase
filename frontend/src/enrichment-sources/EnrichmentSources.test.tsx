@@ -53,6 +53,7 @@ const state = (overrides: Partial<IdentitySource> = {}): IdentitySource => ({
   checked_at: null,
   photo_suggestion: null,
   media_asset_id: null,
+  range_accepted: false,
   ...overrides,
 });
 
@@ -556,6 +557,48 @@ describe("IdentitySourcesPanel", () => {
     rerender(panel("2"));
     await screen.findByRole("region", { name: "Needs attention (0)" });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("opens the range editor in place, and accepts an empty range left on purpose", async () => {
+    let source = state({
+      key: "wcvp",
+      status: "linked",
+      reason_code: "native_range_unplaced",
+      reason: "Ukraine",
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          identity_id: "id-1",
+          species_level: false,
+          online_pending: false,
+          sources: [source],
+        } satisfies IdentitySources),
+      ),
+    );
+    const onReviewRange = vi.fn();
+    const panel = () => (
+      <IdentitySourcesPanel
+        identityId="id-1"
+        csrfToken="csrf-test-token"
+        onChanged={vi.fn()}
+        onReviewRange={onReviewRange}
+        contributions={{ ranges: { total: 0, fromWcvp: 0 }, description: null }}
+      />
+    );
+    await renderWithAuth(panel());
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByRole("button", { name: "Review native range" }),
+      );
+    expect(onReviewRange).toHaveBeenCalledOnce();
+    cleanup();
+    source = state({ key: "wcvp", status: "linked", range_accepted: true });
+    await renderWithAuth(panel());
+    expect(
+      await screen.findByRole("region", { name: "Needs attention (0)" }),
+    ).toBeVisible();
   });
 
   it("opens the GBIF review in place", async () => {
