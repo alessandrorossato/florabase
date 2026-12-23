@@ -188,6 +188,12 @@ SPLITS = MappingProxyType(
         "YUG": ("BA", "HR", "ME", "MK", "RS", "SI"),
     }
 )
+_SPLIT_NOTES = MappingProxyType(
+    {
+        "MCI": "The official table and ISO name different countries. Choose the right one by hand.",
+        "SCS": "Source unit is claimed by several countries. It is kept as text.",
+    }
+)
 PART_UNITS = MappingProxyType(
     {unit: iso for iso, units in _PARTS.items() for unit in units.split()}
     | {unit: iso for unit, (iso, _note) in _PARTS_WITH_TERRITORIES.items()}
@@ -243,7 +249,9 @@ def classify(row: dict[str, str]) -> SourceAssertion:
             note += f" {_PARTS_WITH_TERRITORIES[code][1]}"
     elif code in SPLITS:
         mapping = "unsupported_split"
-        note = "Source unit spans several countries. Choose the right ones by hand."
+        note = _SPLIT_NOTES.get(
+            code, "Source unit spans several countries. Choose the right ones by hand."
+        )
     if status != "native":
         note += " Introduced, extinct or doubtful evidence is context only."
     return SourceAssertion(

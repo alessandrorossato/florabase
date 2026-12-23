@@ -13,7 +13,8 @@ to know.
 - **Native ranges by country:** the areas of Kew WCVP are now placed on their country, and marked as
   a part when they cover only a piece of it, such as Brazil South. Areas that span several countries
   are listed for you to choose by hand. **Refresh all sources** completes the plants already linked,
-  except where the range was edited by hand.
+  except where the range was edited by hand. A range you emptied is filled again unless you exclude
+  WCVP for that identity.
 - **Clearer Reference tab of a botanical identity:** first what needs attention and why, then what
   Florabase knows with the source of each fact, then what each source added. Links, manual search
   and exclusions are under **Advanced**.

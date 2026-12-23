@@ -1508,13 +1508,16 @@ function IdentityDetails({
                   onOpenWfoReview={() => {
                     setRecheckOpen(true);
                   }}
+                  onOpenGbifReview={() => {
+                    openReferenceAdvanced("identity-source");
+                  }}
                   onEditName={(suggestion) => {
                     openIdentityEditor("identity", undefined, suggestion);
                   }}
                   facts={
                     <BotanicalProfilePanel
-                      key={`profile-${identity.id}:${String(taxonomyAttempt)}`}
                       identityId={identity.id}
+                      refreshKey={taxonomyAttempt}
                       includeNativeRange={false}
                       onEditRequest={() => {
                         openIdentityEditor("reference");

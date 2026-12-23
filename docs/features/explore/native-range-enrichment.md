@@ -28,7 +28,10 @@ false meaning. No existing opaque external IDs or provider links are rewritten.
 
 New proposals use `wcvp15-wgsrpd2-cldr48.2.1-v3` or
 `wcvp16-wgsrpd2-cldr48.2.1-v3`, depending on the confirmed release. Both classify all 369 WGSRPD
-level-3 units from the ISO codes of the official level-4 table:
+level-3 units from the ISO codes of the official level-4 table, with these reviewed corrections:
+the table prints `RU` for Belarus (`BLR`) and `ZA` for Namibia (`NAM`), which are `BY` and `NA`; for
+the Mozambique Channel Islands (`MCI`) it says `RE`, while ISO now lists them under `TF`, so the
+owner chooses:
 
 | Mapping | Meaning | Example |
 | --- | --- | --- |
@@ -40,15 +43,21 @@ level-3 units from the ISO codes of the official level-4 table:
 A country is `whole` when one equivalent unit, or all of its part units together, are native.
 Otherwise the choice is `part` and keeps the source area names, which the interface shows next to
 the country ("Brazil (part: Brazil South)"). `GET …/profile/native-ranges` returns the same
-`coverage` and `source_areas` for ranges applied from WCVP. A range recorded by hand has neither.
+`coverage` and `source_areas` for ranges that WCVP added. A range recorded by hand has neither, even
+when a later application confirms it.
 
 A linked WCVP source also reports what is missing: `native_range_not_listed` when WCVP lists no
-native area, and `native_range_unplaced`, with the area names, when some areas span several
-countries and none of those countries is recorded.
+native area, and `native_range_unplaced`, with the area names, when some areas could not be placed.
+An area across several countries is settled when one of its countries is recorded that WCVP does not
+already name through another area, or when all of them are recorded: for a plant of Great Britain and
+Ireland, `GB` alone does not answer for `IRE`. An area with no country to choose from (`SCS`, or a
+row that names only a region) is reported only while the range is empty. The Reference tab works this
+out again each time it is opened, so it follows changes made by hand.
 
-**Refresh.** A refresh fills an empty range. It also completes a range that an older crosswalk
-filled only in part, but only if every range came from WCVP, nothing was deselected and nothing
-changed since. A range edited by hand is never extended.
+**Refresh.** A refresh fills an empty range, also one the owner emptied by hand: exclude WCVP for
+that identity to keep it empty. It also completes a range that an older crosswalk filled only in
+part, but only if every range came from WCVP, nothing was deselected, nothing changed since and the
+WCVP link is still current. A range edited by hand is never extended.
 
 ### The twenty pairs of v2
 
