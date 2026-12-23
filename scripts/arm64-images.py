@@ -10,11 +10,12 @@ import platform
 import re
 import secrets
 import subprocess
+import sys
 import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 from smoke_beta_runtime_client import Client, png, response_object
 from workflow_resources import PROJECT_LABEL, Disposable, Owner
@@ -478,6 +479,123 @@ def format_summary(
     return "\n".join(lines)
 
 
+def print_failure_diagnostics(
+    compose_cmd: list[str],
+    env: Mapping[str, str],
+    *,
+    runner: CommandRunner = run_command,
+    stream: TextIO = sys.stderr,
+) -> None:
+    """Print compose status and recent logs before teardown without hiding errors or secrets."""
+    for label, args in (
+        ("compose ps -a", ["ps", "-a"]),
+        ("compose logs --no-color --tail 100", ["logs", "--no-color", "--tail", "100"]),
+    ):
+        print(f"=== failure diagnostics: {label} ===", file=stream, flush=True)
+        try:
+            output = runner([*compose_cmd, *args], env)
+        except Exception as diag_error:
+            print(
+                f"(diagnostics command {label!r} failed: {diag_error})",
+                file=stream,
+                flush=True,
+            )
+            continue
+        if output:
+            print(output, file=stream, flush=True)
+
+
+def execute_stack_smoke(
+    *,
+    compose_cmd: list[str],
+    override_file: Path,
+    work_root: Path,
+    data_dir: Path,
+    backup_dir: Path,
+    image_tags: Mapping[str, str],
+    owner: Owner,
+    env: Mapping[str, str],
+    db_password: str,
+    owner_password: str,
+    runner: CommandRunner = run_command,
+    client_factory: Callable[[str, str], Client] = Client,
+    diag_stream: TextIO = sys.stderr,
+) -> list[MemorySample]:
+    try:
+        run_folder_helper(
+            helper_image=image_tags["backend"],
+            work_root=work_root,
+            owner=owner,
+            shell_command=FOLDER_SETUP,
+            runner=runner,
+        )
+        override_file.write_text(
+            render_compose_override(
+                images=image_tags,
+                data_dir=data_dir,
+                backup_dir=backup_dir,
+                db_password=db_password,
+                origin=ORIGIN,
+                labels=owner.labels(),
+                owner_login=OWNER_LOGIN,
+                owner_password=owner_password,
+            ),
+            encoding="utf-8",
+        )
+        override_file.chmod(0o600)
+
+        try:
+            print("Starting compose.yaml stack on empty data folder...", flush=True)
+            runner([*compose_cmd, "up", "-d", "--wait", "--wait-timeout", "180"], env)
+            base_url = parse_loopback_port(runner([*compose_cmd, "port", "frontend", "8080"], env))
+            created = exercise_runtime(
+                client_factory(base_url, ORIGIN),
+                owner_login=OWNER_LOGIN,
+                owner_password=owner_password,
+            )
+
+            # Remove one-time owner variables and recreate containers to verify persistence.
+            override_file.write_text(
+                render_compose_override(
+                    images=image_tags,
+                    data_dir=data_dir,
+                    backup_dir=backup_dir,
+                    db_password=db_password,
+                    origin=ORIGIN,
+                    labels=owner.labels(),
+                ),
+                encoding="utf-8",
+            )
+            print("Restarting stack to verify persistence...", flush=True)
+            runner([*compose_cmd, "down", "--remove-orphans"], env)
+            runner([*compose_cmd, "up", "-d", "--wait", "--wait-timeout", "180"], env)
+            restarted_url = parse_loopback_port(
+                runner([*compose_cmd, "port", "frontend", "8080"], env)
+            )
+            verify_persisted(
+                client_factory(restarted_url, ORIGIN),
+                owner_login=OWNER_LOGIN,
+                owner_password=owner_password,
+                expected=created,
+            )
+            return collect_idle_memory(compose_cmd, env, runner=runner)
+        except BaseException:
+            print_failure_diagnostics(compose_cmd, env, runner=runner, stream=diag_stream)
+            raise
+    finally:
+        try:
+            runner([*compose_cmd, "down", "--remove-orphans"], env)
+        finally:
+            # Remove UID 70 / 10001 files before TemporaryDirectory exits on the host.
+            run_folder_helper(
+                helper_image=image_tags["backend"],
+                work_root=work_root,
+                owner=owner,
+                shell_command="rm -rf /bind/data /bind/backup",
+                runner=runner,
+            )
+
+
 def run_check(
     repo_root: Path,
     *,
@@ -518,77 +636,20 @@ def run_check(
         with Disposable(owner):
             built = build_production_images(repo_root, owner, expected_platform, runner=runner)
             image_tags = {service: info.tag for service, info in built.items()}
-            try:
-                run_folder_helper(
-                    helper_image=image_tags["backend"],
-                    work_root=work_root,
-                    owner=owner,
-                    shell_command=FOLDER_SETUP,
-                    runner=runner,
-                )
-                override_file.write_text(
-                    render_compose_override(
-                        images=image_tags,
-                        data_dir=data_dir,
-                        backup_dir=backup_dir,
-                        db_password=db_password,
-                        origin=ORIGIN,
-                        labels=owner.labels(),
-                        owner_login=OWNER_LOGIN,
-                        owner_password=owner_password,
-                    ),
-                    encoding="utf-8",
-                )
-                override_file.chmod(0o600)
-
-                print("Starting compose.yaml stack on empty data folder...", flush=True)
-                runner([*compose_cmd, "up", "-d", "--wait", "--wait-timeout", "180"], env)
-                base_url = parse_loopback_port(
-                    runner([*compose_cmd, "port", "frontend", "8080"], env)
-                )
-                created = exercise_runtime(
-                    client_factory(base_url, ORIGIN),
-                    owner_login=OWNER_LOGIN,
-                    owner_password=owner_password,
-                )
-
-                # Remove one-time owner variables and recreate containers to verify persistence.
-                override_file.write_text(
-                    render_compose_override(
-                        images=image_tags,
-                        data_dir=data_dir,
-                        backup_dir=backup_dir,
-                        db_password=db_password,
-                        origin=ORIGIN,
-                        labels=owner.labels(),
-                    ),
-                    encoding="utf-8",
-                )
-                print("Restarting stack to verify persistence...", flush=True)
-                runner([*compose_cmd, "down", "--remove-orphans"], env)
-                runner([*compose_cmd, "up", "-d", "--wait", "--wait-timeout", "180"], env)
-                restarted_url = parse_loopback_port(
-                    runner([*compose_cmd, "port", "frontend", "8080"], env)
-                )
-                verify_persisted(
-                    client_factory(restarted_url, ORIGIN),
-                    owner_login=OWNER_LOGIN,
-                    owner_password=owner_password,
-                    expected=created,
-                )
-                memory = collect_idle_memory(compose_cmd, env, runner=runner)
-            finally:
-                try:
-                    runner([*compose_cmd, "down", "--remove-orphans"], env)
-                finally:
-                    # Remove UID 70 / 10001 files before TemporaryDirectory exits on the host.
-                    run_folder_helper(
-                        helper_image=image_tags["backend"],
-                        work_root=work_root,
-                        owner=owner,
-                        shell_command="rm -rf /bind/data /bind/backup",
-                        runner=runner,
-                    )
+            memory = execute_stack_smoke(
+                compose_cmd=compose_cmd,
+                override_file=override_file,
+                work_root=work_root,
+                data_dir=data_dir,
+                backup_dir=backup_dir,
+                image_tags=image_tags,
+                owner=owner,
+                env=env,
+                db_password=db_password,
+                owner_password=owner_password,
+                runner=runner,
+                client_factory=client_factory,
+            )
 
         return format_summary(expected_platform, built, memory)
 

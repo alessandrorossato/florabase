@@ -22,6 +22,7 @@ on:
       - "compose.yaml"
       - "scripts/arm64-images.py"
       - "scripts/smoke_beta_runtime_client.py"
+      - "scripts/workflow_resources.py"
       - ".github/workflows/arm64-images.yml"
 
 permissions:

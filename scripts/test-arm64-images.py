@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
@@ -15,6 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
+
+from workflow_resources import Owner  # noqa: E402
 
 
 def _load_arm64_module() -> Any:
@@ -233,6 +237,119 @@ class Arm64ImagesTests(unittest.TestCase):
         self.assertIn("ARM64_IMAGES_SMOKE_PASSED platform=linux/arm64", summary)
         self.assertIn("42.5MiB / 15.6GiB", summary)
 
+    def test_failure_diagnostics_order_and_original_error(self) -> None:
+        events: list[str] = []
+        stream = io.StringIO()
+        db_pw = "super-secret-db-password"
+        owner_pw = "super-secret-owner-password"
+
+        def fake_runner(cmd: list[str], env: Any) -> str:
+            if cmd[:2] == ["docker", "run"]:
+                events.append("rm-data" if "rm -rf" in cmd[-1] else "folder-setup")
+                return ""
+            if cmd[-5:] == ["up", "-d", "--wait", "--wait-timeout", "180"]:
+                events.append("up")
+                raise RuntimeError("backend container unhealthy")
+            if cmd[-2:] == ["ps", "-a"]:
+                events.append("diag-ps")
+                return "proj-backend-1   exited (1)"
+            if cmd[-4:] == ["logs", "--no-color", "--tail", "100"]:
+                events.append("diag-logs")
+                return "backend-1 | startup error"
+            if cmd[-2:] == ["down", "--remove-orphans"]:
+                events.append("down")
+                return ""
+            raise AssertionError(f"unexpected cmd: {cmd}")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            work_root = Path(temporary)
+            data_dir = work_root / "data"
+            backup_dir = work_root / "backup"
+            data_dir.mkdir()
+            backup_dir.mkdir()
+            owner = Owner.disposable("workflow-smoke", work_root)
+
+            with self.assertRaisesRegex(RuntimeError, "backend container unhealthy"):
+                arm64_images.execute_stack_smoke(
+                    compose_cmd=["docker", "compose", "--project-name", owner.project],
+                    override_file=work_root / "compose.override.yaml",
+                    work_root=work_root,
+                    data_dir=data_dir,
+                    backup_dir=backup_dir,
+                    image_tags={"db": "p-db", "backend": "p-backend", "frontend": "p-frontend"},
+                    owner=owner,
+                    env={"PATH": "/usr/bin"},
+                    db_password=db_pw,
+                    owner_password=owner_pw,
+                    runner=fake_runner,
+                    diag_stream=stream,
+                )
+
+        self.assertEqual(
+            events,
+            ["folder-setup", "up", "diag-ps", "diag-logs", "down", "rm-data"],
+        )
+        diag_text = stream.getvalue()
+        self.assertIn("proj-backend-1   exited (1)", diag_text)
+        self.assertIn("backend-1 | startup error", diag_text)
+        self.assertNotIn(db_pw, diag_text)
+        self.assertNotIn(owner_pw, diag_text)
+        self.assertNotIn("compose.override.yaml", diag_text)
+
+    def test_failure_diagnostics_error_does_not_hide_original_or_skip_teardown(self) -> None:
+        events: list[str] = []
+        stream = io.StringIO()
+
+        def fake_runner(cmd: list[str], env: Any) -> str:
+            if cmd[:2] == ["docker", "run"]:
+                events.append("rm-data" if "rm -rf" in cmd[-1] else "folder-setup")
+                return ""
+            if cmd[-5:] == ["up", "-d", "--wait", "--wait-timeout", "180"]:
+                events.append("up")
+                raise RuntimeError("original startup failure")
+            if cmd[-2:] == ["ps", "-a"]:
+                events.append("diag-ps-fail")
+                raise RuntimeError("ps command failed")
+            if cmd[-4:] == ["logs", "--no-color", "--tail", "100"]:
+                events.append("diag-logs-fail")
+                raise OSError("logs command failed")
+            if cmd[-2:] == ["down", "--remove-orphans"]:
+                events.append("down")
+                return ""
+            raise AssertionError(f"unexpected cmd: {cmd}")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            work_root = Path(temporary)
+            data_dir = work_root / "data"
+            backup_dir = work_root / "backup"
+            data_dir.mkdir()
+            backup_dir.mkdir()
+            owner = Owner.disposable("workflow-smoke", work_root)
+
+            with self.assertRaisesRegex(RuntimeError, "original startup failure"):
+                arm64_images.execute_stack_smoke(
+                    compose_cmd=["docker", "compose", "--project-name", owner.project],
+                    override_file=work_root / "compose.override.yaml",
+                    work_root=work_root,
+                    data_dir=data_dir,
+                    backup_dir=backup_dir,
+                    image_tags={"db": "p-db", "backend": "p-backend", "frontend": "p-frontend"},
+                    owner=owner,
+                    env={"PATH": "/usr/bin"},
+                    db_password="db-password",
+                    owner_password="owner-password",
+                    runner=fake_runner,
+                    diag_stream=stream,
+                )
+
+        self.assertEqual(
+            events,
+            ["folder-setup", "up", "diag-ps-fail", "diag-logs-fail", "down", "rm-data"],
+        )
+        diag_text = stream.getvalue()
+        self.assertIn("ps command failed", diag_text)
+        self.assertIn("logs command failed", diag_text)
+
     def test_workflow_contract_is_informational_and_read_only(self) -> None:
         workflow = (ROOT / ".github/workflows/arm64-images.yml").read_text(encoding="utf-8")
         self.assertIn("runs-on: ubuntu-24.04-arm", workflow)
@@ -240,6 +357,7 @@ class Arm64ImagesTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("pull_request:", workflow)
         self.assertIn("paths:", workflow)
+        self.assertIn('"scripts/workflow_resources.py"', workflow)
         self.assertIn("contents: read", workflow)
         self.assertNotIn("write", workflow)
         self.assertNotIn("secrets.", workflow)
