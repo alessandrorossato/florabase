@@ -3,6 +3,8 @@
   "acquisitionForm.accessionHelp": "The number a garden gives to everything received together. Leave it empty if you do not use one.",
   "acquisitionForm.accessionHelpNext": "The number given to everything received together. Leave it empty to use {next}.",
   "acquisitionForm.addMaterial": "Add plants, seeds or cuttings",
+  "acquisitionForm.alreadyIn": "already in {number}",
+  "acquisitionForm.alreadyInAnother": "already in another acquisition",
   "acquisitionForm.garden": "From a garden, nursery or grower",
   "acquisitionForm.intro": "Remember where material came from. What you paid and to whom belongs to the order.",
   "acquisitionForm.remove": "Remove {label}",

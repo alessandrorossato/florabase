@@ -188,3 +188,24 @@ test("without a town list the search is not offered", async () => {
     screen.getByRole("region", { name: "Map to place the point" }),
   ).toBeVisible();
 });
+
+test("a failed town search is forgotten when the text is cleared", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) =>
+      Promise.resolve(
+        path.includes("?q=")
+          ? new Response("{}", { status: 500 })
+          : new Response(JSON.stringify({ items: [], attribution: "Towns" })),
+      ),
+    ),
+  );
+  render(<Harness />);
+  const search = await screen.findByRole("searchbox", { name: "Go to a town" });
+  await userEvent.type(search, "palermo");
+  expect(await screen.findByText(/town search is unavailable/)).toBeVisible();
+  await userEvent.clear(search);
+  expect(
+    screen.queryByText(/town search is unavailable/),
+  ).not.toBeInTheDocument();
+});

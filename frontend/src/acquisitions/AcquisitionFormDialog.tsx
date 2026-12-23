@@ -236,57 +236,61 @@ export function AcquisitionFormDialog({
             </label>
           ))}
         </fieldset>
-        {wildFields && (
-          <fieldset className="acquisition-form__wild">
-            <legend>{t("acquisitionForm.wildDetails")}</legend>
-            <Field
-              name="collector"
-              id={`${id}-collector`}
-              label={t("acquisitionsScreen.collector")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  name="collector"
-                  maxLength={200}
-                  defaultValue={initial?.collector ?? ""}
-                  disabled={busy}
-                />
-              )}
-            </Field>
-            <Field
-              name="collector_number"
-              id={`${id}-collector-number`}
-              label={t("acquisitionsScreen.collectorNumber")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  name="collector_number"
-                  maxLength={64}
-                  defaultValue={initial?.collector_number ?? ""}
-                  disabled={busy}
-                />
-              )}
-            </Field>
-            <Field
-              name="permit_reference"
-              id={`${id}-permit`}
-              label={t("acquisitionsScreen.permitReference")}
-              help={t("provenanceQuestion.theCollectingOrExportPermit")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  name="permit_reference"
-                  maxLength={255}
-                  defaultValue={initial?.permit_reference ?? ""}
-                  disabled={busy}
-                />
-              )}
-            </Field>
-          </fieldset>
-        )}
+        {/* Hidden, not removed: what was typed is back if the answer is wild again. A disabled
+            group is left out of what is sent. */}
+        <fieldset
+          className="acquisition-form__wild"
+          hidden={!wildFields}
+          disabled={!wildFields}
+        >
+          <legend>{t("acquisitionForm.wildDetails")}</legend>
+          <Field
+            name="collector"
+            id={`${id}-collector`}
+            label={t("acquisitionsScreen.collector")}
+          >
+            {(control) => (
+              <input
+                {...control}
+                name="collector"
+                maxLength={200}
+                defaultValue={initial?.collector ?? ""}
+                disabled={busy}
+              />
+            )}
+          </Field>
+          <Field
+            name="collector_number"
+            id={`${id}-collector-number`}
+            label={t("acquisitionsScreen.collectorNumber")}
+          >
+            {(control) => (
+              <input
+                {...control}
+                name="collector_number"
+                maxLength={64}
+                defaultValue={initial?.collector_number ?? ""}
+                disabled={busy}
+              />
+            )}
+          </Field>
+          <Field
+            name="permit_reference"
+            id={`${id}-permit`}
+            label={t("acquisitionsScreen.permitReference")}
+            help={t("provenanceQuestion.theCollectingOrExportPermit")}
+          >
+            {(control) => (
+              <input
+                {...control}
+                name="permit_reference"
+                maxLength={255}
+                defaultValue={initial?.permit_reference ?? ""}
+                disabled={busy}
+              />
+            )}
+          </Field>
+        </fieldset>
         {!initial && (
           <fieldset>
             <legend>{t("acquisitionForm.whatArrived")}</legend>

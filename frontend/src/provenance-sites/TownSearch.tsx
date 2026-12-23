@@ -23,7 +23,7 @@ export function TownSearch({
   const [found, setFound] = useState<{ query: string; result: Found } | null>(
     null,
   );
-  const [failed, setFailed] = useState(false);
+  const [failedQuery, setFailedQuery] = useState<string | null>(null);
   // Null until the server says it has a list: a search that can never find anything is not offered.
   const [attribution, setAttribution] = useState<string | null>(null);
   const asked = query.trim();
@@ -51,12 +51,12 @@ export function TownSearch({
         { capability, signal: abort.signal },
       )
         .then((result) => {
-          setFailed(false);
+          setFailedQuery(null);
           setFound({ query: asked, result });
         })
         .catch((failure: unknown) => {
           if (!abort.signal.aborted && !isExpectedAuthCancellation(failure))
-            setFailed(true);
+            setFailedQuery(asked);
         });
     }, 200);
     return () => {
@@ -65,6 +65,8 @@ export function TownSearch({
     };
   }, [asked, capability]);
 
+  // Only for the text that failed: clearing or changing it clears the message.
+  const failed = asked.length >= 2 && failedQuery === asked;
   const shown = asked.length >= 2 && found?.query === asked ? found : null;
   if (!attribution) return null;
   const countries = new Intl.DisplayNames([activeLocale()], { type: "region" });

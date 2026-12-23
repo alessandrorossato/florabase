@@ -10,6 +10,7 @@ import { useIdentityNames } from "../components/recordPresentation";
 import { listPlantGroups, listPlants } from "../plants/api";
 import { listSeedLots } from "../seed-lots/api";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
+import type { components } from "../api/schema";
 import type { MaterialKind } from "./api";
 import { getT } from "../i18n";
 import { acquisitionsCatalog } from "../i18n/catalogs/acquisitions";
@@ -28,12 +29,25 @@ const linkKindNames: Record<MaterialKind, string> = {
   vegetative_lot: t("acquisitionsScreen.cuttingsLot"),
 };
 
+type Linked = components["schemas"]["MaterialAcquisition"] | null;
+
+/** A record has one acquisition, so choosing one that has it already moves it: say so. */
+function withAcquisition(label: string, linked?: Linked) {
+  if (!linked) return label;
+  return `${label} · ${
+    linked.accession_number
+      ? t("acquisitionForm.alreadyIn", { number: linked.accession_number })
+      : t("acquisitionForm.alreadyInAnother")
+  }`;
+}
+
 interface LotRow {
   id: string;
   botanical_identity_id: string;
   label: string | null;
   mother_plant_id?: string | null;
   mother_plant_group_id?: string | null;
+  acquisition?: Linked;
 }
 
 interface MaterialChoice {
@@ -86,7 +100,10 @@ export function MaterialPicker({
           )
           .map((row) => ({
             id: row.id,
-            label: `${row.label ?? t("acquisitionsScreen.unlabelledPlant")} · ${row.botanical_identity.display_label}`,
+            label: withAcquisition(
+              `${row.label ?? t("acquisitionsScreen.unlabelledPlant")} · ${row.botanical_identity.display_label}`,
+              row.acquisition,
+            ),
             identityId: row.botanical_identity_id,
           }));
       }
@@ -100,7 +117,10 @@ export function MaterialPicker({
           )
           .map((row) => ({
             id: row.id,
-            label: `${row.label ?? t("acquisitionsScreen.unlabelledPlantGroup")} · ${row.botanical_identity.display_label}`,
+            label: withAcquisition(
+              `${row.label ?? t("acquisitionsScreen.unlabelledPlantGroup")} · ${row.botanical_identity.display_label}`,
+              row.acquisition,
+            ),
             identityId: row.botanical_identity_id,
           }));
       }
@@ -112,7 +132,10 @@ export function MaterialPicker({
           )
           .map((row) => ({
             id: row.id,
-            label: `${row.label ?? t("acquisitionsScreen.unlabelledSeedLot")} · ${row.botanical_identity.display_label}`,
+            label: withAcquisition(
+              `${row.label ?? t("acquisitionsScreen.unlabelledSeedLot")} · ${row.botanical_identity.display_label}`,
+              row.acquisition,
+            ),
             identityId: row.botanical_identity_id,
           }));
       }
@@ -124,7 +147,10 @@ export function MaterialPicker({
         .filter((row) => !row.mother_plant_id && !row.mother_plant_group_id)
         .map((row) => ({
           id: row.id,
-          label: row.label ?? t("acquisitionsScreen.unlabelledCuttingsLot"),
+          label: withAcquisition(
+            row.label ?? t("acquisitionsScreen.unlabelledCuttingsLot"),
+            row.acquisition,
+          ),
           identityId: row.botanical_identity_id,
         }));
     },

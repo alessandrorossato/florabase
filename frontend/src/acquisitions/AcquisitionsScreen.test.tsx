@@ -298,6 +298,7 @@ test("a new acquisition reads its type from the answer and links what arrived", 
               label: "Ridge seeds",
               botanical_identity_id: "identity-1",
               botanical_identity: { display_label: "Gentiana lutea" },
+              acquisition: { id: "acq-1", accession_number: "2026-0001" },
             },
           ]),
         );
@@ -313,7 +314,7 @@ test("a new acquisition reads its type from the answer and links what arrived", 
   await user.click(
     await screen.findByRole("button", { name: "New acquisition" }),
   );
-  expect(screen.queryByLabelText("Collector")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Collector")).not.toBeVisible();
   await user.click(
     screen.getByRole("radio", { name: "Collected in the wild" }),
   );
@@ -326,7 +327,9 @@ test("a new acquisition reads its type from the answer and links what arrived", 
     await screen.findByRole("combobox", { name: "Seed lot" }),
     "Ridge",
   );
-  await user.click(screen.getByRole("option", { name: /Ridge seeds/ }));
+  await user.click(
+    screen.getByRole("option", { name: /Ridge seeds.*already in 2026-0001/ }),
+  );
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(
     await screen.findByText(/saved, but Ridge seeds .* could not be linked/),
@@ -376,6 +379,15 @@ test("a collector typed for wild material is not sent with another answer", asyn
     screen.getByRole("radio", { name: "Collected in the wild" }),
   );
   await user.type(screen.getByLabelText("Collector"), "Nobody");
+  await user.click(
+    screen.getByRole("radio", { name: "From a garden, nursery or grower" }),
+  );
+  expect(screen.getByLabelText("Collector")).not.toBeVisible();
+  await user.click(
+    screen.getByRole("radio", { name: "Collected in the wild" }),
+  );
+  expect(screen.getByLabelText("Collector")).toBeVisible();
+  expect(screen.getByLabelText("Collector")).toHaveValue("Nobody");
   await user.click(
     screen.getByRole("radio", { name: "From a garden, nursery or grower" }),
   );
