@@ -65,6 +65,17 @@ export function isOnlineChecking(source: IdentitySource): boolean {
   );
 }
 
+/** A linked source whose native range is missing or incomplete still has something to say. */
+export function linkedRangeLabel(
+  reasonCode: string | null | undefined,
+): string | null {
+  if (reasonCode === "native_range_unplaced")
+    return t("status.linkedIncomplete");
+  if (reasonCode === "native_range_not_listed")
+    return t("status.linkedNoRange");
+  return null;
+}
+
 export function statusLabel(source: IdentitySource): string {
   if (source.excluded) return t("status.excluded");
   if (!source.enabled) return t("status.disabled");
@@ -79,11 +90,7 @@ export function statusLabel(source: IdentitySource): string {
   }
   switch (source.status) {
     case "linked":
-      if (source.reason_code === "native_range_unplaced")
-        return t("status.linkedIncomplete");
-      if (source.reason_code === "native_range_not_listed")
-        return t("status.linkedNoRange");
-      return t("status.linked");
+      return linkedRangeLabel(source.reason_code) ?? t("status.linked");
     case "not_found":
       return t("status.not_found");
     case "needs_review":
@@ -139,8 +146,14 @@ export function cellChipMeta(cell: EnrichmentSourceCell): EnrichmentChipMeta {
     };
   }
   switch (cell.status) {
-    case "linked":
-      return { label: t("status.linked"), icon: "check", tone: "ready" };
+    case "linked": {
+      const label = linkedRangeLabel(cell.reason_code);
+      if (!label)
+        return { label: t("status.linked"), icon: "check", tone: "ready" };
+      return cell.reason_code === "native_range_unplaced"
+        ? { label, icon: "eye", tone: "warning" }
+        : { label, icon: "check", tone: "neutral" };
+    }
     case "needs_review":
       return {
         label: t("status.needs_review"),

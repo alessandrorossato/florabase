@@ -35,6 +35,17 @@ export function listSowings(
   return requestJson("/api/v1/sowings", { capability, signal });
 }
 
+export function listSeedLotSowings(
+  seedLotId: string,
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+): Promise<SowingResponse[]> {
+  return requestJson(
+    `/api/v1/sowings?seed_lot_id=${encodeURIComponent(seedLotId)}`,
+    { capability, signal },
+  );
+}
+
 export function getSowing(
   id: string,
   capability: ProtectedRequestCapability,

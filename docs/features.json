@@ -4813,11 +4813,30 @@
         "On desktop Today never shows the side panel; an open panel closes when Today is drawn, not while the previous page is still on screen",
         "Opening Today does not change the stored panel preference; a rail item of another workspace opens the panel, and a link on Today or Back finds it as it was left",
         "The Today rail item stays current, focus moves to the page heading as on other pages, no hidden panel control can take focus, and the search field of the page and Ctrl+K stay available",
-        "Hide panel works as before on the other pages and the phone layout does not change; no migration or API change"
+        "Hide panel works as before on the other pages and the phone layout does not change; no migration or API change",
+        "The + Record pages (#/record and #/quick-add) hide the panel in the same way: Record stays current in the rail and the stored preference does not change"
       ],
       "dependencies": [
         "SHELL-A11Y-001",
         "ASYNC-STATE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "TAXONOMY-UX-001",
+      "category": "ui",
+      "description": "Taxonomy page review: the list and the tree show the same groups with readable names, and the details panel lists the owner's identities in the selected group",
+      "acceptance_criteria": [
+        "List and Tree share the tabs Classified and Needs review, the levels shown, Expand all, Collapse all and Show only this branch; Show every source rank restores the levels left out in both",
+        "Tree names are never broken inside a word, the expand button covers neither name nor count, photos appear from species down only, and the first view is readable without zooming",
+        "The details panel lists the identities of the selected taxon with All, Living, Current and Historical, keeps the full source path in Source details, and opens as a bottom sheet on a phone",
+        "Recheck all, Browse catalogue and the source information are in the More menu; a missing, preparing or broken source is still reported on the page",
+        "Existing taxonomy links and the return from an identity keep working; no migration or API change"
+      ],
+      "dependencies": [
+        "TAXONOMY-003",
+        "TAXONOMY-004"
       ],
       "priority": "P2",
       "status": "implemented"

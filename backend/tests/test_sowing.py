@@ -129,7 +129,7 @@ def test_sowing_api_routes_and_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     actor = cast(Any, SimpleNamespace(owner=True, user_id=None))
     database = MagicMock()
     response_model = service.responses(database, [projection])[0]
-    monkeypatch.setattr(api, "list_sowings", lambda _: [projection])
+    monkeypatch.setattr(api, "list_sowings", lambda _, **_kwargs: [projection])
     monkeypatch.setattr(api, "responses", lambda _db, _items: [response_model])
     monkeypatch.setattr(api, "get_sowing", lambda _db, _id: projection)
     monkeypatch.setattr(api, "create_sowing", lambda _db, _payload: sowing)
