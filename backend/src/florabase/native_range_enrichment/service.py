@@ -382,25 +382,30 @@ def apply(
     )
 
 
-def _applications(database: Session, identity_id: UUID) -> list[tuple[datetime, ProposalEvidence]]:
-    """Every WCVP range application, newest first, with its frozen proposal."""
-    rows = database.execute(
-        select(NativeRangeApplication.applied_at, NativeRangeProposal.evidence)
+def source_areas(database: Session, identity_id: UUID) -> dict[UUID, tuple[datetime, RangeChoice]]:
+    """The newest WCVP evidence of each place that WCVP added, with the time it was added.
+
+    A place the owner had already recorded is only kept by an application, so it stays theirs.
+    """
+    evidence: dict[UUID, RangeChoice] = {}
+    added: dict[UUID, datetime] = {}
+    applications = database.execute(
+        select(NativeRangeApplication, NativeRangeProposal.evidence)
         .join(NativeRangeProposal, NativeRangeProposal.id == NativeRangeApplication.proposal_id)
         .where(NativeRangeApplication.identity_id == identity_id)
         .order_by(NativeRangeApplication.applied_at.desc(), NativeRangeApplication.proposal_id)
     )
-    return [(applied_at, ProposalEvidence.model_validate(raw)) for applied_at, raw in rows]
-
-
-def source_areas(database: Session, identity_id: UUID) -> dict[UUID, tuple[datetime, RangeChoice]]:
-    """The newest applied WCVP evidence for each place, with the time it was applied."""
-    found: dict[UUID, tuple[datetime, RangeChoice]] = {}
-    for applied_at, evidence in _applications(database, identity_id):
-        for choice in evidence.choices:
+    for application, raw in applications:
+        for choice in ProposalEvidence.model_validate(raw).choices:
             if choice.assertions:
-                found.setdefault(choice.place_id, (applied_at, choice))
-    return found
+                evidence.setdefault(choice.place_id, choice)
+        for place_id in cast(list[str], application.evidence["added"]):
+            added.setdefault(UUID(place_id), application.applied_at)
+    return {
+        place_id: (applied_at, evidence[place_id])
+        for place_id, applied_at in added.items()
+        if place_id in evidence
+    }
 
 
 def can_extend(database: Session, identity_id: UUID) -> bool:
@@ -437,6 +442,21 @@ def can_extend(database: Session, identity_id: UUID) -> bool:
     return {str(place) for place in current_ids(database, identity_id)} <= added
 
 
+def _area_name(row: dict[str, str]) -> str:
+    """The name of a source unit; some WCVP rows name only a region or a continent."""
+    names = (row.get(key) for key in ("area", "area_code_l3", "region", "continent"))
+    return next((name for name in names if name), "?")
+
+
+def _settled(code: str, recorded: set[str | None], named: set[str]) -> bool:
+    """Whether the recorded countries already answer for a unit that could not be placed."""
+    countries = set(SPLITS.get(code, ()))
+    if not countries:
+        # Nothing to choose from: it is worth a look only while the range is empty.
+        return bool(recorded)
+    return bool(recorded & (countries - named)) or countries <= recorded
+
+
 def range_gap(
     database: Session, identity_id: UUID, source: WcvpSource
 ) -> tuple[str, str | None] | None:
@@ -450,8 +470,11 @@ def range_gap(
         if assertion.status == "native"
     ]
     if not native:
+        # An identifier confirmed in another release may be missing here: that says nothing.
+        if link.source != source.metadata().model_dump(mode="json"):
+            return None
         return ("native_range_not_listed", None)
-    recorded = set(
+    recorded: set[str | None] = set(
         database.scalars(
             select(GeographicPlace.source_code)
             .join(
@@ -461,13 +484,18 @@ def range_gap(
             .where(BotanicalProfileNativeRange.botanical_profile_id == identity_id)
         )
     )
-    # A unit across several countries stops being a gap once one of them is recorded.
+    # Countries WCVP itself names through another unit say nothing about a unit across several.
+    named = {
+        PLACED[assertion.original["area_code_l3"]]
+        for assertion in native
+        if assertion.mapping in PLACED_MAPPINGS
+    }
     unplaced = sorted(
         {
-            assertion.original.get("area") or assertion.original["area_code_l3"]
+            _area_name(assertion.original)
             for assertion in native
             if assertion.mapping not in PLACED_MAPPINGS
-            and not recorded.intersection(SPLITS.get(assertion.original["area_code_l3"], ()))
+            and not _settled(assertion.original["area_code_l3"], recorded, named)
         }
     )
     if not unplaced:

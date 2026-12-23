@@ -16,8 +16,12 @@
   and no usage list; the delete dialog keeps it. No migration; the API gains optional fields only.
 - Checks: typecheck, ESLint, Stylelint, Prettier, all Vitest files, mypy, Ruff, OpenAPI and schema
   drift, 86 focused unit tests, the affected integration modules, and a browser check at 1440 px and
-  390 px against a mocked API with the real v16 areas. `SessionRecovery.test.tsx` fails
-  intermittently under load, equally on `main`. Open: a real phone, independent review, canonical FULL.
+  390 px against a mocked API with the real v16 areas. In `SessionRecovery.test.tsx` the Plant draft
+  test fails here on `main` too, also when run alone. Open: a real phone, canonical FULL.
+- Review fixes: an area across several countries stays open when WCVP names one of them through
+  another area (`GRB` and `IRE`), and closes as soon as the owner records the missing country; a
+  country recorded by hand first is no longer credited to WCVP; a link from another WCVP release
+  leaves a recorded range alone; closing the editor gives focus back to its button.
 
 ## 2026-12-23 — Material pickers search common names
 
@@ -32,7 +36,7 @@
 ## 2026-12-23 — Places totals, provenance point on a map, acquisition form
 
 - On `feat/places-origins-acquisitions` (writer `claude-places`, based on
-  `feat/native-range-countries`, merged up to `e919749e`; no migration): `GEOGRAPHY-004`, `PROVENANCE-MAP-001` and
+  `feat/native-range-countries`, merged up to `f1fa2432`; no migration): `GEOGRAPHY-004`, `PROVENANCE-MAP-001` and
   `ACQUISITION-002`. The operator approved the three sketches on 2026-12-23.
 - The Geographic Places API adds four subtree counts; direct counts and deletion rules are unchanged.
   New `GET /api/v1/towns` reads a list shipped with the backend.

@@ -517,6 +517,74 @@ describe("IdentitySourcesPanel", () => {
       "Florabase could not load the sources.",
     );
   });
+
+  it("clears the failed load once the sources can be read again", async () => {
+    let fail = true;
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        fail
+          ? jsonResponse({}, 500)
+          : jsonResponse({
+              identity_id: "id-1",
+              species_level: false,
+              online_pending: false,
+              sources: [state({ status: "linked" })],
+            } satisfies IdentitySources),
+      ),
+    );
+    const { auth } = await acquireTestAuth({
+      session: {
+        user_id: "owner-1",
+        display_name: "Owner",
+        canonical_origin: "http://localhost:15174",
+      },
+      csrfToken: "csrf-test-token",
+    });
+    const panel = (refreshKey: string) => (
+      <AuthContext.Provider value={auth}>
+        <IdentitySourcesPanel
+          identityId="id-1"
+          csrfToken="csrf-test-token"
+          onChanged={vi.fn()}
+          refreshKey={refreshKey}
+        />
+      </AuthContext.Provider>
+    );
+    const { rerender } = render(panel("1"));
+    await screen.findByRole("alert");
+    fail = false;
+    rerender(panel("2"));
+    await screen.findByRole("region", { name: "Needs attention (0)" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("opens the GBIF review in place", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          identity_id: "id-1",
+          species_level: false,
+          online_pending: false,
+          sources: [
+            state({ key: "gbif", kind: "online", status: "needs_review" }),
+          ],
+        } satisfies IdentitySources),
+      ),
+    );
+    const onOpenGbifReview = vi.fn();
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-1"
+        csrfToken="csrf-test-token"
+        onChanged={vi.fn()}
+        onOpenGbifReview={onOpenGbifReview}
+      />,
+    );
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: /GBIF/ }));
+    expect(onOpenGbifReview).toHaveBeenCalledOnce();
+  });
 });
 
 describe("AutomaticSourcesPanel", () => {

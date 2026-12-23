@@ -329,6 +329,42 @@ def test_identity_sources_view(monkeypatch: pytest.MonkeyPatch) -> None:
     assert by_key["wcvp"].fills == ["native_range", "profile"]
 
 
+def test_identity_sources_rereads_an_unplaced_range(monkeypatch: pytest.MonkeyPatch) -> None:
+    identity = SimpleNamespace(merged_into_id=None, cultivar_name=None)
+    database = MagicMock()
+    database.get.side_effect = lambda model, _pk, **_k: (
+        identity if model.__name__ == "BotanicalIdentity" else None
+    )
+    monkeypatch.setattr("florabase.enrichment_sources.service.disabled_keys", lambda _db: set())
+    database.scalars.return_value = [
+        SimpleNamespace(
+            source_key="wcvp",
+            excluded=False,
+            status="linked",
+            reason_code="native_range_unplaced",
+            reason="Ireland",
+            checked_at=datetime.now(UTC),
+        )
+    ]
+
+    def wcvp_state() -> tuple[str | None, str | None]:
+        view = service.identity_sources(_context(database, MagicMock(), MagicMock()), IDENTITY)
+        item = next(item for item in view.sources if item.key == "wcvp")
+        return item.reason_code, item.reason
+
+    gap: Any = ("native_range_unplaced", "Korea")
+    monkeypatch.setattr(service, "range_gap", lambda *_a: gap)
+    assert wcvp_state() == ("native_range_unplaced", "Korea")
+    gap = None  # the owner recorded the missing country
+    assert wcvp_state() == (None, None)
+
+    def unavailable(*_args: object) -> None:
+        raise WcvpUnavailable("missing")
+
+    monkeypatch.setattr(service, "range_gap", unavailable)
+    assert wcvp_state() == ("native_range_unplaced", "Ireland")
+
+
 def test_api_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
     actor = cast(Any, SimpleNamespace(owner=True))
     database, wfo, wcvp, settings = MagicMock(), MagicMock(), MagicMock(), MagicMock()

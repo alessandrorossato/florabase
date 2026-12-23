@@ -119,8 +119,11 @@ export function BotanicalProfilePanel({
   onEditStateChange,
   onEditRequest,
   knownFacts,
+  refreshKey = 0,
 }: {
   identityId: string;
+  /** Reads the profile again when it changes, keeping the buttons (and the focus) in place. */
+  refreshKey?: number;
   /** Identity → Reference: show one list of facts, each with its source, opening with these. */
   knownFacts?: KnownFacts;
   onEditRequest?: () => void;
@@ -183,7 +186,14 @@ export function BotanicalProfilePanel({
     return () => {
       controller.abort();
     };
-  }, [authorized, capability, sessionExpired, identityId, loadAttempt]);
+  }, [
+    authorized,
+    capability,
+    sessionExpired,
+    identityId,
+    loadAttempt,
+    refreshKey,
+  ]);
 
   useEffect(() => {
     if (!authorized) return;
@@ -206,7 +216,14 @@ export function BotanicalProfilePanel({
     return () => {
       controller.abort();
     };
-  }, [authorized, capability, sessionExpired, identityId, enrichmentAttempt]);
+  }, [
+    authorized,
+    capability,
+    sessionExpired,
+    identityId,
+    enrichmentAttempt,
+    refreshKey,
+  ]);
 
   const reloadEnrichment = useCallback(async (): Promise<void> => {
     if (!authorized) return;

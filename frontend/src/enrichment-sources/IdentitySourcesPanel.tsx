@@ -126,6 +126,7 @@ export function IdentitySourcesPanel({
   csrfToken,
   onChanged,
   onOpenWfoReview,
+  onOpenGbifReview,
   onEditName,
   refreshKey = "",
   contributions = null,
@@ -139,6 +140,8 @@ export function IdentitySourcesPanel({
   csrfToken: string;
   onChanged: () => void;
   onOpenWfoReview?: () => void;
+  /** Opens Advanced at the GBIF link; without it the action is a plain link to this tab. */
+  onOpenGbifReview?: () => void;
   onEditName?: (suggestion?: NameSuggestion | null) => void;
   /** Reads the sources again when it changes, without losing what is open below. */
   refreshKey?: string;
@@ -181,6 +184,10 @@ export function IdentitySourcesPanel({
         if (!Array.isArray(value.sources)) throw new TypeError("sources");
         setData(value);
         setPollingOnline(value.online_pending);
+        // Only a failed read is answered by a good one; a failed action stays on the page.
+        setError((current) =>
+          current === t("panel.loadFailed") ? null : current,
+        );
       })
       .catch((caught: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(caught))
@@ -320,6 +327,17 @@ export function IdentitySourcesPanel({
       );
     }
     if (action.kind === "open_gbif_review") {
+      if (onOpenGbifReview) {
+        return (
+          <button
+            type="button"
+            className="button--secondary identity-sources__reason-action"
+            onClick={onOpenGbifReview}
+          >
+            {action.label}
+          </button>
+        );
+      }
       return (
         <a href={`#/identities/${encodeURIComponent(identityId)}?tab=source`}>
           {action.label}

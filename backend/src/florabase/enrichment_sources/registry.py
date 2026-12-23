@@ -251,11 +251,18 @@ def wcvp_linked(database: Session, identity_id: UUID, wcvp: WcvpSource) -> Sourc
 
 def _fill_native_range(database: Session, identity_id: UUID, wcvp: WcvpSource) -> None:
     """Fill an empty range, or complete one that an older crosswalk filled only in part."""
-    if range_service.current_ids(database, identity_id) and not range_service.can_extend(
-        database, identity_id
-    ):
+    recorded = bool(range_service.current_ids(database, identity_id))
+    if recorded and not range_service.can_extend(database, identity_id):
         return
-    proposal = range_service.propose(database, identity_id, wcvp)
+    try:
+        proposal = range_service.propose(database, identity_id, wcvp)
+    except EnrichmentConflictError:
+        if not recorded:
+            raise
+        # The link is from another release or name. The recorded range stands as it is, so a new
+        # dataset does not ask for a review of every plant.
+        database.rollback()
+        return
     add = [choice.place_id for choice in proposal.choices if choice.change == "ADD"]
     if not add:
         database.rollback()  # keep no empty proposal rows

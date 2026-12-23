@@ -836,9 +836,112 @@ def test_range_gap_names_units_that_could_not_be_placed(
     linked(database, identity, source)
     assert range_gap(database, identity.id, source) == ("native_range_unplaced", "CZE, UNKNOWN")
     # Recording one of the countries the split unit covers settles that unit.
+    # A unit with no country to choose is worth a look only while the range is empty.
     add_botanical_native_range(database, identity.id, place(database, "CZ").id)
-    assert range_gap(database, identity.id, source) == ("native_range_unplaced", "UNKNOWN")
+    assert range_gap(database, identity.id, source) is None
     assert source.path is not None
     with sqlite3.connect(source.path) as index:
         index.execute("DELETE FROM distributions")
     assert range_gap(database, identity.id, source) == ("native_range_not_listed", None)
+
+
+def set_areas(source: WcvpSource, *rows: dict[str, str]) -> None:
+    """Replace the native areas the fixture taxon has in the index."""
+    assert source.path is not None
+    with sqlite3.connect(source.path) as index:
+        index.execute("DELETE FROM distributions")
+        for number, row in enumerate(rows):
+            payload = (
+                dict.fromkeys(DISTRIBUTION_FIELDS, "")
+                | {
+                    "plant_locality_id": f"a{number}",
+                    "plant_name_id": "100",
+                    "introduced": "0",
+                    "extinct": "0",
+                    "location_doubtful": "0",
+                }
+                | row
+            )
+            index.execute(
+                "INSERT INTO distributions VALUES (?, ?, ?)",
+                (f"a{number}", "100", json.dumps(payload)),
+            )
+
+
+@pytest.mark.parametrize(
+    ("codes", "split", "chosen"),
+    [
+        (("GRB", "IRE", "FRA"), "IRE", "IE"),
+        (("RUC", "BLT"), "BLT", "LV"),
+        (("JAW", "BOR"), "BOR", "MY"),
+    ],
+)
+def test_a_country_wcvp_names_elsewhere_does_not_settle_a_split_unit(
+    database: Session,
+    identity: BotanicalIdentity,
+    source: WcvpSource,
+    codes: tuple[str, ...],
+    split: str,
+    chosen: str,
+) -> None:
+    set_areas(source, *({"area_code_l3": code} for code in codes))
+    linked(database, identity, source)
+    _fill_native_range(database, identity.id, source)
+    assert recorded_codes(database, identity)
+    assert range_gap(database, identity.id, source) == ("native_range_unplaced", split)
+    add_botanical_native_range(database, identity.id, place(database, chosen).id)
+    assert range_gap(database, identity.id, source) is None
+
+
+def test_a_split_unit_is_settled_when_all_its_countries_are_recorded(
+    database: Session, identity: BotanicalIdentity, source: WcvpSource
+) -> None:
+    set_areas(source, {"area_code_l3": "KEG"}, {"area_code_l3": "MCI"})
+    linked(database, identity, source)
+    _fill_native_range(database, identity.id, source)
+    assert range_gap(database, identity.id, source) is None
+
+
+def test_range_gap_names_the_region_when_wcvp_gives_no_area(
+    database: Session, identity: BotanicalIdentity, source: WcvpSource
+) -> None:
+    set_areas(source, {"area_code_l3": "", "region": "Eastern Asia", "continent": "ASIA"})
+    linked(database, identity, source)
+    assert range_gap(database, identity.id, source) == ("native_range_unplaced", "Eastern Asia")
+
+
+def test_a_country_recorded_by_hand_first_is_not_credited_to_wcvp(
+    database: Session, identity: BotanicalIdentity, source: WcvpSource
+) -> None:
+    add_botanical_native_range(database, identity.id, place(database, "BO").id)
+    linked(database, identity, source)
+    fresh = propose(database, identity.id, source)
+    chosen = [place(database, code).id for code in ("BO", "PE")]
+    apply(database, identity.id, fresh.id, ApplyWrite(selected_place_ids=chosen))
+    ranges = {
+        r.geographic_place_name: r for r in list_botanical_native_ranges(database, identity.id)
+    }
+    assert ranges["Peru"].coverage == "whole"
+    assert (ranges["Bolivia"].coverage, ranges["Bolivia"].source_areas) == (None, [])
+
+
+def test_refresh_leaves_a_range_whose_link_is_from_another_release(
+    database: Session, identity: BotanicalIdentity, source: WcvpSource
+) -> None:
+    older_result(database, identity, source)
+    link = database.get(WcvpLink, identity.id)
+    assert link is not None
+    link.source = link.source | {"checksum": "0" * 64}
+    database.commit()
+    assert can_extend(database, identity.id)
+    before = recorded_codes(database, identity)
+    _fill_native_range(database, identity.id, source)
+    assert recorded_codes(database, identity) == before
+    set_areas(source)
+    assert range_gap(database, identity.id, source) is None
+    # An empty range still asks for a review of the link.
+    for code in before:
+        assert code is not None
+        remove_botanical_native_range(database, identity.id, place(database, code).id)
+    with pytest.raises(EnrichmentConflictError):
+        _fill_native_range(database, identity.id, source)

@@ -65,6 +65,8 @@ from florabase.enrichment_sources.state import (
     online_enrichment_enabled,
     record_state,
 )
+from florabase.native_range_enrichment.service import range_gap
+from florabase.native_range_enrichment.source import SourceUnavailableError as WcvpUnavailable
 from florabase.native_range_enrichment.source import WcvpSource
 from florabase.taxonomy.auto_refresh import auto_refresh_safe_links
 from florabase.taxonomy.source import WfoSource
@@ -858,6 +860,16 @@ def _media_asset_id(state: EnrichmentSourceState | None) -> UUID | None:
         return None
 
 
+def _current_range_gap(
+    context: RunContext, identity_id: UUID, stored: str | None
+) -> tuple[str | None, str | None]:
+    try:
+        gap = range_gap(context.database, identity_id, context.wcvp())
+    except WcvpUnavailable:
+        return "native_range_unplaced", stored
+    return gap or (None, None)
+
+
 def identity_sources(
     context: RunContext,
     identity_id: UUID,
@@ -878,6 +890,11 @@ def identity_sources(
     source_items = []
     for setting in source_settings(context):
         state = states.get(setting.key)
+        reason_code = state.reason_code if state else None
+        reason = state.reason if state else None
+        if reason_code == "native_range_unplaced" and setting.availability == "ready":
+            # The owner may have recorded the missing countries since the last refresh.
+            reason_code, reason = _current_range_gap(context, identity_id, reason)
         excluded = bool(state and state.excluded)
         pending = (
             setting.kind == "online"
@@ -892,8 +909,8 @@ def identity_sources(
                 excluded=excluded,
                 pending=pending,
                 status=state.status if state else None,
-                reason_code=state.reason_code if state else None,
-                reason=state.reason if state else None,
+                reason_code=reason_code,
+                reason=reason,
                 checked_at=state.checked_at if state else None,
                 photo_suggestion=_photo_suggestion(state),
                 media_asset_id=_media_asset_id(state),

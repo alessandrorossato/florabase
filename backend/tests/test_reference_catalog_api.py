@@ -261,6 +261,7 @@ def test_bulk_add_unit_paths_for_enrichment_conflicts_and_rollbacks(tmp_path: Pa
         patch.object(bulk, "create_botanical_identity", side_effect=_create),
         patch.object(taxonomy_service, "confirm"),
         patch.object(enrichment_service, "confirm_link"),
+        patch.object(enrichment_service, "range_gap", return_value=None),
         patch.object(enrichment_service, "propose", return_value=proposal),
         patch.object(enrichment_service, "current_ids", return_value=[]),
         patch.object(enrichment_service, "apply", return_value=application),
@@ -309,6 +310,7 @@ def test_bulk_add_unit_paths_for_enrichment_conflicts_and_rollbacks(tmp_path: Pa
         ),
         patch.object(taxonomy_service, "confirm"),
         patch.object(enrichment_service, "confirm_link"),
+        patch.object(enrichment_service, "range_gap", return_value=None),
         patch.object(
             enrichment_service,
             "propose",
@@ -373,6 +375,7 @@ def test_bulk_add_unit_paths_for_enrichment_conflicts_and_rollbacks(tmp_path: Pa
         patch.object(bulk, "create_botanical_identity", return_value=created_robur),
         patch.object(taxonomy_service, "confirm"),
         patch.object(enrichment_service, "confirm_link"),
+        patch.object(enrichment_service, "range_gap", return_value=None),
         patch.object(enrichment_service, "propose", return_value=proposal),
         patch.object(enrichment_service, "current_ids", return_value=[place_id]),
         patch.object(
