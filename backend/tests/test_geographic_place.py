@@ -362,3 +362,33 @@ def test_directory_reuses_one_hierarchy_lookup(monkeypatch: pytest.MonkeyPatch) 
     lookup = path.call_args_list[0].args[1]
     assert isinstance(lookup, dict)
     assert all(call.args[1] is lookup for call in path.call_args_list)
+
+
+def test_subtree_usage_counts_each_item_once_per_ancestor() -> None:
+    world = place(name="World", source_code="001")
+    europe = place(name="Europe", source_code="150", parent_id=world.id)
+    italy = place(name="Italy", source_code="IT", parent_id=europe.id)
+    france = place(name="France", source_code="FR", parent_id=europe.id)
+    asia = place(name="Asia", source_code="142", parent_id=world.id)
+    shared, italian = uuid7(), uuid7()
+    database = MagicMock()
+    database.execute.return_value = [
+        (italy.id, shared),
+        (france.id, shared),
+        (europe.id, shared),
+        (italy.id, italian),
+    ]
+
+    direct, sites, ranges, suppliers = geographic_service.geographic_place_subtree_usage(
+        database,
+        [world, europe, italy, france, asia],
+        {italy.id: 2, europe.id: 1},
+        {france.id: 3},
+        {},
+    )
+
+    assert direct == {italy.id: 2, europe.id: 3, world.id: 3}
+    assert sites == {france.id: 3, europe.id: 3, world.id: 3}
+    # The shared species is one species in Europe, not three.
+    assert ranges == {italy.id: 2, france.id: 1, europe.id: 2, world.id: 2}
+    assert suppliers == {}

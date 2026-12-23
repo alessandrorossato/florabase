@@ -7717,6 +7717,26 @@ export interface components {
             /** Source Version */
             source_version: string | null;
             /**
+             * Subtree Direct Usage Count
+             * @default 0
+             */
+            subtree_direct_usage_count: number;
+            /**
+             * Subtree Native Range Count
+             * @default 0
+             */
+            subtree_native_range_count: number;
+            /**
+             * Subtree Provenance Site Count
+             * @default 0
+             */
+            subtree_provenance_site_count: number;
+            /**
+             * Subtree Supplier Count
+             * @default 0
+             */
+            subtree_supplier_count: number;
+            /**
              * Supplier Count
              * @default 0
              */

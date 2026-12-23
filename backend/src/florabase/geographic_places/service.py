@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -65,6 +65,54 @@ def geographic_place_usage(
         if place_id is not None
     }
     return direct, sites, native_ranges, suppliers
+
+
+def _roll_up(counts: Mapping[UUID, int], by_id: Mapping[UUID, GeographicPlace]) -> dict[UUID, int]:
+    """Add each place's count to itself and every ancestor; a counted record has one place."""
+    totals: dict[UUID, int] = {}
+    for place_id, count in counts.items():
+        place = by_id[place_id]
+        for member in (place, *_ancestors(place, by_id)):
+            totals[member.id] = totals.get(member.id, 0) + count
+    return totals
+
+
+def _roll_up_members(
+    links: Iterable[tuple[UUID, UUID]], by_id: Mapping[UUID, GeographicPlace]
+) -> dict[UUID, int]:
+    """Count distinct members per subtree: a species in Italy and France is one in Europe."""
+    members: dict[UUID, set[UUID]] = {}
+    lines: dict[UUID, list[UUID]] = {}
+    for place_id, member_id in links:
+        if place_id not in lines:
+            place = by_id[place_id]
+            lines[place_id] = [place.id, *(item.id for item in _ancestors(place, by_id))]
+        for ancestor_id in lines[place_id]:
+            members.setdefault(ancestor_id, set()).add(member_id)
+    return {place_id: len(found) for place_id, found in members.items()}
+
+
+def geographic_place_subtree_usage(
+    database: Session,
+    places: Iterable[GeographicPlace],
+    direct: Mapping[UUID, int],
+    sites: Mapping[UUID, int],
+    suppliers: Mapping[UUID, int],
+) -> tuple[dict[UUID, int], dict[UUID, int], dict[UUID, int], dict[UUID, int]]:
+    """Totals for each place with everything beneath it, in geographic_place_usage's order."""
+    by_id = {place.id: place for place in places}
+    links = database.execute(
+        select(
+            BotanicalProfileNativeRange.geographic_place_id,
+            BotanicalProfileNativeRange.botanical_profile_id,
+        )
+    )
+    return (
+        _roll_up(direct, by_id),
+        _roll_up(sites, by_id),
+        _roll_up_members(((place_id, member_id) for place_id, member_id in links), by_id),
+        _roll_up(suppliers, by_id),
+    )
 
 
 def _all_places(database: Session, *, lock: bool = False) -> list[GeographicPlace]:

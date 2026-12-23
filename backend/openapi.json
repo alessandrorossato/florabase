@@ -10138,6 +10138,26 @@
             ],
             "title": "Source Version"
           },
+          "subtree_direct_usage_count": {
+            "default": 0,
+            "title": "Subtree Direct Usage Count",
+            "type": "integer"
+          },
+          "subtree_native_range_count": {
+            "default": 0,
+            "title": "Subtree Native Range Count",
+            "type": "integer"
+          },
+          "subtree_provenance_site_count": {
+            "default": 0,
+            "title": "Subtree Provenance Site Count",
+            "type": "integer"
+          },
+          "subtree_supplier_count": {
+            "default": 0,
+            "title": "Subtree Supplier Count",
+            "type": "integer"
+          },
           "supplier_count": {
             "default": 0,
             "title": "Supplier Count",
