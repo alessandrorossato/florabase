@@ -91,5 +91,6 @@
   "townSearch.goToATown": "Go to a town",
   "townSearch.none": "No town with this name. Try a larger one nearby, then move the map.",
   "townSearch.placeholder": "Town name, for example Palermo",
+  "townSearch.source": "Town list: {source}",
   "townSearch.towns": "Towns"
 }

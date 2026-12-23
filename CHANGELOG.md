@@ -10,6 +10,13 @@ to know.
 - **Find material by common name:** the pickers in **+ Record**, crosses, harvests, cuttings, sowings,
   new plants, acquisitions and Schedule also search every common name of the botanical identity, in
   any language. The **+ Record** search ignores accents and shows the common name in each row.
+- **Places (`GEOGRAPHY-004`):** a place shows the total of everything beneath it, each item counted
+  once, next to its own count. Rows are more compact; codes moved to the place's details.
+- **Provenance site on a map (`PROVENANCE-MAP-001`):** tap the map to place the point, or use the
+  device position. Typed coordinates are under **Enter coordinates**. The detailed online map is
+  offered only where online tiles are enabled.
+- **New acquisition (`ACQUISITION-002`):** the form starts from **Where did it come from?**, shows the
+  collector fields only for wild material, and can link plants, seeds and cuttings at once.
 
 ## v0.1.0-beta.15 — 2026-12-22
 

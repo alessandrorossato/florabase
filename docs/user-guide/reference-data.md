@@ -42,7 +42,8 @@ under **Explore**:
   **Online sources** off the saved grid stays visible and **Refresh** is disabled. **Clear** removes
   the saved grid.
 - **OpenStreetMap tiles**: adds an optional street-level basemap when zooming in on provenance sites
-  in **Explore** → **Geography** → **Collection origins**.
+  in **Explore** → **Geography** → **Collection origins**, and on the map where you place a provenance
+  site (**Detailed online map**).
 
 In every case for existing or manually created identities, external or snapshot data is
 **proposal-based**: a reference source proposes a link or range, and you decide whether to confirm

@@ -24,7 +24,23 @@ export function TownSearch({
     null,
   );
   const [failed, setFailed] = useState(false);
+  // Null until the server says it has a list: a search that can never find anything is not offered.
+  const [attribution, setAttribution] = useState<string | null>(null);
   const asked = query.trim();
+
+  useEffect(() => {
+    const abort = new AbortController();
+    requestJson<Found>("/api/v1/towns", { capability, signal: abort.signal })
+      .then((result) => {
+        setAttribution(result.attribution);
+      })
+      .catch(() => {
+        // The map works without the search.
+      });
+    return () => {
+      abort.abort();
+    };
+  }, [capability]);
 
   useEffect(() => {
     if (asked.length < 2) return;
@@ -50,6 +66,7 @@ export function TownSearch({
   }, [asked, capability]);
 
   const shown = asked.length >= 2 && found?.query === asked ? found : null;
+  if (!attribution) return null;
   const countries = new Intl.DisplayNames([activeLocale()], { type: "region" });
   return (
     <div className="town-search">
@@ -104,6 +121,9 @@ export function TownSearch({
           {failed ? t("townSearch.failed") : t("townSearch.none")}
         </p>
       )}
+      <p className="field-help">
+        {t("townSearch.source", { source: attribution })}
+      </p>
     </div>
   );
 }

@@ -128,7 +128,9 @@ permitted self-hosted provider if this disclosure is undesirable. The first imag
 the whole online layer and disables further attempts until the next visit; local evidence remains.
 Browser image errors cannot reliably distinguish HTTP status or detect policy artwork returned with
 HTTP 200. A deployment must resolve provider access before enabling the optional layer. The app does
-not geocode, request geolocation or infer provenance from basemap availability.
+not infer provenance from basemap availability and never contacts a geocoding service: the town search
+on the provenance site map reads a list shipped with Florabase. The device position is requested only
+when someone presses **Use my position** there or records a position in Field capture.
 
 ## First installation
 

@@ -150,12 +150,15 @@ test("choosing a town moves the map there without placing a point", async () => 
     }),
   );
   render(<Harness />);
-  const search = screen.getByRole("searchbox", { name: "Go to a town" });
+  const search = await screen.findByRole("searchbox", {
+    name: "Go to a town",
+  });
+  expect(screen.getByText("Town list: GeoNames, CC BY 4.0")).toBeVisible();
   await userEvent.type(search, "palermo");
   await userEvent.click(
     await screen.findByRole("button", { name: "Palermo Sicily, Italy" }),
   );
-  expect(asked).toEqual(["/api/v1/towns?q=palermo"]);
+  expect(asked).toEqual(["/api/v1/towns", "/api/v1/towns?q=palermo"]);
   expect(search).toHaveValue("");
   expect(screen.queryByTitle("Drag to move the point")).not.toBeInTheDocument();
   await userEvent.click(
@@ -167,4 +170,21 @@ test("choosing a town moves the map there without placing a point", async () => 
 
   await userEvent.type(search, "zzzz");
   expect(await screen.findByText(/No town with this name/)).toBeVisible();
+});
+
+test("without a town list the search is not offered", async () => {
+  const fetched = vi.fn(() =>
+    Promise.resolve(
+      new Response(JSON.stringify({ items: [], attribution: null })),
+    ),
+  );
+  vi.stubGlobal("fetch", fetched);
+  render(<Harness />);
+  await waitFor(() => {
+    expect(fetched).toHaveBeenCalled();
+  });
+  expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("region", { name: "Map to place the point" }),
+  ).toBeVisible();
 });

@@ -1,4 +1,5 @@
 import gzip
+import importlib.util
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -54,3 +55,40 @@ def test_a_build_without_the_list_says_so(tmp_path: Path, monkeypatch: pytest.Mo
     service._towns.cache_clear()
     assert found.items == []
     assert found.attribution is None
+
+
+def test_the_generated_list_is_what_the_search_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    script = Path(__file__).resolve().parents[1] / "scripts" / "generate_town_list.py"
+    spec = importlib.util.spec_from_file_location("generate_town_list", script)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def source(name: str, others: str, code: str, population: int) -> str:
+        fields = ["1", name, name, others, "45.4643", "9.1895", "P", code, "IT", "", "09"]
+        return "\t".join([*fields, "", "", "", str(population), "", "", "", ""])
+
+    lines = module.rows(
+        "\n".join(
+            (
+                source("Sant'Ángelo", "", "PPL", 1100),
+                source("Milano", "Mailand,Милан", "PPLA", 1_371_498),
+                source("Quartiere", "", "PPLX", 5000),
+            )
+        ),
+        "IT.09\tLombardy\tLombardy\t1",
+    )
+    data = tmp_path / "towns.tsv.gz"
+    data.write_bytes(gzip.compress("\n".join(lines).encode()))
+    monkeypatch.setattr(service, "DATA", data)
+    service._towns.cache_clear()
+    try:
+        assert len(lines) == 2
+        assert names("mailand") == [("Milano", "IT")]
+        assert names("sant angelo") == [("Sant'Ángelo", "IT")]
+        assert service.search_towns("milano", 1).items[0].region == "Lombardy"
+    finally:
+        service._towns.cache_clear()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Derive the bundled town list from two GeoNames files, offline.
 
-    python3 scripts/generate_town_list.py cities1000.zip admin1CodesASCII.txt
+    python scripts/generate_town_list.py cities1000.zip admin1CodesASCII.txt
 
 Prints the SHA-256 of both inputs for the notice beside the data.
 """
@@ -14,22 +14,13 @@ import unicodedata
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "backend/src/florabase/town_search/data/towns.tsv.gz"
+from florabase.town_search.service import DATA as OUTPUT
+from florabase.town_search.service import fold
+
 # Other names ("Londra", "Parigi") are kept for towns people search in another language.
 OTHER_NAMES_FROM = 100_000
 # Parts of a town, and places that no longer exist, would only repeat or mislead.
 EXCLUDED = {"PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH"}
-
-
-def fold(value: str) -> str:
-    """The same folding as florabase.town_search.service.fold; a test keeps them equal."""
-    letters = "".join(
-        character
-        for character in unicodedata.normalize("NFKD", value.casefold())
-        if not unicodedata.combining(character)
-    )
-    return " ".join("".join(c if c.isalnum() else " " for c in letters).split())
 
 
 def latin(value: str) -> bool:
@@ -75,7 +66,7 @@ def rows(cities: str, regions_text: str) -> list[str]:
 def main() -> None:
     archive, regions = Path(sys.argv[1]), Path(sys.argv[2])
     for path in (archive, regions):
-        print(f"{path.name}  {hashlib.sha256(path.read_bytes()).hexdigest()}")
+        sys.stdout.write(f"{path.name}  {hashlib.sha256(path.read_bytes()).hexdigest()}\n")
     with zipfile.ZipFile(archive) as source:
         cities = source.read(f"{archive.stem}.txt").decode("utf-8")
     lines = rows(cities, regions.read_text(encoding="utf-8"))
@@ -86,7 +77,7 @@ def main() -> None:
         target.write(raw)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_bytes(buffer.getvalue())
-    print(f"{len(lines)} towns, {len(raw)} bytes, {OUTPUT.stat().st_size} compressed")
+    sys.stdout.write(f"{len(lines)} towns, {len(raw)} bytes, {OUTPUT.stat().st_size} compressed\n")
 
 
 if __name__ == "__main__":
