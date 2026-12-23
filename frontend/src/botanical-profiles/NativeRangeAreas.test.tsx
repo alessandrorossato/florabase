@@ -171,8 +171,10 @@ test("an area stays until Done, so more of its countries can be added", async ()
     accepted: false,
   });
   await user.click(screen.getByRole("button", { name: "Add Croatia" }));
-  await screen.findByRole("heading", { name: "Areas to place (0)" });
-  expect(screen.getByText("Already recorded: Croatia")).toBeVisible();
+  expect(await screen.findByText("Already recorded: Croatia")).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "Areas to place (1)" }),
+  ).toBeVisible();
   expect(
     screen.queryByRole("button", { name: "Add Croatia" }),
   ).not.toBeInTheDocument();
@@ -186,6 +188,9 @@ test("an area stays until Done, so more of its countries can be added", async ()
   expect(
     screen.queryByRole("button", { name: "Add Slovenia" }),
   ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "Areas to place (0)" }),
+  ).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent(
     "NW. Balkan Pen. is done.",
   );

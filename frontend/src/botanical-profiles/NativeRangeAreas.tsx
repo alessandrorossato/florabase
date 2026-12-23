@@ -155,7 +155,7 @@ export function NativeRangeAreas({
       aria-labelledby={`range-areas-${identityId}`}
     >
       <h5 id={`range-areas-${identityId}`}>
-        {t("nativeRangeAreas.title", { count: open.length })}
+        {t("nativeRangeAreas.title", { count: rows.length })}
       </h5>
       {notice && (
         <p role="status" ref={noticeRef} tabIndex={-1}>
