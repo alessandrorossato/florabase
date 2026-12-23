@@ -582,6 +582,17 @@ def range_areas(database: Session, identity_id: UUID, source: WcvpSource) -> lis
     return result
 
 
+def empty_on_purpose(database: Session, identity_id: UUID, source: WcvpSource) -> bool:
+    """Whether an empty range is the owner's choice: nothing to place, and a decision that holds."""
+    link = database.get(WcvpLink, identity_id)
+    if link is None:
+        return False
+    native = _native(link, source)
+    if any(assertion.mapping in PLACED_MAPPINGS for assertion in native):
+        return False
+    return any(area.accepted for area in _unplaced(database, link, native).values())
+
+
 def accept_area(
     database: Session, identity_id: UUID, source: WcvpSource, key: str, accepted: bool
 ) -> None:

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -117,4 +117,41 @@ test("a country is added from the area and closes it", async () => {
   );
   expect(screen.getByRole("status")).toHaveFocus();
   expect(writes).toEqual([{ geographic_place_id: "md" }]);
+});
+
+test("a slow list answer does not undo a later choice", async () => {
+  const { user } = await openManager();
+  const answer = vi.mocked(globalThis.fetch).getMockImplementation();
+  if (!answer) throw new Error("fetch is not mocked");
+  let release: (() => void) | undefined;
+  vi.mocked(globalThis.fetch).mockImplementation((input, init) => {
+    const path = input instanceof Request ? input.url : input.toString();
+    if (path.endsWith("/areas") && init?.method !== "PUT")
+      return new Promise((resolve) => {
+        release = () => {
+          resolve(
+            new Response(JSON.stringify([ukraine]), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            }),
+          );
+        };
+      });
+    return answer(input, init);
+  });
+  await user.click(screen.getByRole("button", { name: "Add Moldova" }));
+  await waitFor(() => {
+    expect(release).toBeDefined();
+  });
+  await user.click(
+    screen.getByRole("button", { name: "Leave Ukraine as it is" }),
+  );
+  await screen.findByRole("heading", { name: "Areas to place (0)" });
+  await act(async () => {
+    release?.();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(
+    screen.getByRole("heading", { name: "Areas to place (0)" }),
+  ).toBeVisible();
 });

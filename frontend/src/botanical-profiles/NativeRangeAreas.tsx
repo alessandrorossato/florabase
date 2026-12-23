@@ -41,20 +41,25 @@ export function NativeRangeAreas({
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const writes = useRef(0);
   const noticeRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
+    const startedAt = writes.current;
     listRangeAreas(identityId, capability, controller.signal)
       .then((value) => {
-        if (Array.isArray(value)) setAreas(value);
+        // A choice made meanwhile has its own, newer answer.
+        if (Array.isArray(value) && writes.current === startedAt)
+          setAreas(value);
       })
       // Without WCVP there is no area to show; the range below still works.
       .catch(() => undefined);
     return () => {
       controller.abort();
     };
-  }, [identityId, capability, rangeKey]);
+  }, [identityId, capability, rangeKey, attempt]);
 
   // The pressed button leaves with its row, so the result takes the focus.
   useEffect(() => {
@@ -62,6 +67,7 @@ export function NativeRangeAreas({
   }, [notice]);
 
   async function decide(area: RangeArea, accepted: boolean) {
+    writes.current += 1;
     setSaving(true);
     onPendingChange(true);
     setFailed(false);
@@ -84,7 +90,10 @@ export function NativeRangeAreas({
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) return;
       if (error instanceof ApiError && error.status === 401) onSessionExpired();
-      else setFailed(true);
+      else {
+        setFailed(true);
+        setAttempt((value) => value + 1);
+      }
     } finally {
       setSaving(false);
       onPendingChange(false);

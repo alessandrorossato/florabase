@@ -47,6 +47,7 @@ from florabase.native_range_enrichment.service import (
     can_extend,
     confirm_link,
     current_ids,
+    empty_on_purpose,
     inspect_proposal,
     propose,
     range_areas,
@@ -1000,3 +1001,21 @@ def test_a_new_release_opens_only_the_decisions_it_touches(
     # The source no longer names Ukraine through Crimea: that is what the decision relied on.
     set_areas(source, ukraine)
     assert range_gap(database, identity.id, source) == ("native_range_unplaced", "Ukraine")
+
+
+def test_an_empty_range_is_on_purpose_only_when_nothing_could_be_placed(
+    database: Session, identity: BotanicalIdentity, source: WcvpSource
+) -> None:
+    ukraine = {"area_code_l3": "UKR", "area": "Ukraine"}
+    set_areas(source, {"area_code_l3": "KRY"}, ukraine)
+    linked(database, identity, source)
+    accept_area(database, identity.id, source, "UKR", True)
+    # Crimea can still be placed, so an empty range stays worth reporting.
+    assert not empty_on_purpose(database, identity.id, source)
+    set_areas(source, ukraine)
+    # The decision relied on Crimea and no longer holds.
+    assert not empty_on_purpose(database, identity.id, source)
+    accept_area(database, identity.id, source, "UKR", True)
+    assert empty_on_purpose(database, identity.id, source)
+    accept_area(database, identity.id, source, "UKR", False)
+    assert not empty_on_purpose(database, identity.id, source)

@@ -79,7 +79,7 @@ class IdentitySourceState(SourceSetting):
     checked_at: datetime | None
     photo_suggestion: PhotoSuggestion | None = None
     media_asset_id: UUID | None = None
-    # The owner left at least one WCVP area as it is, so an empty range can be on purpose.
+    # WCVP: nothing could be placed on a country and the owner left the range as it is.
     range_accepted: bool = False
 
 
