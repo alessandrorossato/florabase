@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Batch beta16-d (fourth of beta.16)
+
+- `ci/batch-beta16-d` from `origin/main` `e3f01174`: refreshed backend packages, bounded Dependabot
+  deferrals for Python 3.15 and PostgreSQL 19, the informational native ARM64 image check, and the
+  read-only demo hardening with its guarded provisioning (`DEMO-003`). No migration.
+  Manifest: [batch-beta16-d.json](release/evidence/batches/batch-beta16-d.json).
+- On the joined sources with rebuilt images: static checks, 2,273 frontend tests, 1,947 backend unit
+  tests (coverage 90.30%), 1,084 integration tests and the workflow stages passed. The network guard
+  of `test-environment-workflow` now also expects the read-only `make dependency-outdated`.
+- Open: the first native ARM64 run is the informational job on this batch's pull request.
+
 ## 2026-12-23 — Public demo readiness hardening (`DEMO-003`)
 
 - On `feat/demo-003` merged with `origin/main` `e3f01174` (batch beta16-c, writer `neon-demo-003`;
