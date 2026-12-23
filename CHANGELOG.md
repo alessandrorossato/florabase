@@ -7,6 +7,12 @@ to know.
 
 ## Unreleased
 
+### Changed
+
+- **Faster lists on large collections:** lists travel compressed (about 7 to 11 times smaller), which
+  matters most away from home and in the Android app, and the seed list no longer waits for
+  PostgreSQL to compile its query on every visit.
+
 ## v0.1.0-beta.15 — 2026-12-22
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.14`. Two database migrations

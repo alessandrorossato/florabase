@@ -1110,7 +1110,7 @@ def _common_response_values(
     provenance_site: ProvenanceSite | None,
     location: Location | None,
     places: Mapping[UUID, GeographicPlace],
-    locations: list[Location],
+    locations: Mapping[UUID, Location],
     site_by_id: Mapping[UUID, ProvenanceSiteResponse],
 ) -> dict[str, object]:
     botanical = BotanicalIdentityResponse.from_model(botanical_identity)
@@ -1181,7 +1181,11 @@ def plant_responses(database: Session, projections: list[PlantProjection]) -> li
         if any(item.material_provenance for item in projections)
         else []
     )
-    locations = list_locations(database) if any(item.location for item in projections) else []
+    locations = (
+        {location.id: location for location in list_locations(database)}
+        if any(item.location for item in projections)
+        else {}
+    )
     place_by_id = {place.id: place for place in places}
     site_models = list(
         {
@@ -1261,7 +1265,11 @@ def plant_group_responses(
         if any(item.material_provenance for item in projections)
         else []
     )
-    locations = list_locations(database) if any(item.location for item in projections) else []
+    locations = (
+        {location.id: location for location in list_locations(database)}
+        if any(item.location for item in projections)
+        else {}
+    )
     place_by_id = {place.id: place for place in places}
     site_models = list(
         {
