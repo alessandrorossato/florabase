@@ -7,7 +7,15 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  test,
+  vi,
+} from "vitest";
 import type { ReactElement } from "react";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
@@ -130,6 +138,19 @@ const link = {
   stale: false,
 };
 afterEach(cleanup);
+// jsdom has no pointer capture; the tree uses it for every pointer press.
+beforeAll(() => {
+  Object.defineProperties(HTMLElement.prototype, {
+    setPointerCapture: { configurable: true, value: vi.fn() },
+    hasPointerCapture: { configurable: true, value: () => false },
+    releasePointerCapture: { configurable: true, value: vi.fn() },
+  });
+});
+afterAll(() => {
+  delete (HTMLElement.prototype as Partial<HTMLElement>).setPointerCapture;
+  delete (HTMLElement.prototype as Partial<HTMLElement>).hasPointerCapture;
+  delete (HTMLElement.prototype as Partial<HTMLElement>).releasePointerCapture;
+});
 function render(ui: ReactElement) {
   return rtlRender(
     <AuthContext.Provider value={auth}>{ui}</AuthContext.Provider>,
