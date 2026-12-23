@@ -1,0 +1,1772 @@
+{
+  "/api/v1/acquisitions": {
+    "items": [
+      {
+        "id": "00000000-0000-7000-8000-000000000089",
+        "accession_number": "2025-001",
+        "provenance_type": "G",
+        "received_on": {
+          "precision": "day",
+          "year": 2025,
+          "month": 7,
+          "day": 4
+        },
+        "collector": "Marta",
+        "collector_number": null,
+        "permit_reference": null,
+        "notes": null,
+        "material_count": 1,
+        "created_at": "2026-12-23T22:24:08.568038Z",
+        "updated_at": "2026-12-23T22:24:08.568042Z"
+      }
+    ],
+    "total": 16
+  },
+  "/api/v1/acquisitions/00000000-0000-7000-8000-000000000089": {
+    "id": "00000000-0000-7000-8000-000000000089",
+    "accession_number": "2025-001",
+    "provenance_type": "G",
+    "received_on": {
+      "precision": "day",
+      "year": 2025,
+      "month": 7,
+      "day": 4
+    },
+    "collector": "Marta",
+    "collector_number": null,
+    "permit_reference": null,
+    "notes": null,
+    "material_count": 1,
+    "created_at": "2026-12-23T22:24:08.568038Z",
+    "updated_at": "2026-12-23T22:24:08.568042Z",
+    "materials": [
+      {
+        "kind": "vegetative_lot",
+        "id": "00000000-0000-7000-8000-000000000901",
+        "label": "Marta's blue hydrangea",
+        "botanical_identity_id": "00000000-0000-7000-8000-000000000902",
+        "botanical_identity_label": "Hydrangea macrophylla",
+        "lifecycle": "exhausted"
+      }
+    ]
+  },
+  "/api/v1/botanical-identities": [
+    {
+      "id": "00000000-0000-7000-8000-000000000060",
+      "scientific_name": "Epipremnum aureum",
+      "cultivar_name": null,
+      "common_name": "Golden pothos",
+      "common_names": [
+        {
+          "name": "Golden pothos",
+          "language": "en",
+          "is_preferred": true
+        }
+      ],
+      "authorship": null,
+      "trade_name": null,
+      "cultivar_group": null,
+      "created_at": "2026-12-23T22:24:07.146180Z",
+      "updated_at": "2026-12-23T22:24:07.148072Z",
+      "display_label": "Epipremnum aureum",
+      "merged_into_id": null,
+      "merged_at": null,
+      "compact_cover_kind": "local",
+      "compact_external_cover_url": "/api/v1/media-assets/00000000-0000-7000-8000-000000000066/thumbnail?v=db15c94e426d880786074997b9575f9366d6e942a3c364cbd91f102809383961",
+      "collection_counts": {
+        "seed_lots": 0,
+        "sowings": 0,
+        "plants": 2,
+        "plant_groups": 0,
+        "vegetative_lots": 0,
+        "propagation_attempts": 1
+      },
+      "synonyms": [],
+      "needs_enrichment_review": false
+    }
+  ],
+  "/api/v1/botanical-identities/00000000-0000-7000-8000-000000000037": {
+    "id": "00000000-0000-7000-8000-000000000037",
+    "scientific_name": "Pelargonium graveolens",
+    "cultivar_name": null,
+    "common_name": "Rose geranium",
+    "common_names": [
+      {
+        "name": "Rose geranium",
+        "language": "en",
+        "is_preferred": true
+      }
+    ],
+    "authorship": null,
+    "trade_name": null,
+    "cultivar_group": null,
+    "created_at": "2026-12-23T22:24:07.095328Z",
+    "updated_at": "2026-12-23T22:24:07.097528Z",
+    "display_label": "Pelargonium graveolens",
+    "merged_into_id": null,
+    "merged_at": null,
+    "compact_cover_kind": null,
+    "compact_external_cover_url": null,
+    "collection_counts": null,
+    "synonyms": [],
+    "needs_enrichment_review": false
+  },
+  "/api/v1/botanical-identities/00000000-0000-7000-8000-000000000047": {
+    "id": "00000000-0000-7000-8000-000000000047",
+    "scientific_name": "Begonia rex",
+    "cultivar_name": null,
+    "common_name": "Painted-leaf begonia",
+    "common_names": [
+      {
+        "name": "Painted-leaf begonia",
+        "language": "en",
+        "is_preferred": true
+      }
+    ],
+    "authorship": null,
+    "trade_name": null,
+    "cultivar_group": null,
+    "created_at": "2026-12-23T22:24:07.263741Z",
+    "updated_at": "2026-12-23T22:24:07.266080Z",
+    "display_label": "Begonia rex",
+    "merged_into_id": null,
+    "merged_at": null,
+    "compact_cover_kind": null,
+    "compact_external_cover_url": null,
+    "collection_counts": null,
+    "synonyms": [],
+    "needs_enrichment_review": false
+  },
+  "/api/v1/botanical-identities/00000000-0000-7000-8000-000000000060/collection": {
+    "identity": {
+      "id": "00000000-0000-7000-8000-000000000060",
+      "scientific_name": "Epipremnum aureum",
+      "cultivar_name": null,
+      "common_name": "Golden pothos",
+      "common_names": [],
+      "authorship": null,
+      "trade_name": null,
+      "cultivar_group": null,
+      "created_at": "2026-12-23T22:24:07.146180Z",
+      "updated_at": "2026-12-23T22:24:07.148072Z",
+      "display_label": "Epipremnum aureum",
+      "merged_into_id": null,
+      "merged_at": null,
+      "compact_cover_kind": null,
+      "compact_external_cover_url": null,
+      "collection_counts": null,
+      "synonyms": [],
+      "needs_enrichment_review": false
+    },
+    "seed_lots": [],
+    "sowings": [],
+    "plants": [
+      {
+        "id": "00000000-0000-7000-8000-000000000061",
+        "primary_photo": null,
+        "botanical_identity_id": "00000000-0000-7000-8000-000000000060",
+        "botanical_identity": {
+          "id": "00000000-0000-7000-8000-000000000060",
+          "display_label": "Epipremnum aureum"
+        },
+        "identification_qualifier": "none",
+        "originating_sowing_id": null,
+        "originating_propagation_attempt_id": "00000000-0000-7000-8000-000000000064",
+        "originating_sowing": null,
+        "direct_origin_kind": null,
+        "direct_origin_detail": null,
+        "supplier_id": null,
+        "supplier": null,
+        "material_provenance_place_id": null,
+        "material_provenance": null,
+        "provenance_site_id": null,
+        "provenance_site": null,
+        "label": "Pothos for the study",
+        "collection_entry_date": {
+          "precision": "day",
+          "year": 2026,
+          "month": 7,
+          "day": 16
+        },
+        "location_id": "00000000-0000-7000-8000-000000000006",
+        "location": {
+          "id": "00000000-0000-7000-8000-000000000006",
+          "display_path": "House → Living room"
+        },
+        "notes": null,
+        "created_at": "2026-12-23T22:24:11.062958Z",
+        "updated_at": "2026-12-23T22:24:11.062962Z",
+        "acquisition": null,
+        "lifecycle": "active",
+        "originating_plant_group_id": null,
+        "originating_plant_group": null
+      }
+    ],
+    "plant_groups": [],
+    "events": [
+      {
+        "id": "00000000-0000-7000-8000-000000000065",
+        "target": {
+          "type": "plant",
+          "id": "00000000-0000-7000-8000-000000000061",
+          "label": "Pothos for the study",
+          "lifecycle": "active",
+          "botanical_identity": {
+            "id": "00000000-0000-7000-8000-000000000060",
+            "display_label": "Epipremnum aureum"
+          },
+          "primary_photo": null
+        },
+        "kind": "watering",
+        "occurred_on": {
+          "precision": "day",
+          "year": 2026,
+          "month": 12,
+          "day": 17
+        },
+        "notes": null,
+        "destination_location_id": null,
+        "destination_location": null,
+        "recipient": null,
+        "resulting_plant_id": null,
+        "resulting_plant": null,
+        "measurement": null,
+        "measurement_corrections": [],
+        "phenology": null,
+        "harvest_id": null,
+        "harvest_title": null,
+        "harvest_primary_photo": null,
+        "operation_kind": null,
+        "operation_status": null,
+        "created_at": "2026-12-23T22:24:23.049670Z",
+        "updated_at": "2026-12-23T22:24:23.049670Z"
+      }
+    ],
+    "harvests": []
+  },
+  "/api/v1/botanical-identities/00000000-0000-7000-8000-000000000060/synonyms": [],
+  "/api/v1/botanical-identities/00000000-0000-7000-8000-000000000060/taxonomy": {
+    "source_available": false,
+    "source_preparing": false,
+    "source": null,
+    "message": "The reviewed WFO taxonomy source is not installed.",
+    "link": null,
+    "related": []
+  },
+  "/api/v1/collection-records/harvest/00000000-0000-7000-8000-000000000030/photos": [
+    {
+      "content_url": "/api/v1/attachments/00000000-0000-7000-8000-000000000020/content",
+      "thumbnail_url": "/api/v1/media-assets/00000000-0000-7000-8000-000000000021/thumbnail?v=2026-12-23T22:24:29.452505+00:00",
+      "fetched_at": "2026-12-23T22:24:29.452505Z",
+      "media_asset_id": "00000000-0000-7000-8000-000000000021",
+      "display_order": 0,
+      "kind": "external",
+      "id": "00000000-0000-7000-8000-000000000035",
+      "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/83/Zaaddoos_Echinacea_purpurea_%28zonnehoed%29_04.jpg/1280px-Zaaddoos_Echinacea_purpurea_%28zonnehoed%29_04.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Zaaddoos_Echinacea_purpurea_(zonnehoed)_04.jpg",
+      "attribution": "Dominicus Johannes Bergsma",
+      "caption": "Dry seed heads",
+      "created_at": "2026-12-23T22:24:29.465623Z",
+      "updated_at": "2026-12-23T22:24:29.465627Z"
+    }
+  ],
+  "/api/v1/collection-records/plant/00000000-0000-7000-8000-000000000001/photos": [
+    {
+      "content_url": "/api/v1/attachments/00000000-0000-7000-8000-000000000007/content",
+      "thumbnail_url": "/api/v1/media-assets/00000000-0000-7000-8000-000000000003/thumbnail?v=2026-12-23T22:24:26.341478+00:00",
+      "fetched_at": "2026-12-23T22:24:26.341478Z",
+      "media_asset_id": "00000000-0000-7000-8000-000000000003",
+      "display_order": 0,
+      "kind": "external",
+      "id": "00000000-0000-7000-8000-000000000002",
+      "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/Window_Plant_%28Monstera_deliciosa%29_1.jpg/1280px-Window_Plant_%28Monstera_deliciosa%29_1.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Window_Plant_(Monstera_deliciosa)_1.jpg",
+      "attribution": "Mokkie",
+      "caption": "Leaves",
+      "created_at": "2026-12-23T22:24:26.352703Z",
+      "updated_at": "2026-12-23T22:24:26.352707Z"
+    }
+  ],
+  "/api/v1/collection-records/plant/00000000-0000-7000-8000-000000000038/primary-photo": {
+    "kind": "external",
+    "photo_id": "00000000-0000-7000-8000-000000000042",
+    "thumbnail_url": "/api/v1/media-assets/00000000-0000-7000-8000-000000000043/thumbnail?v=2026-12-23T22:24:25.919284+00:00"
+  },
+  "/api/v1/collection-records/plant/00000000-0000-7000-8000-000000000048/primary-photo": {
+    "kind": "external",
+    "photo_id": "00000000-0000-7000-8000-000000000051",
+    "thumbnail_url": "/api/v1/media-assets/00000000-0000-7000-8000-000000000052/thumbnail?v=2026-12-23T22:24:27.600723+00:00"
+  },
+  "/api/v1/collection-records/plant_group/00000000-0000-7000-8000-000000000009/photos": [
+    {
+      "content_url": "/api/v1/attachments/00000000-0000-7000-8000-000000000018/content",
+      "thumbnail_url": "/api/v1/media-assets/00000000-0000-7000-8000-000000000011/thumbnail?v=2026-12-23T22:24:30.258418+00:00",
+      "fetched_at": "2026-12-23T22:24:30.258418Z",
+      "media_asset_id": "00000000-0000-7000-8000-000000000011",
+      "display_order": 0,
+      "kind": "external",
+      "id": "00000000-0000-7000-8000-000000000010",
+      "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/Lithops_lesliei_001.jpg/1280px-Lithops_lesliei_001.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Lithops_lesliei_001.jpg",
+      "attribution": "Amada44",
+      "caption": "Plants in a pot",
+      "created_at": "2026-12-23T22:24:30.272106Z",
+      "updated_at": "2026-12-23T22:24:30.272111Z"
+    }
+  ],
+  "/api/v1/collection-records/propagation_attempt/00000000-0000-7000-8000-000000000044/photos": [],
+  "/api/v1/collection-records/propagation_attempt/00000000-0000-7000-8000-000000000044/primary-photo": null,
+  "/api/v1/collection-records/seed_lot/00000000-0000-7000-8000-000000000019/photos": [
+    {
+      "content_url": "/api/v1/attachments/00000000-0000-7000-8000-000000000020/content",
+      "thumbnail_url": "/api/v1/media-assets/00000000-0000-7000-8000-000000000021/thumbnail?v=2026-12-23T22:24:29.452505+00:00",
+      "fetched_at": "2026-12-23T22:24:29.452505Z",
+      "media_asset_id": "00000000-0000-7000-8000-000000000021",
+      "display_order": 0,
+      "kind": "external",
+      "id": "00000000-0000-7000-8000-000000000022",
+      "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/83/Zaaddoos_Echinacea_purpurea_%28zonnehoed%29_04.jpg/1280px-Zaaddoos_Echinacea_purpurea_%28zonnehoed%29_04.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Zaaddoos_Echinacea_purpurea_(zonnehoed)_04.jpg",
+      "attribution": "Dominicus Johannes Bergsma",
+      "caption": "Dry seed heads",
+      "created_at": "2026-12-23T22:24:29.492395Z",
+      "updated_at": "2026-12-23T22:24:29.492400Z"
+    }
+  ],
+  "/api/v1/collection-records/sowing/00000000-0000-7000-8000-000000000023/photos": [
+    {
+      "content_url": "/api/v1/attachments/00000000-0000-7000-8000-000000000027/content",
+      "thumbnail_url": "/api/v1/media-assets/00000000-0000-7000-8000-000000000028/thumbnail?v=2026-12-23T22:24:28.575313+00:00",
+      "fetched_at": "2026-12-23T22:24:28.575313Z",
+      "media_asset_id": "00000000-0000-7000-8000-000000000028",
+      "display_order": 0,
+      "kind": "external",
+      "id": "00000000-0000-7000-8000-000000000029",
+      "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/35/Pot_of_basil_sprouts_%28Ocimum_basilicum%29_-_20050422.jpg/1280px-Pot_of_basil_sprouts_%28Ocimum_basilicum%29_-_20050422.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Pot_of_basil_sprouts_(Ocimum_basilicum)_-_20050422.jpg",
+      "attribution": "Jon Eben Field from Vancouver , British Columbia , Canada.",
+      "caption": "Pot of basil sprouts",
+      "created_at": "2026-12-23T22:24:28.599805Z",
+      "updated_at": "2026-12-23T22:24:28.599809Z"
+    }
+  ],
+  "/api/v1/collection-records/vegetative_lot/00000000-0000-7000-8000-000000000036/photos": [],
+  "/api/v1/collection-records/vegetative_lot/00000000-0000-7000-8000-000000000036/primary-photo": null,
+  "/api/v1/collection-records/vegetative_lot/00000000-0000-7000-8000-000000000046/primary-photo": null,
+  "/api/v1/dashboard": {
+    "overview": {
+      "today": "2026-12-23",
+      "current_identities": 42,
+      "identities_with_wfo": 0,
+      "identities_with_profile": 0,
+      "sowings_unknown_germination": 3,
+      "sowings_with_germination": 0,
+      "sowings_zero_germination": 0,
+      "purchase_packets_without_order": 0,
+      "overdue": 3,
+      "due_today": 3,
+      "next_seven_days": 7,
+      "upcoming": [
+        {
+          "id": "00000000-0000-7000-8000-000000000067",
+          "activity_kind": "fertilize",
+          "title": "Feed the monstera",
+          "due_on": "2026-12-20",
+          "target": {
+            "kind": "plant",
+            "id": "00000000-0000-7000-8000-000000000001",
+            "label": "Living room monstera",
+            "lifecycle": "active",
+            "scientific_name": null,
+            "cultivar_name": null
+          },
+          "notes": null,
+          "status": "planned",
+          "version": 1,
+          "overdue": true,
+          "linked_event_id": null,
+          "created_at": "2026-12-23T22:24:24.254750Z",
+          "updated_at": "2026-12-23T22:24:24.254752Z",
+          "completed_at": null,
+          "cancelled_at": null
+        }
+      ],
+      "overdue_items": [
+        {
+          "id": "00000000-0000-7000-8000-000000000067",
+          "activity_kind": "fertilize",
+          "title": "Feed the monstera",
+          "due_on": "2026-12-20",
+          "target": {
+            "kind": "plant",
+            "id": "00000000-0000-7000-8000-000000000001",
+            "label": "Living room monstera",
+            "lifecycle": "active",
+            "scientific_name": null,
+            "cultivar_name": null
+          },
+          "notes": null,
+          "status": "planned",
+          "version": 1,
+          "overdue": true,
+          "linked_event_id": null,
+          "created_at": "2026-12-23T22:24:24.254750Z",
+          "updated_at": "2026-12-23T22:24:24.254752Z",
+          "completed_at": null,
+          "cancelled_at": null
+        }
+      ],
+      "due_today_items": [
+        {
+          "id": "00000000-0000-7000-8000-000000000068",
+          "activity_kind": "check_germination",
+          "title": "Count basil seedlings",
+          "due_on": "2026-12-23",
+          "target": {
+            "kind": "sowing",
+            "id": "00000000-0000-7000-8000-000000000023",
+            "label": "Winter basil, kitchen",
+            "lifecycle": "active",
+            "scientific_name": null,
+            "cultivar_name": null
+          },
+          "notes": null,
+          "status": "planned",
+          "version": 1,
+          "overdue": false,
+          "linked_event_id": null,
+          "created_at": "2026-12-23T22:24:24.262518Z",
+          "updated_at": "2026-12-23T22:24:24.262522Z",
+          "completed_at": null,
+          "cancelled_at": null
+        }
+      ],
+      "next_seven_days_items": [
+        {
+          "id": "00000000-0000-7000-8000-000000000069",
+          "activity_kind": "inspect",
+          "title": "Whitefly check on the hibiscus",
+          "due_on": "2026-12-24",
+          "target": {
+            "kind": "plant",
+            "id": "00000000-0000-7000-8000-000000000070",
+            "label": "Terrace hibiscus",
+            "lifecycle": "active",
+            "scientific_name": null,
+            "cultivar_name": null
+          },
+          "notes": null,
+          "status": "planned",
+          "version": 1,
+          "overdue": false,
+          "linked_event_id": null,
+          "created_at": "2026-12-23T22:24:24.291646Z",
+          "updated_at": "2026-12-23T22:24:24.291649Z",
+          "completed_at": null,
+          "cancelled_at": null
+        }
+      ],
+      "recent_activity": [
+        {
+          "key": "scheduled_activity:00000000-0000-7000-8000-000000000071",
+          "category": "schedule",
+          "source_kind": "scheduled_activity",
+          "source_id": "00000000-0000-7000-8000-000000000071",
+          "subtype": "completed",
+          "occurred_on": {
+            "precision": "day",
+            "year": 2026,
+            "month": 12,
+            "day": 23
+          },
+          "occurred_at": "2026-12-23T22:24:24.510552Z",
+          "recorded_at": "2026-12-23T22:24:24.499532Z",
+          "date_basis": "occurred",
+          "title": "Scheduled work marked completed",
+          "context": "Completion recorded without a Journal occurrence.",
+          "primary": {
+            "kind": "scheduled_activity",
+            "id": "00000000-0000-7000-8000-000000000071",
+            "label": "Pothos box, first look",
+            "harvest_id": null
+          },
+          "related": [
+            {
+              "kind": "propagation_attempt",
+              "id": "00000000-0000-7000-8000-000000000072",
+              "label": "Pothos, moss box",
+              "harvest_id": null
+            }
+          ],
+          "status": null,
+          "notes": null,
+          "identity": {
+            "kind": "botanical_identity",
+            "id": "00000000-0000-7000-8000-000000000060",
+            "label": "Epipremnum aureum",
+            "harvest_id": null
+          },
+          "photo": null,
+          "photo_of": null
+        }
+      ]
+    },
+    "counts": {
+      "active_plants": 44,
+      "active_plant_groups": 7,
+      "active_seed_lots": 21,
+      "active_sowings": 3,
+      "botanical_identities": 42,
+      "events": 443
+    },
+    "recent_events": [
+      {
+        "id": "00000000-0000-7000-8000-000000000073",
+        "target": {
+          "type": "plant",
+          "id": "00000000-0000-7000-8000-000000000074",
+          "label": "Lemon from a pip",
+          "lifecycle": "active",
+          "botanical_identity": {
+            "id": "00000000-0000-7000-8000-000000000075",
+            "display_label": "Citrus limon"
+          },
+          "primary_photo": null
+        },
+        "kind": "watering",
+        "occurred_on": {
+          "precision": "day",
+          "year": 2026,
+          "month": 12,
+          "day": 23
+        },
+        "notes": null,
+        "destination_location_id": null,
+        "destination_location": null,
+        "recipient": null,
+        "resulting_plant_id": null,
+        "resulting_plant": null,
+        "measurement": null,
+        "measurement_corrections": [],
+        "phenology": null,
+        "harvest_id": null,
+        "harvest_title": null,
+        "harvest_primary_photo": null,
+        "operation_kind": null,
+        "operation_status": null,
+        "created_at": "2026-12-23T22:24:23.258995Z",
+        "updated_at": "2026-12-23T22:24:23.258995Z"
+      }
+    ],
+    "photos": [
+      {
+        "id": "00000000-0000-7000-8000-000000000058",
+        "title": "African violet, purple",
+        "scientific_name": "Streptocarpus ionanthus",
+        "image": null,
+        "reference_image": {
+          "thumbnail_url": "/api/v1/media-assets/00000000-0000-7000-8000-000000000078/thumbnail?v=d1cc856597873f2f23eec837970fa6379157f8dc5a8febe0aa63bd7dca30bea3",
+          "attribution": "Chandralekha CT",
+          "licence_label": "CC BY-SA 4.0",
+          "licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Streptocarpus_ionanthus_by_Chandralekha_CT.jpg"
+        }
+      }
+    ]
+  },
+  "/api/v1/harvest-inventory": [
+    {
+      "state": "depleted",
+      "quantity": null,
+      "id": "00000000-0000-7000-8000-000000000086",
+      "harvest_item_id": "00000000-0000-7000-8000-000000000033",
+      "harvest_id": "00000000-0000-7000-8000-000000000030",
+      "harvest_title": "Coneflower heads",
+      "source": {
+        "type": "plant_group",
+        "id": "00000000-0000-7000-8000-000000000031",
+        "label": "Coneflower drift",
+        "display_name": "Coneflower drift",
+        "lifecycle": "active",
+        "botanical_identity": {
+          "id": "00000000-0000-7000-8000-000000000032",
+          "display_label": "Echinacea purpurea"
+        },
+        "primary_photo": null
+      },
+      "material_kind": "seed",
+      "description": null,
+      "location": null,
+      "has_dispositions": true,
+      "created_at": "2026-12-23T22:24:10.213864Z",
+      "updated_at": "2026-12-23T22:24:10.236442Z"
+    }
+  ],
+  "/api/v1/harvest-seed-conversions": [
+    {
+      "id": "00000000-0000-7000-8000-000000000092",
+      "inventory_id": "00000000-0000-7000-8000-000000000086",
+      "harvest_id": "00000000-0000-7000-8000-000000000030",
+      "harvest_item_id": "00000000-0000-7000-8000-000000000033",
+      "disposition_id": "00000000-0000-7000-8000-000000000093",
+      "seed_lot_id": "00000000-0000-7000-8000-000000000094",
+      "seed_lot_label": "Coneflower, our own seed",
+      "status": "applied",
+      "quantity": {
+        "kind": "seed_count",
+        "value": "200",
+        "unit": null,
+        "is_approximate": false
+      },
+      "before": {
+        "state": "active",
+        "quantity": {
+          "kind": "item_count",
+          "value": "200",
+          "unit": null,
+          "is_approximate": true
+        }
+      },
+      "after": {
+        "state": "depleted",
+        "quantity": null
+      },
+      "created_at": "2026-12-23T22:24:10.238388Z",
+      "reversed_at": null
+    }
+  ],
+  "/api/v1/harvests": [],
+  "/api/v1/harvests/00000000-0000-7000-8000-000000000030": {
+    "id": "00000000-0000-7000-8000-000000000030",
+    "plant_id": null,
+    "plant_group_id": "00000000-0000-7000-8000-000000000031",
+    "label": "Coneflower heads",
+    "display_title": "Coneflower heads",
+    "source": {
+      "type": "plant_group",
+      "id": "00000000-0000-7000-8000-000000000031",
+      "label": "Coneflower drift",
+      "display_name": "Coneflower drift",
+      "lifecycle": "active",
+      "botanical_identity": {
+        "id": "00000000-0000-7000-8000-000000000032",
+        "display_label": "Echinacea purpurea"
+      },
+      "primary_photo": null
+    },
+    "occurred_on": {
+      "precision": "day",
+      "year": 2025,
+      "month": 10,
+      "day": 12
+    },
+    "notes": null,
+    "items": [
+      {
+        "id": "00000000-0000-7000-8000-000000000033",
+        "display_order": 0,
+        "material_kind": "seed",
+        "description": null,
+        "quantity": {
+          "kind": "item_count",
+          "value": "200",
+          "unit": null,
+          "is_approximate": true
+        }
+      }
+    ],
+    "event_id": "00000000-0000-7000-8000-000000000034",
+    "primary_photo": null,
+    "created_at": "2026-12-23T22:24:10.198757Z",
+    "updated_at": "2026-12-23T22:24:10.200112Z"
+  },
+  "/api/v1/history": {
+    "items": [
+      {
+        "key": "event:00000000-0000-7000-8000-000000000073",
+        "category": "event",
+        "source_kind": "event",
+        "source_id": "00000000-0000-7000-8000-000000000073",
+        "subtype": "watering",
+        "occurred_on": {
+          "precision": "day",
+          "year": 2026,
+          "month": 12,
+          "day": 23
+        },
+        "occurred_at": null,
+        "recorded_at": "2026-12-23T22:24:23.258995Z",
+        "date_basis": "occurred",
+        "title": "Watering",
+        "context": "",
+        "primary": {
+          "kind": "plant",
+          "id": "00000000-0000-7000-8000-000000000074",
+          "label": "Lemon from a pip",
+          "harvest_id": null
+        },
+        "related": [],
+        "status": null,
+        "notes": null,
+        "identity": {
+          "kind": "botanical_identity",
+          "id": "00000000-0000-7000-8000-000000000075",
+          "label": "Citrus limon",
+          "harvest_id": null
+        },
+        "photo": null,
+        "photo_of": "record"
+      }
+    ],
+    "total": 473,
+    "offset": 0,
+    "limit": 50
+  },
+  "/api/v1/locations": [
+    {
+      "id": "00000000-0000-7000-8000-000000000079",
+      "name": "Greenhouse",
+      "parent_id": null,
+      "usage_scopes": ["plants"],
+      "usage": {
+        "vegetative_lots": {
+          "active": 0,
+          "total": 2
+        },
+        "propagation_attempts": {
+          "active": 0,
+          "total": 2
+        },
+        "harvest_inventory": {
+          "active": 0,
+          "total": 0
+        },
+        "plants": {
+          "active": 7,
+          "total": 10
+        },
+        "sowings": {
+          "active": 0,
+          "total": 4
+        },
+        "seed_lots": {
+          "active": 0,
+          "total": 0
+        }
+      },
+      "direct_usage": {
+        "vegetative_lots": {
+          "active": 0,
+          "total": 2
+        },
+        "propagation_attempts": {
+          "active": 0,
+          "total": 2
+        },
+        "harvest_inventory": {
+          "active": 0,
+          "total": 0
+        },
+        "plants": {
+          "active": 5,
+          "total": 8
+        },
+        "sowings": {
+          "active": 0,
+          "total": 4
+        },
+        "seed_lots": {
+          "active": 0,
+          "total": 0
+        },
+        "plant_groups": {
+          "active": 2,
+          "total": 2
+        }
+      },
+      "usage_including_descendants": {
+        "vegetative_lots": {
+          "active": 0,
+          "total": 16
+        },
+        "propagation_attempts": {
+          "active": 3,
+          "total": 21
+        },
+        "harvest_inventory": {
+          "active": 0,
+          "total": 0
+        },
+        "plants": {
+          "active": 10,
+          "total": 13
+        },
+        "sowings": {
+          "active": 1,
+          "total": 14
+        },
+        "seed_lots": {
+          "active": 0,
+          "total": 0
+        },
+        "plant_groups": {
+          "active": 3,
+          "total": 4
+        }
+      },
+      "display_path": "Greenhouse",
+      "retired_at": null,
+      "created_at": "2026-12-23T22:24:07.801055Z",
+      "updated_at": "2026-12-23T22:24:07.801061Z"
+    }
+  ],
+  "/api/v1/media-assets": {
+    "items": [
+      {
+        "id": "00000000-0000-7000-8000-000000000087",
+        "kind": "external",
+        "title": "Marbled leaves",
+        "attribution": "Dominicus Johannes Bergsma",
+        "licence_label": "CC BY-SA 4.0",
+        "licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0a/Getekend_blad_van_Cyclamen_hederifolium._30-11-2022._%28d.j.b%29_01.jpg/1280px-Getekend_blad_van_Cyclamen_hederifolium._30-11-2022._%28d.j.b%29_01.jpg",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Getekend_blad_van_Cyclamen_hederifolium._30-11-2022._(d.j.b)_01.jpg",
+        "original_filename": "external-image.jpg",
+        "media_type": "image/jpeg",
+        "byte_size": 429002,
+        "width": 1280,
+        "height": 853,
+        "fetched_at": "2026-12-23T22:24:32.095145Z",
+        "local_copy_cleanup_pending": false,
+        "deletion_pending": false,
+        "content_url": "/api/v1/attachments/00000000-0000-7000-8000-000000000088/content",
+        "thumbnail_url": "/api/v1/media-assets/00000000-0000-7000-8000-000000000087/thumbnail?v=f0332c147d0de67b218264f5830d489ee2bfde1b2949e345ce8e5cb2637e8ad0",
+        "collection_link_count": 1,
+        "cover_reference_count": 0,
+        "can_delete": false,
+        "created_at": "2026-12-23T22:24:32.051332Z",
+        "updated_at": "2026-12-23T22:24:32.095145Z"
+      }
+    ],
+    "total": 95,
+    "limit": 24,
+    "offset": 0
+  },
+  "/api/v1/orders": {
+    "items": [
+      {
+        "supplier_id": "00000000-0000-7000-8000-000000000054",
+        "ordered_on": {
+          "precision": "day",
+          "year": 2026,
+          "month": 12,
+          "day": 14
+        },
+        "order_reference": "OOS-2210",
+        "total_price": "12.60",
+        "shipping_cost": "4.90",
+        "currency": "EUR",
+        "notes": "Shipped, not unpacked yet.",
+        "id": "00000000-0000-7000-8000-000000000053",
+        "order_total": "17.50",
+        "supplier": {
+          "id": "00000000-0000-7000-8000-000000000054",
+          "name": "Old Orchard Seeds"
+        },
+        "seed_lot_count": 2,
+        "vegetative_lot_count": 0,
+        "created_at": "2026-12-23T22:24:08.296430Z",
+        "updated_at": "2026-12-23T22:24:08.296433Z"
+      }
+    ],
+    "total": 8,
+    "offset": 0,
+    "limit": 20
+  },
+  "/api/v1/orders/00000000-0000-7000-8000-000000000053": {
+    "supplier_id": "00000000-0000-7000-8000-000000000054",
+    "ordered_on": {
+      "precision": "day",
+      "year": 2026,
+      "month": 12,
+      "day": 14
+    },
+    "order_reference": "OOS-2210",
+    "total_price": "12.60",
+    "shipping_cost": "4.90",
+    "currency": "EUR",
+    "notes": "Shipped, not unpacked yet.",
+    "id": "00000000-0000-7000-8000-000000000053",
+    "order_total": "17.50",
+    "supplier": {
+      "id": "00000000-0000-7000-8000-000000000054",
+      "name": "Old Orchard Seeds"
+    },
+    "seed_lot_count": 2,
+    "vegetative_lot_count": 0,
+    "created_at": "2026-12-23T22:24:08.296430Z",
+    "updated_at": "2026-12-23T22:24:08.296433Z",
+    "seed_lots": [
+      {
+        "id": "00000000-0000-7000-8000-000000000055",
+        "label": "Courgette, new season",
+        "botanical_identity": {
+          "id": "00000000-0000-7000-8000-000000000056",
+          "display_label": "Cucurbita pepo"
+        },
+        "lifecycle": "active",
+        "acquisition_date": {
+          "precision": "day",
+          "year": 2026,
+          "month": 12,
+          "day": 14
+        }
+      }
+    ],
+    "seed_lots_total": 2,
+    "seed_lots_offset": 0,
+    "seed_lots_limit": 50,
+    "vegetative_lots": [],
+    "vegetative_lots_total": 0,
+    "vegetative_lots_offset": 0,
+    "vegetative_lots_limit": 50
+  },
+  "/api/v1/plant-groups": [
+    {
+      "id": "00000000-0000-7000-8000-000000000009",
+      "primary_photo": null,
+      "botanical_identity_id": "00000000-0000-7000-8000-000000000012",
+      "botanical_identity": {
+        "id": "00000000-0000-7000-8000-000000000012",
+        "display_label": "Lithops lesliei"
+      },
+      "identification_qualifier": "none",
+      "originating_sowing_id": "00000000-0000-7000-8000-000000000013",
+      "originating_propagation_attempt_id": null,
+      "originating_sowing": {
+        "id": "00000000-0000-7000-8000-000000000013",
+        "label": "Living stones",
+        "lifecycle": "completed",
+        "seed_lot_id": "00000000-0000-7000-8000-000000000014",
+        "seed_lot_label": "Lithops lesliei",
+        "botanical_identity_id": "00000000-0000-7000-8000-000000000012",
+        "botanical_identity_display_label": "Lithops lesliei"
+      },
+      "direct_origin_kind": null,
+      "direct_origin_detail": null,
+      "supplier_id": null,
+      "supplier": null,
+      "material_provenance_place_id": null,
+      "material_provenance": null,
+      "provenance_site_id": null,
+      "provenance_site": null,
+      "label": "Living stones pot",
+      "collection_entry_date": {
+        "precision": "day",
+        "year": 2023,
+        "month": 9,
+        "day": 1
+      },
+      "location_id": "00000000-0000-7000-8000-000000000015",
+      "location": {
+        "id": "00000000-0000-7000-8000-000000000015",
+        "display_path": "House → South windowsill"
+      },
+      "notes": null,
+      "created_at": "2026-12-23T22:24:13.293910Z",
+      "updated_at": "2026-12-23T22:24:13.293913Z",
+      "acquisition": {
+        "id": "00000000-0000-7000-8000-000000000016",
+        "accession_number": "2023-004",
+        "provenance_type": "Z",
+        "inherited": true,
+        "source_kind": "seed_lot",
+        "source_id": "00000000-0000-7000-8000-000000000014"
+      },
+      "quantity": {
+        "value": 14,
+        "is_approximate": false
+      },
+      "lifecycle": "active"
+    }
+  ],
+  "/api/v1/plant-groups/00000000-0000-7000-8000-000000000009": {
+    "id": "00000000-0000-7000-8000-000000000009",
+    "primary_photo": null,
+    "botanical_identity_id": "00000000-0000-7000-8000-000000000012",
+    "botanical_identity": {
+      "id": "00000000-0000-7000-8000-000000000012",
+      "display_label": "Lithops lesliei"
+    },
+    "identification_qualifier": "none",
+    "originating_sowing_id": "00000000-0000-7000-8000-000000000013",
+    "originating_propagation_attempt_id": null,
+    "originating_sowing": {
+      "id": "00000000-0000-7000-8000-000000000013",
+      "label": "Living stones",
+      "lifecycle": "completed",
+      "seed_lot_id": "00000000-0000-7000-8000-000000000014",
+      "seed_lot_label": "Lithops lesliei",
+      "botanical_identity_id": "00000000-0000-7000-8000-000000000012",
+      "botanical_identity_display_label": "Lithops lesliei"
+    },
+    "direct_origin_kind": null,
+    "direct_origin_detail": null,
+    "supplier_id": null,
+    "supplier": null,
+    "material_provenance_place_id": null,
+    "material_provenance": null,
+    "provenance_site_id": null,
+    "provenance_site": null,
+    "label": "Living stones pot",
+    "collection_entry_date": {
+      "precision": "day",
+      "year": 2023,
+      "month": 9,
+      "day": 1
+    },
+    "location_id": "00000000-0000-7000-8000-000000000015",
+    "location": {
+      "id": "00000000-0000-7000-8000-000000000015",
+      "display_path": "House → South windowsill"
+    },
+    "notes": null,
+    "created_at": "2026-12-23T22:24:13.293910Z",
+    "updated_at": "2026-12-23T22:24:13.293913Z",
+    "acquisition": {
+      "id": "00000000-0000-7000-8000-000000000016",
+      "accession_number": "2023-004",
+      "provenance_type": "Z",
+      "inherited": true,
+      "source_kind": "seed_lot",
+      "source_id": "00000000-0000-7000-8000-000000000014"
+    },
+    "quantity": {
+      "value": 14,
+      "is_approximate": false
+    },
+    "lifecycle": "active"
+  },
+  "/api/v1/plant-groups/00000000-0000-7000-8000-000000000009/events": [
+    {
+      "id": "00000000-0000-7000-8000-000000000017",
+      "target": {
+        "type": "plant_group",
+        "id": "00000000-0000-7000-8000-000000000009",
+        "label": "Living stones pot",
+        "lifecycle": "active",
+        "botanical_identity": {
+          "id": "00000000-0000-7000-8000-000000000012",
+          "display_label": "Lithops lesliei"
+        },
+        "primary_photo": null
+      },
+      "kind": "watering",
+      "occurred_on": {
+        "precision": "day",
+        "year": 2025,
+        "month": 9,
+        "day": 12
+      },
+      "notes": "First drink after summer rest.",
+      "destination_location_id": null,
+      "destination_location": null,
+      "recipient": null,
+      "resulting_plant_id": null,
+      "resulting_plant": null,
+      "measurement": null,
+      "measurement_corrections": [],
+      "phenology": null,
+      "harvest_id": null,
+      "harvest_title": null,
+      "harvest_primary_photo": null,
+      "operation_kind": null,
+      "operation_status": null,
+      "created_at": "2026-12-23T22:24:16.288503Z",
+      "updated_at": "2026-12-23T22:24:16.288503Z"
+    }
+  ],
+  "/api/v1/plants": [
+    {
+      "id": "00000000-0000-7000-8000-000000000001",
+      "primary_photo": null,
+      "botanical_identity_id": "00000000-0000-7000-8000-000000000004",
+      "botanical_identity": {
+        "id": "00000000-0000-7000-8000-000000000004",
+        "display_label": "Monstera deliciosa"
+      },
+      "identification_qualifier": "none",
+      "originating_sowing_id": null,
+      "originating_propagation_attempt_id": null,
+      "originating_sowing": null,
+      "direct_origin_kind": "purchased",
+      "direct_origin_detail": null,
+      "supplier_id": "00000000-0000-7000-8000-000000000005",
+      "supplier": {
+        "id": "00000000-0000-7000-8000-000000000005",
+        "name": "Vivaio Due Fossi"
+      },
+      "material_provenance_place_id": null,
+      "material_provenance": null,
+      "provenance_site_id": null,
+      "provenance_site": null,
+      "label": "Living room monstera",
+      "collection_entry_date": {
+        "precision": "day",
+        "year": 2024,
+        "month": 10,
+        "day": 5
+      },
+      "location_id": "00000000-0000-7000-8000-000000000006",
+      "location": {
+        "id": "00000000-0000-7000-8000-000000000006",
+        "display_path": "House → Living room"
+      },
+      "notes": null,
+      "created_at": "2026-12-23T22:24:10.878688Z",
+      "updated_at": "2026-12-23T22:24:10.878691Z",
+      "acquisition": null,
+      "lifecycle": "active",
+      "originating_plant_group_id": null,
+      "originating_plant_group": null
+    }
+  ],
+  "/api/v1/plants/00000000-0000-7000-8000-000000000001": {
+    "id": "00000000-0000-7000-8000-000000000001",
+    "primary_photo": null,
+    "botanical_identity_id": "00000000-0000-7000-8000-000000000004",
+    "botanical_identity": {
+      "id": "00000000-0000-7000-8000-000000000004",
+      "display_label": "Monstera deliciosa"
+    },
+    "identification_qualifier": "none",
+    "originating_sowing_id": null,
+    "originating_propagation_attempt_id": null,
+    "originating_sowing": null,
+    "direct_origin_kind": "purchased",
+    "direct_origin_detail": null,
+    "supplier_id": "00000000-0000-7000-8000-000000000005",
+    "supplier": {
+      "id": "00000000-0000-7000-8000-000000000005",
+      "name": "Vivaio Due Fossi"
+    },
+    "material_provenance_place_id": null,
+    "material_provenance": null,
+    "provenance_site_id": null,
+    "provenance_site": null,
+    "label": "Living room monstera",
+    "collection_entry_date": {
+      "precision": "day",
+      "year": 2024,
+      "month": 10,
+      "day": 5
+    },
+    "location_id": "00000000-0000-7000-8000-000000000006",
+    "location": {
+      "id": "00000000-0000-7000-8000-000000000006",
+      "display_path": "House → Living room"
+    },
+    "notes": null,
+    "created_at": "2026-12-23T22:24:10.878688Z",
+    "updated_at": "2026-12-23T22:24:10.878691Z",
+    "acquisition": null,
+    "lifecycle": "active",
+    "originating_plant_group_id": null,
+    "originating_plant_group": null
+  },
+  "/api/v1/plants/00000000-0000-7000-8000-000000000001/events": [
+    {
+      "id": "00000000-0000-7000-8000-000000000008",
+      "target": {
+        "type": "plant",
+        "id": "00000000-0000-7000-8000-000000000001",
+        "label": "Living room monstera",
+        "lifecycle": "active",
+        "botanical_identity": {
+          "id": "00000000-0000-7000-8000-000000000004",
+          "display_label": "Monstera deliciosa"
+        },
+        "primary_photo": null
+      },
+      "kind": "feeding",
+      "occurred_on": {
+        "precision": "day",
+        "year": 2026,
+        "month": 12,
+        "day": 23
+      },
+      "notes": null,
+      "destination_location_id": null,
+      "destination_location": null,
+      "recipient": null,
+      "resulting_plant_id": null,
+      "resulting_plant": null,
+      "measurement": null,
+      "measurement_corrections": [],
+      "phenology": null,
+      "harvest_id": null,
+      "harvest_title": null,
+      "harvest_primary_photo": null,
+      "operation_kind": null,
+      "operation_status": null,
+      "created_at": "2026-12-23T22:24:23.219243Z",
+      "updated_at": "2026-12-23T22:24:23.219243Z"
+    }
+  ],
+  "/api/v1/propagation-attempts/00000000-0000-7000-8000-000000000044": {
+    "notes": null,
+    "label": "Begonia leaf squares",
+    "started_on": {
+      "precision": "day",
+      "year": 2026,
+      "month": 11,
+      "day": 1
+    },
+    "quantity": {
+      "value": 9,
+      "is_approximate": false
+    },
+    "location_id": "00000000-0000-7000-8000-000000000045",
+    "hormone_treatment": null,
+    "substrate": "Fine peat-free mix",
+    "container": "Covered tray",
+    "environment": "Bright shade",
+    "temperature_min_c": "20.00",
+    "temperature_max_c": "23.00",
+    "ended_on": null,
+    "rooted_count": 3,
+    "id": "00000000-0000-7000-8000-000000000044",
+    "vegetative_lot_id": "00000000-0000-7000-8000-000000000046",
+    "attempt_kind": "cutting",
+    "lifecycle": "active",
+    "rooting_rate_percent": 33.333333333333336,
+    "created_at": "2026-12-23T22:24:14.224084Z",
+    "updated_at": "2026-12-23T22:24:14.266581Z",
+    "vegetative_lot": {
+      "notes": null,
+      "botanical_identity_id": "00000000-0000-7000-8000-000000000047",
+      "label": "Begonia, one leaf in squares",
+      "material_type": "leaf_cutting",
+      "source_kind": "collection_produced",
+      "source_detail": null,
+      "mother_plant_id": "00000000-0000-7000-8000-000000000048",
+      "mother_plant_group_id": null,
+      "supplier_id": null,
+      "order_id": null,
+      "material_provenance_place_id": null,
+      "provenance_site_id": null,
+      "location_id": "00000000-0000-7000-8000-000000000045",
+      "taken_on": {
+        "precision": "day",
+        "year": 2026,
+        "month": 11,
+        "day": 1
+      },
+      "id": "00000000-0000-7000-8000-000000000046",
+      "identification_qualifier": "none",
+      "initial_quantity": {
+        "value": 9,
+        "is_approximate": false
+      },
+      "quantity": {
+        "value": 0,
+        "is_approximate": false
+      },
+      "lifecycle": "exhausted",
+      "created_at": "2026-12-23T22:24:13.624392Z",
+      "updated_at": "2026-12-23T22:24:14.226521Z",
+      "acquisition": null
+    },
+    "observations": [
+      {
+        "notes": "First plantlet at a cut vein.",
+        "observed_on": {
+          "precision": "day",
+          "year": 2026,
+          "month": 12,
+          "day": 15
+        },
+        "stage": "rooted",
+        "rooted_count": 3,
+        "id": "00000000-0000-7000-8000-000000000049",
+        "propagation_attempt_id": "00000000-0000-7000-8000-000000000044",
+        "created_at": "2026-12-23T22:24:14.245727Z",
+        "updated_at": "2026-12-23T22:24:14.245730Z"
+      }
+    ],
+    "operation_receipt_id": "00000000-0000-7000-8000-000000000050"
+  },
+  "/api/v1/propagation-attempts/00000000-0000-7000-8000-000000000044/propagation-summary": {
+    "attempt_id": "00000000-0000-7000-8000-000000000044",
+    "lifecycle": "active",
+    "rooted_count": 3,
+    "offspring": [],
+    "exact_descendant_count": 0,
+    "approximate_plant_group_count": 0,
+    "unknown_plant_group_count": 0
+  },
+  "/api/v1/provenance-sites": [
+    {
+      "name": "Antelope Valley, California",
+      "geographic_place_id": "00000000-0000-7000-8000-000000000080",
+      "latitude": "34.700000",
+      "longitude": "-118.400000",
+      "coordinate_accuracy_m": "20000.000",
+      "notes": "Region only, from the packet.",
+      "id": "00000000-0000-7000-8000-000000000081",
+      "geographic_place_path": "World → Americas → Northern America → United States",
+      "usage": {
+        "seed_lots": 1,
+        "plants": 0,
+        "plant_groups": 0,
+        "vegetative_lots": 0
+      },
+      "created_at": "2026-12-23T22:24:08.351374Z",
+      "updated_at": "2026-12-23T22:24:08.351378Z"
+    }
+  ],
+  "/api/v1/saved-views": [],
+  "/api/v1/schedule": {
+    "items": [
+      {
+        "id": "00000000-0000-7000-8000-000000000067",
+        "activity_kind": "fertilize",
+        "title": "Feed the monstera",
+        "due_on": "2026-12-20",
+        "target": {
+          "kind": "plant",
+          "id": "00000000-0000-7000-8000-000000000001",
+          "label": "Living room monstera",
+          "lifecycle": "active",
+          "scientific_name": null,
+          "cultivar_name": null
+        },
+        "notes": null,
+        "status": "planned",
+        "version": 1,
+        "overdue": true,
+        "linked_event_id": null,
+        "created_at": "2026-12-23T22:24:24.254750Z",
+        "updated_at": "2026-12-23T22:24:24.254752Z",
+        "completed_at": null,
+        "cancelled_at": null
+      }
+    ],
+    "total": 2,
+    "offset": 0,
+    "limit": 3,
+    "today": "2026-12-23",
+    "overdue_count": 3,
+    "today_count": 3
+  },
+  "/api/v1/seed-lots": [
+    {
+      "acquisition": {
+        "id": "00000000-0000-7000-8000-000000000082",
+        "accession_number": "2023-001",
+        "provenance_type": "Z",
+        "inherited": false,
+        "source_kind": null,
+        "source_id": null
+      },
+      "order_id": null,
+      "order": null,
+      "harvest_conversion_id": null,
+      "id": "00000000-0000-7000-8000-000000000019",
+      "primary_photo": null,
+      "botanical_identity_id": "00000000-0000-7000-8000-000000000032",
+      "botanical_identity": {
+        "id": "00000000-0000-7000-8000-000000000032",
+        "display_label": "Echinacea purpurea"
+      },
+      "identification_qualifier": "none",
+      "label": "Missouri coneflower",
+      "source_kind": "gift_exchange",
+      "source_detail": null,
+      "producer_plant_id": null,
+      "producer_plant": null,
+      "producer_plant_group_id": null,
+      "producer_plant_group": null,
+      "cross_id": null,
+      "cross": null,
+      "supplier_id": "00000000-0000-7000-8000-000000000083",
+      "supplier": {
+        "id": "00000000-0000-7000-8000-000000000083",
+        "name": "Spring seed exchange"
+      },
+      "material_provenance_place_id": null,
+      "material_provenance": null,
+      "provenance_site_id": "00000000-0000-7000-8000-000000000084",
+      "provenance_site": {
+        "id": "00000000-0000-7000-8000-000000000084",
+        "name": "Ozark Plateau, Missouri",
+        "geographic_place_path": "World → Americas → Northern America → United States",
+        "latitude": "37.500000",
+        "longitude": "-92.000000"
+      },
+      "acquisition_date": {
+        "precision": "day",
+        "year": 2023,
+        "month": 3,
+        "day": 16
+      },
+      "harvest_date": null,
+      "quantity": {
+        "kind": "seed_count",
+        "value": "20",
+        "unit": null,
+        "is_approximate": true
+      },
+      "expected_viability_until": null,
+      "location_id": "00000000-0000-7000-8000-000000000085",
+      "location": {
+        "id": "00000000-0000-7000-8000-000000000085",
+        "display_path": "House → Seed fridge"
+      },
+      "lifecycle": "active",
+      "notes": null,
+      "created_at": "2026-12-23T22:24:08.763635Z",
+      "updated_at": "2026-12-23T22:24:14.463355Z"
+    }
+  ],
+  "/api/v1/sowings": [
+    {
+      "id": "00000000-0000-7000-8000-000000000023",
+      "seed_lot_id": "00000000-0000-7000-8000-000000000024",
+      "seed_lot": {
+        "id": "00000000-0000-7000-8000-000000000024",
+        "label": "Basil 'Genovese'",
+        "lifecycle": "active",
+        "botanical_identity_id": "00000000-0000-7000-8000-000000000025",
+        "botanical_identity_display_label": "Ocimum basilicum ‘Genovese’"
+      },
+      "label": "Winter basil, kitchen",
+      "sowing_date": {
+        "precision": "day",
+        "year": 2026,
+        "month": 12,
+        "day": 11
+      },
+      "quantity": {
+        "kind": "seed_count",
+        "value": "16",
+        "unit": null,
+        "is_approximate": false
+      },
+      "germinated_count": null,
+      "location_id": "00000000-0000-7000-8000-000000000015",
+      "location": {
+        "id": "00000000-0000-7000-8000-000000000015",
+        "display_path": "House → South windowsill"
+      },
+      "substrate": null,
+      "method_container": "14 cm pot",
+      "pretreatment": null,
+      "temperature_min_c": "19",
+      "temperature_max_c": "22",
+      "environment": "Under a small LED lamp",
+      "lifecycle": "active",
+      "notes": null,
+      "created_at": "2026-12-23T22:24:14.375385Z",
+      "updated_at": "2026-12-23T22:24:14.375389Z"
+    }
+  ],
+  "/api/v1/sowings/00000000-0000-7000-8000-000000000023": {
+    "id": "00000000-0000-7000-8000-000000000023",
+    "seed_lot_id": "00000000-0000-7000-8000-000000000024",
+    "seed_lot": {
+      "id": "00000000-0000-7000-8000-000000000024",
+      "label": "Basil 'Genovese'",
+      "lifecycle": "active",
+      "botanical_identity_id": "00000000-0000-7000-8000-000000000025",
+      "botanical_identity_display_label": "Ocimum basilicum ‘Genovese’"
+    },
+    "label": "Winter basil, kitchen",
+    "sowing_date": {
+      "precision": "day",
+      "year": 2026,
+      "month": 12,
+      "day": 11
+    },
+    "quantity": {
+      "kind": "seed_count",
+      "value": "16",
+      "unit": null,
+      "is_approximate": false
+    },
+    "germinated_count": null,
+    "location_id": "00000000-0000-7000-8000-000000000015",
+    "location": {
+      "id": "00000000-0000-7000-8000-000000000015",
+      "display_path": "House → South windowsill"
+    },
+    "substrate": null,
+    "method_container": "14 cm pot",
+    "pretreatment": null,
+    "temperature_min_c": "19",
+    "temperature_max_c": "22",
+    "environment": "Under a small LED lamp",
+    "lifecycle": "active",
+    "notes": null,
+    "created_at": "2026-12-23T22:24:14.375385Z",
+    "updated_at": "2026-12-23T22:24:14.375389Z"
+  },
+  "/api/v1/sowings/00000000-0000-7000-8000-000000000023/germination": {
+    "sowing_id": "00000000-0000-7000-8000-000000000023",
+    "sowing_date": {
+      "precision": "day",
+      "year": 2026,
+      "month": 12,
+      "day": 11
+    },
+    "quantity": {
+      "kind": "seed_count",
+      "value": "16",
+      "unit": null,
+      "is_approximate": false
+    },
+    "simple_germinated_count": null,
+    "observations": [
+      {
+        "observed_on": "2026-12-17",
+        "newly_germinated_count": 5,
+        "id": "00000000-0000-7000-8000-000000000026",
+        "created_at": "2026-12-23T22:24:14.401686Z",
+        "updated_at": "2026-12-23T22:24:14.401690Z"
+      }
+    ],
+    "summary": {
+      "observed_cumulative_count": 11,
+      "first_germination_on": "2026-12-17",
+      "days_to_first_germination": 6,
+      "last_observation_on": "2026-12-20",
+      "germination_percentage": "68.7500",
+      "cumulative_series": [
+        {
+          "observed_on": "2026-12-17",
+          "newly_germinated_count": 5,
+          "cumulative_germinated_count": 5,
+          "days_since_sowing": 6
+        }
+      ],
+      "t50_days": "7.5"
+    }
+  },
+  "/api/v1/sowings/00000000-0000-7000-8000-000000000023/propagation-summary": {
+    "sowing_id": "00000000-0000-7000-8000-000000000023",
+    "lifecycle": "active",
+    "germinated_count": null,
+    "plants": [],
+    "plant_groups": [],
+    "exact_descendant_count": 0,
+    "approximate_plant_group_count": 0,
+    "unknown_plant_group_count": 0
+  },
+  "/api/v1/suppliers": [
+    {
+      "id": "00000000-0000-7000-8000-000000000005",
+      "name": "Vivaio Due Fossi",
+      "kind": "nursery",
+      "website": null,
+      "email": null,
+      "phone": null,
+      "geographic_place_id": "00000000-0000-7000-8000-000000000057",
+      "geographic_place_path": "World → Europe → Southern Europe → Italy",
+      "notes": "Local nursery, good for fruit trees and Mediterranean shrubs.",
+      "retired_at": null,
+      "created_at": "2026-12-23T22:24:07.997090Z",
+      "updated_at": "2026-12-23T22:24:07.997094Z",
+      "primary_photo": null,
+      "usage_counts": {
+        "seed_lots_active": 0,
+        "seed_lots_total": 0,
+        "plants_active": 11,
+        "plants_total": 11,
+        "plant_groups_active": 0,
+        "plant_groups_total": 0,
+        "direct_records_active": 11,
+        "direct_records_total": 11
+      }
+    }
+  ],
+  "/api/v1/suppliers/00000000-0000-7000-8000-000000000005": {
+    "id": "00000000-0000-7000-8000-000000000005",
+    "name": "Vivaio Due Fossi",
+    "kind": "nursery",
+    "website": null,
+    "email": null,
+    "phone": null,
+    "geographic_place_id": "00000000-0000-7000-8000-000000000057",
+    "geographic_place_path": "World → Europe → Southern Europe → Italy",
+    "notes": "Local nursery, good for fruit trees and Mediterranean shrubs.",
+    "retired_at": null,
+    "created_at": "2026-12-23T22:24:07.997090Z",
+    "updated_at": "2026-12-23T22:24:07.997094Z",
+    "primary_photo": null,
+    "usage_counts": {
+      "seed_lots_active": 0,
+      "seed_lots_total": 0,
+      "plants_active": 11,
+      "plants_total": 11,
+      "plant_groups_active": 0,
+      "plant_groups_total": 0,
+      "direct_records_active": 11,
+      "direct_records_total": 11
+    },
+    "seed_lots": [],
+    "plants": [
+      {
+        "id": "00000000-0000-7000-8000-000000000048",
+        "label": "Painted-leaf begonia",
+        "botanical_identity": {
+          "id": "00000000-0000-7000-8000-000000000047",
+          "display_label": "Begonia rex"
+        },
+        "lifecycle": "active",
+        "collection_entry_date": {
+          "precision": "day",
+          "year": 2024,
+          "month": 10,
+          "day": 5
+        }
+      }
+    ],
+    "plant_groups": [],
+    "recent_acquisitions": [
+      {
+        "record_type": "plant",
+        "id": "00000000-0000-7000-8000-000000000058",
+        "label": "African violet, purple",
+        "botanical_identity": {
+          "id": "00000000-0000-7000-8000-000000000059",
+          "display_label": "Streptocarpus ionanthus"
+        },
+        "lifecycle": "active",
+        "acquired_on": {
+          "precision": "day",
+          "year": 2024,
+          "month": 10,
+          "day": 5
+        }
+      }
+    ]
+  },
+  "/api/v1/vegetative-lots": [
+    {
+      "notes": "Insurance in case the big one does not survive winter.",
+      "botanical_identity_id": "00000000-0000-7000-8000-000000000037",
+      "label": "Geranium, safety copies",
+      "material_type": "stem_cutting",
+      "source_kind": "collection_produced",
+      "source_detail": null,
+      "mother_plant_id": "00000000-0000-7000-8000-000000000038",
+      "mother_plant_group_id": null,
+      "supplier_id": null,
+      "order_id": null,
+      "material_provenance_place_id": null,
+      "provenance_site_id": null,
+      "location_id": "00000000-0000-7000-8000-000000000015",
+      "taken_on": {
+        "precision": "day",
+        "year": 2026,
+        "month": 12,
+        "day": 5
+      },
+      "id": "00000000-0000-7000-8000-000000000036",
+      "identification_qualifier": "none",
+      "initial_quantity": {
+        "value": 5,
+        "is_approximate": false
+      },
+      "quantity": {
+        "value": 0,
+        "is_approximate": false
+      },
+      "lifecycle": "exhausted",
+      "created_at": "2026-12-23T22:24:13.658660Z",
+      "updated_at": "2026-12-23T22:24:14.318092Z",
+      "acquisition": {
+        "id": "00000000-0000-7000-8000-000000000039",
+        "accession_number": "2023-005",
+        "provenance_type": "G",
+        "inherited": true,
+        "source_kind": "vegetative_lot",
+        "source_id": "00000000-0000-7000-8000-000000000040"
+      }
+    }
+  ],
+  "/api/v1/vegetative-lots/00000000-0000-7000-8000-000000000036": {
+    "notes": "Insurance in case the big one does not survive winter.",
+    "botanical_identity_id": "00000000-0000-7000-8000-000000000037",
+    "label": "Geranium, safety copies",
+    "material_type": "stem_cutting",
+    "source_kind": "collection_produced",
+    "source_detail": null,
+    "mother_plant_id": "00000000-0000-7000-8000-000000000038",
+    "mother_plant_group_id": null,
+    "supplier_id": null,
+    "order_id": null,
+    "material_provenance_place_id": null,
+    "provenance_site_id": null,
+    "location_id": "00000000-0000-7000-8000-000000000015",
+    "taken_on": {
+      "precision": "day",
+      "year": 2026,
+      "month": 12,
+      "day": 5
+    },
+    "id": "00000000-0000-7000-8000-000000000036",
+    "identification_qualifier": "none",
+    "initial_quantity": {
+      "value": 5,
+      "is_approximate": false
+    },
+    "quantity": {
+      "value": 0,
+      "is_approximate": false
+    },
+    "lifecycle": "exhausted",
+    "created_at": "2026-12-23T22:24:13.658660Z",
+    "updated_at": "2026-12-23T22:24:14.318092Z",
+    "acquisition": {
+      "id": "00000000-0000-7000-8000-000000000039",
+      "accession_number": "2023-005",
+      "provenance_type": "G",
+      "inherited": true,
+      "source_kind": "vegetative_lot",
+      "source_id": "00000000-0000-7000-8000-000000000040"
+    },
+    "attempts": [
+      {
+        "notes": null,
+        "label": "Geranium on the sill",
+        "started_on": {
+          "precision": "day",
+          "year": 2026,
+          "month": 12,
+          "day": 6
+        },
+        "quantity": {
+          "value": 5,
+          "is_approximate": false
+        },
+        "location_id": "00000000-0000-7000-8000-000000000015",
+        "hormone_treatment": null,
+        "substrate": null,
+        "container": "Small pots",
+        "environment": null,
+        "temperature_min_c": null,
+        "temperature_max_c": null,
+        "ended_on": null,
+        "rooted_count": null,
+        "id": "00000000-0000-7000-8000-000000000041",
+        "vegetative_lot_id": "00000000-0000-7000-8000-000000000036",
+        "attempt_kind": "cutting",
+        "lifecycle": "active",
+        "rooting_rate_percent": null,
+        "created_at": "2026-12-23T22:24:14.315677Z",
+        "updated_at": "2026-12-23T22:24:14.315680Z"
+      }
+    ]
+  }
+}

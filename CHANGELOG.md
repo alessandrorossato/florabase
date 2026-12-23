@@ -26,6 +26,9 @@ to know.
 
 ### Changed
 
+- **Public demo shows only what works:** pages, record menus and the command palette of a read-only
+  demo no longer offer actions that cannot be saved, such as New, Edit or Add photo. Addresses of
+  forms open the page they belong to. Nothing changes in a normal installation.
 - **Record uses the full width:** on a computer the side panel is hidden while you choose what to
   record, as on Today. Your choice to show or hide it on the other pages does not change.
 - **Places (`GEOGRAPHY-004`):** a place shows the total of everything beneath it, each item counted

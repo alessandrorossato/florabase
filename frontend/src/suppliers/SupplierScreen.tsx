@@ -1,3 +1,4 @@
+import { WriteOnly } from "../components/WriteOnly";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
 import { keepAfterFailedRead } from "../components/async/asyncState";
@@ -1499,24 +1500,26 @@ export function SupplierScreen({
                       <SavedViews surface="suppliers" state={view.savedState} />
                     }
                     actions={
-                      <ActionButton
-                        icon="add"
-                        type="button"
-                        ref={creationTriggerRef}
-                        data-collection-return="create"
-                        aria-expanded={creationExpanded}
-                        aria-controls="new-supplier-panel"
-                        onClick={() => {
-                          if (editing) {
-                            setEditing(false);
-                            setTarget(null);
-                            setSave({ status: "idle" });
-                          }
-                          startCreate();
-                        }}
-                      >
-                        {t("supplierScreen.newSupplier")}
-                      </ActionButton>
+                      <WriteOnly>
+                        <ActionButton
+                          icon="add"
+                          type="button"
+                          ref={creationTriggerRef}
+                          data-collection-return="create"
+                          aria-expanded={creationExpanded}
+                          aria-controls="new-supplier-panel"
+                          onClick={() => {
+                            if (editing) {
+                              setEditing(false);
+                              setTarget(null);
+                              setSave({ status: "idle" });
+                            }
+                            startCreate();
+                          }}
+                        >
+                          {t("supplierScreen.newSupplier")}
+                        </ActionButton>
+                      </WriteOnly>
                     }
                   />
                 }
@@ -1580,6 +1583,7 @@ export function SupplierScreen({
                     <EmptyState
                       action={{
                         label: t("supplierScreen.addFirstSupplier"),
+                        writes: true,
                         variant: "primary",
                         onClick: () => {
                           startCreate();

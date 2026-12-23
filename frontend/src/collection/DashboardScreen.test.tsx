@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ReactElement } from "react";
 import { AuthContext, type AuthContextValue } from "../auth/context";
+import { OfflineReading } from "../shell/OfflineReading";
 import { acquireTestAuth } from "../test/auth";
 import { DashboardOverview, DashboardScreen } from "./DashboardScreen";
 import { emptyOverview, journalFixture } from "./dashboardFixtures";
@@ -86,6 +87,32 @@ test("empty collection preserves all operational areas and uses the local calend
   expect(get).toHaveBeenCalledTimes(1);
   for (const name of ["Propagation", "Sourcing", "Botanical coverage"])
     expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
+});
+
+test("offline Today keeps the Record choices, disabled; the public demo has none", async () => {
+  get.mockResolvedValue(empty);
+  const { auth: owner, session } = await acquireTestAuth();
+  auth = {
+    ...owner,
+    state: { status: "offline", session },
+    offlineReading: owner.capability,
+  };
+  mountOverview(
+    <OfflineReading active>
+      <DashboardOverview />
+    </OfflineReading>,
+  );
+  const choices = await screen.findByRole("list", { name: "Record choices" });
+  const tiles = within(choices).getAllByRole("button");
+  expect(tiles.length).toBeGreaterThan(0);
+  for (const tile of tiles) expect(tile).toBeDisabled();
+  expect(within(choices).queryByRole("link")).toBeNull();
+  cleanup();
+
+  auth = (await acquireTestAuth({ session: { demo_readonly: true } })).auth;
+  mountOverview();
+  await screen.findByRole("heading", { name: "Collection snapshot" });
+  expect(screen.queryByRole("list", { name: "Record choices" })).toBeNull();
 });
 
 test("Today keeps one h1 and never skips a heading level (UX-44)", async () => {

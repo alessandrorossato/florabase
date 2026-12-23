@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { useEffect, useRef, useState } from "react";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { usePhoneWidth } from "../components/usePhoneWidth";
@@ -56,7 +57,8 @@ export function BulkSelect({
   visible: BulkChoice[];
   onStart?: () => void;
 }) {
-  if (selection.active) return null;
+  const canWrite = useCanWrite();
+  if (selection.active || !canWrite) return null;
   return (
     <button
       type="button"

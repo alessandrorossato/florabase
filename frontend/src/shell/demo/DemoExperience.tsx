@@ -135,7 +135,7 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
               : t("demoExperience.startGuidedTour")}
           </button>
           <a
-            className="demo-banner__install"
+            className="button-link button--primary demo-banner__install"
             href={DEMO_INSTALL_URL}
             target="_blank"
             rel="noopener noreferrer"
@@ -243,7 +243,7 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
               {isLast ? (
                 <>
                   <a
-                    className="demo-banner__install"
+                    className="button-link button--primary demo-banner__install"
                     href={DEMO_INSTALL_URL}
                     target="_blank"
                     rel="noopener noreferrer"

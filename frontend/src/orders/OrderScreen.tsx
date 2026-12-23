@@ -1,3 +1,4 @@
+import { WriteOnly } from "../components/WriteOnly";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
 import { PageFrame } from "../components/PageFrame";
@@ -1517,16 +1518,18 @@ export function OrderScreen({
                     <SavedViews surface="orders" state={view.savedState} />
                   }
                   actions={
-                    <ActionButton
-                      icon="add"
-                      type="button"
-                      ref={createTrigger}
-                      data-collection-return="create"
-                      disabled={!suppliers}
-                      onClick={startCreate}
-                    >
-                      {t("orderScreen.newOrder")}
-                    </ActionButton>
+                    <WriteOnly>
+                      <ActionButton
+                        icon="add"
+                        type="button"
+                        ref={createTrigger}
+                        data-collection-return="create"
+                        disabled={!suppliers}
+                        onClick={startCreate}
+                      >
+                        {t("orderScreen.newOrder")}
+                      </ActionButton>
+                    </WriteOnly>
                   }
                   filters={
                     <div className="order-supplier-filter">
@@ -1660,6 +1663,7 @@ export function OrderScreen({
                             }
                           : {
                               label: t("orderScreen.addFirstOrder"),
+                              writes: true,
                               variant: "primary",
                               onClick: () => {
                                 startCreate();

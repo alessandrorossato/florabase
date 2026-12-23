@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import {
   useEffect,
   useId,
@@ -155,6 +156,7 @@ export function CommandPalette({
     [trimmed, answer],
   );
 
+  const canWrite = useCanWrite();
   const hasFieldCapture = useServerCapability("field-capture");
   const groups = useMemo<Group[]>(() => {
     const matchingDestinations = allDestinations(demoReadOnly).filter(
@@ -179,7 +181,7 @@ export function CommandPalette({
       href: item.href,
       icon: item.icon,
     }));
-    const matchingChoices = getRecordChoices().filter(
+    const matchingChoices = (canWrite ? getRecordChoices() : []).filter(
       (choice) =>
         (hasFieldCapture || !choice.requiresFieldCapture) &&
         matchesRecordChoice(choice, trimmed),
@@ -203,7 +205,10 @@ export function CommandPalette({
     const hasExactAction = exactChoices.length > 0;
     const context = recordContext(hash);
     const here = (context?.actions ?? [])
-      .filter(({ label }) => !trimmed || includes(label, trimmed))
+      .filter(
+        ({ label, writes }) =>
+          (canWrite || !writes) && (!trimmed || includes(label, trimmed)),
+      )
       .map(({ label, href, icon }) => ({
         key: `here:${href}`,
         label,
@@ -287,7 +292,15 @@ export function CommandPalette({
           { label: t("commandPalette.goTo"), options: destinations },
         ];
     return all.filter((group) => group.options.length);
-  }, [trimmed, records, savedViews, hash, hasFieldCapture, demoReadOnly]);
+  }, [
+    trimmed,
+    records,
+    savedViews,
+    hash,
+    hasFieldCapture,
+    demoReadOnly,
+    canWrite,
+  ]);
 
   const options = groups.flatMap((group) => group.options);
   const current = Math.min(active, Math.max(options.length - 1, 0));

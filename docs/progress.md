@@ -16,6 +16,26 @@
   Trivy 0 HIGH and 0 CRITICAL on the three images), and the 18.6 to 18.7 data rehearsal.
 - Open: `.10` reaches GHCR only with the beta.16 publication; DEV moves to 18.7 after the merge.
 
+## 2026-12-24 — The public demo offers only what it can do (follow-up of `DEMO-003`)
+
+- `fix/demo-readonly-actions` from `origin/main` `fe2693d7` (writer `claude-demo-actions`; frontend
+  and documentation only, no migration, no contract change).
+- One rule, `useCanWrite()`, replaces the per-page guesses from the CSRF token, which the Android app
+  always has. Pages, record menus, bulk selection, empty states, workspace cards and the command
+  palette leave out what changes data; reading actions such as **Print label** and **Show QR code**
+  stay. Addresses of forms open their reading page; Record and Field capture show one short notice.
+- The offline pages of an owner use the same rule; Today keeps its disabled Record panel there, and
+  Field capture without a connection is unchanged.
+- **Install Florabase** in the demo banner and tour was the colour of its background; it now uses the
+  shared primary button style.
+- Checked in Chromium on a disposable showcase instance: 133 addresses at desktop width and 139 at
+  phone width, with tabs and menus, had no control left that starts a change and sent only GET
+  requests; the seven tour steps work; as the owner, every action found before is still there.
+  Offline reading is covered by its tests. Not run: a real Android device.
+- Checks: `make format-check`, `make lint`, `make typecheck`, `make doc-links` and
+  `make test-frontend` (2,302 tests) on the first commit. The Record panel and the Install button
+  came in a second commit, with lint, types and the 203 tests of the touched folders.
+
 ## 2026-12-23 — Batch beta16-d (fourth of beta.16)
 
 - `ci/batch-beta16-d` from `origin/main` `e3f01174`: refreshed backend packages, bounded Dependabot

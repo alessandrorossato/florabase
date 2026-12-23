@@ -2,6 +2,7 @@
  * MOBILE-006 "Add shared photo" sheet (Android app only). Imported only via React.lazy behind
  * isNativeShell(), so the web/PWA bundle never downloads or evaluates it.
  */
+import { useCanWrite } from "../auth/useCanWrite";
 import { useEffect, useId, useState, type SyntheticEvent } from "react";
 
 import type { components } from "../api/schema";
@@ -126,16 +127,18 @@ export function NativeShareLayer({ onNavigate }: NativeShareLayerProps) {
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
+  const canWrite = useCanWrite();
   const [outcome, setOutcome] = useState<IncomingShareOutcome | null>(null);
 
   // Only consume pending shares once authenticated; while signed out, native holds the share
   // privately in cache/shared-in/ until sign-in completes (cleared on trust loss / server switch).
+  // The read-only demo has no record to add a photo to, so the share waits there as well.
   useEffect(() => {
-    if (!authorized) return;
+    if (!authorized || !canWrite) return;
     return subscribeIncomingShare((incoming) => {
       setOutcome(incoming);
     });
-  }, [authorized]);
+  }, [authorized, canWrite]);
 
   useWhatsNewBlocker("native-share-layer", authorized && outcome !== null);
 

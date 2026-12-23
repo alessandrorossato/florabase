@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import "./status.css";
 import { useId, useRef, type MouseEventHandler, type ReactNode } from "react";
 import { getT } from "../i18n";
@@ -120,6 +121,8 @@ export type EmptyStateAction =
       href: string;
       onClick?: MouseEventHandler<HTMLAnchorElement>;
       variant?: "primary" | "secondary";
+      /** Starts a change; not offered where the session cannot save. */
+      writes?: boolean;
     }
   | {
       label: string;
@@ -127,12 +130,13 @@ export type EmptyStateAction =
       href?: undefined;
       disabled?: boolean;
       variant?: "primary" | "secondary";
+      writes?: boolean;
     };
 
 export function EmptyState({
   title,
   children,
-  action,
+  action: offered,
   role,
 }: {
   title?: string;
@@ -140,6 +144,8 @@ export function EmptyState({
   action?: EmptyStateAction | null;
   role?: "status";
 }) {
+  const canWrite = useCanWrite();
+  const action = offered?.writes && !canWrite ? null : offered;
   if (!action && !title)
     return (
       <p className="ui-state" role={role}>

@@ -1,3 +1,4 @@
+import { WriteOnly } from "../components/WriteOnly";
 import "../geography/geography.css";
 import { PageFrame } from "../components/PageFrame";
 import { geographyPageMeta } from "../geography/routes";
@@ -720,9 +721,11 @@ function SelectedPanel({
           />
         </h3>
         {recorded}
-        <ActionLink icon="edit" href={`#/identities/${id}?tab=native-range`}>
-          {t("nativeRangesScreen.editRecordedRange")}
-        </ActionLink>
+        <WriteOnly>
+          <ActionLink icon="edit" href={`#/identities/${id}?tab=native-range`}>
+            {t("nativeRangesScreen.editRecordedRange")}
+          </ActionLink>
+        </WriteOnly>
       </section>
     );
   return (
@@ -766,9 +769,11 @@ function SelectedPanel({
         <a href={`#/identities/${id}?tab=reference`}>
           {t("nativeRangesScreen.botanicalIdentityDetails")}
         </a>
-        <ActionLink icon="edit" href={`#/identities/${id}?tab=native-range`}>
-          {t("nativeRangesScreen.editRecordedRange")}
-        </ActionLink>
+        <WriteOnly>
+          <ActionLink icon="edit" href={`#/identities/${id}?tab=native-range`}>
+            {t("nativeRangesScreen.editRecordedRange")}
+          </ActionLink>
+        </WriteOnly>
         <a href={`#/species-distribution?identity=${id}`}>
           {t("nativeRangesScreen.viewOccurrenceDistribution")}
         </a>

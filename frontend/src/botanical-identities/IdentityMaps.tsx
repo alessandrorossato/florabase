@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
@@ -45,6 +46,7 @@ export function IdentityMaps({
   onLinkGbif?: () => void;
 }) {
   const auth = useAuth();
+  const canWrite = useCanWrite();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -254,7 +256,7 @@ export function IdentityMaps({
         <span>{active.status ?? t("identityMaps.loadingAvailability")}</span>
         {" · "}
         <a href={active.href}>{active.link}</a>
-        {status?.rangeCount === 0 && (
+        {canWrite && status?.rangeCount === 0 && (
           <>
             {" · "}
             <button
@@ -266,19 +268,22 @@ export function IdentityMaps({
             </button>
           </>
         )}
-        {status && status.rangeCount !== null && status.rangeCount > 0 && (
-          <>
-            {" · "}
-            <button
-              type="button"
-              className="facts-list__inline-action"
-              onClick={onEditRange}
-            >
-              {t("identityMaps.editNativeRange")}
-            </button>
-          </>
-        )}
-        {status?.hasGbifLink === false && (
+        {canWrite &&
+          status &&
+          status.rangeCount !== null &&
+          status.rangeCount > 0 && (
+            <>
+              {" · "}
+              <button
+                type="button"
+                className="facts-list__inline-action"
+                onClick={onEditRange}
+              >
+                {t("identityMaps.editNativeRange")}
+              </button>
+            </>
+          )}
+        {canWrite && status?.hasGbifLink === false && (
           <>
             {" · "}
             {onLinkGbif ? (

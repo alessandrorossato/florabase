@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { IdentityCoverMetadata } from "../botanical-identities/IdentityCoverMetadata";
 import { useEffect, useState, type SyntheticEvent } from "react";
 
@@ -88,6 +89,7 @@ export function BotanicalIdentityCover({
   csrfToken: string;
 }) {
   const auth = useAuth();
+  const canWrite = useCanWrite();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -562,7 +564,7 @@ export function BotanicalIdentityCover({
           )}
           {state.status === "ready" && (
             <div className="identity-cover-feature__actions">
-              {unsaved && (
+              {canWrite && unsaved && (
                 <button
                   disabled={pending}
                   type="button"
@@ -573,20 +575,22 @@ export function BotanicalIdentityCover({
                     : t("botanicalIdentityCover.saveLocalCopy")}
                 </button>
               )}
-              <button
-                className={unsaved ? "button--secondary" : "button--primary"}
-                disabled={pending}
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  setCoverDirty(false);
-                  setEditor(cover?.kind ?? "local");
-                }}
-              >
-                {cover
-                  ? t("botanicalIdentityCover.changeCover")
-                  : t("botanicalIdentityCover.setCoverImage")}
-              </button>
+              {canWrite && (
+                <button
+                  className={unsaved ? "button--secondary" : "button--primary"}
+                  disabled={pending}
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setCoverDirty(false);
+                    setEditor(cover?.kind ?? "local");
+                  }}
+                >
+                  {cover
+                    ? t("botanicalIdentityCover.changeCover")
+                    : t("botanicalIdentityCover.setCoverImage")}
+                </button>
+              )}
               {cover?.media_asset_id && (
                 <a
                   className="button-link button--secondary"
@@ -595,7 +599,7 @@ export function BotanicalIdentityCover({
                   {t("botanicalIdentityCover.openMediaRecord")}
                 </a>
               )}
-              {cover && (
+              {canWrite && cover && (
                 <button
                   className="button--danger"
                   disabled={pending}
