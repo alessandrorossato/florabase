@@ -13,6 +13,11 @@
     overflow-wrap: anywhere;
   }
 
+  .known-facts__text {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+
   .profile-attribution a {
     color: inherit;
     text-decoration: underline;
