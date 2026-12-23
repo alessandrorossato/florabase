@@ -91,6 +91,15 @@ to know.
 
 - Dependencies: FastAPI 0.168.4, Starlette 1.11.2, Pydantic 2.14.4 with upstream security fixes, and
   python-multipart 0.0.37, which reads uploads more strictly.
+- **PostgreSQL 18.7 (image `18.7-alpine3.24-florabase.10`):** the database server moves from 18.6 to
+  18.7, which fixes 52 CVEs.
+
+### Upgrade notes
+
+- **PostgreSQL 18.7:** the update pulls the new image and uses the existing data folder as is, with
+  no dump and restore. Florabase's indexes need no `REINDEX`. Only if you ever ran
+  `REINDEX CONCURRENTLY` on the database yourself, or take incremental backups with `pg_basebackup`,
+  follow the short steps in the [installation guide](docs/operate/installation.md#upgrade).
 
 ## v0.1.0-beta.15 — 2026-12-22
 

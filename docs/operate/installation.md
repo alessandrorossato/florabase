@@ -29,7 +29,7 @@ and defines three non-root services. No container runs as root:
 
 | Service | Container | Role |
 | --- | --- | --- |
-| `db` | `florabase-db` (`70:70`) | PostgreSQL 18 (`florabase-postgres:latest`, currently `18.6-alpine-florabase.9`). Refuses the `change-me` placeholder password, validates folder owners, modes, empty-folder rules, marker and cluster identity before PostgreSQL starts; pins session `timezone` to `UTC`. |
+| `db` | `florabase-db` (`70:70`) | PostgreSQL 18 (`florabase-postgres:latest`, currently `18.7-alpine3.24-florabase.10`). Refuses the `change-me` placeholder password, validates folder owners, modes, empty-folder rules, marker and cluster identity before PostgreSQL starts; pins session `timezone` to `UTC`. |
 | `backend` | `florabase-backend` (`10001:10001`) | Runs `florabase-start`: refuses `change-me`, waits for `db`, runs the guarded deploy step (mount separation via `stat` and `/proc/self/mountinfo`, backup checks, advisory lock, init/keep/verified pre-upgrade dump and upgrade, atomic marker, one-time first owner), scrubs owner variables, then `exec`s the exact-head API server (`release_schema serve`). |
 | `frontend` | `florabase-frontend` (`101:101`) | The web app and the only published port, bound to `127.0.0.1:8080`. |
 
@@ -250,6 +250,28 @@ from a newer or unknown release is refused and nothing starts. To go back after 
 upgrade, restore the pre-upgrade backup into a new data folder with the previous release. For
 `v0.1.0-beta.6`, which has no self-initializing layout, follow that tag's documentation; the
 pre-upgrade dump holds the database only, so restore it together with the paired media backup.
+
+**PostgreSQL 18.6 to 18.7** (image `18.7-alpine3.24-florabase.10`) uses the same data folder, without
+dump and restore, and Florabase's own indexes need no `REINDEX`. There are two exceptions, both for
+work done by hand outside Florabase:
+
+- If you ever ran `REINDEX CONCURRENTLY` or `reindexdb --concurrently` on this database, or see a
+  `missing chunk number` error, take a paired backup, then rebuild the indexes with the
+  application stopped:
+
+  ```bash
+  docker compose --project-name florabase stop backend
+  docker compose --project-name florabase exec -T db \
+    psql -U florabase -d florabase -c 'REINDEX DATABASE florabase'
+  docker compose --project-name florabase up -d --wait
+  ```
+
+- If you take incremental backups with `pg_basebackup`, take a new full one after the update: the
+  PostgreSQL project advises not to trust older incremental files. Florabase's paired backup is not
+  affected.
+
+The checks behind this are in the
+[image notes](../security/beta-distribution-001/postgresql-image.md#which-indexes-need-reindex).
 
 ## Paired backup
 
