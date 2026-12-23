@@ -172,8 +172,11 @@ test("shows an error when the export fails and lets the user retry", async () =>
   });
 });
 
-test("the public demo exports without the photo option", async () => {
-  mockServer({ exportReply: () => Promise.resolve(zipResponse()), demo: true });
+test("the public demo disables exports and never calls export endpoints", async () => {
+  const paths = mockServer({
+    exportReply: () => Promise.resolve(zipResponse()),
+    demo: true,
+  });
 
   // The demo tour dialog covers the navigation, so open the screen by its route.
   window.location.hash = "#/import-export";
@@ -184,4 +187,8 @@ test("the public demo exports without the photo option", async () => {
   expect(
     screen.queryByRole("checkbox", { name: "Include photos and files" }),
   ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Export all data" }),
+  ).toBeDisabled();
+  expect(paths.some((path) => path.includes("/exports/"))).toBe(false);
 });

@@ -76,4 +76,21 @@ describe("READ-CACHE-001 wiring", () => {
       expect(cachedKeys()).toBe(0);
     });
   });
+
+  it("disables and clears the on-device read cache in public demo mode (DEMO-003)", async () => {
+    const { capability } = await acquireTestAuth({
+      csrfToken: "csrf",
+      session: { demo_readonly: true, owner: false },
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify([{ id: "demo-p1" }]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    await requestJson("/api/v1/plants", { capability });
+    expect(cachedKeys()).toBe(0);
+  });
 });

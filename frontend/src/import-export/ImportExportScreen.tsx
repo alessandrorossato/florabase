@@ -435,7 +435,12 @@ export function ImportExportScreen() {
             icon="download"
             variant="secondary"
             aria-label={t("importExportScreen.downloadCsv", { selectedType })}
-            disabled={activeDownload !== null || !authorized}
+            disabled={
+              (auth.state.status === "authenticated" &&
+                auth.state.session.demo_readonly) ||
+              activeDownload !== null ||
+              !authorized
+            }
             onClick={() =>
               void triggerDownload(
                 "export",
