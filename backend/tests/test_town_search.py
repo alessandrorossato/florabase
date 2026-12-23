@@ -92,3 +92,13 @@ def test_the_generated_list_is_what_the_search_reads(
         assert service.search_towns("milano", 1).items[0].region == "Lombardy"
     finally:
         service._towns.cache_clear()
+
+
+def test_the_bundled_list_finds_towns_and_names_its_source() -> None:
+    service._towns.cache_clear()
+    found = service.search_towns("Palermo", 8)
+    assert (found.items[0].name, found.items[0].country_code) == ("Palermo", "IT")
+    assert found.items[0].latitude == pytest.approx(38.12, abs=0.1)
+    assert names("Londra")[0] == ("London", "GB")
+    assert found.attribution == "GeoNames, CC BY 4.0"
+    assert (service.DATA.parent / "GEONAMES-NOTICE.md").is_file()

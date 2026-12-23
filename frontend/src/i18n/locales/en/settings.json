@@ -131,6 +131,7 @@
   "dataSourcesScreen.source": "Source",
   "dataSourcesScreen.sourcesInUse": "Sources in use",
   "dataSourcesScreen.taxonomyAcceptedNamesAndClassification": "Taxonomy: accepted names and classification",
+  "dataSourcesScreen.townSearchForProvenanceSites": "Town search on the provenance site map",
   "dataSourcesScreen.usedFor": "Used for",
   "dataSourcesScreen.website": "{name} website",
   "dataSourcesScreen.websitePlain": "Website",

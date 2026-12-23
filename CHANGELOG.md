@@ -13,7 +13,8 @@ to know.
 - **Places (`GEOGRAPHY-004`):** a place shows the total of everything beneath it, each item counted
   once, next to its own count. Rows are more compact; codes moved to the place's details.
 - **Provenance site on a map (`PROVENANCE-MAP-001`):** tap the map to place the point, or use the
-  device position. Typed coordinates are under **Enter coordinates**. The detailed online map is
+  device position. **Go to a town** finds more than 160,000 towns offline (GeoNames, CC BY 4.0); it
+  adds about 4.4 MB to the backend image. Typed coordinates are under **Enter coordinates**. The detailed online map is
   offered only where online tiles are enabled.
 - **New acquisition (`ACQUISITION-002`):** the form starts from **Where did it come from?**, shows the
   collector fields only for wild material, and can link plants, seeds and cuttings at once.
