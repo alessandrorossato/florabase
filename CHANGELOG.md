@@ -7,6 +7,19 @@ to know.
 
 ## Unreleased
 
+### Fixed
+
+- **Safer `make restore` (source installs only):** a backup that does not load no longer costs you the
+  current data. Restore loads the backup beside the current database, copies the current data to
+  `backups/before-restore-<timestamp>/` and puts everything back if a later step fails. It needs free
+  space for that second copy
+  ([guide](docs/operate/backup-restore.md#destructive-restore)). NAS installs are not affected. No
+  migration.
+
+### Security
+
+- Dependencies: FastAPI 0.168.3 and python-multipart 0.0.37, which reads uploads more strictly.
+
 ## v0.1.0-beta.15 — 2026-12-22
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.14`. Two database migrations
