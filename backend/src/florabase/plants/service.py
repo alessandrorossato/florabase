@@ -1133,6 +1133,7 @@ def _common_response_values(
                 label=originating_sowing.label,
                 lifecycle=originating_sowing.lifecycle,
                 seed_lot_id=originating_sowing.seed_lot_id,
+                seed_lot_label=originating_seed_lot.label,
                 botanical_identity_id=originating_seed_lot.botanical_identity_id,
                 botanical_identity_display_label=origin_botanical.display_label,
             )

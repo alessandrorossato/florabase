@@ -53,6 +53,10 @@ to know.
   on species. The details panel lists the identities you have in a group, and on a phone it opens as
   a sheet from the bottom. Recheck all, Browse catalogue and the source information are in the
   **More** menu.
+- **Lighter seed, Sowings and Plants pages:** a seed lot reads only its own sowings, and Sowings and
+  Plants read the full lists of seed lots and sowings only when you open a form that needs them.
+- **API:** `GET /api/v1/sowings` accepts an optional `seed_lot_id`, a plant's `originating_sowing` also
+  names its seed lot (`seed_lot_label`), and `limit` on the list endpoints answers faster.
 
 ### Fixed
 

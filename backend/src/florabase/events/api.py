@@ -149,8 +149,15 @@ def list_all_events_endpoint(
     limit: PageLimit = None,
     cursor: PageCursor = None,
 ) -> list[EventResponse]:
-    rows = event_responses(database, list_all_events(database))
-    return paginate(rows, request, response, limit, cursor)
+    page = paginate(
+        list_all_events(database),
+        request,
+        response,
+        limit,
+        cursor,
+        identify=lambda item: item.event.id,
+    )
+    return event_responses(database, page)
 
 
 class JournalRootingObservation(RootingObservationResponse):
