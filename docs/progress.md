@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Batch beta16-a (first of beta.16)
+
+- `ci/batch-beta16-a` from `origin/main` `2dc05929`: safer `make restore` with Dependabot #303, stored
+  images only in Media, Photos and covers, and Journal with History in one page. No migration.
+  Manifest: [batch-beta16-a.json](release/evidence/batches/batch-beta16-a.json).
+- On the merged sources: `make check` (backend coverage 90.01%, 2,198 frontend tests) and the whole
+  integration suite with the golden smoke passed; `SessionRecovery.test.tsx` passed five times alone.
+- FULL is recorded by the batch receipt.
+
 ## 2026-12-23 — Safe restore, dependencies and test fixes
 
 - On `fix/safe-restore` from `origin/main` `2dc05929` (writer `claude-restore`; no migration, no API
