@@ -2,6 +2,16 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Material pickers search common names
+
+- On `fix/common-name-search` from `origin/main` `2dc05929` (writer `claude-beta16`). Identity pickers
+  already searched common names; pickers of plants, groups, seed lots, sowings and cuttings lots only
+  saw the record label and the botanical name. `useIdentityNames` adds the identity's names from the
+  shell's identity read, now also done on `record` and `acquisitions`. Schedule targets search them on
+  the server. No migration, no API contract change.
+- Checks: typecheck, ESLint on touched folders, Prettier, mypy, Ruff, focused Vitest runs and the
+  Schedule integration module (18 passed). Open: phone check, independent review, canonical FULL.
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).

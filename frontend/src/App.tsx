@@ -838,6 +838,9 @@ function ApplicationShell({
               fetchIdentities={
                 !offlineMode &&
                 (route.section === "dashboard" ||
+                  // Its pickers find material by common name.
+                  route.section === "record" ||
+                  route.section === "acquisitions" ||
                   route.section === "events" ||
                   route.section === "sowings" ||
                   route.section === "cuttings" ||

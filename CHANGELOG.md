@@ -7,6 +7,10 @@ to know.
 
 ## Unreleased
 
+- **Find material by common name:** the pickers in **+ Record**, crosses, harvests, cuttings, sowings,
+  new plants, acquisitions and Schedule also search every common name of the botanical identity, in
+  any language. The **+ Record** search ignores accents and shows the common name in each row.
+
 ## v0.1.0-beta.15 — 2026-12-22
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.14`. Two database migrations

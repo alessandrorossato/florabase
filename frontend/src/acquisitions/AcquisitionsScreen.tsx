@@ -32,6 +32,7 @@ import {
   isExpectedAuthCancellation,
   requestJson,
 } from "../auth/api";
+import { useIdentityNames } from "../components/recordPresentation";
 import { useAuth } from "../auth/context";
 import { ActionButton } from "../components/Action";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -46,10 +47,7 @@ import { setRecordRoute } from "../components/recordNavigation";
 import { EmptyState, ErrorState } from "../components/WorkspaceUI";
 import { listPlantGroups, listPlants } from "../plants/api";
 import { listSeedLots } from "../seed-lots/api";
-import {
-  ReferencePicker,
-  type ReferenceChoice,
-} from "../seed-lots/ReferencePicker";
+import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import { getApplicationSettings } from "../settings/api";
 import {
   acquisitionHref,
@@ -843,9 +841,16 @@ const linkKindNames: Record<MaterialKind, string> = {
 
 interface LotRow {
   id: string;
+  botanical_identity_id: string;
   label: string | null;
   mother_plant_id?: string | null;
   mother_plant_group_id?: string | null;
+}
+
+interface MaterialChoice {
+  id: string;
+  label: string;
+  identityId: string;
 }
 
 function LinkMaterialDialog({
@@ -863,7 +868,8 @@ function LinkMaterialDialog({
   const [kind, setKind] = useState<MaterialKind>("plant");
   const [recordId, setRecordId] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
-  const [choices, setChoices] = useState<ReferenceChoice[] | null>(null);
+  const [choices, setChoices] = useState<MaterialChoice[] | null>(null);
+  const identityNames = useIdentityNames();
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FormError[]>([]);
 
@@ -872,7 +878,7 @@ function LinkMaterialDialog({
     async (
       value: MaterialKind,
       signal: AbortSignal,
-    ): Promise<ReferenceChoice[]> => {
+    ): Promise<MaterialChoice[]> => {
       if (value === "plant") {
         const rows = await listPlants(capability, signal);
         return rows
@@ -885,6 +891,7 @@ function LinkMaterialDialog({
           .map((row) => ({
             id: row.id,
             label: `${row.label ?? t("acquisitionsScreen.unlabelledPlant")} · ${row.botanical_identity.display_label}`,
+            identityId: row.botanical_identity_id,
           }));
       }
       if (value === "plant_group") {
@@ -898,6 +905,7 @@ function LinkMaterialDialog({
           .map((row) => ({
             id: row.id,
             label: `${row.label ?? t("acquisitionsScreen.unlabelledPlantGroup")} · ${row.botanical_identity.display_label}`,
+            identityId: row.botanical_identity_id,
           }));
       }
       if (value === "seed_lot") {
@@ -909,6 +917,7 @@ function LinkMaterialDialog({
           .map((row) => ({
             id: row.id,
             label: `${row.label ?? t("acquisitionsScreen.unlabelledSeedLot")} · ${row.botanical_identity.display_label}`,
+            identityId: row.botanical_identity_id,
           }));
       }
       const rows = await requestJson<LotRow[]>(
@@ -920,6 +929,7 @@ function LinkMaterialDialog({
         .map((row) => ({
           id: row.id,
           label: row.label ?? t("acquisitionsScreen.unlabelledCuttingsLot"),
+          identityId: row.botanical_identity_id,
         }));
     },
     [capability],
@@ -1032,7 +1042,10 @@ function LinkMaterialDialog({
             disabled={busy}
             value={recordId}
             onChange={setRecordId}
-            choices={choices}
+            choices={choices.map(({ identityId, ...choice }) => ({
+              ...choice,
+              ...identityNames(identityId, choice.label),
+            }))}
             help={t("acquisitionsScreen.recordsRaisedFromAnotherRecord")}
           />
         ) : loadFailed ? (

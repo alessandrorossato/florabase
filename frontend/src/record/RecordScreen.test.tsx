@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { CommonNamesField } from "../botanical-identities/CommonNamesField";
+import type { BotanicalIdentityResponse } from "../botanical-identities/api";
+import { RecordIdentities } from "../components/recordPresentation";
 import { EventJournal } from "../events/EventJournal";
 import * as eventsApi from "../events/api";
 import { HelpScreen } from "../settings/HelpScreen";
@@ -369,6 +371,56 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
     expect(onNavigate).toHaveBeenCalledWith(
       "#/sowings?action=start&seedLot=seed-1",
     );
+  });
+
+  it("finds material by any common name of its identity, ignoring accents", async () => {
+    const user = userEvent.setup();
+    const oak = {
+      id: "id-oak",
+      scientific_name: "Quercus robur",
+      display_label: "Quercus robur",
+      common_name: "English oak",
+      common_names: [
+        { name: "English oak", language: "en", is_preferred: true },
+        { name: "Fàrnia", language: "it", is_preferred: true },
+      ],
+    } as unknown as BotanicalIdentityResponse;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = input instanceof Request ? input.url : input.toString();
+        if (url.startsWith("/api/v1/plants"))
+          return Promise.resolve(
+            jsonResponse(
+              [
+                ["plant-1", "P-001", "id-oak", "Quercus robur"],
+                ["plant-2", "P-002", "id-basil", "Ocimum basilicum"],
+              ].map(([id, label, identityId, name]) => ({
+                id,
+                label,
+                lifecycle: "active",
+                botanical_identity_id: identityId,
+                botanical_identity: { id: identityId, display_label: name },
+              })),
+            ),
+          );
+        return Promise.resolve(jsonResponse([]));
+      }),
+    );
+    render(
+      <AuthContext.Provider value={auth}>
+        <RecordIdentities value={new Map([[oak.id, oak]])}>
+          <RecordScreen initialFlow="moved" onNavigate={vi.fn()} />
+        </RecordIdentities>
+      </AuthContext.Provider>,
+    );
+
+    expect(await screen.findByText("P-002")).toBeVisible();
+    await user.type(screen.getByRole("searchbox"), "farnia");
+    expect(screen.getByText("P-001")).toBeVisible();
+    expect(screen.queryByText("P-002")).toBeNull();
+    // The row says which plant this is by its common name in the active language.
+    expect(screen.getByText(/English oak · Quercus robur/)).toBeVisible();
   });
 
   it("Cuttings LotPage ?action=start-attempt opens StartDialog once and clears action via replaceState (R9)", async () => {
