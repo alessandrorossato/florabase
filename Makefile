@@ -9,7 +9,7 @@ REF ?= origin/main
 PREVIEW_PATH ?=
 LOGIN ?= owner
 
-.PHONY: uat-preview-remove uat-preview-up uat-preview-status uat-preview-seed uat-preview-stop uat-preview-reset test-uat-preview smoke-uat-preview smoke-dev-upgrade smoke-dev-recovery dev-bootstrap-owner workflow-check feature-init dev-up dev-status dev-stop feature-review-up feature-review-status feature-review-stop feature-review-remove feature-review-bootstrap-owner test-environment-workflow smoke-environment-workflow help setup up dev down logs build test test-backend test-integration test-frontend lint format format-check typecheck check ci migrate dev-upgrade migration backup restore health api-generate api-check dependency-update preview preview-status preview-stop preview-bootstrap-owner preview-import-dev preview-remove feature-start feature-worktree feature-attach feature-context feature-claim feature-handoff feature-retire feature-verify feature-deliver feature-finish test-workflow-helpers test-agent-workflow test-feature-workflow test-preview-workflow
+.PHONY: uat-preview-remove uat-preview-up uat-preview-status uat-preview-seed uat-preview-stop uat-preview-reset test-uat-preview smoke-uat-preview smoke-dev-upgrade smoke-dev-recovery dev-bootstrap-owner workflow-check feature-init dev-up dev-status dev-stop feature-review-up feature-review-status feature-review-stop feature-review-remove feature-review-bootstrap-owner test-environment-workflow smoke-environment-workflow help setup up dev down logs build test test-backend test-integration test-frontend lint format format-check typecheck check ci migrate dev-upgrade migration backup restore health api-generate api-check dependency-update dependency-outdated preview preview-status preview-stop preview-bootstrap-owner preview-import-dev preview-remove feature-start feature-worktree feature-attach feature-context feature-claim feature-handoff feature-retire feature-verify feature-deliver feature-finish test-workflow-helpers test-agent-workflow test-feature-workflow test-preview-workflow
 
 help:
 	@awk 'BEGIN {FS = ":.*## "; print "Florabase commands:"} /^[a-zA-Z_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -197,6 +197,9 @@ dependency-update: ## Refresh lockfiles after reviewing direct pins
 	$(DEV_NET_COMPOSE) run --rm --no-deps -v "$(CURDIR)/backend:/work" -w /work backend pip-compile --generate-hashes --strip-extras --output-file requirements.lock pyproject.toml
 	$(DEV_NET_COMPOSE) run --rm --no-deps -v "$(CURDIR)/backend:/work" -w /work backend pip-compile --strip-extras --extra dev --output-file requirements-dev.lock pyproject.toml
 	$(DEV_NET_COMPOSE) run --rm --no-deps frontend-lockfile pnpm install --lockfile-only --store-dir=/tmp/florabase-pnpm-store
+
+dependency-outdated: ## Report indirect backend packages with newer compatible releases (read-only)
+	$(DEV_NET_COMPOSE) run --rm --no-deps -T -v "$(CURDIR)/backend:/work:ro" -w /work backend python3 -c "import re, subprocess; pins = lambda s: dict(re.findall(r'^([A-Za-z0-9_.-]+)==([^\\s\\\\]+)', s, re.M)); [print(f'{lock}: {len(d)} upgradeable\\n' + '\\n'.join(f'  {k}: {a} -> {b}' for k, a, b in d)) for lock, extra in (('requirements.lock', []), ('requirements-dev.lock', ['--extra', 'dev'])) for cur in [pins(open(lock).read())] for res in [subprocess.run(['pip-compile', '--upgrade', '--dry-run', '--strip-extras', '--quiet', *extra, 'pyproject.toml'], capture_output=True, text=True, check=True)] for nxt in [pins(res.stdout + res.stderr)] for d in [[(k, cur.get(k), nxt.get(k)) for k in sorted(set(cur) | set(nxt)) if cur.get(k) != nxt.get(k)]]]"
 
 feature-init: export BRANCH := $(BRANCH)
 feature-init: ## Validate/attach feature context in an existing agent-provided or manual worktree
