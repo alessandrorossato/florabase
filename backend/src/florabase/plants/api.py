@@ -154,8 +154,15 @@ def list_all_plants(
     limit: PageLimit = None,
     cursor: PageCursor = None,
 ) -> list[PlantResponse]:
-    rows = plant_responses(database, list_plants(database))
-    return paginate(rows, request, response, limit, cursor)
+    page = paginate(
+        list_plants(database),
+        request,
+        response,
+        limit,
+        cursor,
+        identify=lambda item: item.plant.id,
+    )
+    return plant_responses(database, page)
 
 
 @plants_router.post(
@@ -352,8 +359,15 @@ def list_all_plant_groups(
     limit: PageLimit = None,
     cursor: PageCursor = None,
 ) -> list[PlantGroupResponse]:
-    rows = plant_group_responses(database, list_plant_groups(database))
-    return paginate(rows, request, response, limit, cursor)
+    page = paginate(
+        list_plant_groups(database),
+        request,
+        response,
+        limit,
+        cursor,
+        identify=lambda item: item.plant_group.id,
+    )
+    return plant_group_responses(database, page)
 
 
 @plant_groups_router.post(

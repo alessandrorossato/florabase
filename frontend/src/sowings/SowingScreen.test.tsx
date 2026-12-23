@@ -380,6 +380,32 @@ test("Dashboard New sowing route opens the existing form with SeedLot selection"
   expect(screen.getByLabelText("SeedLot")).toBeInTheDocument();
 });
 
+test("the seed list is read only for the form, and a failed read can be retried", async () => {
+  let failures = 1;
+  const fetchMock = mockApi(
+    sowingHandler([sowing()], (path) =>
+      path === "/api/v1/seed-lots" && failures-- > 0
+        ? json({ detail: "failed" }, 500)
+        : undefined,
+    ),
+  );
+  const user = await openSowings();
+  await screen.findByRole("link", { name: /Tray A/ });
+  const seedLotReads = () =>
+    fetchMock.mock.calls.filter(([input]) => input === "/api/v1/seed-lots");
+  expect(seedLotReads()).toHaveLength(0);
+  await user.click(screen.getByRole("button", { name: "New sowing" }));
+  expect(
+    await screen.findByText("Florabase could not load the choices."),
+  ).toBeVisible();
+  expect(screen.getByLabelText("SeedLot")).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => {
+    expect(screen.getByLabelText("SeedLot")).toBeEnabled();
+  });
+  expect(seedLotReads()).toHaveLength(2);
+});
+
 test("list failure is explicit and retryable", async () => {
   mockApi((path) => {
     if (path === "/api/v1/sowings") return json({ detail: "failed" }, 500);

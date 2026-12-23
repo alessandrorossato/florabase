@@ -550,6 +550,41 @@ test("Plants navigation exposes loading, empty, missing-identity, and failure st
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
 });
 
+test("Plants reads Sowings only for the form and still finds a Plant by its seed lot", async () => {
+  const fetchMock = mockApi(
+    plantHandler(
+      [
+        plant({
+          originating_sowing_id: sowingId,
+          originating_sowing: {
+            id: sowingId,
+            label: "Tray A",
+            lifecycle: "active",
+            seed_lot_id: "seed-lot-id",
+            seed_lot_label: "Blue packet",
+            botanical_identity_id: identityId,
+            botanical_identity_display_label: "Persea americana",
+          },
+        }),
+      ],
+      [],
+    ),
+  );
+  const user = await openPlants();
+  await screen.findByRole("link", { name: /Avocado #1/ });
+  const sowingReads = () =>
+    fetchMock.mock.calls.filter(([input]) => input === "/api/v1/sowings");
+  await user.type(screen.getByRole("searchbox"), "blue packet");
+  expect(screen.getByRole("link", { name: /Avocado #1/ })).toBeVisible();
+  await user.type(screen.getByRole("searchbox"), " missing");
+  await waitFor(() => {
+    expect(
+      screen.queryByRole("link", { name: /Avocado #1/ }),
+    ).not.toBeInTheDocument();
+  });
+  expect(sowingReads()).toHaveLength(0);
+});
+
 test("FN-02 Plants sort by name and collection-entry date", async () => {
   mockApi(
     plantHandler(

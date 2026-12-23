@@ -9766,6 +9766,8 @@ export interface components {
              * Format: uuid
              */
             seed_lot_id: string;
+            /** Seed Lot Label */
+            seed_lot_label?: string | null;
         };
         /** ParentReference */
         ParentReference: {
@@ -28734,6 +28736,8 @@ export interface operations {
                 limit?: number | null;
                 /** @description Opaque value from the previous page's X-Next-Cursor header. */
                 cursor?: string | null;
+                /** @description Only the sowings made from this seed lot. */
+                seed_lot_id?: string | null;
             };
             header?: never;
             path?: never;

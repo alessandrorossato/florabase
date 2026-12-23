@@ -2669,7 +2669,7 @@ test("Overview keeps current-state facts and Sowings has one canonical start act
   });
   mockApi(
     directoryHandler([record], (path) =>
-      path === "/api/v1/sowings"
+      path === `/api/v1/sowings?seed_lot_id=${record.id}`
         ? json([
             {
               id: "sowing-id",
@@ -2745,7 +2745,10 @@ test("Overview keeps current-state facts and Sowings has one canonical start act
 test("Details empty Sowings and Lineage are plain messages while Photos retains its workspace", async () => {
   mockApi(
     directoryHandler([lot()], (path) => {
-      if (path === "/api/v1/sowings" || path.endsWith("/photos"))
+      if (
+        path === `/api/v1/sowings?seed_lot_id=${lot().id}` ||
+        path.endsWith("/photos")
+      )
         return json([]);
       if (path.endsWith("/lineage"))
         return json({

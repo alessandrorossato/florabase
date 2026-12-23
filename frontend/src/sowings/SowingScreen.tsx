@@ -5,6 +5,7 @@ import {
 } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
 import { keepAfterFailedRead } from "../components/async/asyncState";
+import { useAsyncResource } from "../components/async/useAsyncResource";
 import { readDirectoryPresentation } from "../components/directoryPresentation";
 import { PageFrame } from "../components/PageFrame";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
@@ -166,7 +167,6 @@ type SaveState =
 type QuantityKind = "unknown" | "seed_count" | "weight";
 
 interface References {
-  seedLots: SeedLotResponse[];
   locations: LocationResponse[];
 }
 
@@ -1172,11 +1172,25 @@ export function SowingScreen({
     if (!startCreating) dashboardCreationStarted.current = false;
   }, [startCreating, creationExpanded, closeCreation]);
   useCollectionPageReturnFocus(Boolean(references) && !editing);
+  const noSowings =
+    collection.status === "ready" && collection.sowings.length === 0;
+  // The whole seed list is large: read it for the form, or to explain an empty page.
+  const seedLots = useAsyncResource({
+    resourceKey: "seed-lots",
+    load: listSeedLots,
+    enabled: editing || noSowings,
+  });
+  const seedLotChoices =
+    seedLots.state.status === "ready" ? seedLots.state.value : [];
+  // Every Sowing comes from a SeedLot, so a recorded Sowing answers this without the list.
+  const hasSeedLots =
+    (collection.status === "ready" && !noSowings) || seedLotChoices.length > 0;
 
   useEffect(() => {
     if (
       !startCreating ||
-      !references?.seedLots.length ||
+      !references ||
+      !hasSeedLots ||
       dashboardCreationStarted.current
     )
       return;
@@ -1189,19 +1203,18 @@ export function SowingScreen({
     setFormResetVersion((value) => value + 1);
     setSave({ status: "idle" });
     openCreation();
-  }, [openCreation, references, startCreating]);
+  }, [hasSeedLots, openCreation, references, startCreating]);
 
   useEffect(() => {
     if (!authorized) return;
     const controller = new AbortController();
     Promise.all([
       listSowings(capability, controller.signal),
-      listSeedLots(capability, controller.signal),
       listLocations(capability, controller.signal),
     ])
-      .then(([sowings, seedLots, locations]) => {
+      .then(([sowings, locations]) => {
         setCollection({ status: "ready", sowings });
-        setReferences({ seedLots, locations });
+        setReferences({ locations });
         setSelectedId((current) =>
           current && sowings.some(({ id }) => id === current) ? current : null,
         );
@@ -1333,7 +1346,10 @@ export function SowingScreen({
     };
   }, [initialTab, selected, initialId]);
 
-  if (!references && collection.status === "loading") {
+  if (
+    (!references && collection.status === "loading") ||
+    (noSowings && seedLots.state.status === "loading")
+  ) {
     return (
       <section
         className="workspace ui-directory-page sowings-workspace"
@@ -1364,7 +1380,11 @@ export function SowingScreen({
       </section>
     );
   }
-  if (collection.status === "error" || !references) {
+  if (
+    collection.status === "error" ||
+    !references ||
+    (noSowings && seedLots.state.status === "error")
+  ) {
     return (
       <section
         className="workspace ui-directory-page sowings-workspace"
@@ -1382,6 +1402,7 @@ export function SowingScreen({
           <button
             type="button"
             onClick={() => {
+              if (seedLots.state.status === "error") seedLots.reload();
               setAttempt((value) => value + 1);
             }}
           >
@@ -1568,10 +1589,10 @@ export function SowingScreen({
     }
   }
 
-  const activeSeedLots = references.seedLots.filter(
+  const activeSeedLots = seedLotChoices.filter(
     (lot) => lot.lifecycle === "active",
   );
-  const inactiveSeedLots = references.seedLots.filter(
+  const inactiveSeedLots = seedLotChoices.filter(
     (lot) =>
       lot.lifecycle !== "active" &&
       (lot.lifecycle !== "reversed" || lot.id === selected?.seed_lot_id),
@@ -1732,6 +1753,10 @@ export function SowingScreen({
             help={t("sowingScreen.oneSourceSeedlotHistoricalLots")}
             placeholder={t("sowingScreen.chooseASeedLot")}
             disabled={pending}
+            choicesState={{
+              status: seedLots.state.status,
+              retry: seedLots.reload,
+            }}
             choices={[...activeSeedLots, ...inactiveSeedLots].map((lot) => ({
               id: lot.id,
               label: seedLotLabel(lot),
@@ -1991,7 +2016,7 @@ export function SowingScreen({
                       data-collection-return="create"
                       aria-expanded={creationExpanded}
                       aria-controls="new-sowing-panel"
-                      disabled={references.seedLots.length === 0}
+                      disabled={!hasSeedLots}
                       onClick={() => {
                         if (creationExpanded) focusCreation();
                         else startCreate();
@@ -2005,7 +2030,7 @@ export function SowingScreen({
             }
           />
         )}
-        {references.seedLots.length === 0 && (
+        {!hasSeedLots && (
           <div className="notice" role="status">
             <p>{t("sowingScreen.aSeedlotIsRequiredBefore")}</p>
           </div>
@@ -2062,7 +2087,7 @@ export function SowingScreen({
               {sowings.length === 0 ? (
                 <EmptyState
                   action={
-                    references.seedLots.length > 0
+                    hasSeedLots
                       ? {
                           label: t("sowingScreen.startFirstSowing"),
                           variant: "primary",
@@ -2077,7 +2102,7 @@ export function SowingScreen({
                   }
                   title={t("sowingScreen.noSowingsRecordedYet")}
                 >
-                  {references.seedLots.length
+                  {hasSeedLots
                     ? t("sowingScreen.useNewSowingToRecord")
                     : t("sowingScreen.createASeedlotFromSeeds")}
                 </EmptyState>
@@ -2412,16 +2437,12 @@ export function SowingScreen({
                   }
                 : current,
             );
-            setReferences((current) =>
-              current
-                ? {
-                    ...current,
-                    seedLots: current.seedLots.map((value) =>
-                      value.id === result.seed_lot.id ? result.seed_lot : value,
-                    ),
-                  }
-                : current,
-            );
+            if (seedLots.state.status === "ready")
+              seedLots.replace(
+                seedLotChoices.map((value) =>
+                  value.id === result.seed_lot.id ? result.seed_lot : value,
+                ),
+              );
           }}
         />
       )}

@@ -2,6 +2,28 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Pages read only the lists they show (`fix/list-speed-002`)
+
+- Stacked on `fix/list-speed-001` `d28257a8` (writer `claude-list-speed`; no migration). Additive API
+  contract: optional `seed_lot_id` on `GET /sowings`, `originating_sowing.seed_lot_label` on plants and
+  plant groups; public snapshot refreshed.
+- A seed lot record asks for its own sowings. Sowings reads the seed lots, and Plants the sowings, only
+  when a form opens (Sowings also when it has no sowing yet); the picker shows loading and, on failure,
+  a retry. The Plants search still finds a plant by its seed lot label.
+- `limit` on seed lots, sowings, plants, plant groups and events builds the responses of that page only.
+- Measured against the previous branch on the same 2,161-lot synthetic data, two alternating runs on a
+  busy host (load average about 14), emulated phone (CPU slowed 4 times, 20 Mbit/s, 60 ms): seed lot
+  record 362 to 1 KB and about 1.0 to 0.4 s; Sowings 639 to 374 KB and 1.7 to 1.0 s; Plants 623 to
+  268 KB and 2.0 to 1.1 s. `limit=50`, median of 5: seed lots 706 to 155 ms, sowings 321 to 162,
+  plants 244 to 141, events 1,205 to 279.
+- Checks: ruff, strict mypy on `src`, API contract, 4 PostgreSQL integration files (133 tests),
+  frontend typecheck, Prettier, ESLint on the three changed folders, 2,204 frontend tests. Backend unit
+  suite: 1,848 passed; `test_upload_event_loop` failed once on the busy host and passed alone 3 of 3.
+  Not run: the other integration files, the FULL gate, a measurement on the NAS.
+- Open: record pages still wait for the whole list of their kind; the parent picker, Labels and
+  Acquisitions still load whole lists. Offline, a seed lot whose record was never opened on the device
+  has no saved copy of its sowings.
+
 ## 2026-12-23 — Faster large lists (`fix/list-speed-001`)
 
 - From `origin/main` `2dc05929` (writer `claude-list-speed`; no migration, no API contract change).

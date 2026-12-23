@@ -12,6 +12,10 @@ to know.
 - **Faster lists on large collections:** lists travel compressed (about 7 to 11 times smaller), which
   matters most away from home and in the Android app, and the seed list no longer waits for
   PostgreSQL to compile its query on every visit.
+- **Lighter seed, Sowings and Plants pages:** a seed lot reads only its own sowings, and Sowings and
+  Plants read the full lists of seed lots and sowings only when you open a form that needs them.
+- **API:** `GET /api/v1/sowings` accepts an optional `seed_lot_id`, a plant's `originating_sowing` also
+  names its seed lot (`seed_lot_label`), and `limit` on the list endpoints answers faster.
 
 ## v0.1.0-beta.15 — 2026-12-22
 

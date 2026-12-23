@@ -16265,6 +16265,17 @@
             "format": "uuid",
             "title": "Seed Lot Id",
             "type": "string"
+          },
+          "seed_lot_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed Lot Label"
           }
         },
         "required": [
@@ -55095,6 +55106,25 @@
               ],
               "description": "Opaque value from the previous page's X-Next-Cursor header.",
               "title": "Cursor"
+            }
+          },
+          {
+            "description": "Only the sowings made from this seed lot.",
+            "in": "query",
+            "name": "seed_lot_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the sowings made from this seed lot.",
+              "title": "Seed Lot Id"
             }
           }
         ],
