@@ -35,6 +35,9 @@ describe("OFFLINE-READ-001 copies for an unreachable server", () => {
       `/api/v1/plants/${record}/events`,
       `/api/v1/botanical-identities/${record}/usage`,
       `/api/v1/botanical-identities/${record}/profile/native-ranges`,
+      `/api/v1/botanical-identities/${record}/profile/enrichment/wcvp`,
+      `/api/v1/botanical-identities/${record}/enrichment-sources`,
+      `/api/v1/botanical-identities/${record}/reconciliation`,
       "/api/v1/suppliers?limit=50",
       "/api/v1/suppliers",
     ])
@@ -44,6 +47,8 @@ describe("OFFLINE-READ-001 copies for an unreachable server", () => {
       "/api/v1/suppliers-export",
       "/api/v1/backups",
       `/api/v1/plants/${record}/delete-preview`,
+      `/api/v1/botanical-identities/${record}/enrichment-sources/diagnostics`,
+      `/api/v1/botanical-identities/${record}/reconciliation/correct-name`,
     ])
       expect(isOfflineReadable(path), path).toBe(false);
     expect(isOfflineReadable("/api/v1/suppliers", "POST")).toBe(false);
