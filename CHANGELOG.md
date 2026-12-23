@@ -13,6 +13,11 @@ to know.
   picture from its original website. "Preview once" and the privacy tick for external covers are
   gone; the link stays as the source. A photo or cover that is still only a link shows a placeholder
   with **Save local copy**.
+- **Journal and History are one page (`JOURNAL-TIMELINE-001`):** the Journal is now a timeline by day.
+  **Diary** shows what you wrote down and **Everything** also shows what used to be in History:
+  sowings, germination, harvests, moves and completed work. Your note is the main text of an entry,
+  each type has its own icon, photos taken for an entry are larger, and the search also finds words
+  in your notes and botanical names. Old History links and saved views still work. No migration.
 
 ### Fixed
 

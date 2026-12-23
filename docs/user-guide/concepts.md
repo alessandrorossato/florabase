@@ -82,17 +82,19 @@ total, because Florabase never converts money. It also counts what came free, wh
 wild and what you bought without recording an order. To have the currency of new orders filled in for
 you, choose a **Default currency** in **Settings** → **Recording defaults**.
 
-## Journal, History, and Schedule
+## Journal and Schedule
 
-Under **Activity** (and on individual records), Florabase keeps three distinct timelines:
+Under **Activity**, Florabase keeps what happened apart from what you plan to do:
 
-- **Journal** (`Activity` → `Journal`, or the **Activity** tab on a **Plant** or **Plant group**,
-  which merges journal entries, moves, and planned work): what happened to your plants —
-  observations, movements, repotting, flowering, fruiting, pruning, treatments, measurements,
-  transfers, or losses.
-- **History** (`Activity` → `History`): structural collection operations, such as starting a sowing
-  from a seed lot, creating plants from a sowing, extracting a plant from a group, or converting
-  stored harvest seeds into a seed lot.
+- **Journal** (`Activity` → `Journal`): one timeline, day by day. Two buttons at the top choose what
+  it shows:
+  - **Diary**: what you wrote down yourself, such as observations, repotting, watering, flowering,
+    measurements, or a move you explained with a note.
+  - **Everything**: the diary plus what Florabase recorded while you worked, such as sowings started,
+    germination counts, plants created or extracted, harvests, moves, and completed scheduled work.
+    This was the separate **History** page in earlier versions; old links and saved views still open it.
+- A **Plant** or **Plant group** has its own **Journal** tab with the entries of that record, and a
+  timeline on its **Overview** tab that merges journal entries, moves, and planned work.
 - **Schedule** (`Activity` → `Schedule` and `Calendar`): future work you plan to do (`Repot`,
   `Water`, `Fertilize`, `Move / relocate`, `Check germination`, `Check rooting`, `Inspect`,
   `Harvest`, `General follow-up`). Items due soon appear automatically on **Today** under **Next

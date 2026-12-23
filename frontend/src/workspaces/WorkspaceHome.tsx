@@ -142,7 +142,6 @@ const tiles: Partial<Record<Section, Tile>> = {
       }),
     }),
   },
-  history: {},
   schedule: {
     count: (value) => ({
       value: value.overview.due_today,

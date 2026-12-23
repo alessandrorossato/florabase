@@ -171,7 +171,7 @@ test("Journal, History, partial dates, reversal and planned work remain distingu
   await screen.findByRole("heading", { name: "Collection snapshot" });
   const recent = await screen.findByRole("region", { name: "Recent activity" });
   expect(within(recent).getByText("Journal")).toBeInTheDocument();
-  expect(within(recent).getByText("History")).toBeInTheDocument();
+  expect(within(recent).getByText("Collection change")).toBeInTheDocument();
   expect(within(recent).getByText("2024")).toBeInTheDocument();
   expect(within(recent).getByText(/Recorded .*UTC/)).toBeInTheDocument();
   expect(within(recent).getByText("Reversed")).toBeInTheDocument();
@@ -261,9 +261,7 @@ test("Today composes its summary only from returned counts and states every sour
   ).toBeInTheDocument();
   expect(screen.getByText("Planned in Schedule")).toBeInTheDocument();
   expect(
-    screen.getByText(
-      "Recorded in the Journal and derived History, latest first",
-    ),
+    screen.getByText("Journal entries and collection changes, latest first"),
   ).toBeInTheDocument();
   // Always visible (UX-TODAY-001): the former Data quality disclosure is gone.
   const records = screen.getByRole("region", { name: "To review" });

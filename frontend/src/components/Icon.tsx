@@ -54,6 +54,22 @@ const shapes = {
       <circle cx="12" cy="10" r="3" />
     </>
   ),
+  drop: <path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z" />,
+  flask: (
+    <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 14h8" />
+  ),
+  pot: (
+    <path d="M4 10h16v3H4ZM6 13l1 8h10l1-8M12 10V4m0 3c3 0 5-1 5-4-3 0-5 1-5 4Z" />
+  ),
+  scissors: (
+    <>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M20 4 8.5 15.5M20 20 8.5 8.5" />
+    </>
+  ),
+  shield: <path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6ZM9 12l2 2 4-4" />,
+  ruler: <path d="M3 16 16 3l5 5L8 21ZM7 12l2 2m1-5 3 3m0-6 2 2" />,
   journal: (
     <>
       <path d="M5 3h15v18H5ZM8 3v18M3 7h4M3 12h4M3 17h4M11 8h6M11 12h6" />
