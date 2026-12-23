@@ -2,6 +2,31 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Backend indirect dependency refresh and Python 3.15 / PostgreSQL 19 deferrals (`fix/deps-2026-12d`)
+
+- On `fix/deps-2026-12d` from `origin/main` `874a2f26` (writer `neon-deps-2026-12d`; no migration, no
+  product change). Refreshed indirect backend dependencies in three isolated commits (>24 h release
+  age; `pygments` `2.21.1` and `psycopg` `3.3.11` excluded as <24 h old, `sqlalchemy` kept on
+  `2.0.59`): Commit 1 (`fastapi` `0.168.3 → 0.168.4` + 19 indirect runtime/dev packages), Commit 2
+  (`starlette` `1.6.0 → 1.11.2`), Commit 3 (`pydantic` `2.13.4 → 2.14.4`, `pydantic-core`
+  `2.46.4 → 2.50.5`).
+- Regenerated OpenAPI under Pydantic `2.14.4`: 43 `Decimal` regex `pattern` lines removed in
+  `backend/openapi.json`, 6 in `backend/tests/fixtures/openapi-public-v1.json`, 0 changes in
+  `frontend/src/api/schema.d.ts`; public API meaning and runtime validation unchanged.
+- Added read-only `make dependency-outdated` and linked it in `docs/release/rel-01-tooling.md` and
+  [dependency-maintenance-baseline.md](develop/dependency-maintenance-baseline.md#indirect-backend-refresh-and-python-315--postgresql-19-deferrals-2026-12d).
+- Added bounded Dependabot Docker ignores in `.github/dependabot.yml` for `python` (`>=3.15, <3.16`,
+  #304) and `library/postgres` (`>=19, <20`, #302), extended `scripts/test-dependabot-policy.mjs`,
+  and documented the post-1.0 PostgreSQL 18→19 upgrade design with disposable `postgres:19.0-alpine`
+  dump/restore and integration-suite evidence (1,045/1,046 passed; sole failure asserts PG 18) in
+  [postgresql-19-upgrade.md](archive/DEPENDENCY-MAINTENANCE/postgresql-19-upgrade.md).
+- Checks (on rebuilt backend image holding the new versions): `make workflow-check` (including
+  `make test-dependabot-policy`, `make test-beta-images`, `make test-beta-runtime`), `make check`
+  (backend 1,875 passed @ 90.01% coverage, frontend 238 files / 2,198 tests, `api-check`,
+  `doc-links`), `make test-integration` (1,064 passed, 68 skipped), `make release-preflight-local`
+  (clean Trivy scan, `BETA_RELEASE_REHEARSAL_PASSED`), and `git diff --check origin/main HEAD`.
+  Canonical FULL belongs to independent review / batch assembly.
+
 ## 2026-12-23 — Batch beta16-a (first of beta.16)
 
 - `ci/batch-beta16-a` from `origin/main` `2dc05929`: safer `make restore` with Dependabot #303, stored
