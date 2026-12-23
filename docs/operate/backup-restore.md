@@ -97,11 +97,25 @@ directory. Discard that attempt as a recovery set, keep writers stopped and diag
 
 ## Destructive restore
 
-Restore replaces the configured database and attachment content. It validates both artifacts before
-stopping the backend, checks the exact database confirmation, recreates and restores PostgreSQL
-without source ownership/privileges, safely stages and swaps the attachment object tree, verifies
-active stored sizes and SHA-256 digests, and only then restarts the backend. Substitute the paths
-to your actual pair in the example:
+Restore replaces the configured database and attachment content, and keeps the current data until the
+new data is complete:
+
+1. It validates both artifacts and checks the exact database confirmation.
+2. It loads the dump into a second database beside the current one, in one transaction, while the
+   application keeps running. A dump that does not load changes nothing.
+3. It stops the backend and copies the current database and photos to
+   `backups/before-restore-<timestamp>/`. That folder holds an ordinary matched pair, so `make restore`
+   can bring it back.
+4. It exchanges the two databases, replaces the attachment files and verifies active stored sizes and
+   SHA-256 digests.
+5. It removes the replaced database and starts the backend.
+
+If a step fails, restore puts the previous database and photos back, and starts the backend again if it
+was running. Ctrl-C does the same until step 4, which cannot be interrupted. During the restore PostgreSQL holds both databases, so allow free space
+for a second copy of the database and for the safety copy. Delete the `before-restore-` folder when you no
+longer need it: it is as sensitive as any backup.
+
+Substitute the paths to your actual pair in the example:
 
 ```bash
 make restore \
@@ -111,7 +125,15 @@ make restore \
   CONFIRM_DATABASE=florabase
 ```
 
-`CONFIRM_DATABASE` must exactly match `POSTGRES_DB` inside the running database container; the restore script checks it before stopping the backend or dropping anything. Confirm the target `.env` and preserve a pre-restore backup first. Test restore procedures against an isolated disposable stack before relying on them in production. A failed restore may leave the backend stopped; inspect logs and database state before retrying.
+`CONFIRM_DATABASE` must exactly match `POSTGRES_DB` inside the running database container; the restore script checks it before changing anything. Confirm the target `.env` first. Test restore procedures against an isolated disposable stack before relying on them in production.
+
+The safety copy does not check digests, so a collection with a damaged photo can still be copied. If the
+current data cannot be copied at all, for example because the database is missing, restore stops
+and changes nothing. Add `SAFETY_COPY=no` only when you accept losing the current data: a failure after
+the photos were replaced then cannot be undone. When restore cannot put the previous data back, it leaves
+the backend stopped and names the databases and the safety copy to recover from; delete none of them
+before you have checked the data.
+
 After success, bring up the frontend if it was stopped and run `make health` before reopening
 traffic. For upgrade recovery, follow the [source-build guide](deployment.md#safe-upgrade) to
 select the compatible backend image before running restore.
@@ -120,8 +142,7 @@ Never mix artifacts from different timestamps: restore rejects names that do not
 `florabase-<timestamp>.dump` and `florabase-<timestamp>.attachments.tar` pair. An attachment row in
 `pending_delete` may validly have a file or may already have no file; it remains inaccessible and the
 next authenticated DELETE finishes its deterministic cleanup. Active metadata with missing,
-size-mismatched, or digest-mismatched content fails verification and keeps the backend stopped after
-restore.
+size-mismatched, or digest-mismatched content fails verification, and restore puts the previous data back.
 
 ## Isolated restore drill
 
