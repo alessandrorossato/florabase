@@ -674,16 +674,18 @@ test.each(["standard", "compact"] as const)(
   async (presentation) => {
     let saved = false;
     let attempts = 0;
+    let failFirst: () => void = () => undefined;
     const linkOnly = { ...photos[1], media_asset_id: externalId };
     const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const path = requestPath(input);
       if (path.endsWith("/save-local-copy")) {
         saved = ++attempts > 1;
-        return Promise.resolve(
-          saved
-            ? json({ id: externalId })
-            : json({ detail: "Unavailable" }, 422),
-        );
+        if (saved) return Promise.resolve(json({ id: externalId }));
+        return new Promise<Response>((resolve) => {
+          failFirst = () => {
+            resolve(json({ detail: "Unavailable" }, 422));
+          };
+        });
       }
       if (path.endsWith("/primary-photo")) return Promise.resolve(json(null));
       if (path.includes("/thumbnail"))
@@ -708,6 +710,8 @@ test.each(["standard", "compact"] as const)(
     });
     expect(screen.queryByRole("img")).toBeNull();
     await user.click(save);
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    failFirst();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Local copy could not be downloaded.",
     );

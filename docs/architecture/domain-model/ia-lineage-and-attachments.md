@@ -187,9 +187,9 @@ no ordinary hard-delete API; restrictive media FKs also guard direct SQL deletio
 
 BotanicalIdentityCoverImage keeps one current cover per identity, backed by a MediaAsset. It is an
 active reference independent of collection links. Cover replacement/removal retains the former
-asset. Existing local upload and external privacy acknowledgement remain; the accepted external
-cover can render in the existing Botany compact/detail views with no referrer, without granting
-Gallery or collection views permission to load it automatically.
+asset. An external cover renders only from its stored copy; until one is saved every view shows a
+placeholder. The API still requires `privacy_acknowledged`, which the UI sends without asking because
+the browser never contacts the image host.
 
 Unlinked means zero RecordMediaLinks; fully unreferenced additionally means zero cover references.
 Local and external assets remain valid Gallery items with either state and are never automatically

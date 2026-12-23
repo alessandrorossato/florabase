@@ -158,17 +158,19 @@ function ExternalPreview({
   alt,
   compact = false,
   detailsHref,
-  saving,
+  busy,
   onSave,
 }: {
   photo: ExternalImage;
   alt: string;
   compact?: boolean;
   detailsHref?: string;
-  saving: boolean;
-  onSave: (mediaAssetId: string) => void;
+  /** Another action of the section is running. */
+  busy: boolean;
+  onSave: (mediaAssetId: string) => Promise<void>;
 }) {
   const [broken, setBroken] = useState(false);
+  const [saving, setSaving] = useState(false);
   if (photo.thumbnail_url && broken)
     return <p role="status">{t("photosSection.theSavedLocalImageIs")}</p>;
   if (photo.thumbnail_url)
@@ -193,13 +195,20 @@ function ExternalPreview({
         <button
           type="button"
           className="button--secondary"
-          disabled={saving}
-          aria-label={t("photosSection.saveLocalCopyOf", { alt })}
+          disabled={busy || saving}
+          aria-label={
+            saving ? undefined : t("photosSection.saveLocalCopyOf", { alt })
+          }
           onClick={() => {
-            onSave(assetId);
+            setSaving(true);
+            void onSave(assetId).finally(() => {
+              setSaving(false);
+            });
           }}
         >
-          {t("photosSection.saveLocalCopy")}
+          {saving
+            ? t("photosSection.saving")
+            : t("photosSection.saveLocalCopy")}
         </button>
       )}
     </div>
@@ -722,8 +731,8 @@ export function PhotosSection({
                       photo={photo}
                       alt={alt}
                       compact={presentation === "compact"}
-                      saving={pending}
-                      onSave={(mediaAssetId) => void saveCopy(mediaAssetId)}
+                      busy={pending}
+                      onSave={saveCopy}
                       detailsHref={
                         presentation === "compact" && photo.media_asset_id
                           ? `#/media/${photo.media_asset_id}`

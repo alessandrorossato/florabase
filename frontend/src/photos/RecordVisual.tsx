@@ -44,7 +44,6 @@ export function RecordVisual({
   kind,
   label,
   compact = false,
-  allowExternalCover = false,
   className = "",
   showSource = false,
 }: {
@@ -56,9 +55,6 @@ export function RecordVisual({
   kind: RecordVisualKind;
   label: string;
   compact?: boolean;
-  // Botanical directory's persisted compact-cover policy permits external covers.
-  // Collection/activity never opt in merely because an identity has an external cover.
-  allowExternalCover?: boolean;
   className?: string;
   showSource?: boolean;
 }) {
@@ -83,9 +79,7 @@ export function RecordVisual({
     ? identity.compact_external_cover_url
     : identity?.compact_cover_kind === "local"
       ? `/api/v1/botanical-identities/${identity.id}/cover-image/thumbnail`
-      : allowExternalCover && identity?.compact_cover_kind === "external"
-        ? identity.compact_external_cover_url
-        : null;
+      : null; // A cover that is still only a link is never loaded from its host.
   const inherited = [fallbackPhoto, ...fallbackPhotos].map(
     (item) => item?.thumbnail_url,
   );

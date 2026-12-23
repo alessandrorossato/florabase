@@ -2216,22 +2216,6 @@
     overflow-y: auto;
   }
 
-  .privacy-confirmation {
-    align-items: flex-start;
-    font-weight: 400;
-    background: var(--surface-subtle);
-    border-radius: 0.5rem;
-    display: flex;
-    gap: 0.65rem;
-    padding: 0.75rem;
-  }
-
-  .privacy-confirmation input {
-    flex: 0 0 auto;
-    margin-top: 0.2rem;
-    width: auto;
-  }
-
   @media (max-width: 48rem) {
     .identity-cover__heading,
     .identity-cover__content {

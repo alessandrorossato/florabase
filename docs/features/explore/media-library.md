@@ -155,8 +155,8 @@ not stored locally from local copy saved; detail records the saved UTC date. **R
 explicitly fetches the canonical URL and replaces the snapshot and derivatives; a failed fetch,
 decode or derivative preparation preserves the previous copy. **Remove local copy** confirms removal
 of saved bytes only and retains URL, attribution, links, captions/order, primary selections and covers.
-An absent copy leaves a placeholder and **Save local copy**. BotanicalIdentity's acknowledged
-Botany cover permission remains separate and never authorizes automatic remote loads in Collection.
+An absent copy leaves a placeholder and **Save local copy**. Identity covers follow
+the same rule on every page: a cover that is still only a link is never loaded from its host.
 
 **Settings → Photo storage** (`UI-POLISH-007`, superseding `MEDIA-SETTINGS-001` form inputs) explains the
 fixed media storage policy. Adding an external image URL in Media, Photos or identity covers always

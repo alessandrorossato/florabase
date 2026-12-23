@@ -30,11 +30,9 @@
   backfilled or fetched automatically in the background, and demo read-only /
   `demo_external_lookup_disabled` guards continue to block remote fetches in demo mode.
   [Media-library fetch safety](../features/explore/media-library.md#fetch-safety-and-snapshot-concurrency)
-- Saving an external BotanicalIdentity cover requires a separate privacy acknowledgement. For a
-  cover without a saved local copy, that acknowledgement permits later automatic browser display
-  on the identity detail page. The browser sends no referrer, and Florabase adds no record or
-  session data to the image URL. Failed image loads have no automatic retry. Media previews and
-  online map tiles have their own controls.
+- An external BotanicalIdentity cover is shown only from its stored copy. A cover that is still a
+  link shows a placeholder with **Save local copy**, and the browser never contacts the image host.
+  Online map tiles have their own control.
 - Collection origins uses local geography by default. Optional configured online tiles require an
   explicit visitor action and disclose IP, map tile area and app origin under the provider policy.
   Cross-origin Referer contains only the origin; no record path/query/hash. A tile error removes the

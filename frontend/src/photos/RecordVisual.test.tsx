@@ -92,32 +92,26 @@ test("external primary never loads; local identity fallback is still available",
     expect.objectContaining({ credentials: "same-origin" }),
   );
 });
-test("external collection cover requires explicit policy permission; botanical compact cover retains no-referrer", () => {
-  const external = {
-    ...identity,
-    compact_cover_kind: "external" as const,
-    compact_external_cover_url: "https://example.test/photo.jpg",
-  };
-  const { rerender } = renderVisual(
-    <RecordVisual label="Plant" kind="plant" identity={external} />,
-  );
-  expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  expect(screen.getByText("Plant image placeholder")).toBeInTheDocument();
-  rerender(
-    wrap(
+test.each(["plant", "identity"] as const)(
+  "a cover that is only a link is never loaded from its host: %s",
+  (kind) => {
+    const fetch = vi.spyOn(globalThis, "fetch");
+    const { container } = renderVisual(
       <RecordVisual
         label="Okra"
-        kind="identity"
-        identity={external}
-        allowExternalCover
+        kind={kind}
+        identity={{
+          ...identity,
+          compact_cover_kind: "external" as const,
+          compact_external_cover_url: "https://example.test/photo.jpg",
+        }}
       />,
-    ),
-  );
-  expect(screen.getByRole("img")).toHaveAttribute(
-    "referrerpolicy",
-    "no-referrer",
-  );
-});
+    );
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg path")).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
 test.each([
   "seed",
   "sowing",

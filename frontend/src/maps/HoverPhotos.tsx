@@ -54,7 +54,6 @@ export function HoverPhotoStrip({
             compact
             identity={identity}
             label={identity.display_label}
-            allowExternalCover
             className="hover-photos__thumb"
           />
         ))}

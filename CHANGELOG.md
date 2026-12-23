@@ -7,6 +7,18 @@ to know.
 
 ## Unreleased
 
+### Changed
+
+- **Images are always shown from Florabase:** Media, Photos and identity covers no longer load a
+  picture from its original website. "Preview once" and the privacy tick for external covers are
+  gone; the link stays as the source. A photo or cover that is still only a link shows a placeholder
+  with **Save local copy**.
+
+### Fixed
+
+- A saved photo no longer says "Not stored locally" while it is still loading: its thumbnail is shown
+  until the full image arrives.
+
 ## v0.1.0-beta.15 — 2026-12-22
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.14`. Two database migrations

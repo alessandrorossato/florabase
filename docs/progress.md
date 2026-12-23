@@ -2,6 +2,20 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Stored images only (`fix/media-local-first`)
+
+- On `fix/media-local-first` from `origin/main` `2dc05929` (writer `claude-media-local`; frontend and
+  docs, no migration, no API change). `MediaPreview` shows the thumbnail with a loading message until
+  the original arrives, instead of "Not stored locally".
+- The browser no longer loads any image from a remote host: "Preview once" is removed from Media,
+  Quick Preview and Photos, `RecordVisual` lost `allowExternalCover`, and `useProtectedImage` ignores
+  remote addresses. Link-only photo cards and covers offer **Save local copy**.
+- The cover form no longer asks for the privacy acknowledgement; the API field stays required and the
+  UI sends it.
+- Checks: typecheck, lint, format and the full frontend suite, except that
+  `SessionRecovery.test.tsx` fails on this machine, also on unmodified `main` (1 s wait for the
+  Actions button). Backend, integration and FULL not run.
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).
