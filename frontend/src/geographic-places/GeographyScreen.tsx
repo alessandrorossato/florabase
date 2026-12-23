@@ -142,6 +142,56 @@ function descendantsOf(id: string, places: GeographicPlaceResponse[]) {
   return descendants;
 }
 
+/** Everything linked to the place itself, and to it with every place beneath it. */
+function linkedCounts(place: GeographicPlaceResponse) {
+  return {
+    here:
+      place.direct_usage_count +
+      place.provenance_site_count +
+      place.native_range_count +
+      place.supplier_count,
+    total:
+      place.subtree_direct_usage_count +
+      place.subtree_provenance_site_count +
+      place.subtree_native_range_count +
+      place.subtree_supplier_count,
+  };
+}
+
+function PlaceCount({ place }: { place: GeographicPlaceResponse }) {
+  const { here, total } = linkedCounts(place);
+  if (total === 0)
+    return (
+      <span className="geography-row-count geography-row-count--empty">
+        {t("geographyScreen.nothingYet")}
+      </span>
+    );
+  return (
+    <span className="geography-row-count">
+      <span className="sr-only">
+        {t("geographyScreen.linkedItems", { count: total })}
+        {here !== total && `, ${t("geographyScreen.directlyHere", { here })}`}
+      </span>
+      <span aria-hidden="true">
+        <strong>{total}</strong>
+        {here !== total && ` · ${t("geographyScreen.here", { here })}`}
+      </span>
+    </span>
+  );
+}
+
+/** "22 · 19 here": the total with the places beneath, then the place's own when it differs. */
+function subtreeValue(total: number, here: number): string | number {
+  return total === here
+    ? total
+    : `${String(total)} · ${t("geographyScreen.here", { here })}`;
+}
+
+const codeTypeLabels: Record<string, string> = {
+  un_m49: "UN M49",
+  iso_3166_1_alpha_2: "ISO 3166-1",
+};
+
 function PlaceButton({
   place,
   selectedId,
@@ -166,20 +216,13 @@ function PlaceButton({
       >
         <span className="geography-row-title">
           <strong>{place.name}</strong>
-          <span className="record-state">
-            {place.place_kind === "canonical"
-              ? t("geographyScreen.canonical")
-              : t("geographyScreen.local")}
-          </span>
-          <LifecycleStatus state={place.retired_at ? "retired" : "active"} />
+          {place.place_kind === "custom" && (
+            <span className="record-state">{t("geographyScreen.local")}</span>
+          )}
+          {place.retired_at && <LifecycleStatus state="retired" />}
+          <PlaceCount place={place} />
         </span>
-        <small>
-          {showPath
-            ? place.display_path
-            : place.source_code
-              ? `${place.source_code_type ?? t("geographyScreen.reference")}: ${place.source_code}`
-              : placeTypeLabel(place.place_type, place.place_kind)}
-        </small>
+        {showPath && <small>{place.display_path}</small>}
       </a>
     </HierarchyRow>
   );
@@ -1083,7 +1126,9 @@ export function GeographyScreen({
                         <div>
                           <dt>{t("geographyScreen.referenceCode")}</dt>
                           <dd>
-                            {selected.source_code_type}: {selected.source_code}
+                            {codeTypeLabels[selected.source_code_type] ??
+                              selected.source_code_type}{" "}
+                            {selected.source_code}
                           </dd>
                         </div>
                       )}
@@ -1105,23 +1150,35 @@ export function GeographyScreen({
                     )}
                     <DetailSummary
                       id="place-summary-title"
-                      label={t("geographyScreen.directPlaceRelationships")}
+                      label={t("geographyScreen.linkedHereAndBeneath")}
                       metrics={[
                         {
                           label: t("geographyScreen.collectionReferences"),
-                          value: selected.direct_usage_count,
+                          value: subtreeValue(
+                            selected.subtree_direct_usage_count,
+                            selected.direct_usage_count,
+                          ),
                         },
                         {
                           label: t("geographyScreen.provenanceSites"),
-                          value: selected.provenance_site_count,
+                          value: subtreeValue(
+                            selected.subtree_provenance_site_count,
+                            selected.provenance_site_count,
+                          ),
                         },
                         {
                           label: t("geographyScreen.nativeRanges"),
-                          value: selected.native_range_count,
+                          value: subtreeValue(
+                            selected.subtree_native_range_count,
+                            selected.native_range_count,
+                          ),
                         },
                         {
                           label: t("geographyScreen.suppliers"),
-                          value: selected.supplier_count,
+                          value: subtreeValue(
+                            selected.subtree_supplier_count,
+                            selected.supplier_count,
+                          ),
                         },
                       ]}
                     />

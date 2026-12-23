@@ -33,7 +33,7 @@ test("Data sources lists each external reference with its access rule and the pl
   expect(
     within(table).getByRole("link", { name: "World Flora Online (WFO)" }),
   ).toHaveAttribute("href", "#/taxonomy");
-  expect(within(table).getAllByRole("row")).toHaveLength(7);
+  expect(within(table).getAllByRole("row")).toHaveLength(8);
   expect(
     screen.getByRole("heading", { name: "Integration standard (planned)" }),
   ).toBeVisible();

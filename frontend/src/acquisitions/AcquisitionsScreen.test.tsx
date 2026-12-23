@@ -234,10 +234,9 @@ test("an acquisition marks a wrong year, then every field the server refuses", a
   await expectInvalidField(
     screen.getByLabelText("Accession number"),
     "Accession number must be a single line",
+    { focused: false },
   );
-  await expectInvalidField(year, "Enter a value of at most 9999.", {
-    focused: false,
-  });
+  await expectInvalidField(year, "Enter a value of at most 9999.");
 });
 
 test("the directory shows the numbering template and where to change it (ORDER-002)", async () => {
@@ -267,4 +266,134 @@ test("the directory shows the numbering template and where to change it (ORDER-0
   expect(
     await screen.findByText("Accession numbers are typed by hand."),
   ).toBeVisible();
+});
+
+test("a new acquisition reads its type from the answer and links what arrived", async () => {
+  const sent: { method: string; path: string; body: unknown }[] = [];
+  let refuseLink = true;
+  const saved = { ...acquisition, id: "acq-9", materials: [] };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) => {
+      if (init?.method && init.method !== "GET") {
+        sent.push({
+          method: init.method,
+          path,
+          body:
+            typeof init.body === "string"
+              ? (JSON.parse(init.body) as unknown)
+              : null,
+        });
+        if (path.endsWith("/seed-lots/lot-1") && refuseLink) {
+          refuseLink = false;
+          return Promise.resolve(json({ detail: "no" }, 500));
+        }
+        return Promise.resolve(json(saved));
+      }
+      if (path.startsWith("/api/v1/seed-lots"))
+        return Promise.resolve(
+          json([
+            {
+              id: "lot-1",
+              label: "Ridge seeds",
+              botanical_identity_id: "identity-1",
+              botanical_identity: { display_label: "Gentiana lutea" },
+              acquisition: { id: "acq-1", accession_number: "2026-0001" },
+            },
+          ]),
+        );
+      if (path.startsWith("/api/v1/acquisitions?"))
+        return Promise.resolve(
+          json({ items: [acquisition], total: 1, offset: 0, limit: 100 }),
+        );
+      return Promise.resolve(json(path.startsWith("/api/v1/plants") ? [] : {}));
+    }),
+  );
+  show();
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: "New acquisition" }),
+  );
+  expect(screen.getByLabelText("Collector")).not.toBeVisible();
+  await user.click(
+    screen.getByRole("radio", { name: "Collected in the wild" }),
+  );
+  await user.type(screen.getByLabelText("Collector"), "A. Collector");
+  await user.click(
+    screen.getByRole("button", { name: "Add plants, seeds or cuttings" }),
+  );
+  await user.click(screen.getByRole("radio", { name: "Seed lot" }));
+  await user.type(
+    await screen.findByRole("combobox", { name: "Seed lot" }),
+    "Ridge",
+  );
+  await user.click(
+    screen.getByRole("option", { name: /Ridge seeds.*already in 2026-0001/ }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(
+    await screen.findByText(/saved, but Ridge seeds .* could not be linked/),
+  ).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => {
+    expect(window.location.hash).toBe("#/acquisitions/acq-9");
+  });
+  // The retry updates the acquisition that exists; it never creates a second one.
+  expect(sent.map(({ method, path }) => `${method} ${path}`)).toEqual([
+    "POST /api/v1/acquisitions",
+    "PUT /api/v1/acquisitions/acq-9/seed-lots/lot-1",
+    "PUT /api/v1/acquisitions/acq-9",
+    "PUT /api/v1/acquisitions/acq-9/seed-lots/lot-1",
+  ]);
+  expect(sent[0].body).toMatchObject({
+    provenance_type: "W",
+    collector: "A. Collector",
+  });
+  // The number allocated on the first save survives the retry.
+  expect(sent[2].body).toMatchObject({ accession_number: "2026-0001" });
+});
+
+test("a collector typed for wild material is not sent with another answer", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        bodies.push(JSON.parse(init.body as string) as Record<string, unknown>);
+        return Promise.resolve(json({ ...acquisition, materials: [] }));
+      }
+      if (path.startsWith("/api/v1/acquisitions?"))
+        return Promise.resolve(
+          json({ items: [acquisition], total: 1, offset: 0, limit: 100 }),
+        );
+      return Promise.resolve(json({}));
+    }),
+  );
+  show();
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: "New acquisition" }),
+  );
+  await user.click(
+    screen.getByRole("radio", { name: "Collected in the wild" }),
+  );
+  await user.type(screen.getByLabelText("Collector"), "Nobody");
+  await user.click(
+    screen.getByRole("radio", { name: "From a garden, nursery or grower" }),
+  );
+  expect(screen.getByLabelText("Collector")).not.toBeVisible();
+  await user.click(
+    screen.getByRole("radio", { name: "Collected in the wild" }),
+  );
+  expect(screen.getByLabelText("Collector")).toBeVisible();
+  expect(screen.getByLabelText("Collector")).toHaveValue("Nobody");
+  await user.click(
+    screen.getByRole("radio", { name: "From a garden, nursery or grower" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => {
+    expect(bodies).toHaveLength(1);
+  });
+  expect(bodies[0]).toMatchObject({ provenance_type: "G", collector: null });
 });

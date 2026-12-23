@@ -4383,6 +4383,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/towns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Towns
+         * @description Towns by name from the bundled list. Nothing leaves this server.
+         */
+        get: operations["searchTowns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/vegetative-lots": {
         parameters: {
             query?: never;
@@ -7716,6 +7736,26 @@ export interface components {
             source_name: string | null;
             /** Source Version */
             source_version: string | null;
+            /**
+             * Subtree Direct Usage Count
+             * @default 0
+             */
+            subtree_direct_usage_count: number;
+            /**
+             * Subtree Native Range Count
+             * @default 0
+             */
+            subtree_native_range_count: number;
+            /**
+             * Subtree Provenance Site Count
+             * @default 0
+             */
+            subtree_provenance_site_count: number;
+            /**
+             * Subtree Supplier Count
+             * @default 0
+             */
+            subtree_supplier_count: number;
             /**
              * Supplier Count
              * @default 0
@@ -13897,6 +13937,28 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /** Town */
+        Town: {
+            /** Country Code */
+            country_code: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Name */
+            name: string;
+            /** Population */
+            population: number;
+            /** Region */
+            region: string | null;
+        };
+        /** TownSearchResponse */
+        TownSearchResponse: {
+            /** Attribution */
+            attribution: string | null;
+            /** Items */
+            items: components["schemas"]["Town"][];
         };
         /** TransferCreate */
         TransferCreate: {
@@ -29898,6 +29960,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaxonomyRecheckPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    searchTowns: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TownSearchResponse"];
                 };
             };
             /** @description Validation Error */

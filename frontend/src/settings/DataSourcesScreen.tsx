@@ -60,6 +60,15 @@ const sources = [
       "https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-details/",
   },
   {
+    name: "GeoNames",
+    use: t("dataSourcesScreen.townSearchForProvenanceSites"),
+    access: t("dataSourcesScreen.bundledWithFlorabaseWorksOffline"),
+    licence: "CC BY 4.0",
+    where: "#/geography?mode=sites",
+    website: "https://www.geonames.org/",
+    dataset: "https://download.geonames.org/export/dump/",
+  },
+  {
     name: t("dataSourcesScreen.openstreetmapTiles"),
     use: t("dataSourcesScreen.optionalStreetLevelBasemap"),
     access: t("dataSourcesScreen.offUnlessTheOperatorEnables"),
