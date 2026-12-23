@@ -648,7 +648,8 @@
         "frontend/src/geography/"
       ],
       "backend": [
-        "backend/tests/test_geographic_place.py"
+        "backend/tests/test_geographic_place.py",
+        "backend/tests/test_town_search.py"
       ],
       "integration": [
         "backend/tests/integration/test_geographic_place_api.py",
@@ -1584,6 +1585,11 @@
     },
     {
       "prefix": "backend/src/florabase/geographic_places/",
+      "scope": "geography",
+      "layer": "backend"
+    },
+    {
+      "prefix": "backend/src/florabase/town_search/",
       "scope": "geography",
       "layer": "backend"
     },

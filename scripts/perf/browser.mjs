@@ -265,7 +265,7 @@ try {
     ["taxonomy", "/taxonomy"],
     ["media", "/media"],
     ["events", "/events"],
-    ["history", "/history", { workbench: ["Activity", "History"] }],
+    ["history", "/history"],
     ["schedule", "/schedule"],
     ["provenance", "/map"],
     ["occurrence", `/species-distribution?identity=${t.identity}`],

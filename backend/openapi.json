@@ -1413,7 +1413,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 300,
             "minItems": 1,
             "title": "Selected Place Ids",
             "type": "array"
@@ -3161,6 +3161,21 @@
             "title": "Botanical Profile Id",
             "type": "string"
           },
+          "coverage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "whole",
+                  "part"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3178,6 +3193,13 @@
           "geographic_place_path": {
             "title": "Geographic Place Path",
             "type": "string"
+          },
+          "source_areas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Areas",
+            "type": "array"
           }
         },
         "required": [
@@ -10116,6 +10138,26 @@
             ],
             "title": "Source Version"
           },
+          "subtree_direct_usage_count": {
+            "default": 0,
+            "title": "Subtree Direct Usage Count",
+            "type": "integer"
+          },
+          "subtree_native_range_count": {
+            "default": 0,
+            "title": "Subtree Native Range Count",
+            "type": "integer"
+          },
+          "subtree_provenance_site_count": {
+            "default": 0,
+            "title": "Subtree Provenance Site Count",
+            "type": "integer"
+          },
+          "subtree_supplier_count": {
+            "default": 0,
+            "title": "Subtree Supplier Count",
+            "type": "integer"
+          },
           "supplier_count": {
             "default": 0,
             "title": "Supplier Count",
@@ -10933,9 +10975,30 @@
             "title": "Date Basis",
             "type": "string"
           },
+          "identity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
           },
           "occurred_at": {
             "anyOf": [
@@ -10958,6 +11021,31 @@
                 "type": "null"
               }
             ]
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrimaryPhotoResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo_of": {
+            "anyOf": [
+              {
+                "enum": [
+                  "entry",
+                  "record"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Of"
           },
           "primary": {
             "$ref": "#/components/schemas/HistoryReference"
@@ -11037,6 +11125,16 @@
         "title": "HistoryEntry",
         "type": "object"
       },
+      "HistoryEntryType": {
+        "enum": [
+          "care",
+          "observations",
+          "cultivation",
+          "status"
+        ],
+        "title": "HistoryEntryType",
+        "type": "string"
+      },
       "HistoryReference": {
         "properties": {
           "harvest_id": {
@@ -11114,6 +11212,14 @@
         ],
         "title": "HistoryResponse",
         "type": "object"
+      },
+      "HistoryScope": {
+        "enum": [
+          "all",
+          "diary"
+        ],
+        "title": "HistoryScope",
+        "type": "string"
       },
       "HistorySubjectKind": {
         "enum": [
@@ -21637,6 +21743,13 @@
       },
       "RangeChoice": {
         "properties": {
+          "areas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
           "assertions": {
             "items": {
               "type": "string"
@@ -21663,6 +21776,15 @@
               }
             ],
             "title": "Code"
+          },
+          "coverage": {
+            "default": "whole",
+            "enum": [
+              "whole",
+              "part"
+            ],
+            "title": "Coverage",
+            "type": "string"
           },
           "name": {
             "title": "Name",
@@ -25478,6 +25600,7 @@
           "mapping": {
             "enum": [
               "equivalent",
+              "part_of_country",
               "unresolved",
               "partial",
               "unsupported_split"
@@ -29714,6 +29837,79 @@
           "limit"
         ],
         "title": "TerritoryRangeIdentityPage",
+        "type": "object"
+      },
+      "Town": {
+        "properties": {
+          "country_code": {
+            "title": "Country Code",
+            "type": "string"
+          },
+          "latitude": {
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "population": {
+            "title": "Population",
+            "type": "integer"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          }
+        },
+        "required": [
+          "name",
+          "region",
+          "country_code",
+          "latitude",
+          "longitude",
+          "population"
+        ],
+        "title": "Town",
+        "type": "object"
+      },
+      "TownSearchResponse": {
+        "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Town"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "attribution"
+        ],
+        "title": "TownSearchResponse",
         "type": "object"
       },
       "TransferCreate": {
@@ -44600,6 +44796,35 @@
               "title": "Q",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/HistoryScope",
+              "default": "all"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryEntryType"
+                  },
+                  "maxItems": 4,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entry Type"
+            }
           }
         ],
         "responses": {
@@ -56924,6 +57149,74 @@
         "summary": "Recheck Preview",
         "tags": [
           "taxonomy"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/towns": {
+      "get": {
+        "description": "Towns by name from the bundled list. Nothing leaves this server.",
+        "operationId": "searchTowns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TownSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read Towns",
+        "tags": [
+          "geographic-places"
         ],
         "x-florabase-stability": "internal"
       }

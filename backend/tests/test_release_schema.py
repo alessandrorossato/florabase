@@ -624,13 +624,13 @@ def test_database_connect_args_pins_utc_and_falls_back_to_db_password(
     monkeypatch.delenv("PGPASSWORD", raising=False)
     monkeypatch.setenv("FLORABASE_DB_PASSWORD", "s3cr3t@:%")
     args = database_connect_args("postgresql+psycopg://florabase@db:5432/florabase")
-    assert args == {"options": "-c timezone=UTC", "password": "s3cr3t@:%"}
+    assert args == {"options": "-c jit=off -c timezone=UTC", "password": "s3cr3t@:%"}
 
     args_with_timeout = database_connect_args(
         "postgresql+psycopg://florabase:embedded@db:5432/florabase",
         options="-c statement_timeout=2000",
     )
-    assert args_with_timeout == {"options": "-c statement_timeout=2000 -c timezone=UTC"}
+    assert args_with_timeout == {"options": "-c statement_timeout=2000 -c jit=off -c timezone=UTC"}
 
 
 @pytest.mark.parametrize("action", ["wait-db", "deploy", "serve"])

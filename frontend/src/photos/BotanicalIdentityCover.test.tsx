@@ -71,34 +71,46 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("requires explicit privacy approval then automatically renders an external cover safely", async () => {
-  Object.defineProperties(window, {
-    innerWidth: { configurable: true, value: 390 },
-    innerHeight: { configurable: true, value: 844 },
-  });
+test("a new external cover is stored without a privacy step and shown from the stored copy", async () => {
+  const assetId = "01900000-0000-7000-8000-000000000603";
+  let saved = false;
+  const requests: string[] = [];
   const fetch = vi
     .spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(json(null))
-    .mockResolvedValueOnce(json(external));
+    .mockImplementation((input, init) => {
+      const path = input as string;
+      requests.push(`${init?.method ?? "GET"} ${path}`);
+      if (path.endsWith("/save-local-copy")) {
+        saved = true;
+        return Promise.resolve(json({ id: assetId }));
+      }
+      if (path.endsWith("/cover-image/external"))
+        return Promise.resolve(json({ ...external, media_asset_id: assetId }));
+      if (path.endsWith("/content"))
+        return Promise.resolve(
+          new Response(new Blob(["img"], { type: "image/png" })),
+        );
+      return Promise.resolve(
+        json(
+          saved
+            ? {
+                ...external,
+                media_asset_id: assetId,
+                content_url: "/api/v1/attachments/snapshot/content",
+              }
+            : null,
+        ),
+      );
+    });
   const user = userEvent.setup();
   renderCover();
-  expect(
-    await screen.findByText("No representative cover image is set."),
-  ).toBeVisible();
-  expect(screen.queryByRole("img")).not.toBeInTheDocument();
-
-  const opener = screen.getByRole("button", { name: "Set cover image" });
-  await user.click(opener);
+  await user.click(
+    await screen.findByRole("button", { name: "Set cover image" }),
+  );
   await user.click(screen.getByRole("button", { name: "Use external image" }));
   const dialog = screen.getByRole("dialog", { name: "Set identity cover" });
-  expect(dialog).toHaveTextContent(
-    /host can see normal network information.*IP address/is,
-  );
-  expect(within(dialog).queryByLabelText(/attribution/i)).toBeNull();
-  expect(within(dialog).queryByLabelText(/licence/i)).toBeNull();
-  expect(
-    within(dialog).queryByRole("checkbox", { name: /Save a local copy/i }),
-  ).toBeNull();
+  expect(within(dialog).queryByRole("checkbox")).toBeNull();
+  expect(dialog).not.toHaveTextContent(/IP address/);
   await user.type(
     within(dialog).getByLabelText("Image URL"),
     external.image_url,
@@ -107,23 +119,23 @@ test("requires explicit privacy approval then automatically renders an external 
     within(dialog).getByLabelText("Source/page URL"),
     external.source_url,
   );
-  const form = dialog.querySelector("form");
-  if (!form) throw new Error("External cover form was not rendered");
-  fireEvent.submit(form);
-  expect(
-    within(dialog).getByText(/confirm the external-image privacy notice/i),
-  ).toBeVisible();
-  await user.click(
-    within(dialog).getByRole("checkbox", { name: /contact that image host/ }),
-  );
-  fireEvent.submit(form);
+  await user.click(within(dialog).getByRole("button", { name: "Save cover" }));
 
   const image = await screen.findByRole("img", {
     name: "Representative image for Passiflora edulis",
   });
-  expect(image).toHaveAttribute("src", external.image_url);
-  expect(image).toHaveAttribute("referrerpolicy", "no-referrer");
-  expect(image).toHaveAttribute("loading", "lazy");
+  expect(image.getAttribute("src")).toMatch(/^blob:/);
+  expect(requests).toContain(
+    `POST /api/v1/media-assets/${assetId}/save-local-copy`,
+  );
+  expect(requests.every((request) => request.includes(" /api/v1/"))).toBe(true);
+  const write = fetch.mock.calls.find(([input]) =>
+    (input as string).endsWith("/cover-image/external"),
+  );
+  expect(JSON.parse(write?.[1]?.body as string)).toMatchObject({
+    image_url: external.image_url,
+    source_url: external.source_url,
+  });
   expect(screen.getByText("Ada Example")).toBeVisible();
   expect(screen.getByRole("link", { name: "Source" })).toHaveAttribute(
     "rel",
@@ -132,23 +144,59 @@ test("requires explicit privacy approval then automatically renders an external 
   expect(
     screen.getByRole("link", { name: "Licence: CC BY 4.0" }),
   ).toHaveAttribute("href", external.licence_url);
-  const rawBody = fetch.mock.calls[1]?.[1]?.body;
-  if (typeof rawBody !== "string")
-    throw new Error("External cover request body was not JSON");
-  const requestBody = JSON.parse(rawBody) as {
-    privacy_acknowledged: boolean;
-  };
-  expect(requestBody.privacy_acknowledged).toBe(true);
-  expect(fetch).toHaveBeenCalledTimes(2);
-
-  fireEvent.error(image);
-  expect(
-    await screen.findByText(/external cover image is unavailable/i),
-  ).toBeVisible();
-  expect(screen.getByText("Ada Example")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Change cover" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Remove cover" })).toBeVisible();
 });
+
+test.each([false, true])(
+  "a cover that is only a link shows a placeholder until its copy is saved (featured: %s)",
+  async (featured) => {
+    const assetId = "01900000-0000-7000-8000-000000000603";
+    let saved = false;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const path = input as string;
+      if (path.endsWith("/save-local-copy")) {
+        saved = true;
+        return Promise.resolve(json({ id: assetId }));
+      }
+      if (path.endsWith("/content"))
+        return Promise.resolve(
+          new Response(new Blob(["img"], { type: "image/png" })),
+        );
+      return Promise.resolve(
+        json({
+          ...external,
+          media_asset_id: assetId,
+          content_url: saved ? "/api/v1/attachments/snapshot/content" : null,
+        }),
+      );
+    });
+    const user = userEvent.setup();
+    render(
+      <AuthContext.Provider value={auth}>
+        <BotanicalIdentityCover
+          featured={featured}
+          csrfToken="csrf-test"
+          identityId={identityId}
+          identityLabel="Passiflora edulis"
+        />
+      </AuthContext.Provider>,
+    );
+    expect(
+      await screen.findByText(
+        "This cover is still only a link. Save a local copy to show it.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("img")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save local copy" }));
+    expect(
+      (
+        await screen.findByRole("img", {
+          name: "Representative image for Passiflora edulis",
+        })
+      ).getAttribute("src"),
+    ).toMatch(/^blob:/);
+    expect(screen.queryByText(/still only a link/)).toBeNull();
+  },
+);
 
 test("renders local content lazily, reports breakage, uploads a replacement, and restores focus", async () => {
   const fetch = vi
@@ -218,10 +266,7 @@ test("compacts URL-like attribution instead of exposing a raw URL", async () => 
     }),
   );
   renderCover();
-  await screen.findByRole("img", {
-    name: "Representative image for Passiflora edulis",
-  });
-  expect(screen.getByText("photos.example.test")).toBeVisible();
+  expect(await screen.findByText("photos.example.test")).toBeVisible();
   expect(
     screen.queryByText("https://photos.example.test/archive/very-long-credit"),
   ).not.toBeInTheDocument();
@@ -368,9 +413,6 @@ test("featured cover saves an external image locally by default and offers the c
     within(dialog).getByLabelText("Source/page URL"),
     saved.source_url,
   );
-  await user.click(
-    within(dialog).getByRole("checkbox", { name: /contact that image host/ }),
-  );
   await user.click(within(dialog).getByRole("button", { name: "Save cover" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     /saved as an external reference/,
@@ -457,11 +499,6 @@ test("a refused cover names every field at once, and a missing page URL blames t
   await user.click(screen.getByRole("button", { name: "Save cover" }));
   const url = screen.getByLabelText("Image URL");
   await expectInvalidField(url, "Enter a value.");
-  await expectInvalidField(
-    screen.getByRole("checkbox"),
-    /confirm the external-image privacy notice/i,
-    { focused: false },
-  );
   expect(fetch).toHaveBeenCalledTimes(1);
 
   const refused = "Value error, External image hosts must be public";
@@ -478,7 +515,6 @@ test("a refused cover names every field at once, and a missing page URL blames t
     ),
   );
   await user.type(url, "https://localhost/flower.jpg");
-  await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Save cover" }));
   await expectInvalidField(url, "External image hosts must be public");
   expect(screen.getByLabelText("Source/page URL")).not.toHaveAttribute(

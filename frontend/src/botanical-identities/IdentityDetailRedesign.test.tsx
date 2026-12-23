@@ -303,6 +303,9 @@ test("UI-POLISH-008 R3/R6 identity header, scoped common_name slot, Collection t
 
   // R3: Reference tab renders single-identity Recheck backed by TAXONOMY-004 preview + apply.
   await user.click(screen.getByRole("tab", { name: "Reference" }));
+  await user.click(
+    await screen.findByText("Advanced: links, manual search, exclusions"),
+  );
   const recheckBtn = await screen.findByRole("button", { name: "Recheck" });
   await user.click(recheckBtn);
 
@@ -350,4 +353,40 @@ test("UI-POLISH-009 A2: direct edit route opens Botanical identity editor in a d
       screen.queryByRole("dialog", { name: "Edit botanical identity" }),
     ).not.toBeInTheDocument();
   });
+});
+
+test("closing the editor opened from Reference gives focus back to its button and reads the facts again", async () => {
+  let reads = 0;
+  mockIdentityFetch((path) => {
+    if (path === "/api/v1/geographic-places") return json([]);
+    if (path === `/api/v1/botanical-identities/${identityId}/profile`)
+      reads += 1;
+    return undefined;
+  });
+  window.history.replaceState(
+    null,
+    "",
+    `#/identities/${identityId}?tab=reference`,
+  );
+  const user = userEvent.setup();
+  render(
+    <AuthContext.Provider value={auth}>
+      <BotanicalIdentityScreen initialId={identityId} initialTab="reference" />
+    </AuthContext.Provider>,
+  );
+  const edit = await screen.findByRole("button", {
+    name: "Add profile",
+  });
+  await user.click(edit);
+  await screen.findByRole("dialog", { name: "Edit botanical identity" });
+  const before = reads;
+  await user.keyboard("{Escape}");
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  await waitFor(() => {
+    expect(reads).toBeGreaterThan(before);
+  });
+  expect(edit).toBeInTheDocument();
+  expect(edit).toHaveFocus();
 });

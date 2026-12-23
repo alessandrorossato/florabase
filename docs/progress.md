@@ -26,6 +26,148 @@
 - Open: not tried on a real phone. Pages shown offline still draw buttons such as Edit; their form
   either says it is not available offline or fails to save.
 
+## 2026-12-23 — Batch beta16-b (second of beta.16)
+
+- `ci/batch-beta16-b` from `origin/main` `874a2f26`: native ranges by country with the clearer
+  Reference tab, Places totals with the provenance map and the new acquisition form, and faster lists
+  with the Journal search follow-up. No migration.
+  Manifest: [batch-beta16-b.json](release/evidence/batches/batch-beta16-b.json).
+- On the joined sources: static checks, 2,221 frontend tests and the whole integration suite (1,079
+  passed) succeeded. Backend unit coverage was 89.81%, so unit tests were added; it is now 90.26%.
+- Two FULL runs stopped in their first stages. The town search files are now registered for
+  verification, the packed town list was repacked with the same content because its bytes looked like
+  an e-mail address to the disclosure check, and the nginx contract test now expects compressed API
+  lists and an uncompressed `/api/v1/auth/`.
+- FULL is recorded by the batch receipt.
+
+## 2026-12-23 — Batch beta16-a (first of beta.16)
+
+- `ci/batch-beta16-a` from `origin/main` `2dc05929`: safer `make restore` with Dependabot #303, stored
+  images only in Media, Photos and covers, and Journal with History in one page. No migration.
+  Manifest: [batch-beta16-a.json](release/evidence/batches/batch-beta16-a.json).
+- On the merged sources: `make check` (backend coverage 90.01%, 2,198 frontend tests) and the whole
+  integration suite with the golden smoke passed; `SessionRecovery.test.tsx` passed five times alone.
+- FULL is recorded by the batch receipt.
+
+## 2026-12-23 — Safe restore, dependencies and test fixes
+
+- On `fix/safe-restore` from `origin/main` `2dc05929` (writer `claude-restore`; no migration, no API
+  change). `scripts/restore.sh` loads the dump into a second database in one transaction, copies the
+  current pair, exchanges the databases and undoes everything on failure; `SAFETY_COPY=no` opts out.
+  It uses only existing `attachment_artifacts.py` commands, so it also works with an older backend image.
+- `make smoke-restore` passed on disposable stacks: unloadable dump, failed copy, failed and mismatched
+  photo restore, Ctrl-C before and during the replacement, restore of the safety copy, missing database.
+- Dependabot #303: FastAPI 0.168.3, python-multipart 0.0.37, Ruff 0.17.8
+  ([baseline](develop/dependency-maintenance-baseline.md#dependabot-sweep-2026-12d)). Backend unit tests,
+  lint, types, `api-check` and the four upload integration suites passed.
+- Tests: `MaterialDeleteDialog` "blocks over the cap" waits for the dialog to open (failure reproduced
+  by delaying it); `SessionRecovery` loads its lazy workspaces before the tests (cold failure seen on
+  main, eight parallel runs passed after the change).
+- The update notice needed no change: `ASYNC-STATE-001` already gave it a persistent live region.
+- FULL not run here; it belongs to the batch.
+
+## 2026-12-23 — Stored images only (`fix/media-local-first`)
+
+- On `fix/media-local-first` from `origin/main` `2dc05929` (writer `claude-media-local`; frontend and
+  docs, no migration, no API change). `MediaPreview` shows the thumbnail with a loading message until
+  the original arrives, instead of "Not stored locally".
+- The browser no longer loads any image from a remote host: "Preview once" is removed from Media,
+  Quick Preview and Photos, `RecordVisual` lost `allowExternalCover`, and `useProtectedImage` ignores
+  remote addresses. Link-only photo cards and covers offer **Save local copy**.
+- The cover form no longer asks for the privacy acknowledgement; the API field stays required and the
+  UI sends it.
+- Checks: typecheck, lint, format and the full frontend suite, except that
+  `SessionRecovery.test.tsx` fails on this machine, also on unmodified `main` (1 s wait for the
+  Actions button). Backend, integration and FULL not run.
+
+## 2026-12-23 — Journal and History in one page (`JOURNAL-TIMELINE-001`)
+
+- On `feat/journal-timeline-001` from `origin/main` `2dc05929` (writer `claude-journal-timeline`; no
+  migration). One Journal page with two scopes over the paged `GET /api/v1/history`: Diary (`#/events`)
+  and Everything (`#/history`). New query parameters `scope` and `entry_type`; items gain `notes`,
+  `identity`, `photo` and `photo_of`. Links, filters and Saved Views of both old pages keep working.
+- The old Journal and History screens are removed, and with them the one-tap fact-type chips (the
+  types stay in Filters) and the load of every event at once. Bare moves, transfers and operations
+  show only in Everything.
+- Checks: ruff, mypy, unit and integration `test_history.py` and integration `test_dashboard.py`; the
+  whole frontend suite, typecheck, ESLint and the stylelint ratchet; a browser look on a showcase UAT
+  instance at 1440 and 390 px, light and dark. FULL belongs to the batch.
+
+## 2026-12-23 — Native ranges by country and a clearer Reference tab
+
+- On `feat/native-range-countries` from `origin/main` `2dc05929` (writers `claude-beta16`, then
+  `claude-reference-tab`). Crosswalk v3 classifies all 369 WGSRPD level-3 units: one country, part of
+  a country, or several countries, which stay text
+  ([guide](features/explore/native-range-enrichment.md)). On the WCVP v16 index 82.3% of the 418,912
+  eligible taxa with a native range are now placed in full, 11.4% in part and 6.3% not at all. Of the
+  40 areas of *Clitoria ternatea* 37 are placed (34 countries), and all 9 of *Ceiba speciosa*.
+- The identity's Reference tab shows open points, known facts with their source, what each source
+  added, then a closed Advanced part with the taxonomy, reconciliation and GBIF panels and the
+  exclusions. `?tab=source` and `?tab=taxonomy` open it. The Overview has one way to add a synonym
+  and no usage list; the delete dialog keeps it. No migration; the API gains optional fields only.
+- Checks: typecheck, ESLint, Stylelint, Prettier, all Vitest files, mypy, Ruff, OpenAPI and schema
+  drift, 86 focused unit tests, the affected integration modules, and a browser check at 1440 px and
+  390 px against a mocked API with the real v16 areas. In `SessionRecovery.test.tsx` the Plant draft
+  test fails here on `main` too, also when run alone. Open: a real phone, canonical FULL.
+- Review fixes: an area across several countries stays open when WCVP names one of them through
+  another area (`GRB` and `IRE`), and closes as soon as the owner records the missing country; a
+  country recorded by hand first is no longer credited to WCVP; a link from another WCVP release
+  leaves a recorded range alone; closing the editor gives focus back to its button.
+
+## 2026-12-23 — Material pickers search common names
+
+- On `fix/common-name-search` from `origin/main` `2dc05929` (writer `claude-beta16`). Identity pickers
+  already searched common names; pickers of plants, groups, seed lots, sowings and cuttings lots only
+  saw the record label and the botanical name. `useIdentityNames` adds the identity's names from the
+  shell's identity read, now also done on `record` and `acquisitions`. Schedule targets search them on
+  the server. No migration, no API contract change.
+- Checks: typecheck, ESLint on touched folders, Prettier, mypy, Ruff, focused Vitest runs and the
+  Schedule integration module (18 passed). Open: phone check, independent review, canonical FULL.
+
+## 2026-12-23 — Places totals, provenance point on a map, acquisition form
+
+- On `feat/places-origins-acquisitions` (writer `claude-places`, based on
+  `feat/native-range-countries`, merged up to `f1fa2432`; no migration): `GEOGRAPHY-004`, `PROVENANCE-MAP-001` and
+  `ACQUISITION-002`. The operator approved the three sketches on 2026-12-23.
+- The Geographic Places API adds four subtree counts; direct counts and deletion rules are unchanged.
+  New `GET /api/v1/towns` reads a list shipped with the backend.
+- Checks: ruff; focused backend unit tests; integration tests for acquisitions (15 passed) and for
+  places and provenance sites (9 passed); frontend typecheck, eslint on the changed folders and
+  the whole vitest suite; pages viewed in a browser with sample data. FULL not run on this branch.
+- One `SessionRecovery.test.tsx` test ("reauthentication preserves EditWorkspace Plant draft") fails often
+  here and on the base commit `d406f3f6` alike, so it comes from the base branch.
+- Town list: GeoNames `cities1000` of 2026-12-23, reduced to 162,556 towns (4.4 MB compressed, about
+  10 MB in memory after the first search, 6 to 14 ms per search measured in the development
+  container). Source, checksums and changes are in the
+  [notice](../backend/src/florabase/town_search/data/GEONAMES-NOTICE.md). The operator approved the
+  download on 2026-12-23.
+
+## 2026-12-23 — Faster large lists (`fix/list-speed-001`)
+
+- From `origin/main` `2dc05929` (writer `claude-list-speed`; no migration, no API contract change).
+  Measured on disposable stacks from the published beta.15 images with synthetic Golden data (429 and
+  2,161 seed lots; the larger one also has 2,990 sowings, 1,142 plants and 4,791 events). The host was
+  busy with other work (load average 10 to 38), so times are indicative and sizes are exact.
+- `jit=off` for every backend PostgreSQL session. With only autovacuum statistics, the acquisition
+  walk behind `/seed-lots` was JIT-compiled on every request: 1.8 s of compilation each time, median
+  2.4 s per request before and 0.4 s after (2,161 lots, 9 requests). After a manual `ANALYZE` the
+  planner did not use JIT, so an installation is affected only when its statistics lead there.
+- nginx compresses `application/json` under `/api/`, not `/api/v1/auth/`. `/seed-lots` goes from
+  2,827 to 265 KB, `/sowings` from 2,734 to 361 KB, `/plants` from 1,372 to 138 KB.
+- Location paths index the locations once per list, not once per row: 11 to 19% less CPU in the
+  response builders of seed lots, sowings and plants.
+- Checks: ruff, strict mypy, 7 backend unit files, 6 PostgreSQL integration files (160 tests) and the
+  nginx configuration test. Not run: the complete suites, the FULL gate, a measurement on the NAS.
+- Open: screens still load whole lists, some only to fill a form; `limit` on list endpoints still
+  builds the whole list first.
+
+## 2026-12-23 — Journal search follow-up (`JOURNAL-TIMELINE-001`)
+
+- On `fix/journal-search`, stacked on `feat/journal-timeline-001` `9a42725d` (no migration, no API
+  change). The Journal search again finds a rooting check by its stage name and a move by the parent
+  Locations of its destination, still filtered and paged in SQL.
+- Checks: ruff, mypy, unit `test_history.py`, integration `test_history.py` and `test_dashboard.py`.
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).

@@ -1,16 +1,15 @@
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
-import { historyParams, type HistoryState } from "./state";
 export type HistoryEntry = components["schemas"]["HistoryEntry"];
 export type HistoryResponse = components["schemas"]["HistoryResponse"];
 export type HistoryReference = components["schemas"]["HistoryReference"];
 export function getHistory(
-  state: HistoryState,
+  filters: URLSearchParams,
   offset: number,
   capability: ProtectedRequestCapability,
   signal?: AbortSignal,
 ): Promise<HistoryResponse> {
-  const params = historyParams(state);
+  const params = new URLSearchParams(filters);
   params.set("offset", String(offset));
   return requestJson(`/api/v1/history?${params}`, { capability, signal });
 }

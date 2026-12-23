@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../auth/api";
@@ -317,9 +317,13 @@ describe("MaterialDeleteDialog cascade preview", () => {
       ),
     );
     renderCascade();
-    expect(
-      await screen.findByText(/This would delete 140 items; at most 100/),
-    ).toBeVisible();
+    // The preview mounts a new dialog, whose text exists a moment before it opens.
+    const capMessage = await screen.findByText(
+      /This would delete 140 items; at most 100/,
+    );
+    await waitFor(() => {
+      expect(capMessage).toBeVisible();
+    });
     expect(
       screen.getByRole("button", { name: "Delete permanently" }),
     ).toBeDisabled();
@@ -341,9 +345,12 @@ describe("MaterialDeleteDialog cascade preview", () => {
     );
     const onDelete = vi.fn().mockResolvedValue(undefined);
     renderCascade(vi.fn(), onDelete);
-    expect(
-      await screen.findByText(/Deletion only succeeds when nothing depends/),
-    ).toBeVisible();
+    const oneStepMessage = await screen.findByText(
+      /Deletion only succeeds when nothing depends/,
+    );
+    await waitFor(() => {
+      expect(oneStepMessage).toBeVisible();
+    });
     await user.click(
       screen.getByRole("button", { name: "Delete permanently" }),
     );

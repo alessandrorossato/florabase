@@ -263,7 +263,11 @@ def _quantity(sowing: Sowing) -> SowingQuantity | None:
 
 
 def responses(database: Session, projections: list[SowingProjection]) -> list[SowingResponse]:
-    locations = list_locations(database) if any(item.location for item in projections) else []
+    locations = (
+        {location.id: location for location in list_locations(database)}
+        if any(item.location for item in projections)
+        else {}
+    )
     result: list[SowingResponse] = []
     for item in projections:
         sowing = item.sowing

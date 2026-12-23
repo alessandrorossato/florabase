@@ -428,6 +428,10 @@ const worldPlace = {
   place_type: null,
   provenance_site_count: 0,
   direct_usage_count: 0,
+  subtree_provenance_site_count: 0,
+  subtree_direct_usage_count: 0,
+  subtree_native_range_count: 0,
+  subtree_supplier_count: 0,
   native_range_count: 0,
   supplier_count: 0,
   source_name: "unicode_cldr" as string | null,
@@ -1359,7 +1363,7 @@ test("partial profile display and editor preserve multiline plain text", async (
   await createSelectedIdentity();
 
   expect(
-    await screen.findByLabelText("Saved botanical profile"),
+    await screen.findByRole("region", { name: "What we know" }),
   ).toHaveTextContent(/small deciduous tree.*known for autumn colour/i);
   expect(screen.queryByLabelText("Description")).not.toBeInTheDocument();
   const user = userEvent.setup();
@@ -1473,7 +1477,7 @@ test("profile validation and network failures are announced without duplicate sa
   await user.click(await screen.findByRole("button", { name: "Add profile" }));
   await user.click(await screen.findByRole("button", { name: "Save profile" }));
   const validation = await within(
-    screen.getByRole("region", { name: "Botanical profile" }),
+    screen.getByRole("region", { name: "What we know" }),
   ).findByRole("alert");
   expect(validation).toHaveTextContent(
     /add profile text or a structured native range/i,
@@ -1485,7 +1489,7 @@ test("profile validation and network failures are announced without duplicate sa
   await user.click(screen.getByRole("button", { name: "Save profile" }));
   expect(
     await within(
-      screen.getByRole("region", { name: "Botanical profile" }),
+      screen.getByRole("region", { name: "What we know" }),
     ).findByRole("alert"),
   ).toHaveTextContent(
     /could not save this botanical profile.*check the connection/i,
@@ -2831,9 +2835,9 @@ test("Geography navigation loads, filters, and selects broad and country canonic
   expect(window.location.hash).toContain(`place=${brazilPlace.id}`);
   expect(screen.getByText(brazilPlace.display_path)).toBeVisible();
   expect(screen.getByText(/Canonical CLDR place/)).toBeInTheDocument();
-  expect(screen.getByLabelText("Direct place relationships")).toHaveTextContent(
-    "Native ranges",
-  );
+  expect(
+    screen.getByLabelText("Linked here and in the places beneath"),
+  ).toHaveTextContent("Native ranges");
   expect(
     screen.queryByRole("heading", { name: "Edit local place" }),
   ).not.toBeInTheDocument();
@@ -3672,7 +3676,6 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Locations",
     "Print labels",
     "Journal",
-    "History",
     "Schedule",
     "Botanical identities",
     "Taxonomy",
@@ -3701,11 +3704,11 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Overview",
     ...destinations.slice(1, 8),
     "Overview",
-    ...destinations.slice(8, 11),
+    ...destinations.slice(8, 10),
     "Overview",
-    ...destinations.slice(11, 17),
+    ...destinations.slice(10, 16),
     "Overview",
-    ...destinations.slice(17),
+    ...destinations.slice(16),
   ];
   expect(reachable).toEqual(panelLinks);
   await user.click(within(rail).getByRole("link", { name: "Today" }));
@@ -3779,7 +3782,6 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "locations",
     "labels",
     "events",
-    "history",
     "schedule",
     "identities",
     "taxonomy",
@@ -3800,7 +3802,6 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Collection",
     "Collection",
     "Collection",
-    "Activity",
     "Activity",
     "Activity",
     "Explore",
@@ -3862,7 +3863,7 @@ test("workspace rail links are plain tab stops and the panel follows activated r
   // Off the workspace home the rail item is current, but not the current page.
   expect(activity).toHaveAttribute("aria-current", "true");
   const nav = screen.getByRole("navigation", { name: "Primary navigation" });
-  expect(within(nav).getByRole("link", { name: "History" })).toHaveAttribute(
+  expect(within(nav).getByRole("link", { name: "Journal" })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -4990,7 +4991,7 @@ test("SHELL-A11Y-001 UX-42/43: a skip link leads into the one main landmark", as
   const user = userEvent.setup();
   render(<App />);
   expect(
-    await screen.findByRole("heading", { name: "History", level: 1 }),
+    await screen.findByRole("heading", { name: "Journal", level: 1 }),
   ).toBeVisible();
   expect(screen.getAllByRole("main")).toHaveLength(1);
   const main = screen.getByRole("main", { name: "Workspace content" });
@@ -5000,7 +5001,7 @@ test("SHELL-A11Y-001 UX-42/43: a skip link leads into the one main landmark", as
   await user.keyboard("{Enter}");
   expect(main).toHaveFocus();
   expect(window.location.hash).toBe("#/history");
-  expect(document.title).toBe("History · Activity · Florabase");
+  expect(document.title).toBe("Journal · Activity · Florabase");
 });
 
 test("SHELL-A11Y-001 UX-31: an unknown address shows Page not found and no current workspace", async () => {

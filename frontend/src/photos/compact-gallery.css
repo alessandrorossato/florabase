@@ -125,16 +125,6 @@
   .photos-section--compact .attached-media-preview {
     position: relative;
   }
-  .photos-section--compact .gallery-loading {
-    position: absolute;
-    left: var(--space-3);
-    bottom: var(--space-3);
-    margin: 0;
-    padding: var(--space-1);
-    background: var(--surface);
-    font: var(--type-small);
-    z-index: var(--z-base);
-  }
 
   .photos-section--compact .external-preview-disclosure > span {
     overflow: hidden;

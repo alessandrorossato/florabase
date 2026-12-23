@@ -745,7 +745,9 @@ export function EventJournal({
                       <div>
                         <h5>{eventKindLabels[item.kind]}</h5>
                         <time>{partialDateLabel(item.occurred_on)}</time>
-                        <StatusBadge>{eventSourceLabel(item)}</StatusBadge>
+                        {eventSourceLabel(item) && (
+                          <StatusBadge>{eventSourceLabel(item)}</StatusBadge>
+                        )}
                       </div>
                       <div
                         className="event-actions"

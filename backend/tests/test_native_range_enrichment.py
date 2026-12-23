@@ -8,7 +8,18 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from florabase.native_range_enrichment.crosswalk import EQUIVALENT, classify
+from florabase.native_range_enrichment.crosswalk import (
+    COUNTRY_UNITS,
+    CROSSWALK_VERSIONS,
+    EQUIVALENT,
+    PART_UNITS,
+    PLACED,
+    SPLITS,
+    classify,
+    covers_country,
+    current_crosswalk,
+    frozen_equivalences,
+)
 from florabase.native_range_enrichment.schemas import ApplyWrite
 from florabase.native_range_enrichment.snapshot import (
     DISTRIBUTION_FIELDS,
@@ -51,11 +62,37 @@ REVIEWED_V2 = {
 }
 
 
-def test_reviewed_crosswalk_contains_exactly_twenty_literal_pairs() -> None:
+def test_v2_crosswalk_stays_frozen_at_twenty_literal_pairs() -> None:
     assert EQUIVALENT == REVIEWED_V2
+    for version, names in CROSSWALK_VERSIONS.items():
+        assert frozen_equivalences(version, names[1]) == REVIEWED_V2
+        assert "COS" in frozen_equivalences(version, names[0])
+        assert current_crosswalk(version) == names[2]
+        assert frozen_equivalences(version, names[2]) == PLACED
+        with pytest.raises(ValueError, match="Unreviewed crosswalk"):
+            frozen_equivalences(version, "another-crosswalk")
+
+
+def test_v3_classifies_each_of_the_369_level_3_units_once() -> None:
+    assert len(COUNTRY_UNITS) + len(PART_UNITS) + len(SPLITS) == 369
+    assert not COUNTRY_UNITS.keys() & PART_UNITS.keys()
+    assert not PLACED.keys() & SPLITS.keys()
+    assert all(len(unit) == 3 and unit.isupper() for unit in PLACED.keys() | SPLITS.keys())
+    assert all(len(iso) == 2 and iso.isupper() for iso in PLACED.values())
+    # A country is named by at most one whole unit.
+    assert len(set(COUNTRY_UNITS.values())) == len(COUNTRY_UNITS)
     assert "Cocos Island" in classify(distribution("COS")).note
     assert "Åland" in classify(distribution("FIN")).note
-    assert "Estonia, Latvia, Lithuania and Kaliningrad" in classify(distribution("BLT")).note
+    assert "Monaco" in classify(distribution("FRA")).note
+
+
+def test_country_is_whole_only_when_every_part_is_named() -> None:
+    brazil = {"BZC", "BZE", "BZL", "BZN", "BZS"}
+    assert covers_country("BR", brazil)
+    assert not covers_country("BR", brazil - {"BZN"})
+    assert covers_country("BO", {"BOL"})
+    # Borneo and New Guinea are shared, so these four can never prove the whole of Indonesia.
+    assert not covers_country("ID", {"JAW", "MOL", "SUL", "SUM"})
 
 
 def name(
@@ -125,13 +162,14 @@ def test_source_literal_prefix_duplicate_names_and_synonym_context(source: WcvpS
     + [
         ("CZE", "unsupported_split"),
         ("BLT", "unsupported_split"),
-        ("FIN", "unsupported_split"),
-        ("COS", "partial"),
-        ("AUT", "unresolved"),
-        ("GRC", "unresolved"),
-        ("JAP", "unresolved"),
-        ("ITA", "partial"),
-        ("BZN", "partial"),
+        ("SCS", "unsupported_split"),
+        ("FIN", "equivalent"),
+        ("COS", "equivalent"),
+        ("AUT", "equivalent"),
+        ("NGA", "equivalent"),
+        ("GRC", "part_of_country"),
+        ("ITA", "part_of_country"),
+        ("BZN", "part_of_country"),
         ("UNKNOWN", "unresolved"),
         ("bol", "unresolved"),
         ("", "unresolved"),

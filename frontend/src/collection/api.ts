@@ -24,13 +24,6 @@ export function getDashboard(
   );
 }
 
-export function listGlobalEvents(
-  capability: ProtectedRequestCapability,
-  signal?: AbortSignal,
-): Promise<EventResponse[]> {
-  return requestJson<EventResponse[]>("/api/v1/events", { capability, signal });
-}
-
 export function getIdentityCollection(
   id: string,
   capability: ProtectedRequestCapability,

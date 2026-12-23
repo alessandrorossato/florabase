@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
 
 import { App } from "../App";
 import { useProtectedImage } from "../photos/useProtectedImage";
@@ -81,6 +81,10 @@ const place = {
   place_type: "other_named_area",
   provenance_site_count: 0,
   direct_usage_count: 0,
+  subtree_provenance_site_count: 0,
+  subtree_direct_usage_count: 0,
+  subtree_native_range_count: 0,
+  subtree_supplier_count: 0,
   source_name: null,
   source_version: null,
   source_code_type: null,
@@ -160,6 +164,15 @@ function mockSyncFetch(
     .spyOn(globalThis, "fetch")
     .mockImplementation((input, init) => Promise.resolve(handler(input, init)));
 }
+
+// Load the lazy workspaces first: on a cold run their load takes longer than findBy waits, and
+// dynamicImportSettled returns at once when the session check has not started the load yet.
+beforeAll(async () => {
+  await Promise.all([
+    import("../plants/PlantScreen"),
+    import("../botanical-identities/BotanicalIdentityScreen"),
+  ]);
+}, 60_000);
 
 afterEach(() => {
   cleanup();

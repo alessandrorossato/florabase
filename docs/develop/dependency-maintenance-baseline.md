@@ -373,3 +373,19 @@ snapshot. Primary main is updated only by authorized `make feature-finish` after
 or manual primary fast-forward is used.
 
 The next product increment is **DASHBOARD-001**. It has not been started here.
+
+## Dependabot sweep 2026-12d
+
+Folded Dependabot PR #303 on `fix/deps-2026-12d` from `origin/main` `2dc05929` (after v0.1.0-beta.15;
+no product change, no migration, no feature ID). Python 3.15 (#304) and PostgreSQL 19 (#302) are left
+for after 1.0.
+
+- **Backend pins (`backend/pyproject.toml`):** `fastapi` `0.168.1 → 0.168.3`, `python-multipart`
+  `0.0.34 → 0.0.37` and `ruff` `0.17.7 → 0.17.8`. Both lockfiles were regenerated with `pip-compile`;
+  no transitive version moved.
+- **Changelog review:** FastAPI fixes `Depends(max_concurrency=...)` with postponed annotations, which
+  Florabase does not use. python-multipart scans adversarial bodies faster and parses more strictly:
+  it rejects line breaks in boundaries and bare LF bytes in part headers, and ignores text before the
+  first boundary. Its new `FormParser` field limits do not apply, because Starlette drives
+  `MultipartParser` with its own limits.
+- **Generated API contract:** unchanged under FastAPI 0.168.3.

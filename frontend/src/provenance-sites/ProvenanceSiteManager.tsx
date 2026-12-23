@@ -51,6 +51,13 @@ const ProvenanceMap = lazy(() =>
   }),
 );
 
+const PointPicker = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./PointPicker");
+    return { default: module.PointPicker };
+  }),
+);
+
 interface SiteForm {
   name: string;
   geographicPlaceId: string;
@@ -123,6 +130,8 @@ export function ProvenanceSiteManager({
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
   const [form, setForm] = useState<SiteForm>(blank);
   const [message, setMessage] = useState<string | null>(null);
+  // Remounts the typed fields when the map sets the values they were showing.
+  const [picks, setPicks] = useState(0);
   const [errors, setErrors] = useState<FormError[]>([]);
   const [pending, setPending] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -733,42 +742,77 @@ export function ProvenanceSiteManager({
             </FormSection>
             <FormSection
               id="coordinates"
-              title={t("provenanceSiteManager.coordinates")}
+              title={t("provenanceSiteManager.whereIsIt")}
             >
-              <CoordinateFields
-                latitude={form.latitude}
-                longitude={form.longitude}
-                disabled={pending}
-                onChange={(latitude, longitude) => {
-                  setForm((current) => ({
-                    ...current,
-                    latitude,
-                    longitude,
-                  }));
-                }}
-              />
-              <Field
-                name="coordinate_accuracy_m"
-                id="site-accuracy"
-                label={t("provenanceSiteManager.coordinateAccuracyInMetres")}
+              <Suspense
+                fallback={
+                  <p role="status">{t("provenanceSiteManager.loadingMap")}</p>
+                }
               >
-                {(control) => (
-                  <input
-                    {...control}
-                    disabled={pending}
-                    type="number"
-                    step="0.001"
-                    min="0"
-                    value={form.accuracy}
-                    onChange={(event) => {
-                      setForm({
-                        ...form,
-                        accuracy: event.currentTarget.value,
-                      });
-                    }}
-                  />
-                )}
-              </Field>
+                <PointPicker
+                  latitude={form.latitude}
+                  longitude={form.longitude}
+                  accuracy={form.accuracy}
+                  disabled={pending}
+                  onPick={(point) => {
+                    setForm((current) => ({
+                      ...current,
+                      latitude: point.latitude,
+                      longitude: point.longitude,
+                      accuracy:
+                        point.accuracyM === null ? "" : String(point.accuracyM),
+                    }));
+                    setPicks((value) => value + 1);
+                  }}
+                  onClear={() => {
+                    setForm((current) => ({
+                      ...current,
+                      latitude: "",
+                      longitude: "",
+                      accuracy: "",
+                    }));
+                    setPicks((value) => value + 1);
+                  }}
+                />
+              </Suspense>
+              <details className="site-coordinates">
+                <summary>{t("provenanceSiteManager.enterCoordinates")}</summary>
+                <CoordinateFields
+                  key={picks}
+                  latitude={form.latitude}
+                  longitude={form.longitude}
+                  disabled={pending}
+                  onChange={(latitude, longitude) => {
+                    setForm((current) => ({
+                      ...current,
+                      latitude,
+                      longitude,
+                    }));
+                  }}
+                />
+                <Field
+                  name="coordinate_accuracy_m"
+                  id="site-accuracy"
+                  label={t("provenanceSiteManager.coordinateAccuracyInMetres")}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      disabled={pending}
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      value={form.accuracy}
+                      onChange={(event) => {
+                        setForm({
+                          ...form,
+                          accuracy: event.currentTarget.value,
+                        });
+                      }}
+                    />
+                  )}
+                </Field>
+              </details>
             </FormSection>
             <FormSection id="notes" title={t("provenanceSiteManager.notes")}>
               <Field

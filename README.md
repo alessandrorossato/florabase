@@ -43,7 +43,7 @@ plants you own, and preserves where each of them came from.
 
 **Activity**
 
-- **Journal and History**: care, observations and phenology, plus a read-only operational history
+- **Journal**: care, observations and phenology day by day, or everything recorded in the collection
 - **Schedule and Calendar**: planned work as a list or a month calendar
 
 **Explore**

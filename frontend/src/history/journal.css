@@ -1,0 +1,134 @@
+@layer features {
+  .journal-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    margin-block-end: var(--space-4);
+  }
+  .journal-bar .segmented-control button {
+    min-inline-size: 7rem;
+  }
+  .journal-bar .directory-results {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .journal-days {
+    display: grid;
+    gap: var(--space-6);
+  }
+  .activity-page .journal-days h2 {
+    margin: 0 0 var(--space-2);
+    font: var(--type-h3);
+  }
+  .journal-days ol {
+    margin: 0;
+    padding: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    list-style: none;
+  }
+  .journal-days ol > li + li {
+    border-block-start: 1px solid var(--border);
+  }
+  .journal-entry {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    align-items: start;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .journal-entry__icon {
+    display: grid;
+    place-items: center;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    color: var(--primary);
+    background: var(--primary-subtle);
+    border-radius: 50%;
+  }
+  .journal-entry__icon svg {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+  }
+  .journal-entry__body {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+    max-inline-size: 42rem;
+    overflow-wrap: anywhere;
+  }
+  .journal-entry__body > p {
+    margin: 0;
+  }
+  .journal-entry__note {
+    font: var(--type-body);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    white-space: pre-line;
+  }
+  .journal-entry__fact {
+    font: var(--type-strong);
+  }
+  .journal-entry__more {
+    padding-inline: 0;
+  }
+  .journal-entry__meta {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+    list-style: none;
+  }
+  .journal-entry__meta > li:not(:last-child)::after {
+    content: "·";
+    margin-inline: var(--space-2);
+  }
+  .journal-entry__species {
+    font-style: italic;
+  }
+  .journal-entry__photo {
+    display: block;
+    inline-size: 9rem;
+    block-size: 6.75rem;
+    overflow: hidden;
+    background: var(--surface-subtle);
+    border-radius: var(--radius-normal);
+  }
+  /* The record's own cover only helps to recognise it; a photo of the entry is content. */
+  .journal-entry__photo--record {
+    inline-size: 3.5rem;
+    block-size: 3.5rem;
+  }
+  .journal-entry__photo img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+  @media (max-width: 48rem) {
+    .journal-bar .segmented-control {
+      display: grid;
+      inline-size: 100%;
+    }
+    .journal-entry {
+      padding-inline: var(--space-3);
+    }
+    .journal-entry__photo:not(.journal-entry__photo--record) {
+      grid-column: 2 / -1;
+      inline-size: 100%;
+      max-inline-size: 20rem;
+      block-size: auto;
+      aspect-ratio: 4 / 3;
+    }
+  }
+}

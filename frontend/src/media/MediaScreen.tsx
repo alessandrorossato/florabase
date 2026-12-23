@@ -892,7 +892,6 @@ export function MediaScreen({
                 key={`${detail.id}:${detail.content_url ?? "remote"}`}
                 asset={detail}
                 full
-                allowExternal
               />
               <section aria-label={t("mediaScreen.sharedAssetMetadata")}>
                 {detail.kind === "external" &&

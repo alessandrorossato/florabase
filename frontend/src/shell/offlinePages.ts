@@ -13,7 +13,6 @@ const readable: ReadonlySet<Section> = new Set<Section>([
   "locations",
   "identities",
   "events",
-  "history",
   "schedule",
   "suppliers",
   "orders",

@@ -44,9 +44,8 @@ Florabase uses a workspace layout called the **Workbench**:
     - **Locations** (your shelves, benches, beds, and storage boxes)
     - **Print labels** (printable plant and seed labels with QR codes)
   - **Activity** — dated observations and planned work across your collection:
-    - **Journal** (observations, movements, repotting, flowering, fruiting, measurements, and
-      other events)
-    - **History** (recorded propagation, extraction, and conversion operations)
+    - **Journal** (your diary of observations, repotting, flowering, measurements and other
+      entries, or everything recorded across the collection)
     - **Schedule** and **Calendar** (planned activities and reminders)
   - **Explore** — botanical knowledge, ancestry, media, and maps across your collection:
     - **Botanical identities** (species, subspecies, varieties, and cultivars)

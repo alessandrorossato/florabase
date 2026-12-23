@@ -1,5 +1,4 @@
 import { IdentityCoverMetadata } from "../botanical-identities/IdentityCoverMetadata";
-import { FieldLabel } from "../components/FieldLabel";
 import { useEffect, useState, type SyntheticEvent } from "react";
 
 import {
@@ -10,9 +9,8 @@ import {
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
-import { Field, FieldError } from "../components/form/Field";
+import { Field } from "../components/form/Field";
 import { FormLayout } from "../components/form/FormLayout";
-import { useFieldError } from "../components/form/formContext";
 import {
   collectErrors,
   formErrorsFrom,
@@ -71,32 +69,6 @@ const coverErrorSpec: FormErrorSpec = {
   },
   fallback: t("botanicalIdentityCover.florabaseCouldNotSaveThis"),
 };
-
-function PrivacyConfirmation({ disabled }: { disabled: boolean }) {
-  const label = t("botanicalIdentityCover.usingAnExternalImageAs");
-  const error = useFieldError(
-    "privacy_acknowledged",
-    t("botanicalIdentityCover.externalImageNotice"),
-  );
-  return (
-    <div className="field" data-field="privacy_acknowledged">
-      <label className="checkbox-field privacy-confirmation">
-        <input
-          name="privacy_acknowledged"
-          required
-          type="checkbox"
-          disabled={disabled}
-          aria-invalid={error.describedBy !== undefined || undefined}
-          aria-describedby={error.describedBy}
-        />
-        <FieldLabel as="span" required>
-          {label}
-        </FieldLabel>
-      </label>
-      <FieldError id={error.errorId} messages={error.messages} />
-    </div>
-  );
-}
 
 export function BotanicalIdentityCover({
   identityId,
@@ -182,11 +154,13 @@ export function BotanicalIdentityCover({
     cover?.kind === "external"
       ? displayAttribution(cover.attribution).trim()
       : "";
+  // Only the stored copy is shown; a cover that is still a link stays a placeholder.
   const rawCoverUrl =
     cover && !(cover.kind === "local" && cover.deletion_pending)
-      ? (cover.content_url ??
-        (cover.kind === "external" ? cover.image_url : null))
+      ? cover.content_url
       : null;
+  const linkOnly = cover?.kind === "external" && !cover.content_url;
+  const unsaved = linkOnly ? cover.media_asset_id : null;
   const [mediaTarget, media] = useProtectedImage({
     rawUrl: rawCoverUrl,
     onError: () => {
@@ -211,11 +185,6 @@ export function BotanicalIdentityCover({
         field: "file",
         message: t("botanicalIdentityCover.chooseAJpegPngOr"),
       });
-    if (editor === "external" && form.get("privacy_acknowledged") !== "on")
-      own.push({
-        field: "privacy_acknowledged",
-        message: t("botanicalIdentityCover.confirmTheExternalImagePrivacy"),
-      });
     const found = collectErrors(event.currentTarget, own);
     setErrors(found);
     if (found.length) return;
@@ -235,6 +204,7 @@ export function BotanicalIdentityCover({
               image_url: field("image_url"),
               // PROD-FIX-001: the page URL is optional; the image URL is its own source.
               source_url: field("source_url") || field("image_url"),
+              // Required by the API; the browser no longer contacts the image host.
               privacy_acknowledged: true,
             },
             csrfToken,
@@ -455,7 +425,6 @@ export function BotanicalIdentityCover({
                 <p className="field-help">
                   {t("botanicalIdentityCover.externalSavedLocally")}
                 </p>
-                <PrivacyConfirmation disabled={pending} />
               </>
             )}
           </FormLayout>
@@ -488,8 +457,6 @@ export function BotanicalIdentityCover({
   );
 
   if (featured) {
-    const unsaved =
-      cover?.kind === "external" && !cover.content_url && cover.media_asset_id;
     return (
       <section
         className="identity-cover identity-cover-feature"
@@ -504,6 +471,7 @@ export function BotanicalIdentityCover({
           {state.status === "ready" && !cover && (
             <p>{t("botanicalIdentityCover.noCoverImageYet")}</p>
           )}
+          {linkOnly && <p>{t("botanicalIdentityCover.stillOnlyALink")}</p>}
           {cover?.kind === "local" && cover.deletion_pending ? (
             <p>{t("botanicalIdentityCover.localMediaDeletionIsPending")}</p>
           ) : cover && (broken || media.failed) ? (
@@ -766,6 +734,22 @@ export function BotanicalIdentityCover({
             {cover.kind === "local" && cover.deletion_pending ? (
               <div className="notice notice--error">
                 {t("botanicalIdentityCover.localMediaDeletionIsPendingIts")}
+              </div>
+            ) : linkOnly ? (
+              <div className="external-preview-disclosure">
+                <span>{t("botanicalIdentityCover.stillOnlyALink")}</span>
+                {unsaved && (
+                  <button
+                    className="button--secondary"
+                    disabled={pending}
+                    type="button"
+                    onClick={() => void copyCover(unsaved)}
+                  >
+                    {pending
+                      ? t("botanicalIdentityCover.savingLocalCopy")
+                      : t("botanicalIdentityCover.saveLocalCopy")}
+                  </button>
+                )}
               </div>
             ) : broken || media.failed ? (
               <div className="notice notice--error" role="alert">

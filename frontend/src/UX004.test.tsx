@@ -184,16 +184,8 @@ test("directory covers preserve protected media and keyboard activation opens de
   const externalCard = screen.getByRole("link", {
     name: /Acer palmatum/,
   });
-  const directoryExternalImage = within(externalCard).getByRole("img");
-  expect(directoryExternalImage).toHaveAttribute(
-    "src",
-    externalCover.image_url,
-  );
-  expect(directoryExternalImage).toHaveAttribute(
-    "referrerpolicy",
-    "no-referrer",
-  );
-  expect(directoryExternalImage).toHaveAttribute("loading", "lazy");
+  // Its cover is still only a link, so nothing is loaded from the image host.
+  expect(within(externalCard).queryByRole("img")).not.toBeInTheDocument();
 
   card.focus();
   await user.keyboard("{Enter}");
@@ -422,7 +414,7 @@ test("identity keeps one canonical Details header and its actions across work ta
   const sectionTabs = screen.getByRole("tablist", { name: "Sections" });
   await user.click(within(sectionTabs).getByRole("tab", { name: "Reference" }));
   expect(
-    await screen.findByRole("heading", { name: "Botanical profile" }),
+    await screen.findByRole("heading", { name: "What we know" }),
   ).toBeVisible();
   expect(
     screen.getByRole("heading", { level: 1, name: identity.display_label }),
@@ -477,13 +469,13 @@ test("broken thumbnails have an intentional local fallback", async () => {
   expect(within(card).getByText("Cover unavailable")).toBeInTheDocument();
 });
 
-test("broken configured external covers fall back inside their directory card", async () => {
+test("broken stored covers fall back inside their directory card", async () => {
   setup();
   render(<App />);
   const card = await screen.findByRole("link", {
-    name: /Acer palmatum/,
+    name: new RegExp(identity.scientific_name),
   });
-  fireEvent.error(within(card).getByRole("img"));
+  fireEvent.error(await within(card).findByRole("img"));
   expect(within(card).queryByRole("img")).not.toBeInTheDocument();
   expect(within(card).getByText("Cover unavailable")).toBeInTheDocument();
 });

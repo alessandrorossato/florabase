@@ -15,7 +15,6 @@ export function IdentityImage({
       identity={identity}
       kind="identity"
       label={identity.display_label}
-      allowExternalCover
       className={`identity-image identity-image--${identity.compact_cover_kind ?? "none"}`}
     />
   );

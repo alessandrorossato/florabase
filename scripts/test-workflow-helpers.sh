@@ -52,7 +52,9 @@ assert "add_header X-Request-ID $florabase_request_id always;" in text
 assert text.count("proxy_set_header X-Request-ID $florabase_request_id;") == 2
 assert "access_log /dev/stdout florabase_access;" in text
 assert "access_log /dev/stdout florabase_auth;" in text
-assert text.count("gzip on;") == 1
+# Static files and API lists are compressed; the credential and CSRF routes never are.
+assert text.count("gzip on;") == 2
+assert "gzip" not in text.split("location ^~ /api/v1/auth/ {", 1)[1].split("\n    }", 1)[0]
 
 formats = re.findall(r"log_format\s+\S+\s+'([^']+)';", text)
 assert len(formats) == 2
@@ -81,6 +83,9 @@ PY
   grep -Fq 'ATTACHMENTS_FILE' "${restore}" || fail "restore does not require attachment content"
   grep -Fq 'attachment_artifacts.py restore' "${restore}" || fail "restore does not restore content"
   grep -Fq 'attachment_artifacts.py verify' "${restore}" || fail "restore does not verify content"
+  grep -Fq -- '--single-transaction' "${restore}" || fail "restore does not load atomically"
+  ! grep -Fq 'dropdb --if-exists --force --username "$POSTGRES_USER" "$POSTGRES_DB"' "${restore}" ||
+    fail "restore drops the current database before the backup is loaded"
   grep -Fq 'ATTACHMENTS_FILE' "${makefile}" || fail "Make restore does not pass the content artifact"
 }
 

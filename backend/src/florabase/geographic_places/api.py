@@ -23,6 +23,7 @@ from florabase.geographic_places.service import (
     create_geographic_place,
     delete_geographic_place,
     display_path,
+    geographic_place_subtree_usage,
     geographic_place_usage,
     get_geographic_place,
     list_geographic_places,
@@ -54,17 +55,33 @@ def _require_place(database: Session, place_id: UUID) -> GeographicPlace:
     return place
 
 
-def _response(database: Session, place: GeographicPlace) -> GeographicPlaceResponse:
-    places = list_geographic_places(database)
+def _responses(
+    database: Session, shown: list[GeographicPlace], places: list[GeographicPlace]
+) -> list[GeographicPlaceResponse]:
     direct, sites, native_ranges, suppliers = geographic_place_usage(database)
-    return GeographicPlaceResponse.from_model(
-        place,
-        display_path=display_path(place, places),
-        provenance_site_count=sites.get(place.id, 0),
-        direct_usage_count=direct.get(place.id, 0),
-        native_range_count=native_ranges.get(place.id, 0),
-        supplier_count=suppliers.get(place.id, 0),
+    all_direct, all_sites, all_ranges, all_suppliers = geographic_place_subtree_usage(
+        database, places, direct, sites, suppliers
     )
+    by_id = {place.id: place for place in places}
+    return [
+        GeographicPlaceResponse.from_model(
+            place,
+            display_path=display_path(place, by_id),
+            provenance_site_count=sites.get(place.id, 0),
+            direct_usage_count=direct.get(place.id, 0),
+            native_range_count=native_ranges.get(place.id, 0),
+            supplier_count=suppliers.get(place.id, 0),
+            subtree_provenance_site_count=all_sites.get(place.id, 0),
+            subtree_direct_usage_count=all_direct.get(place.id, 0),
+            subtree_native_range_count=all_ranges.get(place.id, 0),
+            subtree_supplier_count=all_suppliers.get(place.id, 0),
+        )
+        for place in shown
+    ]
+
+
+def _response(database: Session, place: GeographicPlace) -> GeographicPlaceResponse:
+    return _responses(database, [place], list_geographic_places(database))[0]
 
 
 @router.get("", response_model=list[GeographicPlaceResponse], operation_id="listGeographicPlaces")
@@ -73,21 +90,8 @@ def list_all(
     database: Annotated[Session, Depends(get_database_session, scope="function")],
 ) -> list[GeographicPlaceResponse]:
     places = list_geographic_places(database)
-    direct, sites, native_ranges, suppliers = geographic_place_usage(database)
-    by_id = {place.id: place for place in places}
-    responses = [
-        GeographicPlaceResponse.from_model(
-            place,
-            display_path=display_path(place, by_id),
-            provenance_site_count=sites.get(place.id, 0),
-            direct_usage_count=direct.get(place.id, 0),
-            native_range_count=native_ranges.get(place.id, 0),
-            supplier_count=suppliers.get(place.id, 0),
-        )
-        for place in places
-    ]
     return sorted(
-        responses,
+        _responses(database, places, places),
         key=lambda item: (item.retired_at is not None, item.display_path.casefold(), item.id),
     )
 

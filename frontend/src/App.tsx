@@ -145,16 +145,10 @@ const ScheduleScreen = lazy(() =>
   }),
 );
 
-const HistoryScreen = lazy(() =>
+const JournalScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
-    const module = await import("./history/HistoryScreen");
-    return { default: module.HistoryScreen };
-  }),
-);
-const GlobalEventsScreen = lazy(() =>
-  loadWorkspaceChunk(async () => {
-    const module = await import("./events/GlobalEventsScreen");
-    return { default: module.GlobalEventsScreen };
+    const module = await import("./history/JournalScreen");
+    return { default: module.JournalScreen };
   }),
 );
 
@@ -484,6 +478,8 @@ function currentRoute(): Route {
     window.history.replaceState(null, "", "#/labels?qr=edit");
     return { section: "labels", labelQr: true, ...context };
   }
+  // The Journal has two addresses, one per list: "#/events" and "#/history".
+  if (first === "history") return { section: "events", ...context };
   const valid: Section[] = [
     "dashboard",
     ...workspaceHomes,
@@ -491,7 +487,6 @@ function currentRoute(): Route {
     "sowings",
     "harvests",
     "events",
-    "history",
     "schedule",
     "taxonomy",
     "enrichment",
@@ -879,6 +874,9 @@ function ApplicationShell({
                 fetchIdentities={
                   (offlineReading || !offlineMode) &&
                   (route.section === "dashboard" ||
+                    // Its pickers find material by common name.
+                    route.section === "record" ||
+                    route.section === "acquisitions" ||
                     route.section === "events" ||
                     route.section === "sowings" ||
                     route.section === "cuttings" ||
@@ -1031,10 +1029,8 @@ function ApplicationShell({
                     />
                   ) : route.section === "schedule" ? (
                     <ScheduleScreen />
-                  ) : route.section === "history" ? (
-                    <HistoryScreen />
                   ) : route.section === "events" ? (
-                    <GlobalEventsScreen />
+                    <JournalScreen />
                   ) : route.section === "taxonomy" ? (
                     <TaxonomyScreen />
                   ) : route.section === "enrichment" ? (
