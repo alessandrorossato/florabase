@@ -2125,6 +2125,10 @@
   }
 
   .external-preview-disclosure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
     background: var(--surface-subtle);
     border-radius: 0.5rem;
     padding: 0.75rem;

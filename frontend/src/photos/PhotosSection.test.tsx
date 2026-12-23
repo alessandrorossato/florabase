@@ -96,7 +96,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("renders uploaded photos lazily and never loads an external image automatically", async () => {
+test("renders uploaded photos lazily and never loads an external image", async () => {
   Object.defineProperties(window, {
     innerWidth: { configurable: true, value: 390 },
     innerHeight: { configurable: true, value: 844 },
@@ -110,7 +110,6 @@ test("renders uploaded photos lazily and never loads an external image automatic
     }
     return Promise.resolve(json(photos));
   });
-  const user = userEvent.setup();
   renderSection();
 
   expect(await screen.findByText("Uploaded photo")).toBeVisible();
@@ -129,17 +128,10 @@ test("renders uploaded photos lazily and never loads an external image automatic
   expect(
     screen.queryByRole("img", { name: "Flowering specimen" }),
   ).not.toBeInTheDocument();
-  expect(screen.getByText(/exposes normal network information/i)).toBeVisible();
   const source = screen.getByRole("link", { name: "Source: example.test" });
   expect(source).toHaveAttribute("rel", "noopener noreferrer");
 
-  await user.click(screen.getByRole("button", { name: "Preview once" }));
-  const external = screen.getByRole("img", { name: "Flowering specimen" });
-  expect(external).toHaveAttribute("referrerpolicy", "no-referrer");
-  expect(external).toHaveAttribute(
-    "src",
-    "https://images.example.test/specimen.jpg",
-  );
+  expect(screen.queryByRole("button", { name: "Preview once" })).toBeNull();
   expect(
     fetch.mock.calls.filter(
       ([input]) => !requestPath(input).endsWith("/thumbnail"),
@@ -147,7 +139,7 @@ test("renders uploaded photos lazily and never loads an external image automatic
   ).toHaveLength(1);
 });
 
-test("shows understandable local and external image failure states", async () => {
+test("shows an understandable failure state for an uploaded image", async () => {
   vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
     if (requestPath(input).endsWith("/thumbnail")) {
       return Promise.resolve(
@@ -156,7 +148,6 @@ test("shows understandable local and external image failure states", async () =>
     }
     return Promise.resolve(json(photos));
   });
-  const user = userEvent.setup();
   renderSection();
   const local = await screen.findByRole("img", {
     name: "Photo for Avocado #1",
@@ -164,14 +155,6 @@ test("shows understandable local and external image failure states", async () =>
   local.dispatchEvent(new Event("error"));
   expect(
     await screen.findByText("The uploaded image content is unavailable."),
-  ).toBeVisible();
-
-  await user.click(screen.getByRole("button", { name: "Preview once" }));
-  screen
-    .getByRole("img", { name: "Flowering specimen" })
-    .dispatchEvent(new Event("error"));
-  expect(
-    await screen.findByText(/external image is unavailable/i),
   ).toBeVisible();
 });
 
@@ -542,36 +525,6 @@ test("compact attached media retains primary, metadata, details and explicit unl
   ).toBe(false);
 });
 
-test("gallery external placeholder stays private until Preview once and keeps image geometry after preview", async () => {
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(json([photos[1]]));
-  const user = userEvent.setup();
-  render(
-    <AuthContext.Provider value={auth}>
-      <PhotosSection
-        target="seed_lot"
-        targetId={targetId}
-        targetLabel="Packet"
-        presentation="compact"
-      />
-    </AuthContext.Provider>,
-  );
-  const preview = await screen.findByRole("button", { name: "Preview once" });
-  expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  expect(
-    screen.getByText(/Preview contacts this host and shares your IP address/),
-  ).toBeVisible();
-  await user.click(preview);
-  expect(
-    screen.getByRole("img", { name: "Flowering specimen" }),
-  ).toHaveAttribute(
-    "src",
-    photos[1].kind === "external" ? photos[1].image_url : "",
-  );
-  expect(
-    screen.getByRole("button", { name: "Actions for Flowering specimen" }),
-  ).toBeVisible();
-});
-
 const savedExternal = {
   ...photos[1],
   media_asset_id: externalId,
@@ -702,7 +655,6 @@ test("copy failure retains one linked reference and Retry saves it without recre
       "External reference saved. Local copy could not be downloaded.",
     ),
   ).toBeVisible();
-  expect(screen.getByRole("button", { name: "Preview once" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Retry save" }));
   expect(await screen.findByText("Local copy saved.")).toBeVisible();
   expect(created).toBe(1);
@@ -716,6 +668,70 @@ test("copy failure retains one linked reference and Retry saves it without recre
     screen.queryByRole("button", { name: "Preview once" }),
   ).not.toBeInTheDocument();
 });
+
+test.each(["standard", "compact"] as const)(
+  "an older link-only photo is saved from its own card: %s",
+  async (presentation) => {
+    let saved = false;
+    let attempts = 0;
+    const linkOnly = { ...photos[1], media_asset_id: externalId };
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const path = requestPath(input);
+      if (path.endsWith("/save-local-copy")) {
+        saved = ++attempts > 1;
+        return Promise.resolve(
+          saved
+            ? json({ id: externalId })
+            : json({ detail: "Unavailable" }, 422),
+        );
+      }
+      if (path.endsWith("/primary-photo")) return Promise.resolve(json(null));
+      if (path.includes("/thumbnail"))
+        return Promise.resolve(
+          new Response(new Blob(["img"], { type: "image/png" })),
+        );
+      return Promise.resolve(json([saved ? savedExternal : linkOnly]));
+    });
+    const user = userEvent.setup();
+    render(
+      <AuthContext.Provider value={auth}>
+        <PhotosSection
+          target="seed_lot"
+          targetId={targetId}
+          targetLabel="Packet"
+          presentation={presentation}
+        />
+      </AuthContext.Provider>,
+    );
+    const save = await screen.findByRole("button", {
+      name: "Save local copy of Flowering specimen",
+    });
+    expect(screen.queryByRole("img")).toBeNull();
+    await user.click(save);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Local copy could not be downloaded.",
+    );
+    await user.click(
+      screen.getByRole("button", {
+        name: "Save local copy of Flowering specimen",
+      }),
+    );
+    expect(await screen.findByText("Local copy saved.")).toBeVisible();
+    expect(
+      (
+        await screen.findByRole("img", { name: "Flowering specimen" })
+      ).getAttribute("src"),
+    ).toMatch(/^blob:/);
+    expect(
+      screen.queryByRole("button", { name: /Save local copy/ }),
+    ).toBeNull();
+    expect(
+      fetch.mock.calls.every(([input]) =>
+        requestPath(input).startsWith("/api/v1/"),
+      ),
+    ).toBe(true);
+  },
+);
 
 test("saved external photos render protected thumbnails after reload without remote preview", async () => {
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {

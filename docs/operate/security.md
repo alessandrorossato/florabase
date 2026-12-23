@@ -17,10 +17,9 @@
   32 MiB requests for multipart overhead; SVG and other active or unsupported content is rejected.
   Metadata and content retrieval require the owner session and use private, no-store responses.
 - An external media reference stores validated HTTPS image and source URLs with attribution.
-  Metadata writes, reads and migrations make no request to the image host. **Preview once**
-  separately authorizes the browser to load a remote image in Media detail, Quick Preview or
-  Photos. The UI discloses the remote host and the browser sends no referrer. The preview stores
-  no snapshot and has no automatic retry.
+  Metadata writes, reads and migrations make no request to the image host. Media, Quick Preview and
+  Photos show only the copy stored in Florabase and never load a remote image in the browser; a
+  link without a stored copy shows a placeholder and offers **Save local copy**.
 - Whenever the owner adds an external image URL in Media, Photos or identity covers, Florabase
   triggers **Save local copy** through authenticated, CSRF-protected endpoints (and offers
   **Refresh local copy** on media detail). The guarded backend fetch validates every destination and

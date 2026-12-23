@@ -137,7 +137,7 @@ export function MediaQuickPreview({
         <p role="status">{t("mediaQuickPreview.loadingPreview")}</p>
       ) : (
         <div className="media-preview-layout">
-          <MediaPreview asset={detail} full allowExternal />
+          <MediaPreview asset={detail} full />
           <div>
             <p>
               {detail.kind === "local"

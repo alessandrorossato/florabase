@@ -176,7 +176,7 @@ referencing a link on that exact target. Unlink clears only that link's primary,
 and never guesses a replacement. Each record can independently designate the same shared asset.
 Safe batched summaries retain local primary, eligible local identity-cover fallback, then placeholder;
 external primaries with saved snapshots use protected local thumbnails; reference-only primaries
-remain unloaded until explicit Preview once in Photos or media detail.
+show a placeholder until a local copy is saved.
 
 Supplier media never inherits through acquisition or lineage: its primary applies only to that Supplier.
 Collection media means assets with at least one explicit SeedLot/Sowing/Plant/PlantGroup/Event/Harvest
