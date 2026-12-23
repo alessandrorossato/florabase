@@ -2,6 +2,59 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Batch beta16-a (first of beta.16)
+
+- `ci/batch-beta16-a` from `origin/main` `2dc05929`: safer `make restore` with Dependabot #303, stored
+  images only in Media, Photos and covers, and Journal with History in one page. No migration.
+  Manifest: [batch-beta16-a.json](release/evidence/batches/batch-beta16-a.json).
+- On the merged sources: `make check` (backend coverage 90.01%, 2,198 frontend tests) and the whole
+  integration suite with the golden smoke passed; `SessionRecovery.test.tsx` passed five times alone.
+- FULL is recorded by the batch receipt.
+
+## 2026-12-23 — Safe restore, dependencies and test fixes
+
+- On `fix/safe-restore` from `origin/main` `2dc05929` (writer `claude-restore`; no migration, no API
+  change). `scripts/restore.sh` loads the dump into a second database in one transaction, copies the
+  current pair, exchanges the databases and undoes everything on failure; `SAFETY_COPY=no` opts out.
+  It uses only existing `attachment_artifacts.py` commands, so it also works with an older backend image.
+- `make smoke-restore` passed on disposable stacks: unloadable dump, failed copy, failed and mismatched
+  photo restore, Ctrl-C before and during the replacement, restore of the safety copy, missing database.
+- Dependabot #303: FastAPI 0.168.3, python-multipart 0.0.37, Ruff 0.17.8
+  ([baseline](develop/dependency-maintenance-baseline.md#dependabot-sweep-2026-12d)). Backend unit tests,
+  lint, types, `api-check` and the four upload integration suites passed.
+- Tests: `MaterialDeleteDialog` "blocks over the cap" waits for the dialog to open (failure reproduced
+  by delaying it); `SessionRecovery` loads its lazy workspaces before the tests (cold failure seen on
+  main, eight parallel runs passed after the change).
+- The update notice needed no change: `ASYNC-STATE-001` already gave it a persistent live region.
+- FULL not run here; it belongs to the batch.
+
+## 2026-12-23 — Stored images only (`fix/media-local-first`)
+
+- On `fix/media-local-first` from `origin/main` `2dc05929` (writer `claude-media-local`; frontend and
+  docs, no migration, no API change). `MediaPreview` shows the thumbnail with a loading message until
+  the original arrives, instead of "Not stored locally".
+- The browser no longer loads any image from a remote host: "Preview once" is removed from Media,
+  Quick Preview and Photos, `RecordVisual` lost `allowExternalCover`, and `useProtectedImage` ignores
+  remote addresses. Link-only photo cards and covers offer **Save local copy**.
+- The cover form no longer asks for the privacy acknowledgement; the API field stays required and the
+  UI sends it.
+- Checks: typecheck, lint, format and the full frontend suite, except that
+  `SessionRecovery.test.tsx` fails on this machine, also on unmodified `main` (1 s wait for the
+  Actions button). Backend, integration and FULL not run.
+
+## 2026-12-23 — Journal and History in one page (`JOURNAL-TIMELINE-001`)
+
+- On `feat/journal-timeline-001` from `origin/main` `2dc05929` (writer `claude-journal-timeline`; no
+  migration). One Journal page with two scopes over the paged `GET /api/v1/history`: Diary (`#/events`)
+  and Everything (`#/history`). New query parameters `scope` and `entry_type`; items gain `notes`,
+  `identity`, `photo` and `photo_of`. Links, filters and Saved Views of both old pages keep working.
+- The old Journal and History screens are removed, and with them the one-tap fact-type chips (the
+  types stay in Filters) and the load of every event at once. Bare moves, transfers and operations
+  show only in Everything.
+- Checks: ruff, mypy, unit and integration `test_history.py` and integration `test_dashboard.py`; the
+  whole frontend suite, typecheck, ESLint and the stylelint ratchet; a browser look on a showcase UAT
+  instance at 1440 and 390 px, light and dark. FULL belongs to the batch.
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).

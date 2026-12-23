@@ -7991,11 +7991,17 @@ export interface components {
              * @enum {string}
              */
             date_basis: "occurred" | "recorded";
+            identity?: components["schemas"]["HistoryReference"] | null;
             /** Key */
             key: string;
+            /** Notes */
+            notes?: string | null;
             /** Occurred At */
             occurred_at: string | null;
             occurred_on: components["schemas"]["PartialDate"] | null;
+            photo?: components["schemas"]["PrimaryPhotoResponse"] | null;
+            /** Photo Of */
+            photo_of?: ("entry" | "record") | null;
             primary: components["schemas"]["HistoryReference"];
             /**
              * Recorded At
@@ -8021,6 +8027,11 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * HistoryEntryType
+         * @enum {string}
+         */
+        HistoryEntryType: "care" | "observations" | "cultivation" | "status";
         /** HistoryReference */
         HistoryReference: {
             /** Harvest Id */
@@ -8046,6 +8057,11 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * HistoryScope
+         * @enum {string}
+         */
+        HistoryScope: "all" | "diary";
         /**
          * HistorySubjectKind
          * @enum {string}
@@ -22738,6 +22754,8 @@ export interface operations {
                 offset?: number;
                 limit?: number;
                 q?: string;
+                scope?: components["schemas"]["HistoryScope"];
+                entry_type?: components["schemas"]["HistoryEntryType"][] | null;
             };
             header?: never;
             path?: never;

@@ -167,24 +167,20 @@ export function useProtectedImage({
     };
   }, [authorized, capability, isVisible, protectedUrl]);
 
-  if (
-    classified.kind === "public-local" ||
-    classified.kind === "local-blob" ||
-    classified.kind === "external-https"
-  ) {
+  if (classified.kind === "public-local" || classified.kind === "local-blob") {
     return [
       setElement,
       {
         src: classified.url,
         loading: false,
         failed: false,
-        referrerPolicy:
-          classified.kind === "external-https" ? "no-referrer" : undefined,
+        referrerPolicy: undefined,
       },
     ];
   }
 
-  if (classified.kind === "invalid") {
+  // Images come from this Florabase only: a remote address is never loaded.
+  if (classified.kind === "invalid" || classified.kind === "external-https") {
     return [
       setElement,
       {

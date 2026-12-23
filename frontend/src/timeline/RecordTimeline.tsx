@@ -179,7 +179,7 @@ export function NextUp({
 /**
  * One record's timeline, kept honest by lane: Planned work comes from the Schedule and is
  * never shown as done; Recorded entries come from the Journal with the date precision that
- * was recorded. System history (edits, operations) stays in History.
+ * was recorded. System history (edits, operations) stays in the Journal's Everything scope.
  */
 export function RecordTimeline({
   kind,
@@ -438,7 +438,8 @@ export function RecordTimeline({
                       <div>
                         <strong>{eventLabels[event.kind]}</strong>
                         <p>
-                          {eventSourceLabel(event)}
+                          {eventSourceLabel(event) ??
+                            t("recordAlmanac.journal")}
                           {event.notes?.trim()
                             ? ` · ${event.notes.trim()}`
                             : ""}

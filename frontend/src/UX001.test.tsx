@@ -104,8 +104,37 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
         },
         recent_events: [event],
       });
-    if (path === "/api/v1/events") return json([event]);
-    if (path === "/api/v1/events/rooting-observations") return json([]);
+    if (path.startsWith("/api/v1/history?")) {
+      const items = path.includes("entry_type=status")
+        ? []
+        : [
+            {
+              key: `event:${event.id}`,
+              category: "event",
+              source_kind: "event",
+              source_id: event.id,
+              subtype: event.kind,
+              title: "Observation",
+              context: "",
+              primary: {
+                kind: "plant",
+                id: event.target.id,
+                label: event.target.label,
+              },
+              related: [],
+              occurred_on: event.occurred_on,
+              occurred_at: null,
+              recorded_at: identity.created_at,
+              date_basis: "occurred",
+              status: null,
+              notes: event.notes,
+              identity: null,
+              photo: null,
+              photo_of: null,
+            },
+          ];
+      return json({ items, total: items.length, offset: 0, limit: 50 });
+    }
     throw new Error(`Unexpected request: ${path}`);
   });
   const user = userEvent.setup();
@@ -199,9 +228,9 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
   await user.click(screen.getByRole("button", { name: "Filters" }));
   await user.click(screen.getByRole("checkbox", { name: "Lifecycle" }));
   await user.click(screen.getByRole("button", { name: "Done" }));
-  expect(screen.getByRole("status")).toHaveTextContent(
-    "No Journal entries match this search or filter.",
-  );
+  expect(
+    await screen.findByText("No entries match this search or filter."),
+  ).toBeVisible();
 });
 
 test("Botanical identity detail is a cross-collection hub without implied lineage", async () => {
@@ -441,7 +470,7 @@ test("Botanical identity directory uses bounded local thumbnails and configured 
     }),
   ).toBeVisible();
   await waitFor(() => {
-    expect(directory.querySelectorAll("img")).toHaveLength(2);
+    expect(directory.querySelectorAll("img")).toHaveLength(1);
   });
   const images = Array.from(directory.querySelectorAll("img"));
   expect(images[0]?.getAttribute("src")).toMatch(/^blob:/);
@@ -449,12 +478,6 @@ test("Botanical identity directory uses bounded local thumbnails and configured 
     `/api/v1/botanical-identities/${identity.id}/cover-image/thumbnail`,
     expect.objectContaining({ credentials: "same-origin" }),
   );
-  expect(images[1]).toHaveAttribute(
-    "src",
-    externalCoverIdentity.compact_external_cover_url,
-  );
-  expect(images[1]).toHaveAttribute("loading", "lazy");
-  expect(images[1]).toHaveAttribute("referrerpolicy", "no-referrer");
   expect(fetch.mock.calls.some(([path]) => path.startsWith("https://"))).toBe(
     false,
   );

@@ -150,7 +150,7 @@ test("planned work stays planned, overdue is not shown as done, and Journal date
   await userEvent.click(open);
   expect(onOpen).toHaveBeenCalledOnce();
   expect(
-    within(timeline).getByRole("link", { name: "History" }),
+    within(timeline).getByRole("link", { name: "Journal, under Everything" }),
   ).toHaveAttribute("href", "#/history?subject_kind=plant");
 });
 

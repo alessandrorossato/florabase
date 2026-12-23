@@ -11,16 +11,15 @@ export const entryLabels = {
   status: t("eventData.lifecycle"),
 } as const;
 export type EntryCategory = keyof typeof entryLabels;
-export type EventFilter =
-  "all" | "care" | "observations" | "cultivation" | "status";
 
-export function eventSourceLabel(event: EventResponse): string {
+/** Where an entry comes from, or null for the operator's own: a Journal says that already. */
+export function eventSourceLabel(event: EventResponse): string | null {
   return event.harvest_id
     ? t("eventData.harvest")
     : event.operation_kind ||
         ["extraction", "reintegration"].includes(event.kind)
       ? t("eventData.collectionOperation")
-      : t("eventData.journal");
+      : null;
 }
 
 export const eventLabels: Record<EventResponse["kind"], string> = {
@@ -42,21 +41,6 @@ export const eventLabels: Record<EventResponse["kind"], string> = {
   watering: t("eventData.watering"),
   feeding: t("eventData.feeding"),
   other: t("eventData.other"),
-};
-
-const groups: Record<Exclude<EventFilter, "all">, EventResponse["kind"][]> = {
-  care: ["watering", "feeding"],
-  observations: ["observation", "flowering", "fruiting", "measurement"],
-  cultivation: [
-    "movement",
-    "repotting",
-    "pruning",
-    "treatment",
-    "harvest",
-    "extraction",
-    "reintegration",
-  ],
-  status: ["transfer", "death", "loss", "discarded"],
 };
 
 type Measurement = NonNullable<EventResponse["measurement"]>;
@@ -112,61 +96,6 @@ export function phenologyStage(event: EventResponse): string | null {
 export function formatPartialDate(value: EventResponse["occurred_on"]): string {
   if (!value) return t("eventData.dateNotRecorded");
   return formatIsoPartialDate(value);
-}
-
-export function filteredEvents(
-  events: EventResponse[],
-  filter: EventFilter | EntryCategory[],
-) {
-  const selection = Array.isArray(filter)
-    ? filter
-    : filter === "all"
-      ? []
-      : [filter];
-  return selection.length
-    ? events.filter(({ kind }) =>
-        selection.some((category) => groups[category].includes(kind)),
-      )
-    : events;
-}
-
-export function notebookEvents(events: EventResponse[]): EventResponse[] {
-  const stateActions = new Set<EventResponse["kind"]>([
-    "movement",
-    "transfer",
-    "death",
-    "loss",
-    "discarded",
-    "harvest",
-  ]);
-  return events.filter(
-    (event) =>
-      !event.harvest_id &&
-      !event.operation_kind &&
-      !["extraction", "reintegration"].includes(event.kind) &&
-      (!stateActions.has(event.kind) || Boolean(event.notes?.trim())),
-  );
-}
-
-export function searchJournal(
-  events: EventResponse[],
-  q: string,
-): EventResponse[] {
-  const query = q.trim().toLocaleLowerCase();
-  if (!query) return events;
-  return events.filter((event) =>
-    [
-      eventLabels[event.kind],
-      event.notes,
-      event.target.label,
-      event.target.botanical_identity.display_label,
-      event.destination_location?.display_path,
-      event.recipient,
-      event.measurement &&
-        `height ${event.measurement.value} ${event.measurement.unit}`,
-      event.phenology && phenophaseLabels[event.phenology.phase],
-    ].some((value) => value?.toLocaleLowerCase().includes(query)),
-  );
 }
 
 export const rootingStageLabels = {

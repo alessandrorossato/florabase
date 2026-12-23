@@ -37,7 +37,7 @@ coverage==7.15.4
     # via pytest-cov
 et-xmlfile==2.0.0
     # via openpyxl
-fastapi==0.168.1
+fastapi==0.168.3
     # via florabase-backend (pyproject.toml)
 greenlet==3.5.5
     # via sqlalchemy
@@ -116,9 +116,9 @@ pytest-cov==7.1.0
     # via florabase-backend (pyproject.toml)
 python-dotenv==1.2.3
     # via pydantic-settings
-python-multipart==0.0.34
+python-multipart==0.0.37
     # via florabase-backend (pyproject.toml)
-ruff==0.17.7
+ruff==0.17.8
     # via florabase-backend (pyproject.toml)
 sqlalchemy==2.0.59
     # via

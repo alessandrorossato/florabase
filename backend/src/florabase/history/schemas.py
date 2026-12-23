@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from florabase.collection_photos.schemas import PrimaryPhotoResponse
 from florabase.seed_lots.schemas import PartialDate
 
 
@@ -27,6 +28,18 @@ class HistorySubjectKind(StrEnum):
     HARVEST_INVENTORY = "harvest_inventory"
     SEED_LOT = "seed_lot"
     SCHEDULED_ACTIVITY = "scheduled_activity"
+
+
+class HistoryScope(StrEnum):
+    ALL = "all"
+    DIARY = "diary"
+
+
+class HistoryEntryType(StrEnum):
+    CARE = "care"
+    OBSERVATIONS = "observations"
+    CULTIVATION = "cultivation"
+    STATUS = "status"
 
 
 class HistoryReference(BaseModel):
@@ -60,6 +73,11 @@ class HistoryEntry(BaseModel):
     primary: HistoryReference
     related: list[HistoryReference] = Field(max_length=2)
     status: Literal["applied", "reversed"] | None
+    notes: str | None = None
+    identity: HistoryReference | None = None
+    # Whether the photo belongs to the entry itself or is the record's primary photo.
+    photo: PrimaryPhotoResponse | None = None
+    photo_of: Literal["entry", "record"] | None = None
 
 
 class HistoryResponse(BaseModel):

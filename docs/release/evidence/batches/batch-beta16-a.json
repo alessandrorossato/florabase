@@ -1,0 +1,85 @@
+{
+  "base": "2dc05929a7858efa18d257bf21548d5be3caaaf8",
+  "bootstrap": "2dc05929a7858efa18d257bf21548d5be3caaaf8",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta16-a",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones, which are kept intact."
+  },
+  "sources": [
+    {
+      "base": "2dc05929a7858efa18d257bf21548d5be3caaaf8",
+      "branch": "fix/safe-restore",
+      "claim": "9286d702266f",
+      "commits": [
+        "b153a2b99ee5295b4c4ac208e4d8329e089a35b5",
+        "fc84929cc806f7f56eb1ce50129c507c9fd2ea5c",
+        "8f751fd40ceff25c5c63f065a3d123f3cec0c7c3",
+        "98731ab0d14d0f56a9269b2aebb00155b8a02e96",
+        "e7ff04f72bfbcedf56f32ed8ad2d48fbdff854b2"
+      ],
+      "evidence": [
+        "docs/operate/backup-restore.md"
+      ],
+      "id": "RESTORE-SAFE-001",
+      "merge": "22e5c48b71678b938a979bda8e2cd3e4186087b3",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "e7ff04f72bfbcedf56f32ed8ad2d48fbdff854b2",
+      "writer": "claude-restore"
+    },
+    {
+      "base": "2dc05929a7858efa18d257bf21548d5be3caaaf8",
+      "branch": "fix/media-local-first-main",
+      "claim": "8d4ee8268549",
+      "commits": [
+        "b153a2b99ee5295b4c4ac208e4d8329e089a35b5",
+        "fc84929cc806f7f56eb1ce50129c507c9fd2ea5c",
+        "8f751fd40ceff25c5c63f065a3d123f3cec0c7c3",
+        "98731ab0d14d0f56a9269b2aebb00155b8a02e96",
+        "e7ff04f72bfbcedf56f32ed8ad2d48fbdff854b2",
+        "f5c8cda7c150362efba534268a78419f3533c40b",
+        "c62e0546657dcad21c530c653e049459eb6cfac0",
+        "ba9fb1ada8d1e898efeca891c276b2a7816403d8"
+      ],
+      "evidence": [
+        "docs/features/explore/media-library.md"
+      ],
+      "id": "MEDIA-LOCAL-001",
+      "merge": "814803dfc72c98153fe26beca403e5a402d62041",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "ba9fb1ada8d1e898efeca891c276b2a7816403d8",
+      "writer": "claude-batch-a-media"
+    },
+    {
+      "base": "2dc05929a7858efa18d257bf21548d5be3caaaf8",
+      "branch": "feat/journal-timeline-001-main",
+      "claim": "35f93bd960dc",
+      "commits": [
+        "b153a2b99ee5295b4c4ac208e4d8329e089a35b5",
+        "fc84929cc806f7f56eb1ce50129c507c9fd2ea5c",
+        "8f751fd40ceff25c5c63f065a3d123f3cec0c7c3",
+        "98731ab0d14d0f56a9269b2aebb00155b8a02e96",
+        "e7ff04f72bfbcedf56f32ed8ad2d48fbdff854b2",
+        "f5c8cda7c150362efba534268a78419f3533c40b",
+        "c62e0546657dcad21c530c653e049459eb6cfac0",
+        "ba9fb1ada8d1e898efeca891c276b2a7816403d8",
+        "4c77b12bf261a7e521564a54afcbb8691c98b936",
+        "9a42725d9c989b914892e7bf88eb32d2aae17301",
+        "347a26b2914eb394b8ffc407149915a795607024"
+      ],
+      "evidence": [
+        "docs/features/activity/operational-history.md"
+      ],
+      "id": "JOURNAL-TIMELINE-001",
+      "merge": "38afa28315b7030286ebd2bae1e8763b65598539",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "347a26b2914eb394b8ffc407149915a795607024",
+      "writer": "claude-batch-a-journal"
+    }
+  ],
+  "summary": "Safer restore, stored images only, Journal and History in one page",
+  "version": 1
+}

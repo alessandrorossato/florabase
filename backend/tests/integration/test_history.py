@@ -19,8 +19,10 @@ from florabase.harvests.inventory_schemas import DispositionCreate
 from florabase.harvests.model import Harvest
 from florabase.harvests.service import write_harvest
 from florabase.history.schemas import HistoryCategory as Category
+from florabase.history.schemas import HistoryEntryType as EntryType
+from florabase.history.schemas import HistoryScope as Scope
 from florabase.history.schemas import HistorySubjectKind as Subject
-from florabase.history.service import history_statement, list_history
+from florabase.history.service import attach_photos, history_statement, list_history
 from florabase.locations.model import Location
 from florabase.plants.model import Plant
 from florabase.plants.schemas import PlantExtractionCreate
@@ -710,3 +712,95 @@ def test_primary_record_multiselect_combines_with_fact_search_year_and_paging(db
     )
     assert tail.total == 2
     assert {combined.items[0].primary.id, tail.items[0].primary.id} == {plant.id, sowing.id}
+
+
+def test_diary_scope_entry_types_notes_and_photos(db: Session) -> None:
+    from uuid import uuid7
+
+    from florabase.attachments.model import Attachment
+    from florabase.collection_photos.model import (
+        CollectionPrimaryPhoto,
+        LocalCollectionPhoto,
+        MediaAsset,
+    )
+
+    plant, group, identity = fixtures(db)
+    plant.lifecycle = group.lifecycle = "active"
+    db.flush()
+
+    def write(target: Any, kind: str, notes: str | None = None, **extra: Any) -> Event:
+        target_kind: Any = "plant" if isinstance(target, Plant) else "plant_group"
+        return create_event(
+            db,
+            target_kind,
+            target.id,
+            EventCreate.model_validate({"kind": kind, "notes": notes, **extra}),
+        )
+
+    watering = write(plant, "watering")
+    observation = write(group, "observation", "First true leaves")
+    silent_move = write(plant, "movement", destination_location_id=plant.location_id)
+    noted_move = write(
+        plant, "movement", "Too hot by the window", destination_location_id=plant.location_id
+    )
+    write_harvest(db, data(plant, notes="Dry pods", items=[{"material_kind": "seed"}]))
+    transfer, _ = transfer_target(db, "plant", plant.id, TransferCreate(notes="For a friend"))
+    db.flush()
+
+    everything = list_history(db)
+    assert everything.total == 6
+    assert next(row for row in everything.items if row.source_kind == "harvest").notes == "Dry pods"
+
+    diary = list_history(db, scope=Scope.DIARY)
+    # The harvest, the transfer operation and the unannotated move are not diary entries.
+    assert diary.total == 3
+    assert {row.source_id for row in diary.items} == {watering.id, observation.id, noted_move.id}
+    assert silent_move.id in {row.source_id for row in everything.items}
+    entry = next(row for row in diary.items if row.source_id == observation.id)
+    assert entry.notes == "First true leaves"
+    assert entry.identity is not None
+    assert entry.identity.kind == "botanical_identity"
+    assert entry.identity.id == group.botanical_identity_id
+
+    def ids(*types: EntryType, **options: Any) -> set[Any]:
+        return {row.source_id for row in list_history(db, entry_types=types, **options).items}
+
+    assert ids(EntryType.CARE) == {watering.id}
+    assert ids(EntryType.CARE, EntryType.OBSERVATIONS) == {watering.id, observation.id}
+    assert ids(EntryType.CULTIVATION, scope=Scope.DIARY) == {noted_move.id}
+    assert ids(EntryType.STATUS) == {transfer.id}
+    assert ids(q="true leaves") == {observation.id}
+    assert len(ids(q=identity.scientific_name)) == 6
+
+    links = {}
+    for index, owner in enumerate(({"plant_id": plant.id}, {"event_id": noted_move.id})):
+        attachment_id = uuid7()
+        db.add(
+            Attachment(
+                id=attachment_id,
+                storage_key=f"objects/{attachment_id.hex[:2]}/{attachment_id.hex}",
+                original_filename="photo.jpg",
+                media_type="image/jpeg",
+                byte_size=100,
+                sha256=f"{index:064x}",
+                state="active",
+            )
+        )
+        db.flush()
+        asset = MediaAsset(kind="local", attachment_id=attachment_id, state="active")
+        db.add(asset)
+        db.flush()
+        link = LocalCollectionPhoto(media_asset_id=asset.id, **owner)
+        db.add(link)
+        db.flush()
+        links[index] = link
+    db.add(CollectionPrimaryPhoto(plant_id=plant.id, local_collection_photo_id=links[0].id))
+    db.flush()
+    rows = {row.source_id: row for row in attach_photos(db, list_history(db)).items}
+    own, record = rows[noted_move.id], rows[watering.id]
+    assert own.photo is not None
+    assert (own.photo_of, own.photo.photo_id) == ("entry", links[1].id)
+    assert record.photo is not None
+    assert (record.photo_of, record.photo.photo_id) == ("record", links[0].id)
+    assert rows[observation.id].photo is None
+    assert rows[observation.id].photo_of is None

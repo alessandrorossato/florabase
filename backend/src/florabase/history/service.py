@@ -1,15 +1,19 @@
 """One bounded SQL projection, with deduplication before global filtering/pagination."""
 
 from typing import Any
+from typing import cast as typing_cast
+from uuid import UUID
 
 from sqlalchemy import (
     Integer,
     Select,
     String,
+    and_,
     case,
     cast,
     func,
     literal,
+    null,
     or_,
     select,
     true,
@@ -18,7 +22,11 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, JSONPATH
 from sqlalchemy.orm import Session, aliased
 
+from florabase.attachments.model import Attachment, AttachmentState
 from florabase.botanical_identities.model import BotanicalIdentity
+from florabase.collection_photos.model import LocalCollectionPhoto, MediaAsset
+from florabase.collection_photos.primary import PrimaryTarget, primary_summaries
+from florabase.collection_photos.schemas import PrimaryPhotoResponse
 from florabase.cuttings.model import PropagationAttempt, RootingObservation, VegetativeLot
 from florabase.events.model import Event
 from florabase.harvests.conversion_model import HarvestSeedLotConversion as Conversion
@@ -28,7 +36,9 @@ from florabase.harvests.model import Harvest, HarvestItem
 from florabase.history.schemas import (
     HistoryCategory,
     HistoryEntry,
+    HistoryEntryType,
     HistoryResponse,
+    HistoryScope,
     HistorySubjectKind,
 )
 from florabase.locations.model import Location
@@ -69,6 +79,19 @@ def _ref(kind: Any, record_id: Any, label: Any, harvest_id: Any = None) -> Any:
     )
 
 
+def _identity_ref(identity: Any) -> Any:
+    # Same shape as format_identity_display_label: scientific name, cultivar group, cultivar.
+    label = func.concat(
+        identity.scientific_name,
+        case((identity.cultivar_group.is_not(None), " " + identity.cultivar_group), else_=""),
+        case(
+            (identity.cultivar_name.is_not(None), " \u2018" + identity.cultivar_name + "\u2019"),
+            else_="",
+        ),
+    )
+    return case((identity.id.is_not(None), _ref("botanical_identity", identity.id, label)))
+
+
 def _branch(
     source: str,
     record: Any,
@@ -84,6 +107,8 @@ def _branch(
     related: Any = None,
     status: Any = None,
     suffix: str = "",
+    notes: Any = None,
+    identity: Any = BotanicalIdentity,
 ) -> Select[Any]:
     stamp = instant if instant is not None else record.created_at
     # Cast NULLs explicitly so each UNION column has one PostgreSQL type.
@@ -117,6 +142,10 @@ def _branch(
         primary.label("primary"),
         (related if related is not None else func.jsonb_build_array()).label("related"),
         cast(status, String).label("status"),
+        cast(notes, String).label("notes"),
+        (_identity_ref(identity) if identity is not None else cast(null(), JSONB)).label(
+            "identity"
+        ),
     )
 
 
@@ -195,6 +224,7 @@ def candidates() -> Any:
             ),
             related=event_refs,
             status=Receipt.status,
+            notes=Event.notes,
         )
         .select_from(Event)
         .outerjoin(Plant, Plant.id == Event.plant_id)
@@ -235,6 +265,7 @@ def candidates() -> Any:
                 case((materials.c.count == 1, " material line"), else_=" material lines"),
             ),
             related=func.jsonb_build_array(source),
+            notes=Harvest.notes,
         )
         .select_from(Harvest)
         .join(materials, materials.c.harvest_id == Harvest.id)
@@ -372,6 +403,8 @@ def candidates() -> Any:
             related=func.jsonb_build_array(
                 _ref("harvest", Harvest.id, func.coalesce(Harvest.label, "Harvest"))
             ),
+            notes=Disposition.notes,
+            identity=None,
         )
         .select_from(Disposition)
         .join(Inventory, Inventory.id == Disposition.inventory_id)
@@ -429,6 +462,7 @@ def candidates() -> Any:
                 ),
                 else_="Rooted count unrecorded",
             ),
+            notes=RootingObservation.notes,
         )
         .select_from(RootingObservation)
         .join(
@@ -568,6 +602,46 @@ def candidates() -> Any:
     ).subquery()
 
 
+# Event kinds behind each Journal entry type.
+_ENTRY_TYPES: dict[HistoryEntryType, tuple[str, ...]] = {
+    HistoryEntryType.CARE: ("watering", "feeding"),
+    HistoryEntryType.OBSERVATIONS: ("observation", "flowering", "fruiting", "measurement"),
+    HistoryEntryType.CULTIVATION: (
+        "movement",
+        "repotting",
+        "pruning",
+        "treatment",
+        "harvest",
+        "extraction",
+        "reintegration",
+    ),
+    HistoryEntryType.STATUS: ("transfer", "death", "loss", "discarded"),
+}
+# Recorded by an action elsewhere: part of the diary only when the operator added a note.
+_ACTION_KINDS = ("movement", "transfer", "death", "loss", "discarded", "harvest")
+
+
+def _diary(rows: Any) -> Any:
+    """What the operator wrote: Journal entries and rooting checks, not system operations."""
+    return or_(
+        rows.c.source_kind == "rooting_observation",
+        and_(
+            rows.c.source_kind == "event",
+            rows.c.status.is_(None),
+            rows.c.subtype.not_in(["extraction", "reintegration"]),
+            or_(rows.c.subtype.not_in(_ACTION_KINDS), rows.c.notes.is_not(None)),
+        ),
+    )
+
+
+def _entry_types(rows: Any, entry_types: tuple[HistoryEntryType, ...]) -> Any:
+    kinds = [kind for entry_type in entry_types for kind in _ENTRY_TYPES[entry_type]]
+    matches = and_(rows.c.source_kind == "event", rows.c.subtype.in_(kinds))
+    if HistoryEntryType.OBSERVATIONS in entry_types:
+        return or_(matches, rows.c.source_kind == "rooting_observation")
+    return matches
+
+
 def history_statement(
     *,
     categories: tuple[HistoryCategory, ...] = (),
@@ -576,6 +650,8 @@ def history_statement(
     offset: int = 0,
     limit: int = 50,
     q: str = "",
+    scope: HistoryScope = HistoryScope.ALL,
+    entry_types: tuple[HistoryEntryType, ...] = (),
 ) -> Select[Any]:
     rows = candidates()
     utc = func.timezone("UTC", rows.c.sort_stamp)
@@ -615,8 +691,14 @@ def history_statement(
                 rows.c.primary["label"].astext.icontains(q.strip(), autoescape=True),
                 related_labels.icontains(q.strip(), autoescape=True),
                 source_label.icontains(q.strip(), autoescape=True),
+                rows.c.notes.icontains(q.strip(), autoescape=True),
+                rows.c.identity["label"].astext.icontains(q.strip(), autoescape=True),
             )
         )
+    if scope is HistoryScope.DIARY:
+        filtered = filtered.where(_diary(rows))
+    if entry_types:
+        filtered = filtered.where(_entry_types(rows, entry_types))
     if categories:
         filtered = filtered.where(rows.c.category.in_([c.value for c in categories]))
     if subject_kind:
@@ -667,6 +749,8 @@ def list_history(
     offset: int = 0,
     limit: int = 50,
     q: str = "",
+    scope: HistoryScope = HistoryScope.ALL,
+    entry_types: tuple[HistoryEntryType, ...] = (),
 ) -> HistoryResponse:
     rows = (
         database.execute(
@@ -677,6 +761,8 @@ def list_history(
                 offset=offset,
                 limit=limit,
                 q=q,
+                scope=scope,
+                entry_types=entry_types,
             )
         )
         .mappings()
@@ -707,3 +793,54 @@ def list_history(
             )
         )
     return HistoryResponse(items=items, total=rows[0]["total"], offset=offset, limit=limit)
+
+
+_PHOTO_SOURCES = {"event", "harvest", "rooting_observation"}
+
+
+def attach_photos(database: Session, response: HistoryResponse) -> HistoryResponse:
+    """Add one photo per entry: its own first, otherwise its record's primary photo.
+
+    Kept apart from the projection so that callers without photos stay at one query. The
+    number of queries depends on the record kinds on the page, never on the number of rows.
+    """
+    entries = [entry for entry in response.items if entry.source_kind in _PHOTO_SOURCES]
+    event_ids = [entry.source_id for entry in entries if entry.source_kind == "event"]
+    own: dict[UUID, PrimaryPhotoResponse] = {}
+    if event_ids:
+        for event_id, photo_id, asset_id in database.execute(
+            select(
+                LocalCollectionPhoto.event_id,
+                LocalCollectionPhoto.id,
+                LocalCollectionPhoto.media_asset_id,
+            )
+            .join(MediaAsset, MediaAsset.id == LocalCollectionPhoto.media_asset_id)
+            .join(Attachment, Attachment.id == MediaAsset.attachment_id)
+            .where(
+                LocalCollectionPhoto.event_id.in_(event_ids),
+                Attachment.state == AttachmentState.ACTIVE,
+            )
+            .order_by(LocalCollectionPhoto.created_at, LocalCollectionPhoto.id)
+        ):
+            own.setdefault(
+                event_id,
+                PrimaryPhotoResponse(
+                    kind="local",
+                    photo_id=photo_id,
+                    thumbnail_url=f"/api/v1/media-assets/{asset_id}/thumbnail",
+                ),
+            )
+    records: dict[str, set[UUID]] = {}
+    for entry in entries:
+        if entry.source_id not in own:
+            records.setdefault(entry.primary.kind, set()).add(entry.primary.id)
+    primary = {
+        kind: primary_summaries(database, typing_cast(PrimaryTarget, kind), sorted(ids))
+        for kind, ids in records.items()
+    }
+    for entry in entries:
+        if entry.source_id in own:
+            entry.photo, entry.photo_of = own[entry.source_id], "entry"
+        elif photo := primary[entry.primary.kind].get(entry.primary.id):
+            entry.photo, entry.photo_of = photo, "record"
+    return response

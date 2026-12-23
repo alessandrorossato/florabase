@@ -17,10 +17,9 @@
   32 MiB requests for multipart overhead; SVG and other active or unsupported content is rejected.
   Metadata and content retrieval require the owner session and use private, no-store responses.
 - An external media reference stores validated HTTPS image and source URLs with attribution.
-  Metadata writes, reads and migrations make no request to the image host. **Preview once**
-  separately authorizes the browser to load a remote image in Media detail, Quick Preview or
-  Photos. The UI discloses the remote host and the browser sends no referrer. The preview stores
-  no snapshot and has no automatic retry.
+  Metadata writes, reads and migrations make no request to the image host. Media, Quick Preview and
+  Photos show only the copy stored in Florabase and never load a remote image in the browser; a
+  link without a stored copy shows a placeholder and offers **Save local copy**.
 - Whenever the owner adds an external image URL in Media, Photos or identity covers, Florabase
   triggers **Save local copy** through authenticated, CSRF-protected endpoints (and offers
   **Refresh local copy** on media detail). The guarded backend fetch validates every destination and
@@ -31,11 +30,9 @@
   backfilled or fetched automatically in the background, and demo read-only /
   `demo_external_lookup_disabled` guards continue to block remote fetches in demo mode.
   [Media-library fetch safety](../features/explore/media-library.md#fetch-safety-and-snapshot-concurrency)
-- Saving an external BotanicalIdentity cover requires a separate privacy acknowledgement. For a
-  cover without a saved local copy, that acknowledgement permits later automatic browser display
-  on the identity detail page. The browser sends no referrer, and Florabase adds no record or
-  session data to the image URL. Failed image loads have no automatic retry. Media previews and
-  online map tiles have their own controls.
+- An external BotanicalIdentity cover is shown only from its stored copy. A cover that is still a
+  link shows a placeholder with **Save local copy**, and the browser never contacts the image host.
+  Online map tiles have their own control.
 - Collection origins uses local geography by default. Optional configured online tiles require an
   explicit visitor action and disclose IP, map tile area and app origin under the provider policy.
   Cross-origin Referer contains only the origin; no record path/query/hash. A tile error removes the

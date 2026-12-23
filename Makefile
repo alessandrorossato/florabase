@@ -170,7 +170,7 @@ backup: ## Create coordinated PostgreSQL and attachment-volume backup artifacts
 restore: ## Restore database and attachments; see docs/operate/backup-restore.md
 	@test -n "$(FILE)" || { echo 'FILE is required'; exit 2; }
 	@test -n "$(ATTACHMENTS_FILE)" || { echo 'ATTACHMENTS_FILE is required'; exit 2; }
-	FILE="$(FILE)" ATTACHMENTS_FILE="$(ATTACHMENTS_FILE)" CONFIRM_REPLACE="$(CONFIRM_REPLACE)" CONFIRM_DATABASE="$(CONFIRM_DATABASE)" ./scripts/restore.sh
+	FILE="$(FILE)" ATTACHMENTS_FILE="$(ATTACHMENTS_FILE)" CONFIRM_REPLACE="$(CONFIRM_REPLACE)" CONFIRM_DATABASE="$(CONFIRM_DATABASE)" BACKUP_DIR="$(BACKUP_DIR)" SAFETY_COPY="$(SAFETY_COPY)" ./scripts/restore.sh
 
 health: ## Verify frontend, liveness, and database readiness through the proxy
 	./scripts/health.sh
@@ -270,6 +270,9 @@ smoke-workflow-cleanup: ## Exercise exact cleanup on synthetic Docker fixtures
 
 smoke-migration-cycle: ## Probe FULL migration execution/failure and PostgreSQL cleanup on disposable fixtures
 	@python3 ./scripts/smoke-migration-cycle.py
+
+smoke-restore: ## Exercise make restore, its failures and its safety copy on disposable stacks
+	@python3 ./scripts/smoke-restore.py
 
 smoke-workflow-resources: ## Prove retirement and protected-project isolation on unique synthetic Docker state
 	@python3 ./scripts/smoke-workflow-resources.py
@@ -372,6 +375,7 @@ WORKFLOW_RUFF_FILES := \
 	/workflow/test-workflow-cleanup.py \
 	/workflow/smoke-workflow-resources.py \
 	/workflow/smoke-migration-cycle.py \
+	/workflow/smoke-restore.py \
 	/workflow/workflow_environment.py \
 	/workflow/sourcing_preview.py \
 	/workflow/test-environment-workflow.py \
@@ -434,6 +438,7 @@ WORKFLOW_MYPY_STRICT_FILES := \
 	/workflow/feature-tree-fingerprint.py \
 	/workflow/smoke-workflow-resources.py \
 	/workflow/smoke-migration-cycle.py \
+	/workflow/smoke-restore.py \
 	/workflow/workflow_environment.py \
 	/workflow/sourcing_preview.py \
 	/workflow/smoke-environment-workflow.py \

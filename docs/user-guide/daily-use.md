@@ -11,8 +11,7 @@ collection:
 
 - **Next work** counts scheduled activities that are **Overdue**, **Due today**, or coming up in the
   **Next 7 days**, and lists the next due items with a link to **Open Schedule**.
-- **Recent activity** shows your latest **Journal** observations and collection **History**
-  operations side by side.
+- **Recent activity** shows your latest **Journal** entries and collection changes side by side.
 - **Record** gives you one-click buttons for **Add Journal entry**, **Record harvest**, **Record
   sowing**, **Take or add cuttings**, **Move plants / groups**, **Complete scheduled work**, and
   **Schedule activity**.
@@ -100,8 +99,16 @@ Try recording three entries in a row on the same plant or group:
 2. A `Repotting` or `Flowering` entry choosing **Another date** (with a complete or partial date).
 3. An `Observation` or `Pruning` entry choosing **Date unknown**.
 
-All three appear in the record's **Activity** tab (and in **Activity** → **Journal** across your
+All three appear in the record's **Journal** tab (and in **Activity** → **Journal** across your
 whole collection), clearly showing each entry's exact, partial, or unknown date.
+
+### Read the Journal across your collection
+
+Open **Activity** → **Journal** to read your entries day by day, newest first. Your note is the main
+text; the type of entry and the plant are on the line below, and the photo is on the right. Choose
+**Everything** instead of **Diary** to also see sowings, germination counts, harvests, moves and other
+changes. Use the search box to find a word in your notes or a plant's name, and **Filters** to narrow
+by type (**Everything** can also filter by item type and year).
 
 ## Photos and choosing a primary photo
 
@@ -111,7 +118,7 @@ photo).
 
 ### Upload a photo to a Journal entry
 
-1. On a **Plant** or **Plant group** detail page, open the **Activity** tab.
+1. On a **Plant** or **Plant group** detail page, open the **Journal** tab.
 2. Find the Journal entry you want to illustrate and click **Photos** on that entry's row.
 3. In the entry's photos dialog, click **Add new media**.
 4. Under **Image file**, choose a JPEG, PNG, or WebP image from your device.
@@ -164,13 +171,13 @@ photos of your seed lots, sowings, plants, groups and harvests stay with those r
 3. In the **Set identity cover** dialog, choose where the image comes from:
    - **Upload local image**: choose an **Image file** (JPEG, PNG, or WebP; maximum 25 MiB).
    - **Use external image**: paste the **Image URL** (the image itself) and the **Source/page URL**
-     (the page where you found it), then tick the privacy notice. Florabase downloads and stores a
-     protected local copy automatically while keeping the source URL recorded.
+     (the page where you found it). Florabase downloads and stores a protected local copy
+     automatically while keeping the source URL recorded.
 4. Click **Save cover**.
 
 To replace the image later, click **Change cover**; to drop it, click **Remove cover**. Removing a
-cover keeps the image in the shared media library. If an external cover has no local copy yet, the
-**Photos** tab offers **Save local copy**.
+cover keeps the image in the shared media library. If an external cover has no local copy yet, a
+placeholder is shown and the **Photos** tab offers **Save local copy**.
 
 <!-- TODO(DOC-04 screenshot): Botanical identity Media tab with a cover image, highlight Change cover and Collection record photos -->
 

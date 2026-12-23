@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError } from "../auth/api";
 import { AuthContext, type AuthContextValue } from "../auth/context";
-import { entryLabels, eventLabels, filteredEvents } from "../events/eventData";
+import { entryLabels, eventLabels } from "../events/eventData";
 import { EventJournal } from "../events/EventJournal";
 import * as eventApi from "../events/api";
 import { LocationScreen } from "../locations/LocationScreen";
@@ -372,29 +372,10 @@ test("single EventJournal supports Watering and Feeding and filters under Care (
     },
   ]);
 
-  // Verify eventData labels and Care filter group.
+  // Verify eventData labels.
   expect(entryLabels.care).toBe("Care");
   expect(eventLabels.watering).toBe("Watering");
   expect(eventLabels.feeding).toBe("Feeding");
-  expect(
-    filteredEvents(
-      [
-        {
-          id: "1",
-          kind: "watering",
-        } as unknown as eventApi.EventResponse,
-        {
-          id: "2",
-          kind: "feeding",
-        } as unknown as eventApi.EventResponse,
-        {
-          id: "3",
-          kind: "repotting",
-        } as unknown as eventApi.EventResponse,
-      ],
-      "care",
-    ).map((e) => e.kind),
-  ).toEqual(["watering", "feeding"]);
 
   // Verify EventJournal shows Care filter and Watering/Feeding in Entry type picker.
   render(
