@@ -35,6 +35,9 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"florabase.town_search" = ["data/*"]
+
 [tool.pytest.ini_options]
 addopts = "--strict-config --strict-markers --cov=florabase --cov-report=term-missing --cov-fail-under=90"
 testpaths = ["tests", "scripts/test_check_api_routes.py"]

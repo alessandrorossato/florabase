@@ -11,6 +11,7 @@ import {
   type FormError,
 } from "../../components/form/formErrors";
 import { ErrorState, LoadingState } from "../../components/WorkspaceUI";
+import { useIdentityNames } from "../../components/recordPresentation";
 import { useUnsavedChangesGuard } from "../../components/useUnsavedChangesGuard";
 import {
   closeCollectionPage,
@@ -428,6 +429,7 @@ function MotherPicker({
   const [kind, setKind] = useState<"plant" | "plant_group">(
     lot.mother_plant_group_id ? "plant_group" : "plant",
   );
+  const identityNames = useIdentityNames();
   const [data, retry] = useCuttingData<(PlantResponse | PlantGroupResponse)[]>(
     kind === "plant" ? "/api/v1/plants" : "/api/v1/plant-groups",
   );
@@ -475,6 +477,10 @@ function MotherPicker({
                 .map((item) => ({
                   id: item.id,
                   label: item.label ?? item.botanical_identity.display_label,
+                  ...identityNames(
+                    item.botanical_identity_id,
+                    item.label ?? item.botanical_identity.display_label,
+                  ),
                 }))
             : []
         }

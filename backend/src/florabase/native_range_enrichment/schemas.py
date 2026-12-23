@@ -36,13 +36,17 @@ class RangeChoice(BaseModel):
     code: str | None
     change: Literal["ADD", "KEEP", "CURRENT-ONLY"]
     assertions: list[str] = Field(default_factory=list)
+    # "part" when the source names only some areas of this country; the areas are listed.
+    coverage: Literal["whole", "part"] = "whole"
+    areas: list[str] = Field(default_factory=list)
 
 
 class SourceAssertion(BaseModel):
     assertion_id: str
     original: dict[str, str]
     status: Literal["native", "introduced", "qualified"]
-    mapping: Literal["equivalent", "unresolved", "partial", "unsupported_split"]
+    # "partial" only occurs in evidence frozen before crosswalk v3.
+    mapping: Literal["equivalent", "part_of_country", "unresolved", "partial", "unsupported_split"]
     note: str
     place_ids: list[UUID] = Field(default_factory=list)
 
@@ -79,7 +83,7 @@ class ProposalResponse(ProposalEvidence):
 
 class ApplyWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    selected_place_ids: list[UUID] = Field(min_length=1, max_length=100)
+    selected_place_ids: list[UUID] = Field(min_length=1, max_length=300)
 
     @model_validator(mode="after")
     def unique_selection(self) -> ApplyWrite:

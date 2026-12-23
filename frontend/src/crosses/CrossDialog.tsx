@@ -16,6 +16,7 @@ import {
   formErrorsFrom,
   type FormError,
 } from "../components/form/formErrors";
+import { useIdentityNames } from "../components/recordPresentation";
 import { TaskDialog } from "../components/TaskDialog";
 import { OccurrenceDateChoice } from "../events/OccurrenceDateChoice";
 import { listPlantGroups, listPlants } from "../plants/api";
@@ -57,6 +58,7 @@ function todayDate(): PartialDate {
 interface Choice {
   id: string;
   label: string;
+  identityId: string;
 }
 
 export function CrossDialog({
@@ -73,6 +75,7 @@ export function CrossDialog({
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const id = useId();
+  const identityNames = useIdentityNames();
   const [kind, setKind] = useState<PollenKind>("plant");
   const [pollenId, setPollenId] = useState("");
   const [external, setExternal] = useState("");
@@ -110,10 +113,12 @@ export function CrossDialog({
           plant: usable(plants, "plant").map((row) => ({
             id: row.id,
             label: `${row.label ?? t("crossDialog.unlabelledPlant")} · ${row.botanical_identity.display_label}`,
+            identityId: row.botanical_identity.id,
           })),
           plant_group: usable(groups, "plant_group").map((row) => ({
             id: row.id,
             label: `${row.label ?? t("crossDialog.unlabelledPlantGroup")} · ${row.botanical_identity.display_label}`,
+            identityId: row.botanical_identity.id,
           })),
         });
         setLoadError(false);
@@ -281,7 +286,10 @@ export function CrossDialog({
                   : t("crossDialog.pollenPlantGroup")
               }
               value={pollenId}
-              choices={choices[kind]}
+              choices={choices[kind].map(({ identityId, ...choice }) => ({
+                ...choice,
+                ...identityNames(identityId, choice.label),
+              }))}
               disabled={busy}
               required
               onChange={setPollenId}

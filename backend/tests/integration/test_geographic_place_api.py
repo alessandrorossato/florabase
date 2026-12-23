@@ -249,6 +249,58 @@ def test_delete_blocks_children_and_direct_provenance_references(
     assert conflict["detail"]["code"] == "geographic_place_has_suppliers"
 
 
+def test_directory_totals_include_places_beneath(
+    authenticated_browser: tuple[str, str],
+) -> None:
+    codes = ("001", "150", "142", "IT", "FR")
+    before = {code: _canonical(authenticated_browser, code) for code in codes}
+    _, _, town = mutate(
+        authenticated_browser,
+        "POST",
+        "/api/v1/geographic-places",
+        {"name": "Subtree town", "parent_id": before["IT"]["id"], "place_type": "city_town"},
+    )
+    _, _, identity = mutate(
+        authenticated_browser,
+        "POST",
+        "/api/v1/botanical-identities",
+        {"scientific_name": "Testa subarborea"},
+    )
+    status, _, _ = mutate(
+        authenticated_browser,
+        "POST",
+        "/api/v1/seed-lots",
+        {
+            "botanical_identity_id": identity["id"],
+            "source_kind": "self_collected",
+            "material_provenance_place_id": town["id"],
+        },
+    )
+    assert status == 201
+    for code in ("IT", "FR"):
+        status, _, _ = mutate(
+            authenticated_browser,
+            "POST",
+            f"/api/v1/botanical-identities/{identity['id']}/profile/native-ranges",
+            {"geographic_place_id": before[code]["id"]},
+        )
+        assert status == 201
+
+    after = {code: _canonical(authenticated_browser, code) for code in codes}
+
+    def added(code: str, field: str) -> int:
+        return int(str(after[code][field])) - int(str(before[code][field]))
+
+    for code in ("001", "150", "IT"):
+        assert added(code, "subtree_direct_usage_count") == 1
+        assert added(code, "direct_usage_count") == 0
+        # Italy and France name the same species: Europe and World count it once.
+        assert added(code, "subtree_native_range_count") == 1
+    assert added("FR", "subtree_direct_usage_count") == 0
+    assert added("FR", "subtree_native_range_count") == 1
+    assert added("142", "subtree_native_range_count") == 0
+
+
 def test_concurrent_opposite_reparents_cannot_persist_a_cycle(database_engine: Engine) -> None:
     with Session(database_engine) as database:
         world = database.scalar(select(GeographicPlace).where(GeographicPlace.source_code == "001"))

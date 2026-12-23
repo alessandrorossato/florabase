@@ -55,6 +55,55 @@
   whole frontend suite, typecheck, ESLint and the stylelint ratchet; a browser look on a showcase UAT
   instance at 1440 and 390 px, light and dark. FULL belongs to the batch.
 
+## 2026-12-23 — Native ranges by country and a clearer Reference tab
+
+- On `feat/native-range-countries` from `origin/main` `2dc05929` (writers `claude-beta16`, then
+  `claude-reference-tab`). Crosswalk v3 classifies all 369 WGSRPD level-3 units: one country, part of
+  a country, or several countries, which stay text
+  ([guide](features/explore/native-range-enrichment.md)). On the WCVP v16 index 82.3% of the 418,912
+  eligible taxa with a native range are now placed in full, 11.4% in part and 6.3% not at all. Of the
+  40 areas of *Clitoria ternatea* 37 are placed (34 countries), and all 9 of *Ceiba speciosa*.
+- The identity's Reference tab shows open points, known facts with their source, what each source
+  added, then a closed Advanced part with the taxonomy, reconciliation and GBIF panels and the
+  exclusions. `?tab=source` and `?tab=taxonomy` open it. The Overview has one way to add a synonym
+  and no usage list; the delete dialog keeps it. No migration; the API gains optional fields only.
+- Checks: typecheck, ESLint, Stylelint, Prettier, all Vitest files, mypy, Ruff, OpenAPI and schema
+  drift, 86 focused unit tests, the affected integration modules, and a browser check at 1440 px and
+  390 px against a mocked API with the real v16 areas. In `SessionRecovery.test.tsx` the Plant draft
+  test fails here on `main` too, also when run alone. Open: a real phone, canonical FULL.
+- Review fixes: an area across several countries stays open when WCVP names one of them through
+  another area (`GRB` and `IRE`), and closes as soon as the owner records the missing country; a
+  country recorded by hand first is no longer credited to WCVP; a link from another WCVP release
+  leaves a recorded range alone; closing the editor gives focus back to its button.
+
+## 2026-12-23 — Material pickers search common names
+
+- On `fix/common-name-search` from `origin/main` `2dc05929` (writer `claude-beta16`). Identity pickers
+  already searched common names; pickers of plants, groups, seed lots, sowings and cuttings lots only
+  saw the record label and the botanical name. `useIdentityNames` adds the identity's names from the
+  shell's identity read, now also done on `record` and `acquisitions`. Schedule targets search them on
+  the server. No migration, no API contract change.
+- Checks: typecheck, ESLint on touched folders, Prettier, mypy, Ruff, focused Vitest runs and the
+  Schedule integration module (18 passed). Open: phone check, independent review, canonical FULL.
+
+## 2026-12-23 — Places totals, provenance point on a map, acquisition form
+
+- On `feat/places-origins-acquisitions` (writer `claude-places`, based on
+  `feat/native-range-countries`, merged up to `f1fa2432`; no migration): `GEOGRAPHY-004`, `PROVENANCE-MAP-001` and
+  `ACQUISITION-002`. The operator approved the three sketches on 2026-12-23.
+- The Geographic Places API adds four subtree counts; direct counts and deletion rules are unchanged.
+  New `GET /api/v1/towns` reads a list shipped with the backend.
+- Checks: ruff; focused backend unit tests; integration tests for acquisitions (15 passed) and for
+  places and provenance sites (9 passed); frontend typecheck, eslint on the changed folders and
+  the whole vitest suite; pages viewed in a browser with sample data. FULL not run on this branch.
+- One `SessionRecovery.test.tsx` test ("reauthentication preserves EditWorkspace Plant draft") fails often
+  here and on the base commit `d406f3f6` alike, so it comes from the base branch.
+- Town list: GeoNames `cities1000` of 2026-12-23, reduced to 162,556 towns (4.4 MB compressed, about
+  10 MB in memory after the first search, 6 to 14 ms per search measured in the development
+  container). Source, checksums and changes are in the
+  [notice](../backend/src/florabase/town_search/data/GEONAMES-NOTICE.md). The operator approved the
+  download on 2026-12-23.
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).

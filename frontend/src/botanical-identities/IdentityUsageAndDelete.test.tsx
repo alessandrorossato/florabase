@@ -5,7 +5,6 @@ import { ApiError } from "../auth/api";
 import { acquireTestAuth } from "../test/auth";
 import * as identityApi from "./api";
 import { BotanicalIdentityDeleteDialog } from "./BotanicalIdentityDeleteDialog";
-import { IdentityUsageSection } from "./IdentityUsageSection";
 
 const identityId = "01900000-0000-7000-8000-000000000101";
 const survivorId = "01900000-0000-7000-8000-000000000202";
@@ -51,82 +50,6 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-});
-
-test("IdentityUsageSection collapses when unused and expands with links when used", async () => {
-  const spy = vi
-    .spyOn(identityApi, "getBotanicalIdentityUsage")
-    .mockResolvedValueOnce({
-      identity_id: identityId,
-      can_delete: true,
-      can_delete_if_cover_removed: false,
-      can_merge: true,
-      merged_into: null,
-      groups: [],
-      merge_candidates: [],
-    });
-
-  const { container, unmount } = render(
-    <IdentityUsageSection
-      identityId={identityId}
-      capability={capability}
-      onSessionExpired={vi.fn()}
-    />,
-  );
-
-  await waitFor(() => {
-    expect(
-      screen.getAllByText(
-        "Not used by any collection items, cover image, or history.",
-      ).length,
-    ).toBeGreaterThan(0);
-  });
-  const unusedDetails = container.querySelector("details");
-  expect(unusedDetails).not.toBeNull();
-  expect(unusedDetails?.open).toBe(false);
-  unmount();
-
-  spy.mockResolvedValueOnce({
-    identity_id: identityId,
-    can_delete: false,
-    can_delete_if_cover_removed: false,
-    can_merge: true,
-    merged_into: null,
-    groups: [
-      {
-        kind: "seed_lots",
-        category: "collection",
-        disposition: "blocks",
-        count: 52,
-        truncated: true,
-        items: [
-          {
-            kind: "seed_lots",
-            id: "01900000-0000-7000-8000-000000000301",
-            display_label: "SL-001",
-            link_path: "#/seeds/01900000-0000-7000-8000-000000000301",
-          },
-        ],
-      },
-    ],
-    merge_candidates: [],
-  });
-
-  const usedRender = render(
-    <IdentityUsageSection
-      identityId={identityId}
-      capability={capability}
-      onSessionExpired={vi.fn()}
-    />,
-  );
-
-  const link = await screen.findByRole("link", { name: "SL-001" });
-  expect(link).toHaveAttribute(
-    "href",
-    "#/seeds/01900000-0000-7000-8000-000000000301",
-  );
-  expect(screen.getByText("+ 51 more")).toBeInTheDocument();
-  expect(usedRender.container.querySelector("details")?.open).toBe(true);
 });
 
 test("BotanicalIdentityDeleteDialog allows direct delete with enrichment auto-purge notice", async () => {

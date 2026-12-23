@@ -1,4 +1,7 @@
-import { RecordIdentities } from "../components/recordPresentation";
+import {
+  RecordIdentities,
+  useIdentityNames,
+} from "../components/recordPresentation";
 import {
   useContext,
   useEffect,
@@ -68,6 +71,7 @@ export function HarvestForm({
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const recordIdentities = useContext(RecordIdentities);
+  const identityNames = useIdentityNames();
   const name = useRecordName();
   const id = useId();
   const nextKey = useRef(harvest?.items.length ?? 1);
@@ -288,7 +292,11 @@ export function HarvestForm({
               key={type}
               fieldName={type === "plant" ? "plant_id" : "plant_group_id"}
               label={t("harvestForm.harvestSource")}
-              choices={choices}
+              choices={choices.map((choice) => ({
+                id: choice.id,
+                label: choice.label,
+                ...identityNames(choice.botanicalId, choice.label),
+              }))}
               required
               value={source}
               disabled={pending}

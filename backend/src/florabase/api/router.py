@@ -56,6 +56,7 @@ from florabase.sourcing.api import router as sourcing_router
 from florabase.sowings.api import router as sowings_router
 from florabase.suppliers.api import router as suppliers_router
 from florabase.taxonomy.api import router as taxonomy_router
+from florabase.town_search.api import router as town_search_router
 
 api_router = APIRouter(
     prefix="/api/v1",
@@ -82,6 +83,7 @@ api_router.include_router(search_router)
 api_router.include_router(suppliers_router)
 api_router.include_router(locations_router)
 api_router.include_router(geographic_places_router)
+api_router.include_router(town_search_router)
 api_router.include_router(import_export_router)
 api_router.include_router(provenance_sites_router)
 api_router.include_router(seed_lots_router)
