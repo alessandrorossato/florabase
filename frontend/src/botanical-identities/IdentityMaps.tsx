@@ -287,7 +287,7 @@ export function IdentityMaps({
             ) : (
               <a
                 className="facts-list__inline-action"
-                href={`#/identities/${identity.id}?tab=reference#identity-source`}
+                href={`#/identities/${identity.id}?tab=source`}
               >
                 {t("identityMaps.linkGbif")}
               </a>

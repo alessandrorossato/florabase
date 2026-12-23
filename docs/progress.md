@@ -2,6 +2,23 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Native ranges by country and a clearer Reference tab
+
+- On `feat/native-range-countries` from `origin/main` `2dc05929` (writers `claude-beta16`, then
+  `claude-reference-tab`). Crosswalk v3 classifies all 369 WGSRPD level-3 units: one country, part of
+  a country, or several countries, which stay text
+  ([guide](features/explore/native-range-enrichment.md)). On the WCVP v16 index 82.3% of the 418,912
+  eligible taxa with a native range are now placed in full, 11.4% in part and 6.3% not at all. Of the
+  40 areas of *Clitoria ternatea* 37 are placed (34 countries), and all 9 of *Ceiba speciosa*.
+- The identity's Reference tab shows open points, known facts with their source, what each source
+  added, then a closed Advanced part with the taxonomy, reconciliation and GBIF panels and the
+  exclusions. `?tab=source` and `?tab=taxonomy` open it. The Overview has one way to add a synonym
+  and no usage list; the delete dialog keeps it. No migration; the API gains optional fields only.
+- Checks: typecheck, ESLint, Stylelint, Prettier, all Vitest files, mypy, Ruff, OpenAPI and schema
+  drift, 86 focused unit tests, the affected integration modules, and a browser check at 1440 px and
+  390 px against a mocked API with the real v16 areas. `SessionRecovery.test.tsx` fails
+  intermittently under load, equally on `main`. Open: a real phone, independent review, canonical FULL.
+
 ## 2026-12-23 — Material pickers search common names
 
 - On `fix/common-name-search` from `origin/main` `2dc05929` (writer `claude-beta16`). Identity pickers

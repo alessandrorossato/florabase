@@ -533,7 +533,7 @@ test("Botanical reference deep links use compact context and defer collection wo
   );
   expect(
     screen.getByRole("heading", {
-      name: "Botanical profile",
+      name: "What we know",
       level: 3,
     }),
   ).toBeInTheDocument();

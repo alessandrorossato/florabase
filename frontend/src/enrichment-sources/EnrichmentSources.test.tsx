@@ -159,12 +159,12 @@ describe("IdentitySourcesPanel", () => {
     expect(await screen.findByText("Linked")).toBeInTheDocument();
     expect(onChanged).toHaveBeenCalledTimes(1);
 
-    const wfo = screen.getByText("World Flora Online (WFO)").closest("li");
-    expect(wfo).not.toBeNull();
-    await user.click(within(wfo as HTMLElement).getByText("Advanced options"));
     await user.click(
-      within(wfo as HTMLElement).getByLabelText(
-        "Exclude this source for this botanical identity",
+      screen.getByText("Advanced: links, manual search, exclusions"),
+    );
+    await user.click(
+      await screen.findByLabelText(
+        "Exclude World Flora Online (WFO) for this botanical identity",
       ),
     );
     expect(
@@ -419,6 +419,87 @@ describe("IdentitySourcesPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This botanical identity already has a cover photo.",
     );
+  });
+
+  it("lists only open points first and says what each source added", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          identity_id: "id-1",
+          species_level: false,
+          online_pending: false,
+          sources: [
+            state({ status: "linked" }),
+            state({
+              key: "wcvp",
+              fills: ["native_range", "profile"],
+              status: "linked",
+              reason_code: "native_range_unplaced",
+              reason: "Guianas",
+            }),
+          ],
+        } satisfies IdentitySources),
+      ),
+    );
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-1"
+        csrfToken="csrf-test-token"
+        onChanged={vi.fn()}
+        contributions={{ ranges: { total: 2, fromWcvp: 2 }, description: null }}
+        facts={<p>Known facts</p>}
+        advanced={<p>Technical panels</p>}
+      />,
+    );
+    const attention = await screen.findByRole("region", {
+      name: "Needs attention (1)",
+    });
+    expect(attention).toHaveTextContent(
+      "Some native areas cover several countries.",
+    );
+    expect(attention).toHaveTextContent("Guianas");
+    expect(
+      within(attention).getByRole("link", { name: "Review native range" }),
+    ).toHaveAttribute("href", "#/identities/id-1?tab=native-range");
+    expect(within(attention).queryByText(/World Flora/)).toBeNull();
+    const sources = screen.getByRole("region", { name: "Sources" });
+    expect(sources).toHaveTextContent(
+      "Gives the accepted name and the classification.",
+    );
+    expect(sources).toHaveTextContent("Waiting for you under");
+    expect(
+      attention.compareDocumentPosition(screen.getByText("Known facts")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByText("Technical panels")).not.toBeInTheDocument();
+  });
+
+  it("offers a refresh when WCVP is linked but the native range is empty", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          identity_id: "id-1",
+          species_level: false,
+          online_pending: false,
+          sources: [state({ key: "wcvp", status: "linked" })],
+        } satisfies IdentitySources),
+      ),
+    );
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-1"
+        csrfToken="csrf-test-token"
+        onChanged={vi.fn()}
+        contributions={{ ranges: { total: 0, fromWcvp: 0 }, description: null }}
+      />,
+    );
+    const attention = await screen.findByRole("region", {
+      name: "Needs attention (1)",
+    });
+    expect(attention).toHaveTextContent("The native range is still empty.");
+    expect(
+      within(attention).getByRole("button", { name: "Refresh now" }),
+    ).toBeEnabled();
   });
 
   it("reports a failed load", async () => {
