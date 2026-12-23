@@ -16,6 +16,7 @@ from florabase.attachments.service import (
     require_active_attachment,
 )
 from florabase.attachments.storage import AttachmentStorage, AttachmentStorageError
+from florabase.auth.demo_readonly import raise_demo_readonly
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -105,7 +106,10 @@ def read(
     response: Response,
     actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    settings: Annotated[Settings | None, Depends(get_settings)] = None,
 ) -> AttachmentResponse:
+    if settings is not None and settings.demo_readonly:
+        raise_demo_readonly()
     require_owner(actor)
     response.headers["Cache-Control"] = "private, no-store"
     return AttachmentResponse.from_model(_active(database, attachment_id))

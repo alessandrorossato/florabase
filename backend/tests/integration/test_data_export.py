@@ -12,7 +12,6 @@ import zipfile
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 import httpx
 import pytest
@@ -270,25 +269,17 @@ def test_endpoint_requires_authentication(engine: Engine) -> None:
         app.dependency_overrides.clear()
 
 
-def test_demo_mode_exports_without_files(engine: Engine) -> None:
+def test_demo_mode_refuses_exports(engine: Engine) -> None:
     _serve(engine, demo=True)
     try:
-        response = asyncio.run(_get("/api/v1/exports/full.zip?include_files=true"))
-        summary: Any = asyncio.run(_get("/api/v1/exports/full/summary")).json()
+        zip_response = asyncio.run(_get("/api/v1/exports/full.zip?include_files=true"))
+        summary_response = asyncio.run(_get("/api/v1/exports/full/summary"))
     finally:
         app.dependency_overrides.clear()
-    assert response.status_code == 200
-    assert response.headers["content-type"] == "application/zip"
-    assert response.headers["cache-control"] == "no-store"
-    disposition = response.headers["content-disposition"]
-    assert disposition.startswith('attachment; filename="florabase-export-')
-    archive = zipfile.ZipFile(io.BytesIO(response.content))
-    assert not any(name.startswith("files/") for name in archive.namelist())
-    assert json.loads(archive.read(MANIFEST_NAME))["include_files"] is False
-    assert all(row["file_path"] == "" for row in _rows(archive, "attachments.csv"))
-    assert summary["files_allowed"] is False
-    assert summary["attachments"] > 0
-    assert summary["attachment_bytes"] > 0
+    assert zip_response.status_code == 403
+    assert zip_response.json()["detail"]["code"] == "demo_read_only"
+    assert summary_response.status_code == 403
+    assert summary_response.json()["detail"]["code"] == "demo_read_only"
 
 
 def test_export_session_is_one_read_only_repeatable_read_snapshot(

@@ -9,7 +9,7 @@ REF ?= origin/main
 PREVIEW_PATH ?=
 LOGIN ?= owner
 
-.PHONY: uat-preview-remove uat-preview-up uat-preview-status uat-preview-seed uat-preview-stop uat-preview-reset test-uat-preview smoke-uat-preview smoke-dev-upgrade smoke-dev-recovery dev-bootstrap-owner workflow-check feature-init dev-up dev-status dev-stop feature-review-up feature-review-status feature-review-stop feature-review-remove feature-review-bootstrap-owner test-environment-workflow smoke-environment-workflow help setup up dev down logs build test test-backend test-integration test-frontend lint format format-check typecheck check ci migrate dev-upgrade migration backup restore health api-generate api-check dependency-update preview preview-status preview-stop preview-bootstrap-owner preview-import-dev preview-remove feature-start feature-worktree feature-attach feature-context feature-claim feature-handoff feature-retire feature-verify feature-deliver feature-finish test-workflow-helpers test-agent-workflow test-feature-workflow test-preview-workflow
+.PHONY: uat-preview-remove uat-preview-up uat-preview-status uat-preview-seed uat-preview-stop uat-preview-reset test-uat-preview smoke-uat-preview smoke-dev-upgrade smoke-dev-recovery dev-bootstrap-owner workflow-check feature-init dev-up dev-status dev-stop feature-review-up feature-review-status feature-review-stop feature-review-remove feature-review-bootstrap-owner test-environment-workflow smoke-environment-workflow help setup up dev down logs build test test-backend test-integration test-frontend lint format format-check typecheck check ci migrate dev-upgrade migration backup restore health api-generate api-check dependency-update dependency-outdated preview preview-status preview-stop preview-bootstrap-owner preview-import-dev preview-remove feature-start feature-worktree feature-attach feature-context feature-claim feature-handoff feature-retire feature-verify feature-deliver feature-finish test-workflow-helpers test-agent-workflow test-feature-workflow test-preview-workflow
 
 help:
 	@awk 'BEGIN {FS = ":.*## "; print "Florabase commands:"} /^[a-zA-Z_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -197,6 +197,9 @@ dependency-update: ## Refresh lockfiles after reviewing direct pins
 	$(DEV_NET_COMPOSE) run --rm --no-deps -v "$(CURDIR)/backend:/work" -w /work backend pip-compile --generate-hashes --strip-extras --output-file requirements.lock pyproject.toml
 	$(DEV_NET_COMPOSE) run --rm --no-deps -v "$(CURDIR)/backend:/work" -w /work backend pip-compile --strip-extras --extra dev --output-file requirements-dev.lock pyproject.toml
 	$(DEV_NET_COMPOSE) run --rm --no-deps frontend-lockfile pnpm install --lockfile-only --store-dir=/tmp/florabase-pnpm-store
+
+dependency-outdated: ## Report indirect backend packages with newer compatible releases (read-only)
+	$(DEV_NET_COMPOSE) run --rm --no-deps -T -v "$(CURDIR)/backend:/work:ro" -w /work backend python3 -c "import re, subprocess; pins = lambda s: dict(re.findall(r'^([A-Za-z0-9_.-]+)==([^\\s\\\\]+)', s, re.M)); [print(f'{lock}: {len(d)} upgradeable\\n' + '\\n'.join(f'  {k}: {a} -> {b}' for k, a, b in d)) for lock, extra in (('requirements.lock', []), ('requirements-dev.lock', ['--extra', 'dev'])) for cur in [pins(open(lock).read())] for res in [subprocess.run(['pip-compile', '--upgrade', '--dry-run', '--strip-extras', '--quiet', *extra, 'pyproject.toml'], capture_output=True, text=True, check=True)] for nxt in [pins(res.stdout + res.stderr)] for d in [[(k, cur.get(k), nxt.get(k)) for k in sorted(set(cur) | set(nxt)) if cur.get(k) != nxt.get(k)]]]"
 
 feature-init: export BRANCH := $(BRANCH)
 feature-init: ## Validate/attach feature context in an existing agent-provided or manual worktree
@@ -396,6 +399,7 @@ WORKFLOW_RUFF_FILES := \
 	/workflow/golden_dataset.py \
 	/workflow/showcase_plan.py \
 	/workflow/showcase_photos.py \
+	/workflow/showcase_gbif_pack.py \
 	/workflow/showcase_dataset.py \
 	/workflow/test-showcase.py \
 	/workflow/dev_golden.py \
@@ -419,7 +423,9 @@ WORKFLOW_RUFF_FILES := \
 	/workflow/smoke-portable-compose.py \
 	/workflow/license_check.py \
 	/workflow/mobile_version.py \
-	/workflow/generate-mobile-assets.py
+	/workflow/generate-mobile-assets.py \
+	/workflow/arm64-images.py \
+	/workflow/test-arm64-images.py
 
 WORKFLOW_MYPY_STRICT_FILES := \
 	/workflow/workflow_resources.py \
@@ -470,7 +476,9 @@ WORKFLOW_MYPY_STRICT_FILES := \
 	/workflow/smoke-portable-compose.py \
 	/workflow/license_check.py \
 	/workflow/mobile_version.py \
-	/workflow/generate-mobile-assets.py
+	/workflow/generate-mobile-assets.py \
+	/workflow/arm64-images.py \
+	/workflow/test-arm64-images.py
 
 WORKFLOW_RUNTIME_CLIENT_FILES := \
 	/repo/scripts/smoke_beta_runtime_client.py \
@@ -481,11 +489,12 @@ WORKFLOW_APP_MYPY_FILES := \
 	/workflow/review_dataset_v5.py \
 	/workflow/golden_plan.py \
 	/workflow/golden_dataset.py \
+	/workflow/showcase_gbif_pack.py \
 	/workflow/showcase_dataset.py \
 	/workflow/dev_golden_payload.py \
 	/app/scripts/verify_migration_cycle.py
 
-workflow-check: test-dependabot-policy test-beta-images test-beta-runtime ## Lint, format-check and strictly type-check the new environment helpers
+workflow-check: test-dependabot-policy test-beta-images test-beta-runtime test-arm64-images ## Lint, format-check and strictly type-check the new environment helpers
 	@cache_dir="$$(git rev-parse --absolute-git-dir)/florabase-mypy-workflow-cache"; \
 	mkdir -p "$$cache_dir"; \
 	$(DEV_COMPOSE) run --rm --no-deps \
@@ -628,10 +637,13 @@ ui-page: export FLORABASE_UI_PAGE_ARCHETYPE = $(ARCHETYPE)
 ui-page: ## Scaffold an approved composition: NAME=Example ARCHETYPE=directory|activity
 	@python3 scripts/ui_page.py
 
-.PHONY: test-beta-images smoke-beta-images test-beta-runtime smoke-beta-lifecycle
+.PHONY: test-beta-images smoke-beta-images test-beta-runtime smoke-beta-lifecycle test-arm64-images
 test-beta-images: ## Validate beta release identities and fail-closed publication prerequisites
 	@python3 ./scripts/release-tools.py ./scripts/test-beta-images.py
 	@python3 ./scripts/test-release-tools-lock.py
+
+test-arm64-images: ## Offline unit tests for the informational arm64 image build and smoke script
+	@python3 ./scripts/test-arm64-images.py
 
 smoke-beta-images: ## Build and test disposable local production images (no publication)
 	@python3 ./scripts/release-tools.py ./scripts/build-beta-candidate.py --evidence /tmp/florabase-beta-candidate.json

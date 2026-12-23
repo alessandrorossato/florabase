@@ -296,7 +296,8 @@ def thumbnail(
     settings: Annotated[Settings | None, Depends(get_settings)] = None,
 ) -> Response:
     try:
-        asset = service.require_asset(database, asset_id, lock=True)
+        demo_readonly = bool(settings and settings.demo_readonly)
+        asset = service.require_asset(database, asset_id, lock=not demo_readonly)
         service.require_active(database, asset)
         if asset.attachment_id is None:
             raise service.MediaError(
@@ -306,9 +307,7 @@ def thumbnail(
         assert attachment is not None
         storage.active_path(attachment.storage_key, attachment.byte_size)
         etag = f'"media-{attachment.sha256}-320-webp-v1"'
-        headers = demo_thumbnail_headers(
-            etag, demo_readonly=bool(settings and settings.demo_readonly)
-        )
+        headers = demo_thumbnail_headers(etag, demo_readonly=demo_readonly)
         validators = {value.strip() for value in (if_none_match or "").split(",")}
         if "*" in validators or etag in validators or f"W/{etag}" in validators:
             return Response(status_code=304, headers=headers)

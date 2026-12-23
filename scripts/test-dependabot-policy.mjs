@@ -75,12 +75,29 @@ for (const key of [
 assert.deepEqual(rules.docker.ignore, [
   { "dependency-name": "node", versions: [">=25, <27"] },
   { "dependency-name": "nginx/nginx-unprivileged", versions: [">=1.31, <1.32"] },
+  { "dependency-name": "python", versions: [">=3.15, <3.16"] },
+  { "dependency-name": "library/postgres", versions: [">=19, <20"] },
 ]);
+const dockerNode = rules.docker.ignore[0].versions[0].replace(/,\s*/g, " ");
+assert.equal(semver.satisfies("24.99.0", dockerNode), false);
+assert.equal(semver.satisfies("25.0.0", dockerNode), true);
+assert.equal(semver.satisfies("26.15.0", dockerNode), true);
+assert.equal(semver.satisfies("27.0.0", dockerNode), false);
 const dockerNginx = rules.docker.ignore[1].versions[0].replace(/,\s*/g, " ");
 assert.equal(semver.satisfies("1.30.10", dockerNginx), false);
 assert.equal(semver.satisfies("1.31.0", dockerNginx), true);
 assert.equal(semver.satisfies("1.31.11", dockerNginx), true);
 assert.equal(semver.satisfies("1.32.0", dockerNginx), false);
+const dockerPython = rules.docker.ignore[2].versions[0].replace(/,\s*/g, " ");
+assert.equal(semver.satisfies("3.14.99", dockerPython), false);
+assert.equal(semver.satisfies("3.15.0", dockerPython), true);
+assert.equal(semver.satisfies("3.15.9", dockerPython), true);
+assert.equal(semver.satisfies("3.16.0", dockerPython), false);
+const dockerPostgres = rules.docker.ignore[3].versions[0].replace(/,\s*/g, " ");
+assert.equal(semver.satisfies("18.99.0", dockerPostgres), false);
+assert.equal(semver.satisfies("19.0.0", dockerPostgres), true);
+assert.equal(semver.satisfies("19.9.0", dockerPostgres), true);
+assert.equal(semver.satisfies("20.0.0", dockerPostgres), false);
 assert.deepEqual(byKey["npm /mobile"].ignore, [
   { "dependency-name": "typescript", versions: [">=7.0.0 <8.0.0"] },
 ]);
@@ -96,6 +113,22 @@ assert.match(
 assert.match(
   readFileSync(path.join(root, "frontend/Dockerfile"), "utf8"),
   /^FROM nginx\/nginx-unprivileged:1\.30\./m,
+);
+assert.match(
+  readFileSync(path.join(root, "backend/Dockerfile"), "utf8"),
+  /^FROM python:3\.14-slim-bookworm@/m,
+);
+assert.match(
+  readFileSync(path.join(root, "backend/Dockerfile"), "utf8"),
+  /^FROM python:3\.14-alpine@/m,
+);
+assert.match(
+  readFileSync(path.join(root, "backend/pyproject.toml"), "utf8"),
+  /^requires-python = ">=3\.14,<3\.15"$/m,
+);
+assert.match(
+  readFileSync(path.join(root, "postgres/Dockerfile"), "utf8"),
+  /^FROM docker\.io\/library\/postgres:18\./m,
 );
 assert.match(
   JSON.parse(readFileSync(path.join(root, "mobile/package.json"), "utf8"))

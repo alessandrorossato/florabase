@@ -1,0 +1,50 @@
+name: ARM64 images (informational)
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "postgres/Dockerfile"
+      - "postgres/florabase-postgres-entrypoint.sh"
+      - "postgres/florabase-postgres-refuse-root.sh"
+      - "backend/Dockerfile"
+      - "backend/florabase-backend-entrypoint.sh"
+      - "backend/florabase-start.sh"
+      - "backend/pyproject.toml"
+      - "backend/requirements.lock"
+      - "frontend/Dockerfile"
+      - "frontend/nginx.conf"
+      - "frontend/package.json"
+      - "frontend/pnpm-lock.yaml"
+      - "compose.yaml"
+      - "scripts/arm64-images.py"
+      - "scripts/smoke_beta_runtime_client.py"
+      - "scripts/workflow_resources.py"
+      - ".github/workflows/arm64-images.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arm64-images:
+    name: arm64-images
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and smoke native linux/arm64 images
+        run: |
+          set -euo pipefail
+          python3 scripts/arm64-images.py

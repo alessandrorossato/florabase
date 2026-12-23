@@ -21,6 +21,7 @@ from florabase.acquisitions.http import acquisition_errors
 from florabase.attachments.api import _http_error as attachment_http_error
 from florabase.attachments.api import get_attachment_storage
 from florabase.attachments.storage import AttachmentStorage, AttachmentStorageError
+from florabase.auth.demo_readonly import raise_demo_readonly
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -29,6 +30,7 @@ from florabase.auth.dependencies import (
 )
 from florabase.collection_photos.schemas import LocalPhotoResponse
 from florabase.collection_photos.service import CollectionPhotoError
+from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
 from florabase.field_captures.schemas import (
     FieldCaptureDraftAttachRequest,
@@ -205,8 +207,11 @@ def post_field_capture_draft(
 def get_field_capture_drafts(
     database: Database,
     actor: Reader,
+    settings: Annotated[Settings | None, Depends(get_settings)] = None,
 ) -> FieldCaptureDraftListResponse:
     """List open save-for-later drafts for the current owner with thumbnail URLs."""
+    if settings is not None and settings.demo_readonly:
+        raise_demo_readonly()
     require_owner(actor)
     return list_field_capture_drafts(database, actor=actor)
 
@@ -221,8 +226,11 @@ def get_field_capture_draft_detail(
     draft_id: UUID,
     database: Database,
     actor: Reader,
+    settings: Annotated[Settings | None, Depends(get_settings)] = None,
 ) -> FieldCaptureDraftResponse:
     """Fetch a single field capture draft owned by the current user."""
+    if settings is not None and settings.demo_readonly:
+        raise_demo_readonly()
     require_owner(actor)
     try:
         return get_field_capture_draft(database, draft_id=draft_id, actor=actor)

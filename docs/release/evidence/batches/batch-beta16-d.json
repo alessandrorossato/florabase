@@ -1,0 +1,99 @@
+{
+  "base": "e3f01174efa933b3d3b2e1f810b3e8573208af5e",
+  "bootstrap": "e3f01174efa933b3d3b2e1f810b3e8573208af5e",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta16-d",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones, which are kept intact."
+  },
+  "sources": [
+    {
+      "base": "e3f01174efa933b3d3b2e1f810b3e8573208af5e",
+      "branch": "ci/multiarch-001-main",
+      "claim": "481b654f32cf",
+      "commits": [
+        "3cf4491c0b2ee9fa1fda09308318a9abea540c0d",
+        "96b7d4ff98e96f3bcd4985d33d28d41ac6aa1693",
+        "9ce255e6d3c46bba0f3309e0de6531af75f4eeff",
+        "53669ff8cd2ed6fa56b68b454058f3287cfb4318"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "MULTIARCH-001",
+      "merge": "69fa9d909e10697be9d65fcfe791e8850500b1c7",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "53669ff8cd2ed6fa56b68b454058f3287cfb4318",
+      "writer": "claude-batch-d-arm"
+    },
+    {
+      "base": "e3f01174efa933b3d3b2e1f810b3e8573208af5e",
+      "branch": "fix/deps-2026-12d-main",
+      "claim": "2ba1a4a63e50",
+      "commits": [
+        "3cf4491c0b2ee9fa1fda09308318a9abea540c0d",
+        "96b7d4ff98e96f3bcd4985d33d28d41ac6aa1693",
+        "9ce255e6d3c46bba0f3309e0de6531af75f4eeff",
+        "53669ff8cd2ed6fa56b68b454058f3287cfb4318",
+        "bb59e33b9ea9d3cbcc1ab0ec32d8d31772ff7f25",
+        "f8d2dcdce7496a41e73d8c0c1179cea6cc49d4d3",
+        "5221cbdec6ff32d44dee4255244d958571904462",
+        "740880da5912a8cf31c71c1ed4e7b54a282c6d21",
+        "d52b2f7855ab458aded566852693dea346de1003",
+        "87590276da6ce35d960c44709d0ad56d98d1d863",
+        "6fd6e270a819d8bad62e20be470f5a3eaaa218f8",
+        "679770f709fb699e80634e1b26149f12a8a44478",
+        "c1b19986b0159628eab3d73a4611601ae3ef77f3"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "DEPS-2026",
+      "merge": "d21973201180f1e1cadc65619cdc232463da470c",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "c1b19986b0159628eab3d73a4611601ae3ef77f3",
+      "writer": "claude-batch-d-deps"
+    },
+    {
+      "base": "e3f01174efa933b3d3b2e1f810b3e8573208af5e",
+      "branch": "feat/demo-003-main",
+      "claim": "2d9193f36a4b",
+      "commits": [
+        "3cf4491c0b2ee9fa1fda09308318a9abea540c0d",
+        "96b7d4ff98e96f3bcd4985d33d28d41ac6aa1693",
+        "9ce255e6d3c46bba0f3309e0de6531af75f4eeff",
+        "53669ff8cd2ed6fa56b68b454058f3287cfb4318",
+        "bb59e33b9ea9d3cbcc1ab0ec32d8d31772ff7f25",
+        "f8d2dcdce7496a41e73d8c0c1179cea6cc49d4d3",
+        "5221cbdec6ff32d44dee4255244d958571904462",
+        "740880da5912a8cf31c71c1ed4e7b54a282c6d21",
+        "d52b2f7855ab458aded566852693dea346de1003",
+        "87590276da6ce35d960c44709d0ad56d98d1d863",
+        "6fd6e270a819d8bad62e20be470f5a3eaaa218f8",
+        "679770f709fb699e80634e1b26149f12a8a44478",
+        "c1b19986b0159628eab3d73a4611601ae3ef77f3",
+        "77eea324b0d62975914d370b0a7e7a3757be7650",
+        "f847e63f7686c25dee983c99560c2ad1af6a4461",
+        "b9023c4e101333ad7d0225cba2ef5f97dcf954cd",
+        "83cd35da918c166b89a69b4afe229edab5233330",
+        "f2feba1a27fb005ef91d843623bb2c29f7071449",
+        "db394b7e425accc930f988cf15ae91c97c5934b7",
+        "b52efde2853afbcdf5d20db2924054a2f61e03d6",
+        "9cd85c80ae4501a35f9e673f2d7eeb1ee3a3c863"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "DEMO-003",
+      "merge": "cd942ddacdf559816e408668309e354f1860cd8f",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "9cd85c80ae4501a35f9e673f2d7eeb1ee3a3c863",
+      "writer": "claude-batch-d-demo"
+    }
+  ],
+  "summary": "Backend dependencies, demo hardening, ARM check",
+  "version": 1
+}
