@@ -62,6 +62,9 @@ describe("MOBILE-NATIVE-001 swipe actions", () => {
     const row = screen.getByTestId("Aloe");
     swipe(row, [300], [280], [180]);
     expect(row.style.transform).toBe("translateX(-160px)");
+    expect(row.parentElement?.style.getPropertyValue("overflow-x")).toBe(
+      "clip",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Move" }));
     expect(onMove).toHaveBeenCalledOnce();
     expect(panel("Aloe")).toBeNull();

@@ -160,13 +160,14 @@ export function SwipeActions({
     };
   }, []);
 
-  // The list hides what is past its edge only while a row is open, so menus are never cut.
+  // The list hides what is past its edge only while a row is open, so menus are never cut. Set on
+  // the element: a wider page would push the bottom bar away, whatever the list's own styles say.
   useLayoutEffect(() => {
     if (!shown) return;
     const row = marker.current?.parentElement;
     const list = row?.parentElement;
     row?.setAttribute("data-swipe-open", "");
-    list?.setAttribute("data-swipe-clip", "");
+    list?.style.setProperty("overflow-x", "clip");
     const away = (event: Event) => {
       if (event.target instanceof Node && row?.contains(event.target)) return;
       closeRow();
@@ -185,7 +186,7 @@ export function SwipeActions({
       document.removeEventListener("keydown", escape);
       window.removeEventListener("hashchange", leave);
       row?.removeAttribute("data-swipe-open");
-      list?.removeAttribute("data-swipe-clip");
+      list?.style.removeProperty("overflow-x");
       // At rest the row has no transform, so nothing inside it is positioned against it.
       if (row) row.style.transform = "";
     };

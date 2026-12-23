@@ -7,9 +7,6 @@
     [data-swipe-open] {
       position: relative;
     }
-    [data-swipe-clip] {
-      overflow-x: clip;
-    }
   }
   .swipe-actions {
     position: absolute;

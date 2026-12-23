@@ -129,7 +129,8 @@ recommendation and await an explicit ruling.
 | ENG-02 | Baseline security headers in the bundled nginx | |
 | ENG-03 | A test that every route requires authentication | Confirmed optional (`best-effort`) by operator decision on 2026-11-22 |
 | ENG-04 | Request identifier logging and an unhandled-error log | Delivered (`best-effort`); activates G-DIAG's logging clause |
-| READ-CACHE-001 | On-device read cache for collection reads, per server and user, cleared on write and sign-out | Registered 2026-12-12 (Phase 2 slice f of `docs/design/mobile-ux-001/phase2-plan.md`) |
+| READ-CACHE-001 | On-device read cache for collection reads, per server and user, marked outdated by a write and cleared on sign-out | Registered 2026-12-12 (Phase 2 slice f of `docs/design/mobile-ux-001/phase2-plan.md`) |
+| OFFLINE-READ-001 | Today, lists and pages already opened stay readable without a connection, read-only | Registered 2026-12-23 (proposed `best-effort`; no migration) |
 | KPI-NO-REMOUNT-001 | Steady detail KPI/Journal counts without remount flicker, plus overview cache invalidation and midnight Today fallback | Registered 2026-12-13 (depends on `READ-CACHE-001`) |
 | ASYNC-STATE-001 | One loading model: skeletons sized like the content, last value kept on refresh and failure, previous page kept during a section change, one connection indicator, one announcer | Registered 2026-12-22 (proposed `best-effort`; depends on `KPI-NO-REMOUNT-001`; beta.15 wave 3b, no migration) |
 | TODAY-PANEL-001 | Today opens without the side panel of section links; other sections keep the panel as the user left it | Registered 2026-12-22 (proposed `best-effort`; depends on `SHELL-A11Y-001` and `ASYNC-STATE-001`; no migration) |
@@ -141,6 +142,7 @@ recommendation and await an explicit ruling.
 | UI-POLISH-009 | Production feedback and UI audit quick wins: link rows, Edit in a dialog from the detail page, no native confirm dialogs, empty states with actions, list default for Plants and Identities, picker, dialog, popover and layout polish | Registered 2026-12-14 (proposed `best-effort`; three UI slices, no migration) |
 | UX-COPY-001 | Copy sweep: "record" only as a verb, one name per concept (Journal entry), ICU plurals and catalogued workspace-home units, matching tab labels and headings, no stray separators; no migration | Registered 2026-12-15 (proposed `best-effort`; catalogue sweep + guard test, no migration) |
 | SCHEDULE-UX-002 | Schedule completion adds a Journal entry by default, names every Complete button after its activity, and uses plain wording and ICU count plurals | Registered 2026-12-15 (proposed `best-effort`; no migration) |
+| MOBILE-NATIVE-001 | Pull to refresh in the Android app, page transitions and swipe actions on rows | Registered 2026-12-23 (proposed `best-effort`; no migration) |
 | LABEL-002 | A record's label QR code on screen, from a button beside Actions or the menu, to scan it without printing | Registered 2026-12-19 (proposed `best-effort`; no migration) |
 | UI-TOKENS-001 | Resolve undeclared CSS custom properties to semantic tokens, fix Field capture dark-theme contrast, and add a guard test | Registered 2026-12-13 (proposed `best-effort`) |
 | UI-GUARDRAILS-001 | Stylelint ratchet, 44px compact touch targets, Theme page and shared appearance control, native-range/Lineage/Abandoned/Import-Export polish, and Taxonomy/Plants density measures | Registered 2026-12-15 (proposed `best-effort`; batch 17g slice E, no migration) |
@@ -355,6 +357,8 @@ functional batch, with these requirements:
 | 2026-12-22 | ASYNC-STATE-001 | Proposed class `best-effort`: one async state model with skeletons, last value kept on refresh and failure, previous page kept during a section change, one connection indicator, one announcer; UI only, no migration or API change. | Beta.15 loading states wave 3b | Proposed (awaiting operator confirmation) |
 | 2026-12-22 | TODAY-PANEL-001 | Proposed class `best-effort`: today opens without the side panel of section links; other sections keep the panel as the user left it; UI only, no migration or API change. | Operator request 2026-12-22 | Proposed (awaiting operator confirmation) |
 | 2026-12-22 | SETTINGS-UX-001 | Proposed class `best-effort`: one settings contract: SettingsPage, SettingsGroup and SettingRow, the scope of every setting in words, settings in six groups on the overview and side panel, Appearance and Photo storage names, Print labels moved to Collection with only the QR destination left in Settings; UI only, no migration or API change. | Beta.15 settings wave 3a | Proposed (awaiting operator confirmation) |
+| 2026-12-23 | OFFLINE-READ-001 | Proposed class `best-effort`: read-only copies of Today, lists and opened pages in IndexedDB, with a notice of their age; the offline request gate stays locked; UI only, no migration or API change. | Operator request 2026-12-23 | Proposed (awaiting operator confirmation) |
+| 2026-12-23 | MOBILE-NATIVE-001 | Proposed class `best-effort`: pull to refresh, page transitions and row swipe actions on phones; UI only, no migration or API change. | Operator request 2026-12-23 | Proposed (awaiting operator confirmation) |
 
 ## History
 

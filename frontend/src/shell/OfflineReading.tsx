@@ -54,10 +54,14 @@ function copyTime(storedAt: number): string {
 /** Says that the page below comes from this device, and how old it is. */
 export function OfflineNotice({ onRetry }: { onRetry: () => void }) {
   const { oldest, missing } = useOfflineCopies();
+  const offline = useAuth().state.status === "offline";
   const text =
     oldest !== null
-      ? t("offlineNotice.savedCopy", { when: copyTime(oldest) }) +
-        (missing ? ` ${t("offlineNotice.someMissing")}` : "")
+      ? [
+          t("offlineNotice.savedCopy", { when: copyTime(oldest) }),
+          ...(missing ? [t("offlineNotice.someMissing")] : []),
+          ...(offline ? [t("offlineNotice.lookOnly")] : []),
+        ].join(" ")
       : missing
         ? t("offlineNotice.noCopy")
         : null;

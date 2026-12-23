@@ -1,5 +1,5 @@
 import { adaptToDay, dayOfPath, sameQuestionAnyDay } from "./offlineDay";
-import { noteMissingCopy, noteServedCopy } from "./offlineCopies";
+import { notesForThisPage, type PageNotes } from "./offlineCopies";
 
 /**
  * On-device read cache (READ-CACHE-001, OFFLINE-READ-001).
@@ -317,6 +317,28 @@ async function earlierDayCopy(
   }
 }
 
+const SOWINGS_OF_LOT = new RegExp(
+  `^(/api/v1/sowings)\\?seed_lot_id=(${UUID})$`,
+);
+
+/** The sowings of a seed lot never opened here, picked from the saved list of all sowings. */
+async function sowingsOfLot(
+  scope: string,
+  path: string,
+): Promise<SavedCopy | null> {
+  const asked = SOWINGS_OF_LOT.exec(path);
+  if (!asked) return null;
+  const all = await savedCopy(scope, asked[1]);
+  if (!all || !Array.isArray(all.body)) return null;
+  const lot = asked[2].toLowerCase();
+  return {
+    ...all,
+    body: (all.body as { seed_lot_id?: string | null }[]).filter(
+      (sowing) => sowing.seed_lot_id === lot,
+    ),
+  };
+}
+
 export async function readCached(
   scope: string,
   path: string,
@@ -344,11 +366,14 @@ async function offlineCopy(
   scope: string,
   path: string,
   stillAllowed: () => void,
+  notes: PageNotes,
 ): Promise<SavedCopy | null> {
   const copy =
-    (await savedCopy(scope, path)) ?? (await earlierDayCopy(scope, path));
+    (await savedCopy(scope, path)) ??
+    (await sowingsOfLot(scope, path)) ??
+    (await earlierDayCopy(scope, path));
   stillAllowed();
-  if (copy) noteServedCopy(copy.storedAt);
+  if (copy) notes.served(copy.storedAt);
   return copy;
 }
 
@@ -358,9 +383,10 @@ export async function offlineRead(
   path: string,
   stillAllowed: () => void = () => undefined,
 ): Promise<unknown> {
-  const copy = await offlineCopy(scope, path, stillAllowed);
+  const notes = notesForThisPage();
+  const copy = await offlineCopy(scope, path, stillAllowed, notes);
   if (!copy) {
-    noteMissingCopy();
+    notes.missing();
     throw new OfflineError(path);
   }
   return copy.body;
@@ -408,6 +434,7 @@ export async function cachedRead<T>(
   stillAllowed: () => void = () => undefined,
 ): Promise<T> {
   const asked = marks();
+  const notes = notesForThisPage();
   const network = load().then((body) => {
     whenIdle(() => {
       void writeCached(scope, path, body, asked);
@@ -435,7 +462,7 @@ export async function cachedRead<T>(
     return copy.body as T;
   } catch (error: unknown) {
     if (!isNetworkFailure(error)) throw error;
-    const copy = await offlineCopy(scope, path, stillAllowed);
+    const copy = await offlineCopy(scope, path, stillAllowed, notes);
     if (!copy) throw error;
     return copy.body as T;
   } finally {

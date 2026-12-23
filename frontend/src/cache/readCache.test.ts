@@ -117,6 +117,46 @@ describe("OFFLINE-READ-001 copies for an unreachable server", () => {
     expect(result.current.missing).toBe(true);
   });
 
+  it("does not mark the next page with a read of the page before", async () => {
+    await writeCached(SCOPE_A, PATH, ["a"]);
+    resetOfflineCopies();
+    const { result } = renderHook(() => useOfflineCopies());
+    await act(async () => {
+      const served = cachedRead(SCOPE_A, PATH, unreachable);
+      const missing = expect(offlineRead(SCOPE_B, PATH)).rejects.toThrow(
+        TypeError,
+      );
+      resetOfflineCopies();
+      await expect(served).resolves.toEqual(["a"]);
+      await missing;
+    });
+    expect(result.current).toEqual({ oldest: null, missing: false });
+  });
+
+  it("finds the sowings of a seed lot never opened here in the saved list", async () => {
+    const lot = "0193b6c2-1f00-7000-8000-00000000000a";
+    const other = "0193b6c2-1f00-7000-8000-00000000000b";
+    const path = `/api/v1/sowings?seed_lot_id=${lot}`;
+    await expect(offlineRead(SCOPE_A, path)).rejects.toThrow(TypeError);
+    await writeCached(SCOPE_A, "/api/v1/sowings", [
+      { id: "1", seed_lot_id: lot },
+      { id: "2", seed_lot_id: other },
+      { id: "3", seed_lot_id: null },
+    ]);
+    await expect(offlineRead(SCOPE_A, path)).resolves.toEqual([
+      { id: "1", seed_lot_id: lot },
+    ]);
+    await expect(cachedRead(SCOPE_A, path, unreachable)).resolves.toEqual([
+      { id: "1", seed_lot_id: lot },
+    ]);
+    await expect(offlineRead(SCOPE_B, path)).rejects.toThrow(TypeError);
+    // Its own copy, once there is one, comes first.
+    await writeCached(SCOPE_A, path, [{ id: "4", seed_lot_id: lot }]);
+    await expect(offlineRead(SCOPE_A, path)).resolves.toEqual([
+      { id: "4", seed_lot_id: lot },
+    ]);
+  });
+
   it("answers today's question with an earlier day's copy, never a later one", async () => {
     await writeCached(SCOPE_A, "/api/v1/dashboard?today=2026-12-20", {
       today: "x",

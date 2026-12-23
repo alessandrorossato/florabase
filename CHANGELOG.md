@@ -7,6 +7,15 @@ to know.
 
 ## Unreleased
 
+### Added
+
+- **Read your collection offline (`OFFLINE-READ-001`):** without a connection, Today, the lists and
+  the pages already opened on the device stay readable, with a notice that says how old they are.
+  Nothing can be changed until the server is back. The copies are now kept in IndexedDB, so the
+  lists of a large collection fit; they are deleted at sign-out.
+- **A more native phone app (`MOBILE-NATIVE-001`):** pull a page down to refresh it (Android app),
+  pages slide in the direction you move, and swiping a row shows Log care, Move or Complete.
+
 ## v0.1.0-beta.15 — 2026-12-22
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.14`. Two database migrations

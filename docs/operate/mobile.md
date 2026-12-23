@@ -297,8 +297,8 @@ pasted label links, USB scanners).
   `SecureTokenStore`, and cached non-secret session/capability metadata exist and
   `/api/v1/system/info` or `/api/v1/auth/session` fails strictly with a network error (never on
   `401`, other HTTP errors, or incompatibility), the app enters an `offline` state with the auth
-  request gate locked (`capability.isAuthorized() === false`), allowing only **Field capture** and
-  **Waiting to send** until a live `getSession()` succeeds. Cached metadata is cleared immediately
+  request gate locked (`capability.isAuthorized() === false`), allowing only **Field capture**,
+  **Waiting to send** and reading saved copies (below) until a live `getSession()` succeeds. Cached metadata is cleared immediately
   on `401`, sign-out, or server change, while unsent outbox entries are preserved under their
   original `(serverUrl, userId)` scope and guarded by a confirmation dialog before sign-out or
   server change.
@@ -313,6 +313,16 @@ pasted label links, USB scanners).
   record photo uploads and **Share to Florabase**, and falls back to the original file if the
   WebView cannot decode or encode the photo. A photo that already fits is uploaded unchanged.
 
+## Reading offline (`OFFLINE-READ-001`)
+
+Without its server the app still opens Today, the workspace homes, the lists and the pages already
+opened on this device, from the copies it keeps in IndexedDB (`florabase-read-cache`; what is kept
+and when it is removed is in [pwa.md](pwa.md#collection-data-kept-on-the-device)). A notice above
+the page gives the time of the oldest copy and offers **Try again**. Nothing can be changed in this
+state: a save fails as it does with an unreachable server and is not queued; only **Field capture**
+records offline. Photos are not kept, so placeholders are shown. With a very weak signal the app
+waits at most 10 seconds for the server when it starts, then opens the copies.
+
 ## Phone navigation, Back and system bars (`MOBILE-UX-001`)
 
 At phone width (the Android app and the PWA alike) the bottom bar has five slots: **Today**,
@@ -326,9 +336,15 @@ and filters. Saved views are a row above the list that scrolls sideways. Desktop
 - **Android Back** closes an open menu first, then the topmost sheet or dialog (unsaved-change
   guards still ask), then goes back; after a deep link it goes to Today, and on Today a second
   Back within two seconds leaves the app.
+- **Pull to refresh** (`MOBILE-NATIVE-001`, Android app only): pull a page down from its top to read
+  it again. It does not start inside a form, on a map or while selecting.
+- **Swipe a row** to the left on a phone for its quick actions: **Log care** and **Move** for plants
+  and groups, **Move** for seed lots, sowings and cuttings lots, **Complete** for planned activities.
+- **Page transitions** follow the direction you move in and are off with *Reduce motion*.
 - **Status bar:** `@capacitor/status-bar` 8.0.4 follows the header colour of the active palette
   and light/dark appearance; the PWA updates `<meta name="theme-color">` the same way.
-- **Haptics:** `@capacitor/haptics` 8.0.2 gives one light tap on Record and on a decoded scan. It
+- **Haptics:** `@capacitor/haptics` 8.0.2 gives one light tap on Record, on a decoded scan,
+  when a pull is long enough to refresh and when a swiped row opens. It
   never vibrates with *Reduce motion* turned on. It adds the normal install-time
   `android.permission.VIBRATE` to the merged manifest (allowlisted in `make test-beta-runtime`).
 - Both plugins are MIT-licensed, use only Android framework APIs and pull in no Google Play

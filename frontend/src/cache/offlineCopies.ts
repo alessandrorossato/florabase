@@ -22,15 +22,35 @@ function set(next: OfflineCopies): void {
   for (const listener of [...listeners]) listener();
 }
 
-export function noteServedCopy(storedAt: number): void {
-  set({ ...current, oldest: Math.min(current.oldest ?? storedAt, storedAt) });
+export interface PageNotes {
+  served: (storedAt: number) => void;
+  missing: () => void;
 }
 
-export function noteMissingCopy(): void {
-  set({ ...current, missing: true });
+let page = 0;
+
+/**
+ * Taken when a read starts. A read that ends after another page was opened, or after the server
+ * came back, says nothing about what is on screen by then.
+ */
+export function notesForThisPage(): PageNotes {
+  const asked = page;
+  return {
+    served: (storedAt) => {
+      if (asked === page)
+        set({
+          ...current,
+          oldest: Math.min(current.oldest ?? storedAt, storedAt),
+        });
+    },
+    missing: () => {
+      if (asked === page) set({ ...current, missing: true });
+    },
+  };
 }
 
 export function resetOfflineCopies(): void {
+  page += 1;
   set(none);
 }
 

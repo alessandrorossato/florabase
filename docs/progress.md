@@ -2,6 +2,24 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Offline reading and native phone gestures (`OFFLINE-READ-001`, `MOBILE-NATIVE-001`)
+
+- On `feat/mobile-native-001` from `origin/main` `2dc05929` (writer `claude-mobile-native`; frontend
+  only, no migration, no API change). The read cache moves from `localStorage` to IndexedDB: in a
+  collection with 429 seed lots, `/seed-lots`, `/events` and `/sowings` exceeded the old 400,000
+  character limit and were never kept. ADR 0019 item 7 records the offline read capability.
+- Pull to refresh (Android app), page transitions and row swipe actions; no new dependency.
+- Browser trial at 390 px on a comprehensive UAT instance with a stand-in for the Capacitor bridge:
+  offline start of Today, lists, a plant, Journal and Schedule, reconnection, and the three
+  gestures in light and dark. It found and fixed an open row widening the page.
+- A seed lot never opened on the device takes its sowings from the saved list of all sowings, for
+  the narrower `?seed_lot_id=` read of `fix/list-speed-002`.
+- Checks: typecheck, ESLint, stylelint ratchet, Prettier and document links; the whole frontend
+  suite (2,223 tests) before the last change to the read cache, then cache, shell, auth, App, mobile
+  and swipe tests again (407). Not run: backend suites, Android build, `make feature-verify`.
+- Open: not tried on a real phone. Pages shown offline still draw buttons such as Edit; their form
+  either says it is not available offline or fails to save.
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).
