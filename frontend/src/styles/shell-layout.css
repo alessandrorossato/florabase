@@ -2654,12 +2654,6 @@
     font: 400 2rem/1 var(--font-editorial);
   }
 
-  .workspace:has(#global-events-title) .page-header {
-    margin-top: var(--space-4);
-  }
-  .workspace:has(#global-events-title) .info-disclosure {
-    margin-bottom: var(--space-4);
-  }
   .event-feed:not(.event-feed--compact) {
     position: relative;
     gap: 0;
@@ -2992,7 +2986,6 @@
     .workspace:is(.seeds-workspace, .sowings-workspace, .plants-workspace),
     .workspace:has(> .reference-split),
     .workspace.geography-workspace,
-    .workspace:has(#global-events-title),
     .workspace--dashboard,
     .labels-workspace {
       display: flex;
@@ -3072,13 +3065,6 @@
       align-self: start;
       max-height: 100%;
       overflow-y: auto;
-    }
-    .workspace:has(#global-events-title) > .event-feed,
-    .workspace:has(#global-events-title) > .event-timeline {
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow-y: auto;
-      align-content: start;
     }
 
     .workspace--dashboard:has(.dashboard-results) {
@@ -4397,129 +4383,9 @@
     }
   }
 
-  /* Read-only operational history uses the existing workspace and record vocabulary. */
-  .history-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-    align-items: end;
-    margin-block: 1rem;
-    padding: 0.85rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-small);
-    background: var(--color-surface);
-  }
-  .history-categories {
-    flex-basis: 100%;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .history-categories .filter-chip {
-    border-radius: 2rem;
-    padding-inline: 0.9rem;
-  }
-  .history-year {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 0.5rem;
-  }
-  .history-year input {
-    width: 7rem;
-  }
-  .history-filters .field {
-    margin-bottom: 0;
-  }
-  .history-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .history-row {
-    display: grid;
-    grid-template-columns: 10rem minmax(0, 1fr);
-    gap: 1rem;
-    padding-block: 0;
-  }
-  .history-date {
-    font-size: 0.875rem;
-    color: var(--text-muted);
-    padding-block: 1rem;
-  }
-  .history-content {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    position: relative;
-    border-left: 1px solid var(--color-border);
-    padding: 1rem 0 1rem 1.4rem;
-  }
-  .history-content::before {
-    content: "";
-    position: absolute;
-    left: -0.3rem;
-    top: 1.35rem;
-    width: 0.5rem;
-    height: 0.5rem;
-    border: 1px solid var(--color-leaf);
-    border-radius: 50%;
-    background: var(--color-paper);
-  }
-  .history-content h3 {
-    font-size: 1rem;
-    margin: 0.35rem 0;
-  }
-  .history-content p {
-    margin: 0.35rem 0;
-  }
-  .history-badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .history-subject {
-    display: block;
-    font-size: 0.8rem;
-    color: var(--text-muted);
-  }
-  .history-primary {
-    font-weight: 650;
-    color: var(--color-ink);
-  }
-  .history-related {
-    list-style: none;
-    padding: 0;
-    margin: 0.4rem 0 0;
-    font-size: 0.875rem;
-  }
   .history-pagination {
     margin-block: 1rem;
     align-items: center;
-  }
-  @media (max-width: 600px) {
-    .history-row {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0;
-      border-left: 1px solid var(--color-border);
-      padding-left: 1rem;
-      position: relative;
-    }
-    .history-date {
-      padding: 1rem 0 0.4rem;
-      font-weight: 600;
-    }
-    .history-content {
-      position: static;
-      border-left: 0;
-      padding: 0 0 1rem;
-    }
-    .history-content::before {
-      top: 1.3rem;
-    }
-    .history-filters > .field,
-    .history-year {
-      width: 100%;
-    }
   }
 
   /* Activity orientation and desktop navigation are presentation only. */
@@ -4529,7 +4395,6 @@
     line-height: 1.5;
   }
   .activity-orientation a,
-  .history-related a,
   .journal-related a {
     color: var(--color-ink);
     text-underline-offset: 0.15em;

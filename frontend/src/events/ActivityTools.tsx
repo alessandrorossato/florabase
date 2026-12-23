@@ -10,7 +10,7 @@ import { activityPageTitles } from "./activityPageMeta";
 
 const t = getT(eventsCatalog);
 
-/** Shared DirectoryTools composition for Activity screens (Journal, History, Schedule). */
+/** Shared DirectoryTools composition for Activity screens (Journal, Schedule). */
 export function ActivityTools({
   name,
   query,
@@ -21,7 +21,7 @@ export function ActivityTools({
   activeFilters,
   children,
 }: {
-  name: "Journal" | "History" | "Schedule";
+  name: "Journal" | "Schedule";
   query: string;
   onSearch: (value: string) => void;
   resetFilters: () => void;

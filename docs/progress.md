@@ -33,6 +33,19 @@
   `SessionRecovery.test.tsx` fails on this machine, also on unmodified `main` (1 s wait for the
   Actions button). Backend, integration and FULL not run.
 
+## 2026-12-23 — Journal and History in one page (`JOURNAL-TIMELINE-001`)
+
+- On `feat/journal-timeline-001` from `origin/main` `2dc05929` (writer `claude-journal-timeline`; no
+  migration). One Journal page with two scopes over the paged `GET /api/v1/history`: Diary (`#/events`)
+  and Everything (`#/history`). New query parameters `scope` and `entry_type`; items gain `notes`,
+  `identity`, `photo` and `photo_of`. Links, filters and Saved Views of both old pages keep working.
+- The old Journal and History screens are removed, and with them the one-tap fact-type chips (the
+  types stay in Filters) and the load of every event at once. Bare moves, transfers and operations
+  show only in Everything.
+- Checks: ruff, mypy, unit and integration `test_history.py` and integration `test_dashboard.py`; the
+  whole frontend suite, typecheck, ESLint and the stylelint ratchet; a browser look on a showcase UAT
+  instance at 1440 and 390 px, light and dark. FULL belongs to the batch.
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).

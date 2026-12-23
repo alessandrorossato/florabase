@@ -1,11 +1,11 @@
 # Unified operational history — HISTORY-001
 
-> Summary: Unified operational history timeline, source/deduplication matrix, and navigation (HISTORY-001).
+> Summary: The Journal page and the operational history behind it: sources, deduplication matrix, scopes and navigation (HISTORY-001, JOURNAL-TIMELINE-001).
 
 History is a read-only projection of authoritative past facts from collection records.
-Journal is the recording hub and operator notebook at `#/events`; its fallback entries use the
-existing Plant/PlantGroup Event journal. Structured choices open delivered canonical workflows.
-History is a separate Activity destination at `#/history`; Schedule is future intended work.
+It is shown on the Journal page (JOURNAL-TIMELINE-001), which has two scopes over this one projection:
+**Diary** at `#/events`, the operator's own entries, and **Everything** at `#/history`. Schedule is
+future intended work.
 Corrections change the current projection, and deleting an ordinary Event removes its row. History
 is neither an immutable audit log nor a schedule, and contains no synthetic persisted entries.
 
@@ -54,12 +54,12 @@ harvest_inventory, seed_lot, scheduled_activity), and `year` (1–9999). Default
 The response contains items, total, offset and limit. A normalized SQL UNION ALL suppresses owned
 backing rows before filtering. SQL applies the global order and page. One SQL statement joins the
 filtered count to the bounded page, including empty/out-of-range pages. Labels and at most two
-related references are joined in SQL, with no per-row queries, external calls, media or full-history
-Python download. Existing indexes are used; no speculative indexes or generic cache are added.
+related references are joined in SQL, with no per-row queries, external calls or full-history
+Python download. The API layer then attaches at most one photo per entry for the page as a whole. Existing indexes are used; no speculative indexes or generic cache are added.
 
 Record labels are current display labels, not historical name snapshots. Context is bounded and
 uses directly stored facts (Event recipient, germination count, disposition mode/amount, Harvest
-material-line count). Full notes remain on domain details. References are typed; the frontend derives
+material-line count). Event entries also carry their full note (see the Journal page below). References are typed; the frontend derives
 routes. Inventory references carry their owning Harvest ID and resolve to its existing Stored
 material section with an exact inventory anchor. Event links use target Events tabs; germination
 links use the Sowing Germination tab. No generic history-detail page exists.
@@ -78,32 +78,35 @@ Known gaps: legacy propagation without receipts; SeedLot/Sowing lifecycle correc
 record creation; SeedLot/Sowing/inventory Location changes (including BULK-001); stock corrections
 and tracking; Supplier/provenance corrections. Plant/PlantGroup bulk moves do have Movement Events.
 Current fields and updated_at never fill these gaps. Ordinary corrections are not audit copies.
-There are no History mutation, bulk, undo, scheduling, calendar or future-task controls.
+The timeline has no mutation, bulk, undo, scheduling, calendar or future-task controls.
 
-## Activity UI and navigation
+## The Journal page
 
-Journal (`#/events`) is the recording hub and notebook fallback. Its **+ Record** menu opens only
-existing canonical workflows: Harvest/Sowing forms, Plant/PlantGroup bulk Location moves,
-Schedule completion, and contextual Sowing germination. Observation/note and Other use the existing
-Plant/PlantGroup Journal entry workflow. No structured form is copied. Add future Record choices only
-when their canonical workflow is delivered.
+JOURNAL-TIMELINE-001 replaced the separate Journal and History pages with one timeline grouped by
+day. Navigation has one entry, **Journal**.
 
-The notebook excludes structured Harvest/operation backing records and unannotated movement,
-transfer/lifecycle/legacy Harvest actions. Those facts remain in History; useful explanatory notes
-can remain in the notebook. This does not delete records or alter History source inclusion.
-Existing kind/category and version-1 Saved View identifiers remain valid; optional bounded `q` adds
-search over full note/type/target/identity/destination/recipient text.
+| Scope      | Address     | Shows                                                                                                                                          | Filters                       | Saved View surface |
+| ---------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------ |
+| Diary      | `#/events`  | The operator's own entries. Harvest-owned and operation-owned Events, and movement, transfer and lifecycle Events without a note, are left out | Entry type                    | `events`           |
+| Everything | `#/history` | Every row of the projection above                                                                                                              | Fact type, item type and year | `history`          |
 
-History has concise source badges and source links, no create/mutation controls, repeated explanatory
-prose or per-row disclosures. Occurrence precision and labelled UTC Recorded/Completion recorded dates
-remain explicit. Source correction always belongs to the existing authoritative workflow.
+Both addresses, their query parameters and both Saved View surfaces are unchanged, so old links,
+bookmarks and Saved Views open the scope they were made for. No Saved View is migrated; each scope
+lists its own. Changing scope keeps the search text.
 
-Both pages use Dashboard's flexible Search / Filters / Saved views toolbar, shared native right-side
-filter drawer and compact chronology. Categories, primary record type and timeline year remain
-stable History filters; optional `q` searches projected titles/context and primary/related display
-labels plus source terminology before global count/page. Search is authenticated, literal-substring,
-bounded to 200 characters and URL-addressable. Old Saved Views omit `q` safely. Clear/reset filters
-preserve search. Shared primitives and semantic tokens cover viewport and actual browser zoom reflow.
+`GET /api/v1/history` serves both. `scope=diary` applies the exclusions in SQL before the count and
+page; `entry_type` (care, observations, cultivation, status) narrows Events. The search `q` is an
+authenticated literal substring of at most 200 characters over titles, context, notes, record labels
+and botanical names. Each item adds `notes`, `identity` (the botanical identity of the primary
+record) and `photo`, with `photo_of` saying whether the photo belongs to the entry itself or is the
+record's primary photo.
+
+An entry shows one icon for its type and the note as its main text; the type, the record and the
+botanical name go on a quieter second line. Without a note the fact itself is the main text. Days
+are headings: Today, Yesterday, then the date. A partial date is a heading of its own precision, and
+an entry without a date stands on the day it was recorded and says so. Entries have no edit
+controls; corrections belong to the owning record, which each entry links to. **Add entry** opens the
+existing entry flow, and no structured form is copied.
 
 All six desktop sidebar groups have keyboard-operable disclosure buttons, visible focus, chevrons,
 `aria-expanded` and controlled child navigation. First use expands every group. Collapsed group names
@@ -112,7 +115,7 @@ preference. Invalid/unavailable storage falls back safely; only known groups are
 any route, including refresh/deep links and browser navigation, expands its group so the active
 entry remains discoverable. An operator may collapse it again until the next activation. This
 preference is neither domain data nor Saved View state. Mobile keeps its existing compact navigation
-and More destinations, including separate Journal and History entries.
+and More destinations.
 
 Schedule is the third Activity destination (`#/schedule`). It stores future intentions separately.
 Completed activities project one **Scheduled work marked completed** fact, keyed by activity ID,
@@ -123,10 +126,9 @@ An explicitly created compatible Event remains a separate Journal occurrence at 
 Schedule shows whether that occurrence is linked and recovers its Journal context.
 See [Schedule](schedule.md) and the [product-pass handoff](../../archive/ACTIVITY-001/journal-history-product-pass-handoff.md).
 
-An ordinary Journal Event visible on both surfaces is one owning record, not two facts. Structured
-Harvest backing Events and operation-owned Events stay visible in the contextual record Journal
-with ownership labels and correction links; the global notebook excludes them. History suppresses
-backing duplicates by its existing authority rules.
+An Event visible in both scopes is one owning record, not two facts. Structured Harvest backing
+Events and operation-owned Events stay visible in the record's own Journal tab with ownership labels
+and correction links; Diary excludes them, and the projection suppresses backing duplicates.
 A separate Observation/Other entry should add operator meaning (for example the reason for a move),
 not repeat the same move. No author identity, immutable audit provenance or inferred occurrence is
 claimed when the current domain does not store it.

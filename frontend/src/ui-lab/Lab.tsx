@@ -39,7 +39,7 @@ import { illustrations, records, type ExampleRecord } from "./fixtures";
 const nav = [
   ["Overview", ["dashboard"]],
   ["Collection", ["seeds", "sowings", "plants", "harvests", "locations"]],
-  ["Activity", ["events", "history", "schedule"]],
+  ["Activity", ["events", "schedule"]],
   ["Explore", ["identities", "taxonomy", "media", "geography"]],
   ["Sourcing", ["suppliers", "orders"]],
 ] as const;
@@ -51,7 +51,6 @@ const labels: Record<string, string> = {
   harvests: "Harvests",
   locations: "Locations",
   events: "Journal",
-  history: "History",
   schedule: "Schedule",
   identities: "Botanical identities",
   taxonomy: "Taxonomy",
@@ -707,7 +706,7 @@ export function Lab() {
               href={
                 navigable.has(id)
                   ? `#/${id}`
-                  : `http://localhost:15283/prototype.html?page=${id === "sowings" ? "specialized" : id === "history" ? "history" : id === "schedule" ? "schedule" : "specialized"}`
+                  : `http://localhost:15283/prototype.html?page=${id === "sowings" ? "specialized" : id === "schedule" ? "schedule" : "specialized"}`
               }
               aria-current={page === id ? "page" : undefined}
               onClick={() => {

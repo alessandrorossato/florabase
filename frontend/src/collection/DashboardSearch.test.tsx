@@ -850,7 +850,9 @@ test("Dashboard recent facts distinguish completion and owned operations from Jo
     await within(activity).findAllByText("Journal", { selector: ".ui-badge" }),
   ).toHaveLength(1);
   expect(
-    within(activity).getAllByText("History", { selector: ".ui-badge" }),
+    within(activity).getAllByText("Collection change", {
+      selector: ".ui-badge",
+    }),
   ).toHaveLength(2);
   expect(
     within(activity).getByText("Completion recorded 12 Oct 2026 (UTC)"),

@@ -10,7 +10,6 @@ export const navigationIcons = {
   harvests: "harvest",
   locations: "pin",
   events: "journal",
-  history: "history",
   schedule: "calendar",
   identities: "flower",
   taxonomy: "taxonomy",

@@ -108,7 +108,6 @@ test("the navigation model lists every page exactly once", () => {
       "harvests",
       "locations",
       "events",
-      "history",
       "schedule",
       "identities",
       "taxonomy",
