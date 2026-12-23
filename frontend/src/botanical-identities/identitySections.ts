@@ -57,6 +57,12 @@ export function identityMapLayer(tab?: string): IdentityMapLayer | undefined {
 
 export function identityAnchor(tab?: string): string | undefined {
   if (tab === "source") return "identity-source";
+  if (tab === "taxonomy") return "identity-advanced";
   if (tab === "native-range" || tab === "occurrences") return `identity-${tab}`;
   return undefined;
+}
+
+/** Links that ask for a panel kept inside the closed "Advanced" part of Reference. */
+export function opensReferenceAdvanced(tab?: string): boolean {
+  return tab === "source" || tab === "taxonomy";
 }

@@ -131,6 +131,7 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     links: dict[str, object | None] = {"WfoLink": None, "WcvpLink": None}
     database.get.side_effect = lambda model, _id, **_k: links[model.__name__]
     context = _context(database)
+    monkeypatch.setattr(range_service, "range_gap", lambda *_a: None)
     profile: list[object] = []
     monkeypatch.setattr(
         registry,
@@ -171,14 +172,14 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     # Existing link: fill an empty native range, then the profile; a conflict asks for review.
     links["WcvpLink"] = object()
     filled: list[object] = []
-    monkeypatch.setattr(registry, "_fill_native_range_if_empty", lambda *_a: filled.append(True))
+    monkeypatch.setattr(registry, "_fill_native_range", lambda *_a: filled.append(True))
     assert source.run(context, IDENTITY) == SourceResult("linked")
     assert filled == [True]
 
     def conflict(*_args: object) -> None:
         raise EnrichmentConflictError("Proposal is stale")
 
-    monkeypatch.setattr(registry, "_fill_native_range_if_empty", conflict)
+    monkeypatch.setattr(registry, "_fill_native_range", conflict)
     assert source.run(context, IDENTITY) == SourceResult(
         "needs_review", "native_range_review", "Proposal is stale"
     )
@@ -186,16 +187,21 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     def profile_conflict(*_args: object, **_kwargs: object) -> None:
         raise ProfileEnrichmentConflictError("changed")
 
-    monkeypatch.setattr(registry, "_fill_native_range_if_empty", lambda *_a: None)
+    monkeypatch.setattr(registry, "_fill_native_range", lambda *_a: None)
     monkeypatch.setattr(registry, "apply_wcvp_origin_distribution_if_empty", profile_conflict)
     assert source.run(context, IDENTITY) == SourceResult("linked")
 
+    # A link whose range could not be placed says so instead of a bare "linked".
+    monkeypatch.setattr(range_service, "range_gap", lambda *_a: ("native_range_unplaced", "Korea"))
+    assert source.run(context, IDENTITY) == SourceResult("linked", "native_range_unplaced", "Korea")
 
-def test_fill_native_range_if_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+
+def test_fill_native_range(monkeypatch: pytest.MonkeyPatch) -> None:
     database = MagicMock()
     applied: list[list[object]] = []
     monkeypatch.setattr(range_service, "current_ids", lambda *_a: [uuid7()])
-    registry._fill_native_range_if_empty(database, IDENTITY, MagicMock())
+    monkeypatch.setattr(range_service, "can_extend", lambda *_a: False)
+    registry._fill_native_range(database, IDENTITY, MagicMock())
     database.commit.assert_not_called()
 
     place = uuid7()
@@ -208,7 +214,7 @@ def test_fill_native_range_if_empty(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setattr(range_service, "current_ids", lambda *_a: [])
     monkeypatch.setattr(range_service, "propose", lambda *_a: SimpleNamespace(choices=[]))
-    registry._fill_native_range_if_empty(database, IDENTITY, MagicMock())
+    registry._fill_native_range(database, IDENTITY, MagicMock())
     database.rollback.assert_called_once()  # nothing to add: no proposal row is kept
     database.commit.assert_not_called()
     monkeypatch.setattr(range_service, "propose", lambda *_a: proposal)
@@ -217,7 +223,7 @@ def test_fill_native_range_if_empty(monkeypatch: pytest.MonkeyPatch) -> None:
         "apply",
         lambda _db, _id, _proposal, write: applied.append(write.selected_place_ids),
     )
-    registry._fill_native_range_if_empty(database, IDENTITY, MagicMock())
+    registry._fill_native_range(database, IDENTITY, MagicMock())
     assert applied == [[place]]
 
 
@@ -321,6 +327,42 @@ def test_identity_sources_view(monkeypatch: pytest.MonkeyPatch) -> None:
     assert by_key["wfo"].checked_at == checked
     assert by_key["wcvp"].status is None
     assert by_key["wcvp"].fills == ["native_range", "profile"]
+
+
+def test_identity_sources_rereads_an_unplaced_range(monkeypatch: pytest.MonkeyPatch) -> None:
+    identity = SimpleNamespace(merged_into_id=None, cultivar_name=None)
+    database = MagicMock()
+    database.get.side_effect = lambda model, _pk, **_k: (
+        identity if model.__name__ == "BotanicalIdentity" else None
+    )
+    monkeypatch.setattr("florabase.enrichment_sources.service.disabled_keys", lambda _db: set())
+    database.scalars.return_value = [
+        SimpleNamespace(
+            source_key="wcvp",
+            excluded=False,
+            status="linked",
+            reason_code="native_range_unplaced",
+            reason="Ireland",
+            checked_at=datetime.now(UTC),
+        )
+    ]
+
+    def wcvp_state() -> tuple[str | None, str | None]:
+        view = service.identity_sources(_context(database, MagicMock(), MagicMock()), IDENTITY)
+        item = next(item for item in view.sources if item.key == "wcvp")
+        return item.reason_code, item.reason
+
+    gap: Any = ("native_range_unplaced", "Korea")
+    monkeypatch.setattr(service, "range_gap", lambda *_a: gap)
+    assert wcvp_state() == ("native_range_unplaced", "Korea")
+    gap = None  # the owner recorded the missing country
+    assert wcvp_state() == (None, None)
+
+    def unavailable(*_args: object) -> None:
+        raise WcvpUnavailable("missing")
+
+    monkeypatch.setattr(service, "range_gap", unavailable)
+    assert wcvp_state() == ("native_range_unplaced", "Ireland")
 
 
 def test_api_handlers(monkeypatch: pytest.MonkeyPatch) -> None:

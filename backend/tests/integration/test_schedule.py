@@ -11,7 +11,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
 from alembic import command
-from florabase.botanical_identities.model import BotanicalIdentity
+from florabase.botanical_identities.model import BotanicalIdentity, BotanicalIdentityCommonName
 from florabase.botanical_identities.service import (
     BotanicalIdentityReferencedError,
     delete_botanical_identity,
@@ -32,7 +32,10 @@ from florabase.schedule.schemas import (
     ScheduleTarget,
     ScheduleUpdate,
     ScheduleWrite,
+    TargetKind,
 )
+from florabase.seed_lots.model import SeedLot
+from florabase.sowings.model import Sowing
 
 from .test_supplier_api import ORIGIN, mutate, request
 from .test_supplier_api import authenticated_browser as authenticated_browser
@@ -497,6 +500,45 @@ def test_api_filters_target_choices_and_boundary_dates(
     assert _api_get("/api/v1/schedule?target_id=" + str(uuid7()), cookie)[0] == 422
     assert _api_get("/api/v1/schedule?today=9999-12-31&window=later", cookie)[0] == 200
     assert _api_get("/api/v1/schedule/targets/plant?limit=1", cookie)[0] == 200
+
+
+def test_target_choices_match_the_common_names_of_the_identity(
+    database_connection: Connection,
+) -> None:
+    with Session(bind=database_connection, join_transaction_mode="create_savepoint") as db:
+        oak = BotanicalIdentity(scientific_name="Targetus robur", common_name="English oak")
+        other = BotanicalIdentity(scientific_name="Targetus alter")
+        db.add_all([oak, other])
+        db.flush()
+        db.add(BotanicalIdentityCommonName(botanical_identity_id=oak.id, name="Farnia 100%"))
+        oak_plant, other_plant = (
+            Plant(
+                label=label,
+                direct_origin_kind="unknown",
+                botanical_identity_id=identity.id,
+                lifecycle="active",
+            )
+            for label, identity in (("Bench one", oak), ("Bench two", other))
+        )
+        lot = SeedLot(botanical_identity_id=oak.id, label="Packet", source_kind="unknown")
+        db.add_all([oak_plant, other_plant, lot])
+        db.flush()
+        sowing = Sowing(seed_lot_id=lot.id, label="Tray")
+        db.add(sowing)
+        db.flush()
+
+        def found(kind: TargetKind, q: str) -> list[object]:
+            return [item.id for item in service.target_choices(db, kind, q, 0, 50).items]
+
+        for q in ("farnia", "ENGLISH OAK", "targetus robur", "100%"):
+            assert found("plant", q) == [oak_plant.id]
+            assert found("seed_lot", q) == [lot.id]
+            assert found("sowing", q) == [sowing.id]
+            assert found("botanical_identity", q) == [oak.id]
+        assert found("plant", "bench two") == [other_plant.id]
+        assert found("location", "farnia") == []
+        assert found("propagation_attempt", "farnia") == []
+        assert found("vegetative_lot", "farnia") == []
 
 
 @pytest.mark.parametrize(

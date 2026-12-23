@@ -266,7 +266,7 @@ def test_proposal_freezes_exact_assertions_and_mapped_current_diff(
     stored = database.proposal
     assert stored is not None
     evidence = ProposalEvidence.model_validate(stored.evidence)
-    assert evidence.crosswalk_version == CROSSWALK_VERSIONS["15"][1]
+    assert evidence.crosswalk_version == CROSSWALK_VERSIONS["15"][2]
     assert evidence.destination_version == 3
     assert evidence.current_ids == [existing]
     assert {choice.change for choice in evidence.choices} == {"ADD", "CURRENT-ONLY"}

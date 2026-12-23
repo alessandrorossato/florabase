@@ -5464,6 +5464,8 @@ export interface components {
              * Format: uuid
              */
             botanical_profile_id: string;
+            /** Coverage */
+            coverage?: ("whole" | "part") | null;
             /**
              * Created At
              * Format: date-time
@@ -5478,6 +5480,8 @@ export interface components {
             geographic_place_name: string;
             /** Geographic Place Path */
             geographic_place_path: string;
+            /** Source Areas */
+            source_areas?: string[];
         };
         /** BotanicalProfilePut */
         BotanicalProfilePut: {
@@ -11342,6 +11346,8 @@ export interface components {
         };
         /** RangeChoice */
         RangeChoice: {
+            /** Areas */
+            areas?: string[];
             /** Assertions */
             assertions?: string[];
             /**
@@ -11351,6 +11357,12 @@ export interface components {
             change: "ADD" | "KEEP" | "CURRENT-ONLY";
             /** Code */
             code: string | null;
+            /**
+             * Coverage
+             * @default whole
+             * @enum {string}
+             */
+            coverage: "whole" | "part";
             /** Name */
             name: string;
             /** Path */
@@ -12567,7 +12579,7 @@ export interface components {
              * Mapping
              * @enum {string}
              */
-            mapping: "equivalent" | "unresolved" | "partial" | "unsupported_split";
+            mapping: "equivalent" | "part_of_country" | "unresolved" | "partial" | "unsupported_split";
             /** Note */
             note: string;
             /** Original */

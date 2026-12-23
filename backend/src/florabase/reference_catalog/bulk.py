@@ -490,6 +490,11 @@ def bulk_add_from_catalog(
                     native_range_status = "not_applicable"
                     origin_distribution_status = "not_applicable"
 
+                if wcvp_status == "linked":
+                    gap = enrichment_service.range_gap(database, identity_id, wcvp_source)
+                    if gap:
+                        wcvp_state = SourceResult("linked", *gap)
+
             # Step F — Remember source outcomes, then commit so pg_advisory_xact_lock is
             # released immediately.
             record_state(database, identity_id, "wfo", SourceResult("linked"))

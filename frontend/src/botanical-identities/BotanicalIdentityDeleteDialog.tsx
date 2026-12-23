@@ -19,7 +19,7 @@ import {
   type IdentityMergeCandidate,
   type IdentityUsageBlocker,
 } from "./api";
-import { IdentityUsageGroupList } from "./IdentityUsageSection";
+import { IdentityUsageGroupList } from "./IdentityUsageGroupList";
 import { usageKindLabel } from "./identityUsageLabels";
 import "./identity-usage.css";
 
