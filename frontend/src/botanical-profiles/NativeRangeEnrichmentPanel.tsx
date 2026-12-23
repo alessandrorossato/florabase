@@ -670,8 +670,10 @@ export function NativeRangeEnrichmentPanel({
                         {assertion.mapping === "equivalent"
                           ? t("nativeRangeEnrichmentPanel.mappedEquivalentUnit")
                           : assertion.mapping === "part_of_country"
-                            ? t("nativeRangeEnrichmentPanel.mappedPartOfCountry")
-                          : t("nativeRangeEnrichmentPanel.unmappedSource")}
+                            ? t(
+                                "nativeRangeEnrichmentPanel.mappedPartOfCountry",
+                              )
+                            : t("nativeRangeEnrichmentPanel.unmappedSource")}
                         {assertion.note.trim() ? ` · ${assertion.note}` : ""}
                       </small>
                       <small>

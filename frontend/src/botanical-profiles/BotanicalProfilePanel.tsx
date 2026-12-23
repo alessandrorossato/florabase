@@ -330,8 +330,7 @@ export function BotanicalProfilePanel({
   const rangeSource = knownFacts?.ranges?.some((range) => range.coverage)
     ? wcvpEnrichment?.source
     : null;
-  const savedProfile =
-    loadState.status === "ready" ? loadState.profile : null;
+  const savedProfile = loadState.status === "ready" ? loadState.profile : null;
 
   return (
     <section

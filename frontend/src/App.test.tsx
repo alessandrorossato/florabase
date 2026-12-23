@@ -1369,7 +1369,7 @@ test("partial profile display and editor preserve multiline plain text", async (
   await createSelectedIdentity();
 
   expect(
-    await screen.findByLabelText("Saved botanical profile"),
+    await screen.findByRole("region", { name: "What we know" }),
   ).toHaveTextContent(/small deciduous tree.*known for autumn colour/i);
   expect(screen.queryByLabelText("Description")).not.toBeInTheDocument();
   const user = userEvent.setup();
@@ -1483,7 +1483,7 @@ test("profile validation and network failures are announced without duplicate sa
   await user.click(await screen.findByRole("button", { name: "Add profile" }));
   await user.click(await screen.findByRole("button", { name: "Save profile" }));
   const validation = await within(
-    screen.getByRole("region", { name: "Botanical profile" }),
+    screen.getByRole("region", { name: "What we know" }),
   ).findByRole("alert");
   expect(validation).toHaveTextContent(
     /add profile text or a structured native range/i,
@@ -1495,7 +1495,7 @@ test("profile validation and network failures are announced without duplicate sa
   await user.click(screen.getByRole("button", { name: "Save profile" }));
   expect(
     await within(
-      screen.getByRole("region", { name: "Botanical profile" }),
+      screen.getByRole("region", { name: "What we know" }),
     ).findByRole("alert"),
   ).toHaveTextContent(
     /could not save this botanical profile.*check the connection/i,

@@ -422,7 +422,7 @@ test("identity keeps one canonical Details header and its actions across work ta
   const sectionTabs = screen.getByRole("tablist", { name: "Sections" });
   await user.click(within(sectionTabs).getByRole("tab", { name: "Reference" }));
   expect(
-    await screen.findByRole("heading", { name: "Botanical profile" }),
+    await screen.findByRole("heading", { name: "What we know" }),
   ).toBeVisible();
   expect(
     screen.getByRole("heading", { level: 1, name: identity.display_label }),

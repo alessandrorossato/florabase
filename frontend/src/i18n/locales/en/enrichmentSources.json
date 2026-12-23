@@ -128,7 +128,7 @@
   "panel.excludeHelp": "An excluded source is skipped by refreshes and by Recheck all.",
   "panel.excludeSource": "Exclude {source} for this botanical identity",
   "panel.exclusions": "Excluded sources",
-  "panel.intro": "Florabase looks up every active source on its own and fills only empty fields. Anything doubtful waits here for you.",
+  "panel.intro": "Florabase looks up every active source on its own and fills only empty fields. Anything doubtful waits under “Needs attention”.",
   "panel.loadFailed": "Florabase could not load the sources.",
   "panel.loading": "Loading sources…",
   "panel.photoActionFailed": "Florabase could not complete this photo action. Try again.",

@@ -26,9 +26,33 @@ false meaning. No existing opaque external IDs or provider links are rewritten.
 
 ## Geography contract
 
-New proposals use `wcvp15-wgsrpd2-cldr48.2.1-v2` or
-`wcvp16-wgsrpd2-cldr48.2.1-v2`, depending on the confirmed release. Both use the
-same 20 reviewed literal pairs. The review checked level-3 membership, reverse ISO
+New proposals use `wcvp15-wgsrpd2-cldr48.2.1-v3` or
+`wcvp16-wgsrpd2-cldr48.2.1-v3`, depending on the confirmed release. Both classify all 369 WGSRPD
+level-3 units from the ISO codes of the official level-4 table:
+
+| Mapping | Meaning | Example |
+| --- | --- | --- |
+| `equivalent` | The unit is the whole country, or differs by less than 2% of its land. The note names the difference. | KEN→KE; COS→CR, excluding Cocos Island |
+| `part_of_country` | The unit lies inside one country and is placed on it as a part. | BZS (Brazil South)→BR, part |
+| `unsupported_split` | The unit spans several countries. It is never placed and stays as text. | BLT (Baltic States) |
+| `unresolved` | Unknown code, or a destination that is missing or retired. | |
+
+A country is `whole` when one equivalent unit, or all of its part units together, are native.
+Otherwise the choice is `part` and keeps the source area names, which the interface shows next to
+the country ("Brazil (part: Brazil South)"). `GET …/profile/native-ranges` returns the same
+`coverage` and `source_areas` for ranges applied from WCVP. A range recorded by hand has neither.
+
+A linked WCVP source also reports what is missing: `native_range_not_listed` when WCVP lists no
+native area, and `native_range_unplaced`, with the area names, when some areas span several
+countries and none of those countries is recorded.
+
+**Refresh.** A refresh fills an empty range. It also completes a range that an older crosswalk
+filled only in part, but only if every range came from WCVP, nothing was deselected and nothing
+changed since. A range edited by hand is never extended.
+
+### The twenty pairs of v2
+
+v2 used 20 reviewed literal pairs, all still valid in v3. The review checked level-3 membership, reverse ISO
 entries and the gazetteer in Brummitt's WGSRPD second edition (2001), Tables 3–6,
 against modern ISO assignments and the CLDR seed. An `OO` child alone is insufficient.
 Destinations resolve by the exact tuple `unicode_cldr / 48.2.1 / iso_3166_1_alpha_2 / <code>`.
@@ -40,12 +64,14 @@ Destinations resolve by the exact tuple `unicode_cldr / 48.2.1 / iso_3166_1_alph
 | Eleven retained | BOL→BO, BUL→BG, CBD→KH, HUN→HU, LAO→LA, OMA→OM, PAR→PY, PER→PE, THA→TH, URU→UY, VIE→VN |
 
 `COS` is partial. WGSRPD Tables 4–6 place Cocos Island separately under `CPI-CO`.
-Cocos Island is part of Costa Rica, so the v1 `COS→CR` mapping is withdrawn for new writes.
+Cocos Island is part of Costa Rica, so the v1 `COS→CR` mapping is withdrawn for v1 proposals.
 `FIN` includes Åland, while the modern reference seeds separate `FI` and `AX` destinations.
 `BLT` remains a split covering Estonia, Latvia, Lithuania and Kaliningrad (part of Russia).
 Table 4 prints `RU` for Latvia, while Table 5 and the gazetteer support `LV`.
 `CZE` and `LBS` remain unsupported splits. Italy, France, Spain and Brazil partials remain
 excluded. Unknown codes and missing or retired exact destinations remain unresolved.
+v3 replaces these exclusions with the partial and nearly whole classes above; only units that span
+several countries stay unplaced.
 [WGSRPD Tables 3–6](https://raw.githubusercontent.com/tdwg/wgsrpd/master/109-488-1-ED/2nd%20Edition/TDWG_geo2.pdf) ·
 [Costa Rica Constitution, Article 5](https://sinalevi.go.cr/ResultadosNormativa/Informacion?param1=871&param2=147492&param3=3&param4=4853) ·
 [ISO assignment of AX](https://www.iso.org/files/live/sites/isoorg/files/archive/pdf/en/newsletter_v-9_aland_islands.pdf)
@@ -85,13 +111,13 @@ replace evidence. Confirm Apply explicitly names the frozen source version.
 
 ### Historical crosswalk compatibility
 
-History retains the stored v1 or v2 evidence and version. Apply recognizes the two
-release-specific v1 IDs and their v2 successors. It checks each selected destination against the
+History retains the stored v1, v2 or v3 evidence and version. Apply recognizes all three
+IDs of each release. It checks each selected destination against the
 linked frozen native assertions and the literal map for the stored release and crosswalk.
 A submitted v1 selection containing the COS-backed CR choice returns 409 with code
 `native_range_mapping_withdrawn` and writes no ranges or application. The operator may deselect
 CR and retry the safe subset of that proposal while it remains current. A fresh proposal retains
-already recorded CR as CURRENT-ONLY. Existing source links can create v2 proposals without
+already recorded CR as CURRENT-ONLY. Existing source links can create v3 proposals without
 reconfirmation when their identity and exact source still match.
 
 ### Read-only review of historical COS additions
@@ -136,7 +162,7 @@ ROLLBACK;
 ```
 
 For recovery, use a build that recognizes both revisions and retains the COS write guard.
-Rolling back to a v1-only binary can restore the withdrawn Apply behavior and reject v2 Apply.
+Rolling back to an older binary can restore the withdrawn Apply behavior and reject v3 Apply.
 Suspend enrichment writes if only that binary is available. Keep the frozen evidence intact.
 
 ## Durable provenance and lifecycle
@@ -200,18 +226,20 @@ if version not in ("15", "16"):
 path = Path(filename)
 source = WcvpSource(path, version)
 source.metadata()
-historical, current = CROSSWALK_VERSIONS[version]
-old = set(frozen_equivalences(version, historical))
-new = set(frozen_equivalences(version, current))
+first, second, current = CROSSWALK_VERSIONS[version]
+old = set(frozen_equivalences(version, first))
+new = set(frozen_equivalences(version, second))
+placed = set(frozen_equivalences(version, current))
 added = new - old
-assert len(added) == 9 and old - new == {"COS"}
+assert len(added) == 9 and old - new == {"COS"} and new < placed
 
 with closing(open_reference_index(path, SCHEMA, "WCVP coverage")) as connection:
     for label, codes in (
         ("original ten", added | {"FIN"}),
         ("added nine", added),
         ("historical twelve", old),
-        ("current twenty", new),
+        ("v2 twenty", new),
+        ("v3 placed", placed),
     ):
         placeholders = ", ".join("?" for _ in codes)
         row = connection.execute(

@@ -409,83 +409,83 @@ export function IdentitySourcesPanel({
 
   function renderPhotoSuggestion(suggestion: PhotoSuggestion) {
     return (
-                  <div className="identity-sources__photo-suggestion">
-                    {isSafeHttpsUrl(suggestion.thumbnail_url) && (
-                      <img
-                        className="identity-sources__photo-thumb"
-                        src={suggestion.thumbnail_url}
-                        alt={t("panel.photoSuggestionAlt", {
-                          title: suggestion.file_title,
-                        })}
-                        referrerPolicy="no-referrer"
-                      />
-                    )}
-                    <div className="identity-sources__photo-meta">
-                      {suggestion.author && (
-                        <p>
-                          {t("panel.photoAuthor", {
-                            author: suggestion.author,
-                          })}
-                        </p>
-                      )}
-                      {suggestion.licence_label && (
-                        <p>
-                          {isSafeHttpsUrl(suggestion.licence_url) ? (
-                            <a
-                              href={suggestion.licence_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              {t("panel.photoLicence", {
-                                licence: suggestion.licence_label,
-                              })}
-                            </a>
-                          ) : (
-                            t("panel.photoLicence", {
-                              licence: suggestion.licence_label,
-                            })
-                          )}
-                        </p>
-                      )}
-                      {isSafeHttpsUrl(suggestion.file_page_url) && (
-                        <p>
-                          <a
-                            href={suggestion.file_page_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {t("panel.photoViewCommons")}
-                          </a>
-                        </p>
-                      )}
-                      {!readOnly && (
-                        <div className="identity-sources__photo-actions">
-                          <button
-                            className="button--primary"
-                            type="button"
-                            disabled={busy || photoBusy !== null}
-                            onClick={() => {
-                              void handleAcceptPhoto();
-                            }}
-                          >
-                            {photoBusy === "accept"
-                              ? t("panel.photoAdding")
-                              : t("panel.photoAdd")}
-                          </button>
-                          <button
-                            type="button"
-                            className="button--secondary"
-                            disabled={busy || photoBusy !== null}
-                            onClick={() => {
-                              void handleDismissPhoto();
-                            }}
-                          >
-                            {t("panel.photoDismiss")}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+      <div className="identity-sources__photo-suggestion">
+        {isSafeHttpsUrl(suggestion.thumbnail_url) && (
+          <img
+            className="identity-sources__photo-thumb"
+            src={suggestion.thumbnail_url}
+            alt={t("panel.photoSuggestionAlt", {
+              title: suggestion.file_title,
+            })}
+            referrerPolicy="no-referrer"
+          />
+        )}
+        <div className="identity-sources__photo-meta">
+          {suggestion.author && (
+            <p>
+              {t("panel.photoAuthor", {
+                author: suggestion.author,
+              })}
+            </p>
+          )}
+          {suggestion.licence_label && (
+            <p>
+              {isSafeHttpsUrl(suggestion.licence_url) ? (
+                <a
+                  href={suggestion.licence_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t("panel.photoLicence", {
+                    licence: suggestion.licence_label,
+                  })}
+                </a>
+              ) : (
+                t("panel.photoLicence", {
+                  licence: suggestion.licence_label,
+                })
+              )}
+            </p>
+          )}
+          {isSafeHttpsUrl(suggestion.file_page_url) && (
+            <p>
+              <a
+                href={suggestion.file_page_url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("panel.photoViewCommons")}
+              </a>
+            </p>
+          )}
+          {!readOnly && (
+            <div className="identity-sources__photo-actions">
+              <button
+                className="button--primary"
+                type="button"
+                disabled={busy || photoBusy !== null}
+                onClick={() => {
+                  void handleAcceptPhoto();
+                }}
+              >
+                {photoBusy === "accept"
+                  ? t("panel.photoAdding")
+                  : t("panel.photoAdd")}
+              </button>
+              <button
+                type="button"
+                className="button--secondary"
+                disabled={busy || photoBusy !== null}
+                onClick={() => {
+                  void handleDismissPhoto();
+                }}
+              >
+                {t("panel.photoDismiss")}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
     );
   }
 
@@ -529,7 +529,7 @@ export function IdentitySourcesPanel({
   const attentionCount = attention.length + (showStaleLink ? 1 : 0);
 
   return (
-    <div className="identity-reference">
+    <div className="identity-reference-tab">
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
       {data && (
@@ -664,7 +664,7 @@ export function IdentitySourcesPanel({
       </section>
       <details
         id="identity-advanced"
-        className="identity-reference__advanced"
+        className="identity-reference-tab__advanced"
         open={advancedOpen}
         onToggle={(event) => {
           onAdvancedOpenChange?.(event.currentTarget.open);
@@ -673,7 +673,7 @@ export function IdentitySourcesPanel({
       >
         <summary>{t("panel.advanced")}</summary>
         {advancedSeen && (
-          <div className="identity-reference__advanced-body">
+          <div className="identity-reference-tab__advanced-body">
             {advanced}
             {!readOnly && data && (
               <section aria-labelledby="identity-exclusions">

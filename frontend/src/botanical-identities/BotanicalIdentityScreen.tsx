@@ -51,11 +51,13 @@ import { IdentitySourceAction } from "./IdentitySourceAction";
 import { IdentityTaskLink } from "./IdentityTaskLink";
 import "./botanical-identities.css";
 import { identityDirectory } from "./identityNavigation";
+import { scrollToAnchor } from "./scrollToAnchor";
 import {
   identityAnchor,
   identityCollectionFilter,
   identityMapLayer,
   identitySection,
+  opensReferenceAdvanced,
   type IdentityCollectionFilter,
   type IdentitySection,
 } from "./identitySections";
@@ -68,7 +70,6 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { BotanicalIdentityDeleteDialog } from "./BotanicalIdentityDeleteDialog";
-import { IdentityUsageSection } from "./IdentityUsageSection";
 import {
   FactsList,
   NotRecordedInline,
@@ -80,6 +81,8 @@ import { BotanicalProfilePanel } from "../botanical-profiles/BotanicalProfilePan
 import {
   getBotanicalProfile,
   listBotanicalNativeRanges,
+  type BotanicalNativeRangeResponse,
+  type BotanicalProfileResponse,
 } from "../botanical-profiles/api";
 import {
   getIdentityCollection,
@@ -196,9 +199,13 @@ function IdentityDetails({
   const [taxonomyAttempt, setTaxonomyAttempt] = useState(0);
   const [overviewMeta, setOverviewMeta] = useState<{
     taxonomy: IdentityTaxonomy | null;
-    description: string | null;
-    nativeRangeCount: number | null;
+    profile: BotanicalProfileResponse | null;
+    /** Null while the ranges cannot be read: unknown is not the same as empty. */
+    nativeRanges: BotanicalNativeRangeResponse[] | null;
   } | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(() =>
+    opensReferenceAdvanced(initialTab),
+  );
   const [collection, setCollection] = useState<
     | { status: "idle" }
     | { status: "loading" }
@@ -237,6 +244,7 @@ function IdentityDetails({
       setEditing(true);
     } else if (initialTab !== "edit") {
       setTab(identitySection(initialTab));
+      if (opensReferenceAdvanced(initialTab)) setAdvancedOpen(true);
       const nextFilter = identityCollectionFilter(initialTab);
       if (nextFilter !== "all") setCollectionFilter(nextFilter);
       const nextMapLayer = identityMapLayer(initialTab);
@@ -264,6 +272,8 @@ function IdentityDetails({
     onDismiss: () => {
       setEditing(false);
       editState.current = { dirty: false, pending: false };
+      // Each part of the editor saves on its own, so read the page again.
+      setTaxonomyAttempt((n) => n + 1);
     },
     detailHash,
   });
@@ -344,12 +354,11 @@ function IdentityDetails({
         return;
       setOverviewMeta({
         taxonomy: taxonomy.status === "fulfilled" ? taxonomy.value : null,
-        description:
-          profile.status === "fulfilled"
-            ? (profile.value.description ?? null)
+        profile: profile.status === "fulfilled" ? profile.value : null,
+        nativeRanges:
+          ranges.status === "fulfilled" && Array.isArray(ranges.value)
+            ? ranges.value
             : null,
-        nativeRangeCount:
-          ranges.status === "fulfilled" ? ranges.value.length : null,
       });
     });
     return () => {
@@ -456,10 +465,7 @@ function IdentityDetails({
   const counts = collection.status === "ready" ? collection.value : null;
   useEffect(() => {
     const anchor = identityAnchor(initialTab);
-    if (anchor)
-      requestAnimationFrame(() =>
-        document.getElementById(anchor)?.scrollIntoView({ block: "start" }),
-      );
+    if (anchor) return scrollToAnchor(anchor);
   }, [initialTab, counts]);
 
   const taxonomyReturn = taxonomyReturnHash();
@@ -477,6 +483,11 @@ function IdentityDetails({
       "",
       `#/identities/${identity.id}${query ? `?${query}` : ""}`,
     );
+  };
+  const openReferenceAdvanced = (anchor: string) => {
+    setAdvancedOpen(true);
+    selectTab("reference");
+    scrollToAnchor(anchor);
   };
   const openCollectionFilter = (kind: IdentityCollectionFilter) => {
     setCollectionFilter(kind);
@@ -504,7 +515,26 @@ function IdentityDetails({
       counts.plant_groups.length +
       counts.harvests.length
     : undefined;
+  const hasSynonyms =
+    synonymRows.length > 0 || (identity.synonyms ?? []).length > 0;
   const taxonomyLink = overviewMeta?.taxonomy?.link ?? null;
+  const acceptedTaxon = taxonomyLink?.evidence.classification.at(-1);
+  const nativeRanges = overviewMeta?.nativeRanges ?? null;
+  const description = overviewMeta?.profile?.description ?? null;
+  // A profile written by hand has no entry here, whatever the index type says.
+  const descriptionSource: { provider: string } | undefined =
+    overviewMeta?.profile?.attributions?.description;
+  const contributions = overviewMeta && {
+    ranges: nativeRanges && {
+      total: nativeRanges.length,
+      fromWcvp: nativeRanges.filter((range) => range.coverage).length,
+    },
+    description: !description
+      ? null
+      : descriptionSource?.provider === "wikipedia"
+        ? ("wikipedia" as const)
+        : ("other" as const),
+  };
   const taxonomyFamily = taxonomyLink?.evidence.classification.find(
     (taxon) => taxon.rank.toLowerCase() === "family",
   )?.scientific_name;
@@ -1008,14 +1038,14 @@ function IdentityDetails({
                                     </span>
                                   ))}
                                 </span>
-                              ) : (
+                              ) : addingSynonym ? null : (
                                 <NotRecordedInline
                                   onAction={() => {
                                     setAddingSynonym(true);
                                   }}
                                 />
                               )}
-                              {csrfToken && !addingSynonym && (
+                              {hasSynonyms && csrfToken && !addingSynonym && (
                                 <button
                                   type="button"
                                   className="ghost small"
@@ -1099,7 +1129,7 @@ function IdentityDetails({
                                 "botanicalIdentityScreen.linkAction",
                               )}
                               onAction={() => {
-                                selectTab("reference");
+                                openReferenceAdvanced("identity-advanced");
                               }}
                             />
                           ),
@@ -1108,13 +1138,12 @@ function IdentityDetails({
                           id: "native-range",
                           label: t("botanicalIdentityScreen.nativeRange"),
                           value:
-                            overviewMeta?.nativeRangeCount &&
-                            overviewMeta.nativeRangeCount > 0 ? (
+                            nativeRanges && nativeRanges.length > 0 ? (
                               <span>
                                 {t(
                                   "botanicalIdentityScreen.recordedNativeAreasCount",
                                   {
-                                    count: overviewMeta.nativeRangeCount,
+                                    count: nativeRanges.length,
                                   },
                                 )}{" "}
                                 ·{" "}
@@ -1140,11 +1169,11 @@ function IdentityDetails({
                         {
                           id: "description",
                           label: t("botanicalIdentityScreen.descriptionLabel"),
-                          value: overviewMeta?.description ? (
+                          value: description ? (
                             <span>
-                              {overviewMeta.description.length > 220
-                                ? `${overviewMeta.description.slice(0, 220)}…`
-                                : overviewMeta.description}{" "}
+                              {description.length > 220
+                                ? `${description.slice(0, 220)}…`
+                                : description}{" "}
                               ·{" "}
                               <button
                                 type="button"
@@ -1240,11 +1269,6 @@ function IdentityDetails({
                     </section>
                   </div>
                 </div>
-                <IdentityUsageSection
-                  identityId={identity.id}
-                  capability={capability}
-                  onSessionExpired={sessionExpired}
-                />
               </div>
             )}
             {tab === "collection" && counts && (
@@ -1472,9 +1496,12 @@ function IdentityDetails({
                   )}
                 </p>
                 <IdentitySourcesPanel
-                  key={`${identity.id}:${identity.updated_at}`}
+                  key={identity.id}
                   identityId={identity.id}
                   csrfToken={csrfToken}
+                  refreshKey={`${identity.updated_at}:${String(taxonomyAttempt)}`}
+                  contributions={contributions}
+                  staleLink={taxonomyLink?.stale ?? false}
                   onChanged={() => {
                     setTaxonomyAttempt((n) => n + 1);
                   }}
@@ -1484,46 +1511,76 @@ function IdentityDetails({
                   onEditName={(suggestion) => {
                     openIdentityEditor("identity", undefined, suggestion);
                   }}
+                  facts={
+                    <BotanicalProfilePanel
+                      key={`profile-${identity.id}:${String(taxonomyAttempt)}`}
+                      identityId={identity.id}
+                      includeNativeRange={false}
+                      onEditRequest={() => {
+                        openIdentityEditor("reference");
+                      }}
+                      knownFacts={{
+                        acceptedName: taxonomyLink && acceptedTaxon && (
+                          <>
+                            <em>{acceptedTaxon.scientific_name}</em>
+                            {acceptedTaxon.authorship &&
+                              ` ${acceptedTaxon.authorship}`}
+                            <p className="profile-attribution">
+                              {t("botanicalIdentityScreen.fromWfo", {
+                                version: taxonomyLink.evidence.source.version,
+                              })}
+                            </p>
+                          </>
+                        ),
+                        ranges: nativeRanges,
+                        onViewMap: () => {
+                          setMapLayer("native-range");
+                          selectTab("maps");
+                        },
+                        onReviewRange: () => {
+                          openIdentityEditor("native-range");
+                        },
+                      }}
+                    />
+                  }
+                  advancedOpen={advancedOpen}
+                  onAdvancedOpenChange={setAdvancedOpen}
+                  advanced={
+                    <>
+                      <IdentityTaxonomyPanel
+                        key={`${identity.id}:${identity.updated_at}:${String(taxonomyAttempt)}`}
+                        identityId={identity.id}
+                        scientificName={identity.scientific_name}
+                        updatedAt={identity.updated_at}
+                        collapseSearch
+                        onRecheck={() => {
+                          setRecheckOpen(true);
+                        }}
+                        onLinkChanged={() => {
+                          setTaxonomyAttempt((n) => n + 1);
+                        }}
+                        onIdentityRefreshed={(refreshed) => {
+                          void onSaved(refreshed);
+                        }}
+                      />
+                      <IdentityReconciliationPanel
+                        key={`reconciliation-${identity.id}`}
+                        identity={identity}
+                        csrfToken={csrfToken}
+                        onIdentityUpdated={onSaved}
+                      />
+                      <section id="identity-source">
+                        <ExternalBotanicalDataPanel
+                          key={`external-${identity.id}:${String(taxonomyAttempt)}`}
+                          identityId={identity.id}
+                          csrfToken={csrfToken}
+                          scientificName={identity.scientific_name}
+                          view="source"
+                        />
+                      </section>
+                    </>
+                  }
                 />
-                <IdentityTaxonomyPanel
-                  key={`${identity.id}:${identity.updated_at}:${String(taxonomyAttempt)}`}
-                  identityId={identity.id}
-                  scientificName={identity.scientific_name}
-                  updatedAt={identity.updated_at}
-                  collapseSearch
-                  onRecheck={() => {
-                    setRecheckOpen(true);
-                  }}
-                  onLinkChanged={() => {
-                    setTaxonomyAttempt((n) => n + 1);
-                  }}
-                  onIdentityRefreshed={(refreshed) => {
-                    void onSaved(refreshed);
-                  }}
-                />
-                <IdentityReconciliationPanel
-                  key={`reconciliation-${identity.id}`}
-                  identity={identity}
-                  csrfToken={csrfToken}
-                  onIdentityUpdated={onSaved}
-                />
-                <BotanicalProfilePanel
-                  key={`profile-${identity.id}:${String(taxonomyAttempt)}`}
-                  identityId={identity.id}
-                  includeNativeRange={false}
-                  onEditRequest={() => {
-                    openIdentityEditor("reference");
-                  }}
-                />
-                <section id="identity-source">
-                  <ExternalBotanicalDataPanel
-                    key={`external-${identity.id}:${String(taxonomyAttempt)}`}
-                    identityId={identity.id}
-                    csrfToken={csrfToken}
-                    scientificName={identity.scientific_name}
-                    view="source"
-                  />
-                </section>
               </section>
             )}
             {tab === "maps" && (
@@ -1541,7 +1598,7 @@ function IdentityDetails({
                     openIdentityEditor("native-range");
                   }}
                   onLinkGbif={() => {
-                    selectTab("reference");
+                    openReferenceAdvanced("identity-source");
                   }}
                 />
               </section>

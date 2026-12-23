@@ -10,6 +10,15 @@ to know.
 - **Find material by common name:** the pickers in **+ Record**, crosses, harvests, cuttings, sowings,
   new plants, acquisitions and Schedule also search every common name of the botanical identity, in
   any language. The **+ Record** search ignores accents and shows the common name in each row.
+- **Native ranges by country:** the areas of Kew WCVP are now placed on their country, and marked as
+  a part when they cover only a piece of it, such as Brazil South. Areas that span several countries
+  are listed for you to choose by hand. **Refresh all sources** completes the plants already linked,
+  except where the range was edited by hand.
+- **Clearer Reference tab of a botanical identity:** first what needs attention and why, then what
+  Florabase knows with the source of each fact, then what each source added. Links, manual search
+  and exclusions are under **Advanced**.
+- **Botanical identity Overview:** one way to add a synonym instead of two. Where the identity is
+  used is shown when you delete it.
 
 ## v0.1.0-beta.15 — 2026-12-22
 
