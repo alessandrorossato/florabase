@@ -470,7 +470,7 @@ def validate_postgres_identity(pg: dict[str, Any], repository: str = POSTGRES_RE
             "upstream",
         }
         or pg["repository"] != repository
-        or not re.fullmatch(r"18\.6-alpine-florabase\.[1-9][0-9]*", pg["version"])
+        or not re.fullmatch(r"18\.7-alpine3\.24-florabase\.[1-9][0-9]*", pg["version"])
         or pg["platform"] != "linux/amd64"
         or not DIGEST.fullmatch(pg["index_digest"])
         or not DIGEST.fullmatch(pg["platform_digest"])

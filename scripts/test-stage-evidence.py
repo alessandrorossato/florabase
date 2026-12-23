@@ -63,7 +63,7 @@ def emit(kind):
               {"Type": "volume", "Name": f"{project}_frontend_node_modules", "Destination": "/app/node_modules"}], {}),
         ],
         "integration": [
-            ("db", "postgres:18.6-alpine", None, [], {"/var/lib/postgresql": ""}),
+            ("db", "postgres:18.7-alpine3.24", None, [], {"/var/lib/postgresql": ""}),
             ("tests", f"{project}-tests", None,
              [{"Type": "bind", "Source": f"{root}/scripts", "Destination": "/review"}],
              {"/tmp/florabase-attachments": "mode=0700"}),
@@ -187,7 +187,7 @@ QUALITY_MODEL = {
             ],
         },
         "db": {
-            "image": "postgres:18.6-alpine",
+            "image": "postgres:18.7-alpine3.24",
             "volumes": [
                 {"type": "volume", "source": "postgres_data", "target": "/var/lib/postgresql"}
             ],
@@ -198,7 +198,7 @@ QUALITY_MODEL = {
 INTEGRATION_MODEL = {
     "name": "florabase-integration-000000000000",
     "services": {
-        "db": {"image": "postgres:18.6-alpine", "tmpfs": ["/var/lib/postgresql"]},
+        "db": {"image": "postgres:18.7-alpine3.24", "tmpfs": ["/var/lib/postgresql"]},
         "tests": {
             "build": BACKEND,
             "image": "florabase-integration-000000000000-tests",
@@ -218,7 +218,7 @@ TOOLS = {
 IMAGES = {
     "florabase-quality-fixture-backend-development": "sha256:backend-1",
     "florabase-quality-fixture-frontend-development": "sha256:frontend-1",
-    "postgres:18.6-alpine": "sha256:postgres-1",
+    "postgres:18.7-alpine3.24": "sha256:postgres-1",
 }
 
 
@@ -789,7 +789,7 @@ class InvalidationTests(EvidenceFixture):
             model["services"]["backend"]["environment"] = {"FEATURE": "on"}
 
         def replace_image(images: dict[str, str]) -> None:
-            images["postgres:18.6-alpine"] = "sha256:postgres-2"
+            images["postgres:18.7-alpine3.24"] = "sha256:postgres-2"
             images["florabase-quality-fixture-backend-development"] = "sha256:backend-2"
 
         def tool(tools: dict[str, Any]) -> None:
@@ -839,7 +839,7 @@ class InvalidationTests(EvidenceFixture):
                 "image identity",
                 self.docker_state("images.json", replace_image),
                 "invalidated: images: florabase-quality-fixture-backend-development",
-                "invalidated: images: postgres:18.6-alpine",
+                "invalidated: images: postgres:18.7-alpine3.24",
                 {},
             ),
             (

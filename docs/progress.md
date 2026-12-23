@@ -2,6 +2,20 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — PostgreSQL 18.7 (`fix/postgres-18-7`)
+
+- Image `18.7-alpine3.24-florabase.10` from the upstream tag `18.7-alpine3.24` (52 CVEs fixed in the
+  server; same package pins as `.9`). Dependabot #318 is not merged: its digest is on Alpine 3.25.
+  DEV, test and performance stacks use `postgres:18.7-alpine3.24`. No migration, `compose.yaml`
+  unchanged. Digests, package table, compatibility rehearsal and the `REINDEX` answer (none needed)
+  are in the [image notes](security/beta-distribution-001/postgresql-image.md).
+- Checks: `beta_release.py postgres-identity`, then `--check` (`POSTGRES_IDENTITY_REPRODUCED`),
+  `make test-integration` on 18.7 (1,084 passed, 72 skipped), `make workflow-check`,
+  `make format-check`, `make lint`, `make doc-links`, `make smoke-restore`,
+  `make smoke-workflow-cleanup`, `make release-preflight-local` (`BETA_RELEASE_REHEARSAL_PASSED`;
+  Trivy 0 HIGH and 0 CRITICAL on the three images), and the 18.6 to 18.7 data rehearsal.
+- Open: `.10` reaches GHCR only with the beta.16 publication; DEV moves to 18.7 after the merge.
+
 ## 2026-12-23 — Batch beta16-d (fourth of beta.16)
 
 - `ci/batch-beta16-d` from `origin/main` `e3f01174`: refreshed backend packages, bounded Dependabot

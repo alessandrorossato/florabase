@@ -1,5 +1,91 @@
 # Florabase PostgreSQL image (`florabase-postgres`)
 
+## `18.7-alpine3.24-florabase.10` (2026-12-23, beta.16)
+
+`18.7-alpine3.24-florabase.10` moves the server from PostgreSQL 18.6 to 18.7, the minor release of
+12 November 2026 that fixes 52 CVEs ([security page](https://www.postgresql.org/support/security/),
+[release notes](https://www.postgresql.org/docs/18/release-18-7.html)). The backend image already
+shipped `postgresql18-client` 18.7. No dump and restore.
+
+**Why Alpine 3.24.** The upstream tag `18.7-alpine` (Dependabot #318) is built on Alpine 3.25. The
+image stays on 3.24 through the explicit upstream tag `18.7-alpine3.24`, so a security update does not
+also change the Alpine release. DEV and the test stacks use the same upstream tag.
+
+| Package | 18.6 base | 18.7 base | Alpine 3.24 now | Pin (`.9` and `.10`) |
+| --- | --- | --- | --- | --- |
+| `zlib` | 1.3.2-r1 | 1.4-r0 | 1.4-r0 | 1.4-r0 |
+| `krb5-libs` | 1.22.2-r1 | 1.22.4-r0 | 1.22.5-r0 | 1.22.5-r0 |
+| `libxslt` | 1.1.43-r3 | 1.1.43-r4 | 1.1.43-r4 | 1.1.43-r4 |
+| `libxml2` | 2.13.9-r2 | 2.13.9-r5 | 2.13.9-r5 | 2.13.9-r5 |
+| `libssl3`, `libcrypto3` | 3.5.9-r0 | 3.5.10-r0 | 3.5.10-r0 | 3.5.10-r0 |
+| `busybox`, `busybox-binsh`, `ssl_client` | 1.37.0-r31 | 1.37.0-r31 | 1.37.0-r35 | 1.37.0-r35 |
+
+No pin changes and none is older than the base. Pins equal to the base stay, so a withdrawn version
+fails the build instead of passing unnoticed. `musl` and ICU have the same versions in both bases.
+`gosu` removal, `USER 70:70`, `ENV`, `HEALTHCHECK`, `CMD`, entrypoint guards, the `/etc/shadow` day
+normalisation and `source_date_epoch` are unchanged.
+
+- Upstream `docker.io/library/postgres:18.7-alpine3.24`:
+  - index digest: `sha256:35e905948140421ac0f2eb620a4c387d3d9de12d20e6654f14917dbd2851e0df`
+  - linux/amd64 digest: `sha256:f8268a942c5954345f4fdd8b424c2006f17a950e6c8124ece804ba525d06e54f`
+- Reproducible identity (`beta_release.py postgres-identity`, then `--check` twice):
+  - index digest: `sha256:901cebc81916a9efce06b71f6d06844cd5a7e087095c1e5ac5331e8ab56f6b8c`
+  - platform digest: `sha256:e2dbf6d5ef7354e67a14370a4bd0a6066ba41e9d75e61895e0cee8d81c966379`
+- Trivy (scanner pinned in `release/inputs.json`): 0 CRITICAL, 0 HIGH
+  and 0 secrets, with the vulnerability database of 2026-12-23
+
+### Cluster data compatibility
+
+Rehearsed on disposable stacks from `compose.yaml` with synthetic data (golden dataset, profile
+`comprehensive`, Alembic head `20261220_0063`):
+
+- A data folder written by the published `18.6-alpine-florabase.9` opened on the new image after a
+  clean stop. No warning or error in the database log, identical row counts (apart from the new
+  sign-in session), application ready, `pg_amcheck --heapallindexed --parent-check` clean.
+- The paired backup (database dump and media archive) made on 18.7 restored into a new installation
+  on 18.7: identical row counts, 32 media files verified, application ready.
+- Going back works: `.9` opened a copy of the folder after 18.7 had written to it, with a clean
+  `pg_amcheck` and the application ready. The paired backup remains the supported way back.
+
+### Which indexes need `REINDEX`
+
+None in a Florabase database. The 18.7 notes ask to reindex indexes that some old bugs may have
+damaged; each entry was compared with the catalogs of a database at head (264 public indexes):
+
+| 18.7 entry | Affects | In Florabase |
+| --- | --- | --- |
+| B-tree de-duplication on `bpchar` | Columns declared `bpchar` without a length | No `bpchar` column, domain or index, `CHAR(n)` included |
+| GIN: `VACUUM`, posting tree deletion, parallel build | GIN indexes | Every index is a B-tree |
+| `gist_trgm_ops` | GiST indexes of `pg_trgm` | No GiST index; the only extension is `plpgsql` |
+| Indexes of TOAST tables | TOAST tables whose index was rebuilt by `REINDEX CONCURRENTLY` | 49 tables have a TOAST table, but no Florabase code runs `REINDEX` |
+
+The TOAST entry can matter only to an operator who ran `REINDEX CONCURRENTLY` (or
+`reindexdb --concurrently`) by hand. The table data is intact; the symptom is a `missing chunk number`
+error. The repair, with `backend` stopped, is in the
+[installation guide](../../operate/installation.md#upgrade). Florabase never runs it automatically.
+
+```sql
+-- Access methods, then every non-B-tree index in the database
+SELECT am.amname, count(*) FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+  JOIN pg_am am ON am.oid = c.relam JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' GROUP BY 1;                                        -- btree 264
+SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+  JOIN pg_am am ON am.oid = c.relam WHERE am.amname <> 'btree';                 -- 0
+-- bpchar table columns, index columns or operator classes, and domains
+SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+  JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND a.attnum > 0
+  AND NOT a.attisdropped AND a.atttypid IN ('bpchar'::regtype, 'bpchar[]'::regtype);          -- 0
+SELECT count(*) FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indexrelid
+  WHERE a.atttypid = 'bpchar'::regtype OR EXISTS (SELECT 1 FROM unnest(i.indclass::oid[]) o
+  JOIN pg_opclass p ON p.oid = o WHERE p.opcname LIKE 'bpchar%');               -- 0
+SELECT count(*) FROM pg_type WHERE typtype = 'd' AND typbasetype = 'bpchar'::regtype;         -- 0
+-- Extensions, tables with a TOAST table, invalid indexes
+SELECT extname FROM pg_extension;                                               -- plpgsql
+SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.reltoastrelid <> 0;                          -- 49
+SELECT count(*) FROM pg_index WHERE NOT (indisvalid AND indisready AND indislive);            -- 0
+```
+
 ## `18.6-alpine-florabase.9` (2026-12-20, batch beta.15 C)
 
 `18.6-alpine-florabase.9` moves `krb5-libs` from `1.22.4-r0` to `1.22.5-r0` because Alpine 3.24
@@ -281,13 +367,14 @@ index hardening that closes the crafted-index path QA demonstrated:
 
 Florabase now owns a third published image. The owner of the release process must:
 
-1. **Monitor upstream:** docker-library/postgres 18 updates (new `18.6-alpine*` rebuilds, 18.x
+1. **Monitor upstream:** docker-library/postgres 18 updates (new `18.7-alpine3.24` rebuilds, 18.x
    minor releases), Alpine 3.24 security fixes for the packages listed in the release SBOM, gosu
    releases, and both scanners' findings on the published digest.
 2. **Rebuild only deliberately:** when the base or a pinned package must change:
    - update `FROM`, the base-name/base-digest labels and `release/inputs.json` `postgresql.upstream`;
      bump `org.opencontainers.image.version` and `postgresql.version` to the next
-     `18.6-alpine-florabase.N` (never reuse a tag);
+     `18.7-alpine3.24-florabase.N` (never reuse a tag; the counter `N` continues across PostgreSQL
+     minor releases);
    - run `python3 scripts/release-tools.py scripts/beta_release.py postgres-identity`, record the
      printed digests as the new pins, and confirm with `--check` from a second fresh run;
    - rerun the scans, `make test-beta-images`, `make test-beta-runtime` and the release
