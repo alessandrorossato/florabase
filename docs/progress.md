@@ -123,6 +123,13 @@
 - Open: screens still load whole lists, some only to fill a form; `limit` on list endpoints still
   builds the whole list first.
 
+## 2026-12-23 — Journal search follow-up (`JOURNAL-TIMELINE-001`)
+
+- On `fix/journal-search`, stacked on `feat/journal-timeline-001` `9a42725d` (no migration, no API
+  change). The Journal search again finds a rooting check by its stage name and a move by the parent
+  Locations of its destination, still filtered and paged in SQL.
+- Checks: ruff, mypy, unit `test_history.py`, integration `test_history.py` and `test_dashboard.py`.
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).
