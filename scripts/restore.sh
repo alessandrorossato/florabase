@@ -70,6 +70,7 @@ safety_dir="${BACKUP_DIR:-backups}/before-restore-$stamp"
 safety_dump="$safety_dir/florabase-$stamp.dump"
 safety_media="$safety_dir/florabase-$stamp.attachments.tar"
 phase=loading
+safety_dir_created=false
 safety_ready=false
 media_replaced=false
 target_exists=false
@@ -95,6 +96,13 @@ drop_database() {
 
 disconnect_sql="SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity
   WHERE datname IN (:'target', :'staging', :'previous') AND pid <> pg_backend_pid();"
+
+# An unfinished copy has valid backup names, so it must not stay and pass for a usable pair.
+remove_unfinished_copy() {
+  [[ "$safety_dir_created" == true && "$safety_ready" == false ]] || return 0
+  rm -f "$safety_dump" "$safety_media" && rmdir "$safety_dir" ||
+    echo "Could not remove the unfinished safety copy $safety_dir; do not restore from it." >&2
+}
 
 put_back() {
   if [[ "$media_replaced" == true && "$safety_ready" == false ]]; then
@@ -130,6 +138,7 @@ finish() {
   fi
   [[ "$status" -ne 0 ]] || status=1
   echo "Restore failed." >&2
+  remove_unfinished_copy
   if [[ "$phase" == loading ]] || put_back; then
     drop_database "$staging_database" >&2 ||
       echo "Could not remove the unfinished copy '$staging_database'; drop it by hand." >&2
@@ -177,6 +186,7 @@ else
   # No checksum verification here: a damaged collection is a common reason to restore.
   if ! {
     mkdir -p "$(dirname "$safety_dir")" && mkdir -m 0700 "$safety_dir" &&
+      safety_dir_created=true &&
       prod exec -T db sh -c \
         'exec pg_dump --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --format=custom --no-owner --no-privileges' \
         >"$safety_dump" &&
@@ -187,8 +197,6 @@ else
       prod run --rm --no-deps -T backend \
         python scripts/attachment_artifacts.py validate-archive <"$safety_media"
   }; then
-    rm -f "$safety_dump" "$safety_media"
-    rmdir "$safety_dir" 2>/dev/null || true
     echo "Could not copy the current data. If it is too damaged to copy and you accept losing it," >&2
     echo "re-run with SAFETY_COPY=no." >&2
     exit 1

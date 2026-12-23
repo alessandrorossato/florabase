@@ -265,6 +265,7 @@ def mismatch(smoke: Smoke, good: Path, dump: bytes) -> None:
 def recovery(smoke: Smoke, good: Path) -> None:
     env = smoke.env
     require(smoke.interrupt(good, "Copying") != 0, "an interrupted restore reported success")
+    require(not smoke.safety_copies(), "an interruption left a partial safety copy")
     smoke.unchanged("interruption before the replacement")
 
     require(smoke.interrupt(good, "Replacing") == 0, "restore stopped during the replacement")
