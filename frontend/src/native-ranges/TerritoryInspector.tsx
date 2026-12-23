@@ -304,7 +304,6 @@ export function TerritoryInspector({
                       compact
                       identity={identity}
                       label={identity.display_label}
-                      allowExternalCover
                       className="native-inspector-identity__photo"
                     />
                     <a href={`#/identities/${identity.id}?tab=reference`}>

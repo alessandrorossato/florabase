@@ -2125,6 +2125,10 @@
   }
 
   .external-preview-disclosure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
     background: var(--surface-subtle);
     border-radius: 0.5rem;
     padding: 0.75rem;
@@ -2210,22 +2214,6 @@
   .identity-cover-dialog {
     max-height: calc(100vh - 2rem);
     overflow-y: auto;
-  }
-
-  .privacy-confirmation {
-    align-items: flex-start;
-    font-weight: 400;
-    background: var(--surface-subtle);
-    border-radius: 0.5rem;
-    display: flex;
-    gap: 0.65rem;
-    padding: 0.75rem;
-  }
-
-  .privacy-confirmation input {
-    flex: 0 0 auto;
-    margin-top: 0.2rem;
-    width: auto;
   }
 
   @media (max-width: 48rem) {
