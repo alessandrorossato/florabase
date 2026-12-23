@@ -7,7 +7,12 @@ import pytest
 from pydantic import JsonValue
 
 from florabase.history import api
-from florabase.history.schemas import HistoryCategory, HistoryResponse, HistorySubjectKind
+from florabase.history.schemas import (
+    HistoryCategory,
+    HistoryResponse,
+    HistoryScope,
+    HistorySubjectKind,
+)
 from florabase.history.service import list_history
 from florabase.saved_views.state import SavedViewSurface, canonical_state
 
@@ -80,6 +85,8 @@ def test_empty_page_total_and_api_filter_forwarding() -> None:
             offset=0,
             limit=100,
             q="",
+            scope=HistoryScope.ALL,
+            entry_types=(),
         )
 
 

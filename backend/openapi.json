@@ -10933,9 +10933,30 @@
             "title": "Date Basis",
             "type": "string"
           },
+          "identity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
           },
           "occurred_at": {
             "anyOf": [
@@ -10958,6 +10979,31 @@
                 "type": "null"
               }
             ]
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrimaryPhotoResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo_of": {
+            "anyOf": [
+              {
+                "enum": [
+                  "entry",
+                  "record"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Of"
           },
           "primary": {
             "$ref": "#/components/schemas/HistoryReference"
@@ -11037,6 +11083,16 @@
         "title": "HistoryEntry",
         "type": "object"
       },
+      "HistoryEntryType": {
+        "enum": [
+          "care",
+          "observations",
+          "cultivation",
+          "status"
+        ],
+        "title": "HistoryEntryType",
+        "type": "string"
+      },
       "HistoryReference": {
         "properties": {
           "harvest_id": {
@@ -11114,6 +11170,14 @@
         ],
         "title": "HistoryResponse",
         "type": "object"
+      },
+      "HistoryScope": {
+        "enum": [
+          "all",
+          "diary"
+        ],
+        "title": "HistoryScope",
+        "type": "string"
       },
       "HistorySubjectKind": {
         "enum": [
@@ -44599,6 +44663,35 @@
               "maxLength": 200,
               "title": "Q",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/HistoryScope",
+              "default": "all"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryEntryType"
+                  },
+                  "maxItems": 4,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entry Type"
             }
           }
         ],
