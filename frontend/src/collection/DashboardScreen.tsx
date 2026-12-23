@@ -1,3 +1,5 @@
+import { SwipeActions } from "../components/SwipeActions";
+import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { PageFrame } from "../components/PageFrame";
 import { useState, type ReactNode } from "react";
 
@@ -54,6 +56,7 @@ import { getT } from "../i18n";
 import { collectionCatalog } from "../i18n/catalogs/collection";
 import { dateTimeFormat } from "../i18n/format";
 const t = getT(collectionCatalog);
+const tNative = getT(mobileNativeCatalog);
 
 /** The operator's local calendar day, written out; it is never a stored fact. */
 function dayLabel(day: string) {
@@ -332,6 +335,24 @@ export function DashboardOverview() {
                           )}
                         </p>
                       </div>
+                      {phone &&
+                        !demoReadOnly &&
+                        item.status === "planned" &&
+                        (key === "overdue" || key === "today") && (
+                          <SwipeActions
+                            label={item.title}
+                            actions={[
+                              {
+                                label: tNative("rowActions.complete"),
+                                icon: "check",
+                                onSelect: () => {
+                                  setCompleteError(null);
+                                  setConfirmComplete(item);
+                                },
+                              },
+                            ]}
+                          />
+                        )}
                       <div className="today-work-row__end">
                         {item.status === "planned" && (
                           <StatusBadge attention={item.overdue}>

@@ -1,3 +1,4 @@
+import { useRowQuickActions } from "../bulk/useRowQuickActions";
 import {
   DirectorySkeleton,
   LoadingRegion,
@@ -2162,6 +2163,12 @@ export function PlantScreen({
     bulkChoices,
     true,
   );
+  const quick = useRowQuickActions({
+    selecting: bulk.active,
+    onMoved: () => {
+      setAttempt((value) => value + 1);
+    },
+  });
   const selected =
     detail.status === "ready" && recordKey(detail.record) === selectedKey
       ? detail.record
@@ -3864,6 +3871,7 @@ export function PlantScreen({
                       setAttempt((value) => value + 1);
                     }}
                   />
+                  {quick.dialogs}
                   {records.length === 0 ? (
                     <EmptyState
                       action={
@@ -4036,6 +4044,8 @@ export function PlantScreen({
                                 {rowContent}
                               </DirectoryTrigger>
                             )}
+                            {presentation.view === "list" &&
+                              quick.rowActions(bulkChoices[bulkIndex])}
                             <DirectoryRecordActions
                               label={recordName(
                                 value,

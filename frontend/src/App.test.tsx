@@ -674,21 +674,11 @@ test("keyboard login succeeds, clears the password, and stores no token", async 
   expect(
     await screen.findByText("Signed in as Florabase Owner"),
   ).toBeInTheDocument();
-  const readCache = "florabase.readCache.v1:";
-  const allKeys = Array.from(
+  const storedKeys = Array.from(
     { length: localStorage.length },
     (_, i) => localStorage.key(i) ?? "",
-  );
-  // READ-CACHE-001 entries hold collection reads only, never the password or a token.
-  for (const key of allKeys.filter((name) => name.startsWith(readCache))) {
-    expect(key).not.toMatch(/auth|login|session/);
-    expect(localStorage.getItem(key)).not.toContain("correct horse");
-    expect(localStorage.getItem(key)).not.toContain("login-csrf");
-  }
-  const storedKeys = allKeys
-    .filter((name) => !name.startsWith(readCache))
-    .sort();
-  // Otherwise only non-secret UI preferences are stored (Workbench panel state and What's New version); no credential.
+  ).sort();
+  // Only non-secret UI preferences are stored (Workbench panel state and What's New version); no credential.
   expect(storedKeys).toEqual([
     "florabase.whatsNew.lastSeenVersion.v1",
     "florabase.workbench.panel-collapsed.v1",
@@ -699,7 +689,6 @@ test("keyboard login succeeds, clears the password, and stores no token", async 
   expect(sessionStorage.length).toBe(0);
   expect(storageWrite.mock.calls.length).toBeGreaterThan(0);
   for (const [key] of storageWrite.mock.calls) {
-    if (key.startsWith(readCache)) continue;
     expect([
       "florabase.workbench.panel-collapsed.v1",
       "florabase.whatsNew.lastSeenVersion.v1",

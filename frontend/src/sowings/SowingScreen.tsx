@@ -1,3 +1,4 @@
+import { useRowQuickActions } from "../bulk/useRowQuickActions";
 import {
   DirectorySkeleton,
   LoadingRegion,
@@ -1306,6 +1307,12 @@ export function SowingScreen({
     bulkChoices,
     true,
   );
+  const quick = useRowQuickActions({
+    selecting: bulk.active,
+    onMoved: () => {
+      setAttempt((value) => value + 1);
+    },
+  });
   const selected =
     detail.status === "ready" && detail.sowing.id === selectedId
       ? detail.sowing
@@ -2059,6 +2066,7 @@ export function SowingScreen({
                   setAttempt((value) => value + 1);
                 }}
               />
+              {quick.dialogs}
               {sowings.length === 0 ? (
                 <EmptyState
                   action={
@@ -2203,6 +2211,8 @@ export function SowingScreen({
                             {rowContent}
                           </DirectoryTrigger>
                         )}
+                        {presentation.view === "list" &&
+                          quick.rowActions(bulkChoices[bulkIndex])}
                         <DirectoryRecordActions
                           label={recordName(
                             sowing,

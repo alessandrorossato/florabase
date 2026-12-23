@@ -1665,6 +1665,7 @@ test("P2.3: gate attachment and capability issuance are lexically private to Aut
     "invalidateProtectedWorkspace",
     "enqueueAuthCookieOperation",
     "revokedAuthCapability",
+    "createOfflineReadCapability",
     "issueWorkspaceCapabilityForProvider",
   ];
   const apiExports = Object.keys(authApiModule).sort();
@@ -1700,6 +1701,7 @@ test("P2.3: gate attachment and capability issuance are lexically private to Aut
     "logout",
     "openProtectedTab",
     "parseContentDispositionFilename",
+    "protectedReadsInFlight",
     "recoverCsrf",
     "requestJson",
     "requestProtectedBlob",

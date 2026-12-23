@@ -48,7 +48,10 @@ import { resolveCurrentServerUrl } from "../field-capture/outbox/types";
 import {
   cachedRead,
   clearReadCache,
-  isCacheableRead,
+  isOfflineReadable,
+  markReadCacheOutdated,
+  OfflineError,
+  offlineRead,
 } from "../cache/readCache";
 import { clearDetailCountCaches } from "../cache/detailCountCaches";
 import { clearDashboardCache } from "../collection/dashboardCache";
@@ -462,6 +465,34 @@ function issueWorkspaceCapabilityForProvider(
 }
 
 /**
+ * OFFLINE-READ-001: who may read this device's own copies while the app is open without its
+ * server. Only AuthProvider sets it, for as long as it is in the `offline` state. The request gate
+ * stays locked all that time: this grants no request, only reads from the read cache.
+ */
+let offlineReader: string | null = null;
+const offlineCapabilityOwners = new WeakMap<
+  ProtectedRequestCapability,
+  string
+>();
+
+/** A capability for pages shown offline; it stops working as soon as the offline state ends. */
+function createOfflineReadCapability(
+  ownerId: string,
+): ProtectedRequestCapability {
+  const capability = Object.freeze({
+    isAuthorized: () => offlineReader === ownerId,
+    subscribeInvalidation: () => () => undefined,
+    subscribePermanentRevocation: () => () => undefined,
+  }) as unknown as ProtectedRequestCapability;
+  offlineCapabilityOwners.set(capability, ownerId);
+  return capability;
+}
+
+function requireOfflineReader(ownerId: string): void {
+  if (offlineReader !== ownerId) throw new StaleAuthEpochError();
+}
+
+/**
  * Lexically private gate attachment restricted to AuthProvider in this module.
  * Capability issuance and gate mutation authority are bound to the returned
  * opaque controller and permanently lost upon retirement.
@@ -533,6 +564,11 @@ function attachAuthRequestGate(
 
 export function isProtectedRequestAuthorized(): boolean {
   return gate.activeProviderId !== 0 && !gate.locked && gate.ownerId !== null;
+}
+
+/** True while the page on screen still waits for the server. */
+export function protectedReadsInFlight(): boolean {
+  return inFlightProtectedControllers.size > 0;
 }
 
 export function getProtectedAuthEpoch(): number {
@@ -715,6 +751,12 @@ async function executeProtectedFetch<T>(
   parseSuccess: (response: Response) => Promise<T>,
 ): Promise<T> {
   const { capability, ...requestInit } = init;
+  const offlineOwner = offlineCapabilityOwners.get(capability);
+  if (offlineOwner !== undefined) {
+    // Writes, files and pictures need the server: nothing is sent, and nothing is queued.
+    requireOfflineReader(offlineOwner);
+    throw new OfflineError(path);
+  }
   const {
     record,
     originatingEpoch,
@@ -799,7 +841,7 @@ async function executeProtectedFetch<T>(
     if (!isCurrentContext()) throw new StaleAuthEpochError();
     // READ-CACHE-001 & KPI-NO-REMOUNT-001: a successful write makes cached reads and overviews stale.
     if ((requestInit.method ?? "GET").toUpperCase() !== "GET") {
-      clearReadCache();
+      markReadCacheOutdated();
       clearDashboardCache();
       clearWorkspaceExtrasCache();
       clearDetailCountCaches();
@@ -821,11 +863,36 @@ async function executeProtectedFetch<T>(
   }
 }
 
+async function readOffline<T>(
+  ownerId: string,
+  path: string,
+  signal?: AbortSignal | null,
+): Promise<T> {
+  // Settle later than the call, as a network read does.
+  await Promise.resolve();
+  signal?.throwIfAborted();
+  requireOfflineReader(ownerId);
+  return (await offlineRead(
+    `${resolveCurrentServerUrl()}|${ownerId}`,
+    path,
+    () => {
+      signal?.throwIfAborted();
+      requireOfflineReader(ownerId);
+    },
+  )) as T;
+}
+
 export function requestJson<T>(
   path: string,
   init: ProtectedRequestInit,
 ): Promise<T> {
   const { onResponseHeaders, ...requestInit } = init;
+  const offlineOwner = offlineCapabilityOwners.get(requestInit.capability);
+  if (
+    offlineOwner !== undefined &&
+    (requestInit.method ?? "GET").toUpperCase() === "GET"
+  )
+    return readOffline<T>(offlineOwner, path, requestInit.signal);
   const load = () =>
     executeProtectedFetch<T>(
       path,
@@ -837,7 +904,7 @@ export function requestJson<T>(
         return (await response.json()) as T;
       },
     );
-  if (onResponseHeaders || !isCacheableRead(path, requestInit.method))
+  if (onResponseHeaders || !isOfflineReadable(path, requestInit.method))
     return load();
   // Scope by the capability's own user; an invalid capability is rejected by load() as before.
   const owner = capabilityRecords.get(requestInit.capability)?.ownerId;
@@ -1077,7 +1144,7 @@ export function login(
 }
 
 export async function logout(csrfToken: string): Promise<void> {
-  clearReadCache();
+  void clearReadCache();
   clearDashboardCache();
   clearWorkspaceExtrasCache();
   clearDetailCountCaches();
@@ -1189,6 +1256,8 @@ function loginErrorMessage(error: unknown): string {
   return serviceFailureMessage();
 }
 
+const NATIVE_RESTORE_TIMEOUT_MS = 10_000;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: "restoring" });
   const [workspaceKey, setWorkspaceKey] = useState(0);
@@ -1212,11 +1281,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const commitState = useCallback((next: AuthState) => {
     // READ-CACHE-001 & KPI-NO-REMOUNT-001: every way a session ends (sign-out, expiry, 401) purges caches.
     if (next.status === "unauthenticated") {
-      clearReadCache();
+      void clearReadCache();
       clearDashboardCache();
       clearWorkspaceExtrasCache();
       clearDetailCountCaches();
     }
+    offlineReader = next.status === "offline" ? next.session.user_id : null;
     stateRef.current = next;
     setState(next);
   }, []);
@@ -1332,6 +1402,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       workspaceCapRef.current = null;
       generation.current += 1;
+      offlineReader = null;
       gateController.detach();
     };
   }, [expireAuthenticatedSession]);
@@ -1358,7 +1429,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           commitState({ status: "unauthenticated" });
           return;
         }
-        const session = await getSession(controller.signal);
+        // With a weak signal the request may hang for minutes; the phone's own copies need not wait.
+        const timer = isNativeBearerTransport()
+          ? window.setTimeout(() => {
+              controller.abort();
+            }, NATIVE_RESTORE_TIMEOUT_MS)
+          : undefined;
+        const session = await getSession(controller.signal).finally(() => {
+          window.clearTimeout(timer);
+        });
         if (attempt !== generation.current || !isActiveProvider(capturedGate)) {
           return;
         }
@@ -2073,10 +2152,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [commitState, ensureWorkspaceCapability, isActiveProvider]);
 
+  const offlineOwner =
+    state.status === "offline" ? state.session.user_id : null;
+  const offlineReading = useMemo(
+    () =>
+      offlineOwner === null
+        ? undefined
+        : createOfflineReadCapability(offlineOwner),
+    [offlineOwner],
+  );
   const value = useMemo<AuthContextValue>(
     () => ({
       state,
       capability,
+      offlineReading,
       workspaceKey,
       logIn,
       reauthenticate,
@@ -2092,6 +2181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       discardRetainedSession,
       logIn,
       logOut,
+      offlineReading,
       reauthenticate,
       retryRestoration,
       sessionExpired,

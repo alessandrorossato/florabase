@@ -1,0 +1,35 @@
+@layer components {
+  @media (max-width: 48rem) {
+    /* Vertical movement stays the browser's own scrolling; only sideways reaches the row. */
+    [data-swipe-row] {
+      touch-action: pan-y pinch-zoom;
+    }
+    [data-swipe-open] {
+      position: relative;
+    }
+    [data-swipe-clip] {
+      overflow-x: clip;
+    }
+  }
+  .swipe-actions {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 100%;
+    display: flex;
+  }
+  .swipe-actions > .swipe-actions__button {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: var(--space-1);
+    min-inline-size: 5rem;
+    min-block-size: var(--control-height-touch);
+    padding-inline: var(--space-2);
+    border: 0;
+    border-inline-start: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--primary-subtle);
+    color: var(--primary);
+    font: var(--type-small);
+  }
+}
