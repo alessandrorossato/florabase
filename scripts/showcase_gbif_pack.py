@@ -12,6 +12,7 @@ import asyncio
 import json
 import math
 import sys
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -23,6 +24,8 @@ if TYPE_CHECKING:
     import httpx
     from sqlalchemy.orm import Session
 
+    from florabase.external_botany.provider import GbifBotanicalProvider
+
 SCHEMA_VERSION = 1
 PROVIDER = "gbif"
 SOURCE_NAME = "GBIF"
@@ -32,10 +35,9 @@ ATTRIBUTION = (
     "Species occurrence density grids derived from GBIF (https://www.gbif.org) "
     "using the Catalogue of Life eXtended Release backbone."
 )
-GBIF_BASE_URL = "https://api.gbif.org"
 POLITE_DELAY_SECONDS = 0.25
 VALID_RESOLUTIONS = frozenset({256, 512, 1024})
-MAX_GRID_CELLS = 262_144
+MAX_GRID_CELLS = 30_000
 BUCKET_KEYS = ("1", "2", "3", "4", "5")
 
 PackRecord = dict[str, Any]
@@ -123,6 +125,10 @@ def validate_gbif_pack(data: Any) -> PackRecord:
         cell_count = _require_non_negative_int(item, "cell_count", ctx)
         if cell_count > MAX_GRID_CELLS:
             raise GbifPackError(f"{ctx}: cell_count {cell_count} exceeds {MAX_GRID_CELLS}")
+        if eligible_records > 0 and cell_count == 0:
+            raise GbifPackError(
+                f"{ctx}: eligible_mapped_records={eligible_records} but cell_count=0"
+            )
 
         bounds = item.get("bounds")
         if bounds is not None:
@@ -171,6 +177,9 @@ def validate_gbif_pack(data: Any) -> PackRecord:
             }
         )
 
+    if all(item["cell_count"] == 0 for item in validated_items):
+        raise GbifPackError("GBIF pack is invalid: every species grid is empty (0 cells)")
+
     return {
         "schema_version": SCHEMA_VERSION,
         "source": SOURCE_NAME,
@@ -194,6 +203,8 @@ def import_gbif_pack(
     database: Session,
     identities_by_scientific_name: dict[str, UUID],
     pack: PackRecord,
+    *,
+    require_complete: bool = False,
 ) -> int:
     """Insert validated ExternalTaxonLink and OccurrenceDensityGrid rows inside caller transaction."""
     from uuid import uuid7
@@ -202,6 +213,17 @@ def import_gbif_pack(
 
     from florabase.external_botany.model import ExternalTaxonLink, OccurrenceDensityGrid
     from florabase.external_botany.occurrence_grid import BUCKET_THRESHOLDS, PROJECTION
+
+    if require_complete:
+        expected_names = set(identities_by_scientific_name.keys())
+        pack_names = {str(item["scientific_name"]) for item in pack["items"]}
+        if pack_names != expected_names:
+            missing = sorted(expected_names - pack_names)
+            extra = sorted(pack_names - expected_names)
+            raise GbifPackError(
+                f"Incomplete or mismatched GBIF pack for demo target: "
+                f"missing={missing}, unexpected={extra}"
+            )
 
     fetched_at = _parse_iso_datetime(pack["fetched_at"], "pack.fetched_at")
     checklist_key = str(pack["checklist_key"])
@@ -264,91 +286,70 @@ def import_gbif_pack(
         )
         database.execute(grid_stmt)
         imported += 1
+    if require_complete and imported != len(identities_by_scientific_name):
+        raise GbifPackError(
+            f"Demo GBIF pack import count mismatch: imported {imported}, "
+            f"expected {len(identities_by_scientific_name)}"
+        )
     database.flush()
     return imported
 
 
-async def _fetch_species_item(client: httpx.AsyncClient, scientific_name: str) -> PackRecord | None:
-    """Politely resolve one species on GBIF and fetch its z=1 regional density grid."""
+async def _fetch_species_item(
+    provider: GbifBotanicalProvider,
+    scientific_name: str,
+    *,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> PackRecord:
+    """Resolve one species via GbifBotanicalProvider (v2 CoL XR) and fetch its density grid."""
     from florabase.external_botany.occurrence_grid import (
         FETCH_SQUARE_SIZE,
         FETCH_TILES,
         FETCH_ZOOM,
-        PROJECTION,
         build_density_grid,
     )
-    from florabase.external_botany.provider import GBIF_COL_XR_CHECKLIST_KEY
 
-    match_resp = await client.get(
-        f"{GBIF_BASE_URL}/v1/species/match",
-        params={"name": scientific_name, "kingdom": "Plantae"},
-    )
-    match_resp.raise_for_status()
-    matched = match_resp.json()
-    usage_key = matched.get("acceptedUsageKey") or matched.get("usageKey")
-    if not usage_key:
-        return None
-    taxon_key = str(usage_key)
-    await asyncio.sleep(POLITE_DELAY_SECONDS)
+    payload = await provider.search_payload(scientific_name)
+    candidates = provider.normalize_search(payload)
+    if not candidates:
+        raise GbifPackError(f"{scientific_name}: no GBIF CoL XR match")
+    primary = candidates[0]
+    if (primary.match_type or "").upper() != "EXACT":
+        raise GbifPackError(
+            f"{scientific_name}: expected EXACT match, got {primary.match_type!r} "
+            f"(external_id={primary.external_id!r})"
+        )
+    taxon_key = primary.accepted_external_id or primary.external_id
+    await sleep(POLITE_DELAY_SECONDS)
 
-    total_resp = await client.get(
-        f"{GBIF_BASE_URL}/v1/occurrence/search",
-        params={
-            "taxonKey": taxon_key,
-            "checklistKey": GBIF_COL_XR_CHECKLIST_KEY,
-            "occurrenceStatus": "PRESENT",
-            "limit": 0,
-        },
-    )
-    total_resp.raise_for_status()
-    total_matching = int(total_resp.json().get("count", 0))
-    await asyncio.sleep(POLITE_DELAY_SECONDS)
+    total_matching = await provider.occurrence_count(taxon_key, eligible=False)
+    await sleep(POLITE_DELAY_SECONDS)
 
-    elig_resp = await client.get(
-        f"{GBIF_BASE_URL}/v1/occurrence/search",
-        params={
-            "taxonKey": taxon_key,
-            "checklistKey": GBIF_COL_XR_CHECKLIST_KEY,
-            "occurrenceStatus": "PRESENT",
-            "hasCoordinate": "true",
-            "hasGeospatialIssue": "false",
-            "limit": 0,
-        },
-    )
-    elig_resp.raise_for_status()
-    eligible_mapped = int(elig_resp.json().get("count", 0))
+    eligible_mapped = await provider.occurrence_count(taxon_key, eligible=True)
+    if eligible_mapped <= 0:
+        raise GbifPackError(
+            f"{scientific_name}: zero eligible mapped records (external_id={taxon_key!r})"
+        )
 
     tiles: dict[tuple[int, int], bytes | None] = {}
-    if eligible_mapped > 0:
-        for tx, ty in FETCH_TILES:
-            await asyncio.sleep(POLITE_DELAY_SECONDS)
-            tile_resp = await client.get(
-                f"{GBIF_BASE_URL}/v2/map/occurrence/adhoc/{FETCH_ZOOM}/{tx}/{ty}.mvt",
-                params={
-                    "taxonKey": taxon_key,
-                    "checklistKey": GBIF_COL_XR_CHECKLIST_KEY,
-                    "srs": PROJECTION,
-                    "bin": "square",
-                    "squareSize": FETCH_SQUARE_SIZE,
-                    "mode": "GEO_BOUNDS",
-                    "occurrenceStatus": "PRESENT",
-                    "hasCoordinate": "true",
-                    "hasGeospatialIssue": "false",
-                },
-            )
-            if tile_resp.status_code in (204, 400):
-                tiles[(tx, ty)] = None
-            else:
-                tile_resp.raise_for_status()
-                tiles[(tx, ty)] = tile_resp.content
+    for tx, ty in FETCH_TILES:
+        await sleep(POLITE_DELAY_SECONDS)
+        tiles[(tx, ty)] = await provider.occurrence_mvt_tile(
+            taxon_key, FETCH_ZOOM, tx, ty, square_size=FETCH_SQUARE_SIZE
+        )
 
     built = build_density_grid(tiles)
+    if built.cell_count <= 0:
+        raise GbifPackError(
+            f"{scientific_name}: density grid has 0 cells (external_id={taxon_key!r})"
+        )
+
     return {
         "scientific_name": scientific_name,
         "external_id": taxon_key,
-        "canonical_name": matched.get("canonicalName") or scientific_name,
-        "rank": matched.get("rank"),
-        "taxonomic_status": matched.get("status"),
+        "canonical_name": primary.canonical_name or scientific_name,
+        "rank": primary.rank,
+        "taxonomic_status": primary.taxonomic_status,
         "total_matching_records": total_matching,
         "eligible_mapped_records": eligible_mapped,
         "resolution": built.resolution,
@@ -358,31 +359,50 @@ async def _fetch_species_item(client: httpx.AsyncClient, scientific_name: str) -
     }
 
 
-async def fetch_pack(output_path: Path) -> PackRecord:
-    """Fetch a complete static GBIF distribution pack for all 42 showcase species."""
-    import httpx
+async def fetch_pack(
+    output_path: Path,
+    *,
+    names: list[str] | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> PackRecord:
+    """Fetch a complete static GBIF distribution pack for all showcase species via CoL XR v2."""
+    from florabase.core.config import Settings
+    from florabase.external_botany.provider import (
+        GBIF_COL_XR_CHECKLIST_KEY,
+        GbifBotanicalProvider,
+    )
 
-    from florabase.external_botany.provider import GBIF_COL_XR_CHECKLIST_KEY
+    if names is None:
+        content = plan.load_content()
+        names = [row["scientific_name"] for row in content["identities"]]
 
-    content = plan.load_content()
-    names = [row["scientific_name"] for row in content["identities"]]
+    settings = Settings(online_contact=REPO_URL)
+    provider = GbifBotanicalProvider(settings, transport=transport)
     items: list[PackRecord] = []
-    async with httpx.AsyncClient(
-        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
-        timeout=httpx.Timeout(20.0, connect=5.0),
-    ) as client:
-        for idx, name in enumerate(names, 1):
-            item = await _fetch_species_item(client, name)
-            if item is not None:
-                items.append(item)
-                print(
-                    f"[{idx}/{len(names)}] {name} -> GBIF {item['external_id']} "
-                    f"({item['cell_count']} cells)",
-                    file=sys.stderr,
-                )
-            else:
-                print(f"[{idx}/{len(names)}] {name} -> no GBIF match", file=sys.stderr)
-            await asyncio.sleep(POLITE_DELAY_SECONDS)
+    failures: list[str] = []
+
+    for idx, name in enumerate(names, 1):
+        try:
+            item = await _fetch_species_item(provider, name, sleep=sleep)
+            items.append(item)
+            print(
+                f"[{idx}/{len(names)}] {name} -> GBIF {item['external_id']} "
+                f"({item['eligible_mapped_records']} eligible, {item['cell_count']} cells)",
+                file=sys.stderr,
+            )
+        except Exception as error:
+            reason = f"{name} ({type(error).__name__}: {error})"
+            failures.append(reason)
+            print(f"[{idx}/{len(names)}] FAILED: {reason}", file=sys.stderr)
+        await sleep(POLITE_DELAY_SECONDS)
+
+    if failures:
+        failed_list = "; ".join(failures)
+        raise GbifPackError(
+            f"GBIF pack fetch failed for {len(failures)}/{len(names)} species; "
+            f"no output file written: {failed_list}"
+        )
 
     pack: PackRecord = {
         "schema_version": SCHEMA_VERSION,

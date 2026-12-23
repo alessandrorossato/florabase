@@ -162,7 +162,7 @@ class GbifPackTest(unittest.TestCase):
             "items": [
                 {
                     "scientific_name": "Aloe vera",
-                    "external_id": "2777724",
+                    "external_id": "C46V",
                     "canonical_name": "Aloe vera",
                     "rank": "SPECIES",
                     "taxonomic_status": "ACCEPTED",
@@ -219,6 +219,36 @@ class GbifPackTest(unittest.TestCase):
         broken_bounds["items"][0]["bounds"] = [1.0, 2.0]
         with self.assertRaises(gbif_pack.GbifPackError):
             gbif_pack.validate_gbif_pack(broken_bounds)
+
+        # B1: eligible > 0 with cell_count == 0 must be rejected.
+        broken_empty_with_eligible = self.sample_pack()
+        broken_empty_with_eligible["items"][0]["cell_count"] = 0
+        broken_empty_with_eligible["items"][0]["cells"] = {
+            "1": [],
+            "2": [],
+            "3": [],
+            "4": [],
+            "5": [],
+        }
+        with self.assertRaises(gbif_pack.GbifPackError):
+            gbif_pack.validate_gbif_pack(broken_empty_with_eligible)
+
+        # B1: pack where every grid is empty must be rejected even if eligible == 0.
+        all_empty = self.sample_pack()
+        all_empty["items"][0]["total_matching_records"] = 0
+        all_empty["items"][0]["eligible_mapped_records"] = 0
+        all_empty["items"][0]["cell_count"] = 0
+        all_empty["items"][0]["bounds"] = None
+        all_empty["items"][0]["cells"] = {"1": [], "2": [], "3": [], "4": [], "5": []}
+        with self.assertRaises(gbif_pack.GbifPackError):
+            gbif_pack.validate_gbif_pack(all_empty)
+
+        # B1: MAX_GRID_CELLS matches the app's 30,000 cap.
+        self.assertEqual(gbif_pack.MAX_GRID_CELLS, 30_000)
+        too_many = self.sample_pack()
+        too_many["items"][0]["cell_count"] = 30_001
+        with self.assertRaises(gbif_pack.GbifPackError):
+            gbif_pack.validate_gbif_pack(too_many)
 
 
 if __name__ == "__main__":

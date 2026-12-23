@@ -1,5 +1,6 @@
 """DEMO-002: the showcase dataset fills one empty disposable copy, or changes nothing."""
 
+import asyncio
 import json
 import os
 import subprocess
@@ -7,13 +8,17 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
+from uuid import uuid7
 
+import httpx
 import pytest
 from PIL import Image
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
-from florabase.core.config import get_settings
+from florabase.core.config import Settings, get_settings
+from florabase.external_botany.provider import EMPTY_MVT_LAYER_ERROR, GBIF_COL_XR_CHECKLIST_KEY
 
 sys.path.insert(0, "/review")
 plan = pytest.importorskip("showcase_plan", reason="available in integration runner only")
@@ -122,7 +127,7 @@ def test_leap_day_generation_matches_the_content(pack: Path, tmp_path: Path) -> 
                 "items": [
                     {
                         "scientific_name": "Aloe vera",
-                        "external_id": "2777724",
+                        "external_id": "C46V",
                         "canonical_name": "Aloe vera",
                         "rank": "SPECIES",
                         "taxonomic_status": "ACCEPTED",
@@ -265,3 +270,183 @@ def test_demo_target_guards_refuse_unsafe_targets(tmp_path: Path) -> None:
         )
         assert result.returncode == 1, f"{label}: expected refusal, got {result.returncode}"
         assert expected in result.stderr, f"{label}: {result.stderr!r}"
+
+
+def test_gbif_pack_fetch_uses_v2_col_xr_and_rejects_bad_tiles(tmp_path: Path) -> None:
+    """DEMO-003 B1: offline mocked-transport test for CoL XR v2 match, key reuse, and 400 checks."""
+    gbif_pack_mod = pytest.importorskip("showcase_gbif_pack")
+
+    mvt_fixture = (
+        Path(__file__).resolve().parents[1]
+        / "fixtures"
+        / "gbif"
+        / "welwitschia_mirabilis_1_1_1.mvt"
+    ).read_bytes()
+    seen_requests: list[httpx.Request] = []
+
+    async def no_sleep(_: float) -> None:
+        return None
+
+    def make_transport(*, bad_400: bool = False, match_type: str = "EXACT") -> httpx.MockTransport:
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen_requests.append(request)
+            ua = request.headers.get("User-Agent", "")
+            assert "https://github.com/" in ua
+            assert "@" not in ua
+            if request.url.path == "/v2/species/match":
+                assert request.url.params.get("scientificName") == "Aloe vera"
+                assert request.url.params.get("checklistKey") == GBIF_COL_XR_CHECKLIST_KEY
+                return httpx.Response(
+                    200,
+                    json={
+                        "usage": {
+                            "key": "C46V",
+                            "name": "Aloe vera (L.) Burm.f.",
+                            "canonicalName": "Aloe vera",
+                            "rank": "SPECIES",
+                            "status": "ACCEPTED",
+                        },
+                        "diagnostics": {"matchType": match_type, "confidence": 99},
+                    },
+                )
+            if request.url.path == "/v1/occurrence/search":
+                assert request.url.params.get("taxon_key") == "C46V"
+                assert request.url.params.get("checklistKey") == GBIF_COL_XR_CHECKLIST_KEY
+                return httpx.Response(200, json={"count": 4200})
+            if request.url.path.startswith("/v2/map/occurrence/adhoc/1/"):
+                assert request.url.params.get("taxonKey") == "C46V"
+                assert request.url.params.get("checklistKey") == GBIF_COL_XR_CHECKLIST_KEY
+                if request.url.path.endswith("/1/1.mvt"):
+                    return httpx.Response(200, content=mvt_fixture)
+                if request.url.path.endswith("/0/0.mvt"):
+                    if bad_400:
+                        return httpx.Response(400, content=b"Invalid taxonKey parameter")
+                    return httpx.Response(400, content=EMPTY_MVT_LAYER_ERROR.encode("utf-8"))
+                return httpx.Response(204)
+            raise AssertionError(f"Unexpected request: {request.url}")
+
+        return httpx.MockTransport(handler)
+
+    # 1. Happy path: v2 CoL XR match -> C46V sent to occurrence & MVT calls, valid pack written.
+    out_ok = tmp_path / "ok.json"
+    pack = asyncio.run(
+        gbif_pack_mod.fetch_pack(
+            out_ok, names=["Aloe vera"], transport=make_transport(), sleep=no_sleep
+        )
+    )
+    assert out_ok.is_file()
+    assert pack["items"][0]["external_id"] == "C46V"
+    assert pack["items"][0]["cell_count"] > 0
+    assert any(r.url.path == "/v2/species/match" for r in seen_requests)
+    assert not any(r.url.path == "/v1/species/match" for r in seen_requests)
+
+    # 2. Unexpected HTTP 400 on a tile fails and writes no output file.
+    out_bad_400 = tmp_path / "bad400.json"
+    with pytest.raises(gbif_pack_mod.GbifPackError):
+        asyncio.run(
+            gbif_pack_mod.fetch_pack(
+                out_bad_400,
+                names=["Aloe vera"],
+                transport=make_transport(bad_400=True),
+                sleep=no_sleep,
+            )
+        )
+    assert not out_bad_400.exists()
+
+    # 3. Non-EXACT match fails and writes no output file.
+    out_fuzzy = tmp_path / "fuzzy.json"
+    with pytest.raises(gbif_pack_mod.GbifPackError):
+        asyncio.run(
+            gbif_pack_mod.fetch_pack(
+                out_fuzzy,
+                names=["Aloe vera"],
+                transport=make_transport(match_type="FUZZY"),
+                sleep=no_sleep,
+            )
+        )
+    assert not out_fuzzy.exists()
+
+
+def test_demo_target_gbif_pack_requires_complete_species_match() -> None:
+    """DEMO-003 B2: --demo-target rejects incomplete GBIF packs before inserting rows."""
+    gbif_pack_mod = pytest.importorskip("showcase_gbif_pack")
+
+    db = MagicMock()
+    partial_pack = {
+        "schema_version": 1,
+        "source": "GBIF",
+        "attribution": "GBIF test",
+        "fetched_at": "2026-12-23T00:00:00+00:00",
+        "checklist_key": GBIF_COL_XR_CHECKLIST_KEY,
+        "items": [
+            {
+                "scientific_name": "Aloe vera",
+                "external_id": "C46V",
+                "canonical_name": "Aloe vera",
+                "rank": "SPECIES",
+                "taxonomic_status": "ACCEPTED",
+                "total_matching_records": 100,
+                "eligible_mapped_records": 80,
+                "resolution": 512,
+                "cell_count": 1,
+                "bounds": [0.0, 0.0, 1.0, 1.0],
+                "cells": {"1": [10], "2": [], "3": [], "4": [], "5": []},
+            }
+        ],
+    }
+    identities = {"Aloe vera": uuid7(), "Ficus carica": uuid7()}
+    with pytest.raises(gbif_pack_mod.GbifPackError, match="Ficus carica"):
+        gbif_pack_mod.import_gbif_pack(db, identities, partial_pack, require_complete=True)
+    db.execute.assert_not_called()
+
+
+def test_local_reference_enrichment_checks(tmp_path: Path) -> None:
+    """DEMO-003 B3: unconfigured returns not_configured; missing/failed local refs fail."""
+    ds = pytest.importorskip("showcase_dataset")
+
+    unconfigured_settings = Settings(
+        _env_file=None,
+        wfo_snapshot_path=None,
+        wcvp_snapshot_path=None,
+        wcvp_v16_snapshot_path=None,
+    )
+    client = MagicMock()
+    assert (
+        ds._enrich_local_references(client, unconfigured_settings, [str(uuid7())], demo_target=True)
+        == "not_configured"
+    )
+
+    configured_settings = Settings(
+        _env_file=None,
+        wfo_snapshot_path=tmp_path / "missing-wfo.sqlite",
+        wcvp_v16_snapshot_path=tmp_path / "missing-wcvp.sqlite",
+    )
+    sources_resp = MagicMock(status_code=200)
+    sources_resp.json.return_value = [
+        {"key": "wfo", "kind": "local", "availability": "dataset_missing"},
+        {"key": "wcvp", "kind": "local", "availability": "ready"},
+    ]
+    client.get.return_value = sources_resp
+    with pytest.raises(ds.ShowcaseError, match="wfo"):
+        ds._enrich_local_references(client, configured_settings, [str(uuid7())], demo_target=True)
+
+    # Ready sources but /enrichment/run reports failed > 0 -> must fail.
+    sources_resp.json.return_value = [
+        {"key": "wfo", "kind": "local", "availability": "ready"},
+        {"key": "wcvp", "kind": "local", "availability": "ready"},
+    ]
+    run_resp = MagicMock(status_code=200)
+    run_resp.json.return_value = {
+        "requested": 1,
+        "linked": 0,
+        "needs_review": 0,
+        "not_found": 0,
+        "unavailable": 0,
+        "failed": 1,
+        "results": [
+            {"identity_id": str(uuid7()), "outcome": "failed", "sources": {"wfo": "failed"}}
+        ],
+    }
+    client.post.return_value = run_resp
+    with pytest.raises(ds.ShowcaseError, match="failed=1"):
+        ds._enrich_local_references(client, configured_settings, [str(uuid7())], demo_target=True)

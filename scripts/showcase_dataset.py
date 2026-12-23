@@ -772,17 +772,78 @@ def owner_client(
         app.dependency_overrides.clear()
 
 
-def _enrich_local_references(client: TestClient, identity_ids: list[str]) -> int:
-    """Run local WFO and WCVP enrichment through the real API when indexes are mounted."""
+DEMO_COUNT_TABLES: tuple[tuple[str, str], ...] = (
+    ("botanical_identities", "identities"),
+    ("locations", "locations"),
+    ("suppliers", "suppliers"),
+    ("orders", "orders"),
+    ("provenance_sites", "sites"),
+    ("acquisitions", "acquisitions"),
+    ("sowings", "sowings"),
+    ("plant_groups", "groups"),
+    ("plants", "plants"),
+    ("vegetative_lots", "cutting_lots"),
+    ("propagation_attempts", "attempts"),
+    ("crosses", "crosses"),
+    ("harvests", "harvests"),
+)
+
+
+def _verify_database_counts(connection: Connection, content: plan.Content) -> None:
+    """Compare actual database row counts against the showcase plan before commit (DEMO-003 B2)."""
+    mismatches: list[str] = []
+    for table, kind in DEMO_COUNT_TABLES:
+        expected = len(content[kind])
+        actual = int(connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one())
+        if actual != expected:
+            mismatches.append(f"{table}={actual} (expected {expected})")
+    expected_seed_lots = len(plan.index(content)["seed_lots"])
+    actual_seed_lots = int(connection.execute(text("SELECT count(*) FROM seed_lots")).scalar_one())
+    if actual_seed_lots != expected_seed_lots:
+        mismatches.append(f"seed_lots={actual_seed_lots} (expected {expected_seed_lots})")
+    if mismatches:
+        raise ShowcaseError("Database row count verification failed: " + ", ".join(mismatches))
+
+
+def _enrich_local_references(
+    client: TestClient,
+    settings: Settings,
+    identity_ids: list[str],
+    *,
+    demo_target: bool,
+) -> dict[str, int] | str:
+    """Run local WFO and WCVP enrichment through the real API and verify outcomes (DEMO-003 B3)."""
+    configured: list[str] = []
+    if settings.wfo_snapshot_path is not None:
+        configured.append("wfo")
+    if settings.wcvp_v16_snapshot_path is not None or settings.wcvp_snapshot_path is not None:
+        configured.append("wcvp")
+
+    if not configured:
+        return "not_configured"
+
     sources_resp = client.get(f"{API}/enrichment-sources")
     if sources_resp.status_code != 200:
-        return 0
-    local_ready = any(
-        item.get("kind") == "local" and item.get("availability") == "ready"
-        for item in sources_resp.json()
-    )
-    if not local_ready or not identity_ids:
-        return 0
+        raise ShowcaseError(f"Local reference status check failed: HTTP {sources_resp.status_code}")
+    sources_by_key = {
+        str(item["key"]): item for item in sources_resp.json() if isinstance(item, dict)
+    }
+    not_ready = [
+        f"{key} (availability={sources_by_key.get(key, {}).get('availability', 'missing')})"
+        for key in configured
+        if sources_by_key.get(key, {}).get("availability") != "ready"
+    ]
+    if not_ready:
+        if demo_target:
+            raise ShowcaseError(
+                "Configured local reference source(s) not ready in demo target: "
+                + ", ".join(not_ready)
+            )
+        return "not_configured"
+
+    if not identity_ids:
+        return {"linked": 0, "needs_review": 0, "not_found": 0}
+
     run_resp = client.post(
         f"{API}/enrichment/run",
         json={"identity_ids": identity_ids},
@@ -792,7 +853,30 @@ def _enrich_local_references(client: TestClient, identity_ids: list[str]) -> int
         raise ShowcaseError(
             f"Local reference enrichment failed: {run_resp.status_code} {run_resp.text[:400]}"
         )
-    return len(identity_ids)
+    body = run_resp.json()
+    failed_count = int(body.get("failed", 0))
+    unavailable_count = int(body.get("unavailable", 0))
+    bad_results: list[str] = []
+    for res in body.get("results", []):
+        outcome = res.get("outcome")
+        per_source = res.get("sources") or {}
+        bad_sources = [
+            f"{src}={st}" for src, st in per_source.items() if st in ("failed", "unavailable")
+        ]
+        if outcome in ("failed", "unavailable") or bad_sources:
+            bad_results.append(
+                f"{res.get('identity_id')} (outcome={outcome}, sources={','.join(bad_sources)})"
+            )
+    if failed_count > 0 or unavailable_count > 0 or bad_results:
+        raise ShowcaseError(
+            f"Local reference enrichment reported failed={failed_count}, "
+            f"unavailable={unavailable_count}: {'; '.join(bad_results[:10])}"
+        )
+    return {
+        "linked": int(body.get("linked", 0)),
+        "needs_review": int(body.get("needs_review", 0)),
+        "not_found": int(body.get("not_found", 0)),
+    }
 
 
 def _warm_and_verify_thumbnails(client: TestClient, expected_local_photos: int) -> int:
@@ -881,7 +965,9 @@ def generate(
                 builder.build()
                 builder.photos(photos, pack)
                 identity_ids = [builder.ids[row["key"]] for row in content["identities"]]
-                enriched = _enrich_local_references(client, identity_ids)
+                local_refs = _enrich_local_references(
+                    client, settings, identity_ids, demo_target=demo_target
+                )
                 if gbif_pack is not None:
                     by_name = {
                         row["scientific_name"]: UUID(builder.ids[row["key"]])
@@ -889,14 +975,13 @@ def generate(
                     }
                     with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
                         ledger["gbif_grids"] = gbif_pack_mod.import_gbif_pack(
-                            db, by_name, gbif_pack
+                            db, by_name, gbif_pack, require_complete=demo_target
                         )
                         db.commit()
                 if demo_target:
-                    if len(identity_ids) != len(content["identities"]):
-                        raise ShowcaseError("Identity count verification failed")
+                    _verify_database_counts(connection, content)
                     ledger["warmed_thumbnails"] = _warm_and_verify_thumbnails(client, len(pack))
-                ledger["local_enriched"] = enriched
+                ledger["local_references"] = local_refs
                 if fail_at == "end":
                     raise ShowcaseError("Injected failure before completion")
             ledger["records"] = builder.ids
@@ -963,6 +1048,7 @@ def main() -> int:
                     "local_photos": ledger["local_photos"],
                     "warmed_thumbnails": ledger.get("warmed_thumbnails", 0),
                     "gbif_grids": ledger.get("gbif_grids", 0),
+                    "local_references": ledger.get("local_references", "not_configured"),
                 }
             )
         )
