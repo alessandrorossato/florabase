@@ -18,6 +18,9 @@ to know.
   sowings, germination, harvests, moves and completed work. Your note is the main text of an entry,
   each type has its own icon, photos taken for an entry are larger, and the search also finds words
   in your notes and botanical names. Old History links and saved views still work. No migration.
+- **Faster lists on large collections:** lists travel compressed (about 7 to 11 times smaller), which
+  matters most away from home and in the Android app, and the seed list no longer waits for
+  PostgreSQL to compile its query on every visit.
 
 ### Fixed
 
