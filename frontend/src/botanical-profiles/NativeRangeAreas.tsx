@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   ApiError,
@@ -20,7 +20,7 @@ export function NativeRangeAreas({
   identityId,
   csrfToken,
   capability,
-  rangeKey,
+  recordedIds,
   disabled,
   onAddPlace,
   onPendingChange,
@@ -29,8 +29,8 @@ export function NativeRangeAreas({
   identityId: string;
   csrfToken: string;
   capability: ProtectedRequestCapability;
-  /** Changes with the recorded range, which decides what is still open. */
-  rangeKey: string;
+  /** The places of the recorded range, which decides what is still open. */
+  recordedIds: readonly string[];
   disabled: boolean;
   /** Resolves to whether the country was recorded. */
   onAddPlace: (placeId: string) => Promise<boolean>;
@@ -38,12 +38,23 @@ export function NativeRangeAreas({
   onSessionExpired: () => void;
 }) {
   const [areas, setAreas] = useState<RangeArea[]>([]);
+  /** Every area seen open here: one country closes it, but the plant may need more of them. */
+  const [seen, setSeen] = useState<RangeArea[]>([]);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const writes = useRef(0);
+  const rangeKey = recordedIds.join();
   const noticeRef = useRef<HTMLParagraphElement>(null);
+
+  const receive = useCallback((value: RangeArea[]) => {
+    setAreas(value);
+    setSeen((current) => [
+      ...current.filter((area) => value.every((item) => item.key !== area.key)),
+      ...value.filter((area) => !area.accepted),
+    ]);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,14 +63,14 @@ export function NativeRangeAreas({
       .then((value) => {
         // A choice made meanwhile has its own, newer answer.
         if (Array.isArray(value) && writes.current === startedAt)
-          setAreas(value);
+          receive(value);
       })
       // Without WCVP there is no area to show; the range below still works.
       .catch(() => undefined);
     return () => {
       controller.abort();
     };
-  }, [identityId, capability, rangeKey, attempt]);
+  }, [identityId, capability, rangeKey, attempt, receive]);
 
   // The pressed button leaves with its row, so the result takes the focus.
   useEffect(() => {
@@ -73,7 +84,7 @@ export function NativeRangeAreas({
     setFailed(false);
     setNotice(null);
     try {
-      setAreas(
+      receive(
         await acceptRangeArea(
           identityId,
           area.key,
@@ -100,6 +111,11 @@ export function NativeRangeAreas({
     }
   }
 
+  function finish(area: RangeArea) {
+    setSeen((current) => current.filter((item) => item.key !== area.key));
+    setNotice(t("nativeRangeAreas.finished", { area: area.name }));
+  }
+
   async function add(country: RangeArea["countries"][number]) {
     setFailed(false);
     setNotice(null);
@@ -108,10 +124,31 @@ export function NativeRangeAreas({
     else setFailed(true);
   }
 
+  /** The list answer may be older than the recorded range: move what was added since. */
+  const current = (area: RangeArea): RangeArea => {
+    const added = area.countries.filter((country) =>
+      recordedIds.includes(country.place_id),
+    );
+    return {
+      ...area,
+      countries: area.countries.filter((country) => !added.includes(country)),
+      recorded: [...area.recorded, ...added.map((country) => country.name)],
+    };
+  };
   const open = areas.filter((area) => !area.accepted);
   const accepted = areas.filter((area) => area.accepted);
+  // Areas closed by a country added here, kept while there are others to add.
+  const settled = seen
+    .filter((area) => areas.every((item) => item.key !== area.key))
+    .map(current)
+    .filter((area) => area.countries.length > 0 && area.recorded.length > 0);
+  const rows = [
+    ...open.map((area) => ({ area: current(area), closed: false })),
+    ...settled.map((area) => ({ area, closed: true })),
+  ].sort((a, b) => a.area.name.localeCompare(b.area.name));
   const busy = disabled || saving;
-  if (areas.length === 0 && !notice && !failed) return null;
+  if (areas.length === 0 && rows.length === 0 && !notice && !failed)
+    return null;
   return (
     <section
       className="range-areas"
@@ -126,11 +163,11 @@ export function NativeRangeAreas({
         </p>
       )}
       {failed && <p role="alert">{t("nativeRangeAreas.failed")}</p>}
-      {open.length > 0 && (
+      {rows.length > 0 && (
         <>
           <p className="field-help">{t("nativeRangeAreas.help")}</p>
           <ul>
-            {open.map((area) => (
+            {rows.map(({ area, closed }) => (
               <li key={area.key}>
                 <strong>{area.name}</strong>
                 {area.recorded.length > 0 && (
@@ -158,14 +195,22 @@ export function NativeRangeAreas({
                     type="button"
                     className="button--secondary"
                     disabled={busy}
-                    aria-label={t("nativeRangeAreas.leaveLabel", {
-                      area: area.name,
-                    })}
+                    aria-label={t(
+                      closed
+                        ? "nativeRangeAreas.doneLabel"
+                        : "nativeRangeAreas.leaveLabel",
+                      { area: area.name },
+                    )}
                     onClick={() => {
-                      void decide(area, true);
+                      if (closed) finish(area);
+                      else void decide(area, true);
                     }}
                   >
-                    {t("nativeRangeAreas.leave")}
+                    {t(
+                      closed
+                        ? "nativeRangeAreas.done"
+                        : "nativeRangeAreas.leave",
+                    )}
                   </button>
                 </div>
               </li>

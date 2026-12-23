@@ -251,9 +251,7 @@ export function BotanicalNativeRangeManager({
           identityId={identityId}
           csrfToken={csrfToken}
           capability={capability}
-          rangeKey={load.ranges
-            .map((range) => range.geographic_place_id)
-            .join()}
+          recordedIds={load.ranges.map((range) => range.geographic_place_id)}
           disabled={pending}
           onAddPlace={(placeId) => addPlace(placeId, true)}
           onPendingChange={setAreaPending}

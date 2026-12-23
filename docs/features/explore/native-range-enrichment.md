@@ -64,6 +64,8 @@ which of them WCVP names through another area. A new release that changes one of
 area again; other decisions stand and new areas are asked on their own.
 
 The native range part of the identity editor (`?tab=edit&part=native-range`) lists these areas first.
+One country settles an area, but its row stays with the other countries until the owner presses
+**Done** or closes the editor.
 Adding or removing a country and leaving an area also update the stored outcome, so the Enrichment
 page is right without a refresh and without reading WCVP for each row.
 

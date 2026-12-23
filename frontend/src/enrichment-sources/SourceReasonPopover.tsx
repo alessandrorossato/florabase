@@ -28,7 +28,7 @@ import "./enrichment-sources.css";
 
 const t = getT(enrichmentSourcesCatalog);
 
-/** Keyboard- and touch-accessible interactive popover for non-linked Enrichment page cells. */
+/** Keyboard- and touch-accessible interactive popover for Enrichment page cells that need an explanation. */
 export function SourceReasonPopover({
   identityId,
   sourceKey,

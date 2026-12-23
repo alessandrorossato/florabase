@@ -21,7 +21,7 @@ const ukraine: RangeArea = {
   accepted: false,
 };
 
-async function openManager() {
+async function openManager(first: RangeArea = ukraine) {
   const { auth } = await acquireTestAuth({
     session: {
       user_id: "owner-1",
@@ -30,7 +30,7 @@ async function openManager() {
     },
     csrfToken: "csrf-token",
   });
-  let areas = [ukraine];
+  let areas = [first];
   const writes: unknown[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const path = input instanceof Request ? input.url : input.toString();
@@ -53,10 +53,12 @@ async function openManager() {
     ) {
       areas = [];
       status = 201;
+      const id = (body as { geographic_place_id: string }).geographic_place_id;
+      const name = first.countries.find((item) => item.place_id === id)?.name;
       answer = {
-        geographic_place_id: "md",
-        geographic_place_name: "Moldova",
-        geographic_place_path: "Europe / Moldova",
+        geographic_place_id: id,
+        geographic_place_name: name,
+        geographic_place_path: `Europe / ${String(name)}`,
         coverage: null,
         source_areas: [],
       };
@@ -154,4 +156,42 @@ test("a slow list answer does not undo a later choice", async () => {
   expect(
     screen.getByRole("heading", { name: "Areas to place (0)" }),
   ).toBeVisible();
+});
+
+test("an area stays until Done, so more of its countries can be added", async () => {
+  const { user, writes } = await openManager({
+    key: "YUG",
+    name: "NW. Balkan Pen.",
+    countries: [
+      { place_id: "hr", name: "Croatia" },
+      { place_id: "rs", name: "Serbia" },
+      { place_id: "si", name: "Slovenia" },
+    ],
+    recorded: [],
+    accepted: false,
+  });
+  await user.click(screen.getByRole("button", { name: "Add Croatia" }));
+  await screen.findByRole("heading", { name: "Areas to place (0)" });
+  expect(screen.getByText("Already recorded: Croatia")).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Add Croatia" }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Add Serbia" }));
+  expect(
+    await screen.findByText("Already recorded: Croatia, Serbia"),
+  ).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "Done with NW. Balkan Pen." }),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Add Slovenia" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "NW. Balkan Pen. is done.",
+  );
+  expect(screen.getByRole("status")).toHaveFocus();
+  expect(writes).toEqual([
+    { geographic_place_id: "hr" },
+    { geographic_place_id: "rs" },
+  ]);
 });
