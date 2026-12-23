@@ -7,6 +7,14 @@ to know.
 
 ## Unreleased
 
+### Changed
+
+- **Journal and History are one page (`JOURNAL-TIMELINE-001`):** the Journal is now a timeline by day.
+  **Diary** shows what you wrote down and **Everything** also shows what used to be in History:
+  sowings, germination, harvests, moves and completed work. Your note is the main text of an entry,
+  each type has its own icon, photos taken for an entry are larger, and the search also finds words
+  in your notes and botanical names. Old History links and saved views still work. No migration.
+
 ## v0.1.0-beta.15 — 2026-12-22
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.14`. Two database migrations

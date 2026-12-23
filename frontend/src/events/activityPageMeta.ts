@@ -5,7 +5,6 @@ const t = getT(eventsCatalog);
 
 export const activityPageTitles = {
   Journal: t("activityPageHeader.journal"),
-  History: t("activityPageHeader.history"),
   Schedule: t("activityPageHeader.schedule"),
 } as const;
 

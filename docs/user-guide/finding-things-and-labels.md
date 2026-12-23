@@ -32,7 +32,7 @@ identities**, **Seed lots**, **Sowings**, **Plants**, **Plant groups**, **Locati
 ### Search within any directory
 
 Every directory (**Seeds**, **Sowings**, **Cuttings**, **Plants**, **Harvests**, **Locations**,
-**Journal**, **History**, **Schedule**, **Botanical identities**, **Suppliers**, **Orders**, and
+**Journal**, **Schedule**, **Botanical identities**, **Suppliers**, **Orders**, and
 **Geography**) has its own search box and **Filters** button at the top of the page.
 
 By default, collection directories show your **Active** records first so historical or reversed

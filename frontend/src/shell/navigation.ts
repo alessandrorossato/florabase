@@ -14,7 +14,6 @@ export type Section =
   | "plants"
   | "harvests"
   | "events"
-  | "history"
   | "schedule"
   | "taxonomy"
   | "enrichment"
@@ -197,7 +196,6 @@ export const workspaces: Workspace[] = [
     destinations: [
       overview("activity"),
       destination("events", t("navigation.journal")),
-      destination("history", t("navigation.history")),
       destination("schedule", t("navigation.schedule"), [
         {
           label: t("navigation.calendar"),

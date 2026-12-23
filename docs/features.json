@@ -1354,6 +1354,26 @@
       "status": "verified"
     },
     {
+      "id": "JOURNAL-TIMELINE-001",
+      "category": "collection",
+      "description": "Journal and History are one page: a timeline by day that shows the operator's own entries or everything recorded",
+      "acceptance_criteria": [
+        "Navigation has one Journal destination; it supersedes the distinct Journal and History destinations of HISTORY-001, whose projection, sources and deduplication are unchanged",
+        "Diary (#/events) shows the operator's own entries and Everything (#/history) shows the whole projection; the exclusions, the count and the pages are computed by the server",
+        "Old Journal and History links, their query parameters and Saved Views of both surfaces keep opening the scope they were made for, without a data migration",
+        "Entries are grouped by day with partial and missing dates shown honestly; each has one icon for its type, the note as main text and the type and record on a quieter line",
+        "An entry shows its own photo or, failing that, the primary photo of its record, loaded for the page as a whole; the photo's text alternative says which of the two it is",
+        "Search covers notes and botanical names; loading, empty, no-match and failure states, keyboard use and the phone layout are covered; Add entry opens the existing entry flow"
+      ],
+      "dependencies": [
+        "HISTORY-001",
+        "EVENT-001",
+        "VIEW-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "DASHBOARD-001",
       "category": "dashboard",
       "description": "Add collection dashboards and summary statistics",

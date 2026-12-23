@@ -82,6 +82,7 @@
     "SAVED-VIEWS-001": "best-effort",
     "BULK-001": "baseline",
     "HISTORY-001": "baseline",
+    "JOURNAL-TIMELINE-001": "best-effort",
     "DASHBOARD-001": "baseline",
     "UX-001": "baseline",
     "UX-002": "certify",

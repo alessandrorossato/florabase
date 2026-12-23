@@ -3,7 +3,8 @@
 > Summary: Concrete scheduled collection activities in List and Month Calendar views (SCHEDULE-001/002).
 
 Schedule (`#/schedule`, under Activity) stores explicit **future intention**. Journal stores
-operator-recorded occurrences. History projects recorded facts. A due day passing is not an
+operator-recorded occurrences, and its Everything scope projects all recorded facts (called History
+below). A due day passing is not an
 occurrence, and completing an intention does not necessarily create an Event.
 
 ## Dates and statuses
