@@ -20,6 +20,7 @@ import {
   saveDetailedMap,
   type PickedPoint,
 } from "./pointPicking";
+import { TownSearch } from "./TownSearch";
 import { getT } from "../i18n";
 import { provenanceSitesCatalog } from "../i18n/catalogs/provenanceSites";
 const t = getT(provenanceSitesCatalog);
@@ -232,6 +233,17 @@ export function PointPicker({
 
   return (
     <div className="point-picker">
+      <TownSearch
+        disabled={disabled}
+        onChoose={(town) => {
+          const map = mapRef.current;
+          // Close enough to recognise the surroundings; the point is still the person's to place.
+          map?.setView(
+            [town.latitude, town.longitude],
+            Math.min(12, map.getMaxZoom()),
+          );
+        }}
+      />
       <div
         ref={container}
         className="provenance-map point-picker__map"
@@ -274,12 +286,17 @@ export function PointPicker({
       <p className="field-help" role="status">
         {locationMessage ||
           (point
-            ? radius > 0
-              ? t("pointPicker.pointWithin", {
+            ? radius >= 1000
+              ? t("pointPicker.pointWithinKm", {
                   point: `${latitude}, ${longitude}`,
-                  metres: radius,
+                  kilometres: Math.round(radius / 100) / 10,
                 })
-              : t("pointPicker.point", { point: `${latitude}, ${longitude}` })
+              : radius > 0
+                ? t("pointPicker.pointWithin", {
+                    point: `${latitude}, ${longitude}`,
+                    metres: radius,
+                  })
+                : t("pointPicker.point", { point: `${latitude}, ${longitude}` })
             : t("pointPicker.tapTheMap"))}
       </p>
       {mapRuntimeConfig.onlineConfigured && !tileFailed && (

@@ -29,6 +29,7 @@
   "pointPicker.placeAtCentre": "Place at the centre",
   "pointPicker.point": "Point: {point}",
   "pointPicker.pointWithin": "Point: {point}, within about {metres} m",
+  "pointPicker.pointWithinKm": "Point: {point}, within about {kilometres} km",
   "pointPicker.tapTheMap": "Tap the map to place the point. You can also save without one.",
   "pointPicker.useMyPosition": "Use my position",
   "provenanceSiteManager.aPrecisePlaceWhereBiological": "A precise place where biological material originated or was collected, not its current collection Location.",
@@ -85,5 +86,10 @@
   "provenanceSiteManager.thisProvenanceSiteIsUsed": "This provenance site is used by collection items and cannot be deleted.",
   "provenanceSiteManager.vegetativeLots": "Vegetative lots",
   "provenanceSiteManager.wasSaved": "{name} was saved.",
-  "provenanceSiteManager.whereIsIt": "Where is it?"
+  "provenanceSiteManager.whereIsIt": "Where is it?",
+  "townSearch.failed": "The town search is unavailable. You can still move the map.",
+  "townSearch.goToATown": "Go to a town",
+  "townSearch.none": "No town with this name. Try a larger one nearby, then move the map.",
+  "townSearch.placeholder": "Town name, for example Palermo",
+  "townSearch.towns": "Towns"
 }

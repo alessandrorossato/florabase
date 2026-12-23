@@ -9,13 +9,17 @@ vi.mock("../maps/basemap", () => ({
 const requestCurrentPosition = vi.hoisted(() => vi.fn());
 vi.mock("../field-capture/geolocation", () => ({ requestCurrentPosition }));
 
+import { AuthContext, type AuthContextValue } from "../auth/context";
+import { acquireTestAuth } from "../test/auth";
 import { mapRuntimeConfig } from "../provenance-map/config";
 import { PointPicker } from "./PointPicker";
+
+let auth: AuthContextValue;
 
 function Harness({ start = ["", "", ""] }: { start?: string[] }) {
   const [[latitude, longitude, accuracy], set] = useState(start);
   return (
-    <>
+    <AuthContext.Provider value={auth}>
       <PointPicker
         latitude={latitude}
         longitude={longitude}
@@ -40,11 +44,12 @@ function Harness({ start = ["", "", ""] }: { start?: string[] }) {
       >
         Type
       </button>
-    </>
+    </AuthContext.Provider>
   );
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  auth = (await acquireTestAuth({ csrfToken: "csrf" })).auth;
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
 });
 afterEach(() => {
@@ -66,7 +71,7 @@ test("places a point, says it is approximate, and clears it", async () => {
     screen.getByRole("button", { name: "Place at the centre" }),
   );
   expect(screen.getByRole("status")).toHaveTextContent(
-    /Point: 20\.0+, 0\.0+, within about \d+ m/,
+    /Point: 20\.0+, 0\.0+, within about \d+ km/,
   );
   expect(screen.getByTitle("Drag to move the point")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Clear point" }));
@@ -115,4 +120,51 @@ test("the device position fills the point, and a refusal explains itself", async
       "Point: 38.016000, 13.366000, within about 12 m",
     );
   });
+});
+
+test("choosing a town moves the map there without placing a point", async () => {
+  const asked: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => {
+      asked.push(path);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            items: path.includes("palermo")
+              ? [
+                  {
+                    name: "Palermo",
+                    region: "Sicily",
+                    country_code: "IT",
+                    latitude: 38.1158,
+                    longitude: 13.3614,
+                    population: 668405,
+                  },
+                ]
+              : [],
+            attribution: "GeoNames, CC BY 4.0",
+          }),
+        ),
+      );
+    }),
+  );
+  render(<Harness />);
+  const search = screen.getByRole("searchbox", { name: "Go to a town" });
+  await userEvent.type(search, "palermo");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Palermo Sicily, Italy" }),
+  );
+  expect(asked).toEqual(["/api/v1/towns?q=palermo"]);
+  expect(search).toHaveValue("");
+  expect(screen.queryByTitle("Drag to move the point")).not.toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Place at the centre" }),
+  );
+  expect(screen.getByText(/^Point:/)).toHaveTextContent(
+    /Point: 38\.11\d+, 13\.36\d+, within about 5 km/,
+  );
+
+  await userEvent.type(search, "zzzz");
+  expect(await screen.findByText(/No town with this name/)).toBeVisible();
 });

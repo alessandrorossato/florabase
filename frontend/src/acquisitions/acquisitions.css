@@ -116,13 +116,14 @@
 
   .acquisition-form fieldset {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-1);
     border: 0;
     margin: 0;
     padding: 0;
   }
   .acquisition-form fieldset > legend {
-    margin-bottom: var(--space-2);
+    margin-bottom: var(--space-1);
+    padding: 0;
     font: var(--type-strong);
   }
   .acquisition-form fieldset > p {

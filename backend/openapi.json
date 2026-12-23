@@ -29775,6 +29775,79 @@
         "title": "TerritoryRangeIdentityPage",
         "type": "object"
       },
+      "Town": {
+        "properties": {
+          "country_code": {
+            "title": "Country Code",
+            "type": "string"
+          },
+          "latitude": {
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "population": {
+            "title": "Population",
+            "type": "integer"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          }
+        },
+        "required": [
+          "name",
+          "region",
+          "country_code",
+          "latitude",
+          "longitude",
+          "population"
+        ],
+        "title": "Town",
+        "type": "object"
+      },
+      "TownSearchResponse": {
+        "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Town"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "attribution"
+        ],
+        "title": "TownSearchResponse",
+        "type": "object"
+      },
       "TransferCreate": {
         "additionalProperties": false,
         "properties": {
@@ -56983,6 +57056,74 @@
         "summary": "Recheck Preview",
         "tags": [
           "taxonomy"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/towns": {
+      "get": {
+        "description": "Towns by name from the bundled list. Nothing leaves this server.",
+        "operationId": "searchTowns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TownSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read Towns",
+        "tags": [
+          "geographic-places"
         ],
         "x-florabase-stability": "internal"
       }
