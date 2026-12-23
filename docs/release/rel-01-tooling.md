@@ -8,7 +8,10 @@ exact version tag. Portable Compose selects all three images by digest and expli
 
 ## Prepare and rehearse
 
-1. In an isolated checkout, run `make release-set-version VERSION=<version>` (without the leading
+1. Before bumping the version, review the
+   [deferred major versions](../develop/dependency-maintenance-baseline.md#deferred-major-versions)
+   table and run `make dependency-outdated` to notice stale indirect backend packages.
+2. In an isolated checkout, run `make release-set-version VERSION=<version>` (without the leading
    `v`; wrapper around `python3 scripts/beta_release.py set-version <version>`). It updates the 8
    synchronized version files, prints the expected `backend/alembic/release-upgrade-from.json`
    content (write it with `WRITE_UPGRADE_FROM=1` / `--write-upgrade-from`), and reminds you to
@@ -21,19 +24,19 @@ exact version tag. Portable Compose selects all three images by digest and expli
    - `frontend/package.json`
    - `mobile/package.json`
    - `backend/tests/fixtures/openapi-public-v1.json` (only `info.version`)
-   - `backend/openapi.json` (regenerated in step 2)
+   - `backend/openapi.json` (regenerated in step 3)
    - `backend/alembic/release-upgrade-from.json` (previous published release tag and Alembic head)
    Then check the [app and server rules](../operate/versioning.md#android-app-and-server) for the
    changes since the previous release: capabilities for app functions that need this server, and a
    release note if `min_client_version` was raised.
-2. Run `make api-generate`, check the generated artifacts, and commit the synchronized version locally.
-3. From the clean commit on native Linux amd64 with the workflow-pinned Docker Buildx, run
+3. Run `make api-generate`, check the generated artifacts, and commit the synchronized version locally.
+4. From the clean commit on native Linux amd64 with the workflow-pinned Docker Buildx, run
    `make release-preflight-local`. The command prints the directory holding the log, release
    assets, image smoke output, security reports and proposed publication request. It uses only
    disposable local registries to write and test images. The generated Compose file refers to that
    run's local registry. The protected workflow renders the public asset from the same template
    with GHCR digest references.
-4. Compare `output/assets/release-manifest.json`, `output/assets/compose.yaml`,
+5. Compare `output/assets/release-manifest.json`, `output/assets/compose.yaml`,
    `output/diagnostics/image-smoke.log` and `output/diagnostics/publication-state.json`.
    The package, module, label, Compose header and manifest versions should agree. Python package
    metadata uses its normalized spelling, such as `1.0.0rc1` for `1.0.0-rc.1`.
