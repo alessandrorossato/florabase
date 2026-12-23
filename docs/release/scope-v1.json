@@ -183,6 +183,7 @@
     "TEST-DATA-001": "tooling",
     "BETA-FOUNDATION-001": "record",
     "BETA-IMAGE-001": "release-work",
+    "MULTIARCH-001": "post-1.0",
     "beta-postgres-repro-001": "release-work",
     "BETA-SECURITY-001": "release-work",
     "BETA-RUNTIME-001": "record",

@@ -2,6 +2,24 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Native ARM64 image check and publication design (`MULTIARCH-001`)
+
+- On `ci/multiarch-001` from `origin/main` `2dc05929` (writer `neon-multiarch-001`; infrastructure and
+  design only, no migration, no change under `release/`).
+- Verified all 13 unique Alpine `v3.24` `apk` pins across `postgres/Dockerfile`, `backend/Dockerfile`,
+  and `frontend/Dockerfile` exist identically in both `x86_64` and `aarch64` `APKINDEX.tar.gz`.
+- Added informational `.github/workflows/arm64-images.yml` (`ubuntu-24.04-arm`, `contents: read`,
+  no secrets/push, weekly schedule, `workflow_dispatch`, and image-affecting `pull_request` paths)
+  backed by `scripts/arm64-images.py` and offline unit tests in `scripts/test-arm64-images.py` wired
+  into `make workflow-check`.
+- Documented the multi-architecture publication plan in
+  [publication-design.md](archive/MULTIARCH-001/publication-design.md), recommending publication in
+  `1.1` (`post-1.0`) rather than before `1.0`. Registered `MULTIARCH-001` as `in_progress` in
+  `docs/features.json` and `post-1.0` in `docs/release/scope-v1.json`.
+- Unproven locally: the native `linux/arm64` run on `ubuntu-24.04-arm` has not executed yet (this
+  workstation is `linux/amd64`; the same script passed locally with `--expected-platform linux/amd64`
+  and refused default `linux/arm64`).
+
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 
 - On `docs/beta-15-publication` from `origin/main` `283a0f33` (writer `claude-pub15`; docs only).
