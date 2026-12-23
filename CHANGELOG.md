@@ -17,6 +17,12 @@ to know.
   device position. **Go to a town** finds more than 160,000 towns offline (GeoNames, CC BY 4.0); it
   adds about 4.4 MB to the backend image. Typed coordinates are under **Enter coordinates**. The
   detailed online map is offered only where online tiles are enabled.
+- **Read your collection offline (`OFFLINE-READ-001`):** without a connection, Today, the lists and
+  the pages already opened on the device stay readable, with a notice that says how old they are.
+  Nothing can be changed until the server is back. The copies are now kept in IndexedDB, so the
+  lists of a large collection fit; they are deleted at sign-out.
+- **A more native phone app (`MOBILE-NATIVE-001`):** pull a page down to refresh it (Android app),
+  pages slide in the direction you move, and swiping a row shows Log care, Move or Complete.
 
 ### Changed
 
@@ -70,6 +76,11 @@ to know.
   migration.
 - A saved photo no longer says "Not stored locally" while it is still loading: its thumbnail is shown
   until the full image arrives.
+- **Android app:** it reconnects by itself when the network or the server comes back, and waiting
+  field captures are sent at once; this needs the new install-time permission to see the network
+  state. The status bar is readable in the light theme on Android 15 and later, and the bottom bar
+  no longer takes room while the keyboard is open.
+- **What's New** uses the full width of a phone.
 
 ### Security
 

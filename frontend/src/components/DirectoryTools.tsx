@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { DirectorySearch } from "./ReferenceUI";
 import { BottomSheet } from "./BottomSheet";
 import { TaskDialog } from "./TaskDialog";
+import { useLookOnly } from "./lookOnly";
 import { usePhoneWidth } from "./usePhoneWidth";
 import { getT } from "../i18n";
 import { componentsCatalog } from "../i18n/catalogs/components";
@@ -49,6 +50,7 @@ export function DirectoryTools({
   const [open, setOpen] = useState(false);
   // MOBILE-UX-001: on a phone the toolbar is one row (search and Filter & sort); view, sort
   // and filters move into a bottom sheet.
+  const lookOnly = useLookOnly();
   const phone = usePhoneWidth();
   const phoneSheet = phone && [presentation, sort, filters].some(Boolean);
   const filterCount = activeFilters.length
@@ -94,7 +96,7 @@ export function DirectoryTools({
             {t("directoryTools.filters", { value: filterCount })}
           </ActionButton>
         )}
-        {actions}
+        {!lookOnly && actions}
       </div>
       {surfaces}
       {savedViews}

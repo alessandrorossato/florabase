@@ -1,3 +1,4 @@
+import { useRowQuickActions } from "../bulk/useRowQuickActions";
 import {
   DirectorySkeleton,
   LoadingRegion,
@@ -1595,6 +1596,12 @@ export function SeedLotScreen({
     bulkChoices,
     true,
   );
+  const quick = useRowQuickActions({
+    selecting: bulk.active,
+    onMoved: () => {
+      setAttempt((value) => value + 1);
+    },
+  });
   if (!references && inventory.status === "loading") {
     return (
       <section
@@ -2925,6 +2932,7 @@ export function SeedLotScreen({
                       setAttempt((value) => value + 1);
                     }}
                   />
+                  {quick.dialogs}
                   {lots.length === 0 ? (
                     <EmptyState
                       action={{
@@ -3087,6 +3095,8 @@ export function SeedLotScreen({
                                 {rowContent}
                               </DirectoryTrigger>
                             )}
+                            {presentation.view === "list" &&
+                              quick.rowActions(bulkChoices[bulkIndex])}
                             <DirectoryRecordActions
                               label={recordName(
                                 lot,

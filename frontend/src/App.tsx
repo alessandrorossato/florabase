@@ -1,4 +1,11 @@
 import { useServerReachable } from "./shell/useServerReachable";
+import { resetOfflineCopies } from "./cache/offlineCopies";
+import { isOfflineReadablePage } from "./shell/offlinePages";
+import { OfflineNotice, OfflineReading } from "./shell/OfflineReading";
+import { PullToRefresh } from "./shell/PullToRefresh";
+import { usePageMotion } from "./shell/usePageMotion";
+import { isNativeShell } from "./mobile/runtime";
+import { mobileNativeCatalog } from "./i18n/catalogs/mobileNative";
 import {
   isLeavingPage,
   PageKeyContext,
@@ -59,6 +66,7 @@ import { getT } from "./i18n";
 import { shellCatalog } from "./i18n/catalogs/shell";
 const t = getT(shellCatalog);
 const tFieldCapture = getT(fieldCaptureCatalog);
+const tNative = getT(mobileNativeCatalog);
 
 const DemoExperience = lazy(() =>
   loadWorkspaceChunk(async () => {
@@ -333,9 +341,10 @@ const OrderScreen = lazy(() =>
 );
 
 const CuttingsScreen = lazy(() =>
-  import("./ui-pages/Cuttings/Cuttings").then((module) => ({
-    default: module.Cuttings,
-  })),
+  loadWorkspaceChunk(async () => {
+    const module = await import("./ui-pages/Cuttings/Cuttings");
+    return { default: module.Cuttings };
+  }),
 );
 const EnrichmentScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
@@ -597,6 +606,16 @@ function ApplicationShell({
     shownPageKey.current = routePageKey;
     return registerShownPage(routePageKey, () => pageKey(currentRoute()));
   }, [routePageKey]);
+  // MOBILE-NATIVE-001: a refresh draws the page again, which reads everything on it again.
+  const [refreshCount, setRefreshCount] = useState(0);
+  // The route is the page on screen; its address is current from the moment it is drawn.
+  const pageAddress = changingPage ? shownHash() : window.location.hash;
+  usePageMotion(appContentRef, pageAddress || "#/dashboard");
+  // Before the new page's own effects start reading (OFFLINE-READ-001).
+  const pageRecord = `${routePageKey}:${route.recordId ?? ""}`;
+  useLayoutEffect(() => {
+    resetOfflineCopies();
+  }, [pageRecord, refreshCount, state.status]);
   const announce = useAnnounce();
   useEffect(() => {
     if (!changingPage) return;
@@ -652,6 +671,11 @@ function ApplicationShell({
       onProceed();
       return;
     }
+    leaveForm(onProceed);
+  }
+
+  /** Asks first when what was typed in the page's form would be lost. */
+  function leaveForm(onProceed: () => void) {
     if (formDeparture.current) {
       formDeparture.current(onProceed);
       return;
@@ -711,10 +735,23 @@ function ApplicationShell({
     (ownerIdentity.login_name !== ""
       ? ownerIdentity.login_name
       : t("app.demoVisitor"));
+  const offlineReading = offlineMode && isOfflineReadablePage(route);
   const offlineRouteAllowed =
-    route.section === "field-capture" &&
-    route.fieldCaptureView !== "drafts" &&
-    !route.fieldCaptureDraftId;
+    offlineReading ||
+    (route.section === "field-capture" &&
+      route.fieldCaptureView !== "drafts" &&
+      !route.fieldCaptureDraftId);
+  const refreshPage = () => {
+    if (offlineMode) auth.retryRestoration();
+    else {
+      if (!server.reachable) server.check();
+      // The page is drawn again from the start, so a form on it would lose what was typed.
+      leaveForm(() => {
+        formChanged.current = false;
+        setRefreshCount((count) => count + 1);
+      });
+    }
+  };
 
   return (
     <WorkbenchShell
@@ -824,265 +861,273 @@ function ApplicationShell({
           </Suspense>
         )}
         <ServerErrorNotice />
+        {(offlineReading || !offlineMode) && (
+          <OfflineNotice onRetry={refreshPage} />
+        )}
+        {isNativeShell() && <PullToRefresh onRefresh={refreshPage} />}
         {/* Outside the keyed parts: only then does a page change keep the previous page instead
             of falling back to the placeholder. */}
         <Suspense fallback={<WorkspaceLoading />}>
           <PageKeyContext value={routePageKey}>
-            <RecordPresentationProvider
-              key={route.section}
-              fetchIdentities={
-                !offlineMode &&
-                (route.section === "dashboard" ||
-                  // Its pickers find material by common name.
-                  route.section === "record" ||
-                  route.section === "acquisitions" ||
-                  route.section === "events" ||
-                  route.section === "sowings" ||
-                  route.section === "cuttings" ||
-                  route.section === "harvests" ||
-                  // Map photos and native-range results show identity covers.
-                  route.section === "geography")
-              }
-            >
-              <WorkspaceBoundary key={route.section}>
-                {offlineMode && !offlineRouteAllowed ? (
-                  <section className="card" role="status">
-                    <h2>{tFieldCapture("fieldCaptureOutbox.title")}</h2>
-                    <p>
-                      {tFieldCapture(
-                        "fieldCaptureOutbox.offlineRouteUnavailable",
-                      )}
-                    </p>
-                    <div className="actions">
-                      <a
-                        href="#/field-capture"
-                        className="button button--primary"
-                      >
-                        {tFieldCapture("fieldCaptureOutbox.backToCapture")}
-                      </a>
-                      <a
-                        href="#/field-capture/outbox"
-                        className="button button--secondary"
-                      >
-                        {outbox && outbox.waitingCount > 0
-                          ? tFieldCapture("fieldCaptureOutbox.waitingCount", {
-                              count: outbox.waitingCount,
-                            })
-                          : tFieldCapture("fieldCaptureOutbox.viewWaiting")}
-                      </a>
-                      <button
-                        type="button"
-                        className="button--secondary"
-                        onClick={() => {
-                          auth.retryRestoration();
-                        }}
-                      >
-                        {tFieldCapture("fieldCaptureOutbox.retryConnection")}
-                      </button>
-                    </div>
-                  </section>
-                ) : route.ancestry ? (
-                  <AncestryExplorer
-                    key={`${route.ancestry.kind}:${route.ancestry.id}`}
-                    kind={route.ancestry.kind}
-                    id={route.ancestry.id}
-                  />
-                ) : route.section === "lineage" ? (
-                  route.identityLineageId ? (
-                    <IdentityLineage
-                      key={route.identityLineageId}
-                      identityId={route.identityLineageId}
+            <OfflineReading active={offlineReading}>
+              <RecordPresentationProvider
+                key={`${route.section}:${String(refreshCount)}`}
+                fetchIdentities={
+                  (offlineReading || !offlineMode) &&
+                  (route.section === "dashboard" ||
+                    // Its pickers find material by common name.
+                    route.section === "record" ||
+                    route.section === "acquisitions" ||
+                    route.section === "events" ||
+                    route.section === "sowings" ||
+                    route.section === "cuttings" ||
+                    route.section === "harvests" ||
+                    // Map photos and native-range results show identity covers.
+                    route.section === "geography")
+                }
+              >
+                <WorkspaceBoundary key={route.section}>
+                  {offlineMode && !offlineRouteAllowed ? (
+                    <section className="card" role="status">
+                      <h2>{tNative("offlineUnavailable.title")}</h2>
+                      <p>{tNative("offlineUnavailable.description")}</p>
+                      <div className="actions">
+                        <a
+                          href="#/dashboard"
+                          className="button button--primary"
+                        >
+                          {tNative("offlineUnavailable.openToday")}
+                        </a>
+                        <a
+                          href="#/field-capture"
+                          className="button button--secondary"
+                        >
+                          {tFieldCapture("fieldCaptureOutbox.backToCapture")}
+                        </a>
+                        <a
+                          href="#/field-capture/outbox"
+                          className="button button--secondary"
+                        >
+                          {outbox && outbox.waitingCount > 0
+                            ? tFieldCapture("fieldCaptureOutbox.waitingCount", {
+                                count: outbox.waitingCount,
+                              })
+                            : tFieldCapture("fieldCaptureOutbox.viewWaiting")}
+                        </a>
+                        <button
+                          type="button"
+                          className="button--secondary"
+                          onClick={() => {
+                            auth.retryRestoration();
+                          }}
+                        >
+                          {tFieldCapture("fieldCaptureOutbox.retryConnection")}
+                        </button>
+                      </div>
+                    </section>
+                  ) : route.ancestry ? (
+                    <AncestryExplorer
+                      key={`${route.ancestry.kind}:${route.ancestry.id}`}
+                      kind={route.ancestry.kind}
+                      id={route.ancestry.id}
+                    />
+                  ) : route.section === "lineage" ? (
+                    route.identityLineageId ? (
+                      <IdentityLineage
+                        key={route.identityLineageId}
+                        identityId={route.identityLineageId}
+                      />
+                    ) : (
+                      <LineageHome />
+                    )
+                  ) : route.section === "sowings" &&
+                    route.action === "start" &&
+                    route.seedLotId ? (
+                    // Each seed-lot sowing wizard owns an independent multi-step form draft.
+                    <SeedLotSowingWizard
+                      key={route.seedLotId}
+                      seedLotId={route.seedLotId}
+                    />
+                  ) : route.section === "plants" &&
+                    route.action === "from-sowing" &&
+                    route.sowingId &&
+                    route.creationKind ? (
+                    // Each descendant wizard owns an independent form draft per sowing and kind.
+                    <SowingDescendantWizard
+                      key={`${route.sowingId}:${route.creationKind}`}
+                      sowingId={route.sowingId}
+                      kind={route.creationKind}
+                    />
+                  ) : route.section === "dashboard" ? (
+                    <DashboardScreen />
+                  ) : isWorkspaceHome(route.section) ? (
+                    <WorkspaceHome id={route.section} />
+                  ) : route.section === "harvests" ? (
+                    <HarvestScreen
+                      initialId={route.recordId}
+                      initialTab={route.action === "edit" ? "edit" : route.tab}
+                      startCreating={route.action === "create"}
+                      sourceType={route.sourceType}
+                      sourceId={route.sourceId}
+                    />
+                  ) : route.section === "orders" ? (
+                    <OrderScreen
+                      initialId={route.recordId}
+                      initialTab={route.action === "edit" ? "edit" : route.tab}
+                      startCreating={route.action === "create"}
+                    />
+                  ) : route.section === "acquisitions" ? (
+                    <AcquisitionsScreen
+                      key={route.recordId ?? "directory"}
+                      initialId={route.recordId}
+                    />
+                  ) : route.section === "media" ? (
+                    <MediaScreen
+                      key={route.recordId ?? "directory"}
+                      initialId={route.recordId}
+                      initialEdit={
+                        route.action === "edit" || route.tab === "edit"
+                      }
+                    />
+                  ) : route.section === "seeds" ? (
+                    <SeedLotScreen
+                      initialId={route.recordId}
+                      initialTab={route.action === "edit" ? "edit" : route.tab}
+                      initialIdentityId={route.identityId}
+                      initialOrderId={route.orderId}
+                      startCreating={route.action === "create"}
+                    />
+                  ) : route.section === "cuttings" ? (
+                    <CuttingsScreen
+                      key={`${route.cuttingRoute ?? ""}:${route.recordId ?? ""}`}
+                      route={route.cuttingRoute}
+                      id={route.recordId}
+                      tab={route.tab}
+                      action={route.action}
+                      identityId={route.identityId}
+                      sourceId={route.sourceId}
+                      sourceType={route.sourceType}
+                    />
+                  ) : route.section === "sowings" ? (
+                    <SowingScreen
+                      initialId={route.recordId}
+                      initialTab={route.action === "edit" ? "edit" : route.tab}
+                      startCreating={route.action === "create"}
+                    />
+                  ) : route.section === "plants" ? (
+                    <PlantScreen
+                      initialId={route.recordId}
+                      initialKind={route.recordKind}
+                      initialTypeFilter={route.recordTypeFilter}
+                      initialTab={route.action === "edit" ? "edit" : route.tab}
+                      initialIdentityId={route.identityId}
+                      startCreating={route.action === "create"}
+                      initialExtractionId={
+                        route.action === "extract" ? route.sourceId : undefined
+                      }
+                      initialCreationKind={route.creationKind}
+                      registerFormDeparture={registerFormDeparture}
+                    />
+                  ) : route.section === "schedule" ? (
+                    <ScheduleScreen />
+                  ) : route.section === "events" ? (
+                    <JournalScreen />
+                  ) : route.section === "taxonomy" ? (
+                    <TaxonomyScreen />
+                  ) : route.section === "enrichment" ? (
+                    <EnrichmentScreen />
+                  ) : route.section === "reference-catalog" ? (
+                    <ReferenceCatalogScreen />
+                  ) : route.section === "identities" ? (
+                    <BotanicalIdentityScreen
+                      initialId={route.recordId}
+                      initialTab={route.action === "edit" ? "edit" : route.tab}
+                      startCreating={route.action === "create"}
+                    />
+                  ) : route.section === "suppliers" ? (
+                    <SupplierScreen
+                      initialId={route.recordId}
+                      initialTab={route.action === "edit" ? "edit" : route.tab}
+                      startCreating={route.action === "create"}
+                    />
+                  ) : route.section === "import-export" ? (
+                    <ImportExportScreen />
+                  ) : route.section === "account" ? (
+                    <AccountScreen
+                      registerFormDeparture={registerFormDeparture}
+                      clearFormChanged={clearFormChanged}
+                    />
+                  ) : route.section === "settings" ? (
+                    <SettingsScreen />
+                  ) : route.section === "settings-overview" ? (
+                    <SettingsOverview />
+                  ) : route.section === "not-found" ? (
+                    <PageNotFound />
+                  ) : route.section === "media-settings" ? (
+                    <MediaSettingsScreen />
+                  ) : route.section === "label-settings" ? (
+                    <LabelSettingsScreen />
+                  ) : route.section === "recording-defaults" ? (
+                    <RecordingDefaultsScreen />
+                  ) : route.section === "help" ? (
+                    <HelpScreen />
+                  ) : route.section === "data-sources" ? (
+                    <DataSourcesScreen />
+                  ) : route.section === "about" ? (
+                    <AboutScreen />
+                  ) : route.section === "record" ? (
+                    <RecordScreen
+                      key={route.recordFlow ?? "hub"}
+                      initialFlow={route.recordFlow}
+                      onNavigate={navigateTo}
+                    />
+                  ) : route.section === "quick-add" ? (
+                    <RecordScreen
+                      key="quick-add"
+                      initialFlow="got-plant"
+                      onNavigate={navigateTo}
+                    />
+                  ) : route.section === "field-capture" ? (
+                    route.fieldCaptureView === "drafts" ? (
+                      <FieldCaptureDraftsScreen />
+                    ) : route.fieldCaptureView === "outbox" ? (
+                      <FieldOutboxScreen />
+                    ) : (
+                      // Field capture initializes its local draft and camera prompt once per target.
+                      <FieldCaptureScreen
+                        key={`${route.fieldCaptureDraftId ?? ""}:${route.fieldCaptureOutboxId ?? ""}:${String(Boolean(route.fieldCaptureCamera))}`}
+                        cameraPrompt={route.fieldCaptureCamera}
+                        draftId={route.fieldCaptureDraftId}
+                        outboxId={route.fieldCaptureOutboxId}
+                      />
+                    )
+                  ) : route.section === "labels" ? (
+                    <LabelsScreen
+                      key={`${route.labelKind ?? ""}:${route.labelRecord ?? ""}`}
+                      initialKind={route.labelKind}
+                      initialId={route.labelRecord}
+                      openQrDestination={route.labelQr}
+                    />
+                  ) : route.section === "locations" ? (
+                    <LocationScreen
+                      key={route.recordId ?? "directory"}
+                      initialId={route.recordId}
+                      initialEdit={
+                        route.action === "edit" || route.tab === "edit"
+                      }
+                      startCreating={route.action === "create"}
                     />
                   ) : (
-                    <LineageHome />
-                  )
-                ) : route.section === "sowings" &&
-                  route.action === "start" &&
-                  route.seedLotId ? (
-                  // Each seed-lot sowing wizard owns an independent multi-step form draft.
-                  <SeedLotSowingWizard
-                    key={route.seedLotId}
-                    seedLotId={route.seedLotId}
-                  />
-                ) : route.section === "plants" &&
-                  route.action === "from-sowing" &&
-                  route.sowingId &&
-                  route.creationKind ? (
-                  // Each descendant wizard owns an independent form draft per sowing and kind.
-                  <SowingDescendantWizard
-                    key={`${route.sowingId}:${route.creationKind}`}
-                    sowingId={route.sowingId}
-                    kind={route.creationKind}
-                  />
-                ) : route.section === "dashboard" ? (
-                  <DashboardScreen />
-                ) : isWorkspaceHome(route.section) ? (
-                  <WorkspaceHome id={route.section} />
-                ) : route.section === "harvests" ? (
-                  <HarvestScreen
-                    initialId={route.recordId}
-                    initialTab={route.action === "edit" ? "edit" : route.tab}
-                    startCreating={route.action === "create"}
-                    sourceType={route.sourceType}
-                    sourceId={route.sourceId}
-                  />
-                ) : route.section === "orders" ? (
-                  <OrderScreen
-                    initialId={route.recordId}
-                    initialTab={route.action === "edit" ? "edit" : route.tab}
-                    startCreating={route.action === "create"}
-                  />
-                ) : route.section === "acquisitions" ? (
-                  <AcquisitionsScreen
-                    key={route.recordId ?? "directory"}
-                    initialId={route.recordId}
-                  />
-                ) : route.section === "media" ? (
-                  <MediaScreen
-                    key={route.recordId ?? "directory"}
-                    initialId={route.recordId}
-                    initialEdit={
-                      route.action === "edit" || route.tab === "edit"
-                    }
-                  />
-                ) : route.section === "seeds" ? (
-                  <SeedLotScreen
-                    initialId={route.recordId}
-                    initialTab={route.action === "edit" ? "edit" : route.tab}
-                    initialIdentityId={route.identityId}
-                    initialOrderId={route.orderId}
-                    startCreating={route.action === "create"}
-                  />
-                ) : route.section === "cuttings" ? (
-                  <CuttingsScreen
-                    key={`${route.cuttingRoute ?? ""}:${route.recordId ?? ""}`}
-                    route={route.cuttingRoute}
-                    id={route.recordId}
-                    tab={route.tab}
-                    action={route.action}
-                    identityId={route.identityId}
-                    sourceId={route.sourceId}
-                    sourceType={route.sourceType}
-                  />
-                ) : route.section === "sowings" ? (
-                  <SowingScreen
-                    initialId={route.recordId}
-                    initialTab={route.action === "edit" ? "edit" : route.tab}
-                    startCreating={route.action === "create"}
-                  />
-                ) : route.section === "plants" ? (
-                  <PlantScreen
-                    initialId={route.recordId}
-                    initialKind={route.recordKind}
-                    initialTypeFilter={route.recordTypeFilter}
-                    initialTab={route.action === "edit" ? "edit" : route.tab}
-                    initialIdentityId={route.identityId}
-                    startCreating={route.action === "create"}
-                    initialExtractionId={
-                      route.action === "extract" ? route.sourceId : undefined
-                    }
-                    initialCreationKind={route.creationKind}
-                    registerFormDeparture={registerFormDeparture}
-                  />
-                ) : route.section === "schedule" ? (
-                  <ScheduleScreen />
-                ) : route.section === "events" ? (
-                  <JournalScreen />
-                ) : route.section === "taxonomy" ? (
-                  <TaxonomyScreen />
-                ) : route.section === "enrichment" ? (
-                  <EnrichmentScreen />
-                ) : route.section === "reference-catalog" ? (
-                  <ReferenceCatalogScreen />
-                ) : route.section === "identities" ? (
-                  <BotanicalIdentityScreen
-                    initialId={route.recordId}
-                    initialTab={route.action === "edit" ? "edit" : route.tab}
-                    startCreating={route.action === "create"}
-                  />
-                ) : route.section === "suppliers" ? (
-                  <SupplierScreen
-                    initialId={route.recordId}
-                    initialTab={route.action === "edit" ? "edit" : route.tab}
-                    startCreating={route.action === "create"}
-                  />
-                ) : route.section === "import-export" ? (
-                  <ImportExportScreen />
-                ) : route.section === "account" ? (
-                  <AccountScreen
-                    registerFormDeparture={registerFormDeparture}
-                    clearFormChanged={clearFormChanged}
-                  />
-                ) : route.section === "settings" ? (
-                  <SettingsScreen />
-                ) : route.section === "settings-overview" ? (
-                  <SettingsOverview />
-                ) : route.section === "not-found" ? (
-                  <PageNotFound />
-                ) : route.section === "media-settings" ? (
-                  <MediaSettingsScreen />
-                ) : route.section === "label-settings" ? (
-                  <LabelSettingsScreen />
-                ) : route.section === "recording-defaults" ? (
-                  <RecordingDefaultsScreen />
-                ) : route.section === "help" ? (
-                  <HelpScreen />
-                ) : route.section === "data-sources" ? (
-                  <DataSourcesScreen />
-                ) : route.section === "about" ? (
-                  <AboutScreen />
-                ) : route.section === "record" ? (
-                  <RecordScreen
-                    key={route.recordFlow ?? "hub"}
-                    initialFlow={route.recordFlow}
-                    onNavigate={navigateTo}
-                  />
-                ) : route.section === "quick-add" ? (
-                  <RecordScreen
-                    key="quick-add"
-                    initialFlow="got-plant"
-                    onNavigate={navigateTo}
-                  />
-                ) : route.section === "field-capture" ? (
-                  route.fieldCaptureView === "drafts" ? (
-                    <FieldCaptureDraftsScreen />
-                  ) : route.fieldCaptureView === "outbox" ? (
-                    <FieldOutboxScreen />
-                  ) : (
-                    // Field capture initializes its local draft and camera prompt once per target.
-                    <FieldCaptureScreen
-                      key={`${route.fieldCaptureDraftId ?? ""}:${route.fieldCaptureOutboxId ?? ""}:${String(Boolean(route.fieldCaptureCamera))}`}
-                      cameraPrompt={route.fieldCaptureCamera}
-                      draftId={route.fieldCaptureDraftId}
-                      outboxId={route.fieldCaptureOutboxId}
+                    <GeographyWorkspace
+                      view={route.geographyView ?? "overview"}
+                      siteId={route.recordId}
+                      placeId={route.placeId}
+                      startCreating={route.action === "create"}
                     />
-                  )
-                ) : route.section === "labels" ? (
-                  <LabelsScreen
-                    key={`${route.labelKind ?? ""}:${route.labelRecord ?? ""}`}
-                    initialKind={route.labelKind}
-                    initialId={route.labelRecord}
-                    openQrDestination={route.labelQr}
-                  />
-                ) : route.section === "locations" ? (
-                  <LocationScreen
-                    key={route.recordId ?? "directory"}
-                    initialId={route.recordId}
-                    initialEdit={
-                      route.action === "edit" || route.tab === "edit"
-                    }
-                    startCreating={route.action === "create"}
-                  />
-                ) : (
-                  <GeographyWorkspace
-                    view={route.geographyView ?? "overview"}
-                    siteId={route.recordId}
-                    placeId={route.placeId}
-                    startCreating={route.action === "create"}
-                  />
-                )}
-              </WorkspaceBoundary>
-            </RecordPresentationProvider>
+                  )}
+                </WorkspaceBoundary>
+              </RecordPresentationProvider>
+            </OfflineReading>
           </PageKeyContext>
         </Suspense>
         {state.status === "logout-failed" && (

@@ -33,7 +33,7 @@ beforeEach(() => {
   // bootstrap a fresh complete API before the test installs its own query behavior.
   window.matchMedia = vi.fn(createMatchMedia);
   window.localStorage.removeItem("florabase.appearance.v1");
-  clearReadCache();
+  void clearReadCache();
   runInNewContext(appearanceSource, { window, document });
 });
 

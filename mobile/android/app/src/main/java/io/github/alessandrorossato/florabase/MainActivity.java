@@ -1,8 +1,10 @@
 package io.github.alessandrorossato.florabase;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.webkit.WebSettings;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginHandle;
 import java.io.File;
 
 public class MainActivity extends BridgeActivity {
@@ -32,6 +34,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WebPrintPlugin.class);
         registerPlugin(QrScannerPlugin.class);
         registerPlugin(IncomingSharePlugin.class);
+        registerPlugin(BarColourPlugin.class);
         super.onCreate(savedInstanceState);
         // No EdgeToEdge.enable() (Capacitor 9 template): Android 15+ is edge-to-edge anyway, and on
         // older versions it would hide the status bar colour set from the app (systemBars.ts).
@@ -45,6 +48,15 @@ public class MainActivity extends BridgeActivity {
                 .getWebView()
                 .getSettings()
                 .setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        PluginHandle handle = getBridge() == null ? null : getBridge().getPlugin("BarColour");
+        if (handle != null && handle.getInstance() instanceof BarColourPlugin) {
+            ((BarColourPlugin) handle.getInstance()).applyAfterConfigurationChange();
         }
     }
 

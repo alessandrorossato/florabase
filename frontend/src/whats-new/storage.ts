@@ -4,6 +4,7 @@
  * Zero backend state, zero database migrations.
  */
 
+import { EPOCH_KEY, WRITES_KEY } from "../cache/readCache";
 import { SERVER_URL_PREFERENCE_KEY } from "../mobile/preferences";
 import { getCapacitorGlobal, type CapacitorGlobal } from "../mobile/runtime";
 
@@ -25,6 +26,8 @@ const EXCLUDED_PRIOR_USE_KEYS = new Set<string>([
   WHATS_NEW_LAST_SEEN_KEY,
   WHATS_NEW_ENABLED_KEY,
   "florabase.workbench.panel-collapsed.v1",
+  EPOCH_KEY,
+  WRITES_KEY,
 ]);
 
 export interface WhatsNewStore {

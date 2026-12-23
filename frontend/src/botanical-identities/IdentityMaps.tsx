@@ -11,6 +11,7 @@ import {
 } from "../provenance-map/api";
 import { identityOriginSites } from "./identityGeography";
 import { getOccurrenceDensityGrid } from "../occurrence-map/api";
+import { loadWorkspaceChunk } from "../components/workspaceChunk";
 import { getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
 import { formatNumber } from "../i18n/format";
@@ -18,12 +19,16 @@ import { formatNumber } from "../i18n/format";
 const t = getT(botanicalIdentitiesCatalog);
 
 const NativeRange = lazy(() =>
-  import("./IdentityNativeRange").then((m) => ({
-    default: m.IdentityNativeRange,
-  })),
+  loadWorkspaceChunk(async () => {
+    const module = await import("./IdentityNativeRange");
+    return { default: module.IdentityNativeRange };
+  }),
 );
 const Origins = lazy(() =>
-  import("./IdentityOrigins").then((m) => ({ default: m.IdentityOrigins })),
+  loadWorkspaceChunk(async () => {
+    const module = await import("./IdentityOrigins");
+    return { default: module.IdentityOrigins };
+  }),
 );
 
 export function IdentityMaps({

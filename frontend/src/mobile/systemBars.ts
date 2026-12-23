@@ -29,8 +29,15 @@ export function syncSystemBars(header: Element | null): void {
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", colour.hex);
-  const statusBar = getCapacitorGlobal()?.Plugins?.StatusBar;
-  if (!isNativeShell() || !statusBar) return;
+  if (!isNativeShell()) return;
+  const plugins = getCapacitorGlobal()?.Plugins;
+  // Android 15 and later ignore the status bar colour set below.
+  void plugins?.BarColour?.set({
+    color: colour.hex,
+    lightIcons: colour.darkBackground,
+  }).catch(() => undefined);
+  const statusBar = plugins?.StatusBar;
+  if (!statusBar) return;
   // "DARK" is the Capacitor style for light icons on a dark bar.
   void statusBar
     .setStyle({ style: colour.darkBackground ? "DARK" : "LIGHT" })

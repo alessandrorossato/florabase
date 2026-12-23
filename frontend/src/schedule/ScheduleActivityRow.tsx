@@ -1,3 +1,5 @@
+import { SwipeActions } from "../components/SwipeActions";
+import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { ActionButton } from "../components/Action";
 import { ScheduleTargetLabel } from "./ScheduleTargetLabel";
 import { OverflowMenu } from "../components/ReferenceUI";
@@ -14,6 +16,7 @@ import {
 import { getT } from "../i18n";
 import { scheduleCatalog } from "../i18n/catalogs/schedule";
 const t = getT(scheduleCatalog);
+const tNative = getT(mobileNativeCatalog);
 
 export type ActivityAction = "inspect" | "edit" | "complete" | "cancel";
 export function ScheduleActivityRow({
@@ -82,6 +85,20 @@ export function ScheduleActivityRow({
           </p>
         )}
       </div>
+      {owner && item.status === "planned" && (
+        <SwipeActions
+          label={item.title}
+          actions={[
+            {
+              label: tNative("rowActions.complete"),
+              icon: "check",
+              onSelect: () => {
+                onAction("complete", item);
+              },
+            },
+          ]}
+        />
+      )}
       {owner && item.status === "planned" && (
         <div className="schedule-row-actions">
           <button

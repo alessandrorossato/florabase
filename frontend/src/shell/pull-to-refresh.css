@@ -1,0 +1,41 @@
+@layer components {
+  /* It comes out from under the phone header (--wb-obscured-top, measured by WorkbenchShell). */
+  .pull-to-refresh {
+    position: fixed;
+    inset-block-start: calc(
+      var(--wb-obscured-top) - var(--control-height-touch)
+    );
+    inset-inline-start: 50%;
+    z-index: var(--z-floating);
+    display: grid;
+    place-items: center;
+    inline-size: var(--control-height-touch);
+    block-size: var(--control-height-touch);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text-muted);
+    box-shadow: var(--elevation-overlay);
+    pointer-events: none;
+  }
+  .pull-to-refresh[data-state="ready"],
+  .pull-to-refresh[data-state="refreshing"] {
+    color: var(--primary);
+  }
+  .pull-to-refresh__icon {
+    display: grid;
+  }
+  .pull-to-refresh[data-state="refreshing"] .pull-to-refresh__icon {
+    animation: pull-to-refresh-spin 900ms linear infinite;
+  }
+  @keyframes pull-to-refresh-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pull-to-refresh[data-state="refreshing"] .pull-to-refresh__icon {
+      animation-duration: 3s;
+    }
+  }
+}
