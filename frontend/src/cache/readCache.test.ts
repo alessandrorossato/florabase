@@ -273,6 +273,26 @@ describe("READ-CACHE-001 read cache", () => {
       ),
     ).rejects.toBe(ended);
   });
+  it("serves nothing after sign-out even when the new mark cannot be stored", async () => {
+    await writeCached(SCOPE_A, PATH, ["old"]);
+    const refuse = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+    // The storage behind it stays as it was, as while it is still being emptied.
+    const clear = vi
+      .spyOn(IDBObjectStore.prototype, "clear")
+      .mockImplementation(() => undefined as never);
+    try {
+      void clearReadCache();
+      expect(await readCached(SCOPE_A, PATH)).toBeUndefined();
+      await expect(offlineRead(SCOPE_A, PATH)).rejects.toThrow(TypeError);
+    } finally {
+      refuse.mockRestore();
+      clear.mockRestore();
+    }
+  });
   it("still answers a successful read when storage is full", async () => {
     const refuse = () => {
       throw new DOMException("full", "QuotaExceededError");

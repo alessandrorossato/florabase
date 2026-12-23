@@ -88,12 +88,15 @@ interface Marks {
   writes: number;
 }
 
+/** Stands in for the stored epoch when localStorage refused the new one. */
+let unsavedEpoch: string | null = null;
+
 /** Null where nothing is saved: without IndexedDB there are no copies to mark. */
 function marks(): Marks | null {
   if (typeof indexedDB === "undefined") return null;
   try {
     const store = window.localStorage;
-    let epoch = store.getItem(EPOCH_KEY);
+    let epoch = unsavedEpoch ?? store.getItem(EPOCH_KEY);
     if (!epoch) {
       epoch = newEpoch();
       store.setItem(EPOCH_KEY, epoch);
@@ -398,10 +401,13 @@ export async function offlineRead(
  */
 export async function clearReadCache(): Promise<void> {
   if (typeof indexedDB === "undefined") return;
+  const epoch = newEpoch();
   try {
-    window.localStorage.setItem(EPOCH_KEY, newEpoch());
+    window.localStorage.setItem(EPOCH_KEY, epoch);
+    unsavedEpoch = null;
   } catch {
-    // No marks means no copy is ever served.
+    // Until this app closes the epoch lives here; then the emptied storage below has to do.
+    unsavedEpoch = epoch;
   }
   try {
     const db = await database();

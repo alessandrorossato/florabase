@@ -22,6 +22,7 @@ import type { GeographicPlaceResponse } from "./geographic-places/api";
 import type { LocationResponse } from "./locations/api";
 import { openSection } from "./test/navigation";
 import { answerDiscard } from "./test/discard";
+import { notesForThisPage } from "./cache/offlineCopies";
 import { expectInvalidField } from "./components/form/formTestHelpers";
 
 const session = {
@@ -5033,3 +5034,37 @@ test("SHELL-A11Y-001 UX-31: an unknown address shows Page not found and no curre
     expect(document.title).toBe("Page not found · Florabase");
   });
 });
+
+test.each([
+  ["a page with its own guard", "#/plants?action=create&kind=plant", "Label"],
+  ["any other form", "#/suppliers?action=create", "Name"],
+])(
+  "Try again on an offline copy keeps what was typed: %s",
+  async (_kind, hash, field) => {
+    authenticatedThen((path) =>
+      jsonResponse(
+        path === "/api/v1/botanical-identities" ? [botanicalIdentity] : [],
+      ),
+    );
+    window.location.hash = hash;
+    const user = userEvent.setup();
+    render(<App />);
+    const input = await screen.findByRole("textbox", {
+      name: new RegExp(`^${field}`),
+    });
+    await user.type(input, "Unsaved draft");
+    act(() => {
+      notesForThisPage().served(Date.now());
+    });
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    await user.click(retry);
+    await answerDiscard(user, "keep");
+    expect(input).toBeInTheDocument();
+    expect(input).toHaveValue("Unsaved draft");
+    await user.click(retry);
+    await answerDiscard(user, "discard");
+    await waitFor(() => {
+      expect(input).not.toBeInTheDocument();
+    });
+  },
+);

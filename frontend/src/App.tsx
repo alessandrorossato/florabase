@@ -675,6 +675,11 @@ function ApplicationShell({
       onProceed();
       return;
     }
+    leaveForm(onProceed);
+  }
+
+  /** Asks first when what was typed in the page's form would be lost. */
+  function leaveForm(onProceed: () => void) {
     if (formDeparture.current) {
       formDeparture.current(onProceed);
       return;
@@ -744,7 +749,11 @@ function ApplicationShell({
     if (offlineMode) auth.retryRestoration();
     else {
       if (!server.reachable) server.check();
-      setRefreshCount((count) => count + 1);
+      // The page is drawn again from the start, so a form on it would lose what was typed.
+      leaveForm(() => {
+        formChanged.current = false;
+        setRefreshCount((count) => count + 1);
+      });
     }
   };
 
