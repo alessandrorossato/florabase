@@ -1,4 +1,5 @@
 import { useCanWrite } from "../auth/useCanWrite";
+import { useLookOnly } from "../components/lookOnly";
 import { SwipeActions } from "../components/SwipeActions";
 import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { PageFrame } from "../components/PageFrame";
@@ -144,6 +145,7 @@ export function DashboardOverview() {
     auth.state.status === "authenticated" && auth.state.session.demo_readonly;
   const csrfToken = activeCsrfToken(auth.state);
   const canWrite = useCanWrite();
+  const lookOnly = useLookOnly();
   const phone = usePhoneWidth();
   const storageScope = currentRecordScope(auth.state);
   const [confirmComplete, setConfirmComplete] = useState<Activity | null>(null);
@@ -454,7 +456,8 @@ export function DashboardOverview() {
     </section>
   );
 
-  const recordPanel = canWrite && (
+  // Without a connection the owner still sees the choices, disabled; the public demo has none.
+  const recordPanel = (canWrite || lookOnly) && (
     <section
       className="today-panel today-record"
       aria-labelledby="record-title"
@@ -468,6 +471,7 @@ export function DashboardOverview() {
       </p>
       <RecordChoiceGrid
         compact
+        disabled={!canWrite}
         ariaLabel={t("dashboardScreen.recordChoices")}
         onSelect={(choice) => {
           recordChoiceUsage(storageScope, choice.id);
