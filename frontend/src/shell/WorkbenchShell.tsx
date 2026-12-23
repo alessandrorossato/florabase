@@ -62,8 +62,8 @@ const NativeShareLayer = lazy(() =>
 const panelPreferenceKey = "florabase.workbench.panel-collapsed.v1";
 
 // Record pages (a specimen sheet) start with the panel collapsed so the record has the
-// width (M8 R1), and Today has no section list to show (TODAY-PANEL-001). Neither changes the
-// stored preference.
+// width (M8 R1); Today (TODAY-PANEL-001) and "+ Record" have no section list to show. None of
+// them changes the stored preference.
 const recordPagePattern =
   /^#\/(seeds|sowings|plants|plant-groups|harvests|suppliers|orders|locations|identities)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[?/]|$)/i;
 
@@ -283,6 +283,7 @@ export function WorkbenchShell({
   const collapsed =
     storedCollapsed ||
     page.section === "dashboard" ||
+    isRecordSection(page.section) ||
     recordPagePattern.test(page.hash);
   const savedViews = useSavedViewLinks();
   // Recently opened section-level destinations in this session (never records,

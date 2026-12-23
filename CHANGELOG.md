@@ -9,6 +9,8 @@ to know.
 
 ### Changed
 
+- **Record uses the full width:** on a computer the side panel is hidden while you choose what to
+  record, as on Today. Your choice to show or hide it on the other pages does not change.
 - **Images are always shown from Florabase:** Media, Photos and identity covers no longer load a
   picture from its original website. "Preview once" and the privacy tick for external covers are
   gone; the link stays as the source. A photo or cover that is still only a link shows a placeholder
