@@ -54,6 +54,7 @@ from florabase.enrichment_sources.schemas import (
     SourceStatus,
 )
 from florabase.enrichment_sources.state import (
+    ACCEPTED_AREAS_KEY,
     DEFAULT_ONLINE_LANGUAGES,
     SCHEDULED_AT_KEY,
     SCHEDULED_PENDING_TTL_SECONDS,
@@ -65,7 +66,7 @@ from florabase.enrichment_sources.state import (
     online_enrichment_enabled,
     record_state,
 )
-from florabase.native_range_enrichment.service import range_gap
+from florabase.native_range_enrichment.service import empty_on_purpose, range_gap
 from florabase.native_range_enrichment.source import SourceUnavailableError as WcvpUnavailable
 from florabase.native_range_enrichment.source import WcvpSource
 from florabase.taxonomy.auto_refresh import auto_refresh_safe_links
@@ -870,6 +871,17 @@ def _current_range_gap(
     return gap or (None, None)
 
 
+def _range_accepted(
+    context: RunContext, identity_id: UUID, state: EnrichmentSourceState | None
+) -> bool:
+    if ACCEPTED_AREAS_KEY not in (getattr(state, "details", None) or {}):
+        return False
+    try:
+        return empty_on_purpose(context.database, identity_id, context.wcvp())
+    except WcvpUnavailable:
+        return False
+
+
 def identity_sources(
     context: RunContext,
     identity_id: UUID,
@@ -914,6 +926,8 @@ def identity_sources(
                 checked_at=state.checked_at if state else None,
                 photo_suggestion=_photo_suggestion(state),
                 media_asset_id=_media_asset_id(state),
+                range_accepted=setting.availability == "ready"
+                and _range_accepted(context, identity_id, state),
             )
         )
     online_pending = online_pending_override or any(item.pending for item in source_items)

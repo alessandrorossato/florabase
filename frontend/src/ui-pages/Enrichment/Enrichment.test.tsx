@@ -107,6 +107,51 @@ afterEach(() => {
 });
 
 describe("Enrichment page", () => {
+  it.each([
+    [true, "?tab=edit&part=native-range"],
+    [false, "?tab=native-range"],
+  ])(
+    "shows an incomplete native range on a linked source (owner: %s)",
+    async (owner, query) => {
+      const id = "01960000-0000-7000-8000-000000000001";
+      const cell = {
+        status: "linked" as const,
+        excluded: false,
+        pending: false,
+        reason_code: null,
+        reason: null,
+        checked_at: "2026-12-13T10:00:00Z",
+      };
+      const row = makeRow(id, "Viola tricolor", {
+        wfo: cell,
+        wcvp: {
+          ...cell,
+          reason_code: "native_range_unplaced",
+          reason: "Ukraine",
+        },
+      });
+      vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+        const url = urlOf(input);
+        if (url.startsWith("/api/v1/enrichment/identities"))
+          return Promise.resolve(jsonResponse([row]));
+        if (url === "/api/v1/enrichment-sources")
+          return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+        return Promise.resolve(jsonResponse([]));
+      });
+      await renderEnrichment({ owner });
+      await userEvent.setup().click(
+        await screen.findByRole("button", {
+          name: /WCVP.*: Linked, incomplete/,
+        }),
+      );
+      const popover = await screen.findByRole("dialog");
+      expect(popover).toHaveTextContent("Ukraine");
+      expect(
+        within(popover).getByRole("link", { name: "Review native range" }),
+      ).toHaveAttribute("href", `#/identities/${id}${query}`);
+    },
+  );
+
   it("renders one column per registered source with icon+text status chips and links", async () => {
     const sources: SourceSetting[] = [
       ...DEFAULT_SOURCES,

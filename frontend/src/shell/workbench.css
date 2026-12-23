@@ -42,6 +42,8 @@
   /* Scrolling to or focusing content stops clear of the pinned phone header and bottom bar
    (measured by WorkbenchShell; both are 0 where nothing is pinned). */
   html:has(.wb-shell) {
+    /* A phone page slides in from the side (usePageMotion) without a sideways scrollbar. */
+    overflow-x: clip;
     scroll-padding-block: var(--wb-obscured-top) var(--wb-obscured-bottom);
   }
 
@@ -857,7 +859,9 @@
       color: var(--rail-active);
     }
     /* Owner decision (MOBILE-UX-001): a page's sticky action bar replaces the bottom bar. */
-    .wb-shell:has([data-phone-action-bar]) .wb-bottombar {
+    .wb-shell:has([data-phone-action-bar]) .wb-bottombar,
+    /* With the keyboard open the little room left is for the form. */
+    .wb-shell[data-keyboard-open] .wb-bottombar {
       display: none;
     }
     .task-dialog.wb-sheet {

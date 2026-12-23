@@ -23,6 +23,7 @@ import {
   type FormErrorSpec,
 } from "../components/form/formErrors";
 import { partAreas } from "./nativeRangeCoverage";
+import { NativeRangeAreas } from "./NativeRangeAreas";
 import { NativeRangeEnrichmentPanel } from "./NativeRangeEnrichmentPanel";
 import {
   listGeographicPlaces,
@@ -90,6 +91,7 @@ export function BotanicalNativeRangeManager({
   const [errors, setErrors] = useState<FormError[]>([]);
   const [selectedPlaceId, setSelectedPlaceId] = useState("");
   const [managing, setManaging] = useState(false);
+  const [areaPending, setAreaPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [focusPlaceId, setFocusPlaceId] = useState<string | null>(null);
   const focusSelector = () => {
@@ -137,12 +139,19 @@ export function BotanicalNativeRangeManager({
   }, [load]);
 
   useEffect(() => {
-    onEditStateChange?.(Boolean(selectedPlaceId), mutation.status === "saving");
-  }, [selectedPlaceId, mutation.status, onEditStateChange]);
+    onEditStateChange?.(
+      Boolean(selectedPlaceId),
+      mutation.status === "saving" || areaPending,
+    );
+  }, [selectedPlaceId, mutation.status, areaPending, onEditStateChange]);
 
   if (!isPresentationRetainedState(auth.state)) return null;
   const csrfToken = activeCsrfToken(auth.state);
-  const pending = mutation.status === "saving";
+  const pending = mutation.status === "saving" || areaPending;
+  const readOnly =
+    auth.state.status !== "authenticated" ||
+    !auth.state.session.owner ||
+    auth.state.session.demo_readonly;
 
   async function addRange(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -150,15 +159,21 @@ export function BotanicalNativeRangeManager({
     const found = collectErrors(event.currentTarget);
     setErrors(found);
     if (found.length) return;
+    await addPlace(selectedPlaceId);
+  }
+
+  /** `quiet` leaves the confirmation to the caller, next to the button that was pressed. */
+  async function addPlace(placeId: string, quiet = false): Promise<boolean> {
+    if (pending || load.status !== "ready" || !csrfToken) return false;
     setMutation({ status: "saving" });
     try {
       const added = await addBotanicalNativeRange(
         identityId,
-        selectedPlaceId,
+        placeId,
         csrfToken,
         capability,
       );
-      setFocusPlaceId(added.geographic_place_id);
+      setFocusPlaceId(quiet ? null : added.geographic_place_id);
       setLoad({
         ...load,
         ranges: [...load.ranges, added].sort((first, second) =>
@@ -169,17 +184,23 @@ export function BotanicalNativeRangeManager({
           ),
         ),
       });
-      setSelectedPlaceId("");
-      setMutation({
-        status: "success",
-        message: t("botanicalNativeRangeManager.wasAddedToTheNative", {
-          geographic_place_path: added.geographic_place_path,
-        }),
-      });
+      setSelectedPlaceId((current) => (current === placeId ? "" : current));
+      setMutation(
+        quiet
+          ? { status: "idle" }
+          : {
+              status: "success",
+              message: t("botanicalNativeRangeManager.wasAddedToTheNative", {
+                geographic_place_path: added.geographic_place_path,
+              }),
+            },
+      );
+      return true;
     } catch (error: unknown) {
       setMutation({ status: "idle" });
       if (error instanceof ApiError && error.status === 401) sessionExpired();
-      else setErrors(formErrorsFrom(error, rangeErrorSpec));
+      else if (!quiet) setErrors(formErrorsFrom(error, rangeErrorSpec));
+      return false;
     }
   }
 
@@ -225,6 +246,18 @@ export function BotanicalNativeRangeManager({
           {t("botanicalNativeRangeManager.nativeRange")}
         </h4>
       </div>
+      {load.status === "ready" && !readOnly && csrfToken && (
+        <NativeRangeAreas
+          identityId={identityId}
+          csrfToken={csrfToken}
+          capability={capability}
+          recordedIds={load.ranges.map((range) => range.geographic_place_id)}
+          disabled={pending}
+          onAddPlace={(placeId) => addPlace(placeId, true)}
+          onPendingChange={setAreaPending}
+          onSessionExpired={sessionExpired}
+        />
+      )}
       <NativeRangeEnrichmentPanel
         key={identityId}
         identityId={identityId}

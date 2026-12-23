@@ -1,3 +1,4 @@
+import { useRowQuickActions } from "../bulk/useRowQuickActions";
 import {
   DirectorySkeleton,
   LoadingRegion,
@@ -5,6 +6,7 @@ import {
 } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
 import { keepAfterFailedRead } from "../components/async/asyncState";
+import { useAsyncResource } from "../components/async/useAsyncResource";
 import { readDirectoryPresentation } from "../components/directoryPresentation";
 import { PageFrame } from "../components/PageFrame";
 import {
@@ -249,7 +251,6 @@ type ReintegrationMutationState =
 
 interface References {
   identities: BotanicalIdentityResponse[];
-  sowings: SowingResponse[];
   suppliers: SupplierResponse[];
   places: GeographicPlaceResponse[];
   locations: LocationResponse[];
@@ -1507,6 +1508,18 @@ export function PlantScreen({
   } = useCreationDisclosure();
 
   const [editing, setEditing] = useState(false);
+  // Only the forms choose among every Sowing; the list itself never needs them.
+  const sowings = useAsyncResource({
+    resourceKey: "sowings",
+    load: listSowings,
+    enabled: editing,
+  });
+  const sowingChoices =
+    sowings.state.status === "ready" ? sowings.state.value : [];
+  const sowingChoicesState = {
+    status: sowings.state.status,
+    retry: sowings.reload,
+  };
   const [moving, setMoving] = useState<PlantRecord | null>(null);
   const [potOnOpen, setPotOnOpen] = useState(false);
   const [reversalOpen, setReversalOpen] = useState(false);
@@ -1942,23 +1955,13 @@ export function PlantScreen({
       listPlants(capability, controller.signal),
       listPlantGroups(capability, controller.signal),
       listBotanicalIdentities(capability, controller.signal),
-      listSowings(capability, controller.signal),
       listSuppliers(capability, controller.signal),
       listGeographicPlaces(capability, controller.signal),
       listLocations(capability, controller.signal),
       listProvenanceSites(capability, controller.signal),
     ])
       .then(
-        ([
-          plants,
-          groups,
-          identities,
-          sowings,
-          suppliers,
-          places,
-          locations,
-          sites,
-        ]) => {
+        ([plants, groups, identities, suppliers, places, locations, sites]) => {
           const records: PlantRecord[] = [
             ...plants.map((value): PlantRecord => ({ kind: "plant", value })),
             ...groups.map((value): PlantRecord => ({ kind: "group", value })),
@@ -1966,7 +1969,6 @@ export function PlantScreen({
           setCollection({ status: "ready", records });
           setReferences({
             identities,
-            sowings,
             suppliers,
             places,
             locations,
@@ -2109,11 +2111,6 @@ export function PlantScreen({
           ? value.lifecycle === "active"
           : value.lifecycle !== "active");
       const typeMatch = typeFilter === "all" || record.kind === typeFilter;
-      const sowing = value.originating_sowing_id
-        ? references?.sowings.find(
-            ({ id }) => id === value.originating_sowing_id,
-          )
-        : undefined;
       const originatingGroup =
         record.kind === "plant" ? record.value.originating_plant_group : null;
       const textMatch =
@@ -2127,18 +2124,11 @@ export function PlantScreen({
           value.originating_sowing?.botanical_identity_display_label,
           originatingGroup?.label,
           originatingGroup?.botanical_identity.display_label,
-          sowing?.seed_lot.label,
+          value.originating_sowing?.seed_lot_label,
         ].some((item) => item?.toLocaleLowerCase().includes(query));
       return lifecycleMatch && typeMatch && textMatch;
     });
-  }, [
-    identityFilter,
-    lifecycleFilter,
-    records,
-    references,
-    search,
-    typeFilter,
-  ]);
+  }, [identityFilter, lifecycleFilter, records, search, typeFilter]);
 
   const ordered = sortDirectory(
     filtered,
@@ -2164,6 +2154,12 @@ export function PlantScreen({
     bulkChoices,
     true,
   );
+  const quick = useRowQuickActions({
+    selecting: bulk.active,
+    onMoved: () => {
+      setAttempt((value) => value + 1);
+    },
+  });
   const selected =
     detail.status === "ready" && recordKey(detail.record) === selectedKey
       ? detail.record
@@ -2898,7 +2894,8 @@ export function PlantScreen({
                   originMode: value ? "sowing" : "direct",
                 }));
               }}
-              choices={references.sowings
+              choicesState={sowingChoicesState}
+              choices={sowingChoices
                 .filter(
                   (sowing) =>
                     sowing.lifecycle !== "reversed" ||
@@ -3371,7 +3368,8 @@ export function PlantScreen({
                     onChange={(value) => {
                       updateForm("sowingId", value);
                     }}
-                    choices={references.sowings
+                    choicesState={sowingChoicesState}
+                    choices={sowingChoices
                       .filter(
                         (sowing) =>
                           sowing.lifecycle !== "reversed" ||
@@ -3874,6 +3872,7 @@ export function PlantScreen({
                       setAttempt((value) => value + 1);
                     }}
                   />
+                  {quick.dialogs}
                   {records.length === 0 ? (
                     <EmptyState
                       action={
@@ -4046,6 +4045,8 @@ export function PlantScreen({
                                 {rowContent}
                               </DirectoryTrigger>
                             )}
+                            {presentation.view === "list" &&
+                              quick.rowActions(bulkChoices[bulkIndex])}
                             <DirectoryRecordActions
                               label={recordName(
                                 value,
@@ -4339,18 +4340,6 @@ export function PlantScreen({
                                         recordKey(authoritative)
                                           ? authoritative
                                           : record,
-                                      ),
-                                    }
-                                  : current,
-                              );
-                              setReferences((current) =>
-                                current
-                                  ? {
-                                      ...current,
-                                      sowings: current.sowings.map((sowing) =>
-                                        sowing.id === result.sowing.id
-                                          ? result.sowing
-                                          : sowing,
                                       ),
                                     }
                                   : current,

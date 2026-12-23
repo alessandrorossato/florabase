@@ -122,7 +122,15 @@ def list_all(
     limit: PageLimit = None,
     cursor: PageCursor = None,
 ) -> list[SeedLotResponse]:
-    return paginate(responses(database, list_seed_lots(database)), request, response, limit, cursor)
+    page = paginate(
+        list_seed_lots(database),
+        request,
+        response,
+        limit,
+        cursor,
+        identify=lambda item: item.seed_lot.id,
+    )
+    return responses(database, page)
 
 
 @router.post(

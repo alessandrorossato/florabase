@@ -1,3 +1,4 @@
+import { useRowQuickActions } from "../bulk/useRowQuickActions";
 import {
   DirectorySkeleton,
   LoadingRegion,
@@ -169,7 +170,7 @@ import {
   listProvenanceSites,
   type ProvenanceSiteResponse,
 } from "../provenance-sites/api";
-import { listSowings, type SowingResponse } from "../sowings/api";
+import { listSeedLotSowings, type SowingResponse } from "../sowings/api";
 import {
   createSupplier,
   listSuppliers,
@@ -555,7 +556,7 @@ function Detail({
   useEffect(() => {
     if (!authorized) return;
     const controller = new AbortController();
-    void listSowings(capability, controller.signal)
+    void listSeedLotSowings(lot.id, capability, controller.signal)
       .then((items) => {
         if (!controller.signal.aborted) {
           const filtered = Array.isArray(items)
@@ -1595,6 +1596,12 @@ export function SeedLotScreen({
     bulkChoices,
     true,
   );
+  const quick = useRowQuickActions({
+    selecting: bulk.active,
+    onMoved: () => {
+      setAttempt((value) => value + 1);
+    },
+  });
   if (!references && inventory.status === "loading") {
     return (
       <section
@@ -2925,6 +2932,7 @@ export function SeedLotScreen({
                       setAttempt((value) => value + 1);
                     }}
                   />
+                  {quick.dialogs}
                   {lots.length === 0 ? (
                     <EmptyState
                       action={{
@@ -3087,6 +3095,8 @@ export function SeedLotScreen({
                                 {rowContent}
                               </DirectoryTrigger>
                             )}
+                            {presentation.view === "list" &&
+                              quick.rowActions(bulkChoices[bulkIndex])}
                             <DirectoryRecordActions
                               label={recordName(
                                 lot,

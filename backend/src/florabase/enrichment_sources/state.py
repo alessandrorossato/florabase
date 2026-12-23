@@ -15,6 +15,8 @@ from florabase.enrichment_sources.schemas import SourceStatus
 
 DEFAULT_ONLINE_LANGUAGES: tuple[str, ...] = ("en",)
 SCHEDULED_AT_KEY = "scheduled_at"
+# Owner decisions about WCVP areas; they live beside the outcome and outlast every new one.
+ACCEPTED_AREAS_KEY = "accepted_areas"
 SCHEDULED_PENDING_TTL_SECONDS = 300
 
 
@@ -109,12 +111,43 @@ def clear_scheduled_markers(
         existing.details = remaining or None
 
 
+def _wcvp_details(database: Session, identity_id: UUID) -> dict[str, object]:
+    row = database.get(EnrichmentSourceState, (identity_id, "wcvp"), populate_existing=True)
+    details = getattr(row, "details", None)
+    return dict(details) if isinstance(details, dict) else {}
+
+
+def accepted_areas(database: Session, identity_id: UUID) -> dict[str, object]:
+    """The WCVP areas the owner left as they are, with what each decision was based on."""
+    found = _wcvp_details(database, identity_id).get(ACCEPTED_AREAS_KEY)
+    return dict(found) if isinstance(found, dict) else {}
+
+
+def set_accepted_areas(database: Session, identity_id: UUID, areas: dict[str, object]) -> None:
+    details = _wcvp_details(database, identity_id)
+    details.pop(ACCEPTED_AREAS_KEY, None)
+    if areas:
+        details[ACCEPTED_AREAS_KEY] = areas
+    values = {"details": details or None}
+    database.execute(
+        insert(EnrichmentSourceState)
+        .values(identity_id=identity_id, source_key="wcvp", **values)
+        .on_conflict_do_update(
+            index_elements=[EnrichmentSourceState.identity_id, EnrichmentSourceState.source_key],
+            set_=values,
+        )
+    )
+
+
 def record_state(database: Session, identity_id: UUID, key: str, result: SourceResult) -> None:
+    details = result.details
+    if key == "wcvp" and (accepted := accepted_areas(database, identity_id)):
+        details = (details or {}) | {ACCEPTED_AREAS_KEY: accepted}
     values: dict[str, object] = {
         "status": result.status,
         "reason_code": normalize_reason_code(result.reason_code),
         "reason": result.reason,
-        "details": result.details,
+        "details": details,
         "checked_at": datetime.now(UTC),
     }
     database.execute(

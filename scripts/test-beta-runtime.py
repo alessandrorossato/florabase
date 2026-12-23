@@ -647,6 +647,7 @@ class MobileReleaseContract(unittest.TestCase):
             active_permissions,
             {
                 "android.permission.INTERNET",
+                "android.permission.ACCESS_NETWORK_STATE",
                 "android.permission.CAMERA",
                 "android.permission.ACCESS_FINE_LOCATION",
                 "android.permission.ACCESS_COARSE_LOCATION",
@@ -708,6 +709,7 @@ class MobileReleaseContract(unittest.TestCase):
         )
         allowed_merged_permissions = {
             "android.permission.INTERNET",
+            "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.CAMERA",
             "android.permission.ACCESS_FINE_LOCATION",
             "android.permission.ACCESS_COARSE_LOCATION",

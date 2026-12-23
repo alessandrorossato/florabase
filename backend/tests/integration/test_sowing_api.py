@@ -599,6 +599,30 @@ def test_deterministic_active_date_precision_label_order_and_history(
     )
 
 
+def test_list_can_be_limited_to_one_seed_lot_with_and_without_pages(
+    authenticated_browser: tuple[str, str],
+    references: dict[str, str],
+) -> None:
+    for seed_lot, label in (("active", "A"), ("inactive", "Other"), ("active", "B")):
+        payload = {"seed_lot_id": references[seed_lot], "label": label}
+        assert mutate(authenticated_browser, "POST", "/api/v1/sowings", payload)[0] == 201
+    cookie, _ = authenticated_browser
+
+    def labels(query: str) -> list[str]:
+        status_code, _, body = request("GET", f"/api/v1/sowings{query}", headers={"cookie": cookie})
+        assert status_code == 200
+        return [item["label"] for item in body]
+
+    seed = f"?seed_lot_id={references['active']}"
+    assert sorted(labels("")) == ["A", "B", "Other"]
+    assert sorted(labels(seed)) == ["A", "B"]
+    assert labels(f"{seed}&limit=1") == labels(seed)[:1]
+    assert labels(f"?seed_lot_id={references['location']}") == []
+    assert (
+        request("GET", "/api/v1/sowings?seed_lot_id=nonsense", headers={"cookie": cookie})[0] == 422
+    )
+
+
 def test_reference_not_found_validation_auth_origin_csrf_and_not_found(
     authenticated_browser: tuple[str, str],
     references: dict[str, str],

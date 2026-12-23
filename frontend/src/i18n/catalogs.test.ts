@@ -83,7 +83,6 @@ describe("English message catalogs", () => {
       "events:phenologyHistory.noPhenologyObservationsRecordedYet",
       "events:phenologyHistory.recordPhenology",
       "fieldCapture:fieldCaptureOutbox.offlineBanner",
-      "fieldCapture:fieldCaptureOutbox.offlineRouteUnavailable",
       "fieldCapture:fieldCaptureScreen.subtitle",
       "geography:geographyOverview.noProvenanceSitesRecordedRecord",
       "harvests:conversionDialog.recordACurrentMeasurementIn",

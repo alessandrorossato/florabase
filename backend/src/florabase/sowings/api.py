@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
@@ -148,8 +148,19 @@ def list_all(
     response: Response,
     limit: PageLimit = None,
     cursor: PageCursor = None,
+    seed_lot_id: Annotated[
+        UUID | None, Query(description="Only the sowings made from this seed lot.")
+    ] = None,
 ) -> list[SowingResponse]:
-    return paginate(responses(database, list_sowings(database)), request, response, limit, cursor)
+    page = paginate(
+        list_sowings(database, seed_lot_id=seed_lot_id),
+        request,
+        response,
+        limit,
+        cursor,
+        identify=lambda item: item.sowing.id,
+    )
+    return responses(database, page)
 
 
 @router.post(

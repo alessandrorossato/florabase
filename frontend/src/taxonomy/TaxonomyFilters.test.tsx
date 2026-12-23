@@ -84,7 +84,7 @@ test("media/status and display controls retain URL evidence without changing cat
   );
   await user.click(
     screen.getByRole("checkbox", {
-      name: "Show representative node thumbnails",
+      name: "Show species photos",
     }),
   );
   const url = screen.getByLabelText("Filter URL");
@@ -98,7 +98,8 @@ test("media/status and display controls retain URL evidence without changing cat
     "q=Basil",
   ])
     expect(url).toHaveTextContent(value);
-  expect(
-    screen.getByRole("checkbox", { name: "Represented branches only" }),
-  ).toBeDisabled();
+  await user.click(
+    screen.getByRole("checkbox", { name: "Show every source rank" }),
+  );
+  expect(url).toHaveTextContent("ranks=all");
 });
