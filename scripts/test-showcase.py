@@ -5,12 +5,16 @@ from __future__ import annotations
 
 import copy
 import io
+import json
+import tempfile
 import unittest
 import urllib.error
 from datetime import date, timedelta
 from email.message import Message
+from pathlib import Path
 from unittest import mock
 
+import showcase_gbif_pack as gbif_pack
 import showcase_photos
 import showcase_plan as plan
 
@@ -145,6 +149,76 @@ class PhotoDownloadTest(unittest.TestCase):
                         with self.assertRaises(ValueError):
                             showcase_photos.download("https://x")
                     read.assert_called_once_with(len(JPEG) + 1)
+
+
+class GbifPackTest(unittest.TestCase):
+    def sample_pack(self) -> gbif_pack.PackRecord:
+        return {
+            "schema_version": 1,
+            "source": "GBIF",
+            "attribution": gbif_pack.ATTRIBUTION,
+            "fetched_at": "2026-12-23T00:00:00+00:00",
+            "checklist_key": "7ddf754f-d193-4cc9-b351-99906754a03b",
+            "items": [
+                {
+                    "scientific_name": "Aloe vera",
+                    "external_id": "2777724",
+                    "canonical_name": "Aloe vera",
+                    "rank": "SPECIES",
+                    "taxonomic_status": "ACCEPTED",
+                    "total_matching_records": 4200,
+                    "eligible_mapped_records": 3100,
+                    "resolution": 512,
+                    "cell_count": 3,
+                    "bounds": [-20.0, -35.0, 60.0, 45.0],
+                    "cells": {"1": [10, 20], "2": [30], "3": [], "4": [], "5": []},
+                }
+            ],
+        }
+
+    def test_user_agent_uses_repository_url_and_no_email(self) -> None:
+        self.assertIn("https://github.com/", gbif_pack.USER_AGENT)
+        self.assertNotIn("@", gbif_pack.USER_AGENT)
+
+    def test_valid_pack_round_trips_from_disk(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "gbif.json"
+            path.write_text(json.dumps(self.sample_pack()), encoding="utf-8")
+            loaded = gbif_pack.load_gbif_pack(path)
+            self.assertEqual(loaded["source"], "GBIF")
+            self.assertEqual(len(loaded["items"]), 1)
+            self.assertEqual(loaded["items"][0]["cell_count"], 3)
+
+    def test_malformed_packs_are_rejected(self) -> None:
+        cases: list[tuple[str, object]] = [
+            ("schema_version", 2),
+            ("source", "UNKNOWN"),
+            ("attribution", ""),
+            ("fetched_at", "not-a-date"),
+            ("items", []),
+        ]
+        for field, bad_value in cases:
+            with self.subTest(field=field):
+                broken = self.sample_pack()
+                broken[field] = bad_value
+                with self.assertRaises(gbif_pack.GbifPackError):
+                    gbif_pack.validate_gbif_pack(broken)
+
+        # Item-level validation: mismatched cell_count, out-of-range cell index, bad bounds.
+        broken_count = self.sample_pack()
+        broken_count["items"][0]["cell_count"] = 99
+        with self.assertRaises(gbif_pack.GbifPackError):
+            gbif_pack.validate_gbif_pack(broken_count)
+
+        broken_idx = self.sample_pack()
+        broken_idx["items"][0]["cells"]["1"] = [512 * 512, 10]
+        with self.assertRaises(gbif_pack.GbifPackError):
+            gbif_pack.validate_gbif_pack(broken_idx)
+
+        broken_bounds = self.sample_pack()
+        broken_bounds["items"][0]["bounds"] = [1.0, 2.0]
+        with self.assertRaises(gbif_pack.GbifPackError):
+            gbif_pack.validate_gbif_pack(broken_bounds)
 
 
 if __name__ == "__main__":

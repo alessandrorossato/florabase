@@ -108,12 +108,52 @@ def test_failure_before_the_commit_keeps_nothing(pack: Path) -> None:
     assert media_files() == []
 
 
-def test_leap_day_generation_matches_the_content(pack: Path) -> None:
+def test_leap_day_generation_matches_the_content(pack: Path, tmp_path: Path) -> None:
     content, photos = plan.load_content(), plan.load_photos()
-    arguments = ("generate", "--photos", str(pack), "--anchor", ANCHOR)
+    gbif_pack_path = tmp_path / "gbif-pack.json"
+    gbif_pack_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "source": "GBIF",
+                "attribution": "GBIF test attribution",
+                "fetched_at": "2026-12-23T00:00:00+00:00",
+                "checklist_key": "7ddf754f-d193-4cc9-b351-99906754a03b",
+                "items": [
+                    {
+                        "scientific_name": "Aloe vera",
+                        "external_id": "2777724",
+                        "canonical_name": "Aloe vera",
+                        "rank": "SPECIES",
+                        "taxonomic_status": "ACCEPTED",
+                        "total_matching_records": 4200,
+                        "eligible_mapped_records": 3100,
+                        "resolution": 512,
+                        "cell_count": 2,
+                        "bounds": [-20.0, -35.0, 60.0, 45.0],
+                        "cells": {"1": [10, 20], "2": [], "3": [], "4": [], "5": []},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    arguments = (
+        "generate",
+        "--photos",
+        str(pack),
+        "--gbif-pack",
+        str(gbif_pack_path),
+        "--anchor",
+        ANCHOR,
+    )
     result = run("showcase_dataset.py", *arguments)
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["local_photos"] == len(photos)
+    payload = json.loads(result.stdout)
+    assert payload["local_photos"] == len(photos)
+    assert payload["gbif_grids"] == 1
+    assert query("SELECT count(*) FROM external_taxon_links WHERE provider = 'gbif'") == 1
+    assert query("SELECT count(*) FROM occurrence_density_grids WHERE provider = 'gbif'") == 1
     for table, kind in TABLES.items():
         assert query(f"SELECT count(*) FROM {table}") == len(content[kind]), table
     assert query("SELECT count(*) FROM seed_lots") == len(plan.index(content)["seed_lots"])
@@ -146,3 +186,82 @@ def test_populated_target_is_refused() -> None:
     assert result.returncode == 1
     assert "no data changed" in result.stderr
     assert query("SELECT count(*) FROM users") == 1
+
+
+def test_demo_target_guards_refuse_unsafe_targets(tmp_path: Path) -> None:
+    """DEMO-003 R1: --demo-target must refuse missing opt-in, live/prod DBs, and wrong media."""
+    base_url = make_url(get_settings().database_url)
+    cases: list[tuple[str, dict[str, str], str]] = [
+        (
+            "missing_opt_in",
+            {
+                "FLORABASE_DEMO_PROVISION": "0",
+                "FLORABASE_DATABASE_URL": base_url.set(
+                    database="florabase_demo_next"
+                ).render_as_string(hide_password=False),
+                "FLORABASE_ATTACHMENT_STORAGE_ROOT": str(tmp_path / "media.next"),
+            },
+            "FLORABASE_DEMO_PROVISION=1",
+        ),
+        (
+            "demo_readonly_enabled",
+            {
+                "FLORABASE_DEMO_PROVISION": "1",
+                "FLORABASE_DEMO_READONLY": "true",
+                "FLORABASE_DATABASE_URL": base_url.set(
+                    database="florabase_demo_next"
+                ).render_as_string(hide_password=False),
+                "FLORABASE_ATTACHMENT_STORAGE_ROOT": str(tmp_path / "media.next"),
+            },
+            "FLORABASE_DEMO_READONLY must be false",
+        ),
+        (
+            "live_demo_db_refused",
+            {
+                "FLORABASE_DEMO_PROVISION": "1",
+                "FLORABASE_DEMO_READONLY": "false",
+                "FLORABASE_DATABASE_URL": base_url.set(database="florabase_demo").render_as_string(
+                    hide_password=False
+                ),
+                "FLORABASE_ATTACHMENT_STORAGE_ROOT": str(tmp_path / "media.next"),
+            },
+            "florabase_demo_next",
+        ),
+        (
+            "prod_db_refused",
+            {
+                "FLORABASE_DEMO_PROVISION": "1",
+                "FLORABASE_DEMO_READONLY": "false",
+                "FLORABASE_DATABASE_URL": base_url.set(database="florabase").render_as_string(
+                    hide_password=False
+                ),
+                "FLORABASE_ATTACHMENT_STORAGE_ROOT": str(tmp_path / "media.next"),
+            },
+            "florabase_demo_next",
+        ),
+        (
+            "wrong_media_dir_refused",
+            {
+                "FLORABASE_DEMO_PROVISION": "1",
+                "FLORABASE_DEMO_READONLY": "false",
+                "FLORABASE_DATABASE_URL": base_url.set(
+                    database="florabase_demo_next"
+                ).render_as_string(hide_password=False),
+                "FLORABASE_ATTACHMENT_STORAGE_ROOT": str(tmp_path / "media"),
+            },
+            "media.next",
+        ),
+    ]
+    for label, overrides, expected in cases:
+        env = dict(os.environ)
+        env.update(overrides)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPTS / "showcase_dataset.py"), "generate", "--demo-target"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        assert result.returncode == 1, f"{label}: expected refusal, got {result.returncode}"
+        assert expected in result.stderr, f"{label}: {result.stderr!r}"
