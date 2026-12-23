@@ -4,7 +4,6 @@ import { DetailLoading } from "../components/CollectionUI";
 import { DirectorySkeleton } from "../components/async/Skeleton";
 import { AsyncBoundary } from "../components/async/AsyncBoundary";
 import { useAsyncResource } from "../components/async/useAsyncResource";
-import { Field, FieldGroup } from "../components/form/Field";
 import { FormLayout } from "../components/form/FormLayout";
 import {
   collectErrors,
@@ -17,22 +16,13 @@ import { PageFrame } from "../components/PageFrame";
  * together (accession number, ITF2 provenance type, wild-collection data). Supplier, order and
  * provenance stay on each material.
  */
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type SyntheticEvent,
-} from "react";
+import { useRef, useState } from "react";
 import {
   ApiError,
   activeCsrfToken,
   isDemoReadOnlyError,
   isExpectedAuthCancellation,
-  requestJson,
 } from "../auth/api";
-import { useIdentityNames } from "../components/recordPresentation";
 import { useAuth } from "../auth/context";
 import { ActionButton } from "../components/Action";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -45,30 +35,25 @@ import { DirectorySearch, OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { setRecordRoute } from "../components/recordNavigation";
 import { EmptyState, ErrorState } from "../components/WorkspaceUI";
-import { listPlantGroups, listPlants } from "../plants/api";
-import { listSeedLots } from "../seed-lots/api";
-import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import { getApplicationSettings } from "../settings/api";
 import {
   acquisitionHref,
-  createAcquisition,
   deleteAcquisition,
   getAcquisition,
   linkMaterial,
   listAcquisitions,
   materialHref,
   materialKindLabels,
-  previewAccession,
   provenanceTypeLabels,
   provenanceTypes,
   unlinkMaterial,
-  updateAcquisition,
   acquisitionErrorSpec,
-  type AcquisitionCreate,
   type AcquisitionDetail,
   type MaterialKind,
   type ProvenanceType,
 } from "./api";
+import { AcquisitionFormDialog } from "./AcquisitionFormDialog";
+import { MaterialPicker, type PickedMaterial } from "./MaterialPicker";
 import "./acquisitions.css";
 import { getT } from "../i18n";
 import { acquisitionsCatalog } from "../i18n/catalogs/acquisitions";
@@ -588,271 +573,6 @@ function AcquisitionPage({ id }: { id: string }) {
   );
 }
 
-function AcquisitionFormDialog({
-  title,
-  initial,
-  onSaved,
-  onCancel,
-}: {
-  title: string;
-  initial?: AcquisitionDetail;
-  onSaved: (saved: AcquisitionDetail) => void;
-  onCancel: () => void;
-}) {
-  const auth = useAuth();
-  const { capability, sessionExpired } = auth;
-  const id = useId();
-  const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<FormError[]>([]);
-  const [next, setNext] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (initial) return;
-    const abort = new AbortController();
-    previewAccession(capability, abort.signal)
-      .then((preview) => {
-        setNext(preview.next_accession_number);
-      })
-      .catch(() => {
-        // Hint only.
-      });
-    return () => {
-      abort.abort();
-    };
-  }, [capability, initial]);
-
-  function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
-    event.preventDefault();
-    const token = activeCsrfToken(auth.state);
-    if (!token) return;
-    const form = new FormData(event.currentTarget);
-    const text = (name: string) => {
-      const value = form.get(name);
-      return typeof value === "string" && value.trim() ? value.trim() : null;
-    };
-    const year = text("year");
-    const body: AcquisitionCreate = {
-      accession_number: text("accession_number"),
-      provenance_type: (text("provenance_type") ?? "U") as ProvenanceType,
-      received_on: year ? { precision: "year", year: Number(year) } : null,
-      collector: text("collector"),
-      collector_number: text("collector_number"),
-      permit_reference: text("permit_reference"),
-      notes: text("notes"),
-    };
-    if (initial?.received_on && year === String(initial.received_on.year))
-      body.received_on = initial.received_on;
-    const found = collectErrors(
-      event.currentTarget,
-      year && !/^[0-9]{4}$/.test(year)
-        ? [
-            {
-              field: "received_on.year",
-              message: t("acquisitionsScreen.enterFourDigits"),
-            },
-          ]
-        : [],
-    );
-    setErrors(found);
-    if (found.length) return;
-    setBusy(true);
-    (initial
-      ? updateAcquisition(initial.id, body, token, capability)
-      : createAcquisition(body, token, capability)
-    )
-      .then(onSaved)
-      .catch((failure: unknown) => {
-        if (isExpectedAuthCancellation(failure)) return;
-        if (failure instanceof ApiError && failure.status === 401)
-          sessionExpired();
-        else setErrors(formErrorsFrom(failure, acquisitionErrorSpec));
-      })
-      .finally(() => {
-        setBusy(false);
-      });
-  }
-
-  return (
-    <TaskDialog
-      title={title}
-      dismissOnBackdrop
-      onClose={() => {
-        if (!busy) onCancel();
-      }}
-    >
-      <FormLayout
-        className="acquisition-form"
-        onSubmit={submit}
-        errors={errors}
-        pending={busy}
-        header={<h2>{title}</h2>}
-        cancel={
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            {t("acquisitionsScreen.cancel")}
-          </button>
-        }
-        submit={
-          <button className="button--primary" type="submit" disabled={busy}>
-            {busy
-              ? t("acquisitionsScreen.saving")
-              : t("acquisitionsScreen.save")}
-          </button>
-        }
-      >
-        <Field
-          name="accession_number"
-          id={`${id}-number`}
-          label={t("acquisitionsScreen.accessionNumber")}
-        >
-          {(control) => (
-            <input
-              {...control}
-              name="accession_number"
-              maxLength={64}
-              defaultValue={initial?.accession_number ?? ""}
-              placeholder={
-                next
-                  ? t("acquisitionsScreen.next", { next })
-                  : t("acquisitionsScreen.notRecorded")
-              }
-              disabled={busy}
-            />
-          )}
-        </Field>
-        <Field
-          name="provenance_type"
-          id={`${id}-type`}
-          label={t("acquisitionsScreen.itf2ProvenanceType")}
-        >
-          {(control) => (
-            <select
-              {...control}
-              name="provenance_type"
-              defaultValue={initial?.provenance_type ?? "U"}
-              disabled={busy}
-            >
-              {provenanceTypes.map((value) => (
-                <option key={value} value={value}>
-                  {provenanceTypeLabels[value]}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field
-          name="received_on.year"
-          id={`${id}-year`}
-          label={t("acquisitionsScreen.yearReceived")}
-        >
-          {(control) => (
-            <input
-              {...control}
-              name="year"
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              defaultValue={initial?.received_on?.year ?? ""}
-              disabled={busy}
-            />
-          )}
-        </Field>
-        <Field
-          name="collector"
-          id={`${id}-collector`}
-          label={t("acquisitionsScreen.collector")}
-        >
-          {(control) => (
-            <input
-              {...control}
-              name="collector"
-              maxLength={200}
-              defaultValue={initial?.collector ?? ""}
-              disabled={busy}
-            />
-          )}
-        </Field>
-        <Field
-          name="collector_number"
-          id={`${id}-collector-number`}
-          label={t("acquisitionsScreen.collectorNumber")}
-        >
-          {(control) => (
-            <input
-              {...control}
-              name="collector_number"
-              maxLength={64}
-              defaultValue={initial?.collector_number ?? ""}
-              disabled={busy}
-            />
-          )}
-        </Field>
-        <Field
-          name="permit_reference"
-          id={`${id}-permit`}
-          label={t("acquisitionsScreen.permitReference")}
-        >
-          {(control) => (
-            <input
-              {...control}
-              name="permit_reference"
-              maxLength={255}
-              defaultValue={initial?.permit_reference ?? ""}
-              disabled={busy}
-            />
-          )}
-        </Field>
-        <Field
-          name="notes"
-          id={`${id}-notes`}
-          label={t("acquisitionsScreen.notes")}
-          className="field--full"
-        >
-          {(control) => (
-            <textarea
-              {...control}
-              name="notes"
-              maxLength={20000}
-              defaultValue={initial?.notes ?? ""}
-              disabled={busy}
-            />
-          )}
-        </Field>
-      </FormLayout>
-    </TaskDialog>
-  );
-}
-
-const linkKinds: MaterialKind[] = [
-  "plant",
-  "plant_group",
-  "seed_lot",
-  "vegetative_lot",
-];
-const linkKindNames: Record<MaterialKind, string> = {
-  plant: t("acquisitionsScreen.plant"),
-  plant_group: t("acquisitionsScreen.plantGroup"),
-  seed_lot: t("acquisitionsScreen.seedLot"),
-  vegetative_lot: t("acquisitionsScreen.cuttingsLot"),
-};
-
-interface LotRow {
-  id: string;
-  botanical_identity_id: string;
-  label: string | null;
-  mother_plant_id?: string | null;
-  mother_plant_group_id?: string | null;
-}
-
-interface MaterialChoice {
-  id: string;
-  label: string;
-  identityId: string;
-}
-
 function LinkMaterialDialog({
   acquisitionId,
   onLinked,
@@ -864,91 +584,9 @@ function LinkMaterialDialog({
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
-  const id = useId();
-  const [kind, setKind] = useState<MaterialKind>("plant");
-  const [recordId, setRecordId] = useState("");
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [choices, setChoices] = useState<MaterialChoice[] | null>(null);
-  const identityNames = useIdentityNames();
+  const [record, setRecord] = useState<PickedMaterial | null>(null);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FormError[]>([]);
-
-  // Only directly acquired records can hold an acquisition; derived ones inherit.
-  const loadChoices = useCallback(
-    async (
-      value: MaterialKind,
-      signal: AbortSignal,
-    ): Promise<MaterialChoice[]> => {
-      if (value === "plant") {
-        const rows = await listPlants(capability, signal);
-        return rows
-          .filter(
-            (row) =>
-              !row.originating_sowing_id &&
-              !row.originating_propagation_attempt_id &&
-              !row.originating_plant_group_id,
-          )
-          .map((row) => ({
-            id: row.id,
-            label: `${row.label ?? t("acquisitionsScreen.unlabelledPlant")} · ${row.botanical_identity.display_label}`,
-            identityId: row.botanical_identity_id,
-          }));
-      }
-      if (value === "plant_group") {
-        const rows = await listPlantGroups(capability, signal);
-        return rows
-          .filter(
-            (row) =>
-              !row.originating_sowing_id &&
-              !row.originating_propagation_attempt_id,
-          )
-          .map((row) => ({
-            id: row.id,
-            label: `${row.label ?? t("acquisitionsScreen.unlabelledPlantGroup")} · ${row.botanical_identity.display_label}`,
-            identityId: row.botanical_identity_id,
-          }));
-      }
-      if (value === "seed_lot") {
-        const rows = await listSeedLots(capability, signal);
-        return rows
-          .filter(
-            (row) => !row.producer_plant_id && !row.producer_plant_group_id,
-          )
-          .map((row) => ({
-            id: row.id,
-            label: `${row.label ?? t("acquisitionsScreen.unlabelledSeedLot")} · ${row.botanical_identity.display_label}`,
-            identityId: row.botanical_identity_id,
-          }));
-      }
-      const rows = await requestJson<LotRow[]>(
-        "/api/v1/vegetative-lots?limit=200",
-        { capability, signal },
-      );
-      return rows
-        .filter((row) => !row.mother_plant_id && !row.mother_plant_group_id)
-        .map((row) => ({
-          id: row.id,
-          label: row.label ?? t("acquisitionsScreen.unlabelledCuttingsLot"),
-          identityId: row.botanical_identity_id,
-        }));
-    },
-    [capability],
-  );
-
-  useEffect(() => {
-    const abort = new AbortController();
-    loadChoices(kind, abort.signal)
-      .then(setChoices)
-      .catch((failure: unknown) => {
-        if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
-        if (failure instanceof ApiError && failure.status === 401)
-          sessionExpired();
-        else setLoadFailed(true);
-      });
-    return () => {
-      abort.abort();
-    };
-  }, [kind, loadChoices, sessionExpired]);
 
   return (
     <TaskDialog
@@ -965,9 +603,9 @@ function LinkMaterialDialog({
           if (!token) return;
           const found = collectErrors(event.currentTarget);
           setErrors(found);
-          if (found.length) return;
+          if (found.length || !record) return;
           setBusy(true);
-          linkMaterial(acquisitionId, kind, recordId, token, capability)
+          linkMaterial(acquisitionId, record.kind, record.id, token, capability)
             .then(onLinked)
             .catch((failure: unknown) => {
               if (isExpectedAuthCancellation(failure)) return;
@@ -999,60 +637,22 @@ function LinkMaterialDialog({
           </button>
         }
         submit={
-          <button
-            className="button--primary"
-            type="submit"
-            disabled={busy || !choices}
-          >
+          <button className="button--primary" type="submit" disabled={busy}>
             {busy
               ? t("acquisitionsScreen.linking")
               : t("acquisitionsScreen.link")}
           </button>
         }
       >
-        <FieldGroup
-          name="kind"
-          label={t("acquisitionsScreen.recordType")}
-          className="acquisition-link-kinds"
-        >
-          {linkKinds.map((value) => (
-            <label className="checkbox-label" key={value}>
-              <input
-                type="radio"
-                name={`${id}-kind`}
-                checked={kind === value}
-                disabled={busy}
-                onChange={() => {
-                  setKind(value);
-                  setChoices(null);
-                  setLoadFailed(false);
-                  setErrors([]);
-                  setRecordId("");
-                }}
-              />
-              {linkKindNames[value]}
-            </label>
-          ))}
-        </FieldGroup>
-        {choices ? (
-          <ReferencePicker
-            fieldName="record_id"
-            label={linkKindNames[kind]}
-            required
-            disabled={busy}
-            value={recordId}
-            onChange={setRecordId}
-            choices={choices.map(({ identityId, ...choice }) => ({
-              ...choice,
-              ...identityNames(identityId, choice.label),
-            }))}
-            help={t("acquisitionsScreen.recordsRaisedFromAnotherRecord")}
-          />
-        ) : loadFailed ? (
-          <p role="alert">{t("acquisitionsScreen.couldNotLoadRecords")}</p>
-        ) : (
-          <p role="status">{t("acquisitionsScreen.loadingRecords")}</p>
-        )}
+        <MaterialPicker
+          value={record}
+          onChange={(value) => {
+            setErrors([]);
+            setRecord(value);
+          }}
+          required
+          disabled={busy}
+        />
       </FormLayout>
     </TaskDialog>
   );

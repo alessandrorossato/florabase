@@ -59,6 +59,27 @@ vi.mock("../provenance-map/ProvenanceMap", () => ({
   ),
 }));
 
+vi.mock("./PointPicker", () => ({
+  PointPicker: ({
+    onPick,
+  }: {
+    onPick: (point: {
+      latitude: string;
+      longitude: string;
+      accuracyM: number | null;
+    }) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() => {
+        onPick({ latitude: "38.1", longitude: "13.3", accuracyM: 5000 });
+      }}
+    >
+      Pick on the map
+    </button>
+  ),
+}));
+
 const world: GeographicPlaceResponse = {
   id: "01900000-0000-7000-8000-000000000001",
   name: "World",
@@ -223,6 +244,34 @@ test("creates, edits, and deletes a path-aware ProvenanceSite", async () => {
     expect(
       screen.getByText("No provenance sites recorded."),
     ).toBeInTheDocument();
+  });
+});
+
+test("a point picked on the map fills the typed coordinates and is saved", async () => {
+  const bodies: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+    if (init?.method === "POST") bodies.push(requestBody(init));
+    return Promise.resolve(response([]));
+  });
+  const user = userEvent.setup();
+  render(siteManagerElement({ places: [world], csrfToken: "csrf" }));
+  await screen.findByText("No provenance sites recorded.");
+  await user.click(screen.getByRole("button", { name: "New provenance site" }));
+  await user.type(screen.getByLabelText("Provenance site name"), "Ridge");
+  await user.click(
+    await screen.findByRole("button", { name: "Pick on the map" }),
+  );
+  expect(screen.getByLabelText("Latitude (WGS84 decimal)")).toHaveValue(38.1);
+  await user.click(
+    screen.getByRole("button", { name: "Save provenance site" }),
+  );
+  await waitFor(() => {
+    expect(bodies).toHaveLength(1);
+  });
+  expect(JSON.parse(bodies[0])).toMatchObject({
+    latitude: "38.1",
+    longitude: "13.3",
+    coordinate_accuracy_m: "5000",
   });
 });
 

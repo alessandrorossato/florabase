@@ -114,6 +114,49 @@
     padding: 0;
   }
 
+  .acquisition-form fieldset {
+    display: grid;
+    gap: var(--space-2);
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .acquisition-form fieldset > legend {
+    margin-bottom: var(--space-2);
+    font: var(--type-strong);
+  }
+  .acquisition-form fieldset > p {
+    margin: 0;
+  }
+  .acquisition-form .acquisition-form__wild {
+    gap: var(--space-3);
+    padding-inline-start: var(--space-4);
+    border-inline-start: 2px solid var(--border);
+  }
+  .acquisition-form__chosen {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .acquisition-form__chosen li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+  .acquisition-form__more > summary {
+    min-height: var(--control-height);
+    align-content: center;
+    cursor: pointer;
+  }
+  .acquisition-form__more[open] {
+    display: grid;
+    gap: var(--space-3);
+  }
+
   .provenance-question {
     display: grid;
     gap: var(--space-3);
