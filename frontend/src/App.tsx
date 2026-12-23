@@ -341,9 +341,10 @@ const OrderScreen = lazy(() =>
 );
 
 const CuttingsScreen = lazy(() =>
-  import("./ui-pages/Cuttings/Cuttings").then((module) => ({
-    default: module.Cuttings,
-  })),
+  loadWorkspaceChunk(async () => {
+    const module = await import("./ui-pages/Cuttings/Cuttings");
+    return { default: module.Cuttings };
+  }),
 );
 const EnrichmentScreen = lazy(() =>
   loadWorkspaceChunk(async () => {

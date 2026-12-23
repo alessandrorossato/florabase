@@ -23,8 +23,10 @@
 - Checks: typecheck, ESLint, stylelint ratchet, Prettier, document links, feature graph, the whole
   frontend suite (2,230 tests), `make test-beta-runtime` and a debug APK. Not run: backend suites,
   a release APK, `make feature-verify`.
-- Open: not tried on a real phone. Pages shown offline still draw buttons such as Edit; their form
-  either says it is not available offline or fails to save.
+- After merging `main` `6c98d8dc`: offline pages leave out the buttons of record headers and list
+  toolbars and the journal's Add entry; What's New fills the width of a phone; Cuttings and the
+  identity maps can be tried again when their code does not load.
+- Open: not tried on a real phone. A few buttons inside tabs are still drawn offline.
 
 ## 2026-12-23 — Batch beta16-b (second of beta.16)
 

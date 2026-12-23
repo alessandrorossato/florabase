@@ -71,3 +71,20 @@ test("workspace module evaluation errors are not presented as download failures"
     loadWorkspaceChunk(() => Promise.reject(moduleError)),
   ).rejects.toBe(moduleError);
 });
+
+// Code under mobile/ ships inside the Android app, so it is never downloaded.
+test("every lazily downloaded part of the interface can be tried again", () => {
+  const sources = import.meta.glob<string>("../**/*.tsx", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  const unprotected = Object.entries(sources)
+    .filter(([path]) => !path.includes(".test."))
+    .flatMap(([path, source]) =>
+      [...source.matchAll(/\blazy\(([\s\S]{0,60})/g)]
+        .filter(([, start]) => !/loadWorkspaceChunk|\/mobile\//.test(start))
+        .map(() => path),
+    );
+  expect(unprotected).toEqual([]);
+});

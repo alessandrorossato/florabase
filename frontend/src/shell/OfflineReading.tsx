@@ -2,6 +2,7 @@ import { useEffect, useMemo, type ReactNode } from "react";
 
 import { AuthContext, useAuth, type AuthContextValue } from "../auth/context";
 import { useOfflineCopies } from "../cache/offlineCopies";
+import { LookOnlyContext } from "../components/lookOnly";
 import { useAnnounce } from "../components/announcer/context";
 import { getT } from "../i18n";
 import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
@@ -41,7 +42,11 @@ export function OfflineReading({
         : auth,
     [active, auth, capability, session],
   );
-  return <AuthContext value={value}>{children}</AuthContext>;
+  return (
+    <LookOnlyContext value={value !== auth}>
+      <AuthContext value={value}>{children}</AuthContext>
+    </LookOnlyContext>
+  );
 }
 
 function copyTime(storedAt: number): string {

@@ -67,6 +67,7 @@ to know.
   field captures are sent at once; this needs the new install-time permission to see the network
   state. The status bar is readable in the light theme on Android 15 and later, and the bottom bar
   no longer takes room while the keyboard is open.
+- **What's New** uses the full width of a phone.
 
 ### Security
 

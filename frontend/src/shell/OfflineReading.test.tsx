@@ -15,6 +15,9 @@ import {
   updateOfflineSessionServerInfo,
   updateOfflineSessionUser,
 } from "../field-capture/outbox/db";
+import { DirectoryTools } from "../components/DirectoryTools";
+import { RecordFrame } from "../components/detail/RecordFrame";
+import { LookOnlyContext } from "../components/lookOnly";
 import { isOfflineReadablePage } from "./offlinePages";
 import { OfflineNotice, OfflineReading } from "./OfflineReading";
 
@@ -146,4 +149,26 @@ describe("OFFLINE-READ-001 reading without the server", () => {
     );
     expect(isOfflineReadablePage({ section: "settings" })).toBe(false);
   });
+});
+
+it("leaves out the buttons that cannot work without the server", () => {
+  const page = (lookOnly: boolean) => (
+    <LookOnlyContext value={lookOnly}>
+      <DirectoryTools name="Plants" actions={<button>New plant</button>} />
+      <RecordFrame
+        kindLabel="Plant"
+        title="Monstera"
+        onAddPhoto={() => undefined}
+        primaryAction={<button>Add journal entry</button>}
+        onEdit={() => undefined}
+        editLabel="Edit Plant"
+        actions={[{ id: "move", label: "Move" }]}
+      />
+    </LookOnlyContext>
+  );
+  const { rerender } = render(page(false));
+  expect(screen.getAllByRole("button").length).toBeGreaterThanOrEqual(5);
+  rerender(page(true));
+  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(screen.getByRole("heading", { name: "Monstera" })).toBeVisible();
 });
