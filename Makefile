@@ -415,7 +415,9 @@ WORKFLOW_RUFF_FILES := \
 	/workflow/smoke-portable-compose.py \
 	/workflow/license_check.py \
 	/workflow/mobile_version.py \
-	/workflow/generate-mobile-assets.py
+	/workflow/generate-mobile-assets.py \
+	/workflow/arm64-images.py \
+	/workflow/test-arm64-images.py
 
 WORKFLOW_MYPY_STRICT_FILES := \
 	/workflow/workflow_resources.py \
@@ -465,7 +467,9 @@ WORKFLOW_MYPY_STRICT_FILES := \
 	/workflow/smoke-portable-compose.py \
 	/workflow/license_check.py \
 	/workflow/mobile_version.py \
-	/workflow/generate-mobile-assets.py
+	/workflow/generate-mobile-assets.py \
+	/workflow/arm64-images.py \
+	/workflow/test-arm64-images.py
 
 WORKFLOW_RUNTIME_CLIENT_FILES := \
 	/repo/scripts/smoke_beta_runtime_client.py \
@@ -480,7 +484,7 @@ WORKFLOW_APP_MYPY_FILES := \
 	/workflow/dev_golden_payload.py \
 	/app/scripts/verify_migration_cycle.py
 
-workflow-check: test-dependabot-policy test-beta-images test-beta-runtime ## Lint, format-check and strictly type-check the new environment helpers
+workflow-check: test-dependabot-policy test-beta-images test-beta-runtime test-arm64-images ## Lint, format-check and strictly type-check the new environment helpers
 	@cache_dir="$$(git rev-parse --absolute-git-dir)/florabase-mypy-workflow-cache"; \
 	mkdir -p "$$cache_dir"; \
 	$(DEV_COMPOSE) run --rm --no-deps \
@@ -623,10 +627,13 @@ ui-page: export FLORABASE_UI_PAGE_ARCHETYPE = $(ARCHETYPE)
 ui-page: ## Scaffold an approved composition: NAME=Example ARCHETYPE=directory|activity
 	@python3 scripts/ui_page.py
 
-.PHONY: test-beta-images smoke-beta-images test-beta-runtime smoke-beta-lifecycle
+.PHONY: test-beta-images smoke-beta-images test-beta-runtime smoke-beta-lifecycle test-arm64-images
 test-beta-images: ## Validate beta release identities and fail-closed publication prerequisites
 	@python3 ./scripts/release-tools.py ./scripts/test-beta-images.py
 	@python3 ./scripts/test-release-tools-lock.py
+
+test-arm64-images: ## Offline unit tests for the informational arm64 image build and smoke script
+	@python3 ./scripts/test-arm64-images.py
 
 smoke-beta-images: ## Build and test disposable local production images (no publication)
 	@python3 ./scripts/release-tools.py ./scripts/build-beta-candidate.py --evidence /tmp/florabase-beta-candidate.json
