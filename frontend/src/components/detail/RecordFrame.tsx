@@ -12,6 +12,7 @@ import { ActionButton, IconButton } from "../Action";
 import { BottomSheet } from "../BottomSheet";
 import { Breadcrumbs, type BreadcrumbItem } from "../Breadcrumbs";
 import { Icon, type IconName } from "../Icon";
+import { useLookOnly } from "../lookOnly";
 import { OverflowMenu } from "../ReferenceUI";
 import { usePhoneWidth } from "../usePhoneWidth";
 import { getT } from "../../i18n";
@@ -485,6 +486,7 @@ export function RecordFrame<T extends string = string>({
 }: RecordFrameProps<T>) {
   const titleText = typeof title === "string" ? title : kindLabel;
   const phone = usePhoneWidth();
+  const lookOnly = useLookOnly();
   const Heading = headingLevel === 2 ? "h2" : "h1";
   const prevTabRef = useRef<T | undefined>(activeTab);
 
@@ -521,7 +523,7 @@ export function RecordFrame<T extends string = string>({
         <div className="record-header__main">
           {thumbnail ? (
             <div className="record-header__thumb">{thumbnail}</div>
-          ) : onAddPhoto ? (
+          ) : onAddPhoto && !lookOnly ? (
             <button
               type="button"
               className="record-header__add-photo"
@@ -557,14 +559,16 @@ export function RecordFrame<T extends string = string>({
             </div>
           </div>
 
-          <RecordActions
-            primaryAction={primaryAction}
-            onEdit={onEdit}
-            editLabel={editLabel}
-            actions={actions}
-            deleteAction={deleteAction}
-            resetKey={resetKey}
-          />
+          {!lookOnly && (
+            <RecordActions
+              primaryAction={primaryAction}
+              onEdit={onEdit}
+              editLabel={editLabel}
+              actions={actions}
+              deleteAction={deleteAction}
+              resetKey={resetKey}
+            />
+          )}
         </div>
       </header>
 

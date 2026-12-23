@@ -118,6 +118,11 @@ export interface CapacitorStatusBarBridge {
   setBackgroundColor(options: { color: string }): Promise<void>;
 }
 
+/** In-repo plugin (BarColourPlugin.java): what shows behind the transparent bars of Android 15+. */
+export interface CapacitorBarColourBridge {
+  set(options: { color: string; lightIcons: boolean }): Promise<void>;
+}
+
 /** MOBILE-UX-001: `@capacitor/haptics` (MIT, Android Vibrator; no Google Play Services). */
 export interface CapacitorHapticsBridge {
   impact(options: { style: "LIGHT" | "MEDIUM" | "HEAVY" }): Promise<void>;
@@ -196,6 +201,7 @@ export interface CapacitorGlobal {
     QrScanner?: CapacitorQrScannerBridge;
     IncomingShare?: CapacitorIncomingShareBridge;
     StatusBar?: CapacitorStatusBarBridge;
+    BarColour?: CapacitorBarColourBridge;
     Haptics?: CapacitorHapticsBridge;
   };
   nativePromise?: <T = unknown>(

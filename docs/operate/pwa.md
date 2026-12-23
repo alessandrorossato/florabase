@@ -68,13 +68,15 @@ device with a screen lock and sign out on a shared one.
 
 | What | Where | Contents | Removed |
 | --- | --- | --- | --- |
-| **Read copy** (`READ-CACHE-001`) | `localStorage` | Responses of recent Today, directory and record reads, up to about 1.5 million characters in total, oldest removed first. Image files are not included. | After any successful save, at sign-out and whenever the app finds that the session has ended. |
+| **Read copy** (`READ-CACHE-001`, `OFFLINE-READ-001`) | IndexedDB | Responses of recent Today, directory and record reads with their journal and reference lists, up to about 40 million characters in total, oldest removed first. Image files are not included. | At sign-out, when the app changes server and whenever the app finds that the session has ended. A successful save marks them outdated. |
 | **Waiting to send** (`FIELD-OUTBOX-001`) | IndexedDB | Field captures and **Save for later** drafts with their photo, position and date. | Unsent entries stay until they are sent or you discard them, **also after sign-out**, which warns you first. Sent entries are pruned within about a day of use, or at sign-out. |
 | **Field capture lists** (`FIELD-OUTBOX-001`) | IndexedDB | Botanical identities and locations to choose from without a connection. | At sign-out. |
 | **Unfinished Field capture form** | `sessionStorage` | The text and position entered so far, not the photo. | When the capture is saved, or when the tab closes. |
 
 The read copy is used only when the server does not answer within 0.4 seconds or cannot be reached,
 so a page can briefly show older data; the server's answer then updates the copy for the next visit.
+After a save, a slow server is always waited for. When the server cannot be reached, a notice above
+the page says how old the copy is.
 Server errors such as 403 or 404 are never hidden by it. A photo waiting to be sent can still contain
 its GPS metadata if it was not resized on the device; the server removes location data when it
 receives the photo.

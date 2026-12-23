@@ -1,5 +1,6 @@
 import type { EventResponse } from "./api";
 import { phenologyStage, phenophaseLabels, type Phenophase } from "./eventData";
+import { useLookOnly } from "../components/lookOnly";
 import { getT } from "../i18n";
 import { eventsCatalog } from "../i18n/catalogs/events";
 const t = getT(eventsCatalog);
@@ -77,6 +78,7 @@ export function PhenologyHistory({
   onRecord: () => void;
   onShow: (event: EventResponse) => void;
 }) {
+  const lookOnly = useLookOnly();
   const entries = events.filter((event) => phenologyStage(event) !== null);
   const years = new Map<number | null, EventResponse[]>();
   for (const event of entries) {
@@ -94,9 +96,15 @@ export function PhenologyHistory({
     <section className="phenology" aria-labelledby={`phenology-${targetId}`}>
       <div className="event-heading">
         <h5 id={`phenology-${targetId}`}>{t("phenologyHistory.phenology")}</h5>
-        <button type="button" className="button--secondary" onClick={onRecord}>
-          {t("phenologyHistory.recordPhenology")}
-        </button>
+        {!lookOnly && (
+          <button
+            type="button"
+            className="button--secondary"
+            onClick={onRecord}
+          >
+            {t("phenologyHistory.recordPhenology")}
+          </button>
+        )}
       </div>
       {entries.length === 0 ? (
         <p className="field-help">

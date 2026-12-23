@@ -72,6 +72,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Without it the WebView always reports a connection and never says that one came back. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- MOBILE-005: requested only when the user taps Scan label. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature

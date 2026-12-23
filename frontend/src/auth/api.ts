@@ -21,6 +21,7 @@ export {
   login,
   logout,
   openProtectedTab,
+  protectedReadsInFlight,
   parseContentDispositionFilename,
   recoverCsrf,
   requestJson,

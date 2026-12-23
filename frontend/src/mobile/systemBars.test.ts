@@ -38,14 +38,19 @@ test("the PWA theme-color follows the header colour", () => {
 });
 
 test("in the Android app the status bar takes the header colour and light icons", () => {
+  const set = vi.fn(() => Promise.resolve());
   const setStyle = vi.fn(() => Promise.resolve());
   const setBackgroundColor = vi.fn(() => Promise.resolve());
   (globalThis as { Capacitor?: unknown }).Capacitor = {
     isNativePlatform: () => true,
-    Plugins: { StatusBar: { setStyle, setBackgroundColor } },
+    Plugins: {
+      StatusBar: { setStyle, setBackgroundColor },
+      BarColour: { set },
+    },
   };
   const { element } = header("rgb(18, 25, 21)");
   syncSystemBars(element);
+  expect(set).toHaveBeenCalledWith({ color: "#121915", lightIcons: true });
   expect(setStyle).toHaveBeenCalledWith({ style: "DARK" });
   expect(setBackgroundColor).toHaveBeenCalledWith({ color: "#121915" });
 });

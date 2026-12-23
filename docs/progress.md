@@ -11,6 +11,32 @@
 - Sign out, the quick theme switch and Recent are in that panel, so they are not on Record on desktop.
 - FULL not run here; it belongs to the batch.
 
+## 2026-12-23 — Offline reading and native phone gestures (`OFFLINE-READ-001`, `MOBILE-NATIVE-001`)
+
+- On `feat/mobile-native-001` from `origin/main` `2dc05929` (writer `claude-mobile-native`; frontend
+  only, no migration, no API change). The read cache moves from `localStorage` to IndexedDB: in a
+  collection with 429 seed lots, `/seed-lots`, `/events` and `/sowings` exceeded the old 400,000
+  character limit and were never kept. ADR 0019 item 7 records the offline read capability.
+- Pull to refresh (Android app), page transitions and row swipe actions; no new dependency.
+- Browser trial at 390 px on a comprehensive UAT instance with a stand-in for the Capacitor bridge:
+  offline start of Today, lists, a plant, Journal and Schedule, reconnection, and the three
+  gestures in light and dark. It found and fixed an open row widening the page.
+- After measuring in the API 36 emulator: the app asks for `ACCESS_NETWORK_STATE`, without which the
+  WebView never reported a connection coming back, and asks an unreachable server again every 30 s
+  while visible. `BarColourPlugin.java` colours the area behind the bars, which Android 15+ leaves
+  white. The bottom bar hides with the keyboard; an identity's usage and native ranges are kept.
+  Emulator, debug build: reconnected 1.1-1.2 s after airplane mode in 3 of 3 cold starts, 15 s after
+  a server restart with a typed journal entry intact; a queued capture left within 2 s.
+- A seed lot never opened on the device takes its sowings from the saved list of all sowings, for
+  the narrower `?seed_lot_id=` read of `fix/list-speed-002`.
+- Checks: typecheck, ESLint, stylelint ratchet, Prettier, document links, feature graph, the whole
+  frontend suite (2,230 tests), `make test-beta-runtime` and a debug APK. Not run: backend suites,
+  a release APK, `make feature-verify`.
+- After merging `main` `6c98d8dc`: offline pages leave out the buttons of record headers and list
+  toolbars and the journal's Add entry; What's New fills the width of a phone; Cuttings and the
+  identity maps can be tried again when their code does not load.
+- Open: not tried on a real phone. A few buttons inside tabs are still drawn offline.
+
 ## 2026-12-23 — Batch beta16-b (second of beta.16)
 
 - `ci/batch-beta16-b` from `origin/main` `874a2f26`: native ranges by country with the clearer

@@ -1,3 +1,4 @@
+import { clearReadCache } from "../cache/readCache";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { App } from "../App";
@@ -201,6 +202,7 @@ export function NativeApp({
   }, [resolvedReminderCoordinator]);
 
   const executeChangeServer = useCallback((currentUrl: string) => {
+    void clearReadCache();
     void Promise.allSettled([
       clearNativeBearerToken(),
       clearPendingShare(),
@@ -248,6 +250,7 @@ export function NativeApp({
         activeServerUrlRef.current !== serverUrl
       ) {
         const previousUrl = activeServerUrlRef.current;
+        void clearReadCache();
         await resolvedTokenStore.clear();
         await resolvedReminderCoordinator.clearOnTrustLoss();
         await clearPendingShare().catch(() => undefined);
@@ -566,6 +569,7 @@ export function NativeApp({
         onForgetServer={() => {
           void resolvedReminderCoordinator.clearOnTrustLoss();
           void clearPendingShare().catch(() => undefined);
+          void clearReadCache();
           if (shellState.initialServerUrl) {
             void clearOfflineSessionMeta(shellState.initialServerUrl);
             void clearCachedReferencesForServer(shellState.initialServerUrl);
