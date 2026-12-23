@@ -246,6 +246,7 @@ interface AuthRequestGate {
   activeProviderId: number;
   nextProviderId: number;
   locked: boolean;
+  demoReadOnly: boolean;
   epoch: number;
   workspaceGeneration: number;
   ownerId: string | null;
@@ -256,6 +257,7 @@ const gate: AuthRequestGate = {
   activeProviderId: 0,
   nextProviderId: 0,
   locked: true,
+  demoReadOnly: false,
   epoch: 0,
   workspaceGeneration: 1,
   ownerId: null,
@@ -346,6 +348,7 @@ function invalidateProtectedWorkspaceForProvider(providerId: number): number {
     return -1;
   }
   gate.locked = true;
+  gate.demoReadOnly = false;
   gate.epoch += 1;
   gate.workspaceGeneration += 1;
   gate.ownerId = null;
@@ -904,7 +907,11 @@ export function requestJson<T>(
         return (await response.json()) as T;
       },
     );
-  if (onResponseHeaders || !isOfflineReadable(path, requestInit.method))
+  if (
+    gate.demoReadOnly ||
+    onResponseHeaders ||
+    !isOfflineReadable(path, requestInit.method)
+  )
     return load();
   // Scope by the capability's own user; an invalid capability is rejected by load() as before.
   const owner = capabilityRecords.get(requestInit.capability)?.ownerId;
@@ -1281,8 +1288,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const commitState = useCallback((next: AuthState) => {
-    // READ-CACHE-001 & KPI-NO-REMOUNT-001: every way a session ends (sign-out, expiry, 401) purges caches.
-    if (next.status === "unauthenticated") {
+    const isDemo =
+      next.status === "authenticated" && next.session.demo_readonly;
+    gate.demoReadOnly = isDemo;
+    // READ-CACHE-001, KPI-NO-REMOUNT-001 & DEMO-003: every way a session ends (sign-out, expiry, 401)
+    // and public demo mode purge caches (demo record ids rotate nightly).
+    if (next.status === "unauthenticated" || isDemo) {
       void clearReadCache();
       clearDashboardCache();
       clearWorkspaceExtrasCache();

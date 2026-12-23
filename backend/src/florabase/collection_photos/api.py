@@ -177,11 +177,12 @@ def get_collection_photo_thumbnail(
         raise _missing("collection_photo_thumbnail")
     from florabase.media.service import asset_thumbnail, require_active, require_asset
 
-    asset = require_asset(database, row[0].media_asset_id, lock=True)
+    demo_readonly = bool(settings and settings.demo_readonly)
+    asset = require_asset(database, row[0].media_asset_id, lock=not demo_readonly)
     require_active(database, asset)
     attachment = row[1]
     etag = f'"collection-photo-{attachment.sha256}-320-webp-v1"'
-    headers = demo_thumbnail_headers(etag, demo_readonly=bool(settings and settings.demo_readonly))
+    headers = demo_thumbnail_headers(etag, demo_readonly=demo_readonly)
     try:
         storage.active_path(attachment.storage_key, attachment.byte_size)
         validators = {value.strip() for value in (if_none_match or "").split(",")}
@@ -238,18 +239,18 @@ def get_botanical_identity_cover_thumbnail(
                     "message": "A local cover thumbnail is not available",
                 },
             )
+        demo_readonly = bool(settings and settings.demo_readonly)
         etag = f'"cover-{attachment.sha256}-320-webp-v1"'
-        headers = demo_thumbnail_headers(
-            etag, demo_readonly=bool(settings and settings.demo_readonly)
-        )
+        headers = demo_thumbnail_headers(etag, demo_readonly=demo_readonly)
         from sqlalchemy import select
 
         from florabase.collection_photos.model import MediaAsset
         from florabase.media.service import asset_thumbnail, require_active
 
-        asset = database.scalar(
-            select(MediaAsset).where(MediaAsset.attachment_id == attachment.id).with_for_update()
-        )
+        stmt = select(MediaAsset).where(MediaAsset.attachment_id == attachment.id)
+        if not demo_readonly:
+            stmt = stmt.with_for_update()
+        asset = database.scalar(stmt)
         if asset is None:
             raise _missing("botanical_identity_cover_thumbnail")
         require_active(database, asset)

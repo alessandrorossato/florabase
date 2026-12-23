@@ -49,6 +49,11 @@ to know.
   picture from its original website. "Preview once" and the privacy tick for external covers are
   gone; the link stays as the source. A photo or cover that is still only a link shows a placeholder
   with **Save local copy**.
+- **Public read-only demo hardening (`DEMO-003`):** in `FLORABASE_DEMO_READONLY=true` mode,
+  full-archive and CSV exports, enrichment diagnostics, field-capture drafts, and raw attachment
+  metadata return `403` (`demo_read_only`) while public photos and thumbnails remain readable;
+  thumbnail reads avoid database row locks in demo mode; and the on-device read cache is disabled in
+  demo mode so nightly demo resets never serve stale record IDs.
 - **Journal and History are one page (`JOURNAL-TIMELINE-001`):** the Journal is now a timeline by day.
   **Diary** shows what you wrote down and **Everything** also shows what used to be in History:
   sowings, germination, harvests, moves and completed work. Your note is the main text of an entry,

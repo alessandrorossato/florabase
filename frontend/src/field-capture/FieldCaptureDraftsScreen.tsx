@@ -359,12 +359,17 @@ export function FieldCaptureDraftsScreen() {
   const hasFieldCaptureDrafts = useServerCapability("field-capture-drafts");
   const serverVersion = useServerVersion();
 
+  const isDemoReadOnly =
+    auth.state.status === "authenticated" && auth.state.session.demo_readonly;
+
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "error" }
     | { status: "ready"; items: FieldCaptureDraftResponse[] }
-  >({ status: "loading" });
+  >(() =>
+    isDemoReadOnly ? { status: "ready", items: [] } : { status: "loading" },
+  );
 
   const [attachTarget, setAttachTarget] =
     useState<FieldCaptureDraftResponse | null>(null);
@@ -378,7 +383,14 @@ export function FieldCaptureDraftsScreen() {
   const [staleDraftNotice, setStaleDraftNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authorized || !hasFieldCapture || !hasFieldCaptureDrafts) return;
+    if (
+      !authorized ||
+      !hasFieldCapture ||
+      !hasFieldCaptureDrafts ||
+      isDemoReadOnly
+    ) {
+      return;
+    }
     const controller = new AbortController();
     void listFieldCaptureDrafts(capability, controller.signal)
       .then((res) => {
@@ -404,6 +416,7 @@ export function FieldCaptureDraftsScreen() {
     hasFieldCapture,
     hasFieldCaptureDrafts,
     waitingDraftCount,
+    isDemoReadOnly,
   ]);
 
   async function confirmDiscard() {

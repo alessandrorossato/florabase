@@ -510,6 +510,8 @@ export function FieldCaptureScreen({
 
   const scopeServerUrl = activeScope?.serverUrl ?? null;
   const scopeUserId = activeScope?.userId ?? null;
+  const isDemoReadOnly =
+    auth.state.status === "authenticated" && auth.state.session.demo_readonly;
   const isDraftOffline =
     Boolean(draftId) &&
     (offlineAuth ||
@@ -522,7 +524,12 @@ export function FieldCaptureScreen({
     const isBrowserOffline =
       offlineAuth || (typeof navigator !== "undefined" && !navigator.onLine);
 
-    if (authorized && hasFieldCaptureDrafts && !isBrowserOffline) {
+    if (
+      authorized &&
+      hasFieldCaptureDrafts &&
+      !isBrowserOffline &&
+      !isDemoReadOnly
+    ) {
       void listFieldCaptureDrafts(capability, controller.signal)
         .then((res) => {
           if (!controller.signal.aborted) setDraftCount(res.total);
@@ -531,7 +538,7 @@ export function FieldCaptureScreen({
     }
 
     if (draftId) {
-      if (isBrowserOffline || !authorized) {
+      if (isBrowserOffline || !authorized || isDemoReadOnly) {
         return () => {
           controller.abort();
         };
@@ -686,6 +693,7 @@ export function FieldCaptureScreen({
     draftId,
     unsupported,
     hasFieldCaptureDrafts,
+    isDemoReadOnly,
     scopeServerUrl,
     scopeUserId,
   ]);

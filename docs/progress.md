@@ -2,6 +2,32 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Public demo readiness hardening (`DEMO-003`)
+
+- On `feat/demo-003` merged with `origin/main` `e3f01174` (batch beta16-c, writer `neon-demo-003`;
+  no migration, no OpenAPI contract change).
+- Re-audited all `/api/v1` GET routes (155 routes, including `GET /api/v1/towns`,
+  `GET /api/v1/history`, and `GET /api/v1/botanical-identities/{identity_id}/native-range-enrichment/areas`)
+  and added an exhaustive classification test (`test_every_get_route_is_classified_for_demo_mode`)
+  that fails CI when any GET route lacks a demo-mode classification.
+- Blocked full-archive ZIP export, export summary, CSV exports, enrichment diagnostics,
+  field-capture drafts, and raw attachment metadata with `403 demo_read_only` in demo mode while
+  keeping `/attachments/{id}/content` and thumbnails accessible; updated frontend screens to avoid
+  calling blocked routes in demo mode; skipped `SELECT ... FOR UPDATE` row locks on the three
+  thumbnail endpoints only when `demo_readonly=true`; disabled and cleared the IndexedDB `readCache`
+  in demo mode so nightly ID resets never serve stale lists or retain earlier copies.
+- Added guarded offline demo provisioning (`scripts/showcase_dataset.py generate --demo-target`
+  requiring `FLORABASE_DEMO_PROVISION=1`, `demo_readonly=false`, empty `florabase_demo_next` at
+  Alembic head, empty `media.next`, random discarded owner password, verified DB row counts,
+  strict local WFO/WCVP readiness & outcome checks, complete GBIF pack matching, and paginated
+  thumbnail pre-warming) plus `scripts/showcase_gbif_pack.py` reusing `GbifBotanicalProvider`
+  (CoL XR `/v2/species/match`, `MAX_GRID_CELLS=30_000`, strict empty/400 checks).
+- Checks: `make doc-links`, `make format-check`, `make lint`, `make typecheck`, `make api-check`,
+  `make workflow-check`, `python3 ./scripts/test-showcase.py` (12 passed), `test_demo_readonly.py`
+  (20 passed), `readCacheAuth.test.ts` (3 passed), `make showcase-dataset-check` (8 passed), live
+  42-species GBIF pack fetch (42/42 non-zero cells, 543 KB), and joint rehearsal with real WFO/WCVP
+  indexes + 42-species GBIF pack + 95-photo pack (65 s total, 13.2 s window, 572.4 MiB combined peak).
+
 ## 2026-12-23 — Batch beta16-c (third of beta.16)
 
 - `ci/batch-beta16-c` from `origin/main` `6c98d8dc`: the Android app reads the collection offline and
