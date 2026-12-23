@@ -76,6 +76,7 @@ def plant_references(database_connection: Connection) -> dict[str, str]:
         database.flush()
         lot = SeedLot(
             botanical_identity_id=upstream_identity.id,
+            label="Blue packet",
             quantity_kind="seed_count",
             quantity_value=Decimal("100"),
             quantity_is_approximate=False,
@@ -240,6 +241,7 @@ def test_inactive_sowing_different_identity_origin_switching_and_no_upstream_acc
     assert from_sowing["direct_origin_kind"] is None
     assert from_sowing["supplier"] is None
     assert from_sowing["originating_sowing"]["lifecycle"] == "failed"
+    assert from_sowing["originating_sowing"]["seed_lot_label"] == "Blue packet"
     assert from_sowing["lifecycle"] == "lost"
     assert from_sowing["originating_sowing"]["botanical_identity_display_label"] == "Solanum sp."
     assert from_sowing["botanical_identity"]["display_label"] == "Solanum quitoense"

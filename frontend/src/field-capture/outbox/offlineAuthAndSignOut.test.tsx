@@ -188,6 +188,74 @@ describe("Android cold-start offline auth & sign-out guards (Ruling #4)", () => 
     expect(screen.getByTestId("auth-user")).toHaveTextContent("user-2");
   });
 
+  it("asks the server again by itself while visible, until it answers", async () => {
+    await seedOfflineMeta("user-1");
+    configureNativeBearerTransport({
+      serverUrl: SERVER_URL,
+      initialToken: "native-token-1",
+      saveToken: () => Promise.resolve(),
+      clearToken: () => Promise.resolve(),
+      getDefaultDeviceLabel: () => Promise.resolve("Pixel"),
+    });
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new TypeError("NetworkError"));
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    const setTimer = vi.spyOn(window, "setTimeout");
+    const nextTry = () => {
+      const call = setTimer.mock.calls.findLast(
+        ([, delay]) => delay === 30_000,
+      );
+      setTimer.mockClear();
+      act(() => {
+        (call?.[0] as () => void)();
+      });
+    };
+    const tryIsPlanned = () =>
+      waitFor(() => {
+        expect(setTimer).toHaveBeenCalledWith(expect.any(Function), 30_000);
+      });
+
+    render(
+      <AuthProvider>
+        <AuthInspector />
+      </AuthProvider>,
+    );
+    await tryIsPlanned();
+    expect(screen.getByTestId("auth-status")).toHaveTextContent("offline");
+    fetchMock.mockClear();
+
+    visibility.mockReturnValue("hidden");
+    nextTry();
+    await tryIsPlanned();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    visibility.mockReturnValue("visible");
+    nextTry();
+    await tryIsPlanned();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("auth-status")).toHaveTextContent("offline");
+
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          user_id: "user-1",
+          login_name: "owner",
+          display_name: "Owner",
+          owner: true,
+          demo_readonly: false,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    nextTry();
+    await waitFor(() => {
+      expect(screen.getByTestId("auth-status")).toHaveTextContent(
+        "authenticated",
+      );
+    });
+  });
+
   it("never enters offline state on 401 or 500, and clears cached metadata on 401", async () => {
     await seedOfflineMeta("user-1");
     const clearToken = vi.fn(() => Promise.resolve());

@@ -20,6 +20,7 @@ import {
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { extractApiConflictDetail } from "../components/deleteRefusal";
+import { useLookOnly } from "../components/lookOnly";
 import { TaskDialog } from "../components/TaskDialog";
 import { StatusBadge } from "../components/WorkspaceUI";
 import {
@@ -256,6 +257,7 @@ export function EventJournal({
   harvestHref?: string;
 }) {
   const auth = useAuth();
+  const lookOnly = useLookOnly();
   const { capability, sessionExpired } = auth;
   const journal = useJournalReader();
   const entryForm = useRef<HTMLFormElement>(null);
@@ -591,15 +593,17 @@ export function EventJournal({
           <p className="eyebrow">{t("eventJournal.journal")}</p>
           <h4 id={`events-${targetId}`}>{t("eventJournal.journalEntries")}</h4>
         </div>
-        <button
-          className="button--primary"
-          type="button"
-          onClick={() => {
-            openCreate();
-          }}
-        >
-          {t("eventJournal.addEntry")}
-        </button>
+        {!lookOnly && (
+          <button
+            className="button--primary"
+            type="button"
+            onClick={() => {
+              openCreate();
+            }}
+          >
+            {t("eventJournal.addEntry")}
+          </button>
+        )}
       </div>
       <p className="field-help">
         {t.rich("eventJournal.recordObservationsNotesAndActions", {
@@ -636,24 +640,28 @@ export function EventJournal({
         <div className="event-empty">
           <h5>{t("eventJournal.noJournalEntriesYet")}</h5>
           <p>{t("eventJournal.entriesRecordObservationsCultivationWork")}</p>
-          <button
-            className="button--primary"
-            type="button"
-            onClick={() => {
-              openCreate();
-            }}
-          >
-            {t("eventJournal.addTheFirstEntry")}
-          </button>
-          <button
-            type="button"
-            className="button--secondary"
-            onClick={() => {
-              openCreate(true);
-            }}
-          >
-            {t("eventJournal.recordPhenology")}
-          </button>
+          {!lookOnly && (
+            <button
+              className="button--primary"
+              type="button"
+              onClick={() => {
+                openCreate();
+              }}
+            >
+              {t("eventJournal.addTheFirstEntry")}
+            </button>
+          )}
+          {!lookOnly && (
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={() => {
+                openCreate(true);
+              }}
+            >
+              {t("eventJournal.recordPhenology")}
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -764,7 +772,8 @@ export function EventJournal({
                         >
                           {t("eventJournal.photos")}
                         </button>
-                        {!item.harvest_id &&
+                        {!lookOnly &&
+                          !item.harvest_id &&
                           !["extraction", "reintegration"].includes(
                             item.kind,
                           ) && (
@@ -804,7 +813,7 @@ export function EventJournal({
                                 : t("eventJournal.authoritativeOperation")}
                             </span>
                           )
-                        ) : (
+                        ) : lookOnly ? null : (
                           <button
                             type="button"
                             className="button--secondary"

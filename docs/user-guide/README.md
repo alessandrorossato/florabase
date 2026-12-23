@@ -24,7 +24,7 @@ When you open your Florabase web address in a browser, the sign-in screen appear
 <!-- TODO(DOC-04 screenshot): Sign-in screen, empty form, highlight Login name, Password and Sign in button -->
 
 Once signed in, Florabase opens on **Today**. Your session stays active in the browser until you
-click **Sign out** in the bottom-left panel footer of any page except **Today** (or in **Account and settings** on a phone).
+click **Sign out** in the bottom-left panel footer of any page except **Today** and **Record** (or in **Account and settings** on a phone).
 
 ## How the app is laid out
 

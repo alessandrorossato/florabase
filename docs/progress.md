@@ -4,9 +4,10 @@
 
 ## 2026-12-23 — Public demo readiness hardening (`DEMO-003`)
 
-- On `feat/demo-003` from `origin/main` `6c98d8dc` (writer `neon-demo-003`; no migration, no OpenAPI
-  contract change).
-- Re-audited all 154 `/api/v1` GET routes (including `GET /api/v1/towns` and `GET /api/v1/history`)
+- On `feat/demo-003` merged with `origin/main` `e3f01174` (batch beta16-c, writer `neon-demo-003`;
+  no migration, no OpenAPI contract change).
+- Re-audited all `/api/v1` GET routes (155 routes, including `GET /api/v1/towns`,
+  `GET /api/v1/history`, and `GET /api/v1/botanical-identities/{identity_id}/native-range-enrichment/areas`)
   and added an exhaustive classification test (`test_every_get_route_is_classified_for_demo_mode`)
   that fails CI when any GET route lacks a demo-mode classification.
 - Blocked full-archive ZIP export, export summary, CSV exports, enrichment diagnostics,
@@ -14,19 +15,67 @@
   keeping `/attachments/{id}/content` and thumbnails accessible; updated frontend screens to avoid
   calling blocked routes in demo mode; skipped `SELECT ... FOR UPDATE` row locks on the three
   thumbnail endpoints only when `demo_readonly=true`; disabled and cleared the IndexedDB `readCache`
-  in demo mode so nightly ID resets never serve stale lists.
+  in demo mode so nightly ID resets never serve stale lists or retain earlier copies.
 - Added guarded offline demo provisioning (`scripts/showcase_dataset.py generate --demo-target`
   requiring `FLORABASE_DEMO_PROVISION=1`, `demo_readonly=false`, empty `florabase_demo_next` at
-  Alembic head, empty `media.next`, random discarded owner password, local WFO/WCVP linking when
-  mounted, and paginated thumbnail pre-warming) plus `scripts/showcase_gbif_pack.py` for polite
-  offline GBIF density grid fetching and strict import validation.
-- Checks: `make doc-links`, `make format-check`, `make lint`, `make typecheck` (mypy 562 files +
-  frontend tsc), `make api-check`, `make test-backend` (1,930 passed, 90.26% coverage),
-  `make test-frontend` (242 files / 2,222 passed), `make workflow-check`, `python3 ./scripts/test-showcase.py`
-  (12 passed), `make showcase-dataset-check` (5 passed), demo & export integration tests (15 passed),
-  and joint rehearsal with `florabase-site` `feat/demo-infra-003` (`compose.demo.yaml` +
-  `reset-demo.sh` + local runtime images + 95-photo pack + static GBIF pack + 2 consecutive resets
-  + headless Chromium 12-route audit with 0 console errors and 0 HTTP `>=400` responses).
+  Alembic head, empty `media.next`, random discarded owner password, verified DB row counts,
+  strict local WFO/WCVP readiness & outcome checks, complete GBIF pack matching, and paginated
+  thumbnail pre-warming) plus `scripts/showcase_gbif_pack.py` reusing `GbifBotanicalProvider`
+  (CoL XR `/v2/species/match`, `MAX_GRID_CELLS=30_000`, strict empty/400 checks).
+- Checks: `make doc-links`, `make format-check`, `make lint`, `make typecheck`, `make api-check`,
+  `make workflow-check`, `python3 ./scripts/test-showcase.py` (12 passed), `test_demo_readonly.py`
+  (20 passed), `readCacheAuth.test.ts` (3 passed), `make showcase-dataset-check` (8 passed), live
+  42-species GBIF pack fetch (42/42 non-zero cells, 543 KB), and joint rehearsal with real WFO/WCVP
+  indexes + 42-species GBIF pack + 95-photo pack (65 s total, 13.2 s window, 572.4 MiB combined peak).
+
+## 2026-12-23 — Batch beta16-c (third of beta.16)
+
+- `ci/batch-beta16-c` from `origin/main` `6c98d8dc`: the Android app reads the collection offline and
+  has native gestures, the reviewed Taxonomy page, native areas the owner leaves as they are, lighter
+  seed, Sowings and Plants pages, and Record without the side panel. No migration.
+  Manifest: [batch-beta16-c.json](release/evidence/batches/batch-beta16-c.json).
+- Five reviewed branches in three stacked sources: `fix/list-speed-002-main` also holds
+  `feat/native-range-settle` and `fix/record-side-panel`.
+- On the joined tree before the last commit, which changes only `readCache.ts` and its test: static
+  checks, 2,272 frontend tests, 1,943 backend unit tests (coverage 90.31%), 1,084 integration tests
+  and the workflow stages passed.
+- Open: not tried on a real phone. Offline, a few buttons inside tabs are still drawn, and the native
+  range editor is not kept.
+
+## 2026-12-23 — Record without the side panel (`fix/record-side-panel`)
+
+- On `fix/record-side-panel` from `origin/main` `874a2f26`, with batch beta16-b `6c98d8dc` merged in
+  (writer `claude-record-panel`; frontend and docs, no migration, no API change). Operator request: on desktop **What do you want to record?** and
+  Quick add keep the section panel closed, with the rule Today already has (`TODAY-PANEL-001`). The
+  rail stays, with Search in it, and the stored preference is not changed. The phone layout is unchanged.
+- Sign out, the quick theme switch and Recent are in that panel, so they are not on Record on desktop.
+- FULL not run here; it belongs to the batch.
+
+## 2026-12-23 — Offline reading and native phone gestures (`OFFLINE-READ-001`, `MOBILE-NATIVE-001`)
+
+- On `feat/mobile-native-001` from `origin/main` `2dc05929` (writer `claude-mobile-native`; frontend
+  only, no migration, no API change). The read cache moves from `localStorage` to IndexedDB: in a
+  collection with 429 seed lots, `/seed-lots`, `/events` and `/sowings` exceeded the old 400,000
+  character limit and were never kept. ADR 0019 item 7 records the offline read capability.
+- Pull to refresh (Android app), page transitions and row swipe actions; no new dependency.
+- Browser trial at 390 px on a comprehensive UAT instance with a stand-in for the Capacitor bridge:
+  offline start of Today, lists, a plant, Journal and Schedule, reconnection, and the three
+  gestures in light and dark. It found and fixed an open row widening the page.
+- After measuring in the API 36 emulator: the app asks for `ACCESS_NETWORK_STATE`, without which the
+  WebView never reported a connection coming back, and asks an unreachable server again every 30 s
+  while visible. `BarColourPlugin.java` colours the area behind the bars, which Android 15+ leaves
+  white. The bottom bar hides with the keyboard; an identity's usage and native ranges are kept.
+  Emulator, debug build: reconnected 1.1-1.2 s after airplane mode in 3 of 3 cold starts, 15 s after
+  a server restart with a typed journal entry intact; a queued capture left within 2 s.
+- A seed lot never opened on the device takes its sowings from the saved list of all sowings, for
+  the narrower `?seed_lot_id=` read of `fix/list-speed-002`.
+- Checks: typecheck, ESLint, stylelint ratchet, Prettier, document links, feature graph, the whole
+  frontend suite (2,230 tests), `make test-beta-runtime` and a debug APK. Not run: backend suites,
+  a release APK, `make feature-verify`.
+- After merging `main` `6c98d8dc`: offline pages leave out the buttons of record headers and list
+  toolbars and the journal's Add entry; What's New fills the width of a phone; Cuttings and the
+  identity maps can be tried again when their code does not load.
+- Open: not tried on a real phone. A few buttons inside tabs are still drawn offline.
 
 ## 2026-12-23 — Batch beta16-b (second of beta.16)
 
@@ -95,6 +144,19 @@
   whole frontend suite, typecheck, ESLint and the stylelint ratchet; a browser look on a showcase UAT
   instance at 1440 and 390 px, light and dark. FULL belongs to the batch.
 
+## 2026-12-23 — Native areas the owner leaves as they are
+
+- On `feat/native-range-settle`, stacked on `feat/native-range-countries` `f1fa2432` (writer
+  `claude-reference-tab`). The owner can close an area across several countries without recording one,
+  and undo it; the decision survives refreshes and opens again when a WCVP release changes what it
+  relied on ([guide](features/explore/native-range-enrichment.md)). The range editor lists the open
+  areas and opens directly from Reference and from the Enrichment page, whose stored reason now
+  follows changes made by hand. No migration; two new operations and one optional response field.
+- Checks: all backend unit tests, 195 related integration tests, mypy, Ruff, OpenAPI and schema drift,
+  typecheck, ESLint and Stylelint on the touched folders, all Vitest files (only the known Plant draft
+  test of `SessionRecovery.test.tsx` fails), and the editor in a browser at 1440 px and 390 px with a
+  mocked API. Open: a real phone, independent review, canonical FULL.
+
 ## 2026-12-23 — Native ranges by country and a clearer Reference tab
 
 - On `feat/native-range-countries` from `origin/main` `2dc05929` (writers `claude-beta16`, then
@@ -144,6 +206,28 @@
   [notice](../backend/src/florabase/town_search/data/GEONAMES-NOTICE.md). The operator approved the
   download on 2026-12-23.
 
+## 2026-12-23 — Pages read only the lists they show (`fix/list-speed-002`)
+
+- Stacked on `fix/list-speed-001` `d28257a8` (writer `claude-list-speed`; no migration). Additive API
+  contract: optional `seed_lot_id` on `GET /sowings`, `originating_sowing.seed_lot_label` on plants and
+  plant groups; public snapshot refreshed.
+- A seed lot record asks for its own sowings. Sowings reads the seed lots, and Plants the sowings, only
+  when a form opens (Sowings also when it has no sowing yet); the picker shows loading and, on failure,
+  a retry. The Plants search still finds a plant by its seed lot label.
+- `limit` on seed lots, sowings, plants, plant groups and events builds the responses of that page only.
+- Measured against the previous branch on the same 2,161-lot synthetic data, two alternating runs on a
+  busy host (load average about 14), emulated phone (CPU slowed 4 times, 20 Mbit/s, 60 ms): seed lot
+  record 362 to 1 KB and about 1.0 to 0.4 s; Sowings 639 to 374 KB and 1.7 to 1.0 s; Plants 623 to
+  268 KB and 2.0 to 1.1 s. `limit=50`, median of 5: seed lots 706 to 155 ms, sowings 321 to 162,
+  plants 244 to 141, events 1,205 to 279.
+- Checks: ruff, strict mypy on `src`, API contract, 4 PostgreSQL integration files (133 tests),
+  frontend typecheck, Prettier, ESLint on the three changed folders, 2,204 frontend tests. Backend unit
+  suite: 1,848 passed; `test_upload_event_loop` failed once on the busy host and passed alone 3 of 3.
+  Not run: the other integration files, the FULL gate, a measurement on the NAS.
+- Open: record pages still wait for the whole list of their kind; the parent picker, Labels and
+  Acquisitions still load whole lists. Offline, a seed lot whose record was never opened on the device
+  has no saved copy of its sowings.
+
 ## 2026-12-23 — Faster large lists (`fix/list-speed-001`)
 
 - From `origin/main` `2dc05929` (writer `claude-list-speed`; no migration, no API contract change).
@@ -169,6 +253,20 @@
   change). The Journal search again finds a rooting check by its stage name and a move by the parent
   Locations of its destination, still filtered and paged in SQL.
 - Checks: ruff, mypy, unit `test_history.py`, integration `test_history.py` and `test_dashboard.py`.
+
+## 2026-12-23 — TAXONOMY-UX-001: Taxonomy page review
+
+- On `feat/taxonomy-ux-001` from `origin/main` `2dc05929` (writer `claude-taxonomy-ux`; frontend
+  only, no migration, no API change). The owner approved the sketch before the code.
+- `displayNodes` in `graph.ts` leaves out unbranched intermediate ranks for both views; the page owns
+  expansion, so List and Tree share Expand all, Collapse all and branch focus. `TaxonDetails` replaces
+  the KPI popovers with an inline identity list. The source line moved into the More menu; source
+  problems still show on the page.
+- Checks: Vitest on `src/taxonomy` (60), `src/i18n`, `src/appearance` and three shared component
+  files (84), `App.test.tsx` (128); typecheck, ESLint on the touched folders, Prettier, the stylelint
+  ratchet, document links and the feature graph.
+- Rendered with a mock API at 1849, 1600, 1280 (light), 1200 and 390 px. Not run: `make check`, the
+  FULL gate, and a check with the owner's collection on DEV.
 
 ## 2026-12-23 — v0.1.0-beta.15 publication record
 

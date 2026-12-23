@@ -116,6 +116,7 @@ function rangeStillEmpty(
     source.key === "wcvp" &&
     source.status === "linked" &&
     !source.reason_code &&
+    !source.range_accepted &&
     contributions?.ranges?.total === 0
   );
 }
@@ -127,6 +128,7 @@ export function IdentitySourcesPanel({
   onChanged,
   onOpenWfoReview,
   onOpenGbifReview,
+  onReviewRange,
   onEditName,
   refreshKey = "",
   contributions = null,
@@ -142,6 +144,8 @@ export function IdentitySourcesPanel({
   onOpenWfoReview?: () => void;
   /** Opens Advanced at the GBIF link; without it the action is a plain link to this tab. */
   onOpenGbifReview?: () => void;
+  /** Opens the native range editor, where the open areas are listed. */
+  onReviewRange?: () => void;
   onEditName?: (suggestion?: NameSuggestion | null) => void;
   /** Reads the sources again when it changes, without losing what is open below. */
   refreshKey?: string;
@@ -359,6 +363,17 @@ export function IdentitySourcesPanel({
         );
       }
       return null;
+    }
+    if (!readOnly && onReviewRange) {
+      return (
+        <button
+          type="button"
+          className="button--secondary identity-sources__reason-action"
+          onClick={onReviewRange}
+        >
+          {action.label}
+        </button>
+      );
     }
     return (
       <a

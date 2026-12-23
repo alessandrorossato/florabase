@@ -52,6 +52,8 @@ export type LoginSubmission = LoginRequest & {
 export interface AuthContextValue {
   state: AuthState;
   capability: ProtectedRequestCapability;
+  /** Only while offline: reads this device's own copies and nothing else (OFFLINE-READ-001). */
+  offlineReading?: ProtectedRequestCapability;
   workspaceKey?: number;
   logIn(payload: LoginSubmission): Promise<void>;
   reauthenticate?: (payload: LoginSubmission) => Promise<void>;

@@ -215,9 +215,14 @@ def get_sowing(database: Session, sowing_id: UUID) -> SowingProjection | None:
 
 
 def list_sowings(
-    database: Session, botanical_identity_id: UUID | None = None
+    database: Session,
+    botanical_identity_id: UUID | None = None,
+    *,
+    seed_lot_id: UUID | None = None,
 ) -> list[SowingProjection]:
     statement = _projection_statement()
+    if seed_lot_id is not None:
+        statement = statement.where(Sowing.seed_lot_id == seed_lot_id)
     if botanical_identity_id is not None:
         statement = statement.where(SeedLot.botanical_identity_id == botanical_identity_id)
     statement = statement.order_by(

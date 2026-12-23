@@ -1,6 +1,6 @@
 # Public Read-Only Demo Mode (`DEMO-001` / `DEMO-003`)
 
-> Summary: Opt-in public read-only demo mode (FLORABASE_DEMO_READONLY), marker guard, FLORABASE_WORKERS, exhaustive 154-route GET audit, guarded showcase provisioning, and guided tour (DEMO-001, DEMO-003).
+> Summary: Opt-in public read-only demo mode (FLORABASE_DEMO_READONLY), marker guard, FLORABASE_WORKERS, exhaustive GET route audit, guarded showcase provisioning, and guided tour (DEMO-001, DEMO-003).
 
 Florabase supports an explicit, opt-in **public read-only demo mode** (`FLORABASE_DEMO_READONLY=true`)
 designed for hosting a public showcase instance (such as `https://demo.florabase.eu`) backed by the
@@ -54,7 +54,7 @@ serving requests. When accepted, the backend logs a loud startup warning:
    - The frontend shell hides `Sign out`, `Record`, `+ New`, saved-view removal buttons, and
      owner-only Settings destinations (`Account`, `Photo storage`, `QR destination`, `Import / Export`), while preserving
      read-only and local client tools (`Appearance`, `Print labels` in Collection, `Data sources`, `Help`, `About`).
-4. **Exhaustive GET route side-effect audit (154 `/api/v1` GET routes, enforced by automated test):**
+4. **Exhaustive GET route side-effect audit (all `/api/v1` GET routes, enforced by automated test):**
    - `backend/tests/product/test_demo_readonly.py` (`test_every_get_route_is_classified_for_demo_mode`)
      fails CI whenever a new `/api/v1` GET route is added without an explicit demo-mode classification.
    - **Explicitly blocked in demo mode (`403 demo_read_only`, zero DB writes, zero heavy work):**

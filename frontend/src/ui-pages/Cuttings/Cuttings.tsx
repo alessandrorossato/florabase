@@ -1,3 +1,4 @@
+import { useRowQuickActions } from "../../bulk/useRowQuickActions";
 import {
   DirectorySkeleton,
   LoadingRegion,
@@ -213,6 +214,7 @@ function CuttingsDirectory({
     bulkChoices,
     true,
   );
+  const quick = useRowQuickActions({ selecting: bulk.active, onMoved: retry });
   function setFilter(name: Filter, value: string) {
     directory.update(name, value);
     setOffset(0);
@@ -453,6 +455,7 @@ function CuttingsDirectory({
                   visible={bulkChoices}
                   onSuccess={retry}
                 />
+                {quick.dialogs}
                 <DirectoryRecords
                   view={view}
                   label={
@@ -490,6 +493,7 @@ function CuttingsDirectory({
                         {choice && (
                           <BulkCheckbox selection={bulk} choice={choice} />
                         )}
+                        {choice && view === "list" && quick.rowActions(choice)}
                         {choice && bulk.active ? (
                           <DirectoryTrigger
                             aria-pressed={bulk.checked(choice)}

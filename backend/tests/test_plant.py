@@ -178,6 +178,8 @@ def test_services_create_update_project_and_preserve_independent_lineage(
     assert plant_response.botanical_identity.display_label == "Solanum quitoense"
     assert plant_response.originating_sowing is not None
     assert plant_response.originating_sowing.botanical_identity_display_label == "Solanum sp."
+    assert lot.label is not None
+    assert plant_response.originating_sowing.seed_lot_label == lot.label
     assert plant_response.location is not None
     assert plant_response.location.display_path == "Bench"
     group_response = service.plant_group_responses(database, [PlantGroupProjection(*group_row)])[0]

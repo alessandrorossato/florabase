@@ -140,6 +140,12 @@
     "frontend/src/whats-new/whatsNew.test.tsx",
     "frontend/src/cache/readCache.test.ts",
     "frontend/src/cache/readCacheAuth.test.ts",
+    "frontend/src/cache/offlineDay.test.ts",
+    "frontend/src/components/SwipeActions.test.tsx",
+    "frontend/src/shell/OfflineReading.test.tsx",
+    "frontend/src/shell/PullToRefresh.test.tsx",
+    "frontend/src/shell/usePageMotion.test.ts",
+    "frontend/src/shell/useKeyboardOpen.test.ts",
     "frontend/src/events/JournalEntryCount.test.tsx",
     "frontend/src/App.sameSection.test.tsx",
     "frontend/src/collection/OverviewCacheFollowup.test.tsx",
@@ -329,6 +335,7 @@
         "backend/tests/test_enrichment_diagnostics_unit.py",
         "backend/tests/test_enrichment_management.py",
         "backend/tests/test_enrichment_sources.py",
+        "backend/tests/test_native_range_areas.py",
         "backend/tests/test_native_range_enrichment.py",
         "backend/tests/test_native_range_enrichment_api.py",
         "backend/tests/test_native_range_enrichment_service.py",
@@ -366,6 +373,7 @@
         "frontend/src/seed-lots/"
       ],
       "backend": [
+        "backend/tests/test_list_pages.py",
         "backend/tests/test_seed_lot.py",
         "backend/tests/test_seed_lot_model.py",
         "backend/tests/test_seed_lot_schemas.py"
@@ -399,6 +407,7 @@
       ],
       "backend": [
         "backend/tests/test_germination.py",
+        "backend/tests/test_list_pages.py",
         "backend/tests/test_sowing.py",
         "backend/tests/test_sowing_model.py",
         "backend/tests/test_sowing_schemas.py"
@@ -430,6 +439,7 @@
         "frontend/src/plants/"
       ],
       "backend": [
+        "backend/tests/test_list_pages.py",
         "backend/tests/test_plant.py",
         "backend/tests/test_plant_model.py",
         "backend/tests/test_plant_schemas.py"
@@ -499,7 +509,8 @@
       "backend": [
         "backend/tests/test_event.py",
         "backend/tests/test_event_model.py",
-        "backend/tests/test_event_schemas.py"
+        "backend/tests/test_event_schemas.py",
+        "backend/tests/test_list_pages.py"
       ],
       "integration": [
         "backend/tests/integration/test_event_api.py",

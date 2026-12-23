@@ -23,6 +23,7 @@ from florabase.botanical_profiles.service import (
     list_botanical_native_ranges,
     remove_botanical_native_range,
 )
+from florabase.core.config import Settings
 from florabase.geographic_places.model import GeographicPlace
 
 
@@ -194,11 +195,17 @@ def test_native_range_api_maps_success_and_domain_errors() -> None:
     assert missing_identity.value.status_code == 404
 
     response = Response()
-    with patch(
-        "florabase.botanical_profiles.api.add_botanical_native_range",
-        return_value=native_range,
+    settings = Settings()
+    with (
+        patch(
+            "florabase.botanical_profiles.api.add_botanical_native_range",
+            return_value=native_range,
+        ),
+        patch("florabase.botanical_profiles.api.sync_range_state") as sync,
     ):
-        assert api.add_native_range(identity_id, payload, response, actor, database) is native_range
+        added = api.add_native_range(identity_id, payload, response, actor, database, settings)
+    assert added is native_range
+    sync.assert_called_once()
     assert response.headers["location"].endswith(str(geographic_place_id))
 
     for failure, status_code in (
@@ -213,14 +220,18 @@ def test_native_range_api_maps_success_and_domain_errors() -> None:
             ),
             pytest.raises(HTTPException) as caught,
         ):
-            api.add_native_range(identity_id, payload, Response(), actor, database)
+            api.add_native_range(identity_id, payload, Response(), actor, database, settings)
         assert caught.value.status_code == status_code
 
-    with patch("florabase.botanical_profiles.api.remove_botanical_native_range"):
-        assert (
-            api.remove_native_range(identity_id, geographic_place_id, actor, database).status_code
-            == 204
+    with (
+        patch("florabase.botanical_profiles.api.remove_botanical_native_range"),
+        patch("florabase.botanical_profiles.api.sync_range_state") as sync,
+    ):
+        removed = api.remove_native_range(
+            identity_id, geographic_place_id, actor, database, settings
         )
+    assert removed.status_code == 204
+    sync.assert_called_once()
     for remove_failure in (
         BotanicalIdentityNotFoundError(),
         BotanicalNativeRangeNotFoundError(),
@@ -232,5 +243,5 @@ def test_native_range_api_maps_success_and_domain_errors() -> None:
             ),
             pytest.raises(HTTPException) as caught,
         ):
-            api.remove_native_range(identity_id, geographic_place_id, actor, database)
+            api.remove_native_range(identity_id, geographic_place_id, actor, database, settings)
         assert caught.value.status_code == 404

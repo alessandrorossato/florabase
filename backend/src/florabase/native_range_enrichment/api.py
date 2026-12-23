@@ -20,6 +20,8 @@ from florabase.native_range_enrichment.schemas import (
     ApplicationResponse,
     ApplyWrite,
     ProposalResponse,
+    RangeArea,
+    RangeAreaWrite,
     SourceStatus,
     WcvpLinkResponse,
     WcvpLinkWrite,
@@ -190,10 +192,40 @@ def read_proposal(
     operation_id="applyNativeRangeProposal",
 )
 def apply_proposal(
-    identity_id: UUID, proposal_id: UUID, payload: ApplyWrite, database: Database, actor: Writer
+    identity_id: UUID,
+    proposal_id: UUID,
+    payload: ApplyWrite,
+    database: Database,
+    actor: Writer,
+    source: Source,
 ) -> ApplicationResponse:
     require_owner(actor)
     try:
-        return service.apply(database, identity_id, proposal_id, payload)
+        result = service.apply(database, identity_id, proposal_id, payload)
+        service.sync_range_state(database, identity_id, source)
+        return result
     except (service.EnrichmentConflictError, service.EnrichmentNotFoundError) as error:
+        fail(error)
+
+
+@router.get("/areas", response_model=list[RangeArea], operation_id="listNativeRangeAreas")
+def list_areas(
+    identity_id: UUID, database: Database, _actor: Reader, source: Source
+) -> list[RangeArea]:
+    identity(database, identity_id)
+    try:
+        return service.range_areas(database, identity_id, source)
+    except SourceUnavailableError as error:
+        fail(error)
+
+
+@router.put("/areas", response_model=list[RangeArea], operation_id="acceptNativeRangeArea")
+def accept_area(
+    identity_id: UUID, payload: RangeAreaWrite, database: Database, actor: Writer, source: Source
+) -> list[RangeArea]:
+    require_owner(actor)
+    try:
+        service.accept_area(database, identity_id, source, payload.key, payload.accepted)
+        return service.range_areas(database, identity_id, source)
+    except (SourceUnavailableError, service.EnrichmentNotFoundError) as error:
         fail(error)

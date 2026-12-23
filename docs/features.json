@@ -3121,15 +3121,35 @@
     {
       "id": "READ-CACHE-001",
       "category": "ui",
-      "description": "On-device read cache: collection GET responses are kept per server URL and user so directories, Today and recently viewed records answer at once on slow or missing signal, refreshed from the server in the background, never cached for writes and cleared on any write and on sign-out",
+      "description": "On-device read cache: collection GET responses are kept per server URL and user so directories, Today and recently viewed records answer at once on slow or missing signal, refreshed from the server in the background, never cached for writes, marked outdated by any write and cleared on sign-out",
       "acceptance_criteria": [
         "Only GET reads of collection endpoints are cached (frontend/src/cache/readCache.ts); writes, auth, previews and other endpoints always go to the network, and the cache is frontend-only with no backend change or migration",
         "A read asks the network first; when the server has not answered within a short grace period or cannot be reached, the cached copy is served and the network answer refreshes the cache in the background; HTTP errors such as 404 or 403 are never hidden by a cached copy",
-        "Cache keys isolate server URL and user id; any successful write and sign-out clear the cache; entries are size- and count-bounded",
-        "Vitest covers scoping, stale-while-revalidate, offline fallback, error passthrough, write and sign-out purge, and is registered in scripts/verification-impact.json"
+        "Cache keys isolate server URL and user id; any successful write marks every copy outdated (OFFLINE-READ-001) and sign-out clears the cache; entries are size-bounded",
+        "Vitest covers scoping, stale-while-revalidate, offline fallback, error passthrough, outdated copies after a write and sign-out purge, and is registered in scripts/verification-impact.json"
       ],
       "dependencies": [],
       "priority": "P3",
+      "status": "implemented"
+    },
+    {
+      "id": "OFFLINE-READ-001",
+      "category": "ui",
+      "description": "Read the collection without a connection: Today, the lists and the pages already opened on this device stay readable, read-only, from copies kept in IndexedDB, with a notice that says how old they are",
+      "acceptance_criteria": [
+        "Copies of collection reads and of the reads around a record are kept in IndexedDB per server URL and user, up to 8 million characters each and 40 million in total with the oldest removed first, so the lists of a collection with several hundred records fit together",
+        "The Android app started without its server opens Today, workspace homes, lists and record pages from these copies; creating, editing, Settings and pages never opened show that they are not available offline; the sowings of a seed lot never opened come from the saved list of all sowings",
+        "While offline the request gate stays locked (capability.isAuthorized() === false): pages get a separate capability that only reads this device's copies for the signed-in user, sends no request and stops working when the offline state ends; no write is queued",
+        "A notice above the page gives the time of the oldest copy, says when something was never saved on the device and offers Try again; Schedule and Today copies from an earlier day are sorted again for the current day",
+        "A successful write marks every copy outdated, so a slow server never hides the change; sign-out, session end and a server change stop every copy from being served at once and delete them",
+        "The Android app leaves the offline state by itself when the phone reports a connection, when it returns to the foreground, and every 30 seconds while visible; an open form keeps what was typed",
+        "Vitest covers scoping, outdated copies, reads under way during a write, storage failure, large lists, earlier-day copies and the locked gate"
+      ],
+      "dependencies": [
+        "READ-CACHE-001",
+        "FIELD-OUTBOX-001"
+      ],
+      "priority": "P2",
       "status": "implemented"
     },
     {
@@ -4257,7 +4277,7 @@
         "Shared zero-plugin IndexedDB outbox (florabase-field-outbox v1 with separate entries, photos, references, and meta stores) scopes all records by (serverUrl, userId), re-checks scope before every HTTP call, validates photos (JPEG/PNG/WebP <= 25 MiB) and materializes photo Blobs atomically before temp-file cleanup, requests navigator.storage.persist() best-effort, handles QuotaExceededError by pruning sent rows once without losing form state, and keeps web/PWA isolation intact with zero @capacitor/* dependencies",
         "Queues field captures and save-for-later drafts on offline or live network/timeout failures (preserving idempotencyKey and step-2 photo_pending remoteId) without ever queueing on 4xx, recovers stuck sending entries under a Web Locks / atomic IDB lease single-sender lock with BroadcastChannel sync, backs off on network/5xx (escalating 503 taxonomy_unavailable after 24h), pauses on 401 until same-scope reauth, moves 409/422/404/410 to needs_attention with Edit or Discard/Discard photo, holds entries on missing native capabilities, and retains metadata-only sent rows for 24h (max 20/scope, excluded from badges)",
         "Field capture opens and saves offline using cached slim references or empty-list free-text fallback with optional location, scopes sessionStorage text drafts by (serverUrl, userId), shows Waiting to send (N) UI (#/field-capture/outbox) with Send now, Retry, Edit, and confirmed Discard plus badges in Field capture, Record sheet, mobile bottom bar, and a waiting drafts banner in To complete; sign-out, server change, and forget-server warn with the unsent count and Cancel without deleting unsent entries",
-        "PWA keeps sw.js and PWA-001 invariants unchanged while prefetching Field capture, To complete, and Outbox chunks once signed in; Android supports offline cold start from cached non-secret session/capability metadata strictly on network errors with a locked auth gate (capability.isAuthorized() === false), allowing only Field capture and Outbox until live getSession() succeeds and clearing cached metadata on 401, sign-out, and server change; ADR 0019 and user/mobile/PWA docs record offline behavior and local GPS metadata retention until upload"
+        "PWA keeps sw.js and PWA-001 invariants unchanged while prefetching Field capture, To complete, and Outbox chunks once signed in; Android supports offline cold start from cached non-secret session/capability metadata strictly on network errors with a locked auth gate (capability.isAuthorized() === false), allowing only Field capture, Outbox and the read-only copies of OFFLINE-READ-001 until live getSession() succeeds and clearing cached metadata on 401, sign-out, and server change; ADR 0019 and user/mobile/PWA docs record offline behavior and local GPS metadata retention until upload"
       ],
       "dependencies": [
         "FIELD-CAPTURE-001",
@@ -4582,7 +4602,7 @@
     {
       "id": "DEMO-003",
       "category": "ops",
-      "description": "Public demo readiness hardening: exhaustive GET route demo classification test covering all 154 /api/v1 GET routes, blocking exports/diagnostics/field-capture drafts/attachment metadata in demo mode, lock-free thumbnail reads in demo mode, disabling on-device read cache in demo mode, and guarded offline showcase provisioning (--demo-target) with static GBIF distribution pack import",
+      "description": "Public demo readiness hardening: exhaustive GET route demo classification test covering all /api/v1 GET routes, blocking exports/diagnostics/field-capture drafts/attachment metadata in demo mode, lock-free thumbnail reads in demo mode, disabling on-device read cache in demo mode, and guarded offline showcase provisioning (--demo-target) with static GBIF distribution pack import",
       "acceptance_criteria": [
         "Automated test fails if any /api/v1 GET route is added without an explicit demo-mode classification",
         "Full ZIP export, export summary, CSV exports, enrichment diagnostics, field-capture drafts and attachment metadata return 403 demo_read_only in demo mode while /attachments/{id}/content remains accessible and the frontend avoids calling blocked endpoints",
@@ -4792,6 +4812,23 @@
       "status": "implemented"
     },
     {
+      "id": "MOBILE-NATIVE-001",
+      "category": "mobile",
+      "description": "A more native phone app: pull to refresh, page transitions and swipe actions on rows",
+      "acceptance_criteria": [
+        "In the Android app, pulling a page down from its top reads it again; it never starts below the top, on a map, in a form, during a selection or with a dialog open, and browsers keep their own gesture",
+        "At phone width opening a page inside another slides forward, returning slides back and changing section fades; nothing moves with reduced motion or on wider screens",
+        "At phone width swiping an active row uncovers Log care and Move on plants and plant groups, Move on seed lots, sowings and cuttings lots, and Complete on planned activities in Schedule and Today; the same actions stay available without swiping, and none is offered read-only or while selecting",
+        "Vertical scrolling never waits for the gestures: row listeners are passive, and the one listener that can stop scrolling is attached only while the page is at its top",
+        "Vitest covers the three gestures, their exclusions and reduced motion"
+      ],
+      "dependencies": [
+        "MOBILE-UX-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "LABEL-002",
       "category": "label",
       "description": "Show a record's label QR code on screen, to scan it without opening the label composer",
@@ -4831,11 +4868,30 @@
         "On desktop Today never shows the side panel; an open panel closes when Today is drawn, not while the previous page is still on screen",
         "Opening Today does not change the stored panel preference; a rail item of another workspace opens the panel, and a link on Today or Back finds it as it was left",
         "The Today rail item stays current, focus moves to the page heading as on other pages, no hidden panel control can take focus, and the search field of the page and Ctrl+K stay available",
-        "Hide panel works as before on the other pages and the phone layout does not change; no migration or API change"
+        "Hide panel works as before on the other pages and the phone layout does not change; no migration or API change",
+        "The + Record pages (#/record and #/quick-add) hide the panel in the same way: Record stays current in the rail and the stored preference does not change"
       ],
       "dependencies": [
         "SHELL-A11Y-001",
         "ASYNC-STATE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "TAXONOMY-UX-001",
+      "category": "ui",
+      "description": "Taxonomy page review: the list and the tree show the same groups with readable names, and the details panel lists the owner's identities in the selected group",
+      "acceptance_criteria": [
+        "List and Tree share the tabs Classified and Needs review, the levels shown, Expand all, Collapse all and Show only this branch; Show every source rank restores the levels left out in both",
+        "Tree names are never broken inside a word, the expand button covers neither name nor count, photos appear from species down only, and the first view is readable without zooming",
+        "The details panel lists the identities of the selected taxon with All, Living, Current and Historical, keeps the full source path in Source details, and opens as a bottom sheet on a phone",
+        "Recheck all, Browse catalogue and the source information are in the More menu; a missing, preparing or broken source is still reported on the page",
+        "Existing taxonomy links and the return from an identity keep working; no migration or API change"
+      ],
+      "dependencies": [
+        "TAXONOMY-003",
+        "TAXONOMY-004"
       ],
       "priority": "P2",
       "status": "implemented"

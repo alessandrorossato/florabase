@@ -21,6 +21,7 @@ import { ThemeControl } from "../components/ThemeControl";
 import { CommandPalette } from "./CommandPalette";
 import { installBackButton } from "../mobile/backButton";
 import { lightHaptic } from "../mobile/haptics";
+import { useKeyboardOpen } from "./useKeyboardOpen";
 import { isNativeShell } from "../mobile/runtime";
 import { requestNativeScan } from "../mobile/scanRequest";
 import { syncSystemBars } from "../mobile/systemBars";
@@ -62,8 +63,8 @@ const NativeShareLayer = lazy(() =>
 const panelPreferenceKey = "florabase.workbench.panel-collapsed.v1";
 
 // Record pages (a specimen sheet) start with the panel collapsed so the record has the
-// width (M8 R1), and Today has no section list to show (TODAY-PANEL-001). Neither changes the
-// stored preference.
+// width (M8 R1); Today (TODAY-PANEL-001) and "+ Record" have no section list to show. None of
+// them changes the stored preference.
 const recordPagePattern =
   /^#\/(seeds|sowings|plants|plant-groups|harvests|suppliers|orders|locations|identities)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[?/]|$)/i;
 
@@ -283,6 +284,7 @@ export function WorkbenchShell({
   const collapsed =
     storedCollapsed ||
     page.section === "dashboard" ||
+    isRecordSection(page.section) ||
     recordPagePattern.test(page.hash);
   const savedViews = useSavedViewLinks();
   // Recently opened section-level destinations in this session (never records,
@@ -378,6 +380,8 @@ export function WorkbenchShell({
   useEffect(() => {
     syncSystemBars(rail.current);
   }, [palette, effectiveAppearance]);
+
+  const keyboardOpen = useKeyboardOpen();
 
   // MOBILE-UX-001: Android Back closes the innermost layer, then goes back, then exits.
   const [exitHint, setExitHint] = useState(false);
@@ -585,6 +589,7 @@ export function WorkbenchShell({
     <div
       ref={shell}
       className={`application-shell wb-shell${collapsed ? " wb-shell--collapsed" : ""}${noStrip ? " wb-shell--no-strip" : ""}`}
+      data-keyboard-open={keyboardOpen || undefined}
     >
       {/* UX-42: the first focusable element; hash routing needs a focus move, not a jump. */}
       <a
