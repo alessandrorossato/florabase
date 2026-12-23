@@ -160,6 +160,19 @@
   .geography-directory-row strong {
     font: var(--type-strong);
   }
+  .geography-row-count {
+    margin-inline-start: auto;
+    font: var(--type-data-small);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .geography-row-count strong {
+    color: var(--text);
+  }
+  .geography-row-count--empty {
+    font-family: var(--font-ui);
+  }
   /* The row inherits the botanical face; its state is interface text. */
   .geography-directory-row .record-state {
     font-family: var(--font-ui);

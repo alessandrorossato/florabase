@@ -20,7 +20,6 @@
   "geographyScreen.createLocalChild": "Create local child",
   "geographyScreen.createLocalPlace": "Create local place",
   "geographyScreen.deleteLocalPlace": "Delete local place",
-  "geographyScreen.directPlaceRelationships": "Direct place relationships",
   "geographyScreen.discardUnsavedLocalPlaceChanges": "Discard unsaved local place changes?",
   "geographyScreen.editGeographicPlace": "Edit geographic place",
   "geographyScreen.editLocalPlace": "Edit local place",
@@ -44,7 +43,7 @@
   "geographyScreen.localPlaceType": "Local place type",
   "geographyScreen.localPlacesExtendCldrReference": "Local places extend CLDR reference geography and have no fabricated standard code.",
   "geographyScreen.locality": "Locality",
-  "geographyScreen.manageHierarchicalGeographicPlacesCanonical": "Manage hierarchical geographic places, canonical and local.",
+  "geographyScreen.manageHierarchicalGeographicPlacesCanonical": "Countries, regions and your own local places, with everything linked to them.",
   "geographyScreen.managePreciseCollectionOriginSites": "Manage precise collection-origin sites and their recorded coordinates.",
   "geographyScreen.matchingPlaces": "Matching places",
   "geographyScreen.name": "Name",
@@ -64,7 +63,6 @@
   "geographyScreen.provenanceSiteView": "Provenance site view",
   "geographyScreen.provenanceSites": "Provenance sites",
   "geographyScreen.reactivateLocalPlace": "Reactivate local place",
-  "geographyScreen.reference": "Reference",
   "geographyScreen.referenceCode": "Reference code",
   "geographyScreen.retireLocalPlace": "Retire local place",
   "geographyScreen.retiredPlaceRetainedForHistorical": "Retired place; retained for historical provenance.",
@@ -82,5 +80,10 @@
   "geographyScreen.wasCreatedAndSelected": "{display_path} was created and selected.",
   "geographyScreen.wasReactivated": "{display_path} was reactivated.",
   "geographyScreen.wasRetired": "{display_path} was retired.",
-  "geographyScreen.wasUpdated": "{display_path} was updated."
+  "geographyScreen.wasUpdated": "{display_path} was updated.",
+  "geographyScreen.linkedHereAndBeneath": "Linked here and in the places beneath",
+  "geographyScreen.nothingYet": "nothing yet",
+  "geographyScreen.here": "{here} here",
+  "geographyScreen.directlyHere": "{here} directly here",
+  "geographyScreen.linkedItems": "{count, plural, one {{count} linked item} other {{count} linked items}}"
 }
