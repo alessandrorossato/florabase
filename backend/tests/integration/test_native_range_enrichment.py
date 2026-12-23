@@ -23,7 +23,9 @@ from florabase.botanical_profiles.service import (
     list_botanical_native_ranges,
     remove_botanical_native_range,
 )
+from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.registry import _fill_native_range
+from florabase.enrichment_sources.state import SourceResult, record_state
 from florabase.geographic_places.model import GeographicPlace
 from florabase.native_range_enrichment.model import (
     NativeRangeApplication,
@@ -38,13 +40,16 @@ from florabase.native_range_enrichment.schemas import (
 )
 from florabase.native_range_enrichment.service import (
     EnrichmentConflictError,
+    EnrichmentNotFoundError,
     WithdrawnRangeMappingError,
+    accept_area,
     apply,
     can_extend,
     confirm_link,
     current_ids,
     inspect_proposal,
     propose,
+    range_areas,
     range_gap,
     range_version,
 )
@@ -945,3 +950,53 @@ def test_refresh_leaves_a_range_whose_link_is_from_another_release(
         remove_botanical_native_range(database, identity.id, place(database, code).id)
     with pytest.raises(EnrichmentConflictError):
         _fill_native_range(database, identity.id, source)
+
+
+def wcvp_reason(database: Session, identity: BotanicalIdentity) -> tuple[str | None, str | None]:
+    state = database.get(EnrichmentSourceState, (identity.id, "wcvp"), populate_existing=True)
+    assert state is not None
+    return state.reason_code, state.reason
+
+
+def test_owner_leaves_an_area_as_it_is_and_opens_it_again(
+    database: Session, identity: BotanicalIdentity, source: WcvpSource
+) -> None:
+    set_areas(source, {"area_code_l3": "KRY"}, {"area_code_l3": "UKR", "area": "Ukraine"})
+    linked(database, identity, source)
+    _fill_native_range(database, identity.id, source)
+    gap = range_gap(database, identity.id, source)
+    assert gap == ("native_range_unplaced", "Ukraine")
+    record_state(database, identity.id, "wcvp", SourceResult("linked", *gap))
+    [area] = range_areas(database, identity.id, source)
+    assert (area.key, area.recorded, area.accepted) == ("UKR", ["Ukraine"], False)
+    assert [country.name for country in area.countries] == ["Moldova"]
+
+    accept_area(database, identity.id, source, "UKR", True)
+    assert range_areas(database, identity.id, source)[0].accepted
+    assert recorded_codes(database, identity) == {"UA"}
+    assert wcvp_reason(database, identity) == (None, None)
+    # The next refresh keeps the decision.
+    record_state(database, identity.id, "wcvp", SourceResult("linked"))
+    assert range_gap(database, identity.id, source) is None
+
+    accept_area(database, identity.id, source, "UKR", False)
+    assert wcvp_reason(database, identity) == gap
+    with pytest.raises(EnrichmentNotFoundError):
+        accept_area(database, identity.id, source, "BLT", True)
+
+
+def test_a_new_release_opens_only_the_decisions_it_touches(
+    database: Session, identity: BotanicalIdentity, source: WcvpSource
+) -> None:
+    crimea = {"area_code_l3": "KRY"}
+    ukraine = {"area_code_l3": "UKR", "area": "Ukraine"}
+    borneo = {"area_code_l3": "BOR", "area": "Borneo"}
+    set_areas(source, crimea, ukraine)
+    linked(database, identity, source)
+    accept_area(database, identity.id, source, "UKR", True)
+    # A new area is asked on its own; the decision on Ukraine stands.
+    set_areas(source, crimea, ukraine, borneo)
+    assert range_gap(database, identity.id, source) == ("native_range_unplaced", "Borneo")
+    # The source no longer names Ukraine through Crimea: that is what the decision relied on.
+    set_areas(source, ukraine)
+    assert range_gap(database, identity.id, source) == ("native_range_unplaced", "Ukraine")

@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import Connection, select
 from sqlalchemy.orm import Session
 
+from florabase.enrichment_sources.state import SourceResult, record_state
 from florabase.main import app
 from florabase.native_range_enrichment.api import source_dependency
 from florabase.native_range_enrichment.model import NativeRangeApplication
@@ -247,3 +248,52 @@ def test_explicit_release_http_configuration(
         assert after_link["link"]["source"]["version"] == "15"
         assert release_request("GET", path + "/taxa?q=Fixture", headers=headers)[0] == 503
         assert release_request("POST", path + "/proposals", headers=headers)[0] == 503
+
+
+def test_areas_follow_changes_by_hand_in_the_enrichment_list(
+    authenticated_browser: tuple[str, str],
+    identity_id: Any,
+    source: WcvpSource,
+    database_connection: Connection,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = f"/api/v1/botanical-identities/{identity_id}"
+    path = base + "/native-range-enrichment"
+    cookie, csrf = authenticated_browser
+    headers = {"cookie": cookie, "origin": "https://florabase.example", "x-csrf-token": csrf}
+    app.dependency_overrides[source_dependency] = lambda: source
+    monkeypatch.setattr(WcvpSource, "from_settings", lambda *_args: source)
+    assert request("GET", path + "/areas")[0] == 401
+    assert request("GET", path + "/areas", headers={"cookie": cookie})[2] == []
+    link = {"external_id": "100", "checksum": RELEASES[DEFAULT_VERSION].checksum}
+    assert request("PUT", path + "/link", headers=headers, body=link)[0] == 200
+    with Session(database_connection, join_transaction_mode="create_savepoint") as session:
+        record_state(
+            session,
+            identity_id,
+            "wcvp",
+            SourceResult("linked", "native_range_unplaced", "CZE, UNKNOWN"),
+        )
+        session.commit()
+
+    def reason() -> str | None:
+        rows = request("GET", "/api/v1/enrichment/identities", headers={"cookie": cookie})[2]
+        row = next(row for row in rows if row["id"] == str(identity_id))
+        found = row["sources"]["wcvp"]["reason"]
+        return None if found is None else str(found)
+
+    areas = request("GET", path + "/areas", headers={"cookie": cookie})[2]
+    assert [area["key"] for area in areas] == ["CZE", "UNKNOWN"]
+    body = {"key": "UNKNOWN", "accepted": True}
+    assert request("PUT", path + "/areas", headers={"cookie": cookie}, body=body)[0] == 403
+    assert request("PUT", path + "/areas", headers=headers, body=body)[0] == 200
+    assert reason() == "CZE"
+    czechia = areas[0]["countries"][0]["place_id"]
+    ranges = base + "/profile/native-ranges"
+    place = {"geographic_place_id": czechia}
+    assert request("POST", ranges, headers=headers, body=place)[0] == 201
+    assert reason() is None
+    assert request("DELETE", f"{ranges}/{czechia}", headers=headers)[0] == 204
+    assert reason() == "CZE"
+    unknown = {"key": "XXX", "accepted": True}
+    assert request("PUT", path + "/areas", headers=headers, body=unknown)[0] == 404

@@ -54,6 +54,7 @@ from florabase.enrichment_sources.schemas import (
     SourceStatus,
 )
 from florabase.enrichment_sources.state import (
+    ACCEPTED_AREAS_KEY,
     DEFAULT_ONLINE_LANGUAGES,
     SCHEDULED_AT_KEY,
     SCHEDULED_PENDING_TTL_SECONDS,
@@ -914,6 +915,7 @@ def identity_sources(
                 checked_at=state.checked_at if state else None,
                 photo_suggestion=_photo_suggestion(state),
                 media_asset_id=_media_asset_id(state),
+                range_accepted=ACCEPTED_AREAS_KEY in (getattr(state, "details", None) or {}),
             )
         )
     online_pending = online_pending_override or any(item.pending for item in source_items)

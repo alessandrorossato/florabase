@@ -932,6 +932,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Areas */
+        get: operations["listNativeRangeAreas"];
+        /** Accept Area */
+        put: operations["acceptNativeRangeArea"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/link": {
         parameters: {
             query?: never;
@@ -8439,6 +8457,11 @@ export interface components {
              */
             pending: boolean;
             photo_suggestion?: components["schemas"]["PhotoSuggestion"] | null;
+            /**
+             * Range Accepted
+             * @default false
+             */
+            range_accepted: boolean;
             /** Reason */
             reason: string | null;
             /** Reason Code */
@@ -11327,6 +11350,39 @@ export interface components {
         QuickAddWfoChoice: {
             /** Source Taxon Id */
             source_taxon_id: string;
+        };
+        /**
+         * RangeArea
+         * @description A native area of the source that could not be placed on one country.
+         */
+        RangeArea: {
+            /** Accepted */
+            accepted: boolean;
+            /** Countries */
+            countries: components["schemas"]["RangeAreaCountry"][];
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Recorded */
+            recorded: string[];
+        };
+        /** RangeAreaCountry */
+        RangeAreaCountry: {
+            /** Name */
+            name: string;
+            /**
+             * Place Id
+             * Format: uuid
+             */
+            place_id: string;
+        };
+        /** RangeAreaWrite */
+        RangeAreaWrite: {
+            /** Accepted */
+            accepted: boolean;
+            /** Key */
+            key: string;
         };
         /** RangeChoice */
         RangeChoice: {
@@ -18105,6 +18161,96 @@ export interface operations {
             };
         };
     };
+    listNativeRangeAreas: {
+        parameters: {
+            query?: {
+                version?: "15" | "16";
+            };
+            header?: never;
+            path: {
+                identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RangeArea"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    acceptNativeRangeArea: {
+        parameters: {
+            query?: {
+                version?: "15" | "16";
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RangeAreaWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RangeArea"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
     confirmWcvpTaxon: {
         parameters: {
             query?: {
@@ -18280,7 +18426,9 @@ export interface operations {
     };
     applyNativeRangeProposal: {
         parameters: {
-            query?: never;
+            query?: {
+                version?: "15" | "16";
+            };
             header?: {
                 "X-CSRF-Token"?: string | null;
             };

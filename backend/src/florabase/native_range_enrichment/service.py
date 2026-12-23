@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import cast
 from uuid import UUID, uuid7
@@ -9,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_profiles.model import BotanicalProfile, BotanicalProfileNativeRange
+from florabase.enrichment_sources.model import EnrichmentSourceState
+from florabase.enrichment_sources.state import accepted_areas, set_accepted_areas
 from florabase.geographic_places.model import GeographicPlace
 from florabase.geographic_places.service import display_path, list_geographic_places
 from florabase.native_range_enrichment.crosswalk import (
@@ -32,11 +35,15 @@ from florabase.native_range_enrichment.schemas import (
     ApplyWrite,
     ProposalEvidence,
     ProposalResponse,
+    RangeArea,
+    RangeAreaCountry,
     RangeChoice,
+    SourceAssertion,
     WcvpLinkResponse,
 )
 from florabase.native_range_enrichment.source import (
     SourceMetadata,
+    SourceUnavailableError,
     Taxon,
     WcvpSource,
 )
@@ -457,23 +464,28 @@ def _settled(code: str, recorded: set[str | None], named: set[str]) -> bool:
     return bool(recorded & (countries - named)) or countries <= recorded
 
 
-def range_gap(
-    database: Session, identity_id: UUID, source: WcvpSource
-) -> tuple[str, str | None] | None:
-    """Why the linked taxon's native range is missing or incomplete, or None when it is not."""
-    link = database.get(WcvpLink, identity_id)
-    if link is None:
-        return None
-    native = [
+@dataclass(frozen=True, slots=True)
+class _Unplaced:
+    key: str
+    name: str
+    countries: tuple[str, ...]
+    # What an "it is fine as it is" decision is based on; when it changes, the area opens again.
+    basis: dict[str, object]
+    accepted: bool
+
+
+def _native(link: WcvpLink, source: WcvpSource) -> list[SourceAssertion]:
+    return [
         assertion
         for assertion in map(classify, source.distribution(link.external_id))
         if assertion.status == "native"
     ]
-    if not native:
-        # An identifier confirmed in another release may be missing here: that says nothing.
-        if link.source != source.metadata().model_dump(mode="json"):
-            return None
-        return ("native_range_not_listed", None)
+
+
+def _unplaced(
+    database: Session, link: WcvpLink, native: list[SourceAssertion]
+) -> dict[str, _Unplaced]:
+    """The areas that no recorded country answers for, by key."""
     recorded: set[str | None] = set(
         database.scalars(
             select(GeographicPlace.source_code)
@@ -481,7 +493,7 @@ def range_gap(
                 BotanicalProfileNativeRange,
                 BotanicalProfileNativeRange.geographic_place_id == GeographicPlace.id,
             )
-            .where(BotanicalProfileNativeRange.botanical_profile_id == identity_id)
+            .where(BotanicalProfileNativeRange.botanical_profile_id == link.identity_id)
         )
     )
     # Countries WCVP itself names through another unit say nothing about a unit across several.
@@ -490,15 +502,113 @@ def range_gap(
         for assertion in native
         if assertion.mapping in PLACED_MAPPINGS
     }
-    unplaced = sorted(
-        {
-            _area_name(assertion.original)
-            for assertion in native
-            if assertion.mapping not in PLACED_MAPPINGS
-            and not _settled(assertion.original["area_code_l3"], recorded, named)
+    accepted = accepted_areas(database, link.identity_id)
+    found: dict[str, _Unplaced] = {}
+    for assertion in native:
+        code = assertion.original["area_code_l3"]
+        if assertion.mapping in PLACED_MAPPINGS or _settled(code, recorded, named):
+            continue
+        name = _area_name(assertion.original)
+        countries = SPLITS.get(code, ())
+        basis: dict[str, object] = {
+            "external_id": link.external_id,
+            "countries": sorted(countries),
+            "named": sorted(named.intersection(countries)),
         }
-    )
-    if not unplaced:
+        key = code or name
+        found[key] = _Unplaced(key, name, countries, basis, accepted.get(key) == basis)
+    return found
+
+
+def range_gap(
+    database: Session, identity_id: UUID, source: WcvpSource
+) -> tuple[str, str | None] | None:
+    """Why the linked taxon's native range is missing or incomplete, or None when it is not."""
+    link = database.get(WcvpLink, identity_id)
+    if link is None:
         return None
-    names = ", ".join(unplaced)
+    native = _native(link, source)
+    if not native:
+        # An identifier confirmed in another release may be missing here: that says nothing.
+        if link.source != source.metadata().model_dump(mode="json"):
+            return None
+        return ("native_range_not_listed", None)
+    unplaced = _unplaced(database, link, native).values()
+    names = ", ".join(sorted({area.name for area in unplaced if not area.accepted}))
+    if not names:
+        return None
     return ("native_range_unplaced", names if len(names) <= 500 else f"{names[:499]}…")
+
+
+def range_areas(database: Session, identity_id: UUID, source: WcvpSource) -> list[RangeArea]:
+    """The areas still to place, and those the owner left as they are."""
+    link = database.get(WcvpLink, identity_id)
+    if link is None:
+        return []
+    unplaced = _unplaced(database, link, _native(link, source))
+    codes = {code for area in unplaced.values() for code in area.countries}
+    name, version, code_type = GEOGRAPHY_SOURCE
+    places = {
+        place.source_code: place
+        for place in database.scalars(
+            select(GeographicPlace).where(
+                GeographicPlace.source_name == name,
+                GeographicPlace.source_version == version,
+                GeographicPlace.source_code_type == code_type,
+                GeographicPlace.source_code.in_(codes),
+            )
+        )
+    }
+    recorded = set(current_ids(database, identity_id))
+    result = []
+    for area in sorted(unplaced.values(), key=lambda item: item.name.casefold()):
+        found = sorted(
+            (places[code] for code in area.countries if code in places),
+            key=lambda place: place.name.casefold(),
+        )
+        result.append(
+            RangeArea(
+                key=area.key,
+                name=area.name,
+                countries=[
+                    RangeAreaCountry(place_id=place.id, name=place.name)
+                    for place in found
+                    if place.id not in recorded and place.retired_at is None
+                ],
+                recorded=[place.name for place in found if place.id in recorded],
+                accepted=area.accepted,
+            )
+        )
+    return result
+
+
+def accept_area(
+    database: Session, identity_id: UUID, source: WcvpSource, key: str, accepted: bool
+) -> None:
+    """Leave one area as it is, or open it again. It never changes the recorded range."""
+    identity_for_review(database, identity_id)
+    link = database.get(WcvpLink, identity_id, populate_existing=True)
+    areas = _unplaced(database, link, _native(link, source)) if link else {}
+    if key not in areas:
+        raise EnrichmentNotFoundError("This area no longer needs a decision.")
+    # Decisions whose basis changed are dropped here.
+    kept: dict[str, object] = {area.key: area.basis for area in areas.values() if area.accepted}
+    if accepted:
+        kept[key] = areas[key].basis
+    else:
+        kept.pop(key, None)
+    set_accepted_areas(database, identity_id, kept)
+    sync_range_state(database, identity_id, source)
+
+
+def sync_range_state(database: Session, identity_id: UUID, source: WcvpSource) -> None:
+    """Bring the stored WCVP reason up to date after a change made by hand."""
+    state = database.get(EnrichmentSourceState, (identity_id, "wcvp"), populate_existing=True)
+    if state is None or state.status != "linked":
+        return
+    try:
+        gap = range_gap(database, identity_id, source)
+    except SourceUnavailableError:
+        return
+    state.reason_code, state.reason = gap or (None, None)
+    database.flush()

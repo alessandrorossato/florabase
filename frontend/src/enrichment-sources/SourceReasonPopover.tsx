@@ -207,7 +207,7 @@ export function SourceReasonPopover({
       return (
         <a
           className="enrichment-popover__link"
-          href={`#/identities/${encodeURIComponent(identityId)}?tab=native-range`}
+          href={`#/identities/${encodeURIComponent(identityId)}?tab=${readOnly ? "native-range" : "edit&part=native-range"}`}
           onClick={close}
         >
           {action.label}

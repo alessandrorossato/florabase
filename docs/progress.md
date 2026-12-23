@@ -2,6 +2,19 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-23 — Native areas the owner leaves as they are
+
+- On `feat/native-range-settle`, stacked on `feat/native-range-countries` `f1fa2432` (writer
+  `claude-reference-tab`). The owner can close an area across several countries without recording one,
+  and undo it; the decision survives refreshes and opens again when a WCVP release changes what it
+  relied on ([guide](features/explore/native-range-enrichment.md)). The range editor lists the open
+  areas and opens directly from Reference and from the Enrichment page, whose stored reason now
+  follows changes made by hand. No migration; two new operations and one optional response field.
+- Checks: all backend unit tests, 195 related integration tests, mypy, Ruff, OpenAPI and schema drift,
+  typecheck, ESLint and Stylelint on the touched folders, all Vitest files (only the known Plant draft
+  test of `SessionRecovery.test.tsx` fails), and the editor in a browser at 1440 px and 390 px with a
+  mocked API. Open: a real phone, independent review, canonical FULL.
+
 ## 2026-12-23 — Native ranges by country and a clearer Reference tab
 
 - On `feat/native-range-countries` from `origin/main` `2dc05929` (writers `claude-beta16`, then
