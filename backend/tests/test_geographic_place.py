@@ -362,3 +362,79 @@ def test_directory_reuses_one_hierarchy_lookup(monkeypatch: pytest.MonkeyPatch) 
     lookup = path.call_args_list[0].args[1]
     assert isinstance(lookup, dict)
     assert all(call.args[1] is lookup for call in path.call_args_list)
+
+
+def test_subtree_usage_counts_each_item_once_per_ancestor() -> None:
+    world = place(name="World", source_code="001")
+    europe = place(name="Europe", source_code="150", parent_id=world.id)
+    italy = place(name="Italy", source_code="IT", parent_id=europe.id)
+    france = place(name="France", source_code="FR", parent_id=europe.id)
+    asia = place(name="Asia", source_code="142", parent_id=world.id)
+    shared, italian = uuid7(), uuid7()
+    database = MagicMock()
+    database.execute.return_value = [
+        (italy.id, shared),
+        (france.id, shared),
+        (europe.id, shared),
+        (italy.id, italian),
+    ]
+
+    direct, sites, ranges, suppliers = geographic_service.geographic_place_subtree_usage(
+        database,
+        [world, europe, italy, france, asia],
+        {italy.id: 2, europe.id: 1},
+        {france.id: 3},
+        {},
+    )
+
+    assert direct == {italy.id: 2, europe.id: 3, world.id: 3}
+    assert sites == {france.id: 3, europe.id: 3, world.id: 3}
+    # The shared species is one species in Europe, not three.
+    assert ranges == {italy.id: 2, france.id: 1, europe.id: 2, world.id: 2}
+    assert suppliers == {}
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (geographic_service.GeographicPlaceNotFoundError("missing"), 404),
+        (GeographicPlaceHierarchyError("geographic_place_in_use", "In use"), 409),
+    ],
+)
+def test_geographic_place_writes_report_missing_places_and_conflicts(
+    monkeypatch: pytest.MonkeyPatch, error: Exception, expected: int
+) -> None:
+    owner = cast(Any, SimpleNamespace(owner=True))
+    database = MagicMock()
+    for name in (
+        "delete_geographic_place",
+        "update_geographic_place",
+        "set_geographic_place_retired",
+    ):
+        monkeypatch.setattr(api, name, MagicMock(side_effect=error))
+    payload = GeographicPlaceUpdate(name="Local", parent_id=uuid7())
+    for call in (
+        lambda: api.delete(uuid7(), owner, database),
+        lambda: api.update(uuid7(), payload, owner, database),
+        lambda: api.retire(uuid7(), owner, database),
+        lambda: api.reactivate(uuid7(), owner, database),
+    ):
+        with pytest.raises(HTTPException) as raised:
+            call()
+        assert raised.value.status_code == expected
+        if expected == 409:
+            assert cast(Any, raised.value.detail)["code"] == "geographic_place_in_use"
+
+
+def test_geographic_place_delete_needs_the_owner(monkeypatch: pytest.MonkeyPatch) -> None:
+    deleted = MagicMock()
+    monkeypatch.setattr(api, "delete_geographic_place", deleted)
+    database, place_id = MagicMock(), uuid7()
+    with pytest.raises(HTTPException) as forbidden:
+        api.delete(place_id, cast(Any, SimpleNamespace(owner=False)), database)
+    assert forbidden.value.status_code == 403
+    deleted.assert_not_called()
+
+    response = api.delete(place_id, cast(Any, SimpleNamespace(owner=True)), database)
+    assert response.status_code == 204
+    deleted.assert_called_once_with(database, place_id)

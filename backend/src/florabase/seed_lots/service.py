@@ -579,7 +579,11 @@ def responses(database: Session, projections: list[SeedLotProjection]) -> list[S
         if any(item.material_provenance for item in projections)
         else []
     )
-    locations = list_locations(database) if any(item.location for item in projections) else []
+    locations = (
+        {location.id: location for location in list_locations(database)}
+        if any(item.location for item in projections)
+        else {}
+    )
     place_by_id = {place.id: place for place in places}
     site_models = list(
         {

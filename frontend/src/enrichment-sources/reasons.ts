@@ -69,6 +69,8 @@ export const KNOWN_REASON_CODES = [
   "cross_source_formatting_difference",
   "cross_source_conflict",
   "native_range_review",
+  "native_range_not_listed",
+  "native_range_unplaced",
   "review_required",
   "provider_ineligible",
   "multiple_candidates",
@@ -247,6 +249,10 @@ export function reasonText(code: string | null | undefined): string | null {
       return t("reason.cross_source_conflict");
     case "native_range_review":
       return t("reason.native_range_review");
+    case "native_range_not_listed":
+      return t("reason.native_range_not_listed");
+    case "native_range_unplaced":
+      return t("reason.native_range_unplaced");
     case "review_required":
       return t("reason.review_required");
     case "provider_ineligible":
@@ -338,7 +344,7 @@ const NO_ACTION_CODES: ReadonlySet<KnownReasonCode> = new Set([
   "photo_dismissed",
 ]);
 
-/** Return the single next action in place for a non-linked source state, or null when none applies. */
+/** Return the single next action in place for a source state, or null when none applies. */
 export function reasonAction(params: {
   sourceKey: string;
   status: string | null | undefined;
@@ -346,9 +352,16 @@ export function reasonAction(params: {
   availability?: SourceSetting["availability"];
 }): ReasonAction | null {
   const { sourceKey, status, reasonCode, availability } = params;
-  if (status === "linked" || status === "dismissed") return null;
-
   const code = normalizeReasonCode(reasonCode);
+
+  // The only two reasons a linked source keeps: its native range is missing or incomplete.
+  if (code === "native_range_unplaced") {
+    return { kind: "open_native_range", label: t("action.reviewNativeRange") };
+  }
+  if (code === "native_range_not_listed") {
+    return { kind: "open_native_range", label: t("action.addNativeRange") };
+  }
+  if (status === "linked" || status === "dismissed") return null;
 
   if (code && NO_ACTION_CODES.has(code)) return null;
 

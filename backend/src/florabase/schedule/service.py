@@ -4,10 +4,10 @@ from hashlib import sha256
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 
-from florabase.botanical_identities.model import BotanicalIdentity
+from florabase.botanical_identities.model import BotanicalIdentity, BotanicalIdentityCommonName
 from florabase.botanical_identities.schemas import BotanicalIdentityResponse
 from florabase.cuttings.model import PropagationAttempt, VegetativeLot
 from florabase.events.schemas import EventCreate
@@ -397,6 +397,46 @@ def list_activities(
     )
 
 
+def _identities_named(needle: str) -> Any:
+    """Identities whose botanical name or any common name contains the text."""
+    columns: tuple[Any, ...] = (
+        BotanicalIdentity.scientific_name,
+        BotanicalIdentity.cultivar_name,
+        BotanicalIdentity.common_name,
+    )
+    return select(BotanicalIdentity.id).where(
+        or_(
+            *(column.icontains(needle, autoescape=True) for column in columns),
+            BotanicalIdentity.id.in_(
+                select(BotanicalIdentityCommonName.botanical_identity_id).where(
+                    BotanicalIdentityCommonName.name.icontains(needle, autoescape=True)
+                )
+            ),
+        )
+    )
+
+
+def _target_matches(model: Any, label: Any, needle: str) -> ColumnElement[bool]:
+    """A record matches by its own label or by the names of its botanical identity."""
+    own = label.icontains(needle, autoescape=True)
+    if model is Location:
+        return cast(ColumnElement[bool], own)
+    identities = _identities_named(needle)
+    if model is BotanicalIdentity:
+        named = BotanicalIdentity.id.in_(identities)
+    elif model is Sowing:
+        named = Sowing.seed_lot_id.in_(
+            select(SeedLot.id).where(SeedLot.botanical_identity_id.in_(identities))
+        )
+    elif model is PropagationAttempt:
+        named = PropagationAttempt.vegetative_lot_id.in_(
+            select(VegetativeLot.id).where(VegetativeLot.botanical_identity_id.in_(identities))
+        )
+    else:
+        named = model.botanical_identity_id.in_(identities)
+    return or_(own, named)
+
+
 def target_choices(
     database: Session, kind: TargetKind, q: str, offset: int, limit: int
 ) -> ScheduleTargetPage:
@@ -416,7 +456,7 @@ def target_choices(
             model,
         ).label
     )
-    criteria = [label.icontains(q.strip(), autoescape=True)] if q.strip() else []
+    criteria = [_target_matches(model, label, q.strip())] if q.strip() else []
     if model is BotanicalIdentity:
         criteria.append(BotanicalIdentity.merged_into_id.is_(None))
     count = database.scalar(select(func.count()).select_from(model).where(*criteria)) or 0

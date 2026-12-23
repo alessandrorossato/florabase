@@ -104,6 +104,8 @@ test("Data sources link each external source to its official site and data sourc
       "Natural Earth data source",
       "https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-details/",
     ],
+    ["GeoNames website", "https://www.geonames.org/"],
+    ["GeoNames data source", "https://download.geonames.org/export/dump/"],
     ["OpenStreetMap tiles website", "https://www.openstreetmap.org/copyright"],
     [
       "OpenStreetMap tiles data source",

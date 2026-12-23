@@ -50,6 +50,7 @@ import {
   type FormError,
 } from "../components/form/formErrors";
 import {
+  useIdentityNames,
   usePublishRecordIdentities,
   useRecordName,
 } from "../components/recordPresentation";
@@ -1485,6 +1486,7 @@ export function PlantScreen({
     [references],
   );
   usePublishRecordIdentities(references?.identities);
+  const identityNames = useIdentityNames();
   const [attempt, setAttempt] = useState(0);
   const [detailAttempt, setDetailAttempt] = useState(0);
   const [reversalRevision, setReversalRevision] = useState(0);
@@ -2905,6 +2907,10 @@ export function PlantScreen({
                 .map((sowing) => ({
                   id: sowing.id,
                   label: sowingChoice(sowing),
+                  ...identityNames(
+                    sowing.seed_lot.botanical_identity_id,
+                    sowingChoice(sowing),
+                  ),
                 }))}
             />
           </div>
@@ -3374,6 +3380,10 @@ export function PlantScreen({
                       .map((sowing) => ({
                         id: sowing.id,
                         label: sowingChoice(sowing),
+                        ...identityNames(
+                          sowing.seed_lot.botanical_identity_id,
+                          sowingChoice(sowing),
+                        ),
                       }))}
                   />
                   <small>

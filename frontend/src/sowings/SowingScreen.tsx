@@ -52,6 +52,7 @@ import {
 import { sowingFieldErrors } from "./sowingForm";
 import {
   RecordIdentities,
+  useIdentityNames,
   useRecordName,
 } from "../components/recordPresentation";
 import { BotanicalName } from "../components/ReferenceUI";
@@ -1039,6 +1040,7 @@ export function SowingScreen({
   const presentation = useDirectoryPresentation("sowings");
   const directoryList = useRef<HTMLUListElement>(null);
   const identities = useContext(RecordIdentities);
+  const identityNames = useIdentityNames();
   const DirectoryItem =
     presentation.view === "gallery" ? DirectoryCard : DirectoryRow;
   const auth = useAuth();
@@ -1735,6 +1737,7 @@ export function SowingScreen({
             choices={[...activeSeedLots, ...inactiveSeedLots].map((lot) => ({
               id: lot.id,
               label: seedLotLabel(lot),
+              ...identityNames(lot.botanical_identity_id, seedLotLabel(lot)),
             }))}
             value={form.seedLotId}
             onChange={(id) => {
