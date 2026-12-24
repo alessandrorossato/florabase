@@ -508,10 +508,74 @@ test("a failed read offers a retry and shows no numbers", async () => {
     .mockResolvedValue(response([ridge]));
   const user = userEvent.setup();
   render(siteManagerElement({ places: [world], csrfToken: "csrf" }));
-  await user.click(await screen.findByRole("button", { name: "Retry sites" }));
+  const retry = await screen.findByRole("button", { name: "Retry sites" });
+  // On a phone only one pane shows: the message must be in it.
+  const workspace = retry.closest(".maps-workspace");
+  expect(workspace).toHaveAttribute("data-pane", "map");
+  await user.click(retry);
   expect(
     await screen.findByRole("button", { name: "Provenance sites: 1" }),
   ).toBeInTheDocument();
+  expect(workspace).toHaveAttribute("data-pane", "browser");
+});
+
+test("a site that gets coordinates stays open when a card had narrowed the list", async () => {
+  let sites = [ridge, valley];
+  vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+    if (init?.method !== "PUT") return Promise.resolve(response(sites));
+    const saved = { ...valley, latitude: "1", longitude: "2" };
+    sites = [ridge, saved];
+    return Promise.resolve(response(saved));
+  });
+  const user = userEvent.setup();
+  render(siteManagerElement({ places: [world], csrfToken: "csrf" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Without coordinates: 1" }),
+  );
+  await user.click(screen.getByRole("button", { name: /Historical valley/ }));
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  await user.type(screen.getByLabelText("Latitude (WGS84 decimal)"), "1");
+  await user.type(screen.getByLabelText("Longitude (WGS84 decimal)"), "2");
+  await user.click(
+    screen.getByRole("button", { name: "Save provenance site" }),
+  );
+  await screen.findByText("Historical valley was saved.");
+  expect(
+    screen.getByRole("heading", { name: "Historical valley" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("1, 2")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Provenance sites: 2" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Edit" })).toHaveFocus();
+});
+
+test("the page of one site shows its details and plain numbers", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+    Promise.resolve(
+      response(
+        requestPath(input) === "/api/v1/provenance-sites"
+          ? [ridge, valley]
+          : { sites: [], coordinate_less_sites: 0, total_provenance_sites: 0 },
+      ),
+    ),
+  );
+  render(
+    siteManagerElement({
+      places: [world],
+      csrfToken: "csrf",
+      initialSiteId: ridge.id,
+    }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Ridge collection" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("group", { name: "Without coordinates: 1" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Open details" }),
+  ).not.toBeInTheDocument();
 });
 
 test("shows zero accuracy and distinguishes delete conflicts from other failures", async () => {

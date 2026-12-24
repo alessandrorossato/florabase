@@ -663,8 +663,17 @@ export function GeographyScreen({
       }
     >
       {initialPlaceId ? (
-        <h2 className="sr-only" id="geography-places-title">
-          {t("geographyScreen.geographicPlace")}
+        <h2
+          className="sr-only"
+          id={
+            mode === "places"
+              ? "geography-places-title"
+              : "geography-sites-title"
+          }
+        >
+          {mode === "places"
+            ? t("geographyScreen.geographicPlace")
+            : geographyPageMeta("sites").title}
         </h2>
       ) : (
         <PageFrame

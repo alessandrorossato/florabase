@@ -2810,12 +2810,10 @@ test("Geography navigation loads, filters, and selects broad and country canonic
     screen.getByRole("navigation", { name: "Breadcrumb" }),
   ).toHaveTextContent("Provenance sites");
   expect(screen.getByLabelText("Search provenance sites")).toBeInTheDocument();
-  await user.click(
-    await screen.findByRole("button", {
-      name: "Map & evidence",
-      pressed: false,
-    }),
-  );
+  // Without any site the message takes the place of the map, also in the phone's pane.
+  expect(
+    await screen.findByText("No provenance sites recorded."),
+  ).toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Map & evidence", pressed: true }),
   ).toBeInTheDocument();

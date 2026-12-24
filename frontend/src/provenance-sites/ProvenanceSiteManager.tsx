@@ -225,8 +225,11 @@ export function ProvenanceSiteManager({
       const saved = selectedId
         ? await updateProvenanceSite(selectedId, payload, csrfToken, capability)
         : await createProvenanceSite(payload, csrfToken, capability);
-      await refresh();
+      // One update, so the saved site stays in the panel and keeps the focus.
+      const loaded = await listProvenanceSites(capability);
+      setSites(loaded);
       select(saved);
+      if (!matchesFilter(saved, filter)) setFilter("all");
       setEditing(false);
       setMessage(t("provenanceSiteManager.wasSaved", { name: saved.name }));
     } catch (error: unknown) {
@@ -280,14 +283,16 @@ export function ProvenanceSiteManager({
     value: ready
       ? found.filter((site) => matchesFilter(site, kind)).length
       : undefined,
-    ...(ready && {
-      pressed: filter === kind,
-      onClick: () => {
-        // A second press on the same card shows every site again.
-        setFilter(filter === kind ? "all" : kind);
-        setSelectedId(null);
-      },
-    }),
+    // The page of one site shows the numbers only: its address names that site.
+    ...(ready &&
+      !initialSiteId && {
+        pressed: filter === kind,
+        onClick: () => {
+          // A second press on the same card shows every site again.
+          setFilter(filter === kind ? "all" : kind);
+          setSelectedId(null);
+        },
+      }),
   });
 
   function remove(site: ProvenanceSiteResponse) {
@@ -363,7 +368,10 @@ export function ProvenanceSiteManager({
       <MapWorkspace
         label={mapLabel}
         browserLabel={t("provenanceSiteManager.sites")}
-        pane={mode === "map" ? "map" : "browser"}
+        // Loading, a failed read and "no sites" are messages in the place of the map.
+        pane={
+          mode === "map" || !ready || sites.length === 0 ? "map" : "browser"
+        }
         onPaneChange={(pane) => {
           onModeChange?.(pane === "map" ? "map" : "browse");
         }}
