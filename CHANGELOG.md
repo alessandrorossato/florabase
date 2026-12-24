@@ -5,6 +5,19 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
+## Unreleased
+
+### Changed
+
+- **Clicking outside a form window:** every form window now closes on a click outside it. If you
+  changed something it asks first, and it never closes while saving. Pot on, new identity,
+  germination, plant transfer, re-identify, photo details, provenance site and saved views did not
+  close before; crosses, Move, acquisitions, bulk care and Add media closed without asking.
+- **Spreadsheet import reads semicolon CSV files**, as Excel writes them in Italy and other
+  countries. In such a file `2,5` is read as 2.5, and a quantity such as `1.000` is reported as
+  unclear instead of being guessed. Save the file as CSV UTF-8. The advanced per-type CSV import still
+  uses commas.
+
 ## v0.1.0-beta.16 — 2026-12-24
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.15`. No database migration
