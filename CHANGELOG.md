@@ -5,6 +5,14 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
+## Unreleased
+
+### Fixed
+
+- **Native ranges on a phone or a narrow window:** with a species chosen, **Clear selection** moves to
+  its own line above the map when there is no room for it. Its label no longer breaks into single
+  letters and pushes the map down.
+
 ## v0.1.0-beta.16 — 2026-12-24
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.15`. No database migration
