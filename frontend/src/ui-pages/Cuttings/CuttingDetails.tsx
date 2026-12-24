@@ -595,7 +595,7 @@ function LotRecord({
             <RecordVisual
               photo={photos.own}
               fallbackPhotos={photos.inherited}
-              showSource
+              showSource="hidden"
               compact
               kind="cutting"
               label={label}
@@ -1808,7 +1808,7 @@ function AttemptRecord({
             <RecordVisual
               photo={photos.own}
               fallbackPhotos={photos.inherited}
-              showSource
+              showSource="hidden"
               compact
               kind="cutting"
               label={label}

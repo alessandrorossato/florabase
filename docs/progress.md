@@ -23,6 +23,17 @@
   [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md).
 - Not published: tag, image workflow and publication record wait for the owner's approval.
 
+## 2026-12-24 — Photo source label in record headers (`fix/record-header-cover-source`)
+
+- Closes the open point of batch beta16-e. The visible source label is positioned against its image,
+  which only directories and galleries position; in the Plant and cutting headers it anchored to the
+  page. Those headers now use `showSource="hidden"`: the source stays as title and screen-reader text.
+- Checked in Chromium on a disposable instance at 1853 px light and 390 px dark: no label on the plant,
+  cutting lot and attempt pages (before: 1837 and 374 px wide at the window bottom); galleries are
+  unchanged. Guard tests for the three headers fail without the change.
+- Checks: `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, all 2,335 frontend tests,
+  `make doc-links`. Not run: the FULL gate, which belongs to the release preparation.
+
 ## 2026-12-24 — Batch beta16-e (fifth of beta.16)
 
 - `ci/batch-beta16-e` from `origin/main` `fe2693d7`: PostgreSQL 18.7 image, the public demo without

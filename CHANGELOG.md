@@ -55,6 +55,8 @@ the GitHub Release (Obtainium with prereleases included), and **update the serve
   botanical identities show key numbers, facts and the right-hand column at the same place and in
   the same style, also on the phone. The Activity list follows the dates it shows, and a cutting lot
   with a label names its species in Details.
+- **No stray photo label:** a plant or cutting with a picture in its header no longer shows the source of
+  that picture as a strip at the bottom of the window.
 - **Public demo shows only what works:** pages, record menus and the command palette of a read-only
   demo no longer offer actions that cannot be saved, such as New, Edit or Add photo. Addresses of
   forms open the page they belong to. Nothing changes in a normal installation.
