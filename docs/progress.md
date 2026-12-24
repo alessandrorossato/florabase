@@ -2,6 +2,20 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — Batch beta16-e (fifth of beta.16)
+
+- `ci/batch-beta16-e` from `origin/main` `fe2693d7`: PostgreSQL 18.7 image, the public demo without
+  actions that cannot be saved, the Account and spreadsheet import pages, one layout for the three
+  Geography maps, and the toolbar, picker, lineage and record Overview fixes. No migration.
+  Manifest: [batch-beta16-e.json](release/evidence/batches/batch-beta16-e.json).
+- On the joined sources with rebuilt images: static checks, 2,331 frontend tests, 1,954 backend unit
+  tests (coverage 90.31%), 1,084 integration tests on PostgreSQL 18.7, the workflow stages and the
+  local release rehearsal passed.
+- Looked at in Chromium on a disposable instance with a copy of the DEV data (1853 and 390 px): the
+  maps, record Overviews, directories, Account and Import; the Taxonomy tree has one root, Plantae.
+- Open: the photo source label of a plant that shows its identity cover lies at the bottom of the
+  window (already in beta.15); DEV moves to PostgreSQL 18.7 after the merge.
+
 ## 2026-12-24 — Account page and spreadsheet import (`fix/settings-account-import`)
 
 - From `c183857d` (writer `claude-settings-account-import`); frontend, tests and documentation only,
