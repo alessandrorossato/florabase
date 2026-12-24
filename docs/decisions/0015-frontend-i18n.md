@@ -16,6 +16,7 @@ translations, no language picker, and the rendered output stays exactly as befor
 1. **Library: FormatJS `react-intl` 12.2.3** (BSD-3-Clause, with `intl-messageformat`; the
    operator accepted BSD-3 on 04/12/2026). It is the smallest ICU-native option measured in Phase 1
    (7.8 kB gzip with precompiled messages, against 23 kB for i18next and 36 kB for i18next with ICU).
+   The pin moved to 13.0.0 on 24/12/2026: the built application is unchanged.
 2. **Precompiled catalogs.** `frontend/src/i18n/locales/en/<area>.json` holds flat keys per source
    area. The Vite plugin `florabase-i18n-catalogs` (`frontend/vite.config.ts`) parses each message
    at build time: plain text ships as a string, messages with arguments or tags ship as an ICU AST,

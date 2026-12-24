@@ -2,6 +2,16 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — react-intl 13 (`fix/deps-2026-12e`)
+
+- From `origin/main` `834c3225` (writer `claude-deps-2026-12e`; no migration, no application code). Replaces
+  Dependabot #319: `react-intl` 12.2.3 → 13.0.0, with `@formatjs/intl` 6.2.1 → 6.2.3 and `intl-messageformat`
+  12.2.1 → 13.0.0. `@formatjs/icu-messageformat-parser` stays 3.5.23; the backend locks did not change.
+- The breaking change upstream concerns `@formatjs/ts-transformer`, which Florabase does not use. The published
+  packages differ only in `package.json` and the script-tag bundles, which Florabase does not import.
+- Two production builds from the same source, one per version: 344 of 345 files are byte-identical. Only
+  `THIRD_PARTY_NOTICES.txt` differs, in the version numbers of its paths.
+
 ## 2026-12-24 — v0.1.0-beta.16 publication record
 
 - On `docs/beta-16-publication` from `origin/main` `e3402c64` (writer `claude-pub16`; docs only).
