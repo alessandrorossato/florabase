@@ -550,7 +550,9 @@
   .taxonomy-mobile-jump.control-action {
     display: none;
   }
-  .taxonomy-screen :is(button, a, input, summary):focus-visible,
+  /* A field inside .search-control shows its ring on the whole control. */
+  .taxonomy-screen
+    :is(button, a, input:not(.search-control > input), summary):focus-visible,
   .taxonomy-screen :is(.taxonomy-browser, .taxonomy-inspector):focus-visible {
     outline: 3px solid var(--focus-ring);
     outline-offset: 3px;

@@ -350,10 +350,19 @@ test("cover draft dismissal and source switching require explicit discard while 
   await user.click(
     await screen.findByRole("button", { name: "Set cover image" }),
   );
+  const outside = { clientX: -10, clientY: -10 };
+  fireEvent.click(screen.getByRole("dialog"), outside);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Set cover image" }));
   await user.click(screen.getByRole("button", { name: "Use external image" }));
   const imageUrl = screen.getByLabelText(/Image URL/);
   await user.type(imageUrl, "https://images.example.test/draft.jpg");
   await user.keyboard("{Escape}");
+  expect(
+    await screen.findByText("Discard unsaved cover changes?"),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Continue editing" }));
+  fireEvent.click(screen.getByRole("dialog"), outside);
   expect(
     await screen.findByText("Discard unsaved cover changes?"),
   ).toBeVisible();

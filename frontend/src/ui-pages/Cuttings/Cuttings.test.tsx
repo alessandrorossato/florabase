@@ -1,5 +1,6 @@
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -846,7 +847,10 @@ test.each([
 );
 
 /** Answers the reads a cutting page makes; `save` answers every write. */
-function stubCuttings(detail: object, save: () => Response) {
+function stubCuttings(
+  detail: object,
+  save: () => Response | Promise<Response>,
+) {
   const fetch = vi.fn((path: string, options?: RequestInit) => {
     if (options?.method && options.method !== "GET")
       return Promise.resolve(save());
@@ -989,6 +993,43 @@ test("an edited rooting attempt checks its outcome before saving (FORM-VALIDATIO
   );
 });
 
+test("the cutting editor closes on a click outside, asks first when changed and stays while saving", async () => {
+  stubCuttings(
+    { lifecycle: "active", quantity: { value: 4, is_approximate: false } },
+    () => new Promise<Response>(() => undefined),
+  );
+  show({ route: "lots", id: "lot" });
+  const user = userEvent.setup();
+  const outside = { clientX: -10, clientY: -10 };
+  const editor = () =>
+    screen.queryByRole("dialog", { name: "Edit vegetative lot" });
+  const open = async () => {
+    await user.click(
+      await screen.findByRole("button", { name: "Edit vegetative lot" }),
+    );
+    return screen.getByRole("dialog", { name: "Edit vegetative lot" });
+  };
+
+  fireEvent.click(await open(), outside);
+  await waitFor(() => {
+    expect(editor()).toBeNull();
+  });
+
+  const dialog = await open();
+  await user.type(within(dialog).getByLabelText(/label/i), " two");
+  fireEvent.click(dialog, outside);
+  expect(
+    await screen.findByRole("dialog", { name: "Discard unsaved changes?" }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Continue editing" }));
+
+  await user.click(within(dialog).getByRole("button", { name: "Save lot" }));
+  fireEvent.click(dialog, outside);
+  expect(
+    screen.queryByRole("dialog", { name: "Discard unsaved changes?" }),
+  ).toBeNull();
+  expect(dialog).toBeVisible();
+});
 test("a refused start marks the quantity it concerns (FORM-VALIDATION-001)", async () => {
   stubCuttings(
     { lifecycle: "active", quantity: { value: 4, is_approximate: false } },

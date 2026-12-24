@@ -489,3 +489,13 @@ test("the taxonomy review panel keeps the workspace height so it can scroll (TAX
   expect(rule).toContain("overflow: clip");
   expect(rule).toContain("align-items: stretch");
 });
+
+test("the record lineage chain and the Explore lineage share no class name", () => {
+  // Both sheets stay loaded once visited, so a shared name restyles the other page.
+  const classes = (file: string) =>
+    new Set(readFileSync(file, "utf8").match(/\.lineage-[\w-]+/g));
+  const explore = classes("src/lineage/identity-lineage.css");
+  const record = classes("src/components/detail/detail-redesign.css");
+  expect(record.size).toBeGreaterThan(0);
+  expect([...record].filter((name) => explore.has(name))).toEqual([]);
+});

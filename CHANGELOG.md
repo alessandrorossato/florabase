@@ -26,6 +26,12 @@ to know.
 
 ### Changed
 
+- **Small fixes to lists and record pages:** the List/Gallery switch and the search fields have the
+  height of the buttons beside them, also in Acquisitions. **Something happened to my plants** shows
+  the names again beside the checkboxes. The Lineage tab no longer draws labels over names after a
+  visit to Explore. The cutting, stored material, new location and cover windows close with a click
+  outside, and still ask first when something changed. In Taxonomy, genera such as *Lactuca* are
+  back under their family instead of outside the tree.
 - **Public demo shows only what works:** pages, record menus and the command palette of a read-only
   demo no longer offer actions that cannot be saved, such as New, Edit or Add photo. Addresses of
   forms open the page they belong to. Nothing changes in a normal installation.

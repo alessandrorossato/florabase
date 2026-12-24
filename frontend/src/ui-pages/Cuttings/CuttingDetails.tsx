@@ -1043,7 +1043,12 @@ function SaveDialog({
   }
   return (
     <>
-      <TaskDialog title={title} returnFocusTo={returnFocusTo} onClose={dismiss}>
+      <TaskDialog
+        title={title}
+        returnFocusTo={returnFocusTo}
+        dismissOnBackdrop
+        onClose={dismiss}
+      >
         <FormLayout
           errors={errors}
           pending={busy}

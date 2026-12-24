@@ -303,6 +303,7 @@ export function BotanicalIdentityCover({
               ? t("botanicalIdentityCover.changeIdentityCover")
               : t("botanicalIdentityCover.setIdentityCover")
           }
+          dismissOnBackdrop
           onClose={dismissEditor}
         >
           <FormLayout

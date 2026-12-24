@@ -111,10 +111,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
   });
 
   return (
-    <section
-      aria-labelledby="acquisitions-title"
-      className="workspace ui-page acquisitions-page"
-    >
+    <section aria-labelledby="acquisitions-title" className="workspace ui-page">
       <PageFrame
         title={t("acquisitionsScreen.acquisitions")}
         titleId="acquisitions-title"
@@ -128,6 +125,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
               <DirectorySearch
                 id="acquisition-search"
                 label={t("acquisitionsScreen.searchAcquisitions")}
+                hideLabel
                 placeholder={t("acquisitionsScreen.accessionCollectorOrNumber")}
                 value={query}
                 onChange={setQuery}
@@ -357,7 +355,7 @@ function AcquisitionPage({ id }: { id: string }) {
   }
 
   return (
-    <section className="acquisitions-page" aria-labelledby="acquisition-title">
+    <section className="acquisition-detail" aria-labelledby="acquisition-title">
       {staleRefresh && (
         <StaleNotice onRetry={reload} pending={state.refresh === "pending"} />
       )}

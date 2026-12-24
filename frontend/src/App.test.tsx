@@ -2177,6 +2177,20 @@ test("primary navigation opens an empty accessible location directory", async ()
     screen.queryByRole("dialog", { name: "New location" }),
   ).not.toBeInTheDocument();
   expect(newLocation).toHaveFocus();
+
+  // A click outside closes an untouched form and asks about a changed one.
+  const outside = { clientX: -10, clientY: -10 };
+  const dialog = () => screen.getByRole("dialog", { name: "New location" });
+  await user.click(newLocation);
+  fireEvent.click(dialog(), outside);
+  expect(
+    screen.queryByRole("dialog", { name: "New location" }),
+  ).not.toBeInTheDocument();
+  await user.click(newLocation);
+  await user.type(screen.getByLabelText("Name"), "Shed");
+  fireEvent.click(dialog(), outside);
+  await answerDiscard(user, "keep");
+  expect(screen.getByLabelText("Name")).toHaveValue("Shed");
 });
 
 test("location hierarchy renders paths and supports keyboard selection", async () => {

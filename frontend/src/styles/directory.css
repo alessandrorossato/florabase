@@ -180,36 +180,37 @@
     margin: 0;
     overflow-wrap: anywhere;
   }
+  /* Joined buttons, each as tall as the other controls of the toolbar. */
   .ui-view-switcher {
     display: inline-flex;
     align-items: stretch;
-    gap: 0;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-small);
-    overflow: hidden;
-    background: var(--surface);
   }
   .ui-view-switcher .control-action {
-    border: 0;
+    margin: 0;
     border-radius: 0;
     box-shadow: none;
+    font-weight: 500;
+  }
+  .ui-view-switcher .control-action:first-child {
+    border-start-start-radius: var(--radius-small);
+    border-end-start-radius: var(--radius-small);
+  }
+  .ui-view-switcher .control-action:last-child {
+    border-start-end-radius: var(--radius-small);
+    border-end-end-radius: var(--radius-small);
   }
   .ui-view-switcher .control-action + .control-action {
-    border-inline-start: 1px solid var(--border);
+    border-inline-start: 0;
   }
   .ui-view-switcher .control-action[aria-pressed="true"] {
-    background: var(--primary-subtle);
-    color: var(--primary);
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
     font-weight: 600;
   }
-  .ui-view-switcher .control-action[aria-pressed="false"] {
-    background: transparent;
-    color: var(--text-muted);
-    border-color: transparent;
-  }
-  .ui-view-switcher .control-action[aria-pressed="false"]:hover {
-    background: var(--surface-hover);
-    color: var(--text);
+  .ui-view-switcher .control-action:focus-visible {
+    position: relative;
+    z-index: var(--z-base);
   }
   @media (max-width: 75rem) {
     .ui-directory-frame--selected {

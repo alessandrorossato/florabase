@@ -1571,6 +1571,7 @@ export function LocationScreen({
               ? t("locationScreen.newChildLocation")
               : t("locationScreen.newLocation")
           }
+          dismissOnBackdrop
           onClose={dismissCreate}
         >
           <div ref={creationPanelRef}>

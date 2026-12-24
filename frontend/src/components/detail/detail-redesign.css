@@ -619,7 +619,7 @@
     font-size: 1.125rem;
   }
 
-  .lineage-node {
+  .lineage-chain-node {
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
@@ -631,23 +631,23 @@
     color: var(--text);
   }
 
-  .lineage-node--current {
+  .lineage-chain-node--current {
     border-color: var(--primary);
     background: var(--primary-subtle);
   }
 
-  .lineage-node__kind {
+  .lineage-chain-node__kind {
     font: var(--type-eyebrow);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--text-muted);
   }
 
-  .lineage-node__name {
+  .lineage-chain-node__name {
     font: var(--type-strong);
   }
 
-  .lineage-node__status {
+  .lineage-chain-node__status {
     font: var(--type-small);
     color: var(--text-muted);
   }
