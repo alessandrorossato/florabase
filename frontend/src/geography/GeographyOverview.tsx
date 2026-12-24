@@ -12,6 +12,7 @@ import { recordHref, uniqueRecords } from "../provenance-map/model";
 import { listRepresentedIdentities } from "../species-distribution/api";
 import "./geography.css";
 import { PageFrame } from "../components/PageFrame";
+import { MapSwitch } from "../maps/MapSwitch";
 import { geographyPageMeta } from "./routes";
 import { getT } from "../i18n";
 import { geographyCatalog } from "../i18n/catalogs/geography";
@@ -253,6 +254,7 @@ export function GeographyOverview() {
     >
       <PageFrame
         {...geographyPageMeta("overview")}
+        siblings={<MapSwitch />}
         description={t(
           "geographyOverview.geographicEvidenceBotanicalDistributionAnd",
         )}
@@ -268,24 +270,24 @@ export function GeographyOverview() {
         {t("geographyOverview.geographicCoverage")}
       </h3>
       <div className="geography-destinations">
-        <section aria-labelledby="geography-native-title">
+        <section aria-labelledby="geography-origins-title">
           <div className="geography-summary-heading">
-            <h4 id="geography-native-title">
-              {t("geographyOverview.nativeRanges")}
+            <h4 id="geography-origins-title">
+              {t("geographyOverview.collectionOrigins")}
             </h4>
             <p className="geography-summary-description">
-              {t("geographyOverview.structuredNativeAreaAssertionsSeparate")}
+              {t("geographyOverview.operatorConfirmedOriginsSeparateFrom")}
             </p>
           </div>
           <div className="geography-summary-body">
-            <EvidenceSummary load={nativeSummary} />
+            <EvidenceSummary load={originsSummary} />
           </div>
           <ActionLink
-            href="#/geography/native-ranges"
+            href="#/geography/origins"
             className="button-link button--secondary"
             icon="layers"
           >
-            {t("geographyOverview.exploreNativeRanges")}
+            {t("geographyOverview.exploreCollectionOrigins")}
           </ActionLink>
         </section>
         <section aria-labelledby="geography-distribution-title">
@@ -308,24 +310,24 @@ export function GeographyOverview() {
             {t("geographyOverview.exploreSpeciesDistribution")}
           </ActionLink>
         </section>
-        <section aria-labelledby="geography-origins-title">
+        <section aria-labelledby="geography-native-title">
           <div className="geography-summary-heading">
-            <h4 id="geography-origins-title">
-              {t("geographyOverview.collectionOrigins")}
+            <h4 id="geography-native-title">
+              {t("geographyOverview.nativeRanges")}
             </h4>
             <p className="geography-summary-description">
-              {t("geographyOverview.operatorConfirmedOriginsSeparateFrom")}
+              {t("geographyOverview.structuredNativeAreaAssertionsSeparate")}
             </p>
           </div>
           <div className="geography-summary-body">
-            <EvidenceSummary load={originsSummary} />
+            <EvidenceSummary load={nativeSummary} />
           </div>
           <ActionLink
-            href="#/geography/origins"
+            href="#/geography/native-ranges"
             className="button-link button--secondary"
             icon="layers"
           >
-            {t("geographyOverview.exploreCollectionOrigins")}
+            {t("geographyOverview.exploreNativeRanges")}
           </ActionLink>
         </section>
       </div>

@@ -156,6 +156,10 @@ preserves other views. GEOGRAPHY-002 and provider contracts remain untouched.
 
 ## Presentation, accessibility and privacy
 
+Since beta.16 the page uses the layout shared by the three Geography maps
+([species distribution](species-distribution.md#shared-map-layout)); it replaces the arrangement
+described below where they differ. **By place / By species** is in the map's control bar.
+
 MAPS-FOUNDATION-001 follows the delivered Seeds/Sowings/Plants PageHeader grammar: Explore eyebrow,
 Native ranges title, short subtitle, and a wide scientific/common/cultivar search beside Filters
 and Choose species; saved views are the row below. Search uses the same durable collection query and never removes
@@ -240,10 +244,8 @@ visible feedback, without arbitrary truncation/substitution. Saved v1 state stor
 IDs/categories; the previous singular UUID v1 form remains readable and normalises to one ID.
 Defaults and transient paging/geometry/errors remain omitted. No migration beyond 0038 is added.
 
-Desktop Explore: Botanical identities, Media, Geography, then lightweight **Maps** text followed
-by Species distribution, Native ranges, Collection origins. Maps has no disclosure/action/route.
-Geography stays outside Maps because it manages GeographicPlace and ProvenanceSite reference data.
-Mobile retains the same destinations in a flat menu. Routes and SavedView identifiers are unchanged.
+The side panel lists only **Geography**. The three maps open from the Geography page, from the switch
+beside each map's title and from the command palette. Routes and SavedView identifiers are unchanged.
 
 Future provider-backed native ranges and the later whole-application review are planning only;
 see [the official Kew candidate audit](../../archive/ENRICHMENT-001/native-range-enrichment-audit.md) and [roadmap](../../product/product-roadmap.md).

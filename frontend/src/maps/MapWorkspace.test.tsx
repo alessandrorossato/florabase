@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test } from "vitest";
+import { MapFrame, MapPanel } from "./MapFrame";
 import { MapWorkspace } from "./MapWorkspace";
 
 afterEach(cleanup);
@@ -24,7 +25,11 @@ test("pane switching preserves mounted selection and focus without changing loca
   const user = userEvent.setup();
   const before = window.location.href;
   const { container } = render(
-    <MapWorkspace browserLabel="Species list" browser={<LocalChoice />}>
+    <MapWorkspace
+      label="Example map"
+      browserLabel="Species list"
+      browser={<LocalChoice />}
+    >
       <p>Map evidence</p>
     </MapWorkspace>,
   );
@@ -44,7 +49,7 @@ test("pane switching preserves mounted selection and focus without changing loca
 
 test("canvas-only composition leaves the full map available without an empty side panel", () => {
   const { container } = render(
-    <MapWorkspace>
+    <MapWorkspace label="Example map">
       <p>Map evidence</p>
     </MapWorkspace>,
   );
@@ -55,4 +60,70 @@ test("canvas-only composition leaves the full map available without an empty sid
   expect(
     container.querySelector(".maps-workspace__browser"),
   ).not.toBeInTheDocument();
+});
+
+function ExampleMap() {
+  return (
+    <>
+      <MapFrame
+        label="Example map"
+        toolbar={<button type="button">Map action</button>}
+        footer={<p>Sources</p>}
+      >
+        <p>Drawing</p>
+      </MapFrame>
+      <MapPanel>
+        <p>Selected place</p>
+      </MapPanel>
+    </>
+  );
+}
+
+test("a map puts its controls in the page's bar and its details in the page's panel", () => {
+  const { container } = render(
+    <MapWorkspace label="Example map" browserLabel="Places" browser={null}>
+      <ExampleMap />
+    </MapWorkspace>,
+  );
+  const bars = container.querySelectorAll(".map-frame__toolbar");
+  expect(bars).toHaveLength(1);
+  expect(bars[0]).toContainElement(
+    screen.getByRole("button", { name: "Map action" }),
+  );
+  expect(screen.getAllByRole("button", { name: /Full screen/ })).toHaveLength(
+    1,
+  );
+  expect(container.querySelector(".maps-workspace__browser")).toContainElement(
+    screen.getByText("Selected place"),
+  );
+});
+
+test("a map outside a map page brings its own bar and full screen", () => {
+  const { container } = render(<ExampleMap />);
+  expect(container.querySelector(".map-frame__toolbar")).toContainElement(
+    screen.getByRole("button", { name: "Map action" }),
+  );
+  expect(screen.getByRole("button", { name: /Full screen/ })).toBeVisible();
+  expect(screen.getByText("Sources")).toBeVisible();
+});
+
+test("choosing something to show brings the map pane back", async () => {
+  const user = userEvent.setup();
+  const page = (chosen?: string) => (
+    <MapWorkspace
+      label="Example map"
+      browserLabel="Species list"
+      browser={null}
+      revealMapFor={chosen}
+    >
+      <p>Map evidence</p>
+    </MapWorkspace>
+  );
+  const { container, rerender } = render(page());
+  await user.click(screen.getByRole("button", { name: "Species list" }));
+  rerender(page("one"));
+  expect(container.firstChild).toHaveAttribute("data-pane", "map");
+  await user.click(screen.getByRole("button", { name: "Species list" }));
+  rerender(page());
+  expect(container.firstChild).toHaveAttribute("data-pane", "browser");
 });

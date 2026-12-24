@@ -26,6 +26,13 @@ to know.
 
 ### Changed
 
+- **Clearer spreadsheet import and Account page:** the first step of **Import a spreadsheet** shows
+  which columns to prepare, with an Excel example to download; the CSV files by item type are under
+  **Advanced**. On a computer, Account shows password, tokens and devices side by side.
+- **One layout for the three maps:** Collection origins, Species distribution and
+  Native ranges share the same page: key numbers, map, side panel, legend and full screen are in the
+  same place. A three-part switch beside the title moves between them. The side panel now has only
+  **Geography**; the maps open from its page and from search. Addresses and saved views do not change.
 - **Public demo shows only what works:** pages, record menus and the command palette of a read-only
   demo no longer offer actions that cannot be saved, such as New, Edit or Add photo. Addresses of
   forms open the page they belong to. Nothing changes in a normal installation.

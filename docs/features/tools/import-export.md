@@ -286,10 +286,12 @@ creating one collection record type per sheet (**Plants**, **Plant groups**, or 
 ### Using the wizard
 
 Settings → Import / Export → **Import a spreadsheet** opens six steps; the per-type CSV import stays
-below it, marked **Advanced**.
+below it, in the closed block **Advanced: CSV files by item type**.
 
-1. **Upload** a `.csv` or `.xlsx` file; pick the sheet and the header row when needed.
-2. **Row type**: Plant, Plant group or Seed lot.
+1. **Prepare**: Plant, Plant group or Seed lot, with the useful columns, an example table and
+   **Download example** (a static `.xlsx` per row type, `frontend/src/import-export/examples/`).
+2. **Upload** a `.csv` or `.xlsx` file; pick the sheet and the header row when needed. A CSV must be
+   separated by commas: a semicolon file is read as one column.
 3. **Columns**: each column shows sample values and a Florabase field (or Ignore). Scientific name is
    required and a field can be used once. The last mapping for the same headers and row type is
    remembered in this browser only.

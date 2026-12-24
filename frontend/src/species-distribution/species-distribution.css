@@ -1,37 +1,4 @@
 @layer features {
-  .species-distribution .maps-workspace {
-    grid-template-columns: minmax(0, 7fr) minmax(16rem, 3fr);
-    gap: var(--space-4);
-  }
-  .distribution-overview > span {
-    color: var(--text-muted);
-  }
-  .distribution-map-placeholder {
-    min-height: 24rem;
-    padding: var(--space-6);
-    background: var(--surface-subtle);
-    border: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;
-    gap: var(--space-3);
-  }
-  .distribution-map-placeholder > * {
-    max-width: 38rem;
-    margin: 0;
-  }
-  .distribution-inspector {
-    display: grid;
-    gap: var(--space-3);
-    margin-bottom: var(--space-4);
-  }
-  .distribution-inspector > * {
-    margin: 0;
-  }
-  .distribution-inspector code {
-    overflow-wrap: anywhere;
-  }
   /* UI-POLISH-005: the species chooser lives inline at the top of the inspector, like the
    Places list in Native ranges, instead of a modal of large cards. */
   .distribution-browser {
@@ -51,101 +18,12 @@
     justify-content: space-between;
     gap: var(--space-1) var(--space-3);
   }
-  .species-distribution .distribution-browser__heading > h3 {
-    margin: 0;
-    font: var(--type-h3);
-  }
-  .distribution-identities {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    position: relative;
-    max-block-size: 18rem;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-normal);
-    background: var(--surface);
-  }
-  .distribution-identities > li + li {
-    border-block-start: 1px solid var(--border);
-  }
-  .distribution-choice {
-    inline-size: 100%;
-    min-block-size: 2.75rem;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: 0 var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border: 0;
-    color: var(--text);
-    text-align: start;
-    white-space: normal;
-    font: var(--type-small);
-  }
-  .distribution-choice__name {
-    font: var(--type-body);
-    overflow-wrap: anywhere;
-  }
-  .distribution-choice__common {
-    grid-column: 1;
-    color: var(--text-muted);
-  }
-  .distribution-choice__readiness {
-    grid-column: 2;
-    grid-row: 1;
-    color: var(--text-muted);
-    font: var(--type-small);
-    text-align: end;
-  }
-  .distribution-choice__readiness[data-ready="true"] {
-    color: var(--primary);
-  }
-  .distribution-choice:hover,
-  .distribution-choice:focus-visible {
-    background: var(--surface-hover);
-  }
   .distribution-browser > .actions {
     justify-content: space-between;
     align-items: center;
   }
   .distribution-browser > .field-help {
     font: var(--type-small);
-  }
-  .distribution-inspector__eyebrow {
-    font: var(--type-label, var(--type-small));
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-muted);
-  }
-  .distribution-overview__metric strong {
-    font: var(--type-strong);
-  }
-  .species-distribution .occurrence-density-map {
-    min-height: 24rem;
-    height: clamp(24rem, 52vh, 34rem);
-    background: var(--surface-subtle);
-  }
-  .species-distribution .map-canvas-card {
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-small);
-  }
-  .species-distribution .occurrence-density-legend {
-    padding: var(--space-3);
-    color: var(--text);
-    font: var(--type-small);
-  }
-  .species-distribution .occurrence-density-scale {
-    border-radius: 0;
-  }
-  .species-distribution .map-provider-note {
-    padding: 0 var(--space-3);
-    font: var(--type-small);
-    color: var(--text-muted);
   }
   .distribution-evidence {
     margin-block: var(--space-3);
@@ -164,70 +42,8 @@
     margin: 0;
     overflow-wrap: anywhere;
   }
-  @media (max-width: 64rem) {
-    .species-distribution .maps-workspace {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  @media (max-width: 30rem) {
-    .species-distribution .occurrence-density-map {
-      min-height: 20rem;
-      height: 45vh;
-    }
-    .distribution-map-placeholder {
-      min-height: 20rem;
-      padding: var(--space-4);
-    }
-    .species-distribution .occurrence-density-legend {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-    .species-distribution .occurrence-density-scale {
-      grid-column: 1 / -1;
-      grid-row: 2;
-    }
-  }
-  .species-distribution .distribution-map-title {
-    margin: 0 0 var(--space-2);
-    font: var(--type-h3);
-  }
-  .species-distribution
-    .maps-workspace__browser
-    > .distribution-inspector
-    > h3 {
-    margin-block: 0;
-  }
   .species-distribution .detail-list {
     gap: var(--space-3);
-  }
-  .species-distribution .map-canvas-card > .notice {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    margin: 0;
-  }
-  .species-distribution .map-canvas-card > .notice p {
-    flex: 1 1 15rem;
-    margin: 0;
-    font: var(--type-small);
-  }
-  .species-distribution .directory-tools .directory-search {
-    flex: 1 1 18rem;
-    min-width: min(12rem, 100%);
-  }
-  @media (max-width: 30rem) {
-    .distribution-overview {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-1) var(--space-2);
-    }
-    .distribution-overview__metric {
-      font: var(--type-small);
-    }
-    .distribution-overview > span {
-      grid-column: 1 / -1;
-    }
   }
   .occurrence-evidence-actions {
     display: grid;
@@ -251,15 +67,6 @@
   }
   .occurrence-primary-counts {
     margin-block: var(--space-3);
-  }
-  @media (min-width: 64.001rem) {
-    .species-distribution .maps-workspace__browser {
-      max-height: calc(100dvh - 17rem);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      scrollbar-gutter: stable;
-      padding-inline-end: var(--space-2);
-    }
   }
   .distribution-context {
     display: flex;

@@ -218,6 +218,7 @@ Create and edit use the same form: one page, every section visible, no tabs. The
 - **`FormLayout`** owns the `<form noValidate>`, the errors, focus and the action bar. Pass `errors` (`FormError[]`),
   `pending`, `cancel` and `submit`. The bar is sticky on phones, stays above the on-screen keyboard, and shows Cancel
   first and the primary submit last. With two submits, put the primary first in the source: Enter uses the first one.
+  The bar has the page colour; a container with another background sets `--form-surface` to it.
 - **`Field`** renders the label, required mark, help and error of one control, and gives it `id`, `name`,
   `aria-invalid` and `aria-describedby`. `FieldGroup` does the same for a set of controls. Pickers and date fields take
   `fieldName`.

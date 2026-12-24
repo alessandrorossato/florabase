@@ -102,6 +102,9 @@ test("navigates, validates row issues, retries and explicitly confirms the revie
       { timeout: 5000 },
     ),
   ).toBeVisible();
+  // Secondary to the spreadsheet wizard: closed until asked for.
+  expect(screen.getByText("Import CSV")).not.toBeVisible();
+  await user.click(screen.getByText("Advanced: CSV files by item type"));
   const steps = screen.getByRole("list", { name: "Import steps" });
   expect(within(steps).getByText("Template").closest("li")).toHaveAttribute(
     "aria-current",
@@ -327,6 +330,7 @@ test("guides a human Supplier import and requires a reviewed update choice", asy
 
   render(<App />);
   await openSection(user, "Import / Export");
+  await user.click(await screen.findByText("Advanced: CSV files by item type"));
   await user.selectOptions(
     await screen.findByLabelText("Item type"),
     "suppliers",

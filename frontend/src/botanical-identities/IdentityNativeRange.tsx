@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { getNativeSelection, type SelectedRanges } from "../native-ranges/api";
+import { MapWorkspace } from "../maps/MapWorkspace";
 import { loadGeometry } from "../native-ranges/geometry";
 import {
   NativeCoverageMap,
@@ -99,18 +100,23 @@ export function IdentityNativeRange({ id }: { id: string }) {
         <p>{t("identityNativeRange.noStructuredNativeRangeIs")}</p>
       ) : (
         <>
-          <NativeCoverageMap
-            territories={data.territories.map((territory) => ({
-              ...territory,
-              identity_ids: [id],
-            }))}
-            identities={[data.identity]}
-            comparisonIds={[id]}
-            scopeLabel={t("identityNativeRange.currentBotanicalIdentity")}
-            geometry={geometry}
-            selected
-            retry={retry}
-          />
+          <MapWorkspace
+            label={t("identityNativeRange.nativeRangeMap")}
+            browserLabel={t("identityNativeRange.inspector")}
+          >
+            <NativeCoverageMap
+              territories={data.territories.map((territory) => ({
+                ...territory,
+                identity_ids: [id],
+              }))}
+              identities={[data.identity]}
+              comparisonIds={[id]}
+              scopeLabel={t("identityNativeRange.currentBotanicalIdentity")}
+              geometry={geometry}
+              selected
+              retry={retry}
+            />
+          </MapWorkspace>
           <h4>{t("identityNativeRange.recordedAreas")}</h4>
           <ul>
             {data.ranges.map((range) => (

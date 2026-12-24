@@ -2,6 +2,51 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — Account page and spreadsheet import (`fix/settings-account-import`)
+
+- From `c183857d` (writer `claude-settings-account-import`); frontend, tests and documentation only,
+  no migration, no contract change.
+- **Account:** the dark band was the form action bar, painted with the page colour on a card. The bar
+  now reads `--form-surface`, set by the settings cards, dialogs and Record steps. Password is on the
+  left, tokens and devices on the right; one column below 80rem. At 1853x927 with no token and one
+  device the page fits without scrolling (it was 1330 px high).
+- **Import a spreadsheet:** the row type comes first and shows the useful columns, an example table and
+  **Download example**, a static `.xlsx` per type. The backend suite runs the same files through the
+  real mapping and check; both suites pin their SHA-256. The per-type CSV import and export are in a
+  closed **Advanced** block.
+- Checked in Chromium, desktop and phone, dark and light, and all six steps with the downloaded
+  Seed lot example. Checks: `make format-check`, `make lint`, `make typecheck`, `make doc-links`, all
+  frontend tests (2,308) on the first commit, and after the review fixes the import and text tests
+  again, with `test_import_wizard.py` (25). Independent review passed. FULL not run.
+- The date columns of the examples are Text: Excel turns a typed `2024-03` into a full date, and the
+  import would then keep a day nobody wrote.
+- Open: a CSV separated by semicolons (Excel in Italian) is read as one column; it needs a backend
+  change. Without the WFO source, the names step shows a general server error, as before; the import
+  still works.
+
+## 2026-12-24 — One layout for the three Geography maps (`feat/geography-maps`)
+
+- Branch from `c183857d` (writer `claude-geography-maps`; frontend and documentation only, no
+  migration, no contract change). Step 1 of the operator's request to make the three maps uniform.
+- `MapSwitch` (three links) is in the header of each map and of Geography. The side panel lists only
+  Geography, current on all maps; `Destination.pages` keeps the maps in the command palette and in
+  Recent. Canonical and legacy addresses, breadcrumbs and saved views are unchanged.
+- `MapWorkspace` is the one frame: control bar, map, legend and notes, side panel, full screen with
+  the panel. `MapFrame`, `MapPanel` and `MapMetrics` replace the three separate layouts.
+- The Native ranges map has no browser tooltip; its name stays for assistive technology. On a phone
+  the **Mapped territories** number opens the panel it points to.
+- Measured in Chromium at 1853x927, 1280x800 and 390x844 on synthetic data: switch, search, numbers,
+  map and panel have the same position and size on the three pages. Choosing a species or a filter
+  adds the row of saved views, as in every directory, and moves the map down by its height.
+- Checks: Prettier, ESLint, the stylelint ratchet and `tsc -b` in the quality image, the whole frontend
+  suite in shards (2,314 tests) and `make doc-links`. Not run: the FULL gate, a real phone.
+- Independent review: full screen was broken for maps outside the three pages, and could cut off the
+  notes of Native ranges; both fixed, with the smaller findings. Full screen was then measured on the
+  three pages, Provenance sites and an identity's range and occurrence maps at 1280x813, 1920x813
+  and 844x388.
+- Open (step 2, not started): one base map and projection, and keeping the chosen species when
+  switching.
+
 ## 2026-12-23 — PostgreSQL 18.7 (`fix/postgres-18-7`)
 
 - Image `18.7-alpine3.24-florabase.10` from the upstream tag `18.7-alpine3.24` (52 CVEs fixed in the

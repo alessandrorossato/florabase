@@ -1,6 +1,11 @@
 {
   "hoverPhotos.photosOnHover": "Photos on hover",
+  "mapSwitch.collectionOrigins": "Collection origins",
+  "mapSwitch.geographyMaps": "Geography maps",
+  "mapSwitch.nativeRanges": "Native ranges",
+  "mapSwitch.speciesDistribution": "Species distribution",
   "mapWorkspace.mapEvidence": "Map & evidence",
   "mapWorkspace.mapWorkspaceView": "Map workspace view",
+  "mapWorkspace.nothingToShow": "Details appear here when there is something to show on the map.",
   "useHoverPhotos.florabaseMapHoverPhotosV1": "florabase.map-hover-photos.{page}.v1"
 }

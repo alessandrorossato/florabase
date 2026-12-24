@@ -118,8 +118,8 @@
     min-width: 0;
   }
 
-  .record-step-form .form-layout__actions {
-    background: var(--surface);
+  .record-step-form {
+    --form-surface: var(--surface);
   }
 
   .record-flow-links {

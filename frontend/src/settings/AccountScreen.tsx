@@ -413,6 +413,7 @@ export function AccountScreen({
       title={t("accountScreen.account")}
       titleId="account-heading"
       description={t("accountScreen.passwordTokensAndDevices")}
+      className="settings-content--account"
     >
       {authenticatedOwner && (
         <SettingsGroup
@@ -514,94 +515,98 @@ export function AccountScreen({
         </SettingsGroup>
       )}
 
-      {authenticatedOwner && !nativeMode && <ApiTokensPanel />}
+      <div className="settings-content__column">
+        {authenticatedOwner && !nativeMode && <ApiTokensPanel />}
 
-      {isAuthenticated && (
-        <SettingsGroup
-          id="connected-devices-heading"
-          title={t("accountScreen.connectedDevices")}
-          description={t("accountScreen.signedInAndroidAppSessions")}
-          scope="account"
-          actions={
-            devices.length > 0 && (
-              <button
-                type="button"
-                className="button--danger"
-                disabled={revokingAll || revokingId !== null}
-                onClick={() => {
-                  setConfirmingRevokeAll(true);
-                }}
-              >
-                {revokingAll
-                  ? t("accountScreen.revoking")
-                  : t("accountScreen.revokeAllDevices")}
-              </button>
-            )
-          }
-        >
-          {devicesError && (
-            <p className="notice notice--error" role="alert">
-              {devicesError}
-            </p>
-          )}
-          {devicesStatus && <p>{devicesStatus}</p>}
-          {devicesLoading ? (
-            <LoadingRegion label={t("accountScreen.loadingConnectedDevices")}>
-              <SettingsListSkeleton />
-            </LoadingRegion>
-          ) : devices.length === 0 ? (
-            <p className="device-sessions-empty">
-              {t("accountScreen.noMobileDevicesAreCurrently")}
-            </p>
-          ) : (
-            <ul className="device-sessions-list">
-              {devices.map((item) => (
-                <li key={item.id} className="device-sessions-item">
-                  <div className="device-sessions-meta">
-                    <div className="device-sessions-title">
-                      <strong>{item.device_label}</strong>
-                      {item.current && (
-                        <span className="device-sessions-badge">
-                          {t("accountScreen.thisDevice")}
-                        </span>
-                      )}
+        {isAuthenticated && (
+          <SettingsGroup
+            id="connected-devices-heading"
+            title={t("accountScreen.connectedDevices")}
+            description={t("accountScreen.signedInAndroidAppSessions")}
+            scope="account"
+            actions={
+              devices.length > 0 && (
+                <button
+                  type="button"
+                  className="button--danger"
+                  disabled={revokingAll || revokingId !== null}
+                  onClick={() => {
+                    setConfirmingRevokeAll(true);
+                  }}
+                >
+                  {revokingAll
+                    ? t("accountScreen.revoking")
+                    : t("accountScreen.revokeAllDevices")}
+                </button>
+              )
+            }
+          >
+            {devicesError && (
+              <p className="notice notice--error" role="alert">
+                {devicesError}
+              </p>
+            )}
+            {devicesStatus && <p>{devicesStatus}</p>}
+            {devicesLoading ? (
+              <LoadingRegion label={t("accountScreen.loadingConnectedDevices")}>
+                <SettingsListSkeleton />
+              </LoadingRegion>
+            ) : devices.length === 0 ? (
+              <p className="device-sessions-empty">
+                {t("accountScreen.noMobileDevicesAreCurrently")}
+              </p>
+            ) : (
+              <ul className="device-sessions-list">
+                {devices.map((item) => (
+                  <li key={item.id} className="device-sessions-item">
+                    <div className="device-sessions-meta">
+                      <div className="device-sessions-title">
+                        <strong>{item.device_label}</strong>
+                        {item.current && (
+                          <span className="device-sessions-badge">
+                            {t("accountScreen.thisDevice")}
+                          </span>
+                        )}
+                      </div>
+                      <span className="device-sessions-dates">
+                        {t("accountScreen.signedInLastSeen", {
+                          deviceTimestamp: formatDeviceTimestamp(
+                            item.created_at,
+                          ),
+                          deviceTimestamp2: formatDeviceTimestamp(
+                            item.last_seen_at,
+                          ),
+                        })}
+                      </span>
                     </div>
-                    <span className="device-sessions-dates">
-                      {t("accountScreen.signedInLastSeen", {
-                        deviceTimestamp: formatDeviceTimestamp(item.created_at),
-                        deviceTimestamp2: formatDeviceTimestamp(
-                          item.last_seen_at,
-                        ),
+                    <button
+                      type="button"
+                      className="button--danger"
+                      disabled={revokingAll || revokingId !== null}
+                      aria-label={t("accountScreen.revoke", {
+                        device_label: item.device_label,
                       })}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="button--danger"
-                    disabled={revokingAll || revokingId !== null}
-                    aria-label={t("accountScreen.revoke", {
-                      device_label: item.device_label,
-                    })}
-                    onClick={() => {
-                      void handleRevokeDevice(item);
-                    }}
-                  >
-                    {revokingId === item.id
-                      ? t("accountScreen.revoking")
-                      : t("accountScreen.revokePlain")}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </SettingsGroup>
-      )}
+                      onClick={() => {
+                        void handleRevokeDevice(item);
+                      }}
+                    >
+                      {revokingId === item.id
+                        ? t("accountScreen.revoking")
+                        : t("accountScreen.revokePlain")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SettingsGroup>
+        )}
 
-      {isAuthenticated && isNativeShell() && (
-        <Suspense fallback={null}>
-          <NativeRemindersSettings />
-        </Suspense>
-      )}
+        {isAuthenticated && isNativeShell() && (
+          <Suspense fallback={null}>
+            <NativeRemindersSettings />
+          </Suspense>
+        )}
+      </div>
       {confirmingRevokeAll && (
         <ConfirmDialog
           title={t("accountScreen.revokeAllDevices")}

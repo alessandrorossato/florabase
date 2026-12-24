@@ -16,6 +16,9 @@ import {
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { BotanicalName, DirectorySearch } from "../components/ReferenceUI";
+import { MapFrame, MapMessage, MapPanel } from "../maps/MapFrame";
+import { MapMetrics } from "../maps/MapMetrics";
+import { MapSwitch } from "../maps/MapSwitch";
 import { MapWorkspace } from "../maps/MapWorkspace";
 import { OccurrenceMapPanel } from "../occurrence-map/OccurrenceMapPanel";
 import { SavedViews } from "../saved-views/SavedViews";
@@ -66,15 +69,29 @@ function Representation({ identity }: { identity: RepresentedIdentity }) {
   );
 }
 
+/** The map's place while there is no map to draw. */
+function DistributionMessage({ children }: { children: ReactNode }) {
+  return (
+    <MapFrame
+      label={t("speciesDistributionScreen.occurrenceDensityMap")}
+      footer={
+        <p className="map-frame__note">
+          {t("speciesDistributionScreen.occurrenceRecordsShowObservedPresence")}
+        </p>
+      }
+    >
+      <MapMessage>{children}</MapMessage>
+    </MapFrame>
+  );
+}
+
 function SelectedIdentity({
   id,
   scope,
-  chooser,
   onClear,
 }: {
   id: string;
   scope: Scope;
-  chooser: ReactNode;
   onClear: () => void;
 }) {
   const auth = useAuth();
@@ -112,10 +129,7 @@ function SelectedIdentity({
   }, [authorized, capability, id, scope, attempt, sessionExpired]);
   if (error)
     return (
-      <MapWorkspace
-        browserLabel={t("speciesDistributionScreen.inspector")}
-        browser={chooser}
-      >
+      <DistributionMessage>
         <div role="alert" className="notice notice--error">
           <p>
             {error === "missing"
@@ -145,84 +159,74 @@ function SelectedIdentity({
             </button>
           )}
         </div>
-      </MapWorkspace>
+      </DistributionMessage>
     );
   if (!identity)
     return (
-      <MapWorkspace
-        browserLabel={t("speciesDistributionScreen.inspector")}
-        browser={chooser}
-      >
+      <DistributionMessage>
         <p role="status">
           {t("speciesDistributionScreen.loadingSelectedSpecies")}
         </p>
-      </MapWorkspace>
+      </DistributionMessage>
     );
   const inspector = (
-    <>
-      {chooser}
-      <section
-        className="distribution-inspector"
-        aria-label={t("speciesDistributionScreen.selectedSpecies")}
-      >
-        <p className="distribution-inspector__eyebrow">
-          {t("speciesDistributionScreen.selectedSpecies")}
-        </p>
-        <h3>
-          <BotanicalName
-            label={identity.display_label}
-            scientificName={identity.scientific_name}
-          />
-        </h3>
-        {identity.common_name && <p>{identity.common_name}</p>}
-        <Representation identity={identity} />
-        <p>
-          <a href={`#/identities/${identity.id}?tab=reference`}>
-            {t("speciesDistributionScreen.botanicalIdentityDetailsAndExternal")}
-          </a>
-        </p>
+    <section
+      className="map-panel-selected"
+      aria-label={t("speciesDistributionScreen.selectedSpecies")}
+    >
+      <p className="map-panel-selected__eyebrow">
+        {t("speciesDistributionScreen.selectedSpecies")}
+      </p>
+      <h3>
+        <BotanicalName
+          label={identity.display_label}
+          scientificName={identity.scientific_name}
+        />
+      </h3>
+      {identity.common_name && <p>{identity.common_name}</p>}
+      <Representation identity={identity} />
+      <p>
+        <a href={`#/identities/${identity.id}?tab=reference`}>
+          {t("speciesDistributionScreen.botanicalIdentityDetailsAndExternal")}
+        </a>
+      </p>
 
-        <p className="field-help">
-          {identity.external_taxon_id ? (
-            <>
-              {t("speciesDistributionScreen.linkedGbifTaxon")}{" "}
-              <code>{identity.external_taxon_id}</code>
-            </>
-          ) : (
-            eligibility[identity.occurrence_eligibility]
-          )}
-        </p>
-        <ActionButton
-          icon="clear-selection"
-          type="button"
-          className="button--secondary"
-          onClick={onClear}
-        >
-          {t("speciesDistributionScreen.clearSelection")}
-        </ActionButton>
-      </section>
-    </>
+      <p className="field-help">
+        {identity.external_taxon_id ? (
+          <>
+            {t("speciesDistributionScreen.linkedGbifTaxon")}{" "}
+            <code>{identity.external_taxon_id}</code>
+          </>
+        ) : (
+          eligibility[identity.occurrence_eligibility]
+        )}
+      </p>
+      <ActionButton
+        icon="clear-selection"
+        type="button"
+        className="button--secondary"
+        onClick={onClear}
+      >
+        {t("speciesDistributionScreen.clearSelection")}
+      </ActionButton>
+    </section>
   );
   if (!identity.matches_scope)
     return (
-      <MapWorkspace
-        browserLabel={t("speciesDistributionScreen.inspector")}
-        browser={inspector}
-      >
-        <div className="distribution-map-placeholder">
+      <>
+        <MapPanel>{inspector}</MapPanel>
+        <DistributionMessage>
           <p role="status">
             {t("speciesDistributionScreen.theSelectedIdentityNoLonger")}
           </p>
-        </div>
-      </MapWorkspace>
+        </DistributionMessage>
+      </>
     );
   if (identity.occurrence_eligibility !== "available")
     return (
-      <MapWorkspace
-        browserLabel={t("speciesDistributionScreen.inspector")}
-        browser={inspector}
-      >
-        <div className="distribution-map-placeholder">
+      <>
+        <MapPanel>{inspector}</MapPanel>
+        <DistributionMessage>
           <h3>{eligibility[identity.occurrence_eligibility]}</h3>
           <p>
             {t(
@@ -235,8 +239,8 @@ function SelectedIdentity({
           >
             {t("speciesDistributionScreen.linkBotanicalSource")}
           </a>
-        </div>
-      </MapWorkspace>
+        </DistributionMessage>
+      </>
     );
   return (
     <OccurrenceMapPanel
@@ -362,7 +366,7 @@ export function SpeciesDistributionScreen() {
       ) : (
         <>
           <ul
-            className="distribution-identities"
+            className="distribution-identities map-panel-list map-panel-list--scroll"
             ref={placeSelection}
             key={`${String(offset)}:${selectedId}`}
           >
@@ -370,7 +374,7 @@ export function SpeciesDistributionScreen() {
               <li key={identity.id}>
                 <button
                   type="button"
-                  className="distribution-choice"
+                  className="distribution-choice map-panel-row"
                   aria-pressed={selectedId === identity.id}
                   data-identity-id={identity.id}
                   onClick={() => {
@@ -378,23 +382,23 @@ export function SpeciesDistributionScreen() {
                     view.update("identity", identity.id);
                   }}
                 >
-                  <span className="distribution-choice__name">
+                  <span className="map-panel-row__name">
                     <BotanicalName
                       label={identity.display_label}
                       scientificName={identity.scientific_name}
                     />
                   </span>
-                  {identity.common_name && (
-                    <span className="distribution-choice__common">
-                      {identity.common_name}
-                    </span>
-                  )}
                   <span
-                    className="distribution-choice__readiness"
+                    className="map-panel-row__meta"
                     data-ready={identity.occurrence_eligibility === "available"}
                   >
                     {eligibility[identity.occurrence_eligibility]}
                   </span>
+                  {identity.common_name && (
+                    <span className="map-panel-row__detail">
+                      {identity.common_name}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}
@@ -444,7 +448,7 @@ export function SpeciesDistributionScreen() {
   );
   return (
     <section
-      className="workspace species-distribution"
+      className="workspace geography-map species-distribution"
       aria-labelledby="geography-species-distribution-title"
     >
       <PageFrame
@@ -453,7 +457,7 @@ export function SpeciesDistributionScreen() {
         description={t(
           "speciesDistributionScreen.observedOccurrenceEvidenceForYour",
         )}
-        actions={null}
+        siblings={<MapSwitch current="species-distribution" />}
         tools={
           <DirectoryTools
             name={t("speciesDistributionScreen.speciesDistribution")}
@@ -504,29 +508,29 @@ export function SpeciesDistributionScreen() {
           />
         }
       />
-      <div
-        className="distribution-overview"
-        aria-label={t(
-          "speciesDistributionScreen.collectionOccurrenceReadiness",
-        )}
-      >
-        <span className="distribution-overview__metric">
-          {t.rich("speciesDistributionScreen.representedIdentities", {
-            value: String(page ? page.total : "—"),
-            strong: (chunks) => <strong>{chunks}</strong>,
-          })}
-        </span>
-        <span className="distribution-overview__metric">
-          {t.rich("speciesDistributionScreen.eligibleGbifLinks", {
-            value: String(page ? page.occurrence_ready : "—"),
-            strong: (chunks) => <strong>{chunks}</strong>,
-          })}
-        </span>
-        <span>
-          {scopes.find((item) => item.value === scope)?.label}
-          {q ? t("speciesDistributionScreen.matching", { q }) : ""}
-        </span>
-      </div>
+      <MapMetrics
+        label={t("speciesDistributionScreen.collectionOccurrenceReadiness")}
+        failed={failed}
+        items={[
+          {
+            label: t("speciesDistributionScreen.representedIdentities"),
+            value: page?.total,
+            context: `${scopes.find((item) => item.value === scope)?.label ?? scope}${
+              q ? t("speciesDistributionScreen.matching", { q }) : ""
+            }`,
+          },
+          {
+            label: t("speciesDistributionScreen.eligibleGbifLinks"),
+            value: page?.occurrence_ready,
+            context: t("speciesDistributionScreen.canBeMapped"),
+          },
+          {
+            label: t("speciesDistributionScreen.withoutEligibleLink"),
+            value: page ? page.total - page.occurrence_ready : undefined,
+            context: t("speciesDistributionScreen.cannotBeMappedYet"),
+          },
+        ]}
+      />
       {failed && (
         <p role="alert">
           {t("speciesDistributionScreen.couldNotLoadRepresentedIdentities")}{" "}
@@ -541,34 +545,32 @@ export function SpeciesDistributionScreen() {
           </button>
         </p>
       )}
-      <p className="field-help">
-        {t("speciesDistributionScreen.occurrenceRecordsShowObservedPresence")}
-      </p>
-      {selectedId ? (
-        <SelectedIdentity
-          key={`${selectedId}:${scope}:${q}:${String(navigation)}`}
-          id={selectedId}
-          scope={scope}
-          chooser={chooser}
-          onClear={() => {
-            view.update("identity", "");
-          }}
-        />
-      ) : (
-        <MapWorkspace
-          browserLabel={t("speciesDistributionScreen.inspector")}
-          browser={chooser}
-        >
-          <div className="distribution-map-placeholder">
+      <MapWorkspace
+        label={t("speciesDistributionScreen.occurrenceDensityMap")}
+        browserLabel={t("speciesDistributionScreen.inspector")}
+        browser={chooser}
+        revealMapFor={selectedId}
+      >
+        {selectedId ? (
+          <SelectedIdentity
+            key={`${selectedId}:${scope}:${q}:${String(navigation)}`}
+            id={selectedId}
+            scope={scope}
+            onClear={() => {
+              view.update("identity", "");
+            }}
+          />
+        ) : (
+          <DistributionMessage>
             <h3>{t("speciesDistributionScreen.selectASpecies")}</h3>
             <p>
               {t(
                 "speciesDistributionScreen.chooseARepresentedBotanicalIdentity",
               )}
             </p>
-          </div>
-        </MapWorkspace>
-      )}
+          </DistributionMessage>
+        )}
+      </MapWorkspace>
     </section>
   );
 }

@@ -144,7 +144,7 @@ export function TerritoryInspector({
         aria-labelledby={`${headingId}-places`}
       >
         <h4 id={`${headingId}-places`}>{t("territoryInspector.places")}</h4>
-        <label className="native-territory-search">
+        <label className="map-panel-search">
           {t("territoryInspector.findATerritory")}
           <input
             type="search"
@@ -155,7 +155,7 @@ export function TerritoryInspector({
           />
         </label>
         <ul
-          className="native-territory-options"
+          className="native-territory-options map-panel-list map-panel-list--scroll"
           aria-label={t("territoryInspector.territoryChooser")}
         >
           {territories
@@ -168,26 +168,23 @@ export function TerritoryInspector({
               <li key={unit.source_code}>
                 <button
                   type="button"
-                  className="button--secondary native-territory-choice"
+                  className="map-panel-row"
                   aria-pressed={codes.includes(unit.source_code)}
                   onClick={() => {
                     changeSelection(unit.source_code);
                   }}
                 >
-                  <span>
-                    {unit.name}
-                    {unavailableCodes.includes(unit.source_code) && (
-                      <small>
-                        {" "}
-                        {t("territoryInspector.boundaryUnavailable")}
-                      </small>
-                    )}
-                  </span>
-                  <strong>
+                  <span className="map-panel-row__name">{unit.name}</span>
+                  <span className="map-panel-row__meta">
                     {t("territoryInspector.identities", {
                       count: unit.identity_count,
                     })}
-                  </strong>
+                  </span>
+                  {unavailableCodes.includes(unit.source_code) && (
+                    <span className="map-panel-row__detail">
+                      {t("territoryInspector.boundaryUnavailable")}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}
