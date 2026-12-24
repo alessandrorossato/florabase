@@ -364,6 +364,8 @@ def get_identity_about(database: Session, identity_id: UUID) -> IdentityAboutRes
                         title=row.title,
                         text=row.text,
                         source_url=row.source_url,
+                        licence_label=LICENCE_LABEL,
+                        licence_url=LICENCE_URL,
                     )
                     for row in summaries
                     if row.title and row.text and row.source_url

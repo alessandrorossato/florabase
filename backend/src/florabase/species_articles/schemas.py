@@ -50,7 +50,7 @@ class IdentityNotesResponse(BaseModel):
 
 
 class TaxonSummaryResponse(BaseModel):
-    """The first sentences of a taxon's Wikipedia article, CC BY-SA 4.0 like the article."""
+    """The first sentences of a taxon's Wikipedia article."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -58,6 +58,8 @@ class TaxonSummaryResponse(BaseModel):
     title: str
     text: str
     source_url: str
+    licence_label: str
+    licence_url: str
 
 
 class LineageTaxonResponse(BaseModel):

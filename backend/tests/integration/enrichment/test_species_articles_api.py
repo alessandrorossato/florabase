@@ -357,6 +357,8 @@ def test_order_family_and_genus_are_described_once_and_shared(
                             "title": "Acer (genus)",
                             "text": "Acer is a genus of trees. They are maples.",
                             "source_url": "https://en.wikipedia.org/wiki/Acer_(genus)",
+                            "licence_label": "CC BY-SA 4.0",
+                            "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
                         }
                     ],
                 },

@@ -13800,11 +13800,15 @@ export interface components {
         };
         /**
          * TaxonSummaryResponse
-         * @description The first sentences of a taxon's Wikipedia article, CC BY-SA 4.0 like the article.
+         * @description The first sentences of a taxon's Wikipedia article.
          */
         TaxonSummaryResponse: {
             /** Language */
             language: string;
+            /** Licence Label */
+            licence_label: string;
+            /** Licence Url */
+            licence_url: string;
             /** Source Url */
             source_url: string;
             /** Text */
