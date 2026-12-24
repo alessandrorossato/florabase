@@ -516,6 +516,7 @@ def _run_serialized_online_job(
     keys = only_keys
     scheduled = scheduled_keys
     max_age = article_max_age
+    started = datetime.now(UTC)
     retries = 0
     try:
         if asked := _take_asked(worker, identity_id):
@@ -548,6 +549,9 @@ def _run_serialized_online_job(
                 if _ONLINE_STOP.wait(wait):
                     break
                 due.update(_with_dependants(limited, keys))
+                # What this job already downloaded is new enough: do not ask for it once more.
+                if max_age == ALWAYS_ASK:
+                    max_age = datetime.now(UTC) - started
             if asked := _take_asked(worker, identity_id, done=not due):
                 due.update(asked.keys)
                 max_age = _strictest(max_age, asked.max_age)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
@@ -47,6 +48,9 @@ class _Wikipedia:
         self.revision = 100
         self.text = "Acer palmatum is a tree.\n\n== Uses ==\nGardens and <b>bonsai</b>."
         self.failure: httpx.Response | None = None
+        # Runs once, while an article is being downloaded.
+        self.meanwhile: Callable[[], object] | None = None
+        self.openings_failure: httpx.Response | None = None
         # Taxon openings asked for, and the articles besides the maple's.
         self.openings: list[httpx.Request] = []
         self.pages: dict[tuple[str, str], int] = {}
@@ -63,6 +67,8 @@ class _Wikipedia:
                 return self._rest.handler(req)  # type: ignore[return-value]
             if "exintro" in params:
                 self.openings.append(req)
+                if self.openings_failure is not None:
+                    return self.openings_failure
                 page = {
                     "title": "Acer (genus)",
                     "revisions": [{"revid": 7, "timestamp": "2026-11-02T08:15:00Z"}],
@@ -70,6 +76,9 @@ class _Wikipedia:
                 }
                 return httpx.Response(200, json={"query": {"pages": [page]}})
             self.calls.append(req)
+            if (meanwhile := self.meanwhile) is not None:
+                self.meanwhile = None
+                meanwhile()
             if self.failure is not None:
                 return self.failure
             language, title = req.url.host.split(".")[0], params["titles"]
@@ -302,6 +311,112 @@ def test_another_language_is_offered_fetched_on_request_and_kept_up_to_date(
         assert about["other_articles"][0]["introduction"] == "New text."
 
 
+def _sql(connection: Connection, statement: str) -> None:
+    with Session(connection, join_transaction_mode="create_savepoint") as session:
+        session.execute(text(statement))
+        session.commit()
+
+
+def test_a_choice_made_during_a_refresh_is_kept(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.pages = {("en", "Japanese maple"): 77}
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        identity = browser.create("Acer palmatum")
+        other = browser.create("Acer palmatum", "Osakazuki")
+        _choose(browser, other, "Japanese maple")
+        retry = f"/botanical-identities/{identity}/enrichment-sources/wikipedia/retry"
+        # Picked while the automatic article is being downloaded.
+        wikipedia.meanwhile = lambda: _sql(
+            database_connection,
+            "UPDATE identity_articles SET wikidata_item = NULL, article_id ="
+            " (SELECT id FROM species_articles WHERE title = 'Japanese maple')"
+            f" WHERE botanical_identity_id = '{identity}'",
+        )
+        browser.call("POST", retry)
+        assert wikipedia.meanwhile is None
+        article = browser.about(identity)["article"]
+        assert (article["title"], article["chosen"]) == ("Japanese maple", True)
+        # Given back while the picked article is being downloaded.
+        wikipedia.meanwhile = lambda: _sql(
+            database_connection,
+            "UPDATE identity_articles SET wikidata_item = 'Q158476', article_id ="
+            " (SELECT id FROM species_articles WHERE title = 'Acer palmatum')"
+            f" WHERE botanical_identity_id = '{identity}'",
+        )
+        browser.call("POST", retry)
+        assert wikipedia.meanwhile is None
+        assert browser.about(identity)["article"]["chosen"] is False
+
+
+def test_one_failing_article_does_not_stop_the_other_language(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.pages = {("en", "Japanese maple"): 77, ("it", "Acero giapponese"): 79}
+    with _online(database_connection, tmp_path, wikipedia):
+        browser.call(
+            "PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en", "it"]}
+        )
+        identity = browser.create("Acer palmatum")
+        _choose(browser, identity, "Japanese maple")
+        _choose(browser, identity, "Acero giapponese", "it")
+        del wikipedia.pages[("en", "Japanese maple")]
+        wikipedia.text = "New text."
+        browser.call("POST", f"/botanical-identities/{identity}/enrichment-sources/wikipedia/retry")
+        about = browser.about(identity)
+        texts = {
+            item["language"]: item["introduction"]
+            for item in (about["article"], *about["other_articles"])
+        }
+        assert texts["it"] == "New text."
+        assert texts["en"] != "New text."
+        sources = browser.call("GET", f"/botanical-identities/{identity}/enrichment-sources")
+        state = {item["key"]: item for item in sources["sources"]}["wikipedia"]
+        assert (state["status"], state["reason_code"]) == ("not_found", "article_not_found")
+
+        # A language taken out of the settings: its choice can still be given back.
+        browser.call("PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en"]})
+        asked = len(wikipedia.calls)
+        about = _choose(browser, identity, None, "it")
+        assert about["other_articles"] == []
+        assert len(wikipedia.calls) == asked
+
+
+def test_an_excluded_source_asks_nothing_for_a_choice(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        identity = browser.create("Acer palmatum")
+        _sql(
+            database_connection,
+            "UPDATE enrichment_source_states SET excluded = true WHERE source_key = 'wikipedia'",
+        )
+        asked = len(wikipedia.calls)
+        assert "online_disabled" in json.dumps(_choose(browser, identity, "Olive", expect=409))
+        assert len(wikipedia.calls) == asked
+
+
+def test_a_merge_keeps_the_article_the_owner_picked(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.pages = {("en", "Japanese maple"): 77, ("en", "Maple"): 78}
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        first = browser.create("Acer palmatum", "Osakazuki")
+        second = browser.create("Acer palmatum", "Bloodgood")
+        survivor = browser.create("Acer palmatum")
+        assert browser.about(survivor)["article"]["chosen"] is False
+        _choose(browser, first, "Japanese maple")
+        _choose(browser, second, "Maple")
+        for duplicate in (first, second):
+            _merge(browser, duplicate, survivor)
+            # Of two picked articles, the survivor's stays.
+            article = browser.about(survivor)["article"]
+            assert (article["title"], article["chosen"]) == ("Japanese maple", True)
+
+
 def _link_wfo(connection: Connection, identity: str, name: str) -> None:
     taxa = [
         {
@@ -347,10 +462,16 @@ def test_order_family_and_genus_are_described_once_and_shared(
         for identity in (first, second):
             browser.call("POST", f"/botanical-identities/{identity}/enrichment-sources/refresh")
             assert browser.about(identity)["lineage"] == [
-                {"rank": "family", "scientific_name": "Sapindaceae", "summaries": []},
+                {
+                    "rank": "family",
+                    "scientific_name": "Sapindaceae",
+                    "asked": True,
+                    "summaries": [],
+                },
                 {
                     "rank": "genus",
                     "scientific_name": "Acer",
+                    "asked": True,
                     "summaries": [
                         {
                             "language": "en",
@@ -368,6 +489,28 @@ def test_order_family_and_genus_are_described_once_and_shared(
         _switch_off(browser)
         _names(browser, first, scientific_name="Quercus robur")
         assert browser.about(first)["lineage"] == []
+
+
+def test_a_failure_about_the_family_is_not_one_of_the_article(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    with _online(database_connection, tmp_path, wikipedia):
+        identity = browser.create("Acer palmatum")
+        _link_wfo(database_connection, identity, "Acer palmatum")
+        _switch_on(browser)
+        wikipedia.openings_failure = httpx.Response(500)
+        refresh = f"/botanical-identities/{identity}/enrichment-sources/refresh"
+        browser.call("POST", refresh)
+        about = browser.about(identity)
+        assert (about["article"]["title"], about["lineage"]) == ("Acer palmatum", [])
+        sources = browser.call("GET", f"/botanical-identities/{identity}/enrichment-sources")
+        assert {item["key"]: item["status"] for item in sources["sources"]}["wikipedia"] == "linked"
+        wikipedia.openings_failure = None
+        browser.call("POST", refresh)
+        assert len(browser.about(identity)["lineage"]) == 2
+        # A taxon nobody asked about says so.
+        _sql(database_connection, "DELETE FROM taxon_summaries WHERE title IS NULL")
+        assert [item["asked"] for item in browser.about(identity)["lineage"]] == [False, True]
 
 
 def test_notes_need_an_identity_and_plain_text(

@@ -617,7 +617,8 @@ def _merge(source: str | None, survivor: str | None) -> tuple[dict[str, object],
         )
         for lang in ("en", "it")
     ]
-    database.scalars.side_effect = [["en"], links]
+    database.execute.return_value = [("en", "Q1")]
+    database.scalars.side_effect = [links]
     outcome = merge_identity_about(database, source_id, survivor_id)
     added = [
         call.args[0]
@@ -670,6 +671,10 @@ def test_api_maps_a_missing_identity_and_needs_the_owner() -> None:
         ),
         ("First one. Word " + "word " * 200 + "end.", "First one."),
         ("No full stop", "No full stop"),
+        (
+            "The Rosales (, from Latin rosa) are an order.",
+            "The Rosales (from Latin rosa) are an order.",
+        ),
     ],
 )
 def test_the_opening_of_a_taxon_is_one_or_two_whole_sentences(text: str, opening: str) -> None:
@@ -773,6 +778,7 @@ def test_taxa_nobody_describes_take_one_request() -> None:
         (" Olive ", ("it", "Olive")),
         ("Iris (plant)", ("it", "Iris (plant)")),
         ("https://en.wikipedia.org/wiki/Olive_(tree)#Uses", ("en", "Olive (tree)")),
+        ("en.wikipedia.org/wiki/Olive", ("en", "Olive")),
         ("https://en.m.wikipedia.org/wiki/F%C3%AAte?action=raw", ("en", "Fête")),
     ],
 )

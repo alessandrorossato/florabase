@@ -39,7 +39,7 @@ export function IdentityArticleLanguages({
           key={item.language}
           type="button"
           className="button--secondary"
-          disabled={pending}
+          disabled={pending !== null}
           onClick={() => {
             onRead(item.language);
           }}
@@ -53,10 +53,10 @@ export function IdentityArticleLanguages({
             key={language}
             type="button"
             className="button--secondary"
-            disabled={pending}
+            disabled={pending !== null}
             onClick={() => void choose(language, null)}
           >
-            {pending
+            {pending === language
               ? t("languages.fetching")
               : t("languages.read", { language: languageName(language) })}
           </button>

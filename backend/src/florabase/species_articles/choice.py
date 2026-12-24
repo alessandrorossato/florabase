@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity
+from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.online_client import OnlineHttpClient
 from florabase.enrichment_sources.state import (
     current_wikidata_item,
@@ -31,6 +32,7 @@ from florabase.species_articles.service import (
 )
 
 _HOST_RE = re.compile(r"^([a-z]{2,3})(?:\.m)?\.wikipedia\.org$")
+_BARE_ADDRESS_RE = re.compile(r"^[a-z]{2,3}(?:\.m)?\.wikipedia\.org/", re.IGNORECASE)
 # Characters no title can have; "|" would ask for several pages at once.
 _NOT_A_TITLE_RE = re.compile(r"[#<>\[\]{}|\x00-\x1f\x7f]")
 
@@ -47,6 +49,8 @@ class ArticleChoiceError(Exception):
 def parse_reference(text: str, language: str) -> tuple[str, str]:
     """Language and title of what the owner typed: a title, or the address of an article."""
     value = text.strip()
+    if _BARE_ADDRESS_RE.match(value):
+        value = f"https://{value}"
     if value.casefold().startswith(("https://", "http://")):
         try:
             address = urlsplit(value)
@@ -83,9 +87,23 @@ def choose_article(
     identity = database.get(BotanicalIdentity, identity_id)
     if identity is None or identity.merged_into_id is not None:
         raise IdentityNotFoundError
-    if not online_enrichment_enabled(database) or "wikipedia" in disabled_keys(database):
+    if (
+        reference is None
+        and language not in online_enrichment_languages(database)
+        and remove_chosen_article(database, identity_id, language)
+    ):
+        # A choice in a language taken out of the settings: nothing to ask, it just goes.
+        database.commit()
+        return get_identity_about(database, identity_id)
+    state = database.get(EnrichmentSourceState, (identity_id, "wikipedia"))
+    if (
+        not online_enrichment_enabled(database)
+        or "wikipedia" in disabled_keys(database)
+        or (state is not None and state.excluded)
+    ):
         raise ArticleChoiceError(
-            "online_disabled", "Wikipedia is turned off in Settings, Data sources."
+            "online_disabled",
+            "Wikipedia is turned off for this identity or in Settings, Data sources.",
         )
     if reference is not None:
         language, title = parse_reference(reference, language)

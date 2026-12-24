@@ -7,8 +7,8 @@ to know.
 
 ## Unreleased
 
-This version has two database migrations (up to `20261224_0065`). They only add tables. Going back to
-beta.16 is refused while notes written in **About** exist, so that they are not lost.
+This version has two database migrations (up to `20261224_0065`). They do not change your data. Going
+back to beta.16 is refused while notes written in **About** exist, so that they are not lost.
 
 ### Added
 

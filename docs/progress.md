@@ -11,7 +11,9 @@
 - The showcase and the public demo read frozen texts (`articles.json`, credits in `CREDITS.md`).
 - Tried against the real services with *Arbutus unedo* and *Olea europaea* in Italian and English.
 - Golden baselines: one more empty table in both profiles.
-- CHECKS_PLACEHOLDER
+- Independent review: passed with fixes. A choice made while a refresh is running is kept, one article
+  that fails no longer stops the other languages, a choice in a removed language can be given back,
+  and focus follows the article when the language changes.
 
 ## 2026-12-24 — Species article and notes, part 1 (`ENRICHMENT-009`)
 

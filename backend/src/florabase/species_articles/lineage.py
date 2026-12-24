@@ -32,6 +32,8 @@ _WFO_ID_RE = re.compile(r"^wfo-[0-9]{10}$")
 _ITEM_RE = re.compile(r"^Q[1-9][0-9]*$")
 # What is left of a pronunciation once Wikipedia has dropped its sounds: "( or )", "()".
 _EMPTY_BRACKETS_RE = re.compile(r"\s*\((?:\s|or|o|,|;)*\)")
+# "(, from Latin …": the extract lost a pronunciation there.
+_BRACKET_START_RE = re.compile(r"\([\s,;]+")
 _SENTENCE_END_RE = re.compile(r"(\S+)[.!?](?=\s+[^\s\W\d_]|\s*$)")
 
 
@@ -65,7 +67,8 @@ def opening_sentences(text: str) -> str:
 
     Botanical text is full of dots that end nothing: "Tourn. ex L.", "F. carica".
     """
-    clean = " ".join(_EMPTY_BRACKETS_RE.sub("", text).split()).replace("( ", "(")
+    clean = " ".join(_EMPTY_BRACKETS_RE.sub("", text).split())
+    clean = _BRACKET_START_RE.sub("(", clean)
     ends: list[int] = []
     for match in _SENTENCE_END_RE.finditer(clean):
         before = clean[: match.end()]
@@ -299,21 +302,26 @@ def save_openings(
 
 def lineage_with_summaries(
     database: Session, identity: BotanicalIdentity, languages: Sequence[str]
-) -> list[tuple[LineageRank, str, list[TaxonSummary]]]:
-    """Rank, name and saved summaries, in the order of the languages; empty without any."""
+) -> list[tuple[LineageRank, str, bool, list[TaxonSummary]]]:
+    """Rank, name, whether every language was asked, and the summaries in the languages' order.
+
+    Empty when no taxon has a summary.
+    """
     taxa = identity_lineage(database, identity)
     if not taxa:
         return []
+    asked: dict[str, set[str]] = {}
     saved: dict[str, list[TaxonSummary]] = {}
     for row in database.scalars(
         select(TaxonSummary)
         .where(
             TaxonSummary.wfo_id.in_([taxon.source_taxon_id for taxon in taxa]),
-            TaxonSummary.text.is_not(None),
         )
         .order_by(TaxonSummary.language)
     ):
-        saved.setdefault(row.wfo_id, []).append(row)
+        asked.setdefault(row.wfo_id, set()).add(row.language)
+        if row.text is not None:
+            saved.setdefault(row.wfo_id, []).append(row)
     if not saved:
         return []
     order = {language: index for index, language in enumerate(languages)}
@@ -321,6 +329,7 @@ def lineage_with_summaries(
         (
             cast(LineageRank, taxon.rank.casefold()),
             taxon.scientific_name,
+            asked.get(taxon.source_taxon_id, set()).issuperset(languages),
             sorted(
                 saved.get(taxon.source_taxon_id, []),
                 key=lambda row: order.get(row.language, len(order)),

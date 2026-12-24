@@ -8996,6 +8996,8 @@ export interface components {
         };
         /** LineageTaxonResponse */
         LineageTaxonResponse: {
+            /** Asked */
+            asked: boolean;
             /**
              * Rank
              * @enum {string}

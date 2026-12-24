@@ -102,6 +102,20 @@ def articles_read(database: Session, identity: BotanicalIdentity) -> dict[str, R
     }
 
 
+def picked_title(database: Session, reader: ArticleReader, language: str) -> str | None:
+    """The article the owner picked in this language, if any."""
+    return database.scalar(
+        select(SpeciesArticle.title)
+        .join(IdentityArticle, IdentityArticle.article_id == SpeciesArticle.id)
+        .where(
+            IdentityArticle.botanical_identity_id == reader.identity_id,
+            IdentityArticle.scientific_name == reader.scientific_name,
+            IdentityArticle.language == language,
+            IdentityArticle.wikidata_item.is_(None),
+        )
+    )
+
+
 def lock_articles(database: Session) -> None:
     """Keep the removal of unread articles apart from new links, until the transaction ends."""
     database.execute(select(func.pg_advisory_xact_lock(*_ARTICLE_LOCK)))
@@ -358,6 +372,7 @@ def get_identity_about(database: Session, identity_id: UUID) -> IdentityAboutRes
             LineageTaxonResponse(
                 rank=rank,
                 scientific_name=name,
+                asked=asked,
                 summaries=[
                     TaxonSummaryResponse(
                         language=row.language,
@@ -371,7 +386,9 @@ def get_identity_about(database: Session, identity_id: UUID) -> IdentityAboutRes
                     if row.title and row.text and row.source_url
                 ],
             )
-            for rank, name, summaries in lineage_with_summaries(database, identity, languages)
+            for rank, name, asked, summaries in lineage_with_summaries(
+                database, identity, languages
+            )
         ],
         species_level=identity.cultivar_name is not None,
         notes=_notes_response(database.get(IdentityNotes, identity_id)),
@@ -445,14 +462,16 @@ def merge_identity_about(
     lock_articles(database)
     survivor = database.get_one(BotanicalIdentity, survivor_id)
     source_name = database.get_one(BotanicalIdentity, source_id).scientific_name
-    kept = set(
-        database.scalars(
-            select(IdentityArticle.language).where(
+    # Language and whether the owner picked the survivor's article.
+    kept = {
+        language: item is None
+        for language, item in database.execute(
+            select(IdentityArticle.language, IdentityArticle.wikidata_item).where(
                 IdentityArticle.botanical_identity_id == survivor_id,
                 IdentityArticle.scientific_name == survivor.scientific_name,
             )
         )
-    )
+    }
     moved = 0
     links = list(
         database.scalars(
@@ -461,7 +480,9 @@ def merge_identity_about(
     )
     for link in links:
         # A link from before a rename is another species: it goes with the duplicate.
-        if link.scientific_name == source_name and link.language not in kept:
+        # The survivor's article stays, unless only the duplicate's was the owner's own choice.
+        wins = link.language not in kept or (link.wikidata_item is None and not kept[link.language])
+        if link.scientific_name == source_name and wins:
             # The owner says that both are one species, so the article follows the survivor's name.
             database.merge(
                 IdentityArticle(

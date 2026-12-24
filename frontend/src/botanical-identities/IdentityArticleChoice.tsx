@@ -31,11 +31,13 @@ function ChoiceDialog({
 }) {
   const [language, setLanguage] = useState(first);
   const [article, setArticle] = useState("");
-  const { choose, pending, error, setError } = useArticleChoice(
-    identityId,
-    csrfToken,
-    onChosen,
-  );
+  const {
+    choose,
+    pending: fetching,
+    error,
+    setError,
+  } = useArticleChoice(identityId, csrfToken, onChosen);
+  const pending = fetching !== null;
   const close = () => {
     if (!pending) onClose();
   };
@@ -144,7 +146,7 @@ export function IdentityArticleChoice({
             <button
               type="button"
               className="button--secondary"
-              disabled={back.pending}
+              disabled={back.pending !== null}
               onClick={() =>
                 void back.choose(language, null).then((saved) => {
                   // The button goes away with the choice.
@@ -152,7 +154,7 @@ export function IdentityArticleChoice({
                 })
               }
             >
-              {back.pending ? t("choice.saving") : t("choice.back")}
+              {back.pending !== null ? t("choice.saving") : t("choice.back")}
             </button>
             <p role="status" className="identity-about__meta">
               {back.error}

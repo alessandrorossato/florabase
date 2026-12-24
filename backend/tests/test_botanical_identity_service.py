@@ -899,7 +899,6 @@ def test_correct_accepted_name_and_merge_duplicate_identity_complete_flows() -> 
         [],  # identification_ids
         [act_id],  # scheduled_activity_ids
         [],  # external_parent_ids
-        [],  # surv_article_languages
         [],  # duplicate article links
         [],  # surv_ext_providers
         [ext_link],  # duplicate external links

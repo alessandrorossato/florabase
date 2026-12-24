@@ -5,6 +5,7 @@ import type { ArticleGroup } from "./aboutApi";
 const t = getT(identityAboutCatalog);
 
 export const ABOUT_START = "about-start";
+export const ABOUT_EMPTY = "about-empty";
 export const ABOUT_LINEAGE = "about-lineage";
 
 export function groupAnchor(key: ArticleGroup["key"]): string {

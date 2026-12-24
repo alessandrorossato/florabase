@@ -506,7 +506,13 @@ class WikipediaOnlineSource:
 
         lineage_failure = self._save_lineage(context, identity)
         result = self._save_articles(context, identity)
-        if result.status != "unavailable" and lineage_failure is not None:
+        # The status is about the article. Missing taxa are asked again by the next refresh, except
+        # that a service asking to wait has this source run once more.
+        if (
+            result.status != "unavailable"
+            and lineage_failure is not None
+            and lineage_failure.reason_code == "rate_limited"
+        ):
             return lineage_failure
         return result
 
@@ -563,7 +569,7 @@ class WikipediaOnlineSource:
             link = read.get(language)
             if link is not None and link.chosen:
                 targets.append((language, link.title, None))
-            elif usable and language in titles and (language == first or link is not None):
+            elif language in titles and (usable if language == first else link is not None):
                 targets.append((language, titles[language], qid))
         if not targets:
             if described.status != "linked":
@@ -581,13 +587,17 @@ class WikipediaOnlineSource:
                     "No Wikipedia article is available in the configured languages.",
                 )
             )
+        failure = described if described.status == "unavailable" else None
         for language, title, target_item in targets:
             saved = self._save_article(
                 context, ArticleReader(identity_id, scientific_name, target_item), language, title
             )
-            if saved.status != "linked":
+            if saved.reason_code == "identity_not_found":
                 return saved
-        return described if described.status == "unavailable" else SourceResult("linked")
+            # One article that cannot be read says nothing about the other languages.
+            if saved.status != "linked" and failure is None:
+                failure = saved
+        return failure or SourceResult("linked")
 
     def _save_article(
         self, context: RunContext, reader: ArticleReader, lang: str, title: str
@@ -599,6 +609,10 @@ class WikipediaOnlineSource:
         )
         if not species_articles_service.still_reads(database, reader):
             return changed
+        picked = title if reader.wikidata_item is None else None
+        if species_articles_service.picked_title(database, reader, lang) != picked:
+            # The owner chose meanwhile, and that choice is newer than this lookup.
+            return SourceResult("linked")
         if species_articles_service.reuse_article(
             database, reader, lang, title, max_age=context.article_max_age
         ):
@@ -621,6 +635,8 @@ class WikipediaOnlineSource:
             return SourceResult(status, error.code, error.message)
         if not species_articles_service.still_reads(database, reader):
             return changed
+        if species_articles_service.picked_title(database, reader, lang) != picked:
+            return SourceResult("linked")
         species_articles_service.save_article(
             database, reader, fetched, retrieved_at=datetime.now(UTC)
         )

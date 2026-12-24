@@ -67,6 +67,8 @@ class LineageTaxonResponse(BaseModel):
 
     rank: LineageRank
     scientific_name: str
+    # Whether Wikipedia was asked in every configured language. If not, no summary means nothing.
+    asked: bool
     summaries: list[TaxonSummaryResponse]
 
 

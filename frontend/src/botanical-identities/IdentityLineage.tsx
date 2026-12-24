@@ -67,7 +67,9 @@ export function IdentityLineage({
                     </a>
                   </>
                 ) : (
-                  <p className="identity-about__meta">{t("lineage.none")}</p>
+                  <p className="identity-about__meta">
+                    {taxon.asked ? t("lineage.none") : t("lineage.notAsked")}
+                  </p>
                 )}
               </dd>
             </div>

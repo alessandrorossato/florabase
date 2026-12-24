@@ -42,7 +42,8 @@ export function useArticleChoice(
   onChosen: (about: IdentityAbout, language: string | null) => void,
 ) {
   const { capability, sessionExpired } = useAuth();
-  const [pending, setPending] = useState(false);
+  // The language being fetched.
+  const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   /** Without `article`, the one Wikidata names. Resolves to whether it was saved. */
@@ -51,7 +52,7 @@ export function useArticleChoice(
     article: string | null,
   ): Promise<boolean> {
     if (pending) return false;
-    setPending(true);
+    setPending(language);
     setError(null);
     try {
       const about = await putIdentityArticle(
@@ -71,7 +72,7 @@ export function useArticleChoice(
       else setError(reason(failure));
       return false;
     } finally {
-      setPending(false);
+      setPending(null);
     }
   }
 

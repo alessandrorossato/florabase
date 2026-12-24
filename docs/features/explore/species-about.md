@@ -46,14 +46,17 @@ saved, and their reason appears in the tab and in **Reference → Sources**. A `
 every request to that host for the time it asks.
 
 A refresh renews every article the identity reads. One the owner picked is asked for by its own title,
-so Wikidata never replaces it. A rename hides it like the others.
+so Wikidata never replaces it, and a choice made while a refresh runs is kept. One article that fails
+does not stop the others. A rename hides a picked article like the others; in a merge it wins over an
+automatic one.
 
 ## Order, family and genus
 
 They come from the confirmed WFO link, unless it is for an earlier name. The Wikipedia source asks
 for all missing ones together: two requests to Wikidata (by WFO id, `P7715`), then one per language.
 Two items for one WFO id mean no summary. "No article" is saved too, so nobody asks again until the
-owner refreshes. A failure here never stops the species' own article.
+owner refreshes. A failure here never stops the species' own article
+and is not reported as one. `asked` tells "no article" from "not looked up yet".
 
 ## Showcase and public demo
 

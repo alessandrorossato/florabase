@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { AsyncBoundary } from "../components/async/AsyncBoundary";
 import { Skeleton, SkeletonText } from "../components/async/Skeleton";
@@ -14,6 +14,7 @@ import {
 } from "./aboutApi";
 import type { BotanicalIdentityResponse } from "./api";
 import {
+  ABOUT_EMPTY,
   ABOUT_LINEAGE,
   ABOUT_START,
   groupAnchor,
@@ -21,6 +22,7 @@ import {
 } from "./aboutGroups";
 import { IdentityAboutArticle } from "./IdentityAboutArticle";
 import { IdentityAboutFigure } from "./IdentityAboutFigure";
+import { languageName } from "./aboutLanguage";
 import { IdentityArticleCheck } from "./IdentityArticleCheck";
 import { IdentityArticleChoice } from "./IdentityArticleChoice";
 import { IdentityArticleLanguages } from "./IdentityArticleLanguages";
@@ -181,16 +183,44 @@ function AboutPage({
   const entries = article ? contentsOf(article, lineage) : [];
   const contents = entries.length > 2;
   const editable = !identity.merged_into_id;
+  // Requests outlive the render that started them, so their answers look here.
+  const notes = useRef(about.notes);
+  useEffect(() => {
+    notes.current = about.notes;
+  }, [about.notes]);
   // Only what comes from Wikipedia: notes saved meanwhile are newer than this answer.
   const keepNotes = (next: About) => {
-    onAbout({ ...next, notes: about.notes });
+    onAbout({ ...next, notes: notes.current });
+  };
+
+  // The control that was pressed goes away with the article it belongs to, so focus moves on.
+  const moveFocus = useRef(false);
+  const shown = article?.source_url;
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    document.getElementById(shown ? ABOUT_START : ABOUT_EMPTY)?.focus();
+  }, [shown]);
+  const onRead = (code: string) => {
+    moveFocus.current = true;
+    setLanguage(code);
+  };
+  const onLanguage = (next: About, read: string | null) => {
+    moveFocus.current = true;
+    setLanguage(read);
+    keepNotes(next);
   };
   const onChosen = (next: About, read: string | null) => {
-    const before = new Set(saved.map((item) => item.source_url));
-    const picked = articlesOf(next).find(
-      (item) => !before.has(item.source_url),
+    // An address can name another language: open what the owner picked, wherever it is.
+    const known = new Set(
+      saved.filter((item) => item.chosen).map((item) => item.source_url),
     );
-    setLanguage(read ?? picked?.language ?? language);
+    const picked =
+      articlesOf(next).find(
+        (item) => item.chosen && !known.has(item.source_url),
+      ) ?? next.article;
+    moveFocus.current = !article !== !next.article;
+    setLanguage(read ?? picked?.language ?? null);
     keepNotes(next);
   };
   const actions = editable && (
@@ -214,6 +244,14 @@ function AboutPage({
   return (
     <div className="identity-about">
       <div className="identity-about__main">
+        <p role="status" className="sr-only">
+          {article && language
+            ? t("languages.reading", {
+                title: article.title,
+                language: languageName(article.language),
+              })
+            : null}
+        </p>
         {article && editable && (
           <IdentityArticleLanguages
             identityId={identity.id}
@@ -221,8 +259,8 @@ function AboutPage({
             article={article}
             saved={saved}
             available={about.available_languages}
-            onRead={setLanguage}
-            onChosen={onChosen}
+            onRead={onRead}
+            onChosen={onLanguage}
           />
         )}
         {contents && <ContentsSelect entries={entries} />}
@@ -240,7 +278,13 @@ function AboutPage({
           />
         ) : (
           <div className="identity-about__empty">
-            <p className="identity-about__empty-title">{t("empty.title")}</p>
+            <p
+              id={ABOUT_EMPTY}
+              tabIndex={-1}
+              className="identity-about__empty-title"
+            >
+              {t("empty.title")}
+            </p>
             <p>{t("empty.hint")}</p>
             {actions}
           </div>

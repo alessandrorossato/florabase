@@ -13705,6 +13705,10 @@
       "LineageTaxonResponse": {
         "additionalProperties": false,
         "properties": {
+          "asked": {
+            "title": "Asked",
+            "type": "boolean"
+          },
           "rank": {
             "enum": [
               "order",
@@ -13729,6 +13733,7 @@
         "required": [
           "rank",
           "scientific_name",
+          "asked",
           "summaries"
         ],
         "title": "LineageTaxonResponse",
