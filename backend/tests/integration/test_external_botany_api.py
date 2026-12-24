@@ -21,7 +21,13 @@ from florabase.external_botany.model import (
     OccurrenceDensityGrid,
 )
 from florabase.external_botany.provider import GbifBotanicalProvider, ProviderError
-from florabase.external_botany.service import _taxon_key, confirm_link
+from florabase.external_botany.service import (
+    _taxon_key,
+    confirm_link,
+    confirm_match,
+    get_link,
+    link_outdated,
+)
 from florabase.main import app
 
 pytestmark = pytest.mark.integration
@@ -597,5 +603,85 @@ def test_a_correction_keeps_the_link_and_a_new_confirmation_settles_a_rename(
         )
         assert confirmed.status_code == 200
         assert not await needs_review()
+
+    run(transport, scenario)
+
+
+def test_an_automatic_match_never_wins_over_a_rename_or_the_owners_choice(
+    database_connection: Connection,
+) -> None:
+    provider = cast(GbifBotanicalProvider, StubGbifProvider())
+
+    def candidate(name: str) -> Any:
+        return provider.normalize_taxon(StubGbifProvider._payload("A1", name), "A1")
+
+    def match(database: Session, identity: BotanicalIdentity, checked: str) -> bool:
+        return asyncio.run(
+            confirm_match(database, provider, identity.id, candidate(checked), checked, 3600)
+        )
+
+    with Session(bind=database_connection, join_transaction_mode="create_savepoint") as database:
+        identity = BotanicalIdentity(id=uuid7(), scientific_name="Quercus robur")
+        database.add(identity)
+        database.flush()
+        # The lookup was for the name the identity had when it started.
+        assert not match(database, identity, "Acer palmatum")
+        assert get_link(database, identity.id) is None
+
+        assert match(database, identity, "Quercus robur")
+        link = get_link(database, identity.id)
+        assert link is not None
+        assert link.identity_scientific_name == "Quercus robur"
+
+        # Renamed, and the owner confirmed a taxon of another name before the lookup ended.
+        identity.scientific_name = "Tilia cordata"
+        database.flush()
+        assert link_outdated(link, identity)
+        asyncio.run(confirm_link(database, provider, identity.id, "B2", "Owner choice B2", 3600))
+        assert match(database, identity, "Tilia cordata")
+        link = get_link(database, identity.id)
+        assert link is not None
+        assert (link.external_id, link.identity_scientific_name) == ("B2", "Tilia cordata")
+
+        # GBIF's own name is the present one: a corrected spelling needs no review.
+        link.canonical_name = "Tilia platyphyllos"
+        identity.scientific_name = "Tilia platyphyllos"
+        database.flush()
+        assert not link_outdated(link, identity)
+
+
+def test_a_merge_moves_the_link_that_is_right_for_the_survivor(
+    external_api: tuple[httpx.ASGITransport, StubGbifProvider],
+) -> None:
+    transport, _provider = external_api
+
+    async def scenario(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
+        survivor = await linked_identity(client, headers, "Acer palmatum")
+        await rename(client, headers, survivor, "Quercus robur")
+        created = await client.post(
+            "/api/v1/botanical-identities",
+            headers=headers,
+            json={"scientific_name": "Quercus robur", "cultivar_name": "Concordia"},
+        )
+        duplicate = f"/api/v1/botanical-identities/{created.json()['id']}"
+        linked = await client.put(
+            f"{duplicate}/external-taxon-link",
+            headers=headers,
+            json={"external_id": "B2", "scientific_name": "Quercus B2"},
+        )
+        assert linked.status_code == 200
+        ids = [base.rsplit("/", 1)[1] for base in (duplicate, survivor)]
+        merged = await client.post(
+            f"{duplicate}/reconciliation/merge-duplicate",
+            headers=headers,
+            json={
+                "survivor_identity_id": ids[1],
+                "duplicate_updated_at": (await client.get(duplicate)).json()["updated_at"],
+                "survivor_updated_at": (await client.get(survivor)).json()["updated_at"],
+            },
+        )
+        assert merged.status_code == 200, merged.text
+        link = (await client.get(f"{survivor}/external-taxon-link")).json()
+        assert (link["external_id"], link["needs_review"]) == ("B2", False)
 
     run(transport, scenario)

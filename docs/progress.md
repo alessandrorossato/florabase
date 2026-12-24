@@ -7,12 +7,17 @@
 - On top of `ENRICHMENT-009` part 2; migration `20261224_0066` adds
   `external_taxon_links.identity_scientific_name`, the name a link was confirmed for. Reproduced first:
   after a rename the page showed the old species' link as confirmed, with its occurrence map.
-- A link of another name now needs review in the API, in Reference, in Maps and in Species
+- A link counts as right when the name it was confirmed for, or GBIF's own name, is the present one.
+  Any other link now needs review in the API, in Reference, in Maps and in Species
   distribution; the occurrence routes answer `external_taxon_link_outdated`. The GBIF source replaces
   it only with a match as strict as a first one. An accepted-name correction carries the link along; a
-  merge keeps the name it was confirmed for.
-- Existing links: the present name when it is the link's own or accepted name, else the name the
-  identity had on the day of the link, from its name history.
+  merge keeps the name it was confirmed for, and prefers the link that is right for the survivor.
+- An automatic match is saved only if the identity still has the name that was looked up, and never
+  over a link the owner confirmed meanwhile. An outdated link no longer counts as a disagreement
+  that holds back World Flora Online.
+- Existing links get the name the identity had on the day of the link, from its name history;
+  accepted-name corrections do not count as renames. A rename older than the name history
+  (migration `20261109_0045`) left no trace, so such a link counts as confirmed for the present name.
 
 ## 2026-12-24 — Species article, part 2 (`ENRICHMENT-009`)
 

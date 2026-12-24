@@ -50,28 +50,20 @@ def test_external_botany_downgrade_refuses_data_loss(database_engine: Engine) ->
 
 
 def test_existing_links_get_the_name_they_were_confirmed_for(database_engine: Engine) -> None:
-    """Links of before the rename, after it, and of a taxon that has the present name anyway."""
+    """Links of before a rename, after it, of before a correction, and without any history."""
     config = Config("alembic.ini")
     cases = [
-        # present name, former name (replaced on day 20), linked on day, GBIF name, accepted, result
-        ("Quercus robur", "Acer palmatum", 10, "Acer palmatum", None, "Acer palmatum"),
-        ("Quercus cerris", "Acer rubrum", 25, "Quercus crispa", None, "Quercus cerris"),
-        ("Acer amoenum", "Acer japonicum", 10, "Acer amoenum", None, "Acer amoenum"),
-        (
-            "Solanum lyc",
-            "Lyco escul",
-            10,
-            "Lyco escul",
-            "Solanum lyc L.",
-            "Solanum lyc",
-        ),
-        ("Aloe vera", None, 10, "Aloe barbadensis", None, "Aloe vera"),
+        # present name, former name (replaced on day 20), by a correction, linked on day, result
+        ("Quercus robur", "Acer palmatum", False, 10, "Acer palmatum"),
+        ("Quercus cerris", "Acer rubrum", False, 25, "Quercus cerris"),
+        ("Acacia acuminata", "Racosperma acuminatum", True, 10, "Acacia acuminata"),
+        ("Aloe vera", None, False, 10, "Aloe vera"),
     ]
     ids = [uuid7() for _ in cases]
     try:
         command.downgrade(config, "20261224_0065")
         with database_engine.begin() as connection:
-            for key, (present, former, day, name, accepted, _) in zip(ids, cases, strict=True):
+            for key, (present, former, corrected, day, _) in zip(ids, cases, strict=True):
                 connection.execute(
                     text(
                         "INSERT INTO botanical_identities (id, scientific_name, created_at,"
@@ -79,6 +71,7 @@ def test_existing_links_get_the_name_they_were_confirmed_for(database_engine: En
                     ),
                     {"id": key, "name": present},
                 )
+                name_id = uuid7()
                 if former is not None:
                     connection.execute(
                         text(
@@ -87,21 +80,37 @@ def test_existing_links_get_the_name_they_were_confirmed_for(database_engine: En
                             " superseded_at, created_at) VALUES (:id, :identity, :name,"
                             " 'initial_recorded', 'operator', '2026-11-01Z', '2026-11-20Z', now())"
                         ),
-                        {"id": uuid7(), "identity": key, "name": former},
+                        {"id": name_id, "identity": key, "name": former},
+                    )
+                if corrected:
+                    connection.execute(
+                        text(
+                            "INSERT INTO botanical_identity_reconciliations (id, identity_id, kind,"
+                            " previous_scientific_name, applied_scientific_name, source_provider,"
+                            " evidence, created_at) VALUES (:id, :identity,"
+                            " 'accepted_name_correction', :former, :present, 'gbif',"
+                            " jsonb_build_object('superseded_name_id', CAST(:name_id AS text)),"
+                            " '2026-11-20Z')"
+                        ),
+                        {
+                            "id": uuid7(),
+                            "identity": key,
+                            "former": former,
+                            "present": present,
+                            "name_id": str(name_id),
+                        },
                     )
                 connection.execute(
                     text(
                         "INSERT INTO external_taxon_links (id, botanical_identity_id, provider,"
-                        " external_id, scientific_name, canonical_name, authorship, accepted_name,"
+                        " external_id, scientific_name,"
                         " linked_at, last_refreshed_at, last_refresh_attempt_at) VALUES (:id,"
-                        " :identity, 'gbif', 'A1', :name, :name, 'L.', :accepted, :day, now(),"
-                        " now())"
+                        " :identity, 'gbif', 'A1', :name, :day, now(), now())"
                     ),
                     {
                         "id": uuid7(),
                         "identity": key,
-                        "name": name,
-                        "accepted": accepted,
+                        "name": former or present,
                         "day": datetime(2026, 11, day, tzinfo=UTC),
                     },
                 )
@@ -122,6 +131,11 @@ def test_existing_links_get_the_name_they_were_confirmed_for(database_engine: En
     finally:
         command.upgrade(config, "head")
         with database_engine.begin() as connection:
-            connection.execute(
-                text("DELETE FROM botanical_identities WHERE id = ANY(:ids)"), {"ids": ids}
-            )
+            for statement in (
+                # The evidence is immutable for the application, not for this throwaway row.
+                "ALTER TABLE botanical_identity_reconciliations DISABLE TRIGGER USER",
+                "DELETE FROM botanical_identity_reconciliations WHERE identity_id = ANY(:ids)",
+                "ALTER TABLE botanical_identity_reconciliations ENABLE TRIGGER USER",
+                "DELETE FROM botanical_identities WHERE id = ANY(:ids)",
+            ):
+                connection.execute(text(statement), {"ids": ids} if ":ids" in statement else {})

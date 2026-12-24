@@ -667,7 +667,8 @@ def combine_identity_outcomes(
             )
 
     gbif_link = identity.existing_links.get("gbif")
-    if gbif_link is not None:
+    # A link of a former name says nothing about this one.
+    if gbif_link is not None and not gbif_link.stale:
         gbif_posture, _ = classify_existing_link(gbif_link, live_checksum=None, live_version=None)
         gbif_acc = gbif_link.accepted_scientific_name or gbif_link.scientific_name
         if gbif_acc and gbif_posture != "synthetic_golden":

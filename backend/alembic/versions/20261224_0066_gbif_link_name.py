@@ -21,27 +21,9 @@ def upgrade() -> None:
         "external_taxon_links",
         sa.Column("identity_scientific_name", sa.String(length=255), nullable=True),
     )
-    # A link whose taxon still has the present name, as its own or as the accepted one, is right
-    # whatever happened before. GBIF writes accepted names with their author.
-    op.execute(
-        sa.text(
-            """
-            UPDATE external_taxon_links AS link
-            SET identity_scientific_name = identity.scientific_name
-            FROM botanical_identities AS identity
-            WHERE identity.id = link.botanical_identity_id
-              AND (
-                lower(identity.scientific_name) IN (
-                  lower(link.canonical_name), lower(link.scientific_name), lower(link.accepted_name)
-                )
-                OR lower(link.accepted_name)
-                  = lower(identity.scientific_name || ' ' || link.authorship)
-              )
-            """
-        )
-    )
-    # Any other link was confirmed for the name the identity had that day: the first one that was
-    # replaced later, or the present one when the name has not changed since.
+    # A link was confirmed for the name the identity had that day: the first one a rename replaced
+    # later, or the present one when there was none. An accepted-name correction is no rename: the
+    # species stayed the same.
     op.execute(
         sa.text(
             """
@@ -53,6 +35,13 @@ def upgrade() -> None:
                 WHERE former.botanical_identity_id = link.botanical_identity_id
                   AND former.status_kind IN ('initial_recorded', 'former_accepted')
                   AND former.superseded_at > link.linked_at
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM botanical_identity_reconciliations AS correction
+                    WHERE correction.identity_id = link.botanical_identity_id
+                      AND correction.kind = 'accepted_name_correction'
+                      AND correction.evidence ->> 'superseded_name_id' = former.id::text
+                  )
                 ORDER BY former.superseded_at, former.effective_from, former.id
                 LIMIT 1
               ),
@@ -60,7 +49,6 @@ def upgrade() -> None:
             )
             FROM botanical_identities AS identity
             WHERE identity.id = link.botanical_identity_id
-              AND link.identity_scientific_name IS NULL
             """
         )
     )

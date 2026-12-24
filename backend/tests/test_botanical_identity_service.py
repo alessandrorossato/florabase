@@ -889,7 +889,8 @@ def test_correct_accepted_name_and_merge_duplicate_identity_complete_flows() -> 
         created_at=now,
     )
     merge_db.get.side_effect = get_merge_side_effect
-    merge_db.scalar.side_effect = [duplicate, survivor, None, dup_cover]
+    # The last two are the GBIF links of the survivor and of the duplicate.
+    merge_db.scalar.side_effect = [duplicate, survivor, None, dup_cover, None, None]
     merge_db.scalars.side_effect = [
         [place_1, place_2],  # dup_place_ids
         [],  # dup_profile_field_attributions

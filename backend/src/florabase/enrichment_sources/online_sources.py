@@ -228,6 +228,7 @@ class GbifOnlineSource:
         if link is not None and not external_botany_service.link_outdated(link, identity):
             return SourceResult("linked")
 
+        checked_name = identity.scientific_name
         query = (
             f"{identity.scientific_name} {identity.authorship}".strip()
             if identity.authorship
@@ -277,7 +278,7 @@ class GbifOnlineSource:
                 "GBIF returned a non-exact match.",
             )
         candidate_name = " ".join((candidate.canonical_name or candidate.scientific_name).split())
-        expected_name = " ".join(identity.scientific_name.split())
+        expected_name = " ".join(checked_name.split())
         if candidate_name.casefold() != expected_name.casefold():
             return SourceResult(
                 "needs_review",
@@ -292,13 +293,13 @@ class GbifOnlineSource:
             )
 
         try:
-            run_async(
-                external_botany_service.confirm_link(
+            saved = run_async(
+                external_botany_service.confirm_match(
                     database,
                     provider,
                     identity_id,
-                    candidate.external_id,
-                    candidate.scientific_name,
+                    candidate,
+                    checked_name,
                     settings.botanical_cache_ttl_seconds,
                 )
             )
@@ -307,6 +308,10 @@ class GbifOnlineSource:
         except ProviderError as error:
             return SourceResult("unavailable", error.code, str(error)[:500])
 
+        if not saved:
+            return SourceResult(
+                "not_found", "identity_not_found", "The identity changed during the lookup."
+            )
         return SourceResult("linked")
 
 

@@ -243,9 +243,13 @@ export function ExternalBotanicalDataPanel({
             </p>
             {outdated && (
               <p className="notice notice--warning" role="status">
-                {t("externalBotanicalDataPanel.linkForAnotherName", {
-                  name: link.identity_scientific_name,
-                })}
+                {canWrite
+                  ? t("externalBotanicalDataPanel.linkForAnotherName", {
+                      name: link.identity_scientific_name,
+                    })
+                  : t("externalBotanicalDataPanel.linkForAnotherNameReadOnly", {
+                      name: link.identity_scientific_name,
+                    })}
               </p>
             )}
             {link.refresh_error && (

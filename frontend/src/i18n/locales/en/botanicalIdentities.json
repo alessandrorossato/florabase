@@ -179,6 +179,7 @@
   "externalBotanicalDataPanel.gbifTaxonId": "GBIF taxon ID:",
   "externalBotanicalDataPanel.keepLink": "Keep this link",
   "externalBotanicalDataPanel.lastSuccessfulRefresh": "Last successful refresh: {dateTime}",
+  "externalBotanicalDataPanel.linkForAnotherNameReadOnly": "This link was confirmed when the name was {name}, so it may be for another species.",
   "externalBotanicalDataPanel.linkForAnotherName": "This link was confirmed when the name was {name}. Search GBIF for the present name and replace it, or keep it if it is the same species.",
   "externalBotanicalDataPanel.linking": "Linking…",
   "externalBotanicalDataPanel.loadingExternalReference": "Loading external reference…",

@@ -131,7 +131,8 @@ def test_confirm_link_uses_atomic_upsert_and_lookup_is_provider_scoped() -> None
         )
 
     assert result is persisted
-    assert database.scalar.call_count == 3  # the identity's name, the previous link, the upsert
+    # The name, the locked identity, the previous link and the upsert.
+    assert database.scalar.call_count == 4
     database.flush.assert_called_once_with()
     # R5: confirming a link never asks GBIF for occurrence counts or map tiles.
     provider.occurrence_count.assert_not_called()
@@ -204,7 +205,7 @@ def test_replacing_or_removing_a_link_prunes_the_previous_taxon_grid() -> None:
     previous = link()
     previous.external_id = "OLD1"
     replacement = link()
-    database.scalar.side_effect = ["Acacia acuminata", previous, replacement]
+    database.scalar.side_effect = ["Acacia acuminata", None, previous, replacement]
 
     with (
         patch(

@@ -102,6 +102,9 @@ def projection() -> Select[tuple[BotanicalIdentity, int, int, int, str | None, s
                     )
                 )
             ).label("gbif_name"),
+            func.max(
+                case((ExternalTaxonLink.provider == "gbif", ExternalTaxonLink.canonical_name))
+            ).label("gbif_canonical_name"),
             func.count().label("links"),
         )
         .group_by(ExternalTaxonLink.botanical_identity_id)
@@ -113,10 +116,12 @@ def projection() -> Select[tuple[BotanicalIdentity, int, int, int, str | None, s
             counts.c.retained,
             counts.c.current,
             counts.c.living,
-            # Only a link of the present name: after a rename the old one needs another look.
+            # Only a link that is still right, like ``link_outdated``: a former name's needs review.
             case(
                 (
-                    func.lower(links.c.gbif_name) == func.lower(BotanicalIdentity.scientific_name),
+                    func.lower(BotanicalIdentity.scientific_name).in_(
+                        [func.lower(links.c.gbif_name), func.lower(links.c.gbif_canonical_name)]
+                    ),
                     links.c.gbif_id,
                 )
             ).label("gbif_id"),
