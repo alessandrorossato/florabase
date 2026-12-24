@@ -4690,6 +4690,7 @@ test.each([
         .map((t) => t.getAttribute("id")),
     ).toEqual([
       "tab-overview",
+      "tab-about",
       "tab-collection",
       "tab-reference",
       "tab-maps",

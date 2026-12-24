@@ -1,0 +1,235 @@
+import { useId, type ReactNode } from "react";
+
+import { AsyncBoundary } from "../components/async/AsyncBoundary";
+import { Skeleton, SkeletonText } from "../components/async/Skeleton";
+import { useAsyncResource } from "../components/async/useAsyncResource";
+import { getT } from "../i18n";
+import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
+import { formatDate } from "../i18n/format";
+import {
+  getIdentityAbout,
+  type IdentityAbout as About,
+  type SpeciesArticle,
+} from "./aboutApi";
+import type { BotanicalIdentityResponse } from "./api";
+import { ABOUT_START, groupAnchor, groupTitle } from "./aboutGroups";
+import { IdentityAboutArticle } from "./IdentityAboutArticle";
+import { IdentityAboutFigure } from "./IdentityAboutFigure";
+import { IdentityArticleCheck } from "./IdentityArticleCheck";
+import { IdentityNotes } from "./IdentityNotes";
+import "./identity-about.css";
+
+const t = getT(identityAboutCatalog);
+
+/** The router owns the address hash, so these jumps scroll the page themselves. */
+function scrollTo(id: string): HTMLElement | null {
+  const target = document.getElementById(id);
+  if (typeof target?.scrollIntoView === "function")
+    target.scrollIntoView({ block: "start" });
+  return target;
+}
+
+function contentsOf(article: SpeciesArticle) {
+  return [
+    { id: ABOUT_START, label: t("contents.introduction") },
+    ...article.groups.map((group) => ({
+      id: groupAnchor(group.key),
+      label: groupTitle(group.key),
+    })),
+  ];
+}
+
+/** Narrow screens: the contents above the article. The CSS shows this one or the list. */
+function ContentsSelect({ article }: { article: SpeciesArticle }) {
+  const id = useId();
+  if (article.groups.length < 2) return null;
+  return (
+    <div className="identity-about__jump">
+      <label htmlFor={id}>{t("contents.heading")}</label>
+      <select
+        id={id}
+        value=""
+        onChange={(event) => {
+          scrollTo(event.target.value);
+        }}
+      >
+        <option value="">{t("contents.choose")}</option>
+        {contentsOf(article).map((entry) => (
+          <option key={entry.id} value={entry.id}>
+            {entry.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function ContentsList({ article }: { article: SpeciesArticle }) {
+  const id = useId();
+  if (article.groups.length < 2) return null;
+  return (
+    <nav
+      className="identity-about__box identity-about__box--contents"
+      aria-labelledby={id}
+    >
+      <h2 id={id}>{t("contents.heading")}</h2>
+      <ul className="identity-about__contents">
+        {contentsOf(article).map((entry) => (
+          <li key={entry.id}>
+            <button
+              type="button"
+              onClick={() => {
+                scrollTo(entry.id)?.focus({ preventScroll: true });
+              }}
+            >
+              {entry.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function SourceBox({
+  article,
+  children,
+}: {
+  article: SpeciesArticle;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const external = { target: "_blank", rel: "noreferrer" } as const;
+  return (
+    <section className="identity-about__box" aria-labelledby={id}>
+      <h2 id={id}>{t("source.heading")}</h2>
+      <p>
+        {t.rich("source.text", {
+          title: article.title,
+          language: article.language.toUpperCase(),
+          licence: article.licence_label,
+          articleLink: (chunks) => (
+            <a href={article.source_url} {...external}>
+              {chunks}
+            </a>
+          ),
+          authorsLink: (chunks) => (
+            <a href={`${article.source_url}?action=history`} {...external}>
+              {chunks}
+            </a>
+          ),
+          licenceLink: (chunks) => (
+            <a href={article.licence_url} {...external}>
+              {chunks}
+            </a>
+          ),
+        })}
+      </p>
+      <p className="identity-about__meta">
+        {t("source.version", {
+          version: formatDate(new Date(article.revision_at)),
+          saved: formatDate(new Date(article.retrieved_at)),
+        })}
+      </p>
+      {children}
+    </section>
+  );
+}
+
+function AboutPage({
+  about,
+  identity,
+  csrfToken,
+  onAbout,
+}: {
+  about: About;
+  identity: BotanicalIdentityResponse;
+  csrfToken: string;
+  onAbout: (about: About) => void;
+}) {
+  const { article } = about;
+  const editable = !identity.merged_into_id;
+  const check = editable && (
+    <IdentityArticleCheck
+      identityId={identity.id}
+      csrfToken={csrfToken}
+      article={article}
+      onAbout={onAbout}
+    />
+  );
+  return (
+    <div className="identity-about">
+      <div className="identity-about__main">
+        {article && <ContentsSelect article={article} />}
+        {article ? (
+          <IdentityAboutArticle
+            article={article}
+            speciesLevel={about.species_level}
+            figure={
+              <IdentityAboutFigure
+                identityId={identity.id}
+                label={identity.display_label}
+              />
+            }
+          />
+        ) : (
+          <div className="identity-about__empty">
+            <p className="identity-about__empty-title">{t("empty.title")}</p>
+            <p>{t("empty.hint")}</p>
+            {check}
+          </div>
+        )}
+      </div>
+      <div className="identity-about__side">
+        {article && <ContentsList article={article} />}
+        <IdentityNotes
+          identityId={identity.id}
+          notes={about.notes?.text ?? null}
+          csrfToken={csrfToken}
+          editable={editable}
+          onAbout={onAbout}
+        />
+        {article && <SourceBox article={article}>{check}</SourceBox>}
+      </div>
+    </div>
+  );
+}
+
+/** Identity → About: the saved article to read, with its source, beside the owner's own notes. */
+export function IdentityAbout({
+  identity,
+  csrfToken,
+}: {
+  identity: BotanicalIdentityResponse;
+  csrfToken: string;
+}) {
+  const { state, reload, replace } = useAsyncResource({
+    resourceKey: identity.id,
+    load: (capability, signal) =>
+      getIdentityAbout(identity.id, capability, signal),
+  });
+  return (
+    <AsyncBoundary
+      state={state}
+      onRetry={reload}
+      loadingLabel={t("loading")}
+      skeleton={
+        <Skeleton className="identity-about__skeleton">
+          {(["long", "full", "full", "medium"] as const).map((size, index) => (
+            <SkeletonText key={index} size={size} />
+          ))}
+        </Skeleton>
+      }
+      errorMessage={t("loadFailed")}
+    >
+      {(about) => (
+        <AboutPage
+          about={about}
+          identity={identity}
+          csrfToken={csrfToken}
+          onAbout={replace}
+        />
+      )}
+    </AsyncBoundary>
+  );
+}

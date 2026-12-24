@@ -1494,6 +1494,11 @@
       "layer": "backend"
     },
     {
+      "prefix": "backend/src/florabase/species_articles/",
+      "scope": "enrichment",
+      "layer": "backend"
+    },
+    {
       "prefix": "frontend/src/enrichment-sources/",
       "scope": "enrichment",
       "layer": "frontend"

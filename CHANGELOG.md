@@ -5,6 +5,21 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
+## Unreleased
+
+This version has a database migration (`20261224_0064`). It only adds tables. Going back to beta.16
+is refused while notes written in **About** exist, so that they are not lost.
+
+### Added
+
+- **Read about a species (`ENRICHMENT-009`):** a botanical identity has a new **About** tab with the
+  Wikipedia article of the species, arranged by topic: history and name, uses, particular features,
+  description, cultivation, distribution and classification. The article is saved on your server, so
+  the app can show it offline. The tab always names the article, its authors, the licence and the
+  version, and looks for a newer one only when you ask. **My notes** holds your own text, which no
+  update touches. It works when online enrichment is on; for identities you already have, open
+  **About** and press **Get the article**, or use **Refresh all sources**.
+
 ## v0.1.0-beta.16 — 2026-12-24
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.15`. No database migration

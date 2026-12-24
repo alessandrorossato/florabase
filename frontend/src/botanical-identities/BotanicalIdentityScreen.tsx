@@ -51,6 +51,7 @@ import {
   type IdentityNameSuggestion,
 } from "./identityNameForm";
 import { IdentityNameFields } from "./IdentityNameFields";
+import { IdentityAbout } from "./IdentityAbout";
 import { IdentityMaps } from "./IdentityMaps";
 import { IdentityMedia } from "./IdentityMedia";
 import { IdentitySourceAction } from "./IdentitySourceAction";
@@ -866,6 +867,10 @@ function IdentityDetails({
               label: t("botanicalIdentityScreen.tabOverview"),
             },
             {
+              id: "about" as const,
+              label: t("botanicalIdentityScreen.tabAbout"),
+            },
+            {
               id: "collection" as const,
               label: t("botanicalIdentityScreen.tabCollection"),
               count: collectionTotal,
@@ -1491,6 +1496,20 @@ function IdentityDetails({
                     </>
                   );
                 })()}
+              </section>
+            )}
+            {tab === "about" && (
+              <section
+                id="panel-about"
+                className="detail-tab-panel"
+                role="tabpanel"
+                aria-labelledby="tab-about"
+              >
+                <IdentityAbout
+                  key={identity.id}
+                  identity={identity}
+                  csrfToken={csrfToken}
+                />
               </section>
             )}
             {tab === "reference" && (

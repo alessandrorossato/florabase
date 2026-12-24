@@ -230,6 +230,7 @@ test("open details, browser back and forward preserve the directory and dedicate
       .map((tab) => tab.getAttribute("id")),
   ).toEqual([
     "tab-overview",
+    "tab-about",
     "tab-collection",
     "tab-reference",
     "tab-maps",

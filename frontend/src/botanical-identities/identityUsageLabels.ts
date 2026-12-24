@@ -36,6 +36,8 @@ export function usageKindLabel(kind: IdentityUsageKind): string {
       return t("identityUsage.kindHistoricalNamesOrigin");
     case "enrichment_evidence":
       return t("identityUsage.kindEnrichmentEvidence");
+    case "identity_notes":
+      return t("identityUsage.kindIdentityNotes");
   }
 }
 

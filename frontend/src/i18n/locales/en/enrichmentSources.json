@@ -160,7 +160,7 @@
   "prompt.servicesLabel": "Services contacted",
   "prompt.title": "Turn on online enrichment?",
   "prompt.turnOn": "Turn on",
-  "prompt.whatItDoes": "It fills only empty fields: GBIF links for occurrence maps, missing common names from Wikidata, empty descriptions from Wikipedia (CC BY-SA 4.0), and Wikimedia Commons photo suggestions that wait for your approval.",
+  "prompt.whatItDoes": "It fills only empty fields: GBIF links for occurrence maps, missing common names from Wikidata, empty descriptions from Wikipedia (CC BY-SA 4.0), and Wikimedia Commons photo suggestions that wait for your approval. It also saves the Wikipedia article of each species for its About page.",
   "reason.apply_failed": "A match was found, but saving the link failed.",
   "reason.article_not_found": "The linked Wikipedia article could not be found.",
   "reason.authorship_mismatch": "Authorship differs from the WFO entry.",
