@@ -16,6 +16,26 @@
   Trivy 0 HIGH and 0 CRITICAL on the three images), and the 18.6 to 18.7 data rehearsal.
 - Open: `.10` reaches GHCR only with the beta.16 publication; DEV moves to 18.7 after the merge.
 
+## 2026-12-24 — Toolbar, picker, lineage and record Overview fixes
+
+- `fix/directory-toolbar-alignment` from `c183857d` (writer `claude-toolbar`; frontend and
+  documentation only, no migration, no contract change). Reported by the operator on beta.16.
+- Causes, not overrides: plain-label checkboxes were stretched by `base.css` (record picker); three
+  class names were shared by two pages (`lineage-node`, `record-tabs`, `record-section`), so a visited
+  page restyled another; old page sheets still styled `dl`, `section` and `h2` of the Overview.
+- `displayNodes` treated the second hidden rank as a loop, which put genera outside Plantae.
+- Form dialogs whose dismissal already asks before discarding now close on a click outside. Dialogs
+  without that guard keep their behaviour (open point below).
+- The Activity list sorts by the date it shows; the cutting Overview names the identity.
+- Checked in Chromium on a disposable instance: toolbar controls have equal top and height (40 px, 44
+  px on the phone) on nine directories at 1440, 1024 and 390 px, light and dark; key numbers, Details
+  and the right heading measured on seven record pages at 1853, 1280 and 390 px, light and dark.
+- Checks: `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and all 2,312 frontend tests in the
+  quality container; `make doc-links`. Not run: the FULL gate, which belongs to the batch.
+- Open: Pot on, Re-identify, new identity, germination, provenance site, seed-lot context, plant
+  transfer and saved-view dialogs do not close on a click outside, because they do not ask before
+  discarding. The taxonomy tree was checked by unit tests only; the instance has no WFO data.
+
 ## 2026-12-24 — The public demo offers only what it can do (follow-up of `DEMO-003`)
 
 - `fix/demo-readonly-actions` from `origin/main` `fe2693d7` (writer `claude-demo-actions`; frontend

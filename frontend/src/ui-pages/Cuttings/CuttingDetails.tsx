@@ -1,3 +1,4 @@
+import { activitySortDate } from "../../components/detail/activitySortDate";
 import { isLeavingPage } from "../../shell/shownPage";
 import { DetailLoading } from "../../components/CollectionUI";
 import { StaleNotice } from "../../components/async/StaleNotice";
@@ -206,8 +207,8 @@ function useRecordTab<T extends string>(
   return [tab, select] as const;
 }
 
-function isoDay(primary?: string, fallback?: string): string {
-  return (primary ?? fallback ?? "").slice(0, 10);
+function enteredAt(row: { created_at?: string; updated_at?: string }): string {
+  return row.created_at ?? row.updated_at ?? "";
 }
 
 function displayAttempt(attempt: Attempt) {
@@ -216,23 +217,14 @@ function displayAttempt(attempt: Attempt) {
   );
 }
 
-function IdentityLink({
-  id,
-  qualifier,
-}: {
-  id: string;
-  qualifier?: IdentificationQualifier;
-}) {
+/** The name of the lot's botanical identity; a link text until it is loaded. */
+function useIdentityName(id: string, qualifier?: IdentificationQualifier) {
   const [data] = useCuttingData<Schema["BotanicalIdentityResponse"]>(
     `/api/v1/botanical-identities/${id}`,
   );
-  return (
-    <a href={`#/identities/${id}`}>
-      {data.state === "ready" && data.value.display_label
-        ? formatQualifiedName(data.value.display_label, qualifier)
-        : t("cuttingDetails.openBotanicalIdentity")}
-    </a>
-  );
+  return data.state === "ready" && data.value.display_label
+    ? formatQualifiedName(data.value.display_label, qualifier)
+    : t("cuttingDetails.openBotanicalIdentity");
 }
 
 /** Drops ?action=edit or ?action=start-attempt so Back or reload never reopens the dialog. */
@@ -522,6 +514,10 @@ function LotRecord({
   const [showIdHistory, setShowIdHistory] = useState(false);
   const label = lot.label ?? t("cuttingDetails.unlabelledVegetativeLot");
   const photos = useCuttingPhotos("vegetative_lot", id, lot);
+  const identityName = useIdentityName(
+    lot.botanical_identity_id,
+    lot.identification_qualifier,
+  );
   const photoCount = usePhotoCount("vegetative_lot", id, tab);
   const hasPhoto = Boolean(photos.own ?? photos.inherited.some(Boolean));
 
@@ -558,9 +554,7 @@ function LotRecord({
   const activityEntries: ActivityEntry[] = [
     ...lot.attempts.map((attempt) => ({
       id: `attempt-${attempt.id}`,
-      sortDate: attempt.started_on?.year
-        ? `${String(attempt.started_on.year)}-${String(attempt.started_on.month ?? 1).padStart(2, "0")}-${String(attempt.started_on.day ?? 1).padStart(2, "0")}`
-        : isoDay(attempt.created_at, attempt.updated_at),
+      sortDate: activitySortDate(attempt.started_on, enteredAt(attempt)),
       dateLabel: formatPartialDate(attempt.started_on ?? null),
       category: "cultivation" as const,
       typeLabel: t("cuttingDetails.rootingAttempt"),
@@ -572,7 +566,7 @@ function LotRecord({
     })),
     {
       id: `created-${lot.id}`,
-      sortDate: isoDay(lot.created_at, lot.updated_at),
+      sortDate: activitySortDate(lot.taken_on, enteredAt(lot)),
       dateLabel: formatPartialDate(lot.taken_on ?? null),
       category: "status" as const,
       typeLabel: t("cuttingDetails.vegetativeLot"),
@@ -617,10 +611,9 @@ function LotRecord({
             : undefined
         }
         scientificName={
-          <IdentityLink
-            id={lot.botanical_identity_id}
-            qualifier={lot.identification_qualifier}
-          />
+          <a href={`#/identities/${lot.botanical_identity_id}`}>
+            {identityName}
+          </a>
         }
         status={
           <LifecycleStatus state={lot.lifecycle}>
@@ -728,10 +721,7 @@ function LotRecord({
                   label: t("cuttingDetails.botanicalIdentity"),
                   value: (
                     <IdentificationFact
-                      name={formatQualifiedName(
-                        label,
-                        lot.identification_qualifier,
-                      )}
+                      name={identityName}
                       href={`#/identities/${lot.botanical_identity_id}`}
                       onReidentify={
                         lot.lifecycle !== "reversed" ? onReidentify : undefined
@@ -861,7 +851,7 @@ function LotRecord({
               ]}
             />
             {showIdHistory && (
-              <div style={{ marginTop: "var(--space-3)" }}>
+              <div>
                 <IdentificationCard
                   kind="vegetative_lot"
                   recordId={id}
@@ -1796,6 +1786,10 @@ function AttemptRecord({
 }) {
   const lot = attempt.vegetative_lot;
   const photos = useCuttingPhotos("propagation_attempt", id, lot);
+  const identityName = useIdentityName(
+    lot.botanical_identity_id,
+    lot.identification_qualifier,
+  );
   const photoCount = usePhotoCount("propagation_attempt", id, tab);
   const hasPhoto = Boolean(photos.own ?? photos.inherited.some(Boolean));
   return (
@@ -1830,10 +1824,9 @@ function AttemptRecord({
             : undefined
         }
         scientificName={
-          <IdentityLink
-            id={lot.botanical_identity_id}
-            qualifier={lot.identification_qualifier}
-          />
+          <a href={`#/identities/${lot.botanical_identity_id}`}>
+            {identityName}
+          </a>
         }
         status={
           <LifecycleStatus state={attempt.lifecycle}>
@@ -2054,9 +2047,7 @@ export function AttemptPage({
     ? [
         ...attempt.observations.map((obs) => ({
           id: `obs-${obs.id}`,
-          sortDate: obs.observed_on?.year
-            ? `${String(obs.observed_on.year)}-${String(obs.observed_on.month ?? 1).padStart(2, "0")}-${String(obs.observed_on.day ?? 1).padStart(2, "0")}`
-            : isoDay(attempt.created_at, attempt.updated_at),
+          sortDate: activitySortDate(obs.observed_on, enteredAt(attempt)),
           dateLabel: formatPartialDate(obs.observed_on ?? null),
           category: "observations" as const,
           typeLabel: obs.stage.replaceAll("_", " "),
@@ -2071,7 +2062,7 @@ export function AttemptPage({
         })),
         {
           id: `created-${attempt.id}`,
-          sortDate: isoDay(attempt.created_at, attempt.updated_at),
+          sortDate: activitySortDate(attempt.started_on, enteredAt(attempt)),
           dateLabel: formatPartialDate(attempt.started_on ?? null),
           category: "status" as const,
           typeLabel: t("cuttingDetails.rootingAttempt"),

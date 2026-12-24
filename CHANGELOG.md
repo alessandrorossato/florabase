@@ -32,6 +32,10 @@ to know.
   visit to Explore. The cutting, stored material, new location and cover windows close with a click
   outside, and still ask first when something changed. In Taxonomy, genera such as *Lactuca* are
   back under their family instead of outside the tree.
+- **One layout for the record Overview:** harvests, sowings, plants, seed lots, cuttings, locations and
+  botanical identities show key numbers, facts and the right-hand column at the same place and in
+  the same style, also on the phone. The Activity list follows the dates it shows, and a cutting lot
+  with a label names its species in Details.
 - **Public demo shows only what works:** pages, record menus and the command palette of a read-only
   demo no longer offer actions that cannot be saved, such as New, Edit or Add photo. Addresses of
   forms open the page they belong to. Nothing changes in a normal installation.

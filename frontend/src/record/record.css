@@ -12,13 +12,13 @@
     min-inline-size: 0;
   }
 
-  .record-section {
+  .record-choices {
     display: grid;
     gap: var(--space-3);
     min-inline-size: 0;
   }
 
-  .record-section__title {
+  .record-choices__title {
     margin: 0;
     font-size: 1rem;
     font-weight: 600;

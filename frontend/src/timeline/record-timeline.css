@@ -6,10 +6,10 @@
     container-type: inline-size;
     min-inline-size: 0;
   }
-  /* SHELL-A11Y-001 UX-44: an h3 under the record's h2 sections, sized as before. */
+  /* SHELL-A11Y-001 UX-44: an h3 under the record's h2 sections, in the style of Details. */
   .record-timeline > h3 {
-    margin: 0 0 var(--space-3);
-    font-size: 1em;
+    margin: 0 0 var(--space-2);
+    font: var(--type-h3);
   }
   .record-timeline__lanes {
     display: grid;

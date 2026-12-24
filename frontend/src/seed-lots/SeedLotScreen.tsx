@@ -1,3 +1,4 @@
+import { activitySortDate } from "../components/detail/activitySortDate";
 import { WriteOnly } from "../components/WriteOnly";
 import { useCanWrite } from "../auth/useCanWrite";
 import { useRowQuickActions } from "../bulk/useRowQuickActions";
@@ -690,15 +691,12 @@ function Detail({
 
   const activityEntries: ActivityEntry[] = [
     ...(sowingsForLot ?? []).map((sowing) => {
-      const sortDate = sowing.sowing_date?.year
-        ? `${String(sowing.sowing_date.year)}-${String(sowing.sowing_date.month ?? 1).padStart(2, "0")}-${String(sowing.sowing_date.day ?? 1).padStart(2, "0")}`
-        : sowing.created_at.slice(0, 10);
       const qty = sowing.quantity
         ? `${sowing.quantity.is_approximate ? "~" : ""}${sowing.quantity.value}`
         : t("seedLotScreen.unknown");
       return {
         id: `sowing-${sowing.id}`,
-        sortDate,
+        sortDate: activitySortDate(sowing.sowing_date, sowing.created_at),
         dateLabel: dateLabel(sowing.sowing_date),
         category: "cultivation" as const,
         typeLabel: t("seedLotScreen.sowings"),
@@ -913,7 +911,7 @@ function Detail({
       {tab === "overview" && (
         <div
           id="panel-overview"
-          className="detail-tab-panel seed-overview record-overview-grid"
+          className="detail-tab-panel record-overview-grid"
           role="tabpanel"
           aria-labelledby="tab-overview"
         >
@@ -1117,7 +1115,7 @@ function Detail({
               />
             )}
             {lot.harvest_conversion_id && (
-              <div className="seed-overview-conversion">
+              <div>
                 <ConversionHistory
                   kind="seed_lot_id"
                   id={lot.id}

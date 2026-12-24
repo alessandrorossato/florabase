@@ -906,7 +906,7 @@ export function HarvestScreen({
                       },
                     ]}
                   />
-                  <div style={{ marginTop: "var(--space-4)" }}>
+                  <div>
                     <StoredMaterialSection
                       harvest={detail}
                       dispositionRequest={dispositionRequest}

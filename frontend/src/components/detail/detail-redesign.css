@@ -241,6 +241,7 @@
     border-top: 0;
     border-bottom: 0;
     border-left: 0;
+    border-radius: 0;
     text-align: start;
   }
 
@@ -296,6 +297,8 @@
   }
 
   .record-tabs__tab {
+    /* The strip scrolls; its tabs never shrink into each other. */
+    flex: none;
     min-height: var(--control-height);
     padding: var(--space-2) var(--space-3);
     border: 0;
@@ -335,6 +338,13 @@
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     gap: var(--space-6);
     align-items: start;
+  }
+
+  /* Every section of the left column keeps the same distance. */
+  .record-overview-grid > :first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
   }
 
   /* 4. FactsList */
@@ -409,9 +419,28 @@
     flex-wrap: wrap;
   }
 
+  .activity-timeline__actions {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+  }
+
   .activity-timeline__header h2 {
     margin: 0;
     font: var(--type-h3);
+  }
+
+  /* Beside Details on the Overview: the link's touch height does not push the heading down. */
+  .activity-timeline--compact {
+    gap: var(--space-2);
+  }
+
+  .activity-timeline--compact .activity-timeline__header {
+    align-items: center;
+  }
+
+  .activity-timeline--compact .activity-timeline__actions {
+    margin-block: calc((1.5rem - var(--control-height)) / 2);
   }
 
   .activity-timeline__filters {
@@ -821,6 +850,10 @@
 
     .record-stat {
       padding: var(--space-2) var(--space-3);
+    }
+
+    .record-stat__value {
+      font-size: 1.125rem;
     }
 
     .record-overview-grid {

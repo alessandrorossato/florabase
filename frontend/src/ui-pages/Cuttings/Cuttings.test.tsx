@@ -993,6 +993,50 @@ test("an edited rooting attempt checks its outcome before saving (FORM-VALIDATIO
   );
 });
 
+test("a labelled lot names its species in Details and lists its activity by the dates shown", async () => {
+  const inner = stubCuttings(
+    {
+      lifecycle: "active",
+      taken_on: { year: 2026, month: 3, day: 2 },
+      created_at: "2026-11-10T11:00:00Z",
+      attempts: [
+        {
+          ...attempt,
+          started_on: { year: 2026, month: 5, day: 4 },
+          created_at: "2026-04-01T09:00:00Z",
+        },
+      ],
+    },
+    () => json({}),
+  );
+  expect(inner()).toEqual([]);
+  const answer = globalThis.fetch as unknown as (
+    path: string,
+    options?: RequestInit,
+  ) => Promise<Response>;
+  vi.stubGlobal("fetch", (path: string, options?: RequestInit) =>
+    path === "/api/v1/botanical-identities/identity"
+      ? Promise.resolve(
+          json({ id: "identity", display_label: "Salvia rosmarinus" }),
+        )
+      : answer(path, options),
+  );
+  show({ route: "lots", id: "lot" });
+  const term = await screen.findByText("Botanical identity", {
+    selector: "dt",
+  });
+  const row = term.closest("div") ?? term;
+  expect(
+    await within(row).findByRole("link", { name: "Salvia rosmarinus" }),
+  ).toHaveAttribute("href", "#/identities/identity");
+  expect(within(row).queryByText("Bench cuttings")).toBeNull();
+  const activity = screen.getByRole("region", { name: "Activity" });
+  expect(
+    within(activity)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent.slice(0, 10)),
+  ).toEqual(["2026-05-04", "2026-03-02"]);
+});
 test("the cutting editor closes on a click outside, asks first when changed and stays while saving", async () => {
   stubCuttings(
     { lifecycle: "active", quantity: { value: 4, is_approximate: false } },

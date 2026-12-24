@@ -140,7 +140,7 @@
   "botanicalIdentityScreen.thisBotanicalIdentityHasBeen": "This botanical identity has been reconciled and merged into <a>survivor botanical identity</a>. All active collection holdings now belong to the survivor.",
   "botanicalIdentityScreen.thisStableCollectionLocalIdentity": "This stable collection-local identity can be shared by items without implying that those items share a lineage.",
   "botanicalIdentityScreen.unsaved": "Unsaved",
-  "botanicalIdentityScreen.viewAllActivity": "View all activity",
+  "botanicalIdentityScreen.viewAllActivity": "All activity",
   "botanicalIdentityScreen.viewAllHarvests": "View all Harvests",
   "botanicalIdentityScreen.viewAllSowings": "View all Sowings",
   "botanicalIdentityScreen.viewIdentityMedia": "View identity media",
