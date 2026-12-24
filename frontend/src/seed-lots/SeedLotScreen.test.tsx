@@ -24,7 +24,7 @@ import type { GeographicPlaceResponse } from "../geographic-places/api";
 // These cases exercise SeedLot interactions; App.lazy.test.tsx owns chunk loading.
 import "./SeedLotScreen";
 import { openSection as openWorkspaceSection } from "../test/navigation";
-import { answerDiscard } from "../test/discard";
+import { answerDiscard, clickOutside } from "../test/discard";
 
 async function openEditSeedLot(user: ReturnType<typeof userEvent.setup>) {
   const edit = await screen.findByRole("button", { name: "Edit seed lot" });
@@ -1555,6 +1555,16 @@ test("contextual creators auto-select references, preserve unsaved lot data, and
   expect(dialogInput).toHaveFocus();
   await user.keyboard("{Escape}");
   expect(supplierPicker).toHaveFocus();
+  await user.click(supplierPicker);
+  await user.click(screen.getByRole("button", { name: /Create supplier/ }));
+  await user.clear(screen.getByLabelText("Name"));
+  await user.type(screen.getByLabelText("Name"), "Nursery");
+  clickOutside(screen.getByRole("dialog"));
+  await answerDiscard(user, "keep");
+  expect(screen.getByLabelText("Name")).toHaveValue("Nursery");
+  clickOutside(screen.getByRole("dialog"));
+  await answerDiscard(user, "discard");
+  expect(screen.queryByRole("dialog")).toBeNull();
 }, 30_000);
 
 test("duplicate and failed contextual creation keep the seed form intact", async () => {

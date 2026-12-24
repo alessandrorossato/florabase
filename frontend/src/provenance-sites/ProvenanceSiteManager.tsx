@@ -32,6 +32,7 @@ import {
 } from "../components/ReferenceUI";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { TaskDialog } from "../components/TaskDialog";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import type { GeographicPlaceResponse } from "../geographic-places/api";
 import {
   createProvenanceSite,
@@ -260,6 +261,19 @@ export function ProvenanceSiteManager({
       setPending(false);
     }
   }
+
+  const [opened, setOpened] = useState<SiteForm | null>(null);
+  if (editing !== (opened !== null)) setOpened(editing ? form : null);
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: pending,
+    isDirty: () => JSON.stringify(form) !== JSON.stringify(opened),
+    onClose: () => {
+      // The next Edit starts from the saved values, not from the discarded ones.
+      if (opened) setForm(opened);
+      setErrors([]);
+      setEditing(false);
+    },
+  });
 
   const needle = query.trim().toLocaleLowerCase();
   const visible = useMemo(
@@ -664,9 +678,8 @@ export function ProvenanceSiteManager({
               ? t("provenanceSiteManager.editProvenanceSite")
               : t("provenanceSiteManager.newProvenanceSite")
           }
-          onClose={() => {
-            setEditing(false);
-          }}
+          dismissOnBackdrop
+          onClose={dismiss}
         >
           <FormLayout
             className="identity-form"
@@ -686,9 +699,7 @@ export function ProvenanceSiteManager({
                 type="button"
                 className="button--secondary"
                 disabled={pending}
-                onClick={() => {
-                  setEditing(false);
-                }}
+                onClick={dismiss}
               >
                 {t("provenanceSiteManager.cancel")}
               </button>
@@ -845,6 +856,7 @@ export function ProvenanceSiteManager({
           </FormLayout>
         </TaskDialog>
       )}
+      {discardDialog}
     </section>
   );
 }

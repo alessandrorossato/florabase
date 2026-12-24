@@ -8,6 +8,7 @@ import { useAuth } from "../auth/context";
 import { BottomSheet } from "../components/BottomSheet";
 import { FieldLabel } from "../components/FieldLabel";
 import { TaskDialog } from "../components/TaskDialog";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { usePhoneWidth } from "../components/usePhoneWidth";
 import { OccurrenceDateChoice } from "../events/OccurrenceDateChoice";
 import "./bulk-phone.css";
@@ -98,6 +99,18 @@ export function BulkCareDialog({
   const [busy, setBusy] = useState<"preview" | "apply" | null>(null);
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
+  const draft = JSON.stringify({
+    kind,
+    occurredOn,
+    notes,
+    includeSublocations,
+  });
+  const [baseline] = useState(draft);
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: busy === "apply",
+    onClose,
+    isDirty: () => draft !== baseline || hasDateDraft(formRef.current),
+  });
 
   const title =
     targets.mode === "location"
@@ -208,7 +221,7 @@ export function BulkCareDialog({
         type="button"
         className="button--secondary"
         disabled={busy !== null}
-        onClick={onClose}
+        onClick={dismiss}
       >
         {t("bulkCare.cancel")}
       </button>
@@ -420,28 +433,34 @@ export function BulkCareDialog({
 
   if (phone) {
     return (
-      <BottomSheet
-        title={title}
-        onClose={onClose}
-        dismissOnBackdrop
-        className="bulk-move-dialog bulk-care-sheet"
-        footer={actions}
-      >
-        {formBody}
-      </BottomSheet>
+      <>
+        <BottomSheet
+          title={title}
+          onClose={dismiss}
+          dismissOnBackdrop
+          className="bulk-move-dialog bulk-care-sheet"
+          footer={actions}
+        >
+          {formBody}
+        </BottomSheet>
+        {discardDialog}
+      </>
     );
   }
 
   return (
-    <TaskDialog
-      title={title}
-      onClose={onClose}
-      dismissOnBackdrop
-      className="bulk-move-dialog"
-    >
-      <h2 className="bulk-move-title">{title}</h2>
-      {formBody}
-    </TaskDialog>
+    <>
+      <TaskDialog
+        title={title}
+        onClose={dismiss}
+        dismissOnBackdrop
+        className="bulk-move-dialog"
+      >
+        <h2 className="bulk-move-title">{title}</h2>
+        {formBody}
+      </TaskDialog>
+      {discardDialog}
+    </>
   );
 }
 

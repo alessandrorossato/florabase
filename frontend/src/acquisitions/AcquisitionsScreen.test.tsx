@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import { expectInvalidField } from "../components/form/formTestHelpers";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -237,6 +238,16 @@ test("an acquisition marks a wrong year, then every field the server refuses", a
     { focused: false },
   );
   await expectInvalidField(year, "Enter a value of at most 9999.");
+  const dialog = screen.getByRole("dialog", { name: "New acquisition" });
+  clickOutside(dialog);
+  await answerDiscard(user, "keep");
+  expect(year).toHaveValue("2600");
+  clickOutside(dialog);
+  await answerDiscard(user, "discard");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "New acquisition" }));
+  clickOutside(screen.getByRole("dialog", { name: "New acquisition" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("the directory shows the numbering template and where to change it (ORDER-002)", async () => {

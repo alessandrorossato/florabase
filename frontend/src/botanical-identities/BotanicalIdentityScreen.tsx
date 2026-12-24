@@ -35,7 +35,10 @@ import { useDirectoryPagination } from "../components/useDirectoryPagination";
 import { DirectorySortSelect } from "../components/DirectorySort";
 import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
-import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import {
+  useFormDismissal,
+  useUnsavedChangesGuard,
+} from "../components/useUnsavedChangesGuard";
 import { EmptyState } from "../components/WorkspaceUI";
 import { componentsCatalog } from "../i18n/catalogs/components";
 import { SavedViews } from "../saved-views/SavedViews";
@@ -1800,11 +1803,15 @@ export function BotanicalIdentityScreen({
   const pending =
     createState.status === "submitting" ||
     createState.status === "loading-existing";
-  const dismissCreation = () => {
-    if (pending) return;
-    resetCreation();
-    closeCreation();
-  };
+  const { dismiss: dismissCreation, discardDialog } = useFormDismissal({
+    busy: pending,
+    isDirty: () =>
+      JSON.stringify(createNames) !== JSON.stringify(blankIdentityNames()),
+    onClose: () => {
+      resetCreation();
+      closeCreation();
+    },
+  });
 
   useEffect(() => {
     if (!authorized) return;
@@ -2456,6 +2463,7 @@ export function BotanicalIdentityScreen({
             <TaskDialog
               className="context-dialog identity-create-dialog"
               title={t("botanicalIdentityScreen.createABotanicalIdentity")}
+              dismissOnBackdrop
               onClose={dismissCreation}
             >
               <div ref={creationPanelRef}>
@@ -2551,6 +2559,7 @@ export function BotanicalIdentityScreen({
               </div>
             </TaskDialog>
           )}
+          {discardDialog}
         </div>
       </DirectoryWorkspace>
     </section>

@@ -110,3 +110,26 @@ export function useUnsavedChangesGuard(defaultOptions?: UnsavedChangesOptions) {
     dialog,
   };
 }
+
+/**
+ * One way out of a form dialog, shared by Cancel, Escape and a click outside: an unchanged form
+ * closes, a changed one asks first, and nothing closes while a save is running. Render
+ * `discardDialog` next to the form dialog, not inside its form.
+ */
+export function useFormDismissal({
+  isDirty,
+  busy,
+  onClose,
+}: {
+  isDirty: () => boolean;
+  busy: boolean;
+  onClose: () => void;
+}) {
+  const guard = useUnsavedChangesGuard();
+  return {
+    dismiss: () => {
+      if (!busy) guard.confirm(isDirty(), onClose);
+    },
+    discardDialog: guard.dialog,
+  };
+}

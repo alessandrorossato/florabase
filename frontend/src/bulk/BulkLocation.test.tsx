@@ -1,3 +1,4 @@
+import { answerDiscard } from "../test/discard";
 import {
   act,
   cleanup,
@@ -424,6 +425,7 @@ test("keyboard focus stays in dialog and Escape returns to Move trigger", async 
   await user.tab({ shift: true });
   expect(preview).toHaveFocus();
   await user.keyboard("{Escape}");
+  await answerDiscard(user, "discard");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Bulk actions" })).toHaveFocus();
   expect(screen.getByText("2 selected")).toBeVisible();
@@ -535,7 +537,7 @@ function bounds(dialog: HTMLElement) {
 
 test("only a direct backdrop click dismisses safely and restores the Move trigger", async () => {
   render(<Harness />);
-  const { dialog } = await openMove();
+  const { user, dialog } = await openMove();
   bounds(dialog);
   fireEvent.click(dialog, { clientX: 120, clientY: 120 });
   expect(dialog).toBeInTheDocument();
@@ -545,6 +547,7 @@ test("only a direct backdrop click dismisses safely and restores the Move trigge
   });
   expect(dialog).toBeInTheDocument();
   fireEvent.click(dialog, { clientX: 10, clientY: 10 });
+  await answerDiscard(user, "discard");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Bulk actions" })).toHaveFocus();
   expect(screen.getByText("2 selected")).toBeVisible();

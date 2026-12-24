@@ -67,7 +67,10 @@ import { DirectorySortSelect } from "../components/DirectorySort";
 import type { DirectorySort } from "../components/directorySort";
 import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
-import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import {
+  useFormDismissal,
+  useUnsavedChangesGuard,
+} from "../components/useUnsavedChangesGuard";
 import {
   EmptyState,
   LifecycleStatus,
@@ -1605,6 +1608,17 @@ export function PlantScreen({
   const directEditHandled = useRef(false);
   const unsavedGuard = useUnsavedChangesGuard({
     title: t("plantScreen.discardUnsavedPlantChanges"),
+  });
+  const transferDismissal = useFormDismissal({
+    busy: transferState.status === "saving",
+    isDirty: () =>
+      transferDate !== null ||
+      transferRecipient !== "" ||
+      transferNotes !== "" ||
+      hasDateDraft(transferDialog.current?.querySelector("form") ?? null),
+    onClose: () => {
+      setTransferTarget(null);
+    },
   });
   const isEditModal = editing && Boolean(selectedKey) && !extractionSource;
   const isCreateOrExtractPage =
@@ -4585,10 +4599,8 @@ export function PlantScreen({
                     : t("plantScreen.transferGroup")
                 }
                 className="context-dialog event-dialog"
-                onClose={() => {
-                  if (transferState.status !== "saving")
-                    setTransferTarget(null);
-                }}
+                dismissOnBackdrop
+                onClose={transferDismissal.dismiss}
               >
                 <div ref={transferDialog}>
                   <h3 id="transfer-title">
@@ -4666,9 +4678,7 @@ export function PlantScreen({
                         type="button"
                         className="button--secondary"
                         disabled={transferState.status === "saving"}
-                        onClick={() => {
-                          setTransferTarget(null);
-                        }}
+                        onClick={transferDismissal.dismiss}
                       >
                         {t("plantScreen.cancel")}
                       </button>
@@ -4680,6 +4690,7 @@ export function PlantScreen({
           </div>
           {editor}
           {unsavedGuard.dialog}
+          {transferDismissal.discardDialog}
           {moving && (
             <MoveDialog
               targets={[

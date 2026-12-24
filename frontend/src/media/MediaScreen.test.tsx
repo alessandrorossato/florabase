@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import { selectDirectoryFilter } from "../test/directoryFilters";
 import {
   cleanup,
@@ -426,6 +427,8 @@ test("Link existing picker reuses the asset ID with independent caption/order an
     screen.getByLabelText("Caption for this item"),
     "Evidence for A",
   );
+  clickOutside(screen.getByRole("dialog"));
+  await answerDiscard(user, "keep");
   await user.click(screen.getByRole("button", { name: "Link to this item" }));
   await screen.findByText("This record already links to that media asset.");
   expect(onLinked).not.toHaveBeenCalled();

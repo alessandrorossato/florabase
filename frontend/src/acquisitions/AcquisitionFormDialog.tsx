@@ -18,6 +18,7 @@ import {
   type FormError,
 } from "../components/form/formErrors";
 import { TaskDialog } from "../components/TaskDialog";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import {
   acquisitionErrorSpec,
   createAcquisition,
@@ -63,6 +64,7 @@ export function AcquisitionFormDialog({
   );
   const [chosen, setChosen] = useState<PickedMaterial[]>([]);
   const [adding, setAdding] = useState(false);
+  const [edited, setEdited] = useState(false);
   // Created here while a link still failed: saving again updates it, never adds a second one.
   const created = useRef<AcquisitionDetail | null>(null);
   // Collector data already saved stays visible and kept, whatever the answer is now.
@@ -180,241 +182,250 @@ export function AcquisitionFormDialog({
       });
   }
 
-  function close() {
-    if (busy) return;
-    // Already saved: leaving shows it instead of hiding that it exists.
-    if (created.current) onSaved(created.current);
-    else onCancel();
-  }
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy,
+    isDirty: () => edited || chosen.length > 0,
+    onClose: () => {
+      // Already saved: leaving shows it instead of hiding that it exists.
+      if (created.current) onSaved(created.current);
+      else onCancel();
+    },
+  });
 
   return (
-    <TaskDialog title={title} dismissOnBackdrop onClose={close}>
-      <FormLayout
-        className="acquisition-form"
-        onSubmit={submit}
-        errors={errors}
-        pending={busy}
-        header={
-          <>
-            <h2>{title}</h2>
-            <p>{t("acquisitionForm.intro")}</p>
-          </>
-        }
-        cancel={
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={busy}
-            onClick={close}
-          >
-            {t("acquisitionsScreen.cancel")}
-          </button>
-        }
-        submit={
-          <button className="button--primary" type="submit" disabled={busy}>
-            {busy
-              ? t("acquisitionsScreen.saving")
-              : t("acquisitionsScreen.save")}
-          </button>
-        }
-      >
-        <fieldset>
-          <legend>{t("acquisitionForm.whereFrom")}</legend>
-          {answers.map((answer) => (
-            <label className="checkbox-label" key={answer.type}>
-              <input
-                type="radio"
-                name={`${id}-type`}
-                value={answer.type}
-                checked={type === answer.type}
-                disabled={busy}
-                onChange={() => {
-                  setType(answer.type);
-                }}
-              />
-              {answer.label}
-            </label>
-          ))}
-        </fieldset>
-        {/* Hidden, not removed: what was typed is back if the answer is wild again. A disabled
-            group is left out of what is sent. */}
-        <fieldset
-          className="acquisition-form__wild"
-          hidden={!wildFields}
-          disabled={!wildFields}
-        >
-          <legend>{t("acquisitionForm.wildDetails")}</legend>
-          <Field
-            name="collector"
-            id={`${id}-collector`}
-            label={t("acquisitionsScreen.collector")}
-          >
-            {(control) => (
-              <input
-                {...control}
-                name="collector"
-                maxLength={200}
-                defaultValue={initial?.collector ?? ""}
-                disabled={busy}
-              />
-            )}
-          </Field>
-          <Field
-            name="collector_number"
-            id={`${id}-collector-number`}
-            label={t("acquisitionsScreen.collectorNumber")}
-          >
-            {(control) => (
-              <input
-                {...control}
-                name="collector_number"
-                maxLength={64}
-                defaultValue={initial?.collector_number ?? ""}
-                disabled={busy}
-              />
-            )}
-          </Field>
-          <Field
-            name="permit_reference"
-            id={`${id}-permit`}
-            label={t("acquisitionsScreen.permitReference")}
-            help={t("provenanceQuestion.theCollectingOrExportPermit")}
-          >
-            {(control) => (
-              <input
-                {...control}
-                name="permit_reference"
-                maxLength={255}
-                defaultValue={initial?.permit_reference ?? ""}
-                disabled={busy}
-              />
-            )}
-          </Field>
-        </fieldset>
-        {!initial && (
-          <fieldset>
-            <legend>{t("acquisitionForm.whatArrived")}</legend>
-            {chosen.length > 0 && (
-              <ul className="acquisition-form__chosen">
-                {chosen.map((item) => (
-                  <li key={`${item.kind}-${item.id}`}>
-                    {item.label}
-                    <button
-                      type="button"
-                      className="button--quiet"
-                      disabled={busy}
-                      aria-label={t("acquisitionForm.remove", {
-                        label: item.label,
-                      })}
-                      onClick={() => {
-                        setChosen((current) =>
-                          current.filter((other) => other !== item),
-                        );
-                      }}
-                    >
-                      {t("acquisitionForm.removePlain")}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {adding ? (
-              <MaterialPicker
-                // A fresh search after each choice.
-                key={chosen.length}
-                value={null}
-                onChange={(item) => {
-                  if (!item) return;
-                  setChosen((current) => [...current, item]);
-                  setAdding(false);
-                }}
-                exclude={chosen}
-                disabled={busy}
-              />
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="button--secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    setAdding(true);
-                  }}
-                >
-                  {t("acquisitionForm.addMaterial")}
-                </button>
-                {chosen.length === 0 && (
-                  <p className="field-help">
-                    {t("acquisitionForm.whatArrivedHelp")}
-                  </p>
-                )}
-              </>
-            )}
-          </fieldset>
-        )}
-        <Field
-          name="received_on.year"
-          id={`${id}-year`}
-          label={t("acquisitionsScreen.yearReceived")}
-        >
-          {(control) => (
-            <input
-              {...control}
-              name="year"
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              defaultValue={initial?.received_on?.year ?? ""}
+    <>
+      <TaskDialog title={title} dismissOnBackdrop onClose={dismiss}>
+        <FormLayout
+          className="acquisition-form"
+          onChangeCapture={() => {
+            setEdited(true);
+          }}
+          onSubmit={submit}
+          errors={errors}
+          pending={busy}
+          header={
+            <>
+              <h2>{title}</h2>
+              <p>{t("acquisitionForm.intro")}</p>
+            </>
+          }
+          cancel={
+            <button
+              type="button"
+              className="button--secondary"
               disabled={busy}
-            />
-          )}
-        </Field>
-        <details
-          className="acquisition-form__more"
-          open={Boolean(initial?.accession_number ?? initial?.notes)}
+              onClick={dismiss}
+            >
+              {t("acquisitionsScreen.cancel")}
+            </button>
+          }
+          submit={
+            <button className="button--primary" type="submit" disabled={busy}>
+              {busy
+                ? t("acquisitionsScreen.saving")
+                : t("acquisitionsScreen.save")}
+            </button>
+          }
         >
-          <summary>{t("acquisitionForm.accessionAndNotes")}</summary>
+          <fieldset>
+            <legend>{t("acquisitionForm.whereFrom")}</legend>
+            {answers.map((answer) => (
+              <label className="checkbox-label" key={answer.type}>
+                <input
+                  type="radio"
+                  name={`${id}-type`}
+                  value={answer.type}
+                  checked={type === answer.type}
+                  disabled={busy}
+                  onChange={() => {
+                    setType(answer.type);
+                  }}
+                />
+                {answer.label}
+              </label>
+            ))}
+          </fieldset>
+          {/* Hidden, not removed: what was typed is back if the answer is wild again. A disabled
+            group is left out of what is sent. */}
+          <fieldset
+            className="acquisition-form__wild"
+            hidden={!wildFields}
+            disabled={!wildFields}
+          >
+            <legend>{t("acquisitionForm.wildDetails")}</legend>
+            <Field
+              name="collector"
+              id={`${id}-collector`}
+              label={t("acquisitionsScreen.collector")}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  name="collector"
+                  maxLength={200}
+                  defaultValue={initial?.collector ?? ""}
+                  disabled={busy}
+                />
+              )}
+            </Field>
+            <Field
+              name="collector_number"
+              id={`${id}-collector-number`}
+              label={t("acquisitionsScreen.collectorNumber")}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  name="collector_number"
+                  maxLength={64}
+                  defaultValue={initial?.collector_number ?? ""}
+                  disabled={busy}
+                />
+              )}
+            </Field>
+            <Field
+              name="permit_reference"
+              id={`${id}-permit`}
+              label={t("acquisitionsScreen.permitReference")}
+              help={t("provenanceQuestion.theCollectingOrExportPermit")}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  name="permit_reference"
+                  maxLength={255}
+                  defaultValue={initial?.permit_reference ?? ""}
+                  disabled={busy}
+                />
+              )}
+            </Field>
+          </fieldset>
+          {!initial && (
+            <fieldset>
+              <legend>{t("acquisitionForm.whatArrived")}</legend>
+              {chosen.length > 0 && (
+                <ul className="acquisition-form__chosen">
+                  {chosen.map((item) => (
+                    <li key={`${item.kind}-${item.id}`}>
+                      {item.label}
+                      <button
+                        type="button"
+                        className="button--quiet"
+                        disabled={busy}
+                        aria-label={t("acquisitionForm.remove", {
+                          label: item.label,
+                        })}
+                        onClick={() => {
+                          setChosen((current) =>
+                            current.filter((other) => other !== item),
+                          );
+                        }}
+                      >
+                        {t("acquisitionForm.removePlain")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {adding ? (
+                <MaterialPicker
+                  // A fresh search after each choice.
+                  key={chosen.length}
+                  value={null}
+                  onChange={(item) => {
+                    if (!item) return;
+                    setChosen((current) => [...current, item]);
+                    setAdding(false);
+                  }}
+                  exclude={chosen}
+                  disabled={busy}
+                />
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="button--secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setAdding(true);
+                    }}
+                  >
+                    {t("acquisitionForm.addMaterial")}
+                  </button>
+                  {chosen.length === 0 && (
+                    <p className="field-help">
+                      {t("acquisitionForm.whatArrivedHelp")}
+                    </p>
+                  )}
+                </>
+              )}
+            </fieldset>
+          )}
           <Field
-            name="accession_number"
-            id={`${id}-number`}
-            label={t("acquisitionsScreen.accessionNumber")}
-            help={
-              next
-                ? t("acquisitionForm.accessionHelpNext", { next })
-                : t("acquisitionForm.accessionHelp")
-            }
+            name="received_on.year"
+            id={`${id}-year`}
+            label={t("acquisitionsScreen.yearReceived")}
           >
             {(control) => (
               <input
                 {...control}
-                name="accession_number"
-                maxLength={64}
-                defaultValue={initial?.accession_number ?? ""}
-                placeholder={
-                  next
-                    ? t("acquisitionsScreen.next", { next })
-                    : t("acquisitionsScreen.notRecorded")
-                }
+                name="year"
+                inputMode="numeric"
+                pattern="[0-9]{4}"
+                defaultValue={initial?.received_on?.year ?? ""}
                 disabled={busy}
               />
             )}
           </Field>
-          <Field
-            name="notes"
-            id={`${id}-notes`}
-            label={t("acquisitionsScreen.notes")}
+          <details
+            className="acquisition-form__more"
+            open={Boolean(initial?.accession_number ?? initial?.notes)}
           >
-            {(control) => (
-              <textarea
-                {...control}
-                name="notes"
-                maxLength={20000}
-                defaultValue={initial?.notes ?? ""}
-                disabled={busy}
-              />
-            )}
-          </Field>
-        </details>
-      </FormLayout>
-    </TaskDialog>
+            <summary>{t("acquisitionForm.accessionAndNotes")}</summary>
+            <Field
+              name="accession_number"
+              id={`${id}-number`}
+              label={t("acquisitionsScreen.accessionNumber")}
+              help={
+                next
+                  ? t("acquisitionForm.accessionHelpNext", { next })
+                  : t("acquisitionForm.accessionHelp")
+              }
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  name="accession_number"
+                  maxLength={64}
+                  defaultValue={initial?.accession_number ?? ""}
+                  placeholder={
+                    next
+                      ? t("acquisitionsScreen.next", { next })
+                      : t("acquisitionsScreen.notRecorded")
+                  }
+                  disabled={busy}
+                />
+              )}
+            </Field>
+            <Field
+              name="notes"
+              id={`${id}-notes`}
+              label={t("acquisitionsScreen.notes")}
+            >
+              {(control) => (
+                <textarea
+                  {...control}
+                  name="notes"
+                  maxLength={20000}
+                  defaultValue={initial?.notes ?? ""}
+                  disabled={busy}
+                />
+              )}
+            </Field>
+          </details>
+        </FormLayout>
+      </TaskDialog>
+      {discardDialog}
+    </>
   );
 }

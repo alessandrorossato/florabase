@@ -1,5 +1,6 @@
 import { FieldLabel } from "../components/FieldLabel";
 import { useEffect, useState, type SyntheticEvent } from "react";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { PhotoDialog } from "../photos/PhotosSection";
 import { DirectorySearch } from "../components/ReferenceUI";
 import { useAuth } from "../auth/context";
@@ -59,6 +60,12 @@ export function MediaPicker({
     };
   }, [authorized, capability, query, offset, attempt, sessionExpired]);
   const token = activeCsrfToken(auth.state);
+  const [edited, setEdited] = useState(false);
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: pending,
+    isDirty: () => edited || selected !== null,
+    onClose,
+  });
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || pending) return;
@@ -88,161 +95,171 @@ export function MediaPicker({
     }
   }
   return (
-    <PhotoDialog
-      title={t("mediaPicker.linkExistingMedia")}
-      className="media-picker-dialog"
-      dismissOnBackdrop
-      onClose={() => {
-        if (!pending) onClose();
-      }}
-    >
-      <p>{t("mediaPicker.reuseALibraryAssetFor", { targetLabel })}</p>
-      <DirectorySearch
-        id="media-picker-search"
-        label={t("mediaPicker.searchMedia")}
-        placeholder={t("mediaPicker.titleFilenameOrAttribution")}
-        value={query}
-        onChange={(value) => {
-          setQuery(value);
-          setOffset(0);
-          setPage(null);
-          setSelected(null);
-          setError(null);
-        }}
-        disabled={pending}
-      />
-      {!page && !error && <p role="status">{t("mediaPicker.loadingMedia")}</p>}
-      {page && (
-        <>
-          <div
-            className="media-picker-grid"
-            aria-label={t("mediaPicker.availableMedia")}
-          >
-            {page.items.map((asset) => (
+    <>
+      <PhotoDialog
+        title={t("mediaPicker.linkExistingMedia")}
+        className="media-picker-dialog"
+        dismissOnBackdrop
+        onClose={dismiss}
+      >
+        <p>{t("mediaPicker.reuseALibraryAssetFor", { targetLabel })}</p>
+        <DirectorySearch
+          id="media-picker-search"
+          label={t("mediaPicker.searchMedia")}
+          placeholder={t("mediaPicker.titleFilenameOrAttribution")}
+          value={query}
+          onChange={(value) => {
+            setQuery(value);
+            setOffset(0);
+            setPage(null);
+            setSelected(null);
+            setError(null);
+          }}
+          disabled={pending}
+        />
+        {!page && !error && (
+          <p role="status">{t("mediaPicker.loadingMedia")}</p>
+        )}
+        {page && (
+          <>
+            <div
+              className="media-picker-grid"
+              aria-label={t("mediaPicker.availableMedia")}
+            >
+              {page.items.map((asset) => (
+                <button
+                  key={asset.id}
+                  type="button"
+                  className="media-choice button--secondary"
+                  aria-pressed={selected?.id === asset.id}
+                  disabled={pending || asset.deletion_pending}
+                  onClick={() => {
+                    setSelected(asset);
+                  }}
+                >
+                  <MediaPreview key={asset.id} asset={asset} />
+                  <strong>
+                    {asset.title ??
+                      asset.original_filename ??
+                      t("mediaPicker.externalImageReference")}
+                  </strong>
+                  <span>
+                    {asset.kind === "local"
+                      ? t("mediaPicker.localImage")
+                      : t("mediaPicker.externalReference")}{" "}
+                    {t("mediaPicker.collectionLinks", {
+                      collection_link_count: asset.collection_link_count,
+                    })}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {page.total === 0 && (
+              <p>{t("mediaPicker.noMatchingMediaAddNew")}</p>
+            )}
+            <div className="actions media-pagination">
               <button
-                key={asset.id}
                 type="button"
-                className="media-choice button--secondary"
-                aria-pressed={selected?.id === asset.id}
-                disabled={pending || asset.deletion_pending}
+                disabled={pending || offset === 0}
                 onClick={() => {
-                  setSelected(asset);
+                  setOffset(Math.max(0, offset - page.limit));
+                  setPage(null);
+                  setSelected(null);
                 }}
               >
-                <MediaPreview key={asset.id} asset={asset} />
-                <strong>
-                  {asset.title ??
-                    asset.original_filename ??
-                    t("mediaPicker.externalImageReference")}
-                </strong>
-                <span>
-                  {asset.kind === "local"
-                    ? t("mediaPicker.localImage")
-                    : t("mediaPicker.externalReference")}{" "}
-                  {t("mediaPicker.collectionLinks", {
-                    collection_link_count: asset.collection_link_count,
-                  })}
-                </span>
+                {t("mediaPicker.previous")}
               </button>
-            ))}
-          </div>
-          {page.total === 0 && <p>{t("mediaPicker.noMatchingMediaAddNew")}</p>}
-          <div className="actions media-pagination">
-            <button
-              type="button"
-              disabled={pending || offset === 0}
-              onClick={() => {
-                setOffset(Math.max(0, offset - page.limit));
-                setPage(null);
-                setSelected(null);
-              }}
-            >
-              {t("mediaPicker.previous")}
-            </button>
-            <span>{t("mediaPicker.mediaAssets", { total: page.total })}</span>
-            <button
-              type="button"
-              disabled={pending || offset + page.limit >= page.total}
-              onClick={() => {
-                setOffset(offset + page.limit);
-                setPage(null);
-                setSelected(null);
-              }}
-            >
-              {t("mediaPicker.next")}
-            </button>
-          </div>
-        </>
-      )}
-      <form onSubmit={(event) => void submit(event)}>
-        <p>
-          {selected
-            ? t("mediaPicker.selected", {
-                title:
-                  selected.title ??
-                  selected.original_filename ??
-                  t("mediaPicker.externalReference"),
-              })
-            : t("mediaPicker.chooseAnAssetAbove")}
-        </p>
-        <div className="field">
-          <label htmlFor="media-link-caption">
-            {t("mediaPicker.captionForThisRecord")}
-          </label>
-          <textarea
-            id="media-link-caption"
-            name="caption"
-            maxLength={2000}
-            disabled={pending}
-          />
-        </div>
-        <div className="field">
-          <FieldLabel required htmlFor="media-link-order">
-            {t("mediaPicker.displayOrderForThisRecord")}
-          </FieldLabel>
-          <input
-            id="media-link-order"
-            name="display_order"
-            type="number"
-            min={0}
-            max={2147483647}
-            defaultValue={0}
-            required
-            disabled={pending}
-          />
-        </div>
-        <p>{t("mediaPicker.primarySelectionIsASeparate")}</p>
-        {error && (
-          <div className="notice notice--error" role="alert">
-            <p>{error}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setError(null);
-                setAttempt(attempt + 1);
-              }}
-              disabled={pending}
-            >
-              {t("mediaPicker.retryLoadingMedia")}
-            </button>
-          </div>
+              <span>{t("mediaPicker.mediaAssets", { total: page.total })}</span>
+              <button
+                type="button"
+                disabled={pending || offset + page.limit >= page.total}
+                onClick={() => {
+                  setOffset(offset + page.limit);
+                  setPage(null);
+                  setSelected(null);
+                }}
+              >
+                {t("mediaPicker.next")}
+              </button>
+            </div>
+          </>
         )}
-        <div className="actions">
-          <button type="submit" disabled={!selected || pending}>
-            {pending
-              ? t("mediaPicker.linking")
-              : t("mediaPicker.linkToThisRecord")}
-          </button>
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={pending}
-            onClick={onClose}
-          >
-            {t("mediaPicker.cancel")}
-          </button>
-        </div>
-      </form>
-    </PhotoDialog>
+        <form
+          onSubmit={(event) => void submit(event)}
+          onChange={() => {
+            setEdited(true);
+          }}
+        >
+          <p>
+            {selected
+              ? t("mediaPicker.selected", {
+                  title:
+                    selected.title ??
+                    selected.original_filename ??
+                    t("mediaPicker.externalReference"),
+                })
+              : t("mediaPicker.chooseAnAssetAbove")}
+          </p>
+          <div className="field">
+            <label htmlFor="media-link-caption">
+              {t("mediaPicker.captionForThisRecord")}
+            </label>
+            <textarea
+              id="media-link-caption"
+              name="caption"
+              maxLength={2000}
+              disabled={pending}
+            />
+          </div>
+          <div className="field">
+            <FieldLabel required htmlFor="media-link-order">
+              {t("mediaPicker.displayOrderForThisRecord")}
+            </FieldLabel>
+            <input
+              id="media-link-order"
+              name="display_order"
+              type="number"
+              min={0}
+              max={2147483647}
+              defaultValue={0}
+              required
+              disabled={pending}
+            />
+          </div>
+          <p>{t("mediaPicker.primarySelectionIsASeparate")}</p>
+          {error && (
+            <div className="notice notice--error" role="alert">
+              <p>{error}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setAttempt(attempt + 1);
+                }}
+                disabled={pending}
+              >
+                {t("mediaPicker.retryLoadingMedia")}
+              </button>
+            </div>
+          )}
+          <div className="actions">
+            <button type="submit" disabled={!selected || pending}>
+              {pending
+                ? t("mediaPicker.linking")
+                : t("mediaPicker.linkToThisRecord")}
+            </button>
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={pending}
+              onClick={dismiss}
+            >
+              {t("mediaPicker.cancel")}
+            </button>
+          </div>
+        </form>
+      </PhotoDialog>
+      {discardDialog}
+    </>
   );
 }

@@ -14,6 +14,7 @@ import {
 import { useAuth } from "../auth/context";
 import { FieldHelp } from "../components/ContextualHelp";
 import { TaskDialog } from "../components/TaskDialog";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import {
   deleteGerminationObservation,
   getSowingGermination,
@@ -107,6 +108,19 @@ export function GerminationSection({
   const [feedback, setFeedback] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const observed = editor?.kind === "edit" ? editor.observation : null;
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: saving,
+    onClose: close,
+    isDirty: () =>
+      editor?.kind !== "delete" &&
+      (date !== (observed?.observed_on ?? "") ||
+        count !== String(observed?.newly_germinated_count ?? "") ||
+        // A half-typed date or number reads as an empty value.
+        [...(dialogRef.current?.querySelectorAll("input") ?? [])].some(
+          (input) => input.validity.badInput,
+        )),
+  });
 
   useEffect(() => {
     if (!authorized) return;
@@ -582,9 +596,8 @@ export function GerminationSection({
                 : t("germinationSection.deleteGerminationObservation")
           }
           className="context-dialog"
-          onClose={() => {
-            if (!saving) close();
-          }}
+          dismissOnBackdrop={editor.kind !== "delete"}
+          onClose={dismiss}
         >
           <div ref={dialogRef}>
             <h3 id="germination-dialog-title">
@@ -664,7 +677,7 @@ export function GerminationSection({
                     type="button"
                     className="button--secondary"
                     disabled={saving}
-                    onClick={close}
+                    onClick={dismiss}
                   >
                     {t("germinationSection.cancel")}
                   </button>
@@ -684,6 +697,7 @@ export function GerminationSection({
           </div>
         </TaskDialog>
       )}
+      {discardDialog}
     </section>
   );
 }

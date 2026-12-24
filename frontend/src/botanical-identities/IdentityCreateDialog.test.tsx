@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -167,4 +168,33 @@ test("a blank name and every refused value are shown at their fields (FORM-VALID
     "Common name must not be blank",
     { focused: false },
   );
+});
+
+test("a click outside closes the opened name as it is and asks about a changed one", async () => {
+  const user = userEvent.setup();
+  const { onClose, outerSubmit } = open();
+  const dialog = screen.getByRole("dialog");
+  clickOutside(dialog);
+  expect(onClose).toHaveBeenCalledOnce();
+  await user.type(screen.getByLabelText("Common name"), "Basil");
+  clickOutside(dialog);
+  await answerDiscard(user, "keep");
+  expect(onClose).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await answerDiscard(user, "discard");
+  expect(onClose).toHaveBeenCalledTimes(2);
+  expect(outerSubmit).not.toHaveBeenCalled();
+});
+
+test("nothing closes the dialog while the identity is being created", async () => {
+  vi.mocked(createBotanicalIdentity).mockReturnValue(
+    new Promise(() => undefined),
+  );
+  const user = userEvent.setup();
+  const { onClose } = open();
+  await user.click(screen.getByRole("button", { name: "Create identity" }));
+  clickOutside(screen.getByRole("dialog"));
+  await user.keyboard("{Escape}");
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
 });

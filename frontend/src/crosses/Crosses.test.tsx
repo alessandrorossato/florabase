@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import { expectInvalidField } from "../components/form/formTestHelpers";
 import { ApiError } from "../auth/api";
 import {
@@ -481,4 +482,29 @@ test("CrossDialog asks for the pollen parent and shows a used code next to it", 
     screen.getByLabelText("Cross code"),
     "Another cross already uses this code",
   );
+});
+
+test("CrossDialog closes on a click outside and asks once something changed", async () => {
+  const user = userEvent.setup();
+  const onCancel = vi.fn();
+  render(
+    <AuthContext.Provider value={auth}>
+      <CrossDialog
+        seedParent={{ kind: "plant", id: "plant-seed", label: "Mother Hoya" }}
+        onDone={vi.fn()}
+        onCancel={onCancel}
+      />
+    </AuthContext.Provider>,
+  );
+  await screen.findByRole("combobox", { name: "Pollen Plant" });
+  const dialog = screen.getByRole("dialog");
+  clickOutside(dialog);
+  expect(onCancel).toHaveBeenCalledOnce();
+  await user.type(screen.getByLabelText("Cross code"), "2026-07");
+  clickOutside(dialog);
+  await answerDiscard(user, "keep");
+  expect(onCancel).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await answerDiscard(user, "discard");
+  expect(onCancel).toHaveBeenCalledTimes(2);
 });
