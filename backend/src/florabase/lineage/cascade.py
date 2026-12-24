@@ -34,6 +34,7 @@ from florabase.db.session import get_database_session
 from florabase.field_captures.model import FieldCaptureDraft
 from florabase.lineage.deletion import (
     MATERIAL_MODELS,
+    MaterialDeleteConflictResponse,
     MaterialKind,
     MaterialNotFoundError,
     _is_reversible_creation,
@@ -215,8 +216,27 @@ class CascadeDeleteResult(BaseModel):
     media_files_deleted: int
 
 
+CascadeConflictCode = Literal["delete_preview_stale", "cascade_limit_exceeded"]
+
+
+class CascadeConflictDetail(BaseModel):
+    code: CascadeConflictCode
+    message: str
+    totals: CascadeTotals | None
+
+
+class CascadeConflictResponse(BaseModel):
+    detail: CascadeConflictDetail
+
+
+# Every 409 of a material delete: the plain delete refuses, the cascade needs a new preview.
+MaterialDeleteRefusal = MaterialDeleteConflictResponse | CascadeConflictResponse
+
+
 class CascadeConflictError(Exception):
-    def __init__(self, code: str, message: str, totals: CascadeTotals | None = None) -> None:
+    def __init__(
+        self, code: CascadeConflictCode, message: str, totals: CascadeTotals | None = None
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
@@ -747,20 +767,18 @@ def cascade_delete_response(
         database.rollback()
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            detail={
-                "code": "delete_preview_stale",
-                "message": "The records changed during the delete; refresh the preview.",
-                "totals": None,
-            },
+            detail=CascadeConflictDetail(
+                code="delete_preview_stale",
+                message="The records changed during the delete; refresh the preview.",
+                totals=None,
+            ).model_dump(),
         ) from error
     except CascadeConflictError as error:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            detail={
-                "code": error.code,
-                "message": error.message,
-                "totals": error.totals.model_dump() if error.totals else None,
-            },
+            detail=CascadeConflictDetail(
+                code=error.code, message=error.message, totals=error.totals
+            ).model_dump(),
         ) from error
     database.commit()
     cleanup_media(database, storage, assets)

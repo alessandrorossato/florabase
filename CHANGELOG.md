@@ -18,6 +18,15 @@ to know.
   countries. In such a file `2,5` is read as 2.5, and a quantity such as `1.000` is reported as
   unclear, with the ways to write it, instead of being guessed. Save the file as CSV UTF-8. The advanced per-type CSV import still
   uses commas.
+- **Recheck all** in Taxonomy counts records you excluded from WFO on their own, no longer as
+  “Already resolved”.
+
+### Fixed
+
+- After deleting a plant, group, sowing, seed lot or cuttings lot, the page you return to now says
+  what was deleted.
+- A record whose label has no letters or digits, such as `***`, can be deleted together with its
+  dependent records: type the label exactly as it is.
 
 ## v0.1.0-beta.16 — 2026-12-24
 

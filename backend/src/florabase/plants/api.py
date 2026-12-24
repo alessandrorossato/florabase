@@ -35,11 +35,11 @@ from florabase.events.service import (
 from florabase.identifications.service import resolve_actor_user_id
 from florabase.lineage.cascade import (
     CascadeDeleteResult,
+    MaterialDeleteRefusal,
     add_delete_preview_route,
     cascade_delete_response,
 )
 from florabase.lineage.deletion import (
-    MaterialDeleteConflictResponse,
     MaterialHasDependentsError,
     MaterialNotFoundError,
     delete_material_record,
@@ -554,7 +554,7 @@ def extract_plants_batch_route(
     "/{plant_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="deletePlant",
-    responses={200: {"model": CascadeDeleteResult}, 409: {"model": MaterialDeleteConflictResponse}},
+    responses={200: {"model": CascadeDeleteResult}, 409: {"model": MaterialDeleteRefusal}},
 )
 def delete_plant(
     plant_id: UUID,
@@ -580,7 +580,7 @@ def delete_plant(
     "/{plant_group_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="deletePlantGroup",
-    responses={200: {"model": CascadeDeleteResult}, 409: {"model": MaterialDeleteConflictResponse}},
+    responses={200: {"model": CascadeDeleteResult}, 409: {"model": MaterialDeleteRefusal}},
 )
 def delete_plant_group(
     plant_group_id: UUID,

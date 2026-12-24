@@ -473,3 +473,25 @@ def test_response_maps_concurrent_fk_and_deadlock_errors_to_stale(
     with pytest.raises(DBAPIError):
         cascade.cascade_delete_response(database, MagicMock(), "plant", uuid7(), "v1:x")
     database.commit.assert_not_called()
+
+
+def test_material_delete_409_documents_every_refusal() -> None:
+    from florabase.main import app
+
+    schema = app.openapi()
+    codes = {"record_has_dependents", "delete_preview_stale", "cascade_limit_exceeded"}
+    for path in (
+        "/api/v1/plants/{plant_id}",
+        "/api/v1/plant-groups/{plant_group_id}",
+        "/api/v1/seed-lots/{seed_lot_id}",
+        "/api/v1/sowings/{sowing_id}",
+        "/api/v1/vegetative-lots/{lot_id}",
+    ):
+        content = schema["paths"][path]["delete"]["responses"]["409"]["content"]
+        documented: set[str] = set()
+        for option in content["application/json"]["schema"]["anyOf"]:
+            response = schema["components"]["schemas"][option["$ref"].rsplit("/", 1)[1]]
+            detail_name = response["properties"]["detail"]["$ref"].rsplit("/", 1)[1]
+            code = schema["components"]["schemas"][detail_name]["properties"]["code"]
+            documented |= set(code.get("enum", [code.get("const")]))
+        assert documented == codes, path

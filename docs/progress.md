@@ -2,6 +2,27 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — Leftovers of beta.16, second part (`fix/beta17-leftovers-2`)
+
+- Stacked on `fix/beta17-leftovers` `2fdd2a7b` (writer `claude-beta17-leftovers`; no migration; the
+  API description only gains entries).
+- `MaterialDeleteDialog` announces the deletion and `DeletedNotice`, in the workspace above the page,
+  shows it wherever the record closes to, until the person opens another page. It replaces the three
+  messages that were set in the closing record pane and never seen; cuttings had none.
+- A label without letters or digits is confirmed by typing it exactly.
+- `RecheckCounts.excluded`: records excluded from WFO have their own count and row. A record with
+  only WCVP excluded still counts by its WFO result.
+- The 409 of the five material deletes documents `record_has_dependents`, `delete_preview_stale` and
+  `cascade_limit_exceeded` (`CascadeConflictResponse`). The bodies are unchanged.
+- Catalogue bulk add reports `source_disabled` instead of `source_unavailable` when WCVP is switched
+  off in Settings.
+- Checks: `tsc`, ESLint, Prettier; component, taxonomy, App, plant, sowing, seed-lot and cuttings
+  tests; ruff, mypy and the backend tests of the touched modules; API drift. Chromium on this
+  worktree's own instance at 1280 and 390 px: plant, sowing, seed lot `***` and cuttings deleted with
+  the notice in the list and gone on the next page; the recheck row with a substituted response,
+  because that instance has no WFO source. Not run: the FULL gate and integration tests, which belong
+  to the beta.17 batch.
+
 ## 2026-12-24 — Leftovers of beta.16 (`fix/beta17-leftovers`)
 
 - From `origin/main` `834c3225` (writer `claude-beta17-leftovers`; no migration, no API change).

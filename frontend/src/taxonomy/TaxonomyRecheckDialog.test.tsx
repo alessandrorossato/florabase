@@ -81,7 +81,15 @@ describe("TaxonomyRecheckDialog", () => {
       wcvp_preparing: false,
       wcvp_version: "16",
       wcvp_checksum: "b".repeat(64),
-      counts: { total: 4, ok: 1, refresh: 1, link: 1, wcvp: 0, review: 1 },
+      counts: {
+        total: 6,
+        ok: 1,
+        refresh: 1,
+        link: 1,
+        wcvp: 0,
+        review: 1,
+        excluded: 2,
+      },
       actions: [
         {
           identity_id: "019a0000-0000-7000-8000-000000000010",
@@ -155,7 +163,11 @@ describe("TaxonomyRecheckDialog", () => {
     expect(
       await screen.findByText("Scope: represented collection identities"),
     ).toBeVisible();
-    expect(screen.getByText(/Checked 4 identities/)).toBeVisible();
+    expect(screen.getByText(/Checked 6 identities/)).toBeVisible();
+    // An excluded record is not counted as resolved, it has its own row.
+    expect(
+      screen.getByText("Excluded from WFO").parentElement,
+    ).toHaveTextContent("Excluded from WFO2");
 
     // Expand review list and verify deep link (?tab=taxonomy per R5)
     await user.click(screen.getByText("1 identity needs manual review"));
@@ -200,7 +212,15 @@ describe("TaxonomyRecheckDialog", () => {
       source_message: "Preparing",
       wcvp_available: false,
       wcvp_preparing: false,
-      counts: { total: 0, ok: 0, refresh: 0, link: 0, wcvp: 0, review: 0 },
+      counts: {
+        total: 0,
+        ok: 0,
+        refresh: 0,
+        link: 0,
+        wcvp: 0,
+        review: 0,
+        excluded: 0,
+      },
       actions: [],
       review_items: [],
       confirmation_token: null,
@@ -230,7 +250,15 @@ describe("TaxonomyRecheckDialog", () => {
       source_preparing: false,
       wcvp_available: true,
       wcvp_preparing: false,
-      counts: { total: 0, ok: 0, refresh: 0, link: 0, wcvp: 0, review: 0 },
+      counts: {
+        total: 0,
+        ok: 0,
+        refresh: 0,
+        link: 0,
+        wcvp: 0,
+        review: 0,
+        excluded: 0,
+      },
       actions: [],
       review_items: [],
       confirmation_token: "1.a.b",
@@ -276,7 +304,15 @@ describe("TaxonomyRecheckDialog", () => {
       wfo_version: "2026-06",
       wcvp_available: true,
       wcvp_preparing: false,
-      counts: { total: 260, ok: 0, refresh: 0, link: 260, wcvp: 0, review: 0 },
+      counts: {
+        total: 260,
+        ok: 0,
+        refresh: 0,
+        link: 260,
+        wcvp: 0,
+        review: 0,
+        excluded: 0,
+      },
       actions,
       review_items: [],
       confirmation_token: "1.orig-token.sig",
@@ -345,7 +381,15 @@ describe("TaxonomyRecheckDialog", () => {
       wfo_version: "2026-06",
       wcvp_available: true,
       wcvp_preparing: false,
-      counts: { total: 260, ok: 0, refresh: 0, link: 260, wcvp: 0, review: 0 },
+      counts: {
+        total: 260,
+        ok: 0,
+        refresh: 0,
+        link: 260,
+        wcvp: 0,
+        review: 0,
+        excluded: 0,
+      },
       actions,
       review_items: [],
       confirmation_token: "1.orig-token.sig",
@@ -397,7 +441,15 @@ describe("TaxonomyRecheckDialog", () => {
       wfo_version: "2026-06",
       wcvp_available: true,
       wcvp_preparing: false,
-      counts: { total: 1, ok: 1, refresh: 0, link: 0, wcvp: 0, review: 0 },
+      counts: {
+        total: 1,
+        ok: 1,
+        refresh: 0,
+        link: 0,
+        wcvp: 0,
+        review: 0,
+        excluded: 0,
+      },
       actions: [],
       review_items: [],
       confirmation_token: "1.a.b",

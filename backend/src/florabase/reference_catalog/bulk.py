@@ -396,8 +396,8 @@ def bulk_add_from_catalog(
                 wcvp_status = (
                     "skipped" if wcvp_disabled else "preparing" if wcvp_preparing else "unavailable"
                 )
-                wcvp_outcome_kind = "source_unavailable"
-                wcvp_reason_codes = ["source_unavailable"]
+                wcvp_outcome_kind = "source_disabled" if wcvp_disabled else "source_unavailable"
+                wcvp_reason_codes = [wcvp_outcome_kind]
                 wcvp_state = (
                     None
                     if wcvp_disabled

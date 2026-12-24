@@ -1340,6 +1340,17 @@ def test_preview_recheck_wcvp_ok_review_and_existing_links(tmp_path: Path) -> No
     assert res.counts.ok == 1
     assert res.counts.wcvp == 1
     assert res.counts.review == 2
+    assert res.counts.excluded == 0
+
+    # A record the owner excluded from WFO is left alone and is not counted as resolved.
+    with patch.object(recheck, "_excluded_sources", return_value={(id_wfo_rev.id, "wfo")}):
+        db.scalars.side_effect = [wfo_links, wcvp_links, gbif_links]
+        excluded = recheck.preview_recheck(
+            db, TaxonomyRecheckPreviewRequest(scope="represented"), wfo_src, wcvp_src, actor
+        )
+    assert excluded.counts.excluded == 1
+    assert excluded.counts.ok == 1
+    assert excluded.counts.review == 1
 
     # Exercise _count_wcvp_follow_ups directly
     db_fu = MagicMock(spec=Session)
