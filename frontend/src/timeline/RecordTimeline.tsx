@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
@@ -200,6 +201,7 @@ export function RecordTimeline({
   className?: string;
 }) {
   const titleId = useId();
+  const canPlan = useCanWrite() && current;
   const [day, setDay] = useState(localDay);
   useEffect(() => {
     // Overdue is derived from today's date; check the calendar locally, no polling.
@@ -251,7 +253,7 @@ export function RecordTimeline({
           item={plans[0] ?? null}
           today={today}
           scheduleHref={
-            current
+            canPlan
               ? `${href}${href.includes("?") ? "&" : "?"}action=create`
               : null
           }
@@ -384,7 +386,7 @@ export function RecordTimeline({
                   })
                 : t("recordTimeline.viewAllInSchedulePlain")}
             </a>
-            {current && (
+            {canPlan && (
               <a href={`${href}${href.includes("?") ? "&" : "?"}action=create`}>
                 {t("recordTimeline.scheduleActivity")}
               </a>

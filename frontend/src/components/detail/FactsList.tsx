@@ -1,3 +1,4 @@
+import { useCanWrite } from "../../auth/useCanWrite";
 import type { ReactNode } from "react";
 import { getT } from "../../i18n";
 import { componentsCatalog } from "../../i18n/catalogs/components";
@@ -24,13 +25,14 @@ export function NotRecordedInline({
   href?: string;
   variant?: "add" | "record";
 }) {
+  const canWrite = useCanWrite();
   const label =
     actionLabel ??
     (variant === "record" ? t("detail.record") : t("detail.add"));
   return (
     <span className="facts-list__muted">
       {t("detail.notRecorded")}
-      {(Boolean(onAction) || Boolean(href)) && (
+      {canWrite && (Boolean(onAction) || Boolean(href)) && (
         <>
           {" · "}
           {href ? (
@@ -73,6 +75,7 @@ export function IdentificationFact({
   onReidentify?: () => void;
   onOpenHistory?: () => void;
 }) {
+  const canWrite = useCanWrite();
   const hasRealHistory =
     determinationCount > 1 ||
     (Boolean(basis) && basis !== "unknown" && basis !== "backfilled");
@@ -103,7 +106,7 @@ export function IdentificationFact({
           </button>
         </>
       )}
-      {onReidentify && (
+      {canWrite && onReidentify && (
         <>
           {" · "}
           <button

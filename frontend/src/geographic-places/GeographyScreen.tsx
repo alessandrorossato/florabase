@@ -1,3 +1,4 @@
+import { WriteOnly } from "../components/WriteOnly";
 import { isLeavingPage } from "../shell/shownPage";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
@@ -672,29 +673,31 @@ export function GeographyScreen({
           }
           actions={
             initialSiteId || initialPlaceId ? (
-              mode === "places" ? (
-                <ActionButton
-                  icon="add"
-                  type="button"
-                  ref={creationTriggerRef}
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    beginCreate();
-                  }}
-                >
-                  {t("geographyScreen.newLocalPlace")}
-                </ActionButton>
-              ) : (
-                <ActionButton
-                  icon="add"
-                  type="button"
-                  onClick={() => {
-                    setSiteCreating(true);
-                  }}
-                >
-                  {t("geographyScreen.newProvenanceSite")}
-                </ActionButton>
-              )
+              <WriteOnly>
+                {mode === "places" ? (
+                  <ActionButton
+                    icon="add"
+                    type="button"
+                    ref={creationTriggerRef}
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      beginCreate();
+                    }}
+                  >
+                    {t("geographyScreen.newLocalPlace")}
+                  </ActionButton>
+                ) : (
+                  <ActionButton
+                    icon="add"
+                    type="button"
+                    onClick={() => {
+                      setSiteCreating(true);
+                    }}
+                  >
+                    {t("geographyScreen.newProvenanceSite")}
+                  </ActionButton>
+                )}
+              </WriteOnly>
             ) : undefined
           }
           tools={
@@ -725,29 +728,31 @@ export function GeographyScreen({
                   <SavedViews surface="geography" state={view.savedState} />
                 }
                 actions={
-                  mode === "places" ? (
-                    <ActionButton
-                      icon="add"
-                      type="button"
-                      ref={creationTriggerRef}
-                      aria-haspopup="dialog"
-                      onClick={() => {
-                        beginCreate();
-                      }}
-                    >
-                      {t("geographyScreen.newLocalPlace")}
-                    </ActionButton>
-                  ) : (
-                    <ActionButton
-                      icon="add"
-                      type="button"
-                      onClick={() => {
-                        setSiteCreating(true);
-                      }}
-                    >
-                      {t("geographyScreen.newProvenanceSite")}
-                    </ActionButton>
-                  )
+                  <WriteOnly>
+                    {mode === "places" ? (
+                      <ActionButton
+                        icon="add"
+                        type="button"
+                        ref={creationTriggerRef}
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          beginCreate();
+                        }}
+                      >
+                        {t("geographyScreen.newLocalPlace")}
+                      </ActionButton>
+                    ) : (
+                      <ActionButton
+                        icon="add"
+                        type="button"
+                        onClick={() => {
+                          setSiteCreating(true);
+                        }}
+                      >
+                        {t("geographyScreen.newProvenanceSite")}
+                      </ActionButton>
+                    )}
+                  </WriteOnly>
                 }
               />
             )
@@ -850,6 +855,7 @@ export function GeographyScreen({
                     <EmptyState
                       action={{
                         label: t("geographyScreen.newLocalPlace"),
+                        writes: true,
                         variant: "primary",
                         onClick: () => {
                           beginCreate();

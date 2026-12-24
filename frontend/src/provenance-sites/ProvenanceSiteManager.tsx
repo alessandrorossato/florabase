@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { SiteSourceRecords } from "../geography/SiteSourceRecords";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import "../geography/geography.css";
@@ -121,6 +122,7 @@ export function ProvenanceSiteManager({
   query?: string;
   onPlaceSelect?: (id: string) => void;
 }) {
+  const canWrite = useCanWrite();
   const { state: authState, capability, sessionExpired } = useAuth();
   const authorized =
     authState.status === "authenticated" && capability.isAuthorized();
@@ -310,7 +312,7 @@ export function ProvenanceSiteManager({
             {t("provenanceSiteManager.provenanceSites")}
           </h3>
         </div>
-        {showCreateAction && (
+        {canWrite && showCreateAction && (
           <ActionButton
             icon="add"
             type="button"
@@ -450,32 +452,36 @@ export function ProvenanceSiteManager({
                         {t("provenanceSiteManager.openDetails")}
                       </a>
                     )}
-                    <ActionButton
-                      icon="edit"
-                      type="button"
-                      className="button--secondary"
-                      onClick={() => {
-                        setEditing(true);
-                      }}
-                    >
-                      {t("provenanceSiteManager.edit")}
-                    </ActionButton>
-                    <OverflowMenu
-                      ariaLabel={t(
-                        "provenanceSiteManager.moreProvenanceSiteActions",
-                      )}
-                    >
-                      <button
+                    {canWrite && (
+                      <ActionButton
+                        icon="edit"
                         type="button"
-                        className="button--danger"
-                        disabled={pending}
+                        className="button--secondary"
                         onClick={() => {
-                          setConfirmingDelete(true);
+                          setEditing(true);
                         }}
                       >
-                        {t("provenanceSiteManager.deleteProvenanceSite")}
-                      </button>
-                    </OverflowMenu>
+                        {t("provenanceSiteManager.edit")}
+                      </ActionButton>
+                    )}
+                    {canWrite && (
+                      <OverflowMenu
+                        ariaLabel={t(
+                          "provenanceSiteManager.moreProvenanceSiteActions",
+                        )}
+                      >
+                        <button
+                          type="button"
+                          className="button--danger"
+                          disabled={pending}
+                          onClick={() => {
+                            setConfirmingDelete(true);
+                          }}
+                        >
+                          {t("provenanceSiteManager.deleteProvenanceSite")}
+                        </button>
+                      </OverflowMenu>
+                    )}
                     {confirmingDelete && (
                       <ConfirmDialog
                         title={t("provenanceSiteManager.deleteProvenanceSite")}

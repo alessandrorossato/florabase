@@ -1,3 +1,4 @@
+import { WriteOnly } from "../components/WriteOnly";
 import { StaleNotice } from "../components/async/StaleNotice";
 import { useFailingRefresh } from "../components/async/useFailingRefresh";
 import { DetailLoading } from "../components/CollectionUI";
@@ -164,14 +165,16 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
               />
             }
             actions={
-              <ActionButton
-                icon="add"
-                onClick={() => {
-                  setCreating(true);
-                }}
-              >
-                {t("acquisitionsScreen.newAcquisition")}
-              </ActionButton>
+              <WriteOnly>
+                <ActionButton
+                  icon="add"
+                  onClick={() => {
+                    setCreating(true);
+                  }}
+                >
+                  {t("acquisitionsScreen.newAcquisition")}
+                </ActionButton>
+              </WriteOnly>
             }
           />
         }
@@ -194,16 +197,18 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
               <div className="empty-state acquisitions-empty-state">
                 <h2>{t("acquisitionsScreen.emptyHeading")}</h2>
                 <p>{t("acquisitionsScreen.noAcquisitionsYetCreateOne")}</p>
-                <div className="actions">
-                  <ActionButton
-                    icon="add"
-                    onClick={() => {
-                      setCreating(true);
-                    }}
-                  >
-                    {t("acquisitionsScreen.newAcquisition")}
-                  </ActionButton>
-                </div>
+                <WriteOnly>
+                  <div className="actions">
+                    <ActionButton
+                      icon="add"
+                      onClick={() => {
+                        setCreating(true);
+                      }}
+                    >
+                      {t("acquisitionsScreen.newAcquisition")}
+                    </ActionButton>
+                  </div>
+                </WriteOnly>
               </div>
             )
           ) : (
@@ -361,7 +366,7 @@ function AcquisitionPage({ id }: { id: string }) {
         titleId="acquisition-title"
         eyebrow={t("acquisitionsScreen.sourcing")}
         actions={
-          <>
+          <WriteOnly>
             <button
               type="button"
               className="button--secondary"
@@ -390,7 +395,7 @@ function AcquisitionPage({ id }: { id: string }) {
                 {t("acquisitionsScreen.delete")}
               </button>
             </OverflowMenu>
-          </>
+          </WriteOnly>
         }
       />
       <p>
@@ -424,16 +429,18 @@ function AcquisitionPage({ id }: { id: string }) {
           <h3 id="acquisition-materials">
             {t("acquisitionsScreen.linkedMaterials")}
           </h3>
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={busy}
-            onClick={() => {
-              setLinking(true);
-            }}
-          >
-            {t("acquisitionsScreen.linkMaterial")}
-          </button>
+          <WriteOnly>
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={busy}
+              onClick={() => {
+                setLinking(true);
+              }}
+            >
+              {t("acquisitionsScreen.linkMaterial")}
+            </button>
+          </WriteOnly>
         </div>
         {grouped.length === 0 ? (
           <EmptyState>
@@ -452,29 +459,31 @@ function AcquisitionPage({ id }: { id: string }) {
                     <span className="acquisition-list__meta">
                       {item.botanical_identity_label} · {item.lifecycle}
                     </span>{" "}
-                    <button
-                      type="button"
-                      className="button--quiet"
-                      disabled={busy}
-                      aria-label={t("acquisitionsScreen.unlink", {
-                        value: item.label ?? item.botanical_identity_label,
-                      })}
-                      onClick={() => {
-                        mutate(
-                          (token) =>
-                            unlinkMaterial(
-                              detail.id,
-                              item.kind,
-                              item.id,
-                              token,
-                              capability,
-                            ),
-                          t("acquisitionsScreen.couldNotUnlinkRetry"),
-                        );
-                      }}
-                    >
-                      {t("acquisitionsScreen.unlinkPlain")}
-                    </button>
+                    <WriteOnly>
+                      <button
+                        type="button"
+                        className="button--quiet"
+                        disabled={busy}
+                        aria-label={t("acquisitionsScreen.unlink", {
+                          value: item.label ?? item.botanical_identity_label,
+                        })}
+                        onClick={() => {
+                          mutate(
+                            (token) =>
+                              unlinkMaterial(
+                                detail.id,
+                                item.kind,
+                                item.id,
+                                token,
+                                capability,
+                              ),
+                            t("acquisitionsScreen.couldNotUnlinkRetry"),
+                          );
+                        }}
+                      >
+                        {t("acquisitionsScreen.unlinkPlain")}
+                      </button>
+                    </WriteOnly>
                   </li>
                 ))}
               </ul>

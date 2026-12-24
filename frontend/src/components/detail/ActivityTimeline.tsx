@@ -1,3 +1,4 @@
+import { useCanWrite } from "../../auth/useCanWrite";
 import { useMemo, useState, type ReactNode } from "react";
 import { OverflowMenu } from "../ReferenceUI";
 import { Icon } from "../Icon";
@@ -97,6 +98,7 @@ export function ActivityTimeline({
   headingId?: string;
   footerHint?: ReactNode;
 }) {
+  const canWrite = useCanWrite();
   const [filter, setFilter] = useState<ActivityCategory>("all");
   const [visibleCount, setVisibleCount] = useState(
     compact ? compactLimit : pageSize,
@@ -154,7 +156,7 @@ export function ActivityTimeline({
             alignItems: "center",
           }}
         >
-          {onAddEntry && (
+          {canWrite && onAddEntry && (
             <button
               type="button"
               className="button--secondary"
@@ -216,7 +218,7 @@ export function ActivityTimeline({
               </>
             )}
           </span>
-          {planHref ? (
+          {!canWrite ? null : planHref ? (
             <a href={planHref} onClick={onPlanActivity}>
               {t("detail.activityPlanAction")}
             </a>
@@ -261,7 +263,7 @@ export function ActivityTimeline({
                         <a href={item.link.href}>{item.link.label}</a>
                       )}
                     </div>
-                    {item.actions && item.actions.length > 0 && (
+                    {canWrite && item.actions && item.actions.length > 0 && (
                       <OverflowMenu
                         label={t("detail.rowActions")}
                         ariaLabel={t("detail.rowActions")}

@@ -1,3 +1,4 @@
+import { readOnlyAddress } from "./shell/readOnlyAddress";
 import { useServerReachable } from "./shell/useServerReachable";
 import { resetOfflineCopies } from "./cache/offlineCopies";
 import { isOfflineReadablePage } from "./shell/offlinePages";
@@ -240,6 +241,13 @@ const RecordScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./record/RecordScreen");
     return { default: module.RecordScreen };
+  }),
+);
+
+const DemoReadOnlyPage = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./shell/demo/DemoReadOnlyPage");
+    return { default: module.DemoReadOnlyPage };
   }),
 );
 
@@ -576,6 +584,12 @@ function WorkspaceLoading() {
   );
 }
 
+/** The public demo has no form to open: such an address becomes the page it belongs to. */
+function showReadingAddress() {
+  const reading = readOnlyAddress(window.location.hash);
+  if (reading) window.history.replaceState(window.history.state, "", reading);
+}
+
 function ApplicationShell({
   appContentRef,
   onWorkspaceFocus,
@@ -586,7 +600,14 @@ function ApplicationShell({
   const auth = useAuth();
   const state = auth.state;
   const passwordChange = useContext(PasswordChangeContext);
-  const [route, setRoute] = useState<Route>(currentRoute);
+  const demoReadOnly =
+    isPresentationRetainedState(state) &&
+    !isReauthenticationState(state) &&
+    state.session.demo_readonly;
+  const [route, setRoute] = useState<Route>(() => {
+    if (demoReadOnly) showReadingAddress();
+    return currentRoute();
+  });
   const [changingPage, startPageChange] = useTransition();
   /** The navigation marks the chosen section at once, also while its page is still loading. */
   const [addressSection, setAddressSection] = useState(route.section);
@@ -644,6 +665,17 @@ function ApplicationShell({
     [],
   );
 
+  // A layout effect listens before every page's own listener, so none reads the form's address.
+  useLayoutEffect(() => {
+    if (!demoReadOnly) return;
+    window.addEventListener("hashchange", showReadingAddress);
+    window.addEventListener("popstate", showReadingAddress);
+    return () => {
+      window.removeEventListener("hashchange", showReadingAddress);
+      window.removeEventListener("popstate", showReadingAddress);
+    };
+  }, [demoReadOnly]);
+
   useEffect(() => {
     const update = () => {
       showRoute(currentRoute());
@@ -687,7 +719,8 @@ function ApplicationShell({
   }
 
   /** Guarded in-app navigation to any existing hash route (shell, palette, menus). */
-  function navigateTo(target: string) {
+  function navigateTo(address: string) {
+    const target = (demoReadOnly ? readOnlyAddress(address) : null) ?? address;
     if (target === window.location.hash && formDeparture.current) return;
     requestNavigation(target, () => {
       formChanged.current = false;
@@ -727,8 +760,6 @@ function ApplicationShell({
   const ownerIdentity = isReauthenticationState(state)
     ? state.retainedIdentity
     : state.session;
-  const demoReadOnly =
-    !isReauthenticationState(state) && state.session.demo_readonly;
   const offlineMode = state.status === "offline";
   const signedInAs =
     ownerIdentity.display_name ??
@@ -1075,6 +1106,17 @@ function ApplicationShell({
                     <DataSourcesScreen />
                   ) : route.section === "about" ? (
                     <AboutScreen />
+                  ) : demoReadOnly &&
+                    (route.section === "record" ||
+                      route.section === "quick-add" ||
+                      route.section === "field-capture") ? (
+                    <DemoReadOnlyPage
+                      page={
+                        route.section === "field-capture"
+                          ? "field-capture"
+                          : "record"
+                      }
+                    />
                   ) : route.section === "record" ? (
                     <RecordScreen
                       key={route.recordFlow ?? "hub"}

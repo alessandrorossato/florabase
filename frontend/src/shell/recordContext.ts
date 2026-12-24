@@ -9,6 +9,8 @@ export interface ContextAction {
   label: string;
   href: string;
   icon: IconName;
+  /** Opens a form that saves; not offered where the session cannot save. */
+  writes?: boolean;
 }
 export interface RecordContext {
   /** "Plant", "Plant group", "Sowing" or "Seed lot". */
@@ -44,6 +46,7 @@ export function recordContext(hash: string): RecordContext | null {
           label: t("recordContext.addJournalEntry"),
           href: entryHref(`${base}?tab=activity`),
           icon: "journal",
+          writes: true,
         },
         { ...lineage, href: `${base}?tab=lineage` },
         {
@@ -66,6 +69,7 @@ export function recordContext(hash: string): RecordContext | null {
           label: t("recordContext.addGerminationObservation"),
           href: entryHref(`${base}?tab=germination`),
           icon: "sprout",
+          writes: true,
         },
         { ...lineage, href: `${base}?tab=lineage` },
       ],

@@ -56,7 +56,7 @@ def check_postgres_image(reference: str, pg: dict[str, Any]) -> None:
         "-c",
         "test ! -e /usr/local/bin/gosu && ! command -v gosu && id -u && postgres --version",
     )
-    if files.split()[0] != "70" or "PostgreSQL) 18.6" not in files:
+    if files.split()[0] != "70" or "PostgreSQL) 18.7" not in files:
         raise ValueError("PostgreSQL image must run as 70 without gosu: " + files)
     # Every entry point, including overridden ones, refuses root before touching the disk.
     for entrypoint in (

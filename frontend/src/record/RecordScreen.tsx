@@ -54,8 +54,6 @@ export function RecordScreen({
   const titleId = useId();
   const searchId = useId();
 
-  const demoReadOnly =
-    auth.state.status === "authenticated" && auth.state.session.demo_readonly;
   const scope = currentRecordScope(auth.state);
 
   const resolvedFlow: RecordChoiceId | null = isRecordChoiceId(initialFlow)
@@ -115,7 +113,6 @@ export function RecordScreen({
   );
 
   function markUsed(choiceId: RecordChoiceId) {
-    if (demoReadOnly) return;
     recordChoiceUsage(scope, choiceId);
     setRecentVersion((n) => n + 1);
   }
@@ -160,13 +157,7 @@ export function RecordScreen({
         }
       />
 
-      {demoReadOnly && (
-        <p className="notice notice--warning" role="status">
-          {t("page.demoReadOnly")}
-        </p>
-      )}
-
-      {!activeChoice || demoReadOnly ? (
+      {!activeChoice ? (
         <div className="record-hub">
           <div className="field record-search">
             <label htmlFor={searchId}>{t("page.searchLabel")}</label>
@@ -191,7 +182,6 @@ export function RecordScreen({
               </h2>
               <RecordChoiceGrid
                 choices={recentChoices}
-                disabled={demoReadOnly}
                 ariaLabel={t("page.recentlyUsed")}
                 onSelect={(choice) => {
                   handleSelectChoice(choice);
@@ -214,7 +204,6 @@ export function RecordScreen({
             ) : (
               <RecordChoiceGrid
                 choices={filteredChoices}
-                disabled={demoReadOnly}
                 ariaLabel={t("page.allChoices")}
                 onSelect={(choice) => {
                   handleSelectChoice(choice);

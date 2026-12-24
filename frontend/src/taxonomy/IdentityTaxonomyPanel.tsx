@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { FieldLabel } from "../components/FieldLabel";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -63,6 +64,7 @@ export function IdentityTaxonomyPanel({
   onIdentityRefreshed?: (identity: BotanicalIdentityResponse) => void;
 }) {
   const auth = useAuth();
+  const canWrite = useCanWrite();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -357,7 +359,7 @@ export function IdentityTaxonomyPanel({
         </p>
       )}
       <div className="actions">
-        {onRecheck && (
+        {canWrite && onRecheck && (
           <ActionButton
             icon="refresh"
             type="button"
@@ -381,7 +383,7 @@ export function IdentityTaxonomyPanel({
         >
           {t("identityTaxonomyPanel.reloadTaxonomy")}
         </button>
-        {collapseSearch && data?.source_available && (
+        {canWrite && collapseSearch && data?.source_available && (
           <ActionButton
             icon="search"
             variant="secondary"
@@ -397,7 +399,7 @@ export function IdentityTaxonomyPanel({
           </ActionButton>
         )}
       </div>
-      {conflict && (
+      {canWrite && conflict && (
         <ActionButton
           icon="refresh"
           variant="secondary"
@@ -489,22 +491,24 @@ export function IdentityTaxonomyPanel({
                 </p>
               )}
               {breadcrumb}
-              <button
-                type="button"
-                className="button--secondary"
-                disabled={busy}
-                onClick={() => {
-                  void mutate(true);
-                }}
-              >
-                {t("identityTaxonomyPanel.unlinkTaxonomySource")}
-              </button>
+              {canWrite && (
+                <button
+                  type="button"
+                  className="button--secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    void mutate(true);
+                  }}
+                >
+                  {t("identityTaxonomyPanel.unlinkTaxonomySource")}
+                </button>
+              )}
             </>
           )}
           {!link && (
             <p>{t("identityTaxonomyPanel.noTaxonomySourceIsLinked")}</p>
           )}
-          {data.source_available && searchOpen && (
+          {canWrite && data.source_available && searchOpen && (
             <form
               onSubmit={(event) => {
                 event.preventDefault();

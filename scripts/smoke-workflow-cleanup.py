@@ -80,7 +80,7 @@ def main() -> None:
             ]
             if mount:
                 command += ["--mount", f"type=volume,src={mount},dst=/fixture"]
-            command += ["--entrypoint", "/bin/sh", "postgres:18.6-alpine", "-c", "sleep 300"]
+            command += ["--entrypoint", "/bin/sh", "postgres:18.7-alpine3.24", "-c", "sleep 300"]
             created_containers.append(run(*command))
 
         try:

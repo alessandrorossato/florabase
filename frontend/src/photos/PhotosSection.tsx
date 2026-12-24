@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { ActionButton } from "../components/Action";
 import "./compact-gallery.css";
 import { DetailEmptyState } from "../components/DetailEmptyState";
@@ -169,6 +170,7 @@ function ExternalPreview({
   busy: boolean;
   onSave: (mediaAssetId: string) => Promise<void>;
 }) {
+  const canWrite = useCanWrite();
   const [broken, setBroken] = useState(false);
   const [saving, setSaving] = useState(false);
   if (photo.thumbnail_url && broken)
@@ -191,7 +193,7 @@ function ExternalPreview({
     <div className="external-preview-disclosure">
       {compact && <strong>{t("photosSection.notStoredLocally")}</strong>}
       <span>{new URL(photo.image_url).hostname}</span>
-      {assetId && (
+      {canWrite && assetId && (
         <button
           type="button"
           className="button--secondary"
@@ -231,6 +233,7 @@ export function PhotosSection({
   presentation?: "standard" | "compact";
 }) {
   const auth = useAuth();
+  const canWrite = useCanWrite();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -543,46 +546,48 @@ export function PhotosSection({
           <h4 id={headingId} className="sr-only">
             {t("photosSection.photos")}
           </h4>
-          <PhotosDropZone
-            onFilesDropped={(files) => {
-              if (files.length === 0) return;
-              const dropped = files[0];
-              const check = validateImageFile(dropped);
-              if (!check.ok) {
-                setError(validationMessage(check.reason));
-                return;
-              }
-              if (capturedFile) {
-                cleanupCapturedPhotoIfNative(capturedFile);
-              }
-              setCapturedFile(dropped);
-              setError(null);
-              setNotice(
-                files.length > 1
-                  ? t("photosSection.multipleDroppedNotice", {
-                      filename: dropped.name,
-                      count: files.length - 1,
-                    })
-                  : null,
-              );
-              setEditor("local");
-            }}
-            onChooseFile={() => {
-              if (capturedFile) {
-                cleanupCapturedPhotoIfNative(capturedFile);
-                setCapturedFile(null);
-              }
-              setEditor("local");
-              setError(null);
-            }}
-            onPasteLink={() => {
-              setEditor("external");
-              setError(null);
-            }}
-            onFromLibrary={() => {
-              setLinking(true);
-            }}
-          />
+          {canWrite && (
+            <PhotosDropZone
+              onFilesDropped={(files) => {
+                if (files.length === 0) return;
+                const dropped = files[0];
+                const check = validateImageFile(dropped);
+                if (!check.ok) {
+                  setError(validationMessage(check.reason));
+                  return;
+                }
+                if (capturedFile) {
+                  cleanupCapturedPhotoIfNative(capturedFile);
+                }
+                setCapturedFile(dropped);
+                setError(null);
+                setNotice(
+                  files.length > 1
+                    ? t("photosSection.multipleDroppedNotice", {
+                        filename: dropped.name,
+                        count: files.length - 1,
+                      })
+                    : null,
+                );
+                setEditor("local");
+              }}
+              onChooseFile={() => {
+                if (capturedFile) {
+                  cleanupCapturedPhotoIfNative(capturedFile);
+                  setCapturedFile(null);
+                }
+                setEditor("local");
+                setError(null);
+              }}
+              onPasteLink={() => {
+                setEditor("external");
+                setError(null);
+              }}
+              onFromLibrary={() => {
+                setLinking(true);
+              }}
+            />
+          )}
         </>
       ) : (
         <div className="photos-heading">
@@ -594,37 +599,39 @@ export function PhotosSection({
             </p>
             <h4 id={headingId}>{t("photosSection.photos")}</h4>
           </div>
-          <div className="actions">
-            <button
-              className="button--primary"
-              type="button"
-              onClick={() => {
-                setEditor("local");
-                setError(null);
-              }}
-            >
-              {t("photosSection.addNewMedia")}
-            </button>
-            <button
-              className="button--secondary"
-              type="button"
-              onClick={() => {
-                setLinking(true);
-              }}
-            >
-              {t("photosSection.linkExistingMedia")}
-            </button>
-            <button
-              className="button--secondary"
-              type="button"
-              onClick={() => {
-                setEditor("external");
-                setError(null);
-              }}
-            >
-              {t("photosSection.addExternalImage")}
-            </button>
-          </div>
+          {canWrite && (
+            <div className="actions">
+              <button
+                className="button--primary"
+                type="button"
+                onClick={() => {
+                  setEditor("local");
+                  setError(null);
+                }}
+              >
+                {t("photosSection.addNewMedia")}
+              </button>
+              <button
+                className="button--secondary"
+                type="button"
+                onClick={() => {
+                  setLinking(true);
+                }}
+              >
+                {t("photosSection.linkExistingMedia")}
+              </button>
+              <button
+                className="button--secondary"
+                type="button"
+                onClick={() => {
+                  setEditor("external");
+                  setError(null);
+                }}
+              >
+                {t("photosSection.addExternalImage")}
+              </button>
+            </div>
+          )}
         </div>
       )}
       {presentation !== "compact" && (
@@ -803,78 +810,82 @@ export function PhotosSection({
                             {t("photosSection.openMediaDetails")}
                           </a>
                         )}
-                        {supportsPrimary &&
-                          (currentPrimary?.kind === photo.kind &&
-                          currentPrimary.photo_id === photo.id ? (
-                            <button
-                              className="button--secondary"
-                              type="button"
-                              disabled={pending}
-                              aria-label={t(
-                                "photosSection.removePrimaryDesignationFrom",
-                                {
-                                  name:
-                                    photo.caption ??
-                                    t("photosSection.kindPhoto", {
-                                      kind: photo.kind,
-                                    }),
-                                },
-                              )}
-                              onClick={() => void choosePrimary(null)}
-                            >
-                              {t("photosSection.removePrimary")}
-                            </button>
-                          ) : (
-                            (photo.kind === "external" ||
+                        {canWrite && (
+                          <>
+                            {supportsPrimary &&
+                              (currentPrimary?.kind === photo.kind &&
+                              currentPrimary.photo_id === photo.id ? (
+                                <button
+                                  className="button--secondary"
+                                  type="button"
+                                  disabled={pending}
+                                  aria-label={t(
+                                    "photosSection.removePrimaryDesignationFrom",
+                                    {
+                                      name:
+                                        photo.caption ??
+                                        t("photosSection.kindPhoto", {
+                                          kind: photo.kind,
+                                        }),
+                                    },
+                                  )}
+                                  onClick={() => void choosePrimary(null)}
+                                >
+                                  {t("photosSection.removePrimary")}
+                                </button>
+                              ) : (
+                                (photo.kind === "external" ||
+                                  !photo.deletion_pending) && (
+                                  <button
+                                    className="button--secondary"
+                                    type="button"
+                                    disabled={pending}
+                                    aria-label={t(
+                                      "photosSection.setNameAsPrimary",
+                                      {
+                                        name:
+                                          photo.caption ??
+                                          t("photosSection.kindPhoto", {
+                                            kind: photo.kind,
+                                          }),
+                                      },
+                                    )}
+                                    onClick={() => void choosePrimary(photo)}
+                                  >
+                                    {t("photosSection.setAsPrimary")}
+                                  </button>
+                                )
+                              ))}
+                            {(photo.kind === "external" ||
                               !photo.deletion_pending) && (
-                              <button
+                              <ActionButton
+                                icon="edit"
                                 className="button--secondary"
                                 type="button"
-                                disabled={pending}
-                                aria-label={t(
-                                  "photosSection.setNameAsPrimary",
-                                  {
-                                    name:
-                                      photo.caption ??
-                                      t("photosSection.kindPhoto", {
-                                        kind: photo.kind,
-                                      }),
-                                  },
-                                )}
-                                onClick={() => void choosePrimary(photo)}
+                                onClick={() => {
+                                  setEditor(photo);
+                                  setError(null);
+                                }}
                               >
-                                {t("photosSection.setAsPrimary")}
-                              </button>
-                            )
-                          ))}
-                        {(photo.kind === "external" ||
-                          !photo.deletion_pending) && (
-                          <ActionButton
-                            icon="edit"
-                            className="button--secondary"
-                            type="button"
-                            onClick={() => {
-                              setEditor(photo);
-                              setError(null);
-                            }}
-                          >
-                            {t("photosSection.editDetails")}
-                          </ActionButton>
+                                {t("photosSection.editDetails")}
+                              </ActionButton>
+                            )}
+                            <button
+                              className="button--danger"
+                              type="button"
+                              onClick={() => {
+                                setRemoving(photo);
+                                setError(null);
+                              }}
+                            >
+                              {photo.kind === "local" && photo.deletion_pending
+                                ? t("photosSection.unlinkUnavailableMedia")
+                                : t("photosSection.unlinkFromThisRecord")}
+                            </button>
+                          </>
                         )}
-                        <button
-                          className="button--danger"
-                          type="button"
-                          onClick={() => {
-                            setRemoving(photo);
-                            setError(null);
-                          }}
-                        >
-                          {photo.kind === "local" && photo.deletion_pending
-                            ? t("photosSection.unlinkUnavailableMedia")
-                            : t("photosSection.unlinkFromThisRecord")}
-                        </button>
                       </OverflowMenu>
-                    ) : (
+                    ) : canWrite ? (
                       <>
                         {supportsPrimary &&
                           (currentPrimary?.kind === photo.kind &&
@@ -947,7 +958,7 @@ export function PhotosSection({
                             : t("photosSection.unlinkFromThisRecord")}
                         </button>
                       </>
-                    )}
+                    ) : null}
                   </div>
                 </MediaContainer>
               </article>

@@ -1,3 +1,4 @@
+import { useCanWrite } from "../../auth/useCanWrite";
 import {
   useEffect,
   useRef,
@@ -31,6 +32,8 @@ export interface RecordActionItem {
   disabled?: boolean;
   title?: string;
   danger?: boolean;
+  /** Only reads or prints; stays where the session cannot save (`useCanWrite`). */
+  reads?: boolean;
   /** Also an icon button beside the Actions menu on wide screens; needs an icon. */
   quick?: boolean;
 }
@@ -487,6 +490,7 @@ export function RecordFrame<T extends string = string>({
   const titleText = typeof title === "string" ? title : kindLabel;
   const phone = usePhoneWidth();
   const lookOnly = useLookOnly();
+  const canWrite = useCanWrite();
   const Heading = headingLevel === 2 ? "h2" : "h1";
   const prevTabRef = useRef<T | undefined>(activeTab);
 
@@ -523,7 +527,7 @@ export function RecordFrame<T extends string = string>({
         <div className="record-header__main">
           {thumbnail ? (
             <div className="record-header__thumb">{thumbnail}</div>
-          ) : onAddPhoto && !lookOnly ? (
+          ) : onAddPhoto && canWrite && !lookOnly ? (
             <button
               type="button"
               className="record-header__add-photo"
@@ -561,11 +565,13 @@ export function RecordFrame<T extends string = string>({
 
           {!lookOnly && (
             <RecordActions
-              primaryAction={primaryAction}
-              onEdit={onEdit}
+              primaryAction={canWrite ? primaryAction : undefined}
+              onEdit={canWrite ? onEdit : undefined}
               editLabel={editLabel}
-              actions={actions}
-              deleteAction={deleteAction}
+              actions={
+                canWrite ? actions : actions.filter((item) => item.reads)
+              }
+              deleteAction={canWrite ? deleteAction : undefined}
               resetKey={resetKey}
             />
           )}
