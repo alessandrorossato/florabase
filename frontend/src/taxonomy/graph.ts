@@ -60,12 +60,15 @@ export function displayNodes(
     .map((node) => {
       let parent = node.parent_id;
       // Broken source data can loop; stop instead of following it forever.
-      const seen = new Set<string>();
-      while (parent && !shown.has(parent)) {
-        parent = seen.has(parent)
-          ? null
-          : (byId.get(parent)?.parent_id ?? null);
-        if (parent) seen.add(parent);
+      const seen = new Set<string>([node.taxon.source_taxon_id]);
+      while (parent) {
+        if (seen.has(parent)) {
+          parent = null;
+          break;
+        }
+        if (shown.has(parent)) break;
+        seen.add(parent);
+        parent = byId.get(parent)?.parent_id ?? null;
       }
       return parent === node.parent_id ? node : { ...node, parent_id: parent };
     });
