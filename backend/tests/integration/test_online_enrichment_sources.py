@@ -197,6 +197,14 @@ def _full_online_transport(
             )
         if host == "en.wikipedia.org":
             assert req.headers.get("user-agent") == online_user_agent("enrichment")
+            if req.url.path == "/w/api.php":
+                page = {
+                    "pageid": 4242,
+                    "title": "Acer palmatum",
+                    "revisions": [{"revid": 987654321, "timestamp": "2026-11-02T08:15:00Z"}],
+                    "extract": "Acer palmatum is a tree.",
+                }
+                return _json_response({"query": {"pages": [page]}})
             return _json_response(
                 {
                     "type": "standard",

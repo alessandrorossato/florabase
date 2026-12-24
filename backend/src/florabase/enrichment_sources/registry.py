@@ -63,6 +63,8 @@ class RunContext:
     settings: Settings | None = None
     online_transport: httpx.AsyncBaseTransport | None = None
     request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS
+    # The owner asked for a newer version: do not reuse an article saved in the last day.
+    refresh_articles: bool = False
     _http_client: OnlineHttpClient | None = field(default=None, init=False, repr=False)
 
     @property

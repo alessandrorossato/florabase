@@ -32,7 +32,10 @@ from florabase.collection_photos.service import get_identity_cover, set_external
 from florabase.core.config import Settings
 from florabase.db.session import get_engine
 from florabase.enrichment_sources.model import EnrichmentSourceState
-from florabase.enrichment_sources.online_client import DEFAULT_REQUEST_DELAY_SECONDS
+from florabase.enrichment_sources.online_client import (
+    DEFAULT_REQUEST_DELAY_SECONDS,
+    cooldown_seconds,
+)
 from florabase.enrichment_sources.registry import SOURCE_KEYS, SOURCES, RunContext
 from florabase.enrichment_sources.schemas import (
     BulkEnrichmentIdentityResult,
@@ -80,6 +83,13 @@ SessionFactory = Callable[[], AbstractContextManager[Session]]
 _ONLINE_WORKER: ThreadPoolExecutor | None = None
 _ONLINE_QUEUE_LOCK = threading.Lock()
 _PENDING_ONLINE_IDS: set[UUID] = set()
+# Set at shutdown, so a worker waiting for a rate limit to end stops at once.
+_ONLINE_STOP = threading.Event()
+# The sources behind the shared online client, which knows how long each service asked to wait.
+_WAITING_SOURCES = frozenset({"wikidata", "wikipedia", "commons"})
+MAX_RATE_LIMIT_RETRIES = 3
+# A longer Retry-After is still honoured, but the queue does not stand still for it.
+MAX_RATE_LIMIT_WAIT_SECONDS = 900.0
 
 
 class SourceNotFoundError(Exception):
@@ -354,13 +364,14 @@ def run_online_sources_background(
     session_factory: SessionFactory = default_background_session,
     scheduled_keys: tuple[str, ...] = (),
     only_keys: tuple[str, ...] | None = None,
-) -> None:
+) -> dict[str, SourceResult]:
     """Execute online enrichment in a background task with its own independent DB session."""
     keys_to_clear = (
         scheduled_keys
         or only_keys
         or tuple(source.key for source in SOURCES if source.kind == "online")
     )
+    outcomes: dict[str, SourceResult] = {}
     try:
         with session_factory() as background_session:
             try:
@@ -374,16 +385,17 @@ def run_online_sources_background(
                     settings=settings,
                     online_transport=online_transport,
                     request_delay_seconds=request_delay_seconds,
+                    refresh_articles=only_keys is not None,
                 )
                 if only_keys is not None:
-                    run_sources(
+                    outcomes = run_sources(
                         bg_context,
                         identity_id,
                         kinds=("online",),
                         only_keys=only_keys,
                     )
                 else:
-                    run_sources(bg_context, identity_id, kinds=("online",))
+                    outcomes = run_sources(bg_context, identity_id, kinds=("online",))
             finally:
                 try:
                     clear_scheduled_markers(background_session, identity_id, keys_to_clear)
@@ -395,11 +407,13 @@ def run_online_sources_background(
                     )
     except Exception:
         logger.exception("Background online enrichment failed for identity %s", identity_id)
+    return outcomes
 
 
 def _get_online_worker_locked() -> ThreadPoolExecutor:
     global _ONLINE_WORKER
     if _ONLINE_WORKER is None:
+        _ONLINE_STOP.clear()
         _ONLINE_WORKER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="enrichment-online")
     return _ONLINE_WORKER
 
@@ -410,6 +424,7 @@ def shutdown_online_worker() -> None:
     with _ONLINE_QUEUE_LOCK:
         worker = _ONLINE_WORKER
         _ONLINE_WORKER = None
+        _ONLINE_STOP.set()
         _PENDING_ONLINE_IDS.clear()
     if worker is not None:
         worker.shutdown(wait=False, cancel_futures=True)
@@ -423,6 +438,16 @@ def wait_for_online_worker_idle(timeout: float | None = 30.0) -> None:
         return
     barrier = worker.submit(lambda: None)
     barrier.result(timeout=timeout)
+
+
+def _with_dependants(
+    limited: tuple[str, ...], only_keys: tuple[str, ...] | None
+) -> tuple[str, ...]:
+    """Wikipedia and Commons start from the Wikidata item, so they follow its second try."""
+    if "wikidata" not in limited:
+        return limited
+    allowed = only_keys if only_keys is not None else SOURCE_KEYS
+    return tuple(key for key in allowed if key in {*limited, "wikipedia", "commons"})
 
 
 def _run_serialized_online_job(
@@ -439,19 +464,42 @@ def _run_serialized_online_job(
     scheduled_keys: tuple[str, ...] = (),
     only_keys: tuple[str, ...] | None = None,
 ) -> None:
+    """Run one identity; when a service asks to wait, wait and try that source again.
+
+    Waiting here holds the whole queue, which is the point: the next identity would ask the same
+    service. A source still limited after the last try keeps its reason and can be run again.
+    """
+    keys = only_keys
+    scheduled = scheduled_keys
     try:
-        run_online_sources_background(
-            identity_id,
-            actor,
-            wfo,
-            wcvp,
-            settings=settings,
-            online_transport=online_transport,
-            request_delay_seconds=request_delay_seconds,
-            session_factory=session_factory,
-            scheduled_keys=scheduled_keys,
-            only_keys=only_keys,
-        )
+        for attempt in range(MAX_RATE_LIMIT_RETRIES + 1):
+            outcomes = run_online_sources_background(
+                identity_id,
+                actor,
+                wfo,
+                wcvp,
+                settings=settings,
+                online_transport=online_transport,
+                request_delay_seconds=request_delay_seconds,
+                session_factory=session_factory,
+                scheduled_keys=scheduled,
+                only_keys=keys,
+            )
+            limited = tuple(
+                key
+                for key, result in outcomes.items()
+                if key in _WAITING_SOURCES and result.reason_code == "rate_limited"
+            )
+            wait = cooldown_seconds()
+            if (
+                not limited
+                or attempt == MAX_RATE_LIMIT_RETRIES
+                or wait > MAX_RATE_LIMIT_WAIT_SECONDS
+            ):
+                break
+            if _ONLINE_STOP.wait(wait):
+                break
+            keys = scheduled = _with_dependants(limited, only_keys)
     finally:
         with _ONLINE_QUEUE_LOCK:
             if _ONLINE_WORKER is worker:

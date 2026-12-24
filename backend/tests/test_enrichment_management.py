@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from florabase.enrichment_sources import api, service
 from florabase.enrichment_sources.registry import SOURCES, RunContext
 from florabase.enrichment_sources.schemas import BulkEnrichmentRunRequest
+from florabase.enrichment_sources.state import SourceResult
 
 
 def _actor(*, owner: bool = True) -> Any:
@@ -387,7 +388,9 @@ def test_online_serial_worker_runs_sequentially_and_survives_failures(
     first_started = threading.Event()
     release_first = threading.Event()
 
-    def fake_run_background(identity_id: UUID, *_args: Any, **_kwargs: Any) -> None:
+    def fake_run_background(
+        identity_id: UUID, *_args: Any, **_kwargs: Any
+    ) -> dict[str, SourceResult]:
         nonlocal active, max_concurrent
         with lock:
             active += 1
@@ -399,6 +402,7 @@ def test_online_serial_worker_runs_sequentially_and_survives_failures(
                 release_first.wait(timeout=5)
                 raise RuntimeError("simulated worker crash")
             time.sleep(0.02)
+            return {}
         finally:
             with lock:
                 active -= 1
@@ -461,11 +465,11 @@ def test_unexecuted_schedule_does_not_stick_pending_online_id(
     identity_id = uuid7()
     ran: list[UUID] = []
 
-    monkeypatch.setattr(
-        service,
-        "run_online_sources_background",
-        lambda ident, *_a, **_k: ran.append(ident),
-    )
+    def fake_run(ident: UUID, *_args: Any, **_kwargs: Any) -> dict[str, SourceResult]:
+        ran.append(ident)
+        return {}
+
+    monkeypatch.setattr(service, "run_online_sources_background", fake_run)
     database = MagicMock()
     database.get.return_value = SimpleNamespace(
         online_enrichment_enabled=True,
@@ -501,11 +505,12 @@ def test_shutdown_online_worker_cancels_queued_jobs_and_allows_future_schedules(
     release = threading.Event()
     ran: list[UUID] = []
 
-    def fake_run(ident: UUID, *_args: Any, **_kwargs: Any) -> None:
+    def fake_run(ident: UUID, *_args: Any, **_kwargs: Any) -> dict[str, SourceResult]:
         ran.append(ident)
         if ident == id_running:
             started.set()
             release.wait(timeout=5)
+        return {}
 
     monkeypatch.setattr(service, "run_online_sources_background", fake_run)
     database = MagicMock()

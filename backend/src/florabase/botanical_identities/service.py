@@ -423,6 +423,7 @@ def inspect_botanical_identity_usage(
     from florabase.identifications.model import Identification
     from florabase.native_range_enrichment.model import NativeRangeApplication, WcvpLink
     from florabase.schedule.model import ScheduledActivity
+    from florabase.species_articles.model import IdentityArticle, IdentityNotes
     from florabase.taxonomy.model import WfoLink
 
     groups: list[IdentityUsageGroup] = []
@@ -890,6 +891,11 @@ def inspect_botanical_identity_usage(
             .select_from(ExternalTaxonLink)
             .where(ExternalTaxonLink.botanical_identity_id == identity_id)
         ),
+        database.scalar(
+            select(func.count())
+            .select_from(IdentityArticle)
+            .where(IdentityArticle.botanical_identity_id == identity_id)
+        ),
     )
     enrichment_count = sum(int(value or 0) for value in enrichment_counts)
     if enrichment_count:
@@ -899,6 +905,27 @@ def inspect_botanical_identity_usage(
                 category="enrichment",
                 disposition="auto_purge",
                 count=enrichment_count,
+                truncated=False,
+                items=[],
+            )
+        )
+
+    # 5. The owner's own notes: deleted with the identity, so the dialog names them.
+    notes_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(IdentityNotes)
+            .where(IdentityNotes.botanical_identity_id == identity_id)
+        )
+        or 0
+    )
+    if notes_count:
+        groups.append(
+            IdentityUsageGroup(
+                kind="identity_notes",
+                category="collection",
+                disposition="auto_purge",
+                count=notes_count,
                 truncated=False,
                 items=[],
             )
@@ -937,6 +964,7 @@ def delete_botanical_identity(
     )
     from florabase.collection_photos.model import BotanicalIdentityCoverImage, MediaAsset
     from florabase.native_range_enrichment.model import NativeRangeApplication
+    from florabase.species_articles.service import delete_unread_articles
 
     # Serialize deletion with proposal Apply and duplicate merges before checking references.
     if (
@@ -1010,6 +1038,7 @@ def delete_botanical_identity(
 
     database.delete(botanical_identity)
     database.flush()
+    delete_unread_articles(database)
 
 
 def get_botanical_identity(

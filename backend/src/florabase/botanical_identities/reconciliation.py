@@ -68,6 +68,7 @@ from florabase.plants.model import Plant, PlantGroup
 from florabase.schedule.model import ScheduledActivity
 from florabase.seed_lots.model import SeedLot
 from florabase.sowings.model import Sowing
+from florabase.species_articles.service import NotesTooLongError, merge_identity_about
 from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.schemas import TaxonomyEvidence
 from florabase.taxonomy.source import (
@@ -1539,6 +1540,17 @@ def merge_duplicate_identity(
         dup_cover.botanical_identity_id = survivor.id
         adopted_cover_id = str(dup_cover.id)
 
+    try:
+        about = merge_identity_about(database, duplicate.id, survivor.id)
+    except NotesTooLongError as error:
+        raise ReconciliationConflictError(
+            code="identity_notes_too_long",
+            message=(
+                "Both identities have notes, and together they are longer than one identity can "
+                "keep. Shorten one of them, then merge again."
+            ),
+        ) from error
+
     surv_ext_providers = set(
         database.scalars(
             select(ExternalTaxonLink.provider).where(
@@ -1708,6 +1720,7 @@ def merge_duplicate_identity(
             "copied_profile_fields": copied_profile_fields,
             "unioned_native_range_place_ids": unioned_place_ids,
             "adopted_cover_id": adopted_cover_id,
+            "about": about,
             "notes": payload.notes,
         },
         created_at=now,

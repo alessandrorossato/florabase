@@ -5,10 +5,15 @@ from __future__ import annotations
 import asyncio
 import html
 import json
+import math
 import re
 import time
 from collections.abc import Coroutine, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from threading import Lock
 
 import httpx
 
@@ -17,6 +22,8 @@ from florabase.core.outbound import online_user_agent
 
 MAX_RESPONSE_BYTES = 1_000_000
 DEFAULT_REQUEST_DELAY_SECONDS = 0.2
+# Used when a service answers 429 without saying how long to wait.
+DEFAULT_COOLDOWN_SECONDS = 60.0
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _SENTENCE_END_RE = re.compile(r"[.!?](?:\s|$)")
@@ -42,6 +49,67 @@ class OnlineRateLimitedError(OnlineSourceUnavailableError):
             else "Service rate limit reached. Try again later."
         )
         super().__init__("rate_limited", detail)
+
+
+@dataclass(slots=True)
+class _HostState:
+    last_request_at: float | None = None
+    cooldown_until: float = 0.0
+
+
+_HOSTS: dict[str, _HostState] = {}
+_HOSTS_LOCK = Lock()
+
+
+def reset_host_limits() -> None:
+    """Forget every pause and cooldown (for tests)."""
+    with _HOSTS_LOCK:
+        _HOSTS.clear()
+
+
+def parse_retry_after(value: str | None) -> float:
+    """Seconds to wait from a Retry-After header: a number or an HTTP date."""
+    if value is None:
+        return DEFAULT_COOLDOWN_SECONDS
+    raw = value.strip()
+    if raw.isascii() and raw.isdigit():
+        return float(raw)
+    try:
+        moment = parsedate_to_datetime(raw)
+    except ValueError:
+        return DEFAULT_COOLDOWN_SECONDS
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return max(0.0, (moment - datetime.now(UTC)).total_seconds())
+
+
+def _start_cooldown(host: str, retry_after: str | None) -> None:
+    until = time.monotonic() + parse_retry_after(retry_after)
+    with _HOSTS_LOCK:
+        state = _HOSTS.setdefault(host, _HostState())
+        state.cooldown_until = max(state.cooldown_until, until)
+
+
+def cooldown_seconds() -> float:
+    """How long until every service that asked us to wait may be asked again."""
+    now = time.monotonic()
+    with _HOSTS_LOCK:
+        return max((state.cooldown_until - now for state in _HOSTS.values()), default=0.0)
+
+
+def _reserve_request(host: str, interval: float) -> float:
+    """Take the next slot for a host; returns the seconds to wait before using it."""
+    now = time.monotonic()
+    with _HOSTS_LOCK:
+        state = _HOSTS.setdefault(host, _HostState())
+        remaining = state.cooldown_until - now
+        if remaining > 0:
+            raise OnlineRateLimitedError(str(math.ceil(remaining)))
+        slot = now
+        if state.last_request_at is not None:
+            slot = max(now, state.last_request_at + interval)
+        state.last_request_at = slot
+        return slot - now
 
 
 def run_async[T](coro: Coroutine[object, object, T]) -> T:
@@ -113,8 +181,13 @@ class OnlineHttpClient:
         *,
         params: Mapping[str, str] | None = None,
         max_same_host_redirects: int = 0,
+        host_interval_seconds: float = 0.0,
     ) -> dict[str, object] | None:
-        """Fetch JSON over HTTPS; returns None on 404 or disallowed redirect."""
+        """Fetch JSON over HTTPS; returns None on 404 or disallowed redirect.
+
+        ``host_interval_seconds`` spaces requests to the same host across the whole process, for
+        heavier calls. A host that answered 429 is not asked again until its Retry-After is over.
+        """
         headers = {
             "Accept": "application/json",
             "User-Agent": self._user_agent,
@@ -132,6 +205,9 @@ class OnlineHttpClient:
                 cookies=httpx.Cookies(),
             ) as client:
                 while True:
+                    wait = _reserve_request(httpx.URL(current_url).host, host_interval_seconds)
+                    if wait > 0:
+                        await asyncio.sleep(wait)
                     if self._last_request_at is not None and self._min_interval > 0:
                         elapsed = time.monotonic() - self._last_request_at
                         remaining = self._min_interval - elapsed
@@ -162,8 +238,11 @@ class OnlineHttpClient:
                         if response.status_code == 429:
                             retry_after = response.headers.get("Retry-After")
                             cleaned_retry = retry_after.strip()[:64] if retry_after else None
+                            _start_cooldown(initial_url.host, cleaned_retry)
                             raise OnlineRateLimitedError(cleaned_retry)
                         if response.status_code >= 500:
+                            if "Retry-After" in response.headers:
+                                _start_cooldown(initial_url.host, response.headers["Retry-After"])
                             raise OnlineSourceUnavailableError(
                                 "upstream_unavailable",
                                 f"Upstream service returned HTTP {response.status_code}.",

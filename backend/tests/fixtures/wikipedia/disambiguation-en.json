@@ -1,0 +1,24 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pages": [
+      {
+        "pageid": 1860935,
+        "ns": 0,
+        "title": "Jasmine (disambiguation)",
+        "extract": "Jasmine is a flowering shrub of the genus Jasminum. It may also refer to:\n\n== Plants ==\n\nSeveral other plants unrelated to Jasminum with similar flowers, including:\n\nBrazilian jasmine Mandevilla sanderi\nCape jasmine Gardenia\nCarolina jasmine, Gelsemium sempervirens\nChilean jasmine, Mandevilla laxa\nMadagascar\n\n== People ==\n\n\n\n== Arts, entertainment, and media ==\n\n\n\n=== Music ===\n\nJasmine (album), by Keith Jarrett and Charlie Haden\nJessamine (band), a musical group\nJasmine Records, a record label\nMo Li Hua (\"Jasmine flower\" in Chinese), a popular folk song in China\nJasmine (song), a 2012 song by J\n\n=== Other arts, entertainment, and media ===\n\nJasmine (novel), a 1989 novel by Bharati Mukherjee\nJasmine (TV series), a Philippine television series\nJasmine: The Battle for the Mid-Realm, a role-playing card game\nJasmine (film), a 2015 film by Dax Phelan\n\n== Politics ==\n\nJasmine Revolution (disambiguation)\nJasmine Revolution in China, February 2011\n\n== Other uses ==\n\nJasmine (color)\nJasmine (JavaScript testing framework), a unit testing framework for the JavaScript programming language\nJasmine rice, a type of long-grain rice\nJasmine, the hypothetical founding ancestor of Haplogroup J\n\n== See also ==\n\nJasmin (disambiguation)\nYasmin (disambiguation)\n茉莉花 (disambiguation)\n",
+        "revisions": [
+          {
+            "revid": 1308249841,
+            "parentid": 1066758724,
+            "timestamp": "2025-08-28T10:54:54Z"
+          }
+        ],
+        "pageprops": {
+          "disambiguation": "",
+          "wikibase_item": "Q400816"
+        }
+      }
+    ]
+  }
+}

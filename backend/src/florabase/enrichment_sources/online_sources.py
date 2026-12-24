@@ -26,7 +26,7 @@ from florabase.enrichment_sources.online_client import (
     strip_html_text,
     trim_at_sentence_boundary,
 )
-from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind
+from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind, SourceStatus
 from florabase.enrichment_sources.state import (
     SourceResult,
     online_enrichment_enabled,
@@ -39,6 +39,8 @@ from florabase.external_botany.provider import (
     ProviderNotFoundError,
     ProviderRateLimitedError,
 )
+from florabase.species_articles import service as species_articles_service
+from florabase.species_articles.fetch import ArticleNotUsableError, fetch_article
 from florabase.taxonomy.model import WfoLink
 
 if TYPE_CHECKING:
@@ -48,6 +50,9 @@ WIKIDATA_API_URL = "https://www.wikidata.org/w/api.php"
 COMMONS_API_URL = "https://commons.wikimedia.org/w/api.php"
 WIKIPEDIA_LICENCE_LABEL = "CC BY-SA 4.0"
 WIKIPEDIA_LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
+
+# Full articles are heavier than the other calls, so they are spaced ten times wider.
+ARTICLE_DELAY_FACTOR = 10
 
 _QID_RE = re.compile(r"^Q[1-9][0-9]*$")
 _WIKISITE_RE = re.compile(r"^([a-z]{2,3})wiki$")
@@ -431,7 +436,7 @@ class WikidataOnlineSource:
 
 
 class WikipediaOnlineSource:
-    """Wikipedia: empty-only profile description from REST page/summary with CC BY-SA 4.0 credit."""
+    """Wikipedia: an empty profile description, and the full article for the About tab."""
 
     key = "wikipedia"
     kind: SourceKind = "online"
@@ -483,11 +488,52 @@ class WikipediaOnlineSource:
                 "No Wikipedia article is available in the configured languages.",
             )
 
+        lang, sitelink_title = chosen
+        described = self._describe(context, identity_id, lang, sitelink_title, qid)
+        if described.reason_code in {"article_not_found", "disambiguation_page"}:
+            return described
+        article = self._save_article(context, identity_id, lang, sitelink_title)
+        if article.status != "linked" or described.status == "unavailable":
+            return article if article.status != "linked" else described
+        return article
+
+    def _save_article(
+        self, context: RunContext, identity_id: UUID, lang: str, title: str
+    ) -> SourceResult:
+        """Save the article; on any failure the version already saved stays as it is."""
+        database = context.database
+        if not context.refresh_articles and species_articles_service.reuse_fresh_article(
+            database, identity_id, lang, title
+        ):
+            return SourceResult("linked")
+        try:
+            fetched = fetch_article(
+                context.http_client(),
+                lang,
+                title,
+                host_interval_seconds=context.request_delay_seconds * ARTICLE_DELAY_FACTOR,
+            )
+        except OnlineSourceUnavailableError as error:
+            return SourceResult("unavailable", error.code, error.message[:500])
+        except ArticleNotUsableError as error:
+            status: SourceStatus = (
+                "unavailable" if error.code == "invalid_response" else "not_found"
+            )
+            return SourceResult(status, error.code, error.message)
+        species_articles_service.save_article(
+            database, identity_id, fetched, retrieved_at=datetime.now(UTC)
+        )
+        return SourceResult("linked")
+
+    def _describe(
+        self, context: RunContext, identity_id: UUID, lang: str, sitelink_title: str, qid: str
+    ) -> SourceResult:
+        """Fill the profile description from the article summary, only when it is empty."""
+        database = context.database
         profile = database.get(BotanicalProfile, identity_id)
         if profile is not None and profile.description is not None:
             return SourceResult("linked")
 
-        lang, sitelink_title = chosen
         encoded_title = quote(sitelink_title.replace(" ", "_"), safe="")
         summary_url = f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{encoded_title}"
         try:

@@ -22,7 +22,7 @@ from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_profiles.model import BotanicalProfile
 from florabase.collection_photos.service import CollectionPhotoError
 from florabase.core.config import CookieMode, Environment, Settings
-from florabase.enrichment_sources import api, online_sources, service
+from florabase.enrichment_sources import api, online_client, online_sources, service
 from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.online_client import (
     OnlineHttpClient,
@@ -51,6 +51,8 @@ from florabase.enrichment_sources.state import (
     online_enrichment_prompt_needed,
 )
 from florabase.external_botany import service as external_botany_service
+from florabase.species_articles import service as species_articles_service
+from florabase.species_articles.fetch import FetchedArticle
 from florabase.taxonomy.model import WfoLink
 
 # Built in parts: the release disclosure check refuses a literal address in the feature diff.
@@ -104,6 +106,21 @@ def _context(
         online_transport=transport,
         request_delay_seconds=0.0,
     )
+
+
+def _article_payload(title: str) -> dict[str, object]:
+    return {
+        "query": {
+            "pages": [
+                {
+                    "pageid": 4242,
+                    "title": title,
+                    "revisions": [{"revid": 123456789, "timestamp": "2026-11-02T08:15:00Z"}],
+                    "extract": f"{title} is a tree.\n\n== Uses ==\nGardens.",
+                }
+            ]
+        }
+    }
 
 
 def _gbif_exact_payload(
@@ -244,6 +261,14 @@ def test_http_client_etiquette_and_error_mapping() -> None:
         asyncio.run(client.get_json("https://www.wikidata.org/rate"))
     assert rate_error.value.code == "rate_limited"
     assert "120" in rate_error.value.message
+
+    # The service asked for two minutes: until then it is not asked again, whoever wants it.
+    asked = len(seen_headers)
+    with pytest.raises(OnlineRateLimitedError):
+        asyncio.run(client.get_json("https://www.wikidata.org/ok"))
+    assert len(seen_headers) == asked
+    assert 119 <= online_client.cooldown_seconds() <= 120
+    online_client.reset_host_limits()
 
     for path, expected_code in (
         ("/server", "upstream_unavailable"),
@@ -524,7 +549,19 @@ def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
         == "no_sitelink"
     )
 
-    # Existing user description -> linked without HTTP and never overwritten.
+    saved: list[FetchedArticle] = []
+    monkeypatch.setattr(species_articles_service, "reuse_fresh_article", lambda *_a: None)
+    monkeypatch.setattr(
+        species_articles_service,
+        "save_article",
+        lambda _db, _id, article, **_k: saved.append(article),
+    )
+
+    # Existing user description -> never overwritten; only the full article is asked for.
+    def article_only(req: httpx.Request) -> httpx.Response:
+        assert req.url.path == "/w/api.php"
+        return _json_response(_article_payload("Acer palmatum"))
+
     assert (
         source.run(
             _context(
@@ -532,14 +569,16 @@ def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
                     wd_details={"qid": "Q1", "sitelinks": {"en": "Acer palmatum"}},
                     existing_description="My own garden note.",
                 ),
-                transport=_failing_transport(),
+                transport=httpx.MockTransport(article_only),
             ),
             IDENTITY_ID,
         ).status
         == "linked"
     )
 
-    # Disambiguation page -> not_found.
+    assert [article.title for article in saved] == ["Acer palmatum"]
+
+    # Disambiguation page -> not_found, and no second request for the article.
     disambig_t = httpx.MockTransport(
         lambda _r: _json_response(
             {"type": "disambiguation", "title": "Maple", "extract": "May refer to:"}
@@ -565,6 +604,8 @@ def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
 
     def wikipedia_handler(req: httpx.Request) -> httpx.Response:
         assert req.url.host == "en.wikipedia.org"
+        if req.url.path == "/w/api.php":
+            return _json_response(_article_payload("Acer palmatum"))
         return _json_response(
             {
                 "type": "standard",
@@ -1038,6 +1079,7 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
 
     # Wikipedia fallback: fetches sitelinks by QID and handles 404/500/empty.
     wiki = WikipediaOnlineSource()
+    monkeypatch.setattr(species_articles_service, "reuse_fresh_article", lambda *_a: None)
     wiki_fetch_404 = httpx.MockTransport(
         lambda req: (
             _json_response(
@@ -1067,7 +1109,10 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
     )
 
     wiki_empty = httpx.MockTransport(
-        lambda _req: _json_response({"type": "standard", "title": "Acer", "extract": "   "})
+        lambda _req: _json_response(
+            {"type": "standard", "title": "Acer", "extract": "   "}
+            | {"query": {"pages": [{"pageid": 1, "title": "Acer", "extract": "   "}]}}
+        )
     )
     assert (
         wiki.run(
