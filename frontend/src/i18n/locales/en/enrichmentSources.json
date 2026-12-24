@@ -218,6 +218,7 @@
   "reason.synonym_or_unaccepted": "GBIF matched a synonym or unaccepted name.",
   "reason.synthetic_evidence_present": "Sample fixture link is preserved and skipped by automatic checks.",
   "reason.taxon_id_missing": "Wikidata needs a WFO or GBIF link first.",
+  "reason.taxon_id_other_name": "The WFO or GBIF link is for another name. Link WFO to this name, so that Wikidata can find the species.",
   "reason.taxonomy_link_missing": "WCVP needs a confirmed WFO link first.",
   "reason.upstream_rejected": "The online service rejected this request.",
   "reason.upstream_unavailable": "The online service is temporarily unavailable.",

@@ -54,6 +54,7 @@ from florabase.external_botany import service as external_botany_service
 from florabase.species_articles import service as species_articles_service
 from florabase.species_articles.fetch import FetchedArticle
 from florabase.taxonomy.model import WfoLink
+from florabase.taxonomy.source import WfoMetadata
 
 # Built in parts: the release disclosure check refuses a literal address in the feature diff.
 CONTACT = "garden" + "@" + "example.org"
@@ -392,6 +393,26 @@ def test_gbif_source_deterministic_rules(monkeypatch: pytest.MonkeyPatch) -> Non
     assert err_res.status == "unavailable"
 
 
+def _wfo_link(external_id: str) -> SimpleNamespace:
+    taxon = {
+        "source_taxon_id": external_id,
+        "parent_source_taxon_id": None,
+        "scientific_name": "Acer palmatum",
+        "authorship": "Thunb.",
+        "rank": "species",
+        "taxonomic_status": "accepted",
+        "accepted_source_taxon_id": None,
+    }
+    evidence = {
+        "source": WfoMetadata(retrieved_at="2026-10-09T14:48:29Z").model_dump(mode="json"),
+        "taxon": taxon,
+        "classification": [taxon],
+        "identity_updated_at": "2026-12-01T00:00:00Z",
+        "identity_scientific_name": "Acer palmatum",
+    }
+    return SimpleNamespace(external_id=external_id, evidence=evidence)
+
+
 def test_wikidata_source_p7715_p846_and_empty_language_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -414,7 +435,7 @@ def test_wikidata_source_p7715_p846_and_empty_language_only(
             if model is BotanicalIdentity:
                 return identity
             if model is WfoLink:
-                return SimpleNamespace(external_id=wfo_id) if wfo_id else None
+                return _wfo_link(wfo_id) if wfo_id else None
             return settings_row
 
         db.get.side_effect = _get
@@ -446,7 +467,12 @@ def test_wikidata_source_p7715_p846_and_empty_language_only(
     monkeypatch.setattr(
         external_botany_service,
         "get_link",
-        lambda *_a: SimpleNamespace(external_id="3189863"),
+        lambda *_a: SimpleNamespace(
+            external_id="3189863",
+            scientific_name="Acer palmatum Thunb.",
+            canonical_name="Acer palmatum",
+            accepted_name=None,
+        ),
     )
     queries: list[str] = []
 
@@ -491,10 +517,37 @@ def test_wikidata_source_p7715_p846_and_empty_language_only(
     assert res.status == "linked"
     assert res.details == {
         "qid": "Q161364",
+        "scientific_name": "Acer palmatum",
         "sitelinks": {"en": "Acer palmatum"},
         "image": "Acer_palmatum.jpg",
     }
     assert added == [([("it", "Acero giapponese")], "wikidata")]
+
+
+@pytest.mark.parametrize(
+    ("canonical", "accepted", "usable"),
+    [
+        ("Acacia acuminata", None, True),
+        ("Racosperma acuminatum", "Acacia acuminata Benth.", True),
+        ("Racosperma acuminatum", "Acacia acuminata var. minor (Maiden) Benth.", False),
+        ("Acer palmatum", None, False),
+    ],
+)
+def test_a_gbif_link_counts_only_for_a_name_of_the_identity(
+    monkeypatch: pytest.MonkeyPatch, canonical: str, accepted: str | None, usable: bool
+) -> None:
+    identity = SimpleNamespace(id=IDENTITY_ID, scientific_name="Acacia acuminata")
+    link = SimpleNamespace(
+        external_id="G6RG",
+        scientific_name=f"{canonical} Author",
+        canonical_name=canonical,
+        accepted_name=accepted,
+    )
+    monkeypatch.setattr(external_botany_service, "get_link", lambda *_a: link)
+    db = MagicMock()
+    db.get.return_value = None
+    statement = online_sources._taxon_statement(db, cast(Any, identity))
+    assert statement == (("P10585", "G6RG") if usable else None)
 
 
 def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
@@ -519,7 +572,11 @@ def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
             if model is BotanicalIdentity:
                 return identity
             if model is EnrichmentSourceState:
-                return SimpleNamespace(details=wd_details) if wd_details else None
+                return (
+                    SimpleNamespace(details={"scientific_name": "Acer palmatum"} | wd_details)
+                    if wd_details
+                    else None
+                )
             if model is BotanicalProfile:
                 return (
                     SimpleNamespace(description=existing_description)
@@ -651,7 +708,12 @@ def test_commons_source_suggests_without_attaching(monkeypatch: pytest.MonkeyPat
             if model is EnrichmentSourceState:
                 if isinstance(pk, tuple) and pk[1] == "wikidata":
                     return (
-                        SimpleNamespace(status="linked", details=wd_details) if wd_details else None
+                        SimpleNamespace(
+                            status="linked",
+                            details={"scientific_name": "Acer palmatum"} | wd_details,
+                        )
+                        if wd_details
+                        else None
                     )
                 return None
             return None
@@ -1064,7 +1126,10 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
             if model is EnrichmentSourceState:
                 if isinstance(pk, tuple) and pk[1] == "wikidata":
                     return (
-                        SimpleNamespace(status="linked", details=wd_details)
+                        SimpleNamespace(
+                            status="linked",
+                            details={"scientific_name": "Acer palmatum"} | wd_details,
+                        )
                         if wd_details is not None
                         else None
                     )
@@ -1168,7 +1233,11 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
     # Wikidata skips label fallback equal to scientific_name and handles 500 cleanly.
     wd = WikidataOnlineSource()
     monkeypatch.setattr(
-        external_botany_service, "get_link", lambda *_a: SimpleNamespace(external_id="3189863")
+        external_botany_service,
+        "get_link",
+        lambda *_a: SimpleNamespace(
+            external_id="3189863", canonical_name="Acer palmatum", accepted_name=None
+        ),
     )
     db_wd = _make_db()
     assert (
@@ -1278,7 +1347,9 @@ def test_commons_dismiss_sticks_and_image_url_uses_special_filepath(
                 return identity
             if name == "EnrichmentSourceState":
                 if isinstance(key, tuple) and key[1] == "wikidata":
-                    return SimpleNamespace(status="linked", details=wd_details)
+                    return SimpleNamespace(
+                        status="linked", details={"scientific_name": "Acer palmatum"} | wd_details
+                    )
                 if isinstance(key, tuple) and key[1] == "commons":
                     return commons_state
             return None
