@@ -5,14 +5,17 @@ export interface Geometry {
   version: string;
   license: string;
   scale: string;
-  viewBox: string;
+  /** SVG paths on a square Web Mercator world of `world` units. */
+  world: number;
   units: Record<string, string>;
+  /** [left, top, right, bottom] of each unit's main parts. */
+  frames: Record<string, number[]>;
   regions: Record<string, string[]>;
 }
 
 // A separate static chunk: neither other routes nor initial application code load it.
 export async function loadGeometry(): Promise<Geometry> {
-  return (await import("./data/world-110m.json")).default;
+  return (await import("./data/world-50m.json")).default;
 }
 export function rangeGeometry(place: RangePlace, geometry: Geometry) {
   const codes =

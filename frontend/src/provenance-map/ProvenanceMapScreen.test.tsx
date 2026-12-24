@@ -132,11 +132,13 @@ function dataset(
 }
 
 function renderMap(data: ProvenanceMapResponse) {
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(
-    new Response(JSON.stringify(data), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    }),
+  vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+    Promise.resolve(
+      new Response(JSON.stringify(data), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ),
   );
   return render(
     <AuthContext.Provider value={auth}>
@@ -299,6 +301,40 @@ test("functional KPIs deduplicate record keys and identity IDs", async () => {
   expect(trigger).toHaveFocus();
   expect(uniqueRecords([site, site])).toHaveLength(3);
   expect(identityGroups(site.records)).toHaveLength(2);
+});
+
+test("the species chosen on another map narrow the origins, and a species without any says so", async () => {
+  const [seed, plant] = site.records.map((item) => item.botanical_identity.id);
+  window.history.replaceState(
+    null,
+    "",
+    `#/geography/origins?identity=${seed}&identity=${plant}`,
+  );
+  renderMap(dataset());
+  const user = userEvent.setup();
+  expect(
+    await screen.findByRole("button", { name: /Directly linked items: 3/ }),
+  ).toBeVisible();
+  cleanup();
+  const other = "01900000-0000-7000-8000-000000000099";
+  window.history.replaceState(
+    null,
+    "",
+    `#/geography/origins?identity=${other}`,
+  );
+  renderMap(dataset());
+  expect(
+    await screen.findByRole("heading", {
+      name: "The chosen species has no origin on the map",
+    }),
+  ).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "Clear the chosen species" }),
+  );
+  expect(window.location.hash).toBe("#/geography/origins");
+  expect(
+    screen.queryByRole("heading", { name: /no origin on the map/ }),
+  ).toBeNull();
 });
 
 test("record filters retain eligible inspection and clear excluded selection permanently", async () => {

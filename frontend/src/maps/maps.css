@@ -9,6 +9,25 @@
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
   }
+  .map-switch-group {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+  }
+  .map-switch-group > .map-switch {
+    inline-size: 100%;
+  }
+  /* The species every map shows; pressing it clears the choice. */
+  .app-content .map-species {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-inline-size: 100%;
+    padding-inline: var(--space-3);
+    border-color: var(--primary);
+    background: var(--primary-subtle);
+    font: var(--type-small);
+  }
   .app-content .map-switch > a {
     display: grid;
     place-items: center;
@@ -208,7 +227,7 @@
   }
   .maps-workspace
     .map-frame__canvas
-    > :is(.provenance-map, .occurrence-density-map, .native-map) {
+    > :is(.provenance-map, .occurrence-density-map, .territory-map) {
     flex: 1 1 auto;
     inline-size: 100%;
     block-size: auto;
@@ -249,17 +268,6 @@
     font: var(--type-small);
   }
   /* Sources of a map that Leaflet does not draw, in the place and style of Leaflet's own. */
-  .map-attribution {
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline-end: 0;
-    margin: 0;
-    padding: 0 var(--space-1);
-    background: color-mix(in srgb, var(--surface) 85%, transparent);
-    color: var(--text-muted);
-    font: var(--type-label);
-    font-weight: 400;
-  }
   .maps-legend {
     display: flex;
     flex-wrap: wrap;
@@ -447,15 +455,10 @@
   }
   .map-frame.is-fullscreen
     .map-frame__canvas
-    > :is(.provenance-map, .occurrence-density-map, .native-map) {
+    > :is(.provenance-map, .occurrence-density-map, .territory-map) {
     flex: 1 1 auto;
     block-size: auto;
     min-block-size: 0;
-  }
-  /* The drawing fits the space left: its own proportions must not add height. */
-  .is-fullscreen .map-frame__canvas > .native-map {
-    flex-basis: 0;
-    block-size: 0;
   }
 
   @media (max-width: 64rem) {

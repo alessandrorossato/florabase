@@ -7,6 +7,16 @@ to know.
 
 ## Unreleased
 
+### Changed
+
+- **The three Geography maps share one background and one choice of species:** Native ranges now has the
+  relief, coasts, borders and country names of Collection origins and Species distribution, and can be
+  moved and zoomed. The species you choose, the place and the zoom stay when you switch map. The species
+  is shown under the switch; press it to clear it (this replaces **Clear selection** above the Native
+  ranges map). Collection origins can now show only the chosen species, and a saved view keeps it.
+- **Native ranges draws 244 of the 250 territories** (176 before), with boundaries that follow the map
+  background. Six very small territories are still listed without a shape.
+
 ### Fixed
 
 - **Native ranges on a phone or a narrow window:** the controls above the map wrap onto more lines

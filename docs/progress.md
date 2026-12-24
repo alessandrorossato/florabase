@@ -2,6 +2,25 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — Geography maps: one background, one choice of species
+
+- On `feat/maps-shared-base` (writer `claude-geography-maps`), on top of `fix/native-ranges-phone-bar`
+  and `feat/provenance-sites-page`; no migration and no API schema change. Native ranges uses the shared
+  Leaflet background; the chosen species, the place and the zoom follow the switch between the maps;
+  Collection origins filters by species, also in saved views (`provenance_map.identity`).
+- Boundaries: Natural Earth 1:50m map units (same release, approved download) instead of 1:110m. 244 of
+  250 territories have a shape; the file is 445 KB, 166 KB compressed, and loads only with Native ranges.
+- Found while checking in the browser and fixed: the end of a drag chose the territory below, and the
+  outline of a hovered territory took the click meant for it.
+- Checked in Chromium with synthetic data: switching through the three maps at 1440 and 390 px keeps the
+  species, place and zoom; drag, click, hover and arrow keys on the territories; three species with
+  stripes; full screen; the map on the identity page; the map bar in 84 states (320 to 1440 px) without
+  overlaps. Frame times with a four times slower processor are like those of Collection origins (median
+  17 ms).
+- Checks: all frontend tests except the known race in `src/cache/readCache.test.ts` (passes on its own),
+  typecheck, ESLint, Prettier, the stylelint ratchet, `tests/test_saved_views.py`, Ruff, mypy,
+  `make doc-links` and `make license-check`. Not run: the FULL gate, integration tests and a real phone.
+
 ## 2026-12-24 — Native ranges: map bar on a phone
 
 - On `fix/native-ranges-phone-bar` from `origin/main` `834c3225` (writer `claude-geography-maps`; CSS

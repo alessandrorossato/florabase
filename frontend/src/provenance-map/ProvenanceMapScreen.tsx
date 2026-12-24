@@ -50,6 +50,7 @@ export function ProvenanceMapScreen() {
       plants: view.state.plants,
       cuttings: view.state.cuttings,
       identityQuery: view.state.q,
+      identities: view.state.identity,
     }),
     [view.state],
   );
@@ -84,12 +85,30 @@ export function ProvenanceMapScreen() {
   const identities = identityGroups(records);
   const filtered = Boolean(
     view.state.q.trim() ||
+    view.state.identity.length ||
     !view.state.seed_lots ||
     !view.state.plants ||
     !view.state.cuttings,
   );
+  // Every filter off but the species: then the species, not a filter, explains an empty map.
+  const speciesWithoutOrigin =
+    state.status === "ready" &&
+    view.state.identity.length > 0 &&
+    !filterMapSites(state.dataset.sites, {
+      seedLots: true,
+      plants: true,
+      cuttings: true,
+      identityQuery: "",
+      identities: view.state.identity,
+    }).length;
   const clearFilters = () => {
-    view.replace({ q: "", seed_lots: true, plants: true, cuttings: true });
+    view.replace({
+      q: "",
+      identity: [],
+      seed_lots: true,
+      plants: true,
+      cuttings: true,
+    });
   };
   const dataset = state.status === "ready" ? state.dataset : undefined;
   const mapLabel = t("provenanceMapScreen.collectionOriginsMap");
@@ -109,7 +128,15 @@ export function ProvenanceMapScreen() {
         description={t(
           "provenanceMapScreen.recordedOriginsOfPhysicalCollection",
         )}
-        siblings={<MapSwitch current="origins" />}
+        siblings={
+          <MapSwitch
+            current="origins"
+            species={view.state.identity}
+            onClearSpecies={() => {
+              view.update("identity", []);
+            }}
+          />
+        }
         tools={
           <DirectoryTools
             name={t("provenanceMapScreen.collectionOrigins")}
@@ -339,7 +366,13 @@ export function ProvenanceMapScreen() {
           >
             {visibleSites.length === 0 && (
               <div className="origins-empty" role="status">
-                <h3>{t("provenanceMapScreen.noProvenanceSitesMatchThe")}</h3>
+                <h3>
+                  {speciesWithoutOrigin
+                    ? t("provenanceMapScreen.noOriginsForChosenSpecies", {
+                        count: view.state.identity.length,
+                      })
+                    : t("provenanceMapScreen.noProvenanceSitesMatchThe")}
+                </h3>
                 <button
                   type="button"
                   className="button--secondary"

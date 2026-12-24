@@ -18,6 +18,7 @@ import { useAuth } from "../auth/context";
 import { BotanicalName, DirectorySearch } from "../components/ReferenceUI";
 import { MapFrame, MapMessage, MapPanel } from "../maps/MapFrame";
 import { MapMetrics } from "../maps/MapMetrics";
+import { comparedSpecies, forgetComparison } from "../maps/chosenSpecies";
 import { MapSwitch } from "../maps/MapSwitch";
 import { MapWorkspace } from "../maps/MapWorkspace";
 import { OccurrenceMapPanel } from "../occurrence-map/OccurrenceMapPanel";
@@ -457,7 +458,16 @@ export function SpeciesDistributionScreen() {
         description={t(
           "speciesDistributionScreen.observedOccurrenceEvidenceForYour",
         )}
-        siblings={<MapSwitch current="species-distribution" />}
+        siblings={
+          <MapSwitch
+            current="species-distribution"
+            species={comparedSpecies(selectedId)}
+            onClearSpecies={() => {
+              forgetComparison();
+              view.update("identity", "");
+            }}
+          />
+        }
         tools={
           <DirectoryTools
             name={t("speciesDistributionScreen.speciesDistribution")}

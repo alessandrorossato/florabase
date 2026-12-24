@@ -72,8 +72,8 @@ const cases: [DirectorySurface, SavedState, string][] = [
   ["geography", { q: "Italy", mode: "map" }, "#/geography?q=Italy&mode=map"],
   [
     "provenance_map",
-    { q: "basil", seed_lots: false },
-    "#/map?q=basil&seed_lots=false",
+    { q: "basil", identity: [missing], seed_lots: false },
+    `#/map?q=basil&identity=${missing.toLowerCase()}&seed_lots=false`,
   ],
 ];
 describe.each(cases)("%s explicit adapter", (surface, state, hash) => {

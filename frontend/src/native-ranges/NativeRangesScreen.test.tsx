@@ -24,7 +24,7 @@ import {
   type RangePlace,
 } from "./api";
 import { loadGeometry } from "./geometry";
-import geometry from "./data/world-110m.json";
+import geometry from "./data/world-50m.json";
 import { NativeRangesScreen } from "./NativeRangesScreen";
 
 vi.mock("./api", () => ({
@@ -236,7 +236,14 @@ test("overview exposes distinct coverage, exact places, meaning and local-only s
     name: "Territory inspector",
   });
   expect(within(coverage).getByText("3 identities")).toBeVisible();
-  expect(screen.getByRole("link", { name: /Natural Earth/ })).toBeVisible();
+  // The shared map background names its source once its lines are drawn.
+  expect(
+    await screen.findByRole(
+      "link",
+      { name: /Natural Earth/ },
+      { timeout: 5000 },
+    ),
+  ).toBeVisible();
   await openFilters(user);
   for (const value of ["living", "current", "historical", "all"]) {
     await user.selectOptions(
@@ -293,8 +300,11 @@ test("selected species preserves broad plus precise records and has existing edi
   );
   expect(getOccurrenceDensityGrid).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Done" }));
-  await user.click(screen.getByRole("button", { name: "Clear selection" }));
-  expect(screen.getByRole("button", { name: /By species/ })).toHaveFocus();
+  await user.click(
+    screen.getByRole("button", { name: "Clear the chosen species" }),
+  );
+  expect(screen.getByRole("link", { name: "Native ranges" })).toHaveFocus();
+  expect(window.location.hash).toBe("#/native-ranges?mode=species");
 });
 
 test("By species says that the collection numbers could not be read and retries them", async () => {
@@ -449,7 +459,9 @@ test("stale selection preserves its UUID and mismatch never substitutes another 
     ),
   ).toBeVisible();
   expect(screen.getByText(`Selected identity: ${id}`)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Clear selection" })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Clear the chosen species" }),
+  ).toBeVisible();
 });
 
 test("Saved Views persist stable state, opening same view rebuilds at page one without providers", async () => {
@@ -1272,7 +1284,7 @@ test("Photos on hover starts off and reads no territory photos until switched on
   expect(toggle).not.toBeChecked();
 });
 
-test("the map's bar wraps its controls, so Clear selection keeps its label whole", () => {
+test("the map's bar wraps its controls, so none sits under another", () => {
   // jsdom has no layout: this guards the rules a phone and a narrow window depend on.
   const css = readFileSync("src/native-ranges/native-ranges.css", "utf8");
   const rule = (selector: string) =>
@@ -1283,9 +1295,4 @@ test("the map's bar wraps its controls, so Clear selection keeps its label whole
   expect(rule(".native-ranges .map-frame__controls")).toContain(
     "display: contents",
   );
-  const action = rule(
-    ".app-content .native-ranges .map-frame__toolbar .control-action",
-  );
-  expect(action).toContain("flex: none");
-  expect(action).toContain("white-space: nowrap");
 });

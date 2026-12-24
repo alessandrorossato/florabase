@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { addBasemap } from "../maps/basemap";
+import { openCarried, trackMap } from "../maps/viewport";
 import { mapRuntimeConfig } from "./config";
 import "./origins.css";
 import { MapFrame } from "../maps/MapFrame";
@@ -147,6 +148,7 @@ export function ProvenanceMap({
       maxZoom: 19,
     }).setView([20, 0], 2);
     mapRef.current = map;
+    const untrack = trackMap(map);
     const basemap = new AbortController();
     addBasemap(map, basemap.signal).catch(() => {
       if (!basemap.signal.aborted) setLocalError(true);
@@ -170,6 +172,7 @@ export function ProvenanceMap({
       window.removeEventListener("resize", resize);
       layersRef.current = [];
       markers.clear();
+      untrack();
       map.remove();
       mapRef.current = null;
       lastBoundsRef.current = "";
@@ -262,8 +265,10 @@ export function ProvenanceMap({
       .sort()
       .join("|");
     if (boundsKey !== lastBoundsRef.current) {
-      fitSites(map, sites);
-      pendingFitRef.current = hasSize(containerRef.current) ? null : sites;
+      if (lastBoundsRef.current || !openCarried(map)) {
+        fitSites(map, sites);
+        pendingFitRef.current = hasSize(containerRef.current) ? null : sites;
+      }
       lastBoundsRef.current = boundsKey;
     }
   }, [sites]);

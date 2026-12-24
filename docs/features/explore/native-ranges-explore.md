@@ -38,13 +38,18 @@ neither supplies native-range facts.
 
 ## Geometry source review and selection (before implementation)
 
-Selected: Natural Earth **1:110m Admin 0 map units**, dataset **5.1.1**, from the
+Selected: Natural Earth **1:50m Admin 0 map units**, dataset **5.1.1**, from the
 maintainer's pinned repository release **v5.1.2**:
-[official GeoJSON](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_110m_admin_0_map_units.geojson).
-The official [download page](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-details/)
+[official GeoJSON](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_admin_0_map_units.geojson).
+The official [download page](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-details/)
 and downloaded VERSION file identify the dataset as 5.1.1. The repository tag and
-dataset version are deliberately recorded separately. The source has 183 features,
-861,911 bytes, SHA-256 `718ac51d68ed2bf5de4f563fff2e2e045db706c1d3222805f3e317140a64213b`.
+dataset version are deliberately recorded separately. The source has 265 features,
+3,179,420 bytes, SHA-256 `b8d421aca6e9e08e8cdf09cc26af111cc3e0deba4fe915611d58ade71e8a4db0`.
+Until `v0.1.0-beta.16` the source was the 1:110m file of the same release (SHA-256
+`718ac51d68ed2bf5de4f563fff2e2e045db706c1d3222805f3e317140a64213b`), which left 74 of the 250
+canonical territories without a boundary. The 1:50m file leaves six: Bouvet Island, Gibraltar, Sark,
+Tokelau, U.S. Outlying Islands and Vatican City. Tokelau and Vatican City are in the source but are
+too small to keep a shape after the simplification.
 
 [Terms](https://www.naturalearthdata.com/about/terms-of-use/): public domain,
 modification/redistribution allowed, attribution optional. Florabase nevertheless
@@ -52,11 +57,10 @@ credits Natural Earth and keeps a source/license notice with the derived asset.
 Natural Earth is maintained by its upstream community; updates here require explicit
 review and regeneration, never a runtime fetch.
 
-Alternatives: 1:110m countries can combine overseas territories with sovereign
-states, obscuring ISO territory presentation. Map units provide separate French
-Guiana geometry and can combine the four GB subunits by stable ISO code. 1:50m/10m
-would improve small islands at increased parse/render cost; this world overview
-uses the smaller bounded source and explicitly reports unavailable boundaries.
+Alternatives: countries can combine overseas territories with sovereign states, obscuring ISO
+territory presentation. Map units provide separate French Guiana geometry and can combine the four GB
+subunits by stable ISO code. 1:110m does not match the coast and borders of the 1:50m map background;
+1:10m would cost more to load and draw without a visible gain at the map's largest zoom (6).
 No live geometry/geocoding service is needed.
 
 Mapping uses upstream `ISO_A2_EH`, the source's explicit ISO mapping, only when it
@@ -67,15 +71,29 @@ M49 geometry is derived solely from canonical descendant ISO territories. Descen
 are rendering primitives; the authoritative list retains the exact stored macroregion.
 
 Natural Earth follows [de facto boundaries](https://www.naturalearthdata.com/about/disputed-boundaries-policy/).
-The low-resolution source omits small territories and some disputed units lack ISO
+The source omits a few very small territories and some disputed units lack ISO
 mapping. Boundaries express the source's cartographic choices, not Florabase's political
 or botanical assertions. Broad geometry can be partial; unavailable territory boundaries
 and custom ranges remain explicit. No centroid/point substitute is used.
 
-The derived asset will strip unrelated attributes, retain code-indexed SVG paths in a
-simple world projection, and load only with Native ranges. It remains application
+The derived asset strips unrelated attributes, retains code-indexed SVG paths in the square Web Mercator
+world that Leaflet draws (with a frame of each territory's main parts), and loads only with Native ranges. It remains application
 presentation data, never database/domain data. Geometry attribution does not attribute
 operator-authored botanical facts to Natural Earth.
+
+## Shared map background and chosen species (GEOGRAPHY-MAPS-001, step 2)
+
+`maps/TerritoryLayer.tsx` places the territory drawing on the same Leaflet background as Collection
+origins and Species distribution. The territories stay real SVG buttons with their keyboard order,
+stripes and outlines; the shading lets the relief show through and country names stay above it. A place
+without coverage has no shading. The largest zoom is 6; the buttons and a pinch zoom, the wheel scrolls
+the page, a double click does not zoom, and the end of a drag does not choose the territory below. A territory smaller than 6 pixels gets an outline of its own color.
+
+`maps/MapSwitch.tsx` carries the chosen species (`identity`) to the next map and shows them under the
+switch, where one press clears them. Collection origins has the same repeated `identity` filter and
+Saved View field (at most 20; no migration). Species distribution shows the first species and keeps the
+others in `compare` for the way back. `maps/viewport.ts` also hands on the place and zoom on screen; they
+are not in the address, and apply only to the map the switch opened.
 
 ## Workspace and evidence semantics
 

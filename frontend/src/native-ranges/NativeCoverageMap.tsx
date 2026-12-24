@@ -3,6 +3,7 @@ import { ActionButton } from "../components/Action";
 import { useId, useRef, useState, type RefObject, type ReactNode } from "react";
 import { MapFrame, MapMessage, MapPanel } from "../maps/MapFrame";
 import { MapLegend } from "../maps/MapLegend";
+import { TerritoryLayer } from "../maps/TerritoryLayer";
 import { TaskDialog } from "../components/TaskDialog";
 import { BotanicalName } from "../components/ReferenceUI";
 import { TerritoryInspector } from "./TerritoryInspector";
@@ -16,6 +17,9 @@ const t = getT(nativeRangesCatalog);
 
 export type GeometryState =
   { status: "loading" | "error" } | { status: "ready"; data: Geometry };
+
+/** Smaller than this many pixels, a territory gets an outline of its own color to stay visible. */
+const SMALL = 6;
 
 export interface TerritorySelection {
   codes: string[];
@@ -79,6 +83,7 @@ export function NativeCoverageMap({
   const [activeFocus, setActiveFocus] = useState<string | null>(null);
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [previewDismissed, setPreviewDismissed] = useState(false);
+  const [contextError, setContextError] = useState(false);
   const paths = useRef(new Map<string, SVGPathElement>());
   const mapLabel = t("nativeCoverageMap.nativeRangeMap");
   const aboutButton = (
@@ -197,6 +202,11 @@ export function NativeCoverageMap({
         label={mapLabel}
         footer={
           <>
+            {contextError && (
+              <p role="status" className="notice">
+                {t("nativeCoverageMap.mapBackgroundUnavailable")}
+              </p>
+            )}
             {!available.length && (
               <p role="status" className="notice">
                 {contributors
@@ -245,79 +255,84 @@ export function NativeCoverageMap({
           </>
         }
       >
-        <svg
-          className="native-map"
-          viewBox={data.viewBox}
-          role="img"
-          aria-label={t("nativeCoverageMap.nativeRangeMapGraphic", {
-            title,
-          })}
-          aria-describedby={`${id}-desc`}
+        <TerritoryLayer
+          label={mapLabel}
+          world={data.world}
+          frames={available
+            .filter((unit) => unit.identity_count > 0)
+            .map((unit) => data.frames[unit.source_code])}
+          reveal={data.frames[activeFocus ?? inspected.at(-1) ?? ""]}
+          onContextError={() => {
+            setContextError(true);
+          }}
         >
-          <desc id={`${id}-desc`}>
-            {t("nativeCoverageMap.coveredTerritoryButtonsShowRecorded")}
-          </desc>
-          <defs>
-            {colorLayers &&
-              available.map((unit) => {
-                const ids = (
-                  unit.identity_ids ??
-                  identities
-                    ?.filter(
-                      (identity) =>
-                        identities.length === 1 && identity.matches_filters,
-                    )
-                    .map((identity) => identity.id) ??
-                  []
-                ).filter((key) => colors?.[key]);
-                if (ids.length < 2) return null;
-                return (
-                  <pattern
-                    key={unit.source_code}
-                    id={`${id}-overlap-${unit.source_code}`}
-                    patternUnits="userSpaceOnUse"
-                    width={ids.length * 5}
-                    height={ids.length * 5}
-                    patternTransform="rotate(35)"
-                  >
-                    {ids.map((key, index) => (
-                      <rect
-                        key={key}
-                        x={index * 5}
-                        y="0"
-                        width="5"
-                        height={ids.length * 5}
-                        fill={colors?.[key]}
-                      />
-                    ))}
-                  </pattern>
-                );
+          {(unitsPerPixel) => (
+            <svg
+              className="native-map"
+              viewBox={`0 0 ${String(data.world)} ${String(data.world)}`}
+              role="img"
+              aria-label={t("nativeCoverageMap.nativeRangeMapGraphic", {
+                title,
               })}
-            {outlines.map((code) => (
-              <clipPath id={`${id}-clip-${code}`} key={code}>
-                <path
-                  d={data.units[code]}
-                  fillRule="evenodd"
-                  clipRule="evenodd"
-                />
-              </clipPath>
-            ))}
-          </defs>
-          <rect width="720" height="360" className="native-map-water" />
-          <g aria-hidden="true" className="native-land-layer">
-            {Object.entries(data.units).map(([code, path]) => (
-              <path key={code} d={path} fillRule="evenodd" />
-            ))}
-          </g>
-          <g className="native-coverage-layer">
-            {available.map((unit) => {
-              const code = unit.source_code;
-              return (
-                <path
-                  key={code}
-                  d={data.units[code]}
-                  fillRule="evenodd"
-                  fill={
+              aria-describedby={`${id}-desc`}
+            >
+              <desc id={`${id}-desc`}>
+                {t("nativeCoverageMap.coveredTerritoryButtonsShowRecorded")}
+              </desc>
+              <defs>
+                {colorLayers &&
+                  available.map((unit) => {
+                    const ids = (
+                      unit.identity_ids ??
+                      identities
+                        ?.filter(
+                          (identity) =>
+                            identities.length === 1 && identity.matches_filters,
+                        )
+                        .map((identity) => identity.id) ??
+                      []
+                    ).filter((key) => colors?.[key]);
+                    if (ids.length < 2) return null;
+                    return (
+                      <pattern
+                        key={unit.source_code}
+                        id={`${id}-overlap-${unit.source_code}`}
+                        patternUnits="userSpaceOnUse"
+                        width={ids.length * 5}
+                        height={ids.length * 5}
+                        patternTransform={`scale(${String(unitsPerPixel)}) rotate(35)`}
+                      >
+                        {ids.map((key, index) => (
+                          <rect
+                            key={key}
+                            x={index * 5}
+                            y="0"
+                            width="5"
+                            height={ids.length * 5}
+                            fill={colors?.[key]}
+                          />
+                        ))}
+                      </pattern>
+                    );
+                  })}
+                {outlines.map((code) => (
+                  <clipPath id={`${id}-clip-${code}`} key={code}>
+                    <path
+                      d={data.units[code]}
+                      fillRule="evenodd"
+                      clipRule="evenodd"
+                    />
+                  </clipPath>
+                ))}
+              </defs>
+              <g className="native-coverage-layer">
+                {available.map((unit) => {
+                  const code = unit.source_code;
+                  const [left, top, right, bottom] = data.frames[code];
+                  const small =
+                    Math.max(right - left, bottom - top) <
+                    SMALL * unitsPerPixel;
+                  const fill =
                     unit.identity_count === 0
                       ? "var(--native-land)"
                       : colorLayers
@@ -341,132 +356,146 @@ export function NativeCoverageMap({
                               : colors?.[ids[0]];
                           })()
                         : bins.find((bin) => unit.identity_count <= bin.to)
-                            ?.color
-                  }
-                  className="native-territory"
-                  ref={(element) => {
-                    if (element) paths.current.set(code, element);
-                    else paths.current.delete(code);
-                  }}
-                  role="button"
-                  tabIndex={code === tabCode ? 0 : -1}
-                  aria-label={unitLabel(unit)}
-                  aria-describedby={
-                    preview?.source_code === code ? `${id}-preview` : undefined
-                  }
-                  aria-pressed={inspected.includes(code)}
-                  onFocus={() => {
-                    setFocusedCode(code);
-                    setActiveFocus(code);
-                    setPreviewDismissed(false);
-                  }}
-                  onBlur={() => {
-                    setActiveFocus(null);
-                  }}
-                  onMouseEnter={() => {
-                    setHoveredCode(code);
-                    setPreviewDismissed(false);
-                  }}
-                  onMouseLeave={() => {
-                    setHoveredCode(null);
-                  }}
-                  onClick={() => {
-                    toggle(code);
-                    setFocusedCode(code);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") {
-                      // Dismissing the preview uses this Escape; full screen stays.
-                      if (preview) event.preventDefault();
-                      setPreviewDismissed(true);
-                      return;
-                    }
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      toggle(code);
-                      return;
-                    }
-                    const index = available.findIndex(
-                      (item) => item.source_code === code,
-                    );
-                    let next: number;
-                    if (event.key === "Home") next = 0;
-                    else if (event.key === "End") next = available.length - 1;
-                    else if (
-                      event.key === "ArrowRight" ||
-                      event.key === "ArrowDown"
-                    )
-                      next = (index + 1) % available.length;
-                    else if (
-                      event.key === "ArrowLeft" ||
-                      event.key === "ArrowUp"
-                    )
-                      next = (index + available.length - 1) % available.length;
-                    else return;
-                    event.preventDefault();
-                    paths.current.get(available[next].source_code)?.focus();
-                  }}
-                />
-              );
-            })}
-          </g>
-          {/* Fixed boundaries never compete with interactive fills or thicker selected edges. */}
-          <g
-            className="native-boundary-layer"
-            aria-hidden="true"
-            pointerEvents="none"
-          >
-            {Object.entries(data.units).map(([code, path]) => (
-              <path
-                key={code}
-                d={path}
-                fill="none"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-          </g>
-          {/* Clip emphasis inside its own territory, above every fill; neighboring land is untouched. */}
-          <g
-            className="native-emphasis-layer"
-            aria-hidden="true"
-            pointerEvents="none"
-          >
-            {outlines.map((code) => (
-              <g key={code} clipPath={`url(#${id}-clip-${code})`}>
-                <path
-                  className="native-emphasis-casing"
-                  d={data.units[code]}
-                  fill="none"
-                  vectorEffect="non-scaling-stroke"
-                />
-                {inspected.includes(code) && (
-                  <path
-                    className="native-selected-outline"
-                    d={data.units[code]}
-                    fill="none"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                )}
-                {code === hoveredCode && (
-                  <path
-                    className="native-hover-outline"
-                    d={data.units[code]}
-                    fill="none"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                )}
-                {code === activeFocus && (
-                  <path
-                    className="native-focus-outline"
-                    d={data.units[code]}
-                    fill="none"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                )}
+                            ?.color;
+                  return (
+                    <path
+                      key={code}
+                      d={data.units[code]}
+                      fillRule="evenodd"
+                      fill={fill}
+                      stroke={small ? fill : undefined}
+                      data-small={small || undefined}
+                      data-empty={unit.identity_count === 0 || undefined}
+                      className="native-territory"
+                      ref={(element) => {
+                        if (element) paths.current.set(code, element);
+                        else paths.current.delete(code);
+                      }}
+                      role="button"
+                      tabIndex={code === tabCode ? 0 : -1}
+                      aria-label={unitLabel(unit)}
+                      aria-describedby={
+                        preview?.source_code === code
+                          ? `${id}-preview`
+                          : undefined
+                      }
+                      aria-pressed={inspected.includes(code)}
+                      onFocus={() => {
+                        setFocusedCode(code);
+                        setActiveFocus(code);
+                        setPreviewDismissed(false);
+                      }}
+                      onBlur={() => {
+                        setActiveFocus(null);
+                      }}
+                      onMouseEnter={() => {
+                        setHoveredCode(code);
+                        setPreviewDismissed(false);
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredCode(null);
+                      }}
+                      onClick={() => {
+                        toggle(code);
+                        setFocusedCode(code);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          // Dismissing the preview uses this Escape; full screen stays.
+                          if (preview) event.preventDefault();
+                          setPreviewDismissed(true);
+                          return;
+                        }
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          toggle(code);
+                          return;
+                        }
+                        const index = available.findIndex(
+                          (item) => item.source_code === code,
+                        );
+                        let next: number;
+                        if (event.key === "Home") next = 0;
+                        else if (event.key === "End")
+                          next = available.length - 1;
+                        else if (
+                          event.key === "ArrowRight" ||
+                          event.key === "ArrowDown"
+                        )
+                          next = (index + 1) % available.length;
+                        else if (
+                          event.key === "ArrowLeft" ||
+                          event.key === "ArrowUp"
+                        )
+                          next =
+                            (index + available.length - 1) % available.length;
+                        else return;
+                        event.preventDefault();
+                        paths.current.get(available[next].source_code)?.focus();
+                      }}
+                    />
+                  );
+                })}
               </g>
-            ))}
-          </g>
-        </svg>
+              {/* Fixed boundaries never compete with interactive fills or thicker selected edges. */}
+              <g
+                className="native-boundary-layer"
+                aria-hidden="true"
+                pointerEvents="none"
+              >
+                {available.map(({ source_code: code }) => (
+                  <path
+                    key={code}
+                    d={data.units[code]}
+                    fill="none"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+              </g>
+              {/* Clip emphasis inside its own territory, above every fill; neighboring land is untouched. */}
+              <g
+                className="native-emphasis-layer"
+                aria-hidden="true"
+                pointerEvents="none"
+              >
+                {outlines.map((code) => (
+                  <g key={code} clipPath={`url(#${id}-clip-${code})`}>
+                    <path
+                      className="native-emphasis-casing"
+                      d={data.units[code]}
+                      fill="none"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    {inspected.includes(code) && (
+                      <path
+                        className="native-selected-outline"
+                        d={data.units[code]}
+                        fill="none"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+                    {code === hoveredCode && (
+                      <path
+                        className="native-hover-outline"
+                        d={data.units[code]}
+                        fill="none"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+                    {code === activeFocus && (
+                      <path
+                        className="native-focus-outline"
+                        d={data.units[code]}
+                        fill="none"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+                  </g>
+                ))}
+              </g>
+            </svg>
+          )}
+        </TerritoryLayer>
         {preview && (
           <div
             id={`${id}-preview`}
@@ -503,19 +532,6 @@ export function NativeCoverageMap({
               ))}
           </div>
         )}
-        <p className="map-attribution">
-          {t.rich("nativeCoverageMap.mapBoundariesNaturalEarth5", {
-            a: (chunks) => (
-              <a
-                href="https://www.naturalearthdata.com/about/terms-of-use/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                {chunks}
-              </a>
-            ),
-          })}
-        </p>
       </MapFrame>
       <MapPanel>
         <div ref={coverageRef} tabIndex={-1}>
