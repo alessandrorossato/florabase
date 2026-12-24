@@ -72,6 +72,11 @@ export interface Destination {
   label: string;
   icon: IconName;
   children?: SubDestination[];
+  /**
+   * Views reached from the section's own page. The command palette and Recent list them; the
+   * side panel does not, and marks the section itself as current while one is open.
+   */
+  pages?: SubDestination[];
 }
 
 export interface DestinationGroup {
@@ -108,11 +113,13 @@ const destination = (
   section: keyof typeof navigationIcons,
   label: string,
   children?: SubDestination[],
+  pages?: SubDestination[],
 ): Destination => ({
   section,
   label,
   icon: navigationIcons[section],
   children,
+  pages,
 });
 
 /** The Settings pages by group, on the overview and in the side panel (SETTINGS-UX-001). */
@@ -218,7 +225,7 @@ export const workspaces: Workspace[] = [
       destination("enrichment", t("navigation.enrichment")),
       destination("lineage", t("navigation.lineage")),
       destination("media", t("navigation.media")),
-      destination("geography", t("navigation.geography"), [
+      destination("geography", t("navigation.geography"), undefined, [
         {
           label: t("navigation.collectionOrigins"),
           href: "#/map",
@@ -366,7 +373,7 @@ export function allDestinations(demoReadOnly = false) {
         icon: item.icon,
         workspace: workspace.label,
       },
-      ...(item.children ?? []).map((child) => ({
+      ...[...(item.children ?? []), ...(item.pages ?? [])].map((child) => ({
         label: child.label,
         href: child.href,
         icon: item.icon,
@@ -413,7 +420,9 @@ export function destinationOfHash(
 ): { label: string; href: string; icon: IconName } | undefined {
   for (const workspace of workspaces)
     for (const item of workspace.destinations) {
-      const child = item.children?.find((candidate) => candidate.matches(hash));
+      const child = [...(item.children ?? []), ...(item.pages ?? [])].find(
+        (candidate) => candidate.matches(hash),
+      );
       if (child)
         return { label: child.label, href: child.href, icon: item.icon };
       const path = hash.split("?", 1)[0];

@@ -489,3 +489,10 @@ test("the taxonomy review panel keeps the workspace height so it can scroll (TAX
   expect(rule).toContain("overflow: clip");
   expect(rule).toContain("align-items: stretch");
 });
+
+test("a map frame leaves its full-screen position to the shared overlay", () => {
+  // maps.css is in a later layer than fullscreen.css, so an unconditional rule would win.
+  const maps = readFileSync("src/maps/maps.css", "utf8");
+  expect(maps).toContain(".map-frame:not(.is-fullscreen) {");
+  expect(maps).not.toMatch(/^\s*\.map-frame \{/m);
+});

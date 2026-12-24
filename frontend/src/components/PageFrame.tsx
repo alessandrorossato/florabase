@@ -21,6 +21,8 @@ export interface PageFrameProps {
   /** Explicit breadcrumb trail when the caller owns a deeper hierarchy (e.g. Geography subviews). */
   breadcrumbs?: BreadcrumbItem[];
   description?: ReactNode;
+  /** Links between sibling pages, beside the title (under it on a phone). */
+  siblings?: ReactNode;
   tools?: ReactNode;
   actions?: ReactNode;
   directory?: boolean;
@@ -46,6 +48,7 @@ export function PageFrame({
   eyebrow = "",
   breadcrumbs: explicitBreadcrumbs,
   description,
+  siblings,
   tools,
   actions,
   directory = false,
@@ -67,6 +70,7 @@ export function PageFrame({
     "page-frame__header",
     tools ? "page-header--with-tools" : "",
     directory ? "page-header--directory" : "",
+    siblings ? "page-header--with-siblings" : "",
     clipMobileTitle ? "page-frame__header--clip-mobile-title" : "",
   ]
     .filter(Boolean)
@@ -96,6 +100,7 @@ export function PageFrame({
               description
             ))}
         </div>
+        {siblings && <div className="page-siblings">{siblings}</div>}
         {tools && <div className="page-tools">{tools}</div>}
         {actions && <div className="page-actions">{actions}</div>}
       </header>

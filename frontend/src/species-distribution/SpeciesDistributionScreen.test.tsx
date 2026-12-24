@@ -155,10 +155,7 @@ beforeEach(async () => {
   vi.mocked(listSavedViews).mockResolvedValue([]);
 });
 function findMetric() {
-  return screen.findByText("Represented identities", {
-    exact: false,
-    selector: ".distribution-overview__metric",
-  });
+  return screen.findByRole("group", { name: /^Represented identities: / });
 }
 afterEach(() => {
   cleanup();
@@ -171,14 +168,10 @@ test("local open, scope/search/select are provider-free; explicit Load reuses MA
   expect(
     screen.getByRole("heading", { name: "Species distribution" }),
   ).toBeVisible();
-  expect(
-    screen.getByText(
-      "Occurrence observations show observed presence and do not establish native range.",
-    ),
-  ).toBeVisible();
+  expect(screen.getByText(/do not establish native range/)).toBeVisible();
   const metric = await findMetric();
   await waitFor(() => {
-    expect(metric).toHaveTextContent("2 Represented identities");
+    expect(metric).toHaveAccessibleName("Represented identities: 2");
   });
   expect(refreshOccurrenceDensityGrid).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Filters" }));
@@ -604,11 +597,8 @@ test("session expiry keeps loaded map and directory intact, ignores lock cancell
   );
   await waitFor(() => {
     expect(
-      screen.getByText("Represented identities", {
-        exact: false,
-        selector: ".distribution-overview__metric",
-      }),
-    ).toHaveTextContent("2 Represented identities");
+      screen.getByRole("group", { name: "Represented identities: 2" }),
+    ).toBeVisible();
   });
   expect(
     screen.queryByText(/Could not load represented identities/),

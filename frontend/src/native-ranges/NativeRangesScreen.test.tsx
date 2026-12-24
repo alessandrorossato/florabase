@@ -218,16 +218,14 @@ test("overview exposes distinct coverage, exact places, meaning and local-only s
   const user = userEvent.setup();
   show();
   expect(screen.getByRole("heading", { name: "Native ranges" })).toBeVisible();
-  expect(
-    screen.getByText(/distinct from occurrences and material origins/),
-  ).toBeVisible();
+  expect(screen.getByText(/not occurrences or origins/)).toBeVisible();
   expect(
     await screen.findByRole("img", {
       name: /Collection recorded native-range coverage map/,
     }),
   ).toBeVisible();
   expect(
-    screen.getByRole("group", { name: "Without structured range: 1" }),
+    screen.getByRole("group", { name: "Without native range: 1" }),
   ).toBeVisible();
   expect(
     screen.getByRole("button", { name: "Exact recorded places: 2" }),
@@ -298,6 +296,22 @@ test("selected species preserves broad plus precise records and has existing edi
   expect(screen.getByRole("button", { name: /By species/ })).toHaveFocus();
 });
 
+test("By species says that the collection numbers could not be read and retries them", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState(null, "", "#/native-ranges?mode=species");
+  vi.mocked(getNativeOverview).mockRejectedValueOnce(new Error("offline"));
+  show();
+  const retry = await screen.findByRole("button", {
+    name: /Retry.*overview/i,
+  });
+  expect(screen.queryByText(/No recorded places/)).not.toBeInTheDocument();
+  await user.click(retry);
+  expect(
+    await screen.findByRole("button", { name: "Represented identities: 4" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 test("represented no-range identity stays visible and has actionable selected empty state", async () => {
   const user = userEvent.setup();
   show();
@@ -310,7 +324,7 @@ test("represented no-range identity stays visible and has actionable selected em
   expect(
     screen.getByRole("link", { name: "Edit recorded range" }),
   ).toBeVisible();
-  expect(document.querySelector(".native-map svg")).not.toBeInTheDocument();
+  expect(document.querySelector("svg.native-map")).not.toBeInTheDocument();
 });
 
 test("custom/unmapped range remains authoritative without borrowing parent geometry", async () => {
@@ -386,7 +400,7 @@ test("empty represented or no-range collection never presents a misleading blank
   expect(
     await screen.findByText(/None of these represented identities/),
   ).toBeVisible();
-  expect(document.querySelector(".native-map svg")).not.toBeInTheDocument();
+  expect(document.querySelector("svg.native-map")).not.toBeInTheDocument();
   shown.unmount();
   vi.mocked(getNativeOverview).mockResolvedValue({
     represented: 0,
@@ -424,7 +438,7 @@ test("stale selection preserves its UUID and mismatch never substitutes another 
   expect(
     await screen.findByText(/no longer matches these collection filters/),
   ).toBeVisible();
-  expect(document.querySelector(".native-map svg")).not.toBeInTheDocument();
+  expect(document.querySelector("svg.native-map")).not.toBeInTheDocument();
   shown.unmount();
   vi.mocked(getNativeSelection).mockRejectedValue(new ApiError(404, "missing"));
   show();
@@ -893,7 +907,7 @@ test("KPI drill-down reveals exact evidence or opens bounded species selection w
   ).not.toBeInTheDocument();
   expect(represented).toHaveFocus();
   await user.click(
-    screen.getByRole("button", { name: "With recorded native range: 3" }),
+    screen.getByRole("button", { name: "With native range: 3" }),
   );
   await screen.findByRole("checkbox", { name: /^Synthetic species/ });
   expect(listNativeIdentities).toHaveBeenLastCalledWith(
@@ -905,7 +919,7 @@ test("KPI drill-down reveals exact evidence or opens bounded species selection w
   await user.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() => {
     expect(
-      screen.getByRole("button", { name: "Choose species" }),
+      screen.getByRole("button", { name: "With native range: 3" }),
     ).toHaveFocus();
   });
   expect(window.location.hash).toBe("#/native-ranges?withRange=true");

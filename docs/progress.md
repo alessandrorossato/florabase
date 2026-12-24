@@ -24,6 +24,29 @@
   change. Without the WFO source, the names step shows a general server error, as before; the import
   still works.
 
+## 2026-12-24 — One layout for the three Geography maps (`feat/geography-maps`)
+
+- Branch from `c183857d` (writer `claude-geography-maps`; frontend and documentation only, no
+  migration, no contract change). Step 1 of the operator's request to make the three maps uniform.
+- `MapSwitch` (three links) is in the header of each map and of Geography. The side panel lists only
+  Geography, current on all maps; `Destination.pages` keeps the maps in the command palette and in
+  Recent. Canonical and legacy addresses, breadcrumbs and saved views are unchanged.
+- `MapWorkspace` is the one frame: control bar, map, legend and notes, side panel, full screen with
+  the panel. `MapFrame`, `MapPanel` and `MapMetrics` replace the three separate layouts.
+- The Native ranges map has no browser tooltip; its name stays for assistive technology. On a phone
+  the **Mapped territories** number opens the panel it points to.
+- Measured in Chromium at 1853x927, 1280x800 and 390x844 on synthetic data: switch, search, numbers,
+  map and panel have the same position and size on the three pages. Choosing a species or a filter
+  adds the row of saved views, as in every directory, and moves the map down by its height.
+- Checks: Prettier, ESLint, the stylelint ratchet and `tsc -b` in the quality image, the whole frontend
+  suite in shards (2,314 tests) and `make doc-links`. Not run: the FULL gate, a real phone.
+- Independent review: full screen was broken for maps outside the three pages, and could cut off the
+  notes of Native ranges; both fixed, with the smaller findings. Full screen was then measured on the
+  three pages, Provenance sites and an identity's range and occurrence maps at 1280x813, 1920x813
+  and 844x388.
+- Open (step 2, not started): one base map and projection, and keeping the chosen species when
+  switching.
+
 ## 2026-12-23 — PostgreSQL 18.7 (`fix/postgres-18-7`)
 
 - Image `18.7-alpine3.24-florabase.10` from the upstream tag `18.7-alpine3.24` (52 CVEs fixed in the
