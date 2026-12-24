@@ -7,7 +7,7 @@ import { Field } from "../components/form/Field";
 import { FormLayout } from "../components/form/FormLayout";
 import { formErrorsFrom, type FormError } from "../components/form/formErrors";
 import { TaskDialog } from "../components/TaskDialog";
-import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { WriteOnly } from "../components/WriteOnly";
 import { getT } from "../i18n";
 import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
@@ -43,11 +43,11 @@ function NotesDialog({
   const [text, setText] = useState(notes?.text ?? "");
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<FormError[]>([]);
-  const guard = useUnsavedChangesGuard({ title: t("notes.discardTitle") });
-
-  const close = () => {
-    if (!pending) guard.confirm(text !== (start?.text ?? ""), onClose);
-  };
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: pending,
+    isDirty: () => text !== (start?.text ?? ""),
+    onClose,
+  });
 
   async function save(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -80,11 +80,12 @@ function NotesDialog({
 
   return (
     <>
-      {guard.dialog}
+      {discardDialog}
       <TaskDialog
         className="context-dialog"
         title={t("notes.heading")}
-        onClose={close}
+        dismissOnBackdrop
+        onClose={dismiss}
       >
         <FormLayout
           errors={errors}
@@ -96,7 +97,7 @@ function NotesDialog({
               type="button"
               className="button--secondary"
               disabled={pending}
-              onClick={close}
+              onClick={dismiss}
             >
               {t("notes.cancel")}
             </button>

@@ -18,6 +18,7 @@ import {
 } from "../enrichment-sources/api";
 import { getMedia, type MediaDetail } from "../media/api";
 import { acquireTestAuth } from "../test/auth";
+import { answerDiscard, clickOutside } from "../test/discard";
 import {
   getIdentityAbout,
   putIdentityNotes,
@@ -485,12 +486,19 @@ test("ENRICHMENT-009 asks before discarding a changed note", async () => {
   vi.mocked(getIdentityAbout).mockResolvedValue(about());
   show();
 
-  await user.click(await screen.findByRole("button", { name: "Write a note" }));
+  const open = await screen.findByRole("button", { name: "Write a note" });
+  await user.click(open);
+  clickOutside(screen.getByRole("dialog", { name: "My notes" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  await user.click(open);
   await user.type(screen.getByRole("textbox", { name: "Notes" }), "Draft");
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(
-    screen.getByRole("dialog", { name: "Discard your changes to the notes?" }),
-  ).toBeVisible();
+  await answerDiscard(user, "keep");
+  expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("Draft");
+  clickOutside(screen.getByRole("dialog", { name: "My notes" }));
+  await answerDiscard(user, "discard");
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(putIdentityNotes).not.toHaveBeenCalled();
 });
 
