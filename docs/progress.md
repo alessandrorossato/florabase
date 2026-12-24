@@ -2,6 +2,20 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — Batch beta17-b (second of beta.17)
+
+- `ci/batch-beta17-b` from `origin/main` `f4972997`: the beta.16 leftovers (form dialogs that ask before
+  discarding, semicolon CSV, deletion notice) and part 1 of `ENRICHMENT-009`. Migration `20261224_0064`;
+  the API description only gains entries.
+  Manifest: [batch-beta17-b.json](release/evidence/batches/batch-beta17-b.json).
+- Joining found three things, fixed in the joined branches: the notes window of **About** did not close on
+  a click outside, the recheck integration test did not expect the `excluded` count, and one Media page test did
+  not wait for the focus on the heading.
+- On the joined sources: static checks, 2,378 frontend tests, 2,038 backend unit tests, 1,097
+  integration tests (before the frontend-only fixes) and the workflow checks passed. The golden checks passed on
+  `449fc05f`, before the join.
+- Open: part 2 of `ENRICHMENT-009`; the GBIF link that stays after a rename.
+
 ## 2026-12-24 — Species article and notes, part 1 (`ENRICHMENT-009`)
 
 - On `feat/enrichment-009` from `origin/main` `834c3225` (writer `claude-enrichment-009`; migration
