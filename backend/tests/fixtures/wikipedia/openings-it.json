@@ -1,0 +1,51 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 240842,
+    "title": "Arbutus",
+    "extract": "Arbutus L., 1753 è un genere di piante della famiglia delle Ericacee che comprende una dozzina di specie distribuite nella fascia a clima temperato e subtropicale.",
+    "revisions": [
+     {
+      "revid": 153803603,
+      "timestamp": "2026-12-13T11:50:36Z"
+     }
+    ]
+   },
+   {
+    "pageid": 698389,
+    "title": "Iris (botanica)",
+    "extract": "Iris Tourn. ex L., 1753 è un genere di piante della famiglia delle Iridaceae, che comprende oltre 300 specie, molte delle quali comunemente note come giaggioli.\nIl nome del genere deriva dalla parola greca iris che significa arcobaleno.",
+    "revisions": [
+     {
+      "revid": 153810344,
+      "timestamp": "2026-12-13T16:37:30Z"
+     }
+    ]
+   },
+   {
+    "pageid": 1250569,
+    "title": "Ericales",
+    "extract": "L'ordine delle Ericali (Ericales Dumort.) comprende circa 8 000 specie tra cui circa 2 000 appartengono alla famiglia delle Ericacee, piante molto diverse tra loro per quanto riguarda soprattutto la conformazione del fusto.",
+    "revisions": [
+     {
+      "revid": 151208974,
+      "timestamp": "2026-06-19T16:12:31Z"
+     }
+    ]
+   },
+   {
+    "pageid": 2282898,
+    "title": "Ericaceae",
+    "extract": "Le Ericacee (Ericaceae Juss., 1789) sono una famiglia di piante appartenente all'ordine Ericales.",
+    "revisions": [
+     {
+      "revid": 153808669,
+      "timestamp": "2026-12-13T15:02:12Z"
+     }
+    ]
+   }
+  ]
+ }
+}

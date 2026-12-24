@@ -11,7 +11,7 @@ from uuid import UUID, uuid7
 import httpx
 import pytest
 from alembic.config import Config
-from sqlalchemy import Connection, Engine, func, inspect, select, text
+from sqlalchemy import Connection, Engine, delete, func, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -19,6 +19,8 @@ from alembic import command
 from florabase.enrichment_sources import online_sources
 from florabase.species_articles.fetch import fetch_article
 from florabase.species_articles.model import IdentityArticle, IdentityNotes, SpeciesArticle
+from florabase.taxonomy.model import WfoLink
+from florabase.taxonomy.source import WfoMetadata
 
 from .. import test_online_enrichment_sources as online
 from ..test_supplier_api import ORIGIN
@@ -29,6 +31,14 @@ pytestmark = pytest.mark.integration
 request = online.request
 
 
+GENUS_ITEM = {
+    "claims": {
+        "P7715": [{"mainsnak": {"datavalue": {"value": "wfo-4000000319", "type": "string"}}}]
+    },
+    "sitelinks": {"enwiki": {"title": "Acer (genus)"}},
+}
+
+
 class _Wikipedia:
     """Answers the article calls; everything else goes to the shared online fake."""
 
@@ -37,18 +47,38 @@ class _Wikipedia:
         self.revision = 100
         self.text = "Acer palmatum is a tree.\n\n== Uses ==\nGardens and <b>bonsai</b>."
         self.failure: httpx.Response | None = None
+        # Taxon openings asked for, and the articles besides the maple's.
+        self.openings: list[httpx.Request] = []
+        self.pages: dict[tuple[str, str], int] = {}
         self._rest = online._full_online_transport([])
 
     def transport(self) -> httpx.MockTransport:
         def handler(req: httpx.Request) -> httpx.Response:
-            if req.url.path != "/w/api.php" or req.url.host != "en.wikipedia.org":
+            params = req.url.params
+            if req.url.host == "www.wikidata.org" and "P7715=wfo-4" in params.get("srsearch", ""):
+                return httpx.Response(200, json={"query": {"search": [{"title": "Q42292"}]}})
+            if params.get("ids") == "Q42292":
+                return httpx.Response(200, json={"entities": {"Q42292": GENUS_ITEM}})
+            if req.url.path != "/w/api.php" or not req.url.host.endswith(".wikipedia.org"):
                 return self._rest.handler(req)  # type: ignore[return-value]
+            if "exintro" in params:
+                self.openings.append(req)
+                page = {
+                    "title": "Acer (genus)",
+                    "revisions": [{"revid": 7, "timestamp": "2026-11-02T08:15:00Z"}],
+                    "extract": "Acer is a genus of trees. They are maples. There are many.",
+                }
+                return httpx.Response(200, json={"query": {"pages": [page]}})
             self.calls.append(req)
             if self.failure is not None:
                 return self.failure
+            language, title = req.url.host.split(".")[0], params["titles"]
+            if (language, title) != ("en", "Acer palmatum") and (language, title) not in self.pages:
+                missing = {"title": title, "missing": True}
+                return httpx.Response(200, json={"query": {"pages": [missing]}})
             page = {
-                "pageid": 4242,
-                "title": "Acer palmatum",
+                "pageid": self.pages.get((language, title), 4242),
+                "title": title,
                 "revisions": [{"revid": self.revision, "timestamp": "2026-11-02T08:15:00Z"}],
                 "extract": self.text,
             }
@@ -109,7 +139,15 @@ def test_article_is_saved_refreshed_on_request_and_survives_a_failure(
     with _online(database_connection, tmp_path, wikipedia):
         before = browser.create("Acer campestre")
         assert wikipedia.calls == []
-        assert browser.about(before) == {"article": None, "species_level": False, "notes": None}
+        assert browser.about(before) == {
+            "article": None,
+            "other_articles": [],
+            "languages": ["en"],
+            "available_languages": [],
+            "lineage": [],
+            "species_level": False,
+            "notes": None,
+        }
 
         _switch_on(browser)
         identity = browser.create("Acer palmatum")
@@ -154,6 +192,180 @@ def test_article_is_saved_refreshed_on_request_and_survives_a_failure(
             state = next(item for item in states if item["key"] == "wikipedia")
             assert (state["status"], state["reason_code"]) == ("unavailable", "rate_limited")
             assert browser.about(identity) == about
+
+
+def _choose(
+    browser: _Browser, identity: str, article: str | None, language: str = "en", expect: int = 200
+) -> Any:
+    path = f"/botanical-identities/{identity}/about/article"
+    return browser.call("PUT", path, {"language": language, "article": article}, expect)
+
+
+def test_a_picked_article_survives_refreshes_and_can_be_given_back(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.pages = {("en", "Japanese maple"): 77}
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        identity = browser.create("Acer palmatum")
+        cultivar = browser.create("Acer palmatum", "Osakazuki")
+        assert browser.about(identity)["article"]["chosen"] is False
+
+        address = "https://en.wikipedia.org/wiki/Japanese_maple"
+        article = _choose(browser, identity, address)["article"]
+        assert (article["title"], article["chosen"]) == ("Japanese maple", True)
+        # The other identity keeps the article it reads.
+        assert browser.about(cultivar)["article"]["title"] == "Acer palmatum"
+
+        wikipedia.revision, wikipedia.text = 101, "New text."
+        refresh = f"/botanical-identities/{identity}/enrichment-sources/refresh"
+        for path in (refresh, refresh.replace("refresh", "wikipedia/retry")):
+            browser.call("POST", path)
+        article = browser.about(identity)["article"]
+        assert (article["title"], article["introduction"]) == ("Japanese maple", "New text.")
+        assert article["chosen"] is True
+
+        # A pick that cannot be used changes nothing.
+        for typed, code in (
+            ("No such page", "article_not_found"),
+            ("a|b", "article_title_invalid"),
+            ("https://fr.wikipedia.org/wiki/Olive", "article_language_not_configured"),
+        ):
+            assert code in json.dumps(_choose(browser, identity, typed, expect=409))
+        wikipedia.failure = httpx.Response(500)
+        assert "upstream_unavailable" in json.dumps(_choose(browser, identity, "Other", expect=503))
+        wikipedia.failure = None
+        assert browser.about(identity)["article"] == article
+
+        # Back to the article Wikidata names: it is still saved for the cultivar.
+        asked = len(wikipedia.calls)
+        article = _choose(browser, identity, None)["article"]
+        assert (article["title"], article["chosen"]) == ("Acer palmatum", False)
+        assert len(wikipedia.calls) == asked
+        with Session(database_connection, join_transaction_mode="create_savepoint") as session:
+            assert session.scalars(select(SpeciesArticle.title)).all() == ["Acer palmatum"]
+
+        _switch_off(browser)
+        assert "online_disabled" in json.dumps(_choose(browser, identity, "Maple", expect=409))
+        assert len(wikipedia.calls) == asked
+
+
+def test_a_picked_article_needs_no_wikidata_and_follows_the_name(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.pages = {("en", "Japanese maple"): 77}
+    with _online(database_connection, tmp_path, wikipedia):
+        identity = browser.create("Acer campestre")
+        other = browser.create("Acer negundo")
+        _switch_on(browser)
+        assert _choose(browser, identity, "Japanese maple")["article"]["chosen"] is True
+        # A pick is found again by its title only, never because it is a pick.
+        assert "article_not_found" in json.dumps(_choose(browser, other, "Olive", expect=409))
+        assert browser.about(other)["article"] is None
+        _names(browser, identity, scientific_name="Quercus robur")
+        assert browser.about(identity)["article"] is None
+        _names(browser, identity, scientific_name="Acer campestre")
+        assert _choose(browser, identity, None)["article"] is None
+        assert "article_not_found" in json.dumps(_choose(browser, identity, None, expect=409))
+
+
+def test_another_language_is_offered_fetched_on_request_and_kept_up_to_date(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.pages = {("it", "Acero palmato"): 78}
+    with _online(database_connection, tmp_path, wikipedia):
+        browser.call(
+            "PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en", "it"]}
+        )
+        identity = browser.create("Acer palmatum")
+        with Session(database_connection, join_transaction_mode="create_savepoint") as session:
+            session.execute(
+                text(
+                    "UPDATE enrichment_source_states SET details = jsonb_set(details,"
+                    " '{sitelinks,it}', '\"Acero palmato\"') WHERE source_key = 'wikidata'"
+                )
+            )
+            session.commit()
+        about = browser.about(identity)
+        assert (about["available_languages"], about["other_articles"]) == (["it"], [])
+        about = _choose(browser, identity, None, "it")
+        assert about["article"]["language"] == "en"
+        assert [(item["title"], item["chosen"]) for item in about["other_articles"]] == [
+            ("Acero palmato", False)
+        ]
+        assert about["available_languages"] == []
+
+        wikipedia.revision, wikipedia.text = 101, "New text."
+        browser.call("POST", f"/botanical-identities/{identity}/enrichment-sources/wikipedia/retry")
+        about = browser.about(identity)
+        assert about["article"]["introduction"] == "New text."
+        assert about["other_articles"][0]["introduction"] == "New text."
+
+
+def _link_wfo(connection: Connection, identity: str, name: str) -> None:
+    taxa = [
+        {
+            "source_taxon_id": wfo_id,
+            "parent_source_taxon_id": None,
+            "scientific_name": taxon,
+            "authorship": "",
+            "rank": rank,
+            "taxonomic_status": "accepted",
+            "accepted_source_taxon_id": None,
+        }
+        for wfo_id, taxon, rank in (
+            ("wfo-7000000538", "Sapindaceae", "family"),
+            ("wfo-4000000319", "Acer", "genus"),
+            ("wfo-0000514780", name, "species"),
+        )
+    ]
+    evidence = {
+        "source": WfoMetadata(retrieved_at="2026-10-09T14:48:29Z").model_dump(mode="json"),
+        "taxon": taxa[-1],
+        "classification": taxa,
+        "identity_updated_at": "2026-12-01T00:00:00Z",
+        "identity_scientific_name": name,
+    }
+    with Session(connection, join_transaction_mode="create_savepoint") as session:
+        session.execute(delete(WfoLink).where(WfoLink.identity_id == UUID(identity)))
+        session.add(
+            WfoLink(identity_id=UUID(identity), external_id="wfo-0000514780", evidence=evidence)
+        )
+        session.commit()
+
+
+def test_order_family_and_genus_are_described_once_and_shared(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    with _online(database_connection, tmp_path, wikipedia):
+        first = browser.create("Acer palmatum")
+        second = browser.create("Acer palmatum", "Osakazuki")
+        for identity in (first, second):
+            _link_wfo(database_connection, identity, "Acer palmatum")
+        _switch_on(browser)
+        assert browser.about(first)["lineage"] == []
+        for identity in (first, second):
+            browser.call("POST", f"/botanical-identities/{identity}/enrichment-sources/refresh")
+            assert browser.about(identity)["lineage"] == [
+                {"rank": "family", "scientific_name": "Sapindaceae", "summaries": []},
+                {
+                    "rank": "genus",
+                    "scientific_name": "Acer",
+                    "summaries": [
+                        {
+                            "language": "en",
+                            "title": "Acer (genus)",
+                            "text": "Acer is a genus of trees. They are maples.",
+                            "source_url": "https://en.wikipedia.org/wiki/Acer_(genus)",
+                        }
+                    ],
+                },
+            ]
+        # The family without an article is remembered too, so nobody asks again.
+        assert len(wikipedia.openings) == 1
+        _switch_off(browser)
+        _names(browser, first, scientific_name="Quercus robur")
+        assert browser.about(first)["lineage"] == []
 
 
 def test_notes_need_an_identity_and_plain_text(
@@ -375,6 +587,10 @@ def test_merge_moves_notes_and_article_and_delete_removes_them(
         assert about["article"]["title"] == "Acer palmatum"
         assert browser.about(duplicate) == {
             "article": None,
+            "other_articles": [],
+            "languages": ["en"],
+            "available_languages": [],
+            "lineage": [],
             "species_level": False,
             "notes": None,
         }
@@ -450,3 +666,54 @@ def test_migration_0064_up_down_and_refusal(database_engine: Engine) -> None:
         command.downgrade(config, "20261220_0063")
     finally:
         command.upgrade(config, "head")
+
+
+def test_migration_0065_keeps_wikidata_links_and_drops_picks(database_engine: Engine) -> None:
+    config = Config("alembic.ini")
+    identity, kept, picked = uuid7(), uuid7(), uuid7()
+    try:
+        with database_engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO botanical_identities (id, scientific_name, created_at, updated_at)"
+                    " VALUES (:id, 'Acer migrationtest', now(), now())"
+                ),
+                {"id": identity},
+            )
+            for article, language, item in ((kept, "en", "Q1"), (picked, "it", None)):
+                connection.execute(
+                    text(
+                        "INSERT INTO species_articles (id, language, page_id, title, revision_id,"
+                        " revision_at, retrieved_at, source_url, licence_label, licence_url, lead,"
+                        " sections) VALUES (:id, :language, 990001, 'T', 1, now(), now(),"
+                        " 'https://x', 'L', 'https://l', '', '[]')"
+                    ),
+                    {"id": article, "language": language},
+                )
+                connection.execute(
+                    text(
+                        "INSERT INTO identity_articles VALUES"
+                        " (:identity, :language, :article, 'Acer migrationtest', :item)"
+                    ),
+                    {"identity": identity, "language": language, "article": article, "item": item},
+                )
+            half = text(
+                "INSERT INTO taxon_summaries (wfo_id, language, scientific_name, title,"
+                " retrieved_at) VALUES ('wfo-4000000001', 'en', 'Acer', 'Maple', now())"
+            )
+            with pytest.raises(IntegrityError), connection.begin_nested():
+                connection.execute(half)
+        command.downgrade(config, "20261224_0064")
+        with database_engine.connect() as connection:
+            assert "taxon_summaries" not in inspect(connection).get_table_names()
+            assert connection.scalars(text("SELECT id FROM species_articles")).all() == [kept]
+            assert connection.scalars(text("SELECT article_id FROM identity_articles")).all() == [
+                kept
+            ]
+    finally:
+        command.upgrade(config, "head")
+        with database_engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM botanical_identities WHERE id = :id"), {"id": identity}
+            )
+            connection.execute(text("DELETE FROM species_articles WHERE page_id = 990001"))

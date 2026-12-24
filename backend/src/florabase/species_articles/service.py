@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid7
@@ -11,8 +12,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity
-from florabase.enrichment_sources.state import online_enrichment_languages
+from florabase.enrichment_sources.state import (
+    current_wikidata_item,
+    item_articles,
+    online_enrichment_languages,
+)
 from florabase.species_articles.fetch import FetchedArticle
+from florabase.species_articles.lineage import lineage_with_summaries
 from florabase.species_articles.model import (
     MAX_NOTES_LENGTH,
     IdentityArticle,
@@ -25,7 +31,9 @@ from florabase.species_articles.schemas import (
     ArticleSectionResponse,
     IdentityAboutResponse,
     IdentityNotesResponse,
+    LineageTaxonResponse,
     SpeciesArticleResponse,
+    TaxonSummaryResponse,
 )
 
 LICENCE_LABEL = "CC BY-SA 4.0"
@@ -54,7 +62,44 @@ class ArticleReader:
 
     identity_id: UUID
     scientific_name: str
-    wikidata_item: str
+    # None when the owner picked the article.
+    wikidata_item: str | None
+
+
+@dataclass(frozen=True)
+class ReadArticle:
+    title: str
+    chosen: bool
+
+
+def still_reads(database: Session, reader: ArticleReader) -> bool:
+    """Lock the identity and check that it is still the species the article was looked up for."""
+    identity = database.scalar(
+        select(BotanicalIdentity)
+        .where(BotanicalIdentity.id == reader.identity_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return (
+        identity is not None
+        and identity.merged_into_id is None
+        and identity.scientific_name == reader.scientific_name
+    )
+
+
+def articles_read(database: Session, identity: BotanicalIdentity) -> dict[str, ReadArticle]:
+    """The articles the identity reads under its present name, per language."""
+    return {
+        language: ReadArticle(title, item is None)
+        for language, title, item in database.execute(
+            select(IdentityArticle.language, SpeciesArticle.title, IdentityArticle.wikidata_item)
+            .join(SpeciesArticle, SpeciesArticle.id == IdentityArticle.article_id)
+            .where(
+                IdentityArticle.botanical_identity_id == identity.id,
+                IdentityArticle.scientific_name == identity.scientific_name,
+            )
+        )
+    }
 
 
 def lock_articles(database: Session) -> None:
@@ -64,13 +109,15 @@ def lock_articles(database: Session) -> None:
 
 def link_article(database: Session, reader: ArticleReader, article: SpeciesArticle) -> None:
     """Make the identity read this article; the caller holds the article lock."""
-    # Articles of another item belong to a species this identity is not any more.
-    database.execute(
-        delete(IdentityArticle).where(
-            IdentityArticle.botanical_identity_id == reader.identity_id,
-            IdentityArticle.wikidata_item != reader.wikidata_item,
+    if reader.wikidata_item is not None:
+        # Articles of another item belong to a species this identity is not any more. One the
+        # owner picked has no item and stays.
+        database.execute(
+            delete(IdentityArticle).where(
+                IdentityArticle.botanical_identity_id == reader.identity_id,
+                IdentityArticle.wikidata_item != reader.wikidata_item,
+            )
         )
-    )
     values = {
         "article_id": article.id,
         "scientific_name": reader.scientific_name,
@@ -102,18 +149,22 @@ def reuse_article(
     if max_age == ALWAYS_ASK:
         return None
     lock_articles(database)
-    # Wikidata can name a page that redirects: the article is then saved under its own title, and
-    # found through an identity that already reads it for the same item.
-    same_item = select(IdentityArticle.article_id).where(
-        IdentityArticle.language == language,
-        IdentityArticle.wikidata_item == reader.wikidata_item,
-    )
+    found = SpeciesArticle.title == title
+    if reader.wikidata_item is not None:
+        # Wikidata can name a page that redirects: the article is then saved under its own title,
+        # and found through an identity that already reads it for the same item.
+        found = or_(
+            found,
+            SpeciesArticle.id.in_(
+                select(IdentityArticle.article_id).where(
+                    IdentityArticle.language == language,
+                    IdentityArticle.wikidata_item == reader.wikidata_item,
+                )
+            ),
+        )
     query = (
         select(SpeciesArticle)
-        .where(
-            SpeciesArticle.language == language,
-            or_(SpeciesArticle.title == title, SpeciesArticle.id.in_(same_item)),
-        )
+        .where(SpeciesArticle.language == language, found)
         .order_by((SpeciesArticle.title == title).desc(), SpeciesArticle.retrieved_at.desc())
     )
     if max_age is not None:
@@ -187,6 +238,22 @@ def drop_articles_of_other_items(database: Session, identity_id: UUID, wikidata_
     _delete_unread(database)
 
 
+def remove_chosen_article(database: Session, identity_id: UUID, language: str) -> bool:
+    """Forget the article the owner picked in this language."""
+    lock_articles(database)
+    removed = database.scalars(
+        delete(IdentityArticle)
+        .where(
+            IdentityArticle.botanical_identity_id == identity_id,
+            IdentityArticle.language == language,
+            IdentityArticle.wikidata_item.is_(None),
+        )
+        .returning(IdentityArticle.language)
+    ).all()
+    _delete_unread(database)
+    return bool(removed)
+
+
 def delete_unread_articles(database: Session) -> None:
     """Remove articles that no identity points to any more."""
     lock_articles(database)
@@ -208,30 +275,34 @@ def _stored_sections(article: SpeciesArticle) -> list[ArticleSection]:
     ]
 
 
-def _article_for(database: Session, identity: BotanicalIdentity) -> SpeciesArticle | None:
-    """This species' article in the first configured language that has one, else any."""
-    articles = {
-        article.language: article
-        for article in database.scalars(
-            select(SpeciesArticle)
+def _articles_for(
+    database: Session, identity: BotanicalIdentity, languages: Sequence[str]
+) -> list[tuple[SpeciesArticle, bool]]:
+    """This species' articles and whether the owner picked them: picked ones first, then in the
+    order of the configured languages."""
+    order = {language: index for index, language in enumerate(languages)}
+    rows = [
+        (article, item is None)
+        for article, item in database.execute(
+            select(SpeciesArticle, IdentityArticle.wikidata_item)
             .join(IdentityArticle, IdentityArticle.article_id == SpeciesArticle.id)
             .where(
                 IdentityArticle.botanical_identity_id == identity.id,
                 IdentityArticle.scientific_name == identity.scientific_name,
             )
-            .order_by(SpeciesArticle.language)
         )
-    }
-    for language in online_enrichment_languages(database):
-        if language in articles:
-            return articles[language]
-    return next(iter(articles.values()), None)
+    ]
+    return sorted(
+        rows,
+        key=lambda row: (not row[1], order.get(row[0].language, len(order)), row[0].language),
+    )
 
 
-def _article_response(article: SpeciesArticle) -> SpeciesArticleResponse:
+def _article_response(article: SpeciesArticle, chosen: bool) -> SpeciesArticleResponse:
     return SpeciesArticleResponse(
         language=article.language,
         title=article.title,
+        chosen=chosen,
         source_url=article.source_url,
         licence_label=article.licence_label,
         licence_url=article.licence_url,
@@ -264,9 +335,42 @@ def get_identity_about(database: Session, identity_id: UUID) -> IdentityAboutRes
     identity = database.get(BotanicalIdentity, identity_id)
     if identity is None:
         raise IdentityNotFoundError
-    article = _article_for(database, identity)
+    languages = online_enrichment_languages(database)
+    articles = [
+        _article_response(article, chosen)
+        for article, chosen in _articles_for(database, identity, languages)
+    ]
+    # An identity merged into another one is only read.
+    titles = (
+        item_articles(current_wikidata_item(database, identity))
+        if identity.merged_into_id is None
+        else {}
+    )
+    saved = {article.language for article in articles}
     return IdentityAboutResponse(
-        article=_article_response(article) if article is not None else None,
+        article=articles[0] if articles else None,
+        other_articles=articles[1:],
+        languages=languages,
+        available_languages=[
+            language for language in languages if language in titles and language not in saved
+        ],
+        lineage=[
+            LineageTaxonResponse(
+                rank=rank,
+                scientific_name=name,
+                summaries=[
+                    TaxonSummaryResponse(
+                        language=row.language,
+                        title=row.title,
+                        text=row.text,
+                        source_url=row.source_url,
+                    )
+                    for row in summaries
+                    if row.title and row.text and row.source_url
+                ],
+            )
+            for rank, name, summaries in lineage_with_summaries(database, identity, languages)
+        ],
         species_level=identity.cultivar_name is not None,
         notes=_notes_response(database.get(IdentityNotes, identity_id)),
     )

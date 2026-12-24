@@ -37,7 +37,6 @@ from florabase.enrichment_sources.online_client import (
     DEFAULT_REQUEST_DELAY_SECONDS,
     cooldown_seconds,
 )
-from florabase.enrichment_sources.online_sources import current_wikidata_item
 from florabase.enrichment_sources.registry import SOURCE_KEYS, SOURCES, RunContext
 from florabase.enrichment_sources.schemas import (
     BulkEnrichmentIdentityResult,
@@ -65,6 +64,7 @@ from florabase.enrichment_sources.state import (
     SCHEDULED_PENDING_TTL_SECONDS,
     SourceResult,
     clear_scheduled_markers,
+    current_wikidata_item,
     disabled_keys,
     is_scheduled_pending,
     mark_sources_scheduled,

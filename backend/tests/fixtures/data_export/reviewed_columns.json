@@ -712,6 +712,16 @@
   "updated_at",
   "website"
  ],
+ "taxon_summaries": [
+  "language",
+  "retrieved_at",
+  "revision_id",
+  "scientific_name",
+  "source_url",
+  "text",
+  "title",
+  "wfo_id"
+ ],
  "vegetative_lots": [
   "acquisition_id",
   "botanical_identity_id",

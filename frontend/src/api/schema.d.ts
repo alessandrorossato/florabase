@@ -481,6 +481,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/botanical-identities/{botanical_identity_id}/about/article": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Article */
+        put: operations["putIdentityArticle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/botanical-identities/{botanical_identity_id}/about/notes": {
         parameters: {
             query?: never;
@@ -8334,9 +8351,24 @@ export interface components {
         /** IdentityAboutResponse */
         IdentityAboutResponse: {
             article: components["schemas"]["SpeciesArticleResponse"] | null;
+            /** Available Languages */
+            available_languages: string[];
+            /** Languages */
+            languages: string[];
+            /** Lineage */
+            lineage: components["schemas"]["LineageTaxonResponse"][];
             notes: components["schemas"]["IdentityNotesResponse"] | null;
+            /** Other Articles */
+            other_articles: components["schemas"]["SpeciesArticleResponse"][];
             /** Species Level */
             species_level: boolean;
+        };
+        /** IdentityArticlePut */
+        IdentityArticlePut: {
+            /** Article */
+            article: string | null;
+            /** Language */
+            language: string;
         };
         /**
          * IdentityCollectionCounts
@@ -8961,6 +8993,18 @@ export interface components {
             ancestors: (components["schemas"]["SeedLotLineageNode"] | components["schemas"]["SowingLineageNode"] | components["schemas"]["PlantLineageNode"] | components["schemas"]["PlantGroupLineageNode"] | components["schemas"]["VegetativeLotLineageNode"] | components["schemas"]["PropagationAttemptLineageNode"])[];
             /** Subject */
             subject: components["schemas"]["SeedLotLineageNode"] | components["schemas"]["SowingLineageNode"] | components["schemas"]["PlantLineageNode"] | components["schemas"]["PlantGroupLineageNode"] | components["schemas"]["VegetativeLotLineageNode"] | components["schemas"]["PropagationAttemptLineageNode"];
+        };
+        /** LineageTaxonResponse */
+        LineageTaxonResponse: {
+            /**
+             * Rank
+             * @enum {string}
+             */
+            rank: "order" | "family" | "genus";
+            /** Scientific Name */
+            scientific_name: string;
+            /** Summaries */
+            summaries: components["schemas"]["TaxonSummaryResponse"][];
         };
         /** LinkCreate */
         LinkCreate: {
@@ -13359,6 +13403,8 @@ export interface components {
         };
         /** SpeciesArticleResponse */
         SpeciesArticleResponse: {
+            /** Chosen */
+            chosen: boolean;
             /** Groups */
             groups: components["schemas"]["ArticleGroupResponse"][];
             /** Introduction */
@@ -13751,6 +13797,20 @@ export interface components {
             query: string;
             /** Stale */
             stale: boolean;
+        };
+        /**
+         * TaxonSummaryResponse
+         * @description The first sentences of a taxon's Wikipedia article, CC BY-SA 4.0 like the article.
+         */
+        TaxonSummaryResponse: {
+            /** Language */
+            language: string;
+            /** Source Url */
+            source_url: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
         };
         /** TaxonomyCounts */
         TaxonomyCounts: {
@@ -16436,6 +16496,87 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InternalErrorResponse"];
                 };
+            };
+        };
+    };
+    putIdentityArticle: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                botanical_identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityArticlePut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityAboutResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The article cannot be used */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description Wikipedia did not answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
