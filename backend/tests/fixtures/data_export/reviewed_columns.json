@@ -398,6 +398,18 @@
   "vegetative_lot_id",
   "verification_level"
  ],
+ "identity_articles": [
+  "article_id",
+  "botanical_identity_id",
+  "language",
+  "scientific_name",
+  "wikidata_item"
+ ],
+ "identity_notes": [
+  "botanical_identity_id",
+  "text",
+  "updated_at"
+ ],
  "locations": [
   "created_at",
   "id",
@@ -672,6 +684,20 @@
   "temperature_max_c",
   "temperature_min_c",
   "updated_at"
+ ],
+ "species_articles": [
+  "id",
+  "language",
+  "lead",
+  "licence_label",
+  "licence_url",
+  "page_id",
+  "retrieved_at",
+  "revision_at",
+  "revision_id",
+  "sections",
+  "source_url",
+  "title"
  ],
  "suppliers": [
   "created_at",

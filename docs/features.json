@@ -2137,6 +2137,25 @@
       "status": "implemented"
     },
     {
+      "id": "ENRICHMENT-009",
+      "category": "enrichment",
+      "description": "Read about a species on the botanical identity: an About tab with the saved Wikipedia article by topic, its source and licence, and the owner's own notes",
+      "acceptance_criteria": [
+        "With online enrichment on, the background run after Wikidata saves the whole plain-text article of the first configured language that has one, apart from BotanicalProfile, once per article and never while an identity is being saved; with the switch off no request is made, and 429 or 503 answers are honoured",
+        "The About tab groups the article's sections by topic (history, uses, particular features, description, cultivation, distribution, classification, more), keeps the article's own headings, renders text only, never markup, and marks medicinal and food sections as reported by the source, not advice",
+        "A Source box always names the article, its authors, CC BY-SA 4.0, the revision date and that the text is shortened and rearranged; a newer version is fetched only on request and a failed check keeps the saved one",
+        "My notes is one owner-written text per identity that no refresh, source or article ever writes; it follows a merge, is counted before a delete and is part of the data export",
+        "A missing article or one with only an introduction is said plainly, a cultivar shows the species article and says so, and the tab can be read offline and on a phone",
+        "Where it belongs describes order, family and genus from the confirmed WFO link; the owner can choose a different article, which survives a refresh, and switch to another configured language; the public demo reads frozen articles and makes no request"
+      ],
+      "dependencies": [
+        "ENRICHMENT-006",
+        "ENRICHMENT-008"
+      ],
+      "priority": "P2",
+      "status": "in_progress"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",

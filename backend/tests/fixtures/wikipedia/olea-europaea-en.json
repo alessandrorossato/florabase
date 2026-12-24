@@ -1,0 +1,23 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pages": [
+      {
+        "pageid": 1139975,
+        "ns": 0,
+        "title": "Olea europaea",
+        "extract": "Olea europaea is the tree species that includes the cultivated olive, and five other subspecies. Some of the subspecies are polyploid.\n\n== Taxonomy ==\n\nThe six natural subspecies of Olea europaea are distributed over a wide range:\n\nOlea europea subsp. europaea (the cultivated olive, Mediterranean Basin) is divided into two varieties, O. e. var.\n\n== References ==\n",
+        "revisions": [
+          {
+            "revid": 1376609949,
+            "parentid": 1373357551,
+            "timestamp": "2026-09-25T04:34:22Z"
+          }
+        ],
+        "pageprops": {
+          "wikibase_item": "Q37083"
+        }
+      }
+    ]
+  }
+}

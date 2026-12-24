@@ -24,6 +24,7 @@ class ExportTable:
 
 
 _PROVIDER_COPY = "copied provider data; the export keeps provider ids only"
+_ARTICLE_TEXT = "Wikipedia text; the export keeps the article's address, version and licence"
 _OWNER = "user account id; the owner's display name is exported instead"
 
 TABLES: tuple[ExportTable, ...] = (
@@ -97,6 +98,9 @@ TABLES: tuple[ExportTable, ...] = (
     ExportTable("collection_primary_photos"),
     ExportTable("field_capture_drafts", {"created_by_user_id": _OWNER}),
     ExportTable("enrichment_source_states"),
+    ExportTable("species_articles", {"lead": _ARTICLE_TEXT, "sections": _ARTICLE_TEXT}),
+    ExportTable("identity_articles"),
+    ExportTable("identity_notes"),
 )
 
 EXCLUDED: Mapping[str, str] = MappingProxyType(

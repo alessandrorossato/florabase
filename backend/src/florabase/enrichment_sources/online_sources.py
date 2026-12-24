@@ -14,6 +14,10 @@ from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity, BotanicalIdentityCommonName
 from florabase.botanical_identities.service import add_missing_common_names
+from florabase.botanical_matching.normalizer import (
+    analyze_identity_name,
+    semantic_comparison_key,
+)
 from florabase.botanical_profiles.enrichment import apply_wikipedia_description_if_empty
 from florabase.botanical_profiles.model import MAX_PROFILE_SECTION_LENGTH, BotanicalProfile
 from florabase.collection_photos.schemas import validate_external_cover_url
@@ -26,7 +30,7 @@ from florabase.enrichment_sources.online_client import (
     strip_html_text,
     trim_at_sentence_boundary,
 )
-from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind
+from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind, SourceStatus
 from florabase.enrichment_sources.state import (
     SourceResult,
     online_enrichment_enabled,
@@ -39,7 +43,12 @@ from florabase.external_botany.provider import (
     ProviderNotFoundError,
     ProviderRateLimitedError,
 )
+from florabase.species_articles import service as species_articles_service
+from florabase.species_articles.fetch import ArticleNotUsableError, fetch_article
+from florabase.species_articles.service import ArticleReader
 from florabase.taxonomy.model import WfoLink
+from florabase.taxonomy.schemas import TaxonomyEvidence
+from florabase.taxonomy.staleness import species_changed
 
 if TYPE_CHECKING:
     from florabase.enrichment_sources.registry import RunContext
@@ -48,6 +57,9 @@ WIKIDATA_API_URL = "https://www.wikidata.org/w/api.php"
 COMMONS_API_URL = "https://commons.wikimedia.org/w/api.php"
 WIKIPEDIA_LICENCE_LABEL = "CC BY-SA 4.0"
 WIKIPEDIA_LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
+
+# Full articles are heavier than the other calls, so they are spaced ten times wider.
+ARTICLE_DELAY_FACTOR = 10
 
 _QID_RE = re.compile(r"^Q[1-9][0-9]*$")
 _WIKISITE_RE = re.compile(r"^([a-z]{2,3})wiki$")
@@ -174,9 +186,17 @@ def _extract_p18_image(entity: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _wikidata_state_details(database: Session, identity_id: UUID) -> dict[str, object] | None:
-    row = database.get(EnrichmentSourceState, (identity_id, "wikidata"))
+def current_wikidata_item(
+    database: Session, identity: BotanicalIdentity
+) -> dict[str, object] | None:
+    """The Wikidata item found for the identity's present name.
+
+    An item found for an earlier name, or before the name was recorded, counts as missing.
+    """
+    row = database.get(EnrichmentSourceState, (identity.id, "wikidata"))
     if row is None or not isinstance(row.details, dict):
+        return None
+    if row.details.get("scientific_name") != identity.scientific_name:
         return None
     qid = row.details.get("qid")
     if not isinstance(qid, str) or not _QID_RE.match(qid):
@@ -307,8 +327,42 @@ class GbifOnlineSource:
         return SourceResult("linked")
 
 
+def _species_key(name: str) -> str:
+    """A name to compare, without its author: GBIF gives accepted names with one."""
+    return semantic_comparison_key(analyze_identity_name(name).canonical_stem)
+
+
+def _taxon_statement(database: Session, identity: BotanicalIdentity) -> tuple[str, str] | None:
+    """The confirmed identifier Wikidata can match, if it still is the identity's own species.
+
+    A rename leaves the WFO and GBIF links of the old name in place until somebody looks again.
+    """
+    wfo_link = database.get(WfoLink, identity.id)
+    if wfo_link is not None and not species_changed(
+        TaxonomyEvidence.model_validate(wfo_link.evidence), identity
+    ):
+        return "P7715", wfo_link.external_id
+    gbif_link = external_botany_service.get_link(database, identity.id)
+    # A GBIF link does not say which name it was confirmed for, so its own names must match.
+    if gbif_link is not None and _species_key(identity.scientific_name) in {
+        _species_key(name)
+        for name in (
+            gbif_link.canonical_name or gbif_link.scientific_name,
+            gbif_link.accepted_name,
+        )
+        if name
+    }:
+        return wikidata_gbif_statement(gbif_link.external_id)
+    return None
+
+
+def wikidata_gbif_statement(external_id: str) -> tuple[str, str]:
+    """GBIF's older numeric keys are P846; its newer ones are Catalogue of Life ids (P10585)."""
+    return ("P846" if external_id.isdigit() else "P10585"), external_id
+
+
 class WikidataOnlineSource:
-    """Wikidata: deterministic item by WFO (P7715) or GBIF (P846) id, filling empty common names."""
+    """Wikidata: deterministic item by WFO (P7715) or GBIF link id, filling empty common names."""
 
     key = "wikidata"
     kind: SourceKind = "online"
@@ -323,18 +377,24 @@ class WikidataOnlineSource:
         if identity is None or identity.merged_into_id is not None:
             return SourceResult("not_found", "identity_not_found")
 
-        wfo_link = database.get(WfoLink, identity_id)
-        if wfo_link is not None:
-            prop, external_id = "P7715", wfo_link.external_id
-        else:
-            gbif_link = external_botany_service.get_link(database, identity_id)
-            if gbif_link is None:
+        scientific_name = identity.scientific_name
+        statement = _taxon_statement(database, identity)
+        if statement is None:
+            if (
+                database.get(WfoLink, identity_id) is not None
+                or external_botany_service.get_link(database, identity_id) is not None
+            ):
                 return SourceResult(
                     "not_found",
-                    "taxon_id_missing",
-                    "Link WFO or GBIF first so Wikidata can match by taxon identifier.",
+                    "taxon_id_other_name",
+                    "The WFO or GBIF link is for another name. Link WFO to this name.",
                 )
-            prop, external_id = "P846", gbif_link.external_id
+            return SourceResult(
+                "not_found",
+                "taxon_id_missing",
+                "Link WFO or GBIF first so Wikidata can match by taxon identifier.",
+            )
+        prop, external_id = statement
 
         client = context.http_client()
         try:
@@ -392,10 +452,18 @@ class WikidataOnlineSource:
             )
 
         locked_identity = database.scalar(
-            select(BotanicalIdentity).where(BotanicalIdentity.id == identity_id).with_for_update()
+            select(BotanicalIdentity)
+            .where(BotanicalIdentity.id == identity_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
-        if locked_identity is None or locked_identity.merged_into_id is not None:
+        if (
+            locked_identity is None
+            or locked_identity.merged_into_id is not None
+            or locked_identity.scientific_name != scientific_name
+        ):
             return SourceResult("not_found", "identity_not_found")
+        species_articles_service.drop_articles_of_other_items(database, identity_id, qid)
 
         languages = online_enrichment_languages(database)
         existing_languages = set(
@@ -424,14 +492,30 @@ class WikidataOnlineSource:
 
         details: dict[str, object] = {
             "qid": qid,
+            "scientific_name": scientific_name,
             "sitelinks": _extract_sitelinks(entity),
             "image": _extract_p18_image(entity),
         }
         return SourceResult("linked", details=details)
 
 
+def _still_reads(database: Session, reader: ArticleReader) -> bool:
+    """Lock the identity and check that it is still the species the article was looked up for."""
+    identity = database.scalar(
+        select(BotanicalIdentity)
+        .where(BotanicalIdentity.id == reader.identity_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return (
+        identity is not None
+        and identity.merged_into_id is None
+        and identity.scientific_name == reader.scientific_name
+    )
+
+
 class WikipediaOnlineSource:
-    """Wikipedia: empty-only profile description from REST page/summary with CC BY-SA 4.0 credit."""
+    """Wikipedia: an empty profile description, and the full article for the About tab."""
 
     key = "wikipedia"
     kind: SourceKind = "online"
@@ -446,7 +530,9 @@ class WikipediaOnlineSource:
         if identity is None or identity.merged_into_id is not None:
             return SourceResult("not_found", "identity_not_found")
 
-        wd_details = _wikidata_state_details(database, identity_id)
+        scientific_name = identity.scientific_name
+
+        wd_details = current_wikidata_item(database, identity)
         if wd_details is None:
             return SourceResult(
                 "not_found",
@@ -483,11 +569,63 @@ class WikipediaOnlineSource:
                 "No Wikipedia article is available in the configured languages.",
             )
 
+        lang, sitelink_title = chosen
+        described = self._describe(context, identity_id, lang, sitelink_title, qid)
+        if described.reason_code in {"article_not_found", "disambiguation_page"}:
+            return described
+        article = self._save_article(
+            context, ArticleReader(identity_id, scientific_name, qid), lang, sitelink_title
+        )
+        if article.status != "linked" or described.status == "unavailable":
+            return article if article.status != "linked" else described
+        return article
+
+    def _save_article(
+        self, context: RunContext, reader: ArticleReader, lang: str, title: str
+    ) -> SourceResult:
+        """Save the article; on any failure the version already saved stays as it is."""
+        database = context.database
+        changed = SourceResult(
+            "not_found", "identity_not_found", "The identity changed during the lookup."
+        )
+        if not _still_reads(database, reader):
+            return changed
+        if species_articles_service.reuse_article(
+            database, reader, lang, title, max_age=context.article_max_age
+        ):
+            return SourceResult("linked")
+        # The request can take a while: hold no lock and no transaction meanwhile.
+        database.commit()
+        try:
+            fetched = fetch_article(
+                context.http_client(),
+                lang,
+                title,
+                host_interval_seconds=context.request_delay_seconds * ARTICLE_DELAY_FACTOR,
+            )
+        except OnlineSourceUnavailableError as error:
+            return SourceResult("unavailable", error.code, error.message[:500])
+        except ArticleNotUsableError as error:
+            status: SourceStatus = (
+                "unavailable" if error.code == "invalid_response" else "not_found"
+            )
+            return SourceResult(status, error.code, error.message)
+        if not _still_reads(database, reader):
+            return changed
+        species_articles_service.save_article(
+            database, reader, fetched, retrieved_at=datetime.now(UTC)
+        )
+        return SourceResult("linked")
+
+    def _describe(
+        self, context: RunContext, identity_id: UUID, lang: str, sitelink_title: str, qid: str
+    ) -> SourceResult:
+        """Fill the profile description from the article summary, only when it is empty."""
+        database = context.database
         profile = database.get(BotanicalProfile, identity_id)
         if profile is not None and profile.description is not None:
             return SourceResult("linked")
 
-        lang, sitelink_title = chosen
         encoded_title = quote(sitelink_title.replace(" ", "_"), safe="")
         summary_url = f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{encoded_title}"
         try:
@@ -624,7 +762,7 @@ class CommonsOnlineSource:
         if get_identity_cover(database, identity_id) is not None:
             return SourceResult("linked")
 
-        wd_details = _wikidata_state_details(database, identity_id)
+        wd_details = current_wikidata_item(database, identity)
         if wd_details is None:
             return SourceResult(
                 "not_found",

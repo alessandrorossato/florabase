@@ -12,6 +12,13 @@ def has_name_snapshot(evidence: TaxonomyEvidence) -> bool:
     return evidence.identity_scientific_name is not None
 
 
+def species_changed(evidence: TaxonomyEvidence, identity: BotanicalIdentity) -> bool:
+    """Like ``identity_changed``, for what is read per species: the cultivar does not count."""
+    if has_name_snapshot(evidence):
+        return name_key(identity.scientific_name) != name_key(evidence.identity_scientific_name)
+    return identity_changed(evidence, identity)
+
+
 def identity_changed(evidence: TaxonomyEvidence, identity: BotanicalIdentity) -> bool:
     """Compare names, not ``updated_at``: enrichment, notes, covers and synonyms also touch that.
 

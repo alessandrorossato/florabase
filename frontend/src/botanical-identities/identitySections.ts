@@ -1,6 +1,7 @@
 /** Stable main sections; historical URLs remain entry points to the hub. */
 export const identitySections = [
   "overview",
+  "about",
   "collection",
   "reference",
   "maps",

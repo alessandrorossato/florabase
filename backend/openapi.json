@@ -1425,6 +1425,77 @@
         "title": "ApplyWrite",
         "type": "object"
       },
+      "ArticleGroupResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "health_caution": {
+            "title": "Health Caution",
+            "type": "boolean"
+          },
+          "key": {
+            "enum": [
+              "history",
+              "uses",
+              "features",
+              "description",
+              "cultivation",
+              "distribution",
+              "taxonomy",
+              "more"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ArticleSectionResponse"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "health_caution",
+          "sections"
+        ],
+        "title": "ArticleGroupResponse",
+        "type": "object"
+      },
+      "ArticleSectionResponse": {
+        "additionalProperties": false,
+        "description": "Plain text, one paragraph per line; ``depth`` 1 sits under the group, 2 under a depth 1.",
+        "properties": {
+          "depth": {
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Depth",
+            "type": "integer"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "heading",
+          "depth",
+          "text"
+        ],
+        "title": "ArticleSectionResponse",
+        "type": "object"
+      },
       "AssetDetailResponse": {
         "properties": {
           "attribution": {
@@ -11716,6 +11787,42 @@
         "title": "IdentificationUpdate",
         "type": "object"
       },
+      "IdentityAboutResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "article": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpeciesArticleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdentityNotesResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "species_level": {
+            "title": "Species Level",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "article",
+          "species_level",
+          "notes"
+        ],
+        "title": "IdentityAboutResponse",
+        "type": "object"
+      },
       "IdentityCollectionCounts": {
         "description": "Active collection records, never quantities or inferred lineage.",
         "properties": {
@@ -12189,6 +12296,61 @@
           "match_rank"
         ],
         "title": "IdentityMergeCandidate",
+        "type": "object"
+      },
+      "IdentityNotesPut": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "text",
+          "expected_updated_at"
+        ],
+        "title": "IdentityNotesPut",
+        "type": "object"
+      },
+      "IdentityNotesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "updated_at"
+        ],
+        "title": "IdentityNotesResponse",
         "type": "object"
       },
       "IdentityReconciliationEventResponse": {
@@ -12693,7 +12855,8 @@
               "merged_identities",
               "reconciliation_history",
               "historical_names_origin",
-              "enrichment_evidence"
+              "enrichment_evidence",
+              "identity_notes"
             ],
             "title": "Kind",
             "type": "string"
@@ -12739,7 +12902,8 @@
               "merged_identities",
               "reconciliation_history",
               "historical_names_origin",
-              "enrichment_evidence"
+              "enrichment_evidence",
+              "identity_notes"
             ],
             "title": "Kind",
             "type": "string"
@@ -27692,6 +27856,65 @@
         "title": "SowingUpdate",
         "type": "object"
       },
+      "SpeciesArticleResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ArticleGroupResponse"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "introduction": {
+            "title": "Introduction",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "licence_label": {
+            "title": "Licence Label",
+            "type": "string"
+          },
+          "licence_url": {
+            "title": "Licence Url",
+            "type": "string"
+          },
+          "retrieved_at": {
+            "format": "date-time",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "revision_at": {
+            "format": "date-time",
+            "title": "Revision At",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "title",
+          "source_url",
+          "licence_label",
+          "licence_url",
+          "revision_at",
+          "retrieved_at",
+          "introduction",
+          "groups"
+        ],
+        "title": "SpeciesArticleResponse",
+        "type": "object"
+      },
       "SupplierBotanicalIdentitySummary": {
         "properties": {
           "display_label": {
@@ -34141,6 +34364,158 @@
         "summary": "Update",
         "tags": [
           "botanical identities"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/botanical-identities/{botanical_identity_id}/about": {
+      "get": {
+        "operationId": "getIdentityAbout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "botanical_identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Botanical Identity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAboutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Botanical identity not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read",
+        "tags": [
+          "species articles"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/botanical-identities/{botanical_identity_id}/about/notes": {
+      "put": {
+        "operationId": "putIdentityNotes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "botanical_identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Botanical Identity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityNotesPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAboutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Botanical identity not found"
+          },
+          "409": {
+            "description": "The notes changed after they were read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Put Notes",
+        "tags": [
+          "species articles"
         ],
         "x-florabase-stability": "internal"
       }

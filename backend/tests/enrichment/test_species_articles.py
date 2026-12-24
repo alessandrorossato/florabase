@@ -1,0 +1,647 @@
+"""Reading Wikipedia articles for the About tab: parsing, grouping, fetching (ENRICHMENT-009)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import MagicMock
+from uuid import uuid7
+
+import httpx
+import pytest
+from fastapi import HTTPException
+from pydantic import ValidationError
+
+from florabase.core.config import CookieMode, Environment, Settings
+from florabase.enrichment_sources import online_client, service
+from florabase.enrichment_sources.online_client import (
+    OnlineHttpClient,
+    OnlineRateLimitedError,
+    OnlineSourceUnavailableError,
+    parse_retry_after,
+    run_async,
+)
+from florabase.enrichment_sources.online_sources import wikidata_gbif_statement
+from florabase.enrichment_sources.state import SourceResult
+from florabase.species_articles import api
+from florabase.species_articles.fetch import (
+    ArticleNotUsableError,
+    FetchedArticle,
+    fetch_article,
+    parse_article,
+)
+from florabase.species_articles.model import IdentityArticle, IdentityNotes, SpeciesArticle
+from florabase.species_articles.parser import (
+    ArticleSection,
+    group_for_heading,
+    group_sections,
+    is_dropped_heading,
+    parse_extract,
+)
+from florabase.species_articles.schemas import IdentityAboutResponse, IdentityNotesPut
+from florabase.species_articles.service import (
+    ALWAYS_ASK,
+    RECENT,
+    ArticleReader,
+    IdentityNotFoundError,
+    NotesChangedError,
+    NotesTooLongError,
+    get_identity_about,
+    merge_identity_about,
+    put_identity_notes,
+    reuse_article,
+    save_article,
+)
+
+FIXTURES = Path(__file__).parents[1] / "fixtures" / "wikipedia"
+IDENTITY_ID = uuid7()
+NOW = datetime(2026, 12, 24, tzinfo=UTC)
+
+
+def _fixture(name: str) -> dict[str, Any]:
+    payload: dict[str, Any] = json.loads((FIXTURES / f"{name}.json").read_text("utf-8"))
+    return payload
+
+
+def _client(handler: Callable[[httpx.Request], httpx.Response]) -> OnlineHttpClient:
+    settings = Settings.model_validate(
+        {
+            "environment": Environment.TEST,
+            "database_url": "postgresql+psycopg://unused",
+            "canonical_origin": "https://flora.example",
+            "cookie_mode": CookieMode.SECURE,
+        }
+    )
+    return OnlineHttpClient(
+        settings, transport=httpx.MockTransport(handler), min_request_interval_seconds=0.0
+    )
+
+
+def _groups(name: str, language: str = "en") -> dict[str, list[str | None]]:
+    article = parse_article(language, _fixture(name))
+    return {
+        group.key: [section.heading for section in group.sections]
+        for group in group_sections(article.sections)
+    }
+
+
+def test_a_rich_article_reads_in_a_fixed_order_with_its_own_subheadings() -> None:
+    groups = _groups("arbutus-unedo-en")
+    assert list(groups) == [
+        "history",
+        "uses",
+        "description",
+        "cultivation",
+        "distribution",
+        "taxonomy",
+    ]
+    # The group's title stands for a heading that says the same.
+    assert groups["description"] == [None]
+    assert "Culinary uses" in groups["uses"]
+    assert "Ancient history" in groups["history"]
+    # References, links and "See also" are never shown.
+    shown = {heading for headings in groups.values() for heading in headings}
+    assert shown.isdisjoint({"References", "External links", "See also"})
+
+
+def test_an_italian_article_keeps_unknown_headings_under_more() -> None:
+    article = parse_article("it", _fixture("ficus-carica-it"))
+    groups = {group.key: group for group in group_sections(article.sections)}
+    more = {section.heading for section in groups["more"].sections}
+    assert {"Fico secco", "Fichi con marchio"} <= more
+    assert "Proprietà medicinali" in {s.heading for s in groups["uses"].sections}
+    assert groups["uses"].health_caution is True
+    assert groups["history"].health_caution is False
+    shown = {s.heading for group in groups.values() for s in group.sections}
+    assert shown.isdisjoint({"Note", "Bibliografia", "Voci correlate", "Altri progetti"})
+
+
+def test_articles_with_little_or_only_an_introduction() -> None:
+    assert _groups("olea-europaea-en") == {"taxonomy": [None]}
+    article = parse_article("en", _fixture("fritillaria-involucrata-en"))
+    assert article.lead.startswith("Fritillaria involucrata")
+    assert group_sections(article.sections) == []
+
+
+@pytest.mark.parametrize(
+    ("heading", "expected"),
+    [
+        ("Cultivation and uses", "cultivation"),
+        ("Uses and cultivation", "uses"),
+        ("Usi e coltivazione", "uses"),
+        ("Toxicity", "features"),
+        ("Tossicità", "features"),
+        ("Riferimenti nella cultura", "history"),
+        ("Distribuzione e habitat", "distribution"),
+        ("Avversità", "cultivation"),
+        ("Etymology", "history"),
+        ("Discovery by Europeans", "history"),
+        ("Sinonimi", "taxonomy"),
+        ("Morfologia", "description"),
+        ("Fico secco", "more"),
+    ],
+)
+def test_the_first_known_word_of_a_heading_decides_its_group(heading: str, expected: str) -> None:
+    assert group_for_heading(heading) == expected
+
+
+@pytest.mark.parametrize(
+    ("heading", "dropped"),
+    [
+        ("References", True),
+        ("Notes and references", True),
+        ("Further reading", True),
+        ("Galleria d'immagini", True),
+        ("Altri progetti Wikispecies contiene informazioni", True),
+        ("Riferimenti", True),
+        ("Riferimenti nella cultura", False),
+        ("Uses", False),
+    ],
+)
+def test_headings_without_text_to_read_are_dropped(heading: str, dropped: bool) -> None:
+    assert is_dropped_heading(heading) is dropped
+
+
+def test_text_is_plain_and_markup_stays_text() -> None:
+    lead, sections = parse_extract(
+        "A  plant[1] of <b>Sicily</b>.\x00\n\n\n== <script>alert(1)</script> ==\n"
+        "First\u00a0line.\n\nSecond [citation needed] line.\n"
+    )
+    assert lead == "A plant of <b>Sicily</b>."
+    assert sections == [ArticleSection("<script>alert(1)</script>", 2, "First line.\nSecond line.")]
+
+
+def test_dropping_a_heading_drops_what_is_below_it_and_empty_headings_go() -> None:
+    sections = [
+        ArticleSection("References", 2, ""),
+        ArticleSection("Uses", 3, "Hidden with its parent."),
+        ArticleSection("History", 2, ""),
+        ArticleSection("Uses", 2, ""),
+        ArticleSection("Food", 3, "Jam."),
+        ArticleSection("Desserts", 4, "Cake."),
+        ArticleSection("Dyes", 3, ""),
+        ArticleSection("Avversità", 2, "Afidi."),
+    ]
+    uses, cultivation = group_sections(sections)
+    assert [(s.heading, s.depth, s.text) for s in uses.sections] == [
+        ("Food", 1, "Jam."),
+        ("Desserts", 2, "Cake."),
+    ]
+    # A single heading that says something else than the group's title is kept.
+    assert [s.heading for s in cultivation.sections] == ["Avversità"]
+
+
+def test_food_or_poison_in_any_group_asks_for_the_caution_line() -> None:
+    groups = group_sections(
+        [
+            ArticleSection("Toxicity", 2, "Poisonous to dogs."),
+            ArticleSection("Taxonomy", 2, "One of four."),
+        ]
+    )
+    assert [(g.key, g.health_caution) for g in groups] == [("features", True), ("taxonomy", False)]
+
+
+def test_fetch_asks_for_one_full_plain_text_article() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=_fixture("arbutus-unedo-en"))
+
+    article = fetch_article(_client(handler), "en", "Arbutus unedo", host_interval_seconds=0.0)
+    assert len(seen) == 1
+    assert seen[0].url.host == "en.wikipedia.org"
+    assert seen[0].url.params["titles"] == "Arbutus unedo"
+    assert seen[0].url.params["explaintext"] == "1"
+    assert article.title == "Arbutus unedo"
+    assert article.source_url == "https://en.wikipedia.org/wiki/Arbutus_unedo"
+    assert article.revision_at == datetime(2026, 12, 22, 13, 21, 50, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("name", "code"),
+    [("missing-en", "article_not_found"), ("disambiguation-en", "disambiguation_page")],
+)
+def test_pages_that_are_not_articles(name: str, code: str) -> None:
+    with pytest.raises(ArticleNotUsableError) as error:
+        parse_article("en", _fixture(name))
+    assert error.value.code == code
+
+
+def _page(**changes: object) -> dict[str, object]:
+    page: dict[str, object] = {
+        "pageid": 1,
+        "title": "Acer",
+        "extract": "A tree.",
+        "revisions": [{"revid": 2, "timestamp": "2026-12-22T13:21:50"}],
+    }
+    return {"query": {"pages": [page | changes]}}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        None,
+        {},
+        {"query": {"pages": []}},
+        _page(title=" "),
+        _page(extract=None),
+        _page(pageid=0),
+        _page(pageid=True),
+        _page(revisions=None),
+        _page(revisions=[{"revid": 2, "timestamp": "yesterday"}]),
+        _page(revisions=[{"revid": 2, "timestamp": None}]),
+    ],
+)
+def test_unexpected_answers_are_refused(payload: dict[str, object] | None) -> None:
+    with pytest.raises(ArticleNotUsableError) as error:
+        parse_article("en", payload)
+    assert error.value.code == "invalid_response"
+
+
+def test_an_article_without_text_is_refused_and_a_naive_date_is_utc() -> None:
+    with pytest.raises(ArticleNotUsableError) as error:
+        parse_article("en", _page(extract="\n== Gallery ==\n"))
+    assert error.value.code == "empty_summary"
+    assert parse_article("en", _page()).revision_at.tzinfo is UTC
+
+
+def test_an_oversize_article_is_refused() -> None:
+    client = _client(lambda _r: httpx.Response(200, content=b"x" * 1_000_001))
+    with pytest.raises(OnlineSourceUnavailableError) as error:
+        fetch_article(client, "en", "Acer", host_interval_seconds=0.0)
+    assert error.value.code == "response_too_large"
+
+
+def test_requests_to_one_host_are_spaced_and_cooldowns_are_shared(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr("florabase.enrichment_sources.online_client.asyncio.sleep", fake_sleep)
+    first = _client(lambda _r: httpx.Response(200, json=_fixture("arbutus-unedo-en")))
+    fetch_article(first, "en", "Arbutus unedo", host_interval_seconds=2.0)
+    assert waits == []
+    # Another client, as for the next identity, still waits for the same host.
+    limited = _client(lambda _r: httpx.Response(429, headers={"Retry-After": "30"}))
+    with pytest.raises(OnlineRateLimitedError):
+        fetch_article(limited, "en", "Arbutus unedo", host_interval_seconds=2.0)
+    assert len(waits) == 1
+    assert 1.5 < waits[0] <= 2.0
+    with pytest.raises(OnlineRateLimitedError):
+        fetch_article(first, "en", "Arbutus unedo", host_interval_seconds=2.0)
+    # Another host is free.
+    fetch_article(first, "it", "Arbutus unedo", host_interval_seconds=2.0)
+
+
+def test_a_busy_service_that_says_when_to_come_back_is_left_alone() -> None:
+    client = _client(lambda _r: httpx.Response(503, headers={"Retry-After": "40"}))
+    with pytest.raises(OnlineSourceUnavailableError) as error:
+        fetch_article(client, "en", "Acer", host_interval_seconds=0.0)
+    assert error.value.code == "upstream_unavailable"
+    assert 39 <= online_client.cooldown_seconds() <= 40
+
+
+def test_retry_after_forms() -> None:
+    assert parse_retry_after(None) == online_client.DEFAULT_COOLDOWN_SECONDS
+    assert parse_retry_after("soon") == online_client.DEFAULT_COOLDOWN_SECONDS
+    assert parse_retry_after(" 120 ") == 120
+    later = format_datetime(datetime.now(UTC) + timedelta(seconds=90), usegmt=True)
+    assert 85 <= parse_retry_after(later) <= 90
+    assert parse_retry_after("Wed, 21 Oct 2015 07:28:00 -0000") == 0
+
+
+def _run_job(monkeypatch: pytest.MonkeyPatch, answers: list[dict[str, SourceResult]]) -> list[Any]:
+    asked: list[Any] = []
+
+    def fake_run(*_a: Any, **kwargs: Any) -> dict[str, SourceResult]:
+        asked.append(kwargs["only_keys"])
+        return answers.pop(0)
+
+    monkeypatch.setattr(service, "run_online_sources_background", fake_run)
+    monkeypatch.setattr(service, "MAX_RATE_LIMIT_WAIT_SECONDS", 900.0)
+    service._run_serialized_online_job(
+        MagicMock(), IDENTITY_ID, None, MagicMock(), MagicMock(), scheduled_keys=("wikipedia",)
+    )
+    return asked
+
+
+def test_the_queue_waits_for_a_rate_limit_and_asks_only_for_what_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waited: list[float] = []
+
+    def wait(seconds: float) -> bool:
+        waited.append(seconds)
+        return False
+
+    monkeypatch.setattr(service, "_ONLINE_STOP", SimpleNamespace(wait=wait))
+    monkeypatch.setattr(service, "cooldown_seconds", lambda: 30.0)
+    limited = SourceResult("unavailable", "rate_limited")
+    linked = SourceResult("linked")
+
+    asked = _run_job(
+        monkeypatch,
+        [{"gbif": limited, "wikidata": linked, "wikipedia": limited}, {"wikipedia": linked}],
+    )
+    assert asked == [None, ("wikipedia",)]
+    assert waited == [30.0]
+
+    # Wikipedia and Commons start from the Wikidata item, so they are asked again with it.
+    asked = _run_job(monkeypatch, [{"wikidata": limited}, {"wikidata": linked}])
+    assert set(asked[1]) == {"wikidata", "wikipedia", "commons"}
+
+    # It gives up after a few tries, and at once when the wait is too long or the app stops.
+    assert len(_run_job(monkeypatch, [{"wikipedia": limited}] * 4)) == 4
+    monkeypatch.setattr(service, "cooldown_seconds", lambda: 901.0)
+    assert len(_run_job(monkeypatch, [{"wikipedia": limited}])) == 1
+    monkeypatch.setattr(service, "cooldown_seconds", lambda: 30.0)
+    monkeypatch.setattr(service, "_ONLINE_STOP", SimpleNamespace(wait=lambda _s: True))
+    assert len(_run_job(monkeypatch, [{"wikipedia": limited}])) == 1
+
+
+@pytest.mark.parametrize("moment", ["queued", "running", "waiting"])
+def test_a_request_for_a_busy_identity_joins_its_job(
+    monkeypatch: pytest.MonkeyPatch, moment: str
+) -> None:
+    limited = {"wikipedia": SourceResult("unavailable", "rate_limited")}
+    answers = [limited if moment == "waiting" else {}, {}]
+    runs: list[tuple[Any, Any]] = []
+    worker = MagicMock()
+
+    def press() -> None:
+        # The owner presses "Get the article", which starts from Wikidata.
+        future = service.submit_online_sources_background(
+            IDENTITY_ID,
+            None,
+            MagicMock(),
+            MagicMock(),
+            scheduled_keys=("wikidata", "wikipedia"),
+            article_max_age=ALWAYS_ASK,
+        )
+        assert future is None
+
+    def fake_run(*_a: Any, **kwargs: Any) -> dict[str, SourceResult]:
+        runs.append((kwargs["only_keys"], kwargs["article_max_age"]))
+        if moment == "running" and len(runs) == 1:
+            press()
+        return answers.pop(0)
+
+    def wait(_seconds: float) -> bool:
+        press()
+        return False
+
+    monkeypatch.setattr(service, "run_online_sources_background", fake_run)
+    monkeypatch.setattr(service, "cooldown_seconds", lambda: 30.0)
+    monkeypatch.setattr(service, "_ONLINE_STOP", SimpleNamespace(wait=wait))
+    monkeypatch.setattr(service, "MAX_RATE_LIMIT_WAIT_SECONDS", 900.0)
+    monkeypatch.setattr(service, "_ONLINE_WORKER", worker)
+    monkeypatch.setattr(service, "_PENDING_ONLINE_IDS", {IDENTITY_ID})
+    if moment == "queued":
+        press()
+    service._run_serialized_online_job(worker, IDENTITY_ID, None, MagicMock(), MagicMock())
+    if moment == "queued":
+        assert runs == [(None, ALWAYS_ASK)]
+    else:
+        assert runs == [(None, None), (("wikidata", "wikipedia"), ALWAYS_ASK)]
+    assert service._ASKED_MEANWHILE == {}
+    assert not service._PENDING_ONLINE_IDS
+
+
+def test_a_request_without_an_age_does_not_ask_wikipedia_again() -> None:
+    assert service._strictest(None, None) is None
+    assert service._strictest(None, RECENT) == RECENT
+    assert service._strictest(RECENT, ALWAYS_ASK) == ALWAYS_ASK
+
+
+@pytest.mark.parametrize(
+    ("payload", "code"),
+    [
+        ({"error": {"code": "cirrussearch-too-busy-error"}}, "upstream_unavailable"),
+        ({"error": {"code": "ratelimited"}}, "rate_limited"),
+    ],
+)
+def test_an_error_inside_a_normal_answer_is_not_an_empty_result(
+    payload: dict[str, object], code: str
+) -> None:
+    client = _client(lambda _request: httpx.Response(200, json=payload))
+    with pytest.raises(OnlineSourceUnavailableError) as error:
+        run_async(client.get_json("https://www.wikidata.org/w/api.php"))
+    assert error.value.code == code
+    assert (online_client.cooldown_seconds() > 0) == (code == "rate_limited")
+    online_client.reset_host_limits()
+    missing = {"error": {"code": "no-such-entity"}}
+    client = _client(lambda _request: httpx.Response(200, json=missing))
+    assert run_async(client.get_json("https://www.wikidata.org/w/api.php")) == missing
+
+
+def test_wikidata_knows_both_kinds_of_gbif_key() -> None:
+    assert wikidata_gbif_statement("3189863") == ("P846", "3189863")
+    assert wikidata_gbif_statement("G6RG") == ("P10585", "G6RG")
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "Cultivation and uses",
+        "History and uses",
+        "Ethnobotany",
+        "Fruit and uses",
+        "Safety",
+        "Coltivazione e usi",
+        "Etnobotanica",
+        "Tradizioni e usi",
+        "Side effects",
+    ],
+)
+def test_uses_named_in_another_group_ask_for_the_caution_line(heading: str) -> None:
+    (group,) = group_sections([ArticleSection(heading, 2, "Text.")])
+    assert group.health_caution
+
+
+def _article(language: str = "en", **changes: Any) -> SpeciesArticle:
+    values: dict[str, Any] = {
+        "id": uuid7(),
+        "language": language,
+        "page_id": 7,
+        "title": "Acer palmatum",
+        "revision_id": 8,
+        "revision_at": NOW,
+        "retrieved_at": NOW,
+        "source_url": f"https://{language}.wikipedia.org/wiki/Acer_palmatum",
+        "licence_label": "CC BY-SA 4.0",
+        "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "lead": "A maple.",
+        "sections": [{"heading": "Uses", "level": 2, "text": "Gardens."}],
+    }
+    return SpeciesArticle(**(values | changes))
+
+
+def _database(
+    *,
+    cultivar: str | None = None,
+    merged: bool = False,
+    notes: dict[Any, IdentityNotes] | None = None,
+    articles: list[SpeciesArticle] | None = None,
+) -> MagicMock:
+    database = MagicMock()
+    identity = SimpleNamespace(
+        id=IDENTITY_ID,
+        scientific_name="Acer palmatum",
+        cultivar_name=cultivar,
+        merged_into_id=uuid7() if merged else None,
+    )
+    database.get_one.return_value = identity
+
+    def get(model: type[Any], key: Any, **_options: Any) -> Any:
+        if model is IdentityNotes:
+            return (notes or {}).get(key)
+        if model.__name__ == "ApplicationSettings":
+            return SimpleNamespace(online_enrichment_languages=["it", "en"])
+        return identity
+
+    database.get.side_effect = get
+    database.scalars.return_value = articles or []
+    return database
+
+
+def test_about_prefers_the_first_configured_language_and_names_the_species_article() -> None:
+    about = get_identity_about(
+        _database(cultivar="Osakazuki", articles=[_article("en"), _article("it")]), IDENTITY_ID
+    )
+    assert about.article is not None
+    assert about.article.language == "it"
+    assert about.species_level is True
+    assert [group.key for group in about.article.groups] == ["uses"]
+    assert about.notes is None
+
+    only_french = get_identity_about(_database(articles=[_article("fr")]), IDENTITY_ID)
+    assert only_french.article is not None
+    assert only_french.article.language == "fr"
+    assert get_identity_about(_database(), IDENTITY_ID).article is None
+
+    nobody = MagicMock()
+    nobody.get.return_value = None
+    with pytest.raises(IdentityNotFoundError):
+        get_identity_about(nobody, IDENTITY_ID)
+
+
+def _put(database: Any, text: str | None, expected: datetime | None) -> IdentityAboutResponse:
+    return put_identity_notes(database, IDENTITY_ID, text, expected_updated_at=expected)
+
+
+def test_notes_are_written_changed_and_cleared() -> None:
+    database = _database()
+    _put(database, "From my grandmother's garden.", None)
+    added = database.add.call_args.args[0]
+    assert added.text == "From my grandmother's garden."
+
+    stored = IdentityNotes(botanical_identity_id=IDENTITY_ID, text="Old", updated_at=NOW)
+    database = _database(notes={IDENTITY_ID: stored})
+    about = _put(database, "Old", None)
+    assert about.notes is not None
+    assert about.notes.updated_at == NOW
+    # Someone else changed the notes after they were read: nothing is overwritten.
+    with pytest.raises(NotesChangedError):
+        _put(database, "New", NOW - timedelta(minutes=1))
+    assert stored.text == "Old"
+    _put(database, "New", NOW)
+    assert stored.text == "New"
+    assert stored.updated_at > NOW
+    _put(database, None, stored.updated_at)
+    database.delete.assert_called_once_with(stored)
+
+    with pytest.raises(IdentityNotFoundError):
+        _put(_database(merged=True), "x", None)
+    with pytest.raises(NotesChangedError):
+        _put(_database(), "x", NOW)
+
+
+def test_notes_input() -> None:
+    assert IdentityNotesPut(text="  a\r\nb ", expected_updated_at=None).text == "a\nb"
+    assert IdentityNotesPut(text="   ", expected_updated_at=None).text is None
+    for bad in ("x" * 20_001, "a\x07b", 3):
+        with pytest.raises(ValidationError):
+            IdentityNotesPut.model_validate({"text": bad, "expected_updated_at": None})
+
+
+def test_saving_and_reusing_an_article_links_it() -> None:
+    reader = ArticleReader(IDENTITY_ID, "Acer palmatum", "Q1")
+    database = MagicMock()
+    fetched = FetchedArticle(
+        "en", 7, "Acer", 8, NOW, "https://en.wikipedia.org/wiki/Acer", "A maple.", []
+    )
+    save_article(database, reader, fetched, retrieved_at=NOW)
+    # The lock, links of another item, the link, then the removal of articles nobody reads.
+    assert database.execute.call_count == 4
+
+    database = MagicMock()
+    assert reuse_article(database, reader, "en", "Acer", max_age=ALWAYS_ASK) is None
+    database.scalar.assert_not_called()
+    database.scalar.return_value = None
+    assert reuse_article(database, reader, "en", "Acer", max_age=RECENT) is None
+    saved = _article()
+    database.scalar.return_value = saved
+    assert reuse_article(database, reader, "en", "Acer palmatum", max_age=None) is saved
+
+
+def _merge(source: str | None, survivor: str | None) -> tuple[dict[str, object], str | None]:
+    source_id, survivor_id = uuid7(), uuid7()
+    notes = {
+        key: IdentityNotes(botanical_identity_id=key, text=text, updated_at=NOW)
+        for key, text in ((source_id, source), (survivor_id, survivor))
+        if text is not None
+    }
+    database = _database(notes=notes)
+    links = [
+        IdentityArticle(
+            botanical_identity_id=source_id,
+            language=lang,
+            article_id=uuid7(),
+            scientific_name="Acer palmatum",
+            wikidata_item="Q1",
+        )
+        for lang in ("en", "it")
+    ]
+    database.scalars.side_effect = [["en"], links]
+    outcome = merge_identity_about(database, source_id, survivor_id)
+    added = [
+        call.args[0]
+        for call in database.add.call_args_list
+        if isinstance(call.args[0], IdentityNotes)
+    ]
+    kept = notes.get(survivor_id) or (added[0] if added else None)
+    return outcome, kept.text if kept is not None else None
+
+
+def test_a_merge_keeps_both_notes_and_the_missing_language() -> None:
+    assert _merge(None, "Mine") == (
+        {"identity_notes": "none", "identity_articles_moved": 1},
+        "Mine",
+    )
+    assert _merge("Theirs", None)[1] == "Theirs"
+    assert _merge("Same", "Same") == (
+        {"identity_notes": "same", "identity_articles_moved": 1},
+        "Same",
+    )
+    assert _merge("Theirs", "Mine")[1] == "Mine\n\nTheirs"
+    with pytest.raises(NotesTooLongError):
+        _merge("a" * 10_000, "b" * 10_000)
+
+
+def test_api_maps_a_missing_identity_and_needs_the_owner() -> None:
+    owner: Any = SimpleNamespace(role="owner")
+    nobody = MagicMock()
+    nobody.get.return_value = None
+    with pytest.raises(HTTPException) as read_error:
+        api.read(IDENTITY_ID, owner, nobody)
+    assert read_error.value.status_code == 404
+    assert api.read(IDENTITY_ID, owner, _database()).article is None
