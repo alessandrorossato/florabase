@@ -76,12 +76,20 @@ function ChoiceDialog({
             </button>
           }
           submit={
-            <button type="submit" className="button--primary" disabled={pending}>
+            <button
+              type="submit"
+              className="button--primary"
+              disabled={pending}
+            >
               {pending ? t("choice.saving") : t("choice.save")}
             </button>
           }
         >
-          <Field name="article" label={t("choice.field")} help={t("choice.help")}>
+          <Field
+            name="article"
+            label={t("choice.field")}
+            help={t("choice.help")}
+          >
             {(control) => (
               <input
                 {...control}
