@@ -107,7 +107,8 @@ _HEALTH_RE = re.compile(
     r"|farmac|terapeut|fitoterap|erboris|officinal|cucina|culinar|gastronom|alimenta"
     r"|commestibil|nutrizional|tossic|velen|health|research|sanitari|salute|propriet|propert"
     # A heading that names uses next to something else sits in another group.
-    r"|\buses?\b|\busage|\busi\b|\buso\b|utili[sz]|utilizz|impiegh?[io]|ethnobotan|etnobotan|remed|rimed"
+    r"|\buses?\b|\busage|\busi\b|\buso\b|utili[sz]|utilizz|impiegh?[io]"
+    r"|ethnobotan|etnobotan|remed|rimed"
     r"|safety|side effect|sicurezza|effetti collateral|indesiderat"
 )
 

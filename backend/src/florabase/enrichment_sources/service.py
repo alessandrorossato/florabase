@@ -7,6 +7,7 @@ import threading
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import AbstractContextManager, contextmanager
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import cast
 from uuid import UUID, uuid5
@@ -36,6 +37,7 @@ from florabase.enrichment_sources.online_client import (
     DEFAULT_REQUEST_DELAY_SECONDS,
     cooldown_seconds,
 )
+from florabase.enrichment_sources.online_sources import current_wikidata_item
 from florabase.enrichment_sources.registry import SOURCE_KEYS, SOURCES, RunContext
 from florabase.enrichment_sources.schemas import (
     BulkEnrichmentIdentityResult,
@@ -84,8 +86,17 @@ SessionFactory = Callable[[], AbstractContextManager[Session]]
 _ONLINE_WORKER: ThreadPoolExecutor | None = None
 _ONLINE_QUEUE_LOCK = threading.Lock()
 _PENDING_ONLINE_IDS: set[UUID] = set()
-# Sources asked for again while that identity's run waits for a busy service.
-_ASKED_WHILE_WAITING: dict[UUID, set[str]] = {}
+
+
+@dataclass
+class _Asked:
+    """What was asked for an identity whose job was already queued or running."""
+
+    keys: set[str] = field(default_factory=set)
+    max_age: timedelta | None = None
+
+
+_ASKED_MEANWHILE: dict[UUID, _Asked] = {}
 # Set at shutdown, so a worker waiting for a rate limit to end stops at once.
 _ONLINE_STOP = threading.Event()
 # The sources behind the shared online client, which knows how long each service asked to wait.
@@ -430,7 +441,7 @@ def shutdown_online_worker() -> None:
         _ONLINE_WORKER = None
         _ONLINE_STOP.set()
         _PENDING_ONLINE_IDS.clear()
-        _ASKED_WHILE_WAITING.clear()
+        _ASKED_MEANWHILE.clear()
     if worker is not None:
         worker.shutdown(wait=False, cancel_futures=True)
 
@@ -443,6 +454,32 @@ def wait_for_online_worker_idle(timeout: float | None = 30.0) -> None:
         return
     barrier = worker.submit(lambda: None)
     barrier.result(timeout=timeout)
+
+
+def _in_order(keys: set[str]) -> tuple[str, ...]:
+    return tuple(source.key for source in SOURCES if source.key in keys)
+
+
+def _strictest(*ages: timedelta | None) -> timedelta | None:
+    """The youngest saved article that satisfies everybody; None accepts any age."""
+    return min((age for age in ages if age is not None), default=None)
+
+
+def _take_asked(
+    worker: ThreadPoolExecutor, identity_id: UUID, *, done: bool = False
+) -> _Asked | None:
+    """What was asked for this identity since its job was submitted, or last looked.
+
+    With ``done`` the job ends when nothing is left, in the same step: a request that comes a
+    moment later starts a job of its own instead of getting lost.
+    """
+    with _ONLINE_QUEUE_LOCK:
+        if _ONLINE_WORKER is not worker:
+            return None
+        asked = _ASKED_MEANWHILE.pop(identity_id, None)
+        if done and asked is None:
+            _PENDING_ONLINE_IDS.discard(identity_id)
+        return asked
 
 
 def _with_dependants(
@@ -474,11 +511,18 @@ def _run_serialized_online_job(
 
     Waiting here holds the whole queue, which is the point: the next identity would ask the same
     service. A source still limited after the last try keeps its reason and can be run again.
+    What is asked for this identity meanwhile joins the job, before it starts or as one more run.
     """
     keys = only_keys
     scheduled = scheduled_keys
+    max_age = article_max_age
+    retries = 0
     try:
-        for attempt in range(MAX_RATE_LIMIT_RETRIES + 1):
+        if asked := _take_asked(worker, identity_id):
+            keys = None if keys is None else _in_order({*keys, *asked.keys})
+            scheduled = _in_order({*scheduled, *asked.keys})
+            max_age = _strictest(max_age, asked.max_age)
+        while True:
             outcomes = run_online_sources_background(
                 identity_id,
                 actor,
@@ -490,35 +534,31 @@ def _run_serialized_online_job(
                 session_factory=session_factory,
                 scheduled_keys=scheduled,
                 only_keys=keys,
-                article_max_age=article_max_age,
+                article_max_age=max_age,
             )
             limited = tuple(
                 key
                 for key, result in outcomes.items()
                 if key in _WAITING_SOURCES and result.reason_code == "rate_limited"
             )
+            due: set[str] = set()
             wait = cooldown_seconds()
-            if (
-                not limited
-                or attempt == MAX_RATE_LIMIT_RETRIES
-                or wait > MAX_RATE_LIMIT_WAIT_SECONDS
-            ):
+            if limited and retries < MAX_RATE_LIMIT_RETRIES and wait <= MAX_RATE_LIMIT_WAIT_SECONDS:
+                retries += 1
+                if _ONLINE_STOP.wait(wait):
+                    break
+                due.update(_with_dependants(limited, keys))
+            if asked := _take_asked(worker, identity_id, done=not due):
+                due.update(asked.keys)
+                max_age = _strictest(max_age, asked.max_age)
+            if not due:
                 break
-            with _ONLINE_QUEUE_LOCK:
-                _ASKED_WHILE_WAITING[identity_id] = set()
-            stopped = _ONLINE_STOP.wait(wait)
-            with _ONLINE_QUEUE_LOCK:
-                asked = _ASKED_WHILE_WAITING.pop(identity_id, set())
-            if stopped:
-                break
-            due = {*_with_dependants(limited, only_keys), *asked}
-            keys = scheduled = tuple(source.key for source in SOURCES if source.key in due)
-            if asked:
-                article_max_age = ALWAYS_ASK
+            keys = scheduled = _in_order(due)
     finally:
         with _ONLINE_QUEUE_LOCK:
             if _ONLINE_WORKER is worker:
                 _PENDING_ONLINE_IDS.discard(identity_id)
+                _ASKED_MEANWHILE.pop(identity_id, None)
 
 
 def submit_online_sources_background(
@@ -538,9 +578,10 @@ def submit_online_sources_background(
     """Submit one online enrichment run to the process-wide serial worker."""
     with _ONLINE_QUEUE_LOCK:
         if identity_id in _PENDING_ONLINE_IDS:
-            # A queued run covers this one, but a run waiting for a busy service must learn of it.
-            if identity_id in _ASKED_WHILE_WAITING:
-                _ASKED_WHILE_WAITING[identity_id].update(scheduled_keys)
+            # One job per identity: the one queued or running takes this request over.
+            asked = _ASKED_MEANWHILE.setdefault(identity_id, _Asked())
+            asked.keys.update(scheduled_keys)
+            asked.max_age = _strictest(asked.max_age, article_max_age)
             return None
         _PENDING_ONLINE_IDS.add(identity_id)
         try:
@@ -665,8 +706,13 @@ def retry_identity_source(
             record_state(database, identity_id, key, SourceResult("unavailable", "online_disabled"))
             database.commit()
         else:
+            # Wikipedia and Commons start from the Wikidata item: without the one of the present
+            # name (renamed while the switch was off), look for it first.
+            needs_item = key in {"wikipedia", "commons"} and (
+                current_wikidata_item(database, identity) is None
+            )
             cascade_keys: tuple[str, ...] = (
-                ("wikidata", "wikipedia", "commons") if key == "wikidata" else (key,)
+                ("wikidata", "wikipedia", "commons") if key == "wikidata" or needs_item else (key,)
             )
             scheduled = schedule_online_sources(
                 background_tasks,

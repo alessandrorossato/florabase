@@ -43,6 +43,8 @@ from florabase.species_articles import service as species_articles_service
 from florabase.species_articles.fetch import ArticleNotUsableError, fetch_article
 from florabase.species_articles.service import ArticleReader
 from florabase.taxonomy.model import WfoLink
+from florabase.taxonomy.schemas import TaxonomyEvidence
+from florabase.taxonomy.staleness import name_key, species_changed
 
 if TYPE_CHECKING:
     from florabase.enrichment_sources.registry import RunContext
@@ -180,9 +182,17 @@ def _extract_p18_image(entity: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _wikidata_state_details(database: Session, identity_id: UUID) -> dict[str, object] | None:
-    row = database.get(EnrichmentSourceState, (identity_id, "wikidata"))
+def current_wikidata_item(
+    database: Session, identity: BotanicalIdentity
+) -> dict[str, object] | None:
+    """The Wikidata item found for the identity's present name.
+
+    An item found for an earlier name, or before the name was recorded, counts as missing.
+    """
+    row = database.get(EnrichmentSourceState, (identity.id, "wikidata"))
     if row is None or not isinstance(row.details, dict):
+        return None
+    if row.details.get("scientific_name") != identity.scientific_name:
         return None
     qid = row.details.get("qid")
     if not isinstance(qid, str) or not _QID_RE.match(qid):
@@ -313,6 +323,26 @@ class GbifOnlineSource:
         return SourceResult("linked")
 
 
+def _taxon_statement(database: Session, identity: BotanicalIdentity) -> tuple[str, str] | None:
+    """The confirmed identifier Wikidata can match, if it still is the identity's own species.
+
+    A rename leaves the WFO and GBIF links of the old name in place until somebody looks again.
+    """
+    wfo_link = database.get(WfoLink, identity.id)
+    if wfo_link is not None and not species_changed(
+        TaxonomyEvidence.model_validate(wfo_link.evidence), identity
+    ):
+        return "P7715", wfo_link.external_id
+    gbif_link = external_botany_service.get_link(database, identity.id)
+    # A GBIF link does not say which name it was confirmed for, so its own names must match.
+    if gbif_link is not None and name_key(identity.scientific_name) in {
+        name_key(gbif_link.canonical_name or gbif_link.scientific_name),
+        name_key(gbif_link.accepted_name),
+    }:
+        return wikidata_gbif_statement(gbif_link.external_id)
+    return None
+
+
 def wikidata_gbif_statement(external_id: str) -> tuple[str, str]:
     """GBIF's older numeric keys are P846; its newer ones are Catalogue of Life ids (P10585)."""
     return ("P846" if external_id.isdigit() else "P10585"), external_id
@@ -334,18 +364,15 @@ class WikidataOnlineSource:
         if identity is None or identity.merged_into_id is not None:
             return SourceResult("not_found", "identity_not_found")
 
-        wfo_link = database.get(WfoLink, identity_id)
-        if wfo_link is not None:
-            prop, external_id = "P7715", wfo_link.external_id
-        else:
-            gbif_link = external_botany_service.get_link(database, identity_id)
-            if gbif_link is None:
-                return SourceResult(
-                    "not_found",
-                    "taxon_id_missing",
-                    "Link WFO or GBIF first so Wikidata can match by taxon identifier.",
-                )
-            prop, external_id = wikidata_gbif_statement(gbif_link.external_id)
+        scientific_name = identity.scientific_name
+        statement = _taxon_statement(database, identity)
+        if statement is None:
+            return SourceResult(
+                "not_found",
+                "taxon_id_missing",
+                "Link WFO or GBIF first so Wikidata can match by taxon identifier.",
+            )
+        prop, external_id = statement
 
         client = context.http_client()
         try:
@@ -403,10 +430,18 @@ class WikidataOnlineSource:
             )
 
         locked_identity = database.scalar(
-            select(BotanicalIdentity).where(BotanicalIdentity.id == identity_id).with_for_update()
+            select(BotanicalIdentity)
+            .where(BotanicalIdentity.id == identity_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
-        if locked_identity is None or locked_identity.merged_into_id is not None:
+        if (
+            locked_identity is None
+            or locked_identity.merged_into_id is not None
+            or locked_identity.scientific_name != scientific_name
+        ):
             return SourceResult("not_found", "identity_not_found")
+        species_articles_service.drop_articles_of_other_items(database, identity_id, qid)
 
         languages = online_enrichment_languages(database)
         existing_languages = set(
@@ -435,6 +470,7 @@ class WikidataOnlineSource:
 
         details: dict[str, object] = {
             "qid": qid,
+            "scientific_name": scientific_name,
             "sitelinks": _extract_sitelinks(entity),
             "image": _extract_p18_image(entity),
         }
@@ -474,7 +510,7 @@ class WikipediaOnlineSource:
 
         scientific_name = identity.scientific_name
 
-        wd_details = _wikidata_state_details(database, identity_id)
+        wd_details = current_wikidata_item(database, identity)
         if wd_details is None:
             return SourceResult(
                 "not_found",
@@ -704,7 +740,7 @@ class CommonsOnlineSource:
         if get_identity_cover(database, identity_id) is not None:
             return SourceResult("linked")
 
-        wd_details = _wikidata_state_details(database, identity_id)
+        wd_details = current_wikidata_item(database, identity)
         if wd_details is None:
             return SourceResult(
                 "not_found",

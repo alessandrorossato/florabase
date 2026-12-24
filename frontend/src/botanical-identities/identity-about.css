@@ -210,8 +210,13 @@
 
   .identity-about__jump {
     display: none;
-    gap: var(--space-1);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-2);
     font: var(--type-label);
+  }
+
+  .identity-about__jump label {
+    grid-column: 1 / -1;
   }
 
   .identity-about__skeleton {

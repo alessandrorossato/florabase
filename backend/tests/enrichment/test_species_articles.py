@@ -368,33 +368,58 @@ def test_the_queue_waits_for_a_rate_limit_and_asks_only_for_what_is_missing(
     assert len(_run_job(monkeypatch, [{"wikipedia": limited}])) == 1
 
 
-def test_a_retry_pressed_during_the_wait_is_not_lost(monkeypatch: pytest.MonkeyPatch) -> None:
-    ages: list[Any] = []
-    answers = [{"wikipedia": SourceResult("unavailable", "rate_limited")}, {}]
-    asked: list[Any] = []
+@pytest.mark.parametrize("moment", ["queued", "running", "waiting"])
+def test_a_request_for_a_busy_identity_joins_its_job(
+    monkeypatch: pytest.MonkeyPatch, moment: str
+) -> None:
+    limited = {"wikipedia": SourceResult("unavailable", "rate_limited")}
+    answers = [limited if moment == "waiting" else {}, {}]
+    runs: list[tuple[Any, Any]] = []
+    worker = MagicMock()
+
+    def press() -> None:
+        # The owner presses "Get the article", which starts from Wikidata.
+        future = service.submit_online_sources_background(
+            IDENTITY_ID,
+            None,
+            MagicMock(),
+            MagicMock(),
+            scheduled_keys=("wikidata", "wikipedia"),
+            article_max_age=ALWAYS_ASK,
+        )
+        assert future is None
 
     def fake_run(*_a: Any, **kwargs: Any) -> dict[str, SourceResult]:
-        asked.append(kwargs["only_keys"])
-        ages.append(kwargs["article_max_age"])
+        runs.append((kwargs["only_keys"], kwargs["article_max_age"]))
+        if moment == "running" and len(runs) == 1:
+            press()
         return answers.pop(0)
 
     def wait(_seconds: float) -> bool:
-        # The owner presses "Get the article" meanwhile, which starts from Wikidata.
-        future = service.submit_online_sources_background(
-            IDENTITY_ID, None, MagicMock(), MagicMock(), scheduled_keys=("wikidata", "wikipedia")
-        )
-        assert future is None
+        press()
         return False
 
     monkeypatch.setattr(service, "run_online_sources_background", fake_run)
     monkeypatch.setattr(service, "cooldown_seconds", lambda: 30.0)
     monkeypatch.setattr(service, "_ONLINE_STOP", SimpleNamespace(wait=wait))
     monkeypatch.setattr(service, "MAX_RATE_LIMIT_WAIT_SECONDS", 900.0)
+    monkeypatch.setattr(service, "_ONLINE_WORKER", worker)
     monkeypatch.setattr(service, "_PENDING_ONLINE_IDS", {IDENTITY_ID})
-    service._run_serialized_online_job(MagicMock(), IDENTITY_ID, None, MagicMock(), MagicMock())
-    assert asked == [None, ("wikidata", "wikipedia")]
-    assert ages == [None, ALWAYS_ASK]
-    assert service._ASKED_WHILE_WAITING == {}
+    if moment == "queued":
+        press()
+    service._run_serialized_online_job(worker, IDENTITY_ID, None, MagicMock(), MagicMock())
+    if moment == "queued":
+        assert runs == [(None, ALWAYS_ASK)]
+    else:
+        assert runs == [(None, None), (("wikidata", "wikipedia"), ALWAYS_ASK)]
+    assert service._ASKED_MEANWHILE == {}
+    assert not service._PENDING_ONLINE_IDS
+
+
+def test_a_request_without_an_age_does_not_ask_wikipedia_again() -> None:
+    assert service._strictest(None, None) is None
+    assert service._strictest(None, RECENT) == RECENT
+    assert service._strictest(RECENT, ALWAYS_ASK) == ALWAYS_ASK
 
 
 @pytest.mark.parametrize(
@@ -411,6 +436,8 @@ def test_an_error_inside_a_normal_answer_is_not_an_empty_result(
     with pytest.raises(OnlineSourceUnavailableError) as error:
         run_async(client.get_json("https://www.wikidata.org/w/api.php"))
     assert error.value.code == code
+    assert (online_client.cooldown_seconds() > 0) == (code == "rate_limited")
+    online_client.reset_host_limits()
     missing = {"error": {"code": "no-such-entity"}}
     client = _client(lambda _request: httpx.Response(200, json=missing))
     assert run_async(client.get_json("https://www.wikidata.org/w/api.php")) == missing
@@ -579,7 +606,7 @@ def _merge(source: str | None, survivor: str | None) -> tuple[dict[str, object],
             botanical_identity_id=source_id,
             language=lang,
             article_id=uuid7(),
-            scientific_name="Acer",
+            scientific_name="Acer palmatum",
             wikidata_item="Q1",
         )
         for lang in ("en", "it")

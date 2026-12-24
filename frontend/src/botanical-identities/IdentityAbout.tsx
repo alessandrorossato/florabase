@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { AsyncBoundary } from "../components/async/AsyncBoundary";
 import { Skeleton, SkeletonText } from "../components/async/Skeleton";
@@ -42,38 +42,39 @@ function contentsOf(article: SpeciesArticle) {
 /** Narrow screens: the contents above the article. The CSS shows this one or the list. */
 function ContentsSelect({ article }: { article: SpeciesArticle }) {
   const id = useId();
-  const [chosen, setChosen] = useState("");
-  const pointer = useRef(false);
+  const [chosen, setChosen] = useState(ABOUT_START);
   if (article.groups.length < 2) return null;
+  // A new version of the article can lack the chosen section.
+  const entries = contentsOf(article);
+  const target = entries.some((entry) => entry.id === chosen)
+    ? chosen
+    : ABOUT_START;
   return (
-    <div className="identity-about__jump">
+    <form
+      className="identity-about__jump"
+      onSubmit={(event) => {
+        event.preventDefault();
+        scrollTo(target)?.focus({ preventScroll: true });
+      }}
+    >
       <label htmlFor={id}>{t("contents.heading")}</label>
       <select
         id={id}
-        value={chosen}
-        onPointerDown={() => {
-          pointer.current = true;
-        }}
-        onKeyDown={(event) => {
-          pointer.current = false;
-          if (event.key === "Enter" && chosen)
-            scrollTo(chosen)?.focus({ preventScroll: true });
-        }}
+        value={target}
         onChange={(event) => {
           setChosen(event.target.value);
-          const target = scrollTo(event.target.value);
-          // Arrow keys change a closed menu one step at a time: there, Enter moves the focus.
-          if (pointer.current) target?.focus({ preventScroll: true });
         }}
       >
-        <option value="">{t("contents.choose")}</option>
-        {contentsOf(article).map((entry) => (
+        {entries.map((entry) => (
           <option key={entry.id} value={entry.id}>
             {entry.label}
           </option>
         ))}
       </select>
-    </div>
+      <button className="button-secondary" type="submit">
+        {t("contents.go")}
+      </button>
+    </form>
   );
 }
 

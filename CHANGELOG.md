@@ -26,6 +26,9 @@ is refused while notes written in **About** exist, so that they are not lost.
   keys, so Wikidata, Wikipedia and photo suggestions reported "not found" for new GBIF links. A busy
   Wikidata search is no longer reported as "not found" either. Use **Refresh all sources** on the
   affected identities.
+- **A renamed identity no longer keeps the old species' data sources:** Wikidata, Wikipedia and photo
+  suggestions used the World Flora Online or GBIF link of the old name. They now wait until the
+  identity has a link for its present name.
 
 ## v0.1.0-beta.16 — 2026-12-24
 

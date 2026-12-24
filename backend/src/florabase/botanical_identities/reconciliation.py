@@ -1190,8 +1190,10 @@ def correct_accepted_name(
                     ),
                 )
 
+                keep_articles_after_correction(
+                    database, identity.id, identity.scientific_name, payload.scientific_name
+                )
                 identity.scientific_name = payload.scientific_name
-                keep_articles_after_correction(database, identity.id, payload.scientific_name)
                 identity.cultivar_name = payload.cultivar_name
                 if payload.common_name is not None:
                     apply_legacy_common_name_update(

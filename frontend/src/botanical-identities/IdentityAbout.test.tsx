@@ -1,7 +1,6 @@
 import {
   act,
   cleanup,
-  fireEvent,
   render,
   screen,
   waitFor,
@@ -191,23 +190,17 @@ test("ENRICHMENT-009 jumps to a section from the list and from the phone menu", 
   expect(screen.getByRole("heading", { name: "Uses" })).toHaveFocus();
 
   const menu = screen.getByRole("combobox", { name: "On this page" });
-  await user.selectOptions(menu, "Introduction");
-  expect(document.getElementById("about-start")).toHaveFocus();
-  // With the keyboard the menu keeps the focus until Enter.
-  menu.focus();
-  await user.keyboard("{ArrowDown}");
-  fireEvent.change(menu, { target: { value: "about-history" } });
-  expect(menu).toHaveFocus();
-  await user.keyboard("{Enter}");
+  const go = screen.getByRole("button", { name: "Go" });
+  await user.selectOptions(menu, "History and name");
+  // Choosing alone moves nothing, so the arrow keys can walk through the menu.
+  expect(scrolled).toEqual(["about-uses"]);
+  await user.click(go);
   expect(
     screen.getByRole("heading", { name: "History and name" }),
   ).toHaveFocus();
-  expect(scrolled).toEqual([
-    "about-uses",
-    "about-start",
-    "about-history",
-    "about-history",
-  ]);
+  // The same section again, after reading on.
+  await user.click(go);
+  expect(scrolled).toEqual(["about-uses", "about-history", "about-history"]);
 });
 
 test("ENRICHMENT-009 opens a long section on request", async () => {

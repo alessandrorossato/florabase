@@ -202,6 +202,99 @@ def test_a_renamed_identity_never_shows_the_old_species(
         assert browser.about(identity)["article"] is not None
 
 
+def _switch_off(browser: _Browser) -> None:
+    browser.call("PUT", "/enrichment-sources/online", {"enabled": False})
+
+
+def test_a_rename_offline_does_not_bring_the_old_item_back(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        identity = browser.create("Acer palmatum")
+        assert browser.about(identity)["article"] is not None
+        _switch_off(browser)
+        _names(browser, identity, scientific_name="Quercus robur")
+        _switch_on(browser)
+        for key in ("wikipedia", "commons"):
+            browser.call("POST", f"/botanical-identities/{identity}/enrichment-sources/{key}/retry")
+            assert browser.about(identity)["article"] is None
+
+
+def test_a_rename_online_does_not_follow_the_links_of_the_old_name(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        identity = browser.create("Acer palmatum")
+        _names(browser, identity, scientific_name="Quercus robur")
+        assert browser.about(identity)["article"] is None
+
+
+def test_another_wikidata_item_drops_the_article_of_the_first(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        identity = browser.create("Acer palmatum")
+        with Session(database_connection, join_transaction_mode="create_savepoint") as session:
+            # As if the article had been found before the WFO link was corrected.
+            session.execute(text("UPDATE identity_articles SET wikidata_item = 'Q1'"))
+            session.commit()
+        wikipedia.failure = httpx.Response(500)
+        browser.call("POST", f"/botanical-identities/{identity}/enrichment-sources/wikidata/retry")
+        assert browser.about(identity)["article"] is None
+
+
+def test_a_correction_and_a_merge_do_not_revive_a_hidden_article(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        corrected = browser.create("Acer palmatum")
+        duplicate = browser.create("Acer palmatum", "Osakazuki")
+        _switch_off(browser)
+        _names(browser, corrected, scientific_name="Quercus robur")
+        _names(browser, duplicate, scientific_name="Quercus petraea", cultivar_name=None)
+        browser.call(
+            "POST",
+            f"/botanical-identities/{corrected}/reconciliation/correct-name",
+            {
+                "scientific_name": "Quercus pedunculata",
+                "cultivar_name": None,
+                "source_provider": "operator",
+                "identity_updated_at": browser.call("GET", f"/botanical-identities/{corrected}")[
+                    "updated_at"
+                ],
+            },
+        )
+        assert browser.about(corrected)["article"] is None
+        survivor = browser.create("Quercus cerris")
+        _merge(browser, duplicate, survivor)
+        assert browser.about(survivor)["article"] is None
+
+
+def test_an_accepted_name_correction_keeps_the_article(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        identity = browser.create("Acer palmatum")
+        browser.call(
+            "POST",
+            f"/botanical-identities/{identity}/reconciliation/correct-name",
+            {
+                "scientific_name": "Acer amoenum",
+                "cultivar_name": None,
+                "source_provider": "operator",
+                "identity_updated_at": browser.call("GET", f"/botanical-identities/{identity}")[
+                    "updated_at"
+                ],
+            },
+        )
+        assert browser.about(identity)["article"]["title"] == "Acer palmatum"
+
+
 def test_an_old_article_is_reused_until_the_owner_asks(
     database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
 ) -> None:

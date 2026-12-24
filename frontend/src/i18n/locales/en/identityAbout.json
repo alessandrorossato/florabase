@@ -18,7 +18,7 @@
   "check.saved": "A newer version was saved.",
   "check.slow": "Wikipedia is taking its time. Florabase keeps trying; come back in a few minutes.",
   "check.turnedOff": "Wikipedia is turned off for this identity or in Data sources.",
-  "contents.choose": "Choose a section…",
+  "contents.go": "Go",
   "contents.heading": "On this page",
   "contents.introduction": "Introduction",
   "empty.hint": "Florabase reads the Wikipedia article once and keeps it here, so you can read it offline too.",

@@ -17,7 +17,10 @@ that the owner edits, with field-level provenance, so it is the wrong place for 
    any more is deleted. The profile description keeps its ADR 0024 behaviour. A link records the
    scientific name and the Wikidata item it was made for: after a rename the tab does not show the
    old species' article, even with online enrichment off. An accepted-name correction and a merge are
-   the owner saying "same species", so they keep the link.
+   the owner saying "same species", so they keep the links that were valid for the name before; a link
+   hidden by an earlier rename stays hidden. The Wikidata item is kept with the name it was found for,
+   and is looked for only through a WFO or GBIF link that still belongs to the present name. When a
+   species gets another item, the articles of the first one go.
 2. **Plain text only.** The article comes from the MediaWiki `extracts` API as plain text with
    section headings. Florabase stores and shows text, never HTML, and drops references, galleries and
    link lists. The parser, not the browser, decides the structure.
@@ -29,12 +32,14 @@ that the owner edits, with field-level provenance, so it is the wrong place for 
    that is already saved is reused at any age: a new identity of the same species never replaces it.
    A refresh of all sources asks again when the article is more than 24 hours old, and the button in
    the tab always asks. A failed request keeps the saved article. No lock is held during the download;
-   the identity is checked again before the article is saved.
+   the identity is checked again before the article is saved. One job per identity: what is asked
+   while it is queued or running joins it, so a request is neither lost nor run twice at once.
 5. **Per-host spacing.** Whole articles make a bulk run heavier, so spacing and the `Retry-After`
    cooldown after 429 and 503 are kept per host for the whole process, not per run.
 6. **Notes belong to the owner.** No source writes `identity_notes`. Saving names the version it
-   started from, and a version changed on another device is refused, not overwritten. A merge joins the notes of both
-   identities, or stops if the result would be too long. The delete preview counts them. Migration
+   started from, and a version changed on another device is refused, not overwritten. A merge joins
+   the notes of both identities, or stops if the result would be too long. The delete preview counts
+   them. Migration
    `20261224_0064` refuses to downgrade while any exist; saved articles can be fetched again, so they
    do not block it.
 7. **No inferred advice.** Medicinal and food sections carry one fixed line saying that the source

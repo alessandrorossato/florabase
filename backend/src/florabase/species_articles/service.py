@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid7
 
-from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -102,8 +102,19 @@ def reuse_article(
     if max_age == ALWAYS_ASK:
         return None
     lock_articles(database)
-    query = select(SpeciesArticle).where(
-        SpeciesArticle.language == language, SpeciesArticle.title == title
+    # Wikidata can name a page that redirects: the article is then saved under its own title, and
+    # found through an identity that already reads it for the same item.
+    same_item = select(IdentityArticle.article_id).where(
+        IdentityArticle.language == language,
+        IdentityArticle.wikidata_item == reader.wikidata_item,
+    )
+    query = (
+        select(SpeciesArticle)
+        .where(
+            SpeciesArticle.language == language,
+            or_(SpeciesArticle.title == title, SpeciesArticle.id.in_(same_item)),
+        )
+        .order_by((SpeciesArticle.title == title).desc(), SpeciesArticle.retrieved_at.desc())
     )
     if max_age is not None:
         query = query.where(SpeciesArticle.retrieved_at > datetime.now(UTC) - max_age)
@@ -144,14 +155,36 @@ def save_article(
     link_article(database, reader, article)
 
 
-def keep_articles_after_correction(database: Session, identity_id: UUID, name: str) -> None:
-    """An accepted-name correction renames the same species, so its articles stay."""
+def keep_articles_after_correction(
+    database: Session, identity_id: UUID, previous_name: str, name: str
+) -> None:
+    """An accepted-name correction renames the same species, so its articles stay.
+
+    Articles already hidden, because they came with a name before that, stay hidden.
+    """
     database.execute(
         update(IdentityArticle)
-        .where(IdentityArticle.botanical_identity_id == identity_id)
+        .where(
+            IdentityArticle.botanical_identity_id == identity_id,
+            IdentityArticle.scientific_name == previous_name,
+        )
         .values(scientific_name=name)
         .execution_options(synchronize_session=False)
     )
+
+
+def drop_articles_of_other_items(database: Session, identity_id: UUID, wikidata_item: str) -> None:
+    """The species has another Wikidata item now, so articles found through the old one go."""
+    lock_articles(database)
+    database.execute(
+        delete(IdentityArticle)
+        .where(
+            IdentityArticle.botanical_identity_id == identity_id,
+            IdentityArticle.wikidata_item != wikidata_item,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    _delete_unread(database)
 
 
 def delete_unread_articles(database: Session) -> None:
@@ -305,6 +338,7 @@ def merge_identity_about(
 
     lock_articles(database)
     survivor = database.get_one(BotanicalIdentity, survivor_id)
+    source_name = database.get_one(BotanicalIdentity, source_id).scientific_name
     kept = set(
         database.scalars(
             select(IdentityArticle.language).where(
@@ -320,7 +354,8 @@ def merge_identity_about(
         )
     )
     for link in links:
-        if link.language not in kept:
+        # A link from before a rename is another species: it goes with the duplicate.
+        if link.scientific_name == source_name and link.language not in kept:
             # The owner says that both are one species, so the article follows the survivor's name.
             database.merge(
                 IdentityArticle(
