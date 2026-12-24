@@ -2,6 +2,23 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — Species article and notes, part 1 (`ENRICHMENT-009`)
+
+- On `feat/enrichment-009` from `origin/main` `834c3225` (writer `claude-enrichment-009`; migration
+  `20261224_0064`, three new tables, downgrade refused while notes exist). The **About** tab of a
+  botanical identity shows the saved Wikipedia article by topic, its source, and the owner's notes.
+  [ADR 0027](decisions/0027-species-articles.md) and the
+  [feature guide](features/explore/species-about.md) hold the decisions and the contract.
+- The online client now spaces requests per host across the whole process and waits out `Retry-After`
+  after 429 and 503.
+- Two faults found while trying it against the real services: `wikidata` now recognises GBIF's new
+  Catalogue of Life keys (`P10585`), and an error inside a normal MediaWiki answer is no longer taken
+  as "nothing found".
+- Golden baselines: three empty tables in both profiles. The comprehensive baseline also takes the
+  native-range proposal and application hashes of the `v3` country crosswalk that beta.16 introduced;
+  that manual check had not been run since.
+- Open: part 2 (classification explained, choosing another article, another language, demo articles).
+
 ## 2026-12-24 — Batch beta17-a (first of beta.17)
 
 - `ci/batch-beta17-a` from `origin/main` `834c3225`: Provenance sites in the map layout, the Native ranges bar

@@ -48,6 +48,7 @@ from florabase.enrichment_sources.schemas import (
     SourceSettingWrite,
 )
 from florabase.native_range_enrichment.source import WcvpSource
+from florabase.species_articles.service import RECENT
 from florabase.taxonomy.source import WfoSource
 
 router = APIRouter(tags=["enrichment sources"])
@@ -324,6 +325,7 @@ def refresh(
             context,
             identity_id,
             session_factory=session_factory,
+            article_max_age=RECENT,
         )
         return service.identity_sources(context, identity_id, online_pending_override=scheduled)
     except service.SourceNotFoundError as error:

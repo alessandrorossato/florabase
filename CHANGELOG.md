@@ -7,6 +7,19 @@ to know.
 
 ## Unreleased
 
+This version has a database migration (`20261224_0064`). It only adds tables. Going back to beta.16
+is refused while notes written in **About** exist, so that they are not lost.
+
+### Added
+
+- **Read about a species (`ENRICHMENT-009`):** a botanical identity has a new **About** tab with the
+  Wikipedia article of the species, arranged by topic: history and name, uses, particular features,
+  description, cultivation, distribution and classification. The article is saved on your server, so
+  the app can show it offline. The tab always names the article, its authors, the licence and the
+  version, and looks for a newer one only when you ask. **My notes** holds your own text, which no
+  update touches. It works when online enrichment is on; for identities you already have, open
+  **About** and press **Get the article**, or use **Refresh all sources**.
+
 ### Changed
 
 - **Provenance sites looks and works like the maps:** key numbers, a larger map and the list beside it.
@@ -33,6 +46,15 @@ to know.
   what was deleted.
 - A record whose label has no letters or digits, such as `***`, can be deleted together with its
   dependent records: type the label exactly as it is.
+- **Wikidata finds species again without a World Flora Online link:** GBIF changed the form of its
+  keys, so Wikidata, Wikipedia and photo suggestions reported "not found" for new GBIF links. A busy
+  Wikidata search is no longer reported as "not found" either. Use **Refresh all sources** on the
+  affected identities.
+- **A renamed identity no longer keeps the old species' data sources:** Wikidata, Wikipedia and photo
+  suggestions used the World Flora Online or GBIF link of the old name. They now say that the link
+  is for another name, and work again once World Flora Online is linked to the present one. The same
+  goes for a GBIF link you confirmed by hand when neither its name nor its accepted name is the
+  identity's.
 
 ## v0.1.0-beta.16 — 2026-12-24
 

@@ -22,7 +22,7 @@ from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_profiles.model import BotanicalProfile
 from florabase.collection_photos.service import CollectionPhotoError
 from florabase.core.config import CookieMode, Environment, Settings
-from florabase.enrichment_sources import api, online_sources, service
+from florabase.enrichment_sources import api, online_client, online_sources, service
 from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.online_client import (
     OnlineHttpClient,
@@ -51,7 +51,10 @@ from florabase.enrichment_sources.state import (
     online_enrichment_prompt_needed,
 )
 from florabase.external_botany import service as external_botany_service
+from florabase.species_articles import service as species_articles_service
+from florabase.species_articles.fetch import FetchedArticle
 from florabase.taxonomy.model import WfoLink
+from florabase.taxonomy.source import WfoMetadata
 
 # Built in parts: the release disclosure check refuses a literal address in the feature diff.
 CONTACT = "garden" + "@" + "example.org"
@@ -104,6 +107,21 @@ def _context(
         online_transport=transport,
         request_delay_seconds=0.0,
     )
+
+
+def _article_payload(title: str) -> dict[str, object]:
+    return {
+        "query": {
+            "pages": [
+                {
+                    "pageid": 4242,
+                    "title": title,
+                    "revisions": [{"revid": 123456789, "timestamp": "2026-11-02T08:15:00Z"}],
+                    "extract": f"{title} is a tree.\n\n== Uses ==\nGardens.",
+                }
+            ]
+        }
+    }
 
 
 def _gbif_exact_payload(
@@ -245,6 +263,14 @@ def test_http_client_etiquette_and_error_mapping() -> None:
     assert rate_error.value.code == "rate_limited"
     assert "120" in rate_error.value.message
 
+    # The service asked for two minutes: until then it is not asked again, whoever wants it.
+    asked = len(seen_headers)
+    with pytest.raises(OnlineRateLimitedError):
+        asyncio.run(client.get_json("https://www.wikidata.org/ok"))
+    assert len(seen_headers) == asked
+    assert 119 <= online_client.cooldown_seconds() <= 120
+    online_client.reset_host_limits()
+
     for path, expected_code in (
         ("/server", "upstream_unavailable"),
         ("/bad", "upstream_rejected"),
@@ -367,6 +393,26 @@ def test_gbif_source_deterministic_rules(monkeypatch: pytest.MonkeyPatch) -> Non
     assert err_res.status == "unavailable"
 
 
+def _wfo_link(external_id: str) -> SimpleNamespace:
+    taxon = {
+        "source_taxon_id": external_id,
+        "parent_source_taxon_id": None,
+        "scientific_name": "Acer palmatum",
+        "authorship": "Thunb.",
+        "rank": "species",
+        "taxonomic_status": "accepted",
+        "accepted_source_taxon_id": None,
+    }
+    evidence = {
+        "source": WfoMetadata(retrieved_at="2026-10-09T14:48:29Z").model_dump(mode="json"),
+        "taxon": taxon,
+        "classification": [taxon],
+        "identity_updated_at": "2026-12-01T00:00:00Z",
+        "identity_scientific_name": "Acer palmatum",
+    }
+    return SimpleNamespace(external_id=external_id, evidence=evidence)
+
+
 def test_wikidata_source_p7715_p846_and_empty_language_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -389,7 +435,7 @@ def test_wikidata_source_p7715_p846_and_empty_language_only(
             if model is BotanicalIdentity:
                 return identity
             if model is WfoLink:
-                return SimpleNamespace(external_id=wfo_id) if wfo_id else None
+                return _wfo_link(wfo_id) if wfo_id else None
             return settings_row
 
         db.get.side_effect = _get
@@ -421,7 +467,12 @@ def test_wikidata_source_p7715_p846_and_empty_language_only(
     monkeypatch.setattr(
         external_botany_service,
         "get_link",
-        lambda *_a: SimpleNamespace(external_id="3189863"),
+        lambda *_a: SimpleNamespace(
+            external_id="3189863",
+            scientific_name="Acer palmatum Thunb.",
+            canonical_name="Acer palmatum",
+            accepted_name=None,
+        ),
     )
     queries: list[str] = []
 
@@ -466,10 +517,37 @@ def test_wikidata_source_p7715_p846_and_empty_language_only(
     assert res.status == "linked"
     assert res.details == {
         "qid": "Q161364",
+        "scientific_name": "Acer palmatum",
         "sitelinks": {"en": "Acer palmatum"},
         "image": "Acer_palmatum.jpg",
     }
     assert added == [([("it", "Acero giapponese")], "wikidata")]
+
+
+@pytest.mark.parametrize(
+    ("canonical", "accepted", "usable"),
+    [
+        ("Acacia acuminata", None, True),
+        ("Racosperma acuminatum", "Acacia acuminata Benth.", True),
+        ("Racosperma acuminatum", "Acacia acuminata var. minor (Maiden) Benth.", False),
+        ("Acer palmatum", None, False),
+    ],
+)
+def test_a_gbif_link_counts_only_for_a_name_of_the_identity(
+    monkeypatch: pytest.MonkeyPatch, canonical: str, accepted: str | None, usable: bool
+) -> None:
+    identity = SimpleNamespace(id=IDENTITY_ID, scientific_name="Acacia acuminata")
+    link = SimpleNamespace(
+        external_id="G6RG",
+        scientific_name=f"{canonical} Author",
+        canonical_name=canonical,
+        accepted_name=accepted,
+    )
+    monkeypatch.setattr(external_botany_service, "get_link", lambda *_a: link)
+    db = MagicMock()
+    db.get.return_value = None
+    statement = online_sources._taxon_statement(db, cast(Any, identity))
+    assert statement == (("P10585", "G6RG") if usable else None)
 
 
 def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
@@ -494,7 +572,11 @@ def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
             if model is BotanicalIdentity:
                 return identity
             if model is EnrichmentSourceState:
-                return SimpleNamespace(details=wd_details) if wd_details else None
+                return (
+                    SimpleNamespace(details={"scientific_name": "Acer palmatum"} | wd_details)
+                    if wd_details
+                    else None
+                )
             if model is BotanicalProfile:
                 return (
                     SimpleNamespace(description=existing_description)
@@ -524,7 +606,20 @@ def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
         == "no_sitelink"
     )
 
-    # Existing user description -> linked without HTTP and never overwritten.
+    saved: list[FetchedArticle] = []
+    monkeypatch.setattr(species_articles_service, "reuse_article", lambda *_a, **_k: None)
+    monkeypatch.setattr(online_sources, "_still_reads", lambda *_a: True)
+    monkeypatch.setattr(
+        species_articles_service,
+        "save_article",
+        lambda _db, _id, article, **_k: saved.append(article),
+    )
+
+    # Existing user description -> never overwritten; only the full article is asked for.
+    def article_only(req: httpx.Request) -> httpx.Response:
+        assert req.url.path == "/w/api.php"
+        return _json_response(_article_payload("Acer palmatum"))
+
     assert (
         source.run(
             _context(
@@ -532,14 +627,16 @@ def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
                     wd_details={"qid": "Q1", "sitelinks": {"en": "Acer palmatum"}},
                     existing_description="My own garden note.",
                 ),
-                transport=_failing_transport(),
+                transport=httpx.MockTransport(article_only),
             ),
             IDENTITY_ID,
         ).status
         == "linked"
     )
 
-    # Disambiguation page -> not_found.
+    assert [article.title for article in saved] == ["Acer palmatum"]
+
+    # Disambiguation page -> not_found, and no second request for the article.
     disambig_t = httpx.MockTransport(
         lambda _r: _json_response(
             {"type": "disambiguation", "title": "Maple", "extract": "May refer to:"}
@@ -565,6 +662,8 @@ def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
 
     def wikipedia_handler(req: httpx.Request) -> httpx.Response:
         assert req.url.host == "en.wikipedia.org"
+        if req.url.path == "/w/api.php":
+            return _json_response(_article_payload("Acer palmatum"))
         return _json_response(
             {
                 "type": "standard",
@@ -609,7 +708,12 @@ def test_commons_source_suggests_without_attaching(monkeypatch: pytest.MonkeyPat
             if model is EnrichmentSourceState:
                 if isinstance(pk, tuple) and pk[1] == "wikidata":
                     return (
-                        SimpleNamespace(status="linked", details=wd_details) if wd_details else None
+                        SimpleNamespace(
+                            status="linked",
+                            details={"scientific_name": "Acer palmatum"} | wd_details,
+                        )
+                        if wd_details
+                        else None
                     )
                 return None
             return None
@@ -1022,7 +1126,10 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
             if model is EnrichmentSourceState:
                 if isinstance(pk, tuple) and pk[1] == "wikidata":
                     return (
-                        SimpleNamespace(status="linked", details=wd_details)
+                        SimpleNamespace(
+                            status="linked",
+                            details={"scientific_name": "Acer palmatum"} | wd_details,
+                        )
                         if wd_details is not None
                         else None
                     )
@@ -1038,6 +1145,7 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
 
     # Wikipedia fallback: fetches sitelinks by QID and handles 404/500/empty.
     wiki = WikipediaOnlineSource()
+    monkeypatch.setattr(species_articles_service, "reuse_article", lambda *_a, **_k: None)
     wiki_fetch_404 = httpx.MockTransport(
         lambda req: (
             _json_response(
@@ -1067,7 +1175,10 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
     )
 
     wiki_empty = httpx.MockTransport(
-        lambda _req: _json_response({"type": "standard", "title": "Acer", "extract": "   "})
+        lambda _req: _json_response(
+            {"type": "standard", "title": "Acer", "extract": "   "}
+            | {"query": {"pages": [{"pageid": 1, "title": "Acer", "extract": "   "}]}}
+        )
     )
     assert (
         wiki.run(
@@ -1122,7 +1233,11 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
     # Wikidata skips label fallback equal to scientific_name and handles 500 cleanly.
     wd = WikidataOnlineSource()
     monkeypatch.setattr(
-        external_botany_service, "get_link", lambda *_a: SimpleNamespace(external_id="3189863")
+        external_botany_service,
+        "get_link",
+        lambda *_a: SimpleNamespace(
+            external_id="3189863", canonical_name="Acer palmatum", accepted_name=None
+        ),
     )
     db_wd = _make_db()
     assert (
@@ -1232,7 +1347,9 @@ def test_commons_dismiss_sticks_and_image_url_uses_special_filepath(
                 return identity
             if name == "EnrichmentSourceState":
                 if isinstance(key, tuple) and key[1] == "wikidata":
-                    return SimpleNamespace(status="linked", details=wd_details)
+                    return SimpleNamespace(
+                        status="linked", details={"scientific_name": "Acer palmatum"} | wd_details
+                    )
                 if isinstance(key, tuple) and key[1] == "commons":
                     return commons_state
             return None

@@ -413,6 +413,7 @@ DEMO_GET_ROUTE_CLASSIFICATIONS: dict[str, str] = {
     "/api/v1/botanical-identities/{botanical_identity_id}/reconciliation": "public_read",
     "/api/v1/botanical-identities/{botanical_identity_id}/synonyms": "public_read",
     "/api/v1/botanical-identities/{botanical_identity_id}/usage": "public_read",
+    "/api/v1/botanical-identities/{botanical_identity_id}/about": "public_read",
     "/api/v1/botanical-identities/{identity_id}/enrichment-sources": "public_read",
     "/api/v1/botanical-identities/{identity_id}/enrichment-sources/diagnostics": "demo_blocked",
     "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/areas": "public_read",

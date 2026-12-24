@@ -19,6 +19,7 @@ from florabase.botanical_matching.normalizer import (
 )
 from florabase.botanical_matching.schemas import CandidateEvidence
 from florabase.enrichment_sources.model import EnrichmentSourceState
+from florabase.enrichment_sources.online_sources import wikidata_gbif_statement
 from florabase.enrichment_sources.registry import SOURCES, RunContext
 from florabase.enrichment_sources.schemas import (
     DiagnosticCandidate,
@@ -207,7 +208,7 @@ def _matcher_input_for_source(
         if wfo_link is not None:
             return f"P7715={wfo_link.external_id}"
         if gbif_external_id is not None:
-            return f"P846={gbif_external_id}"
+            return "=".join(wikidata_gbif_statement(gbif_external_id))
         return None
     if source_key in {"wikipedia", "commons"}:
         return wikidata_qid

@@ -11,4 +11,5 @@ Taxonomy, phylogeny, lineage explorer, shared media library, species distributio
 - [Shared media library — ATTACHMENT-005](media-library.md) — Shared media library, local/external attachments, fetch safety, and primary imagery (ATTACHMENT-005).
 - [Reviewable structured native-range enrichment (ENRICHMENT-001)](native-range-enrichment.md) — Reviewable structured native-range proposals from local WCVP snapshots (ENRICHMENT-001).
 - [Native ranges (EXPLORE-002)](native-ranges-explore.md) — Collection-aware native range maps using bundled Natural Earth and CLDR geography (EXPLORE-002).
+- [Species article and notes (ENRICHMENT-009)](species-about.md) — The About tab of a botanical identity: saved Wikipedia article by topic, its source, and the owner's notes (ENRICHMENT-009).
 - [Species distribution (EXPLORE-001)](species-distribution.md) — Collection-aware species occurrence density maps via on-demand GBIF queries (EXPLORE-001).

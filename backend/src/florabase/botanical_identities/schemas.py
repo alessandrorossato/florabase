@@ -518,6 +518,7 @@ IdentityUsageKind = Literal[
     "reconciliation_history",
     "historical_names_origin",
     "enrichment_evidence",
+    "identity_notes",
 ]
 IdentityUsageCategory = Literal["collection", "media", "history", "enrichment"]
 IdentityUsageDisposition = Literal["blocks", "remove_on_confirm", "auto_purge"]

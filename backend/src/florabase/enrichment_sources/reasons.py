@@ -32,6 +32,7 @@ KNOWN_REASON_CODES: frozenset[str] = frozenset(
         # Prerequisite / dependency missing
         "taxonomy_link_missing",
         "taxon_id_missing",
+        "taxon_id_other_name",
         "wikidata_item_missing",
         # No match
         "no_match_found",

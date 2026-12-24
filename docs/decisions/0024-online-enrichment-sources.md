@@ -92,6 +92,11 @@ saving a botanical identity must never block on external network latency or lose
   `references_setup=AUTO`, `ReferenceSetupCoordinator` triggers a batched background re-run on the
   shared serial worker (`actor=None`, `user_id=None`), cascading WCVP and online sources when WFO
   links and the online switch is on.
+- **2026-12-24 (`ENRICHMENT-009`):** GBIF now answers with Catalogue of Life keys (such as `G6RG`),
+  which Wikidata holds under `P10585`; only the older numeric keys are `P846`. The `wikidata` source
+  picks the property from the shape of the key. A MediaWiki answer with status 200 and an `error`
+  (for example a busy search) is `unavailable`, no longer `not_found`. Whole articles are described in
+  [ADR 0027](0027-species-articles.md).
 - **2026-12-22 (`ONLINE-CONTACT-001`):** the User-Agent names the project site,
   `https://florabase.eu`, instead of the maintainer's GitHub repository, so no personal account name
   is sent. An operator may set `FLORABASE_ONLINE_CONTACT` (an email address or an `https://` URL,

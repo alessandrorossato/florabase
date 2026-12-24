@@ -1,0 +1,55 @@
+# ADR 0027: Species articles kept apart from the profile
+
+Status: accepted (`ENRICHMENT-009`). Extends [ADR 0024](0024-online-enrichment-sources.md).
+
+## Context
+
+ADR 0024 lets the Wikipedia source fill an empty profile description with a short extract. The owner
+also wants something to read about a species: history, uses, particular features. That is a whole
+article under CC BY-SA 4.0, written by others and changing over time. The profile holds short fields
+that the owner edits, with field-level provenance, so it is the wrong place for it.
+
+## Decision
+
+1. **Separate tables.** `species_articles` holds one row per Wikipedia article (language and page),
+   `identity_articles` links an identity to its article per language, and `identity_notes` holds the
+   owner's text. Identities of the same species share one article. An article that no identity reads
+   any more is deleted. The profile description keeps its ADR 0024 behaviour. A link records the
+   scientific name and the Wikidata item it was made for: after a rename the tab does not show the
+   old species' article, even with online enrichment off. An accepted-name correction and a merge are
+   the owner saying "same species", so they keep the links that were valid for the name before; a link
+   hidden by an earlier rename stays hidden. The Wikidata item is kept with the name it was found for,
+   and is looked for only through a WFO or GBIF link that still belongs to the present name. When a
+   species gets another item, the articles of the first one go.
+2. **Plain text only.** The article comes from the MediaWiki `extracts` API as plain text with
+   section headings. Florabase stores and shows text, never HTML, and drops references, galleries and
+   link lists. The parser, not the browser, decides the structure.
+3. **Grouped when read.** The article is stored in its own order. The topic of each section comes from
+   its heading (English and Italian words) at read time, so better rules need no new download. A
+   heading that is not recognised goes to "More from the article" and is never dropped silently.
+4. **Same switch, same background worker.** The article is fetched by the Wikipedia source after
+   Wikidata, never while an identity is being saved, and never with online enrichment off. An article
+   that is already saved is reused at any age: a new identity of the same species never replaces it.
+   A refresh of all sources asks again when the article is more than 24 hours old, and the button in
+   the tab always asks. A failed request keeps the saved article. No lock is held during the download;
+   the identity is checked again before the article is saved. One job per identity: what is asked
+   while it is queued or running joins it, so a request is neither lost nor run twice at once.
+5. **Per-host spacing.** Whole articles make a bulk run heavier, so spacing and the `Retry-After`
+   cooldown after 429 and 503 are kept per host for the whole process, not per run.
+6. **Notes belong to the owner.** No source writes `identity_notes`. Saving names the version it
+   started from, and a version changed on another device is refused, not overwritten. A merge joins
+   the notes of both identities, or stops if the result would be too long. The delete preview counts
+   them. Migration
+   `20261224_0064` refuses to downgrade while any exist; saved articles can be fetched again, so they
+   do not block it.
+7. **No inferred advice.** Medicinal and food sections carry one fixed line saying that the source
+   reports them. Florabase draws no safety statement from an article, nor from a missing warning.
+   Structured, reviewed cultivation or use data stays with `BOTANY-004`.
+
+## Consequences
+
+- CC BY-SA 4.0 asks for credit, a licence link and a notice of changes: the Source box is always shown
+  with the article, and the data export carries the article's provenance.
+- The database grows by the size of the articles, usually some tens of kilobytes each.
+- Topics are recognised only for English and Italian headings. Articles in other languages are shown
+  complete, mostly under "More from the article".

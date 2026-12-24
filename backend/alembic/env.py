@@ -59,6 +59,7 @@ from florabase.saved_views.model import SavedView
 from florabase.schedule.model import ScheduledActivity
 from florabase.seed_lots.model import SeedLot
 from florabase.sowings.model import GerminationObservation, Sowing
+from florabase.species_articles.model import IdentityArticle, IdentityNotes, SpeciesArticle
 from florabase.suppliers.model import Supplier
 from florabase.taxonomy.model import WfoLink
 
@@ -99,6 +100,10 @@ assert all(
     for model in (WcvpLink, NativeRangeRevision, NativeRangeProposal, NativeRangeApplication)
 )
 assert WfoLink.__table__.metadata is target_metadata
+assert all(
+    model.__table__.metadata is target_metadata
+    for model in (SpeciesArticle, IdentityArticle, IdentityNotes)
+)
 assert EnrichmentSourceState.__table__.metadata is target_metadata
 assert MaterialMovement.__table__.metadata is target_metadata
 assert Acquisition.__table__.metadata is target_metadata

@@ -26,6 +26,7 @@ export const KNOWN_REASON_CODES = [
   "identity_not_found",
   "taxonomy_link_missing",
   "taxon_id_missing",
+  "taxon_id_other_name",
   "wikidata_item_missing",
   "no_match_found",
   "wcvp_no_match",
@@ -163,6 +164,8 @@ export function reasonText(code: string | null | undefined): string | null {
       return t("reason.taxonomy_link_missing");
     case "taxon_id_missing":
       return t("reason.taxon_id_missing");
+    case "taxon_id_other_name":
+      return t("reason.taxon_id_other_name");
     case "wikidata_item_missing":
       return t("reason.wikidata_item_missing");
     case "no_match_found":
@@ -424,6 +427,7 @@ export function reasonAction(params: {
   if (
     code === "taxonomy_link_missing" ||
     code === "taxon_id_missing" ||
+    code === "taxon_id_other_name" ||
     status === "needs_review"
   ) {
     if (sourceKey === "gbif") {
