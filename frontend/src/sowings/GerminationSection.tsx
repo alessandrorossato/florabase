@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { DetailEmptyState } from "../components/DetailEmptyState";
 import { FieldLabel } from "../components/FieldLabel";
 import { Icon } from "../components/Icon";
@@ -75,6 +76,7 @@ export function GerminationSection({
   /** R5: Called only after the user explicitly clicks Align and confirms. */
   onAlignTotal?: (observedTotal: number) => Promise<void>;
 }) {
+  const canWrite = useCanWrite();
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
@@ -248,7 +250,7 @@ export function GerminationSection({
     Number.isSafeInteger(Number(detail.quantity.value)) &&
     Number(detail.quantity.value) > 0;
   const exactDate = detail.sowing_date?.precision === "day";
-  const canEdit = auth.state.status === "authenticated";
+  const canEdit = canWrite && auth.state.status === "authenticated";
   const hasDiscrepancy =
     summary.observed_cumulative_count > 0 &&
     detail.simple_germinated_count !== summary.observed_cumulative_count;

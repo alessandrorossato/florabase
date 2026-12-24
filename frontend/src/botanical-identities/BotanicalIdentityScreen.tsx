@@ -1,3 +1,5 @@
+import { WriteOnly } from "../components/WriteOnly";
+import { useCanWrite } from "../auth/useCanWrite";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
 import { keepAfterFailedRead } from "../components/async/asyncState";
@@ -181,6 +183,7 @@ function IdentityDetails({
   wcvpReady: boolean;
 }) {
   const { state: detailAuthState, capability, sessionExpired } = useAuth();
+  const canWrite = useCanWrite();
   const authorized =
     detailAuthState.status === "authenticated" && capability.isAuthorized();
   type IdentityTab = IdentitySection;
@@ -671,7 +674,7 @@ function IdentityDetails({
   return (
     <section
       aria-labelledby="identity-summary-title"
-      className={`collection-detail ui-detail-page identity-detail-stack record-detail-shell${editing ? " identity-detail-stack--editing" : ""}`}
+      className={`collection-detail ui-detail-page identity-detail-stack${editing ? " identity-detail-stack--editing" : ""}`}
     >
       {sourceAction && (
         <IdentitySourceAction
@@ -700,7 +703,7 @@ function IdentityDetails({
         />
       )}
       <div
-        className="collection-context-page"
+        className="collection-context-page record-detail-shell"
         inert={editing}
         aria-hidden={editing || undefined}
       >
@@ -1018,7 +1021,7 @@ function IdentityDetails({
                                     >
                                       <em>{row.scientific_name}</em>
                                       {row.status_kind === "operator_synonym" &&
-                                      csrfToken ? (
+                                      canWrite ? (
                                         <button
                                           type="button"
                                           className="ghost small"
@@ -1051,7 +1054,7 @@ function IdentityDetails({
                                   }}
                                 />
                               )}
-                              {hasSynonyms && csrfToken && !addingSynonym && (
+                              {hasSynonyms && canWrite && !addingSynonym && (
                                 <button
                                   type="button"
                                   className="ghost small"
@@ -1238,33 +1241,34 @@ function IdentityDetails({
                   </div>
                   <div className="record-overview-grid__activity">
                     <section
-                      className="identity-recent-history"
+                      className="activity-timeline activity-timeline--compact"
                       aria-labelledby="identity-recent-activity-heading"
                     >
-                      <h2
-                        id="identity-recent-activity-heading"
-                        className="facts-section__heading"
-                      >
-                        {t("botanicalIdentityScreen.recentActivity")}
-                      </h2>
+                      <div className="activity-timeline__header">
+                        <h2 id="identity-recent-activity-heading">
+                          {t("botanicalIdentityScreen.recentActivity")}
+                        </h2>
+                        {counts && counts.events.length > 0 && (
+                          <div className="activity-timeline__actions">
+                            <button
+                              type="button"
+                              className="facts-list__inline-action"
+                              onClick={() => {
+                                selectTab("activity");
+                              }}
+                            >
+                              {t("botanicalIdentityScreen.viewAllActivity")}
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       {counts && counts.events.length > 0 ? (
-                        <>
-                          <EventFeed
-                            compact
-                            journal
-                            identityContextId={identity.id}
-                            events={counts.events.slice(0, 4)}
-                          />
-                          <button
-                            type="button"
-                            className="facts-list__inline-action"
-                            onClick={() => {
-                              selectTab("activity");
-                            }}
-                          >
-                            {t("botanicalIdentityScreen.viewAllActivity")}
-                          </button>
-                        </>
+                        <EventFeed
+                          compact
+                          journal
+                          identityContextId={identity.id}
+                          events={counts.events.slice(0, 4)}
+                        />
                       ) : (
                         <p className="detail-empty-hint">
                           {t(
@@ -2097,7 +2101,7 @@ export function BotanicalIdentityScreen({
                 href: "#/identities",
               },
             ]}
-            className="identity-detail-stack"
+            className="identity-detail-stack record-detail-shell"
           />
         ) : directory.status === "error" || fallbackError ? (
           <div role="alert">
@@ -2215,23 +2219,25 @@ export function BotanicalIdentityScreen({
                 >
                   {t("botanicalIdentityScreen.browseCatalogue")}
                 </ActionLink>
-                <ActionButton
-                  icon="add"
-                  type="button"
-                  ref={creationTriggerRef}
-                  aria-expanded={creationExpanded}
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    if (creationExpanded) {
-                      focusCreation();
-                      return;
-                    }
-                    resetCreation();
-                    openCreation();
-                  }}
-                >
-                  {t("botanicalIdentityScreen.newBotanicalIdentity")}
-                </ActionButton>
+                <WriteOnly>
+                  <ActionButton
+                    icon="add"
+                    type="button"
+                    ref={creationTriggerRef}
+                    aria-expanded={creationExpanded}
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      if (creationExpanded) {
+                        focusCreation();
+                        return;
+                      }
+                      resetCreation();
+                      openCreation();
+                    }}
+                  >
+                    {t("botanicalIdentityScreen.newBotanicalIdentity")}
+                  </ActionButton>
+                </WriteOnly>
               </>
             }
           />
@@ -2297,6 +2303,7 @@ export function BotanicalIdentityScreen({
                 <EmptyState
                   action={{
                     label: t("botanicalIdentityScreen.addFirstIdentity"),
+                    writes: true,
                     variant: "primary",
                     onClick: () => {
                       resetCreation();
@@ -2377,63 +2384,68 @@ export function BotanicalIdentityScreen({
                         }
                       />
                     </a>
-                    <div className="ui-directory-record-actions">
-                      <OverflowMenu
-                        ariaLabel={t(
-                          "botanicalIdentityScreen.createOrRecordFor",
-                          { display_label: identity.display_label },
-                        )}
-                        keepMounted
-                        closeOnAction={false}
-                        popoverClassName="ui-directory-action-menu"
-                      >
-                        <IdentityTaskLink
-                          className="control-icon-button button--secondary"
-                          aria-label={t(
-                            "botanicalIdentityScreen.addSeedLotFor",
+                    <WriteOnly>
+                      <div className="ui-directory-record-actions">
+                        <OverflowMenu
+                          ariaLabel={t(
+                            "botanicalIdentityScreen.createOrRecordFor",
                             { display_label: identity.display_label },
                           )}
-                          title={t("botanicalIdentityScreen.addSeedLot")}
-                          href={`#/seeds?action=create&identity=${identity.id}`}
+                          keepMounted
+                          closeOnAction={false}
+                          popoverClassName="ui-directory-action-menu"
                         >
-                          <Icon name="seed" />
-                          <span className="sr-only">
-                            {t("botanicalIdentityScreen.addSeedLot")}
-                          </span>
-                        </IdentityTaskLink>
-                        <IdentityTaskLink
-                          className="ui-directory-quick-action"
-                          aria-label={t("botanicalIdentityScreen.addPlantFor", {
-                            display_label: identity.display_label,
-                          })}
-                          title={t("botanicalIdentityScreen.addPlant")}
-                          href={`#/plants?action=create&identity=${identity.id}&kind=plant`}
-                        >
-                          <Icon name="plant" />
-                          <span className="sr-only">
-                            {t("botanicalIdentityScreen.addPlant")}
-                          </span>
-                        </IdentityTaskLink>
-                        <IdentitySourceAction
-                          identityId={identity.id}
-                          kind="sowing"
-                          triggerIcon="sprout"
-                          triggerLabel={t(
-                            "botanicalIdentityScreen.startSowingFor",
-                            { display_label: identity.display_label },
-                          )}
-                        />
-                        <IdentitySourceAction
-                          identityId={identity.id}
-                          kind="harvest"
-                          triggerIcon="harvest"
-                          triggerLabel={t(
-                            "botanicalIdentityScreen.recordHarvestFor",
-                            { display_label: identity.display_label },
-                          )}
-                        />
-                      </OverflowMenu>
-                    </div>
+                          <IdentityTaskLink
+                            className="control-icon-button button--secondary"
+                            aria-label={t(
+                              "botanicalIdentityScreen.addSeedLotFor",
+                              { display_label: identity.display_label },
+                            )}
+                            title={t("botanicalIdentityScreen.addSeedLot")}
+                            href={`#/seeds?action=create&identity=${identity.id}`}
+                          >
+                            <Icon name="seed" />
+                            <span className="sr-only">
+                              {t("botanicalIdentityScreen.addSeedLot")}
+                            </span>
+                          </IdentityTaskLink>
+                          <IdentityTaskLink
+                            className="ui-directory-quick-action"
+                            aria-label={t(
+                              "botanicalIdentityScreen.addPlantFor",
+                              {
+                                display_label: identity.display_label,
+                              },
+                            )}
+                            title={t("botanicalIdentityScreen.addPlant")}
+                            href={`#/plants?action=create&identity=${identity.id}&kind=plant`}
+                          >
+                            <Icon name="plant" />
+                            <span className="sr-only">
+                              {t("botanicalIdentityScreen.addPlant")}
+                            </span>
+                          </IdentityTaskLink>
+                          <IdentitySourceAction
+                            identityId={identity.id}
+                            kind="sowing"
+                            triggerIcon="sprout"
+                            triggerLabel={t(
+                              "botanicalIdentityScreen.startSowingFor",
+                              { display_label: identity.display_label },
+                            )}
+                          />
+                          <IdentitySourceAction
+                            identityId={identity.id}
+                            kind="harvest"
+                            triggerIcon="harvest"
+                            triggerLabel={t(
+                              "botanicalIdentityScreen.recordHarvestFor",
+                              { display_label: identity.display_label },
+                            )}
+                          />
+                        </OverflowMenu>
+                      </div>
+                    </WriteOnly>
                   </li>
                 ))}
               </ul>

@@ -343,7 +343,12 @@ export function InventoryDialog({
   }
   return (
     <>
-      <TaskDialog returnFocusTo={returnFocusTo} title={title} onClose={dismiss}>
+      <TaskDialog
+        returnFocusTo={returnFocusTo}
+        title={title}
+        dismissOnBackdrop
+        onClose={dismiss}
+      >
         <FormLayout
           className="record-form inventory-form"
           errors={errors}

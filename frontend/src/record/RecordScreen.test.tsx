@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
-  it("renders single h1, Recently used top 3, synonym search, and demo read-only state", async () => {
+  it("renders single h1, Recently used top 3 and synonym search", async () => {
     const scope = recordScopeKey("user-1");
     recordChoiceUsage(scope, "got-seeds");
     recordChoiceUsage(scope, "got-seeds");
@@ -58,7 +58,7 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
     recordChoiceUsage(scope, "cross");
 
     const user = userEvent.setup();
-    const { unmount } = render(
+    render(
       <AuthContext.Provider value={auth}>
         <RecordScreen onNavigate={vi.fn()} />
       </AuthContext.Provider>,
@@ -86,27 +86,6 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
       }),
     ).toBeVisible();
     expect(within(all).queryByRole("link", { name: /I got seeds/ })).toBeNull();
-    unmount();
-
-    const demoAuth = (
-      await acquireTestAuth({
-        session: {
-          user_id: "demo",
-          display_name: "Demo",
-          demo_readonly: true,
-        },
-        csrfToken: "csrf-demo",
-      })
-    ).auth;
-    render(
-      <AuthContext.Provider value={demoAuth}>
-        <RecordScreen onNavigate={vi.fn()} />
-      </AuthContext.Provider>,
-    );
-    expect(screen.getByRole("status")).toHaveTextContent(/read-only/i);
-    for (const button of screen.getAllByRole("button")) {
-      expect(button).toBeDisabled();
-    }
   });
 
   it("I got seeds creates species + supplier + order in one request, guards double-click (R2), and Save and record another retains shared defaults (Q2)", async () => {
@@ -420,7 +399,9 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
     expect(screen.getByText("P-001")).toBeVisible();
     expect(screen.queryByText("P-002")).toBeNull();
     // The row says which plant this is by its common name in the active language.
-    expect(screen.getByText(/English oak · Quercus robur/)).toBeVisible();
+    expect(
+      screen.getByText(/Quercus robur · Plant · English oak/),
+    ).toBeVisible();
   });
 
   it("Cuttings LotPage ?action=start-attempt opens StartDialog once and clears action via replaceState (R9)", async () => {

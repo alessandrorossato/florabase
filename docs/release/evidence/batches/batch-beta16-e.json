@@ -1,0 +1,99 @@
+{
+  "base": "fe2693d70a6a726a1382cf37897537e90c2c3c95",
+  "bootstrap": "fe2693d70a6a726a1382cf37897537e90c2c3c95",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta16-e",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones, which are kept intact."
+  },
+  "sources": [
+    {
+      "base": "fe2693d70a6a726a1382cf37897537e90c2c3c95",
+      "branch": "fix/demo-readonly-actions-main",
+      "claim": "4ca5ebd08b78",
+      "commits": [
+        "af78671afa524a17cebd973ae5a4c0dfdc1c9775",
+        "3b767513494d2875fc539ddc9e71404dcde5b839",
+        "a61d11785620a9684596de30f84f1730b28da022",
+        "b0ba522c675839cf89656ba663bfdcb68395588b",
+        "d4f202108217fe5f26ce75fc787bbd28461517eb",
+        "c183857ded428d3696dc761c46c6b16c9cdba405"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "POSTGRES-187",
+      "merge": "122608af742d5a6355f162163a0dd791958822f9",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "c183857ded428d3696dc761c46c6b16c9cdba405",
+      "writer": "claude-batch-e-demo"
+    },
+    {
+      "base": "fe2693d70a6a726a1382cf37897537e90c2c3c95",
+      "branch": "feat/geography-maps-main",
+      "claim": "be7076253a65",
+      "commits": [
+        "af78671afa524a17cebd973ae5a4c0dfdc1c9775",
+        "3b767513494d2875fc539ddc9e71404dcde5b839",
+        "a61d11785620a9684596de30f84f1730b28da022",
+        "b0ba522c675839cf89656ba663bfdcb68395588b",
+        "d4f202108217fe5f26ce75fc787bbd28461517eb",
+        "c183857ded428d3696dc761c46c6b16c9cdba405",
+        "dcda5b24ff04d5b792209bd6b6020d54638532a8",
+        "15c90072d6ff9e77e3399c30b4d0f639e8d6dd52",
+        "e1593dc1071733aedd948f3dedb88babc113fd52",
+        "3234b1cd8bf87b83c9de8106b459b74da2361a5a",
+        "ceacaa003924abd5953ac671f72d866758717d1e",
+        "5d313d16a5ab61d8350b6250435d0b3df172c629",
+        "2e9f84c77b9d62264d74d152fbe51280d9bd6285",
+        "adf2427d9595a0808694786919ea255cd077c263"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "GEOGRAPHY-MAPS-001",
+      "merge": "dc5846ebecca144bee57c53428535e255f283f05",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "adf2427d9595a0808694786919ea255cd077c263",
+      "writer": "claude-batch-e-maps"
+    },
+    {
+      "base": "fe2693d70a6a726a1382cf37897537e90c2c3c95",
+      "branch": "fix/directory-toolbar-alignment-main",
+      "claim": "2c3eed398a6e",
+      "commits": [
+        "af78671afa524a17cebd973ae5a4c0dfdc1c9775",
+        "3b767513494d2875fc539ddc9e71404dcde5b839",
+        "a61d11785620a9684596de30f84f1730b28da022",
+        "b0ba522c675839cf89656ba663bfdcb68395588b",
+        "d4f202108217fe5f26ce75fc787bbd28461517eb",
+        "c183857ded428d3696dc761c46c6b16c9cdba405",
+        "dcda5b24ff04d5b792209bd6b6020d54638532a8",
+        "15c90072d6ff9e77e3399c30b4d0f639e8d6dd52",
+        "e1593dc1071733aedd948f3dedb88babc113fd52",
+        "3234b1cd8bf87b83c9de8106b459b74da2361a5a",
+        "ceacaa003924abd5953ac671f72d866758717d1e",
+        "5d313d16a5ab61d8350b6250435d0b3df172c629",
+        "2e9f84c77b9d62264d74d152fbe51280d9bd6285",
+        "adf2427d9595a0808694786919ea255cd077c263",
+        "ad887fdec0b956304f180e670f4746935390bd7d",
+        "da219f8cd3ccb171624b4abeb0ca5465ddf4416a",
+        "2b4346bf637f58cf35468332f038580c8deafd7f",
+        "9d3329ab9e9a99d3eea7a1af5a6c11b6dcd2e67f"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "TOOLBAR-ALIGN-001",
+      "merge": "3e1747a2e4d77420361f65fa9ece6772c3fec58d",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "9d3329ab9e9a99d3eea7a1af5a6c11b6dcd2e67f",
+      "writer": "claude-batch-e-align"
+    }
+  ],
+  "summary": "PostgreSQL 18.7, demo, maps and layout fixes",
+  "version": 1
+}

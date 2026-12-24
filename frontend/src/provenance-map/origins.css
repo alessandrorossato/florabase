@@ -1,77 +1,4 @@
 @layer features {
-  .app-content .collection-origins .page-header {
-    flex-direction: row;
-    align-items: start;
-    margin-bottom: var(--space-3);
-  }
-  .collection-origins .directory-search {
-    flex: 1 1 15rem;
-    min-width: min(12rem, 100%);
-  }
-  .collection-origins .maps-workspace {
-    grid-template-columns: minmax(0, 7fr) minmax(17rem, 3fr);
-    gap: var(--space-4);
-  }
-  .origins-overview span {
-    font: var(--type-small);
-  }
-  .origins-overview small {
-    display: block;
-    color: var(--text-muted);
-    font: var(--type-label);
-    font-weight: 400;
-  }
-  .origins-canvas {
-    position: relative;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-small);
-    overflow: hidden;
-    background: var(--surface);
-  }
-  .collection-origins .provenance-map {
-    min-height: 22rem;
-    height: clamp(22rem, 51dvh, 34rem);
-  }
-  .origins-map-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    padding: var(--space-2);
-    font: var(--type-small);
-  }
-  .origins-map-controls label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: 2.75rem;
-  }
-  .origins-marker-key {
-    color: var(--text-muted);
-  }
-  .origins-marker-key > span {
-    color: var(--primary);
-  }
-  .origins-provider-note,
-  .origins-evidence-note {
-    font: var(--type-small);
-    color: var(--text-muted);
-    margin: 0;
-    padding: var(--space-2) var(--space-3);
-  }
-  .origins-evidence-note {
-    padding-inline: 0;
-    margin-top: var(--space-2);
-  }
-  .origins-canvas > .notice,
-  .origins-canvas > .provenance-map-frame > .notice {
-    margin: 0;
-    padding: var(--space-2) var(--space-3);
-    font: var(--type-small);
-  }
-  .origins-canvas > .notice p {
-    margin: 0 0 var(--space-2);
-  }
   .origins-marker.provenance-map-marker {
     border: 0;
     background: transparent;
@@ -101,25 +28,16 @@
     outline: 3px solid var(--surface);
     outline-offset: 2px;
   }
-  .origins-map-controls label {
-    flex: 0 0 auto;
-    white-space: nowrap;
-    width: auto;
-    font: var(--type-small);
-  }
-  .origins-map-controls input[type="checkbox"] {
-    flex: none;
-    width: 1rem;
-    min-height: 1rem;
-    height: 1rem;
-    margin: 0;
-  }
   .provenance-map .leaflet-tooltip {
     white-space: normal;
     width: 18rem;
     max-width: calc(100vw - 3rem);
     font: var(--type-small);
     overflow-wrap: anywhere;
+  }
+  /* Only a keyboard scope: the map inside belongs to the workspace's frame. */
+  .origins-canvas {
+    display: contents;
   }
   .origins-empty {
     position: absolute;
@@ -140,9 +58,6 @@
   .origins-inspector section > :is(h3, p) {
     margin: 0;
   }
-  .origins-inspector h3 {
-    font: var(--type-h3);
-  }
   .origins-inspector section {
     display: grid;
     gap: var(--space-3);
@@ -162,31 +77,6 @@
     font: var(--type-small);
     color: var(--text-muted);
   }
-  .origins-sites,
-  .origins-records {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-  .origins-sites li {
-    border-bottom: 1px solid var(--border);
-  }
-  .origins-sites li > :is(button, a) {
-    width: 100%;
-    text-align: start;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .origins-sites button {
-    display: grid;
-    gap: var(--space-1);
-    padding: var(--space-3) var(--space-2);
-  }
-  .origins-sites :is(span, small) {
-    display: block;
-    font: var(--type-small);
-    color: var(--text-muted);
-  }
   .origins-identities details {
     border-top: 1px solid var(--border);
   }
@@ -203,6 +93,11 @@
   }
   .origins-identity-link {
     font: var(--type-small);
+  }
+  .origins-records {
+    list-style: none;
+    margin: 0;
+    padding: 0;
   }
   .origins-records li {
     display: grid;
@@ -252,33 +147,6 @@
   .origins-breakdown {
     width: min(42rem, calc(100vw - 2 * var(--space-4)));
   }
-  @media (min-width: 64.001rem) {
-    .collection-origins .maps-workspace__browser {
-      max-height: calc(100dvh - 17rem);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      scrollbar-gutter: stable;
-      padding-inline-end: var(--space-2);
-    }
-  }
-  @media (max-width: 64rem) {
-    .collection-origins .maps-workspace {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  @media (max-width: 40rem) {
-    .origins-overview {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-1);
-    }
-    .collection-origins .provenance-map {
-      min-height: 18rem;
-      height: 38dvh;
-    }
-    .origins-marker-key {
-      display: none;
-    }
-  }
 
   /* Leaflet site descriptions inherit the same six-theme roles as workspace tooltips. */
   .provenance-map .leaflet-tooltip {
@@ -302,15 +170,5 @@
   }
   .origins-tooltip-photos:empty {
     display: none;
-  }
-
-  /* Full screen (UI-POLISH-004): off, the frame adds no box; on, the map fills the window. */
-  .provenance-map-frame:not(.is-fullscreen) {
-    display: contents;
-  }
-  .provenance-map-frame.is-fullscreen .provenance-map {
-    flex: 1 1 auto;
-    height: auto;
-    min-height: 0;
   }
 }

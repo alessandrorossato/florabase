@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import {
   type ReactNode,
   type MouseEventHandler,
@@ -73,7 +74,7 @@ export function DirectoryViewSwitcher({
 }) {
   return (
     <div
-      className="ui-view-switcher segmented-control"
+      className="ui-view-switcher"
       role="group"
       aria-label={t("directoryPage.viewMode")}
     >
@@ -499,7 +500,10 @@ function SideInspector({
   );
 }
 
-/** Per-row overflow menu of domain create/record actions (no inline Details or Edit icons). */
+/**
+ * Per-row overflow menu of domain create/record actions (no inline Details or Edit icons).
+ * All of them change data, so a session that cannot save has no menu.
+ */
 export function DirectoryRecordActions({
   label,
   extraActions,
@@ -508,7 +512,8 @@ export function DirectoryRecordActions({
   extraActions?: ReactNode;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  if (!extraActions) return null;
+  const canWrite = useCanWrite();
+  if (!extraActions || !canWrite) return null;
   return (
     <div
       className="ui-directory-record-actions"

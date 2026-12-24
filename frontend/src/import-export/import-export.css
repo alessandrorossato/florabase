@@ -1,10 +1,5 @@
 @layer features {
   /* Import stays the primary task; reference material expands across the workspace. */
-  .import-workspace {
-    display: grid;
-    gap: 1.25rem;
-    min-width: 0;
-  }
   .import-workspace__grid {
     display: grid;
     grid-template-columns: minmax(0, 2.2fr) minmax(15rem, 1fr);
@@ -43,6 +38,24 @@
   .import-workspace .field input[type="file"],
   .import-workspace .field select {
     max-width: 100%;
+  }
+  /* Secondary to the spreadsheet wizard: closed until asked for. */
+  .import-advanced {
+    min-width: 0;
+  }
+  .import-advanced > summary {
+    padding-block: var(--space-2);
+    color: var(--text-muted);
+    font: var(--type-strong);
+    cursor: pointer;
+  }
+  .import-advanced[open] {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .import-advanced > p {
+    margin: 0;
+    color: var(--text-muted);
   }
   .import-field-hint {
     display: block;
@@ -309,6 +322,67 @@
   .sheet-import > .actions {
     margin-top: var(--space-4);
   }
+  .sheet-preparation {
+    display: grid;
+    gap: var(--space-3);
+    margin-block: var(--space-3);
+  }
+  .sheet-preparation p {
+    margin: 0;
+  }
+  .sheet-preparation caption {
+    padding-block-end: var(--space-1);
+    text-align: start;
+    font: var(--type-strong);
+  }
+  .sheet-preparation__columns {
+    max-width: 68rem;
+  }
+  .sheet-preparation__columns :is(th, td) {
+    padding-block: var(--space-1);
+  }
+  .sheet-preparation__columns :is(th, td):is(:nth-child(1), :nth-child(3)) {
+    width: 14rem;
+  }
+  .sheet-preparation__columns :is(th, td):nth-child(2) {
+    width: auto;
+  }
+  .sheet-preparation__columns tbody th .sheet-preparation__required {
+    display: inline-block;
+    margin: 0;
+    padding: 0.125rem var(--space-2);
+    border-radius: var(--radius-small);
+    background: var(--primary-subtle);
+    color: var(--primary);
+    font: var(--type-small);
+  }
+  .sheet-preparation__example {
+    overflow-x: auto;
+  }
+  .sheet-preparation__example table {
+    border-collapse: collapse;
+    font: var(--type-small);
+  }
+  .sheet-preparation__example :is(th, td) {
+    height: 1.75rem;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    text-align: start;
+    white-space: nowrap;
+  }
+  .sheet-preparation__example th {
+    background: var(--surface-subtle);
+  }
+  .sheet-preparation__download {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .sheet-preparation__download p {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
   .sheet-import__check {
     display: flex;
     flex: none;
@@ -323,6 +397,12 @@
   .sheet-import__table {
     max-height: 38rem;
     overflow: auto;
+  }
+  @media (min-width: 48.0625rem) {
+    .sheet-import__types {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
   @media (max-width: 1100px) {
     .import-workspace__grid {
@@ -342,6 +422,14 @@
     }
     .sheet-import__table thead {
       display: none;
+    }
+    .sheet-import__table caption:not(.sr-only) {
+      display: block;
+    }
+    /* The column titles are hidden: say which value is the example. */
+    .sheet-preparation__columns td[data-label]::before {
+      content: attr(data-label) ": ";
+      color: var(--text-muted);
     }
     .sheet-import__table tr {
       padding: var(--space-3) 0;

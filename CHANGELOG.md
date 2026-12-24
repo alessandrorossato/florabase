@@ -26,6 +26,26 @@ to know.
 
 ### Changed
 
+- **Clearer spreadsheet import and Account page:** the first step of **Import a spreadsheet** shows
+  which columns to prepare, with an Excel example to download; the CSV files by item type are under
+  **Advanced**. On a computer, Account shows password, tokens and devices side by side.
+- **One layout for the three maps:** Collection origins, Species distribution and
+  Native ranges share the same page: key numbers, map, side panel, legend and full screen are in the
+  same place. A three-part switch beside the title moves between them. The side panel now has only
+  **Geography**; the maps open from its page and from search. Addresses and saved views do not change.
+- **Small fixes to lists and record pages:** the List/Gallery switch and the search fields have the
+  height of the buttons beside them, also in Acquisitions. **Something happened to my plants** shows
+  the names again beside the checkboxes. The Lineage tab no longer draws labels over names after a
+  visit to Explore. The cutting, stored material, new location and cover windows close with a click
+  outside, and still ask first when something changed. In Taxonomy, genera such as *Lactuca* are
+  back under their family instead of outside the tree.
+- **One layout for the record Overview:** harvests, sowings, plants, seed lots, cuttings, locations and
+  botanical identities show key numbers, facts and the right-hand column at the same place and in
+  the same style, also on the phone. The Activity list follows the dates it shows, and a cutting lot
+  with a label names its species in Details.
+- **Public demo shows only what works:** pages, record menus and the command palette of a read-only
+  demo no longer offer actions that cannot be saved, such as New, Edit or Add photo. Addresses of
+  forms open the page they belong to. Nothing changes in a normal installation.
 - **Record uses the full width:** on a computer the side panel is hidden while you choose what to
   record, as on Today. Your choice to show or hide it on the other pages does not change.
 - **Places (`GEOGRAPHY-004`):** a place shows the total of everything beneath it, each item counted
@@ -91,6 +111,15 @@ to know.
 
 - Dependencies: FastAPI 0.168.4, Starlette 1.11.2, Pydantic 2.14.4 with upstream security fixes, and
   python-multipart 0.0.37, which reads uploads more strictly.
+- **PostgreSQL 18.7 (image `18.7-alpine3.24-florabase.10`):** the database server moves from 18.6 to
+  18.7, which fixes 52 CVEs.
+
+### Upgrade notes
+
+- **PostgreSQL 18.7:** the update pulls the new image and uses the existing data folder as is, with
+  no dump and restore. Florabase's indexes need no `REINDEX`. Only if you ever ran
+  `REINDEX CONCURRENTLY` on the database yourself, or take incremental backups with `pg_basebackup`,
+  follow the short steps in the [installation guide](docs/operate/installation.md#upgrade).
 
 ## v0.1.0-beta.15 — 2026-12-22
 

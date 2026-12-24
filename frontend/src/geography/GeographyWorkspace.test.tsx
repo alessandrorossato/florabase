@@ -112,11 +112,10 @@ test.each([
     render(<App />);
     // Cold entry loads the Geography workspace and then the selected map chunk.
     // The page title is the chosen menu entry.
-    await screen.findByRole(
-      "heading",
-      { name: label, level: 1 },
-      { timeout: 5000 },
-    );
+    await screen.findByRole("searchbox", { name: search }, { timeout: 5000 });
+    expect(
+      screen.getByRole("heading", { name: label, level: 1 }),
+    ).toBeInTheDocument();
     expect(
       within(
         screen.getByRole("main", { name: "Workspace content" }),
@@ -125,15 +124,28 @@ test.each([
     const sidebar = screen.getByRole("navigation", {
       name: "Primary navigation",
     });
-    // Workbench: each map is a sub-destination of Geography in the Explore panel,
-    // and canonical and legacy aliases both mark that map as the current page.
-    expect(within(sidebar).getByRole("link", { name: label })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    // The side panel has one Geography entry, current on every map; the maps are
+    // reached through the switch, and canonical and legacy addresses mark the same one.
     expect(
       within(sidebar).getByRole("link", { name: "Geography" }),
-    ).not.toHaveAttribute("aria-current");
+    ).toHaveAttribute("aria-current", "page");
+    for (const map of [
+      "Collection origins",
+      "Species distribution",
+      "Native ranges",
+    ])
+      expect(
+        within(sidebar).queryByRole("link", { name: map }),
+      ).not.toBeInTheDocument();
+    const maps = within(
+      screen.getByRole("navigation", { name: "Geography maps" }),
+    );
+    expect(
+      maps
+        .getAllByRole("link")
+        .filter((link) => link.getAttribute("aria-current") === "page")
+        .map((link) => link.textContent),
+    ).toEqual([label]);
     expect(within(sidebar).queryByText("Maps")).not.toBeInTheDocument();
     const breadcrumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(
@@ -209,6 +221,34 @@ test("internal map navigation uses canonical anchors and history restores the co
       screen.queryByRole("heading", { name: "Native ranges" }),
     ).not.toBeInTheDocument();
   });
+});
+
+test("the switch moves between the maps and Back returns to the previous one", async () => {
+  localApi();
+  window.history.replaceState(null, "", "#/geography/origins");
+  render(<App />);
+  const user = userEvent.setup();
+  const open = (name: string) =>
+    screen.findByRole("heading", { name, level: 1 }, { timeout: 5000 });
+  const maps = () =>
+    within(screen.getByRole("navigation", { name: "Geography maps" }));
+  await open("Collection origins");
+  await user.click(maps().getByRole("link", { name: "Species distribution" }));
+  await open("Species distribution");
+  expect(window.location.hash).toBe("#/geography/species-distribution");
+  await user.click(maps().getByRole("link", { name: "Native ranges" }));
+  await open("Native ranges");
+  expect(maps().getByRole("link", { name: "Native ranges" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  act(() => {
+    window.history.back();
+  });
+  await open("Species distribution");
+  expect(
+    maps().getByRole("link", { name: "Species distribution" }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("same-view Collection origins query navigation restores the visible search", async () => {

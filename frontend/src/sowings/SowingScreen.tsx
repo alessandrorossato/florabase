@@ -1,3 +1,5 @@
+import { activitySortDate } from "../components/detail/activitySortDate";
+import { WriteOnly } from "../components/WriteOnly";
 import { useRowQuickActions } from "../bulk/useRowQuickActions";
 import {
   DirectorySkeleton,
@@ -619,7 +621,7 @@ function Detail({
     })),
     {
       id: `created-${sowing.id}`,
-      sortDate: sowing.created_at.slice(0, 10),
+      sortDate: activitySortDate(sowing.sowing_date, sowing.created_at),
       dateLabel: dateLabel(sowing.sowing_date),
       category: "status" as const,
       typeLabel: t("sowingScreen.sowing"),
@@ -813,126 +815,128 @@ function Detail({
           role="tabpanel"
           aria-labelledby="tab-overview"
         >
-          <FactsList
-            headingId="sowing-overview-details"
-            showEmptySectionsHint={!hasCultivation && photoCount === 0}
-            rows={[
-              {
-                id: "seed-lot",
-                label: t("sowingScreen.seedLot"),
-                value: (
-                  <>
-                    <a href={`#/seeds/${sowing.seed_lot.id}`}>
-                      {recordName(
-                        sowing.seed_lot,
-                        t("sowingScreen.unlabelledLot"),
-                      )}
-                    </a>{" "}
-                    · {sowing.seed_lot.lifecycle}
-                  </>
-                ),
-              },
-              {
-                id: "sown",
-                label: t("sowingScreen.sown"),
-                value: `${dateLabel(sowing.sowing_date)} · ${quantityLabel(sowing)}`,
-              },
-              {
-                id: "germination",
-                label: t("sowingScreen.germination"),
-                value: (
-                  <>
-                    {germinatedTotalLabel}
-                    {" · "}
-                    <a
-                      href={`#/sowings/${sowing.id}?tab=germination`}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        selectTab("germination");
-                      }}
-                    >
-                      {t("sowingScreen.openGermination")}
-                    </a>
-                  </>
-                ),
-              },
-              {
-                id: "location",
-                label: t("sowingScreen.currentLocation"),
-                value: sowing.location ? (
-                  <a href={`#/locations/${sowing.location.id}`}>
-                    {sowing.location.display_path}
-                  </a>
-                ) : (
-                  <NotRecordedInline onAction={onMove} />
-                ),
-              },
-              {
-                id: "substrate",
-                label: t("sowingScreen.substrate"),
-                hidden: !sowing.substrate,
-                value: sowing.substrate,
-              },
-              {
-                id: "method",
-                label: t("sowingScreen.methodContainer"),
-                hidden: !sowing.method_container,
-                value: sowing.method_container,
-              },
-              {
-                id: "pretreatment",
-                label: t("sowingScreen.pretreatment"),
-                hidden: !sowing.pretreatment,
-                value: sowing.pretreatment,
-              },
-              {
-                id: "temperature",
-                label: t("sowingScreen.temperature"),
-                hidden: !temperature,
-                value: temperature,
-              },
-              {
-                id: "environment",
-                label: t("sowingScreen.environment"),
-                hidden: !sowing.environment,
-                value: sowing.environment,
-              },
-              {
-                id: "descendants",
-                label: t("sowingScreen.plants", {
-                  count:
-                    summary.status === "ready"
-                      ? summary.value.plants.length
-                      : 0,
-                }),
-                hidden:
-                  summary.status !== "ready" ||
-                  (summary.value.plants.length === 0 &&
-                    summary.value.plant_groups.length === 0),
-                value:
-                  summary.status === "ready" ? (
+          <div>
+            <FactsList
+              headingId="sowing-overview-details"
+              showEmptySectionsHint={!hasCultivation && photoCount === 0}
+              rows={[
+                {
+                  id: "seed-lot",
+                  label: t("sowingScreen.seedLot"),
+                  value: (
                     <>
-                      {t("sowingScreen.plants", {
-                        count: summary.value.plants.length,
-                      })}
-                      {" · "}
-                      {t("sowingScreen.plantGroups", {
-                        count: summary.value.plant_groups.length,
-                      })}
+                      <a href={`#/seeds/${sowing.seed_lot.id}`}>
+                        {recordName(
+                          sowing.seed_lot,
+                          t("sowingScreen.unlabelledLot"),
+                        )}
+                      </a>{" "}
+                      · {sowing.seed_lot.lifecycle}
                     </>
-                  ) : null,
-              },
-              {
-                id: "notes",
-                label: t("sowingScreen.notes"),
-                value: sowing.notes ? (
-                  <span className="preserve-lines">{sowing.notes}</span>
-                ) : (
-                  <NotRecordedInline />
-                ),
-              },
-            ]}
-          />
+                  ),
+                },
+                {
+                  id: "sown",
+                  label: t("sowingScreen.sown"),
+                  value: `${dateLabel(sowing.sowing_date)} · ${quantityLabel(sowing)}`,
+                },
+                {
+                  id: "germination",
+                  label: t("sowingScreen.germination"),
+                  value: (
+                    <>
+                      {germinatedTotalLabel}
+                      {" · "}
+                      <a
+                        href={`#/sowings/${sowing.id}?tab=germination`}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          selectTab("germination");
+                        }}
+                      >
+                        {t("sowingScreen.openGermination")}
+                      </a>
+                    </>
+                  ),
+                },
+                {
+                  id: "location",
+                  label: t("sowingScreen.currentLocation"),
+                  value: sowing.location ? (
+                    <a href={`#/locations/${sowing.location.id}`}>
+                      {sowing.location.display_path}
+                    </a>
+                  ) : (
+                    <NotRecordedInline onAction={onMove} />
+                  ),
+                },
+                {
+                  id: "substrate",
+                  label: t("sowingScreen.substrate"),
+                  hidden: !sowing.substrate,
+                  value: sowing.substrate,
+                },
+                {
+                  id: "method",
+                  label: t("sowingScreen.methodContainer"),
+                  hidden: !sowing.method_container,
+                  value: sowing.method_container,
+                },
+                {
+                  id: "pretreatment",
+                  label: t("sowingScreen.pretreatment"),
+                  hidden: !sowing.pretreatment,
+                  value: sowing.pretreatment,
+                },
+                {
+                  id: "temperature",
+                  label: t("sowingScreen.temperature"),
+                  hidden: !temperature,
+                  value: temperature,
+                },
+                {
+                  id: "environment",
+                  label: t("sowingScreen.environment"),
+                  hidden: !sowing.environment,
+                  value: sowing.environment,
+                },
+                {
+                  id: "descendants",
+                  label: t("sowingScreen.plants", {
+                    count:
+                      summary.status === "ready"
+                        ? summary.value.plants.length
+                        : 0,
+                  }),
+                  hidden:
+                    summary.status !== "ready" ||
+                    (summary.value.plants.length === 0 &&
+                      summary.value.plant_groups.length === 0),
+                  value:
+                    summary.status === "ready" ? (
+                      <>
+                        {t("sowingScreen.plants", {
+                          count: summary.value.plants.length,
+                        })}
+                        {" · "}
+                        {t("sowingScreen.plantGroups", {
+                          count: summary.value.plant_groups.length,
+                        })}
+                      </>
+                    ) : null,
+                },
+                {
+                  id: "notes",
+                  label: t("sowingScreen.notes"),
+                  value: sowing.notes ? (
+                    <span className="preserve-lines">{sowing.notes}</span>
+                  ) : (
+                    <NotRecordedInline />
+                  ),
+                },
+              ]}
+            />
+          </div>
           <ActivityTimeline
             compact
             entries={activityEntries}
@@ -2018,7 +2022,7 @@ export function SowingScreen({
                     : []),
                 ]}
                 actions={
-                  <>
+                  <WriteOnly>
                     <ActionButton
                       icon="add"
                       type="button"
@@ -2034,7 +2038,7 @@ export function SowingScreen({
                     >
                       {t("sowingScreen.newSowing")}
                     </ActionButton>
-                  </>
+                  </WriteOnly>
                 }
               />
             }
@@ -2101,6 +2105,7 @@ export function SowingScreen({
                     hasSeedLots
                       ? {
                           label: t("sowingScreen.startFirstSowing"),
+                          writes: true,
                           variant: "primary",
                           onClick: () => {
                             startCreate();
@@ -2108,6 +2113,7 @@ export function SowingScreen({
                         }
                       : {
                           label: t("sowingScreen.createASeedlotFromSeeds"),
+                          writes: true,
                           href: "#/seeds?action=create",
                         }
                   }

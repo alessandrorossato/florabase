@@ -26,14 +26,15 @@ import {
   type SheetRecordType,
   type SupplierKind,
 } from "./sheetApi";
+import { SheetPreparation } from "./SheetPreparation";
 import { getT } from "../i18n";
 import { importExportCatalog } from "../i18n/catalogs/importExport";
 const t = getT(importExportCatalog);
 
-type Step = "upload" | "type" | "map" | "review" | "rows" | "done";
+type Step = "type" | "upload" | "map" | "review" | "rows" | "done";
 const steps: { id: Step; label: string }[] = [
-  { id: "upload", label: t("sheetImportWizard.upload") },
   { id: "type", label: t("sheetImportWizard.rowType") },
+  { id: "upload", label: t("sheetImportWizard.upload") },
   { id: "map", label: t("sheetImportWizard.columns") },
   { id: "review", label: t("sheetImportWizard.namesAndPlaces") },
   { id: "rows", label: t("sheetImportWizard.rows") },
@@ -184,7 +185,7 @@ function initialMapping(
 export function SheetImportWizard({ onClose }: { onClose: () => void }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
-  const [step, setStep] = useState<Step>("upload");
+  const [step, setStep] = useState<Step>("type");
   const [file, setFile] = useState<File | null>(null);
   const [inspect, setInspect] = useState<SheetInspect | null>(null);
   const [recordType, setRecordType] = useState<SheetRecordType>("plants");
@@ -357,6 +358,32 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
         current={stepIndex}
       />
 
+      {step === "type" && (
+        <>
+          <fieldset className="import-preview__choices sheet-import__types">
+            <legend>{t("sheetImportWizard.whatIsEachRow")}</legend>
+            {recordTypes.map((type) => (
+              <label key={type.id} className="import-preview__choice">
+                <input
+                  type="radio"
+                  name="sheet-import-type"
+                  checked={recordType === type.id}
+                  disabled={busy}
+                  onChange={() => {
+                    setRecordType(type.id);
+                  }}
+                />
+                <span className="import-preview__choice-content">
+                  <strong>{type.label}</strong>
+                  <small>{type.hint}</small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <SheetPreparation recordType={recordType} />
+        </>
+      )}
+
       {step === "upload" && (
         <>
           <div className="field">
@@ -457,28 +484,6 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
             </>
           )}
         </>
-      )}
-
-      {step === "type" && (
-        <fieldset className="import-preview__choices">
-          <legend>{t("sheetImportWizard.whatIsEachRow")}</legend>
-          {recordTypes.map((type) => (
-            <label key={type.id} className="import-preview__choice">
-              <input
-                type="radio"
-                name="sheet-import-type"
-                checked={recordType === type.id}
-                onChange={() => {
-                  setRecordType(type.id);
-                }}
-              />
-              <span className="import-preview__choice-content">
-                <strong>{type.label}</strong>
-                <small>{type.hint}</small>
-              </span>
-            </label>
-          ))}
-        </fieldset>
       )}
 
       {step === "map" && inspect && (
@@ -678,37 +683,43 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
       )}
 
       <div className="actions">
+        {step === "type" && (
+          <button
+            className="button--primary"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              // Back from a later step: the file is read again for the type chosen now.
+              if (file && inspect)
+                reinspect(
+                  file,
+                  {
+                    recordType,
+                    sheetName: inspect.selected_sheet,
+                    headerRow: inspect.header_row,
+                  },
+                  () => {
+                    setStep("upload");
+                  },
+                );
+              else setStep("upload");
+            }}
+          >
+            {t("sheetImportWizard.next")}
+          </button>
+        )}
         {step === "upload" && (
           <button
             className="button--primary"
             type="button"
             disabled={!inspect || busy}
             onClick={() => {
-              setStep("type");
-            }}
-          >
-            {t("sheetImportWizard.next")}
-          </button>
-        )}
-        {step === "type" && file && inspect && (
-          <button
-            className="button--primary"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              reinspect(
-                file,
-                {
-                  recordType,
-                  sheetName: inspect.selected_sheet,
-                  headerRow: inspect.header_row,
-                },
-                (value) => {
-                  setColumns(initialMapping(value, recordType));
-                  setChoices(emptyChoices());
-                  setStep("map");
-                },
-              );
+              if (!inspect) return;
+              setError(null);
+              setColumns(initialMapping(inspect, recordType));
+              setChoices(emptyChoices());
+              setStep("map");
             }}
           >
             {t("sheetImportWizard.next")}
@@ -771,7 +782,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               : t("sheetImportWizard.import")}
           </button>
         )}
-        {(step === "type" ||
+        {(step === "upload" ||
           step === "map" ||
           step === "review" ||
           step === "rows") && (

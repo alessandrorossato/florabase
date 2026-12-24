@@ -234,8 +234,8 @@ export function OriginInspector({
       ) : (
         <>
           <h3>{t("originInspector.recordedOriginSites")}</h3>
-          <p>{t("originInspector.selectAMarkerOrA")}</p>
-          <label className="field">
+          <p className="field-help">{t("originInspector.selectAMarkerOrA")}</p>
+          <label className="map-panel-search">
             {t("originInspector.findAVisibleSite")}
             <input
               type="search"
@@ -252,14 +252,14 @@ export function OriginInspector({
               length2: sites.length,
             })}
           </p>
-          <ul className="origins-sites">
+          <ul className="origins-sites map-panel-list">
             {matches
               .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
               .map((site) => (
                 <li key={site.id}>
                   <button
                     type="button"
-                    className="button--quiet"
+                    className="map-panel-row"
                     data-site-id={site.id}
                     onClick={() => {
                       onSelect(site.id);
@@ -270,17 +270,17 @@ export function OriginInspector({
                       });
                     }}
                   >
-                    <strong>{site.name}</strong>
-                    <span>
-                      {site.geographic_place_path ??
-                        t("originInspector.noNamedGeographicPlace")}
-                    </span>
-                    <small>
+                    <span className="map-panel-row__name">{site.name}</span>
+                    <span className="map-panel-row__meta">
                       {t("originInspector.linkedIdentities", {
                         total: site.usage.total,
                         length: identityGroups(site.records).length,
                       })}
-                    </small>
+                    </span>
+                    <span className="map-panel-row__detail">
+                      {site.geographic_place_path ??
+                        t("originInspector.noNamedGeographicPlace")}
+                    </span>
                   </button>
                 </li>
               ))}

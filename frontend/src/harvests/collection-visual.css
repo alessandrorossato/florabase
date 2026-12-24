@@ -38,7 +38,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .app-content .harvest-detail > section,
   .app-content .harvest-context-grid > section,
   .app-content .location-overview-grid > section {
     min-width: 0;
@@ -166,7 +165,6 @@
   }
 
   /* Compact material dashboard; historical and current facts retain their own sections. */
-  .app-content .harvest-detail > section,
   .app-content .harvest-context-grid > section,
   .app-content .location-overview-grid > section {
     margin-block: var(--space-3);

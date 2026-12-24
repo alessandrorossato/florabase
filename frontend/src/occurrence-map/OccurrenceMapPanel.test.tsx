@@ -155,7 +155,7 @@ test("no saved grid performs only a local read, then explicit Load saves and dra
   expect(fetch.mock.calls[0][1]).not.toMatchObject({ method: "POST" });
   expect(fetch.mock.calls[1][0]).toMatch(/occurrence-map\/grid$/);
   expect(fetch.mock.calls[1][1]).toMatchObject({ method: "POST" });
-  const legend = screen.getByRole("list", {
+  const legend = screen.getByRole("group", {
     name: "Occurrence density legend",
   });
   expect(legend).toHaveTextContent("1–5 occurrences");

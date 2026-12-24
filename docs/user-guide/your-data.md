@@ -10,7 +10,7 @@ You can download a UTF-8 `.csv` spreadsheet for any of the six supported record 
 
 1. In the left rail, open **Settings** → **Import / Export** (on a phone, tap **Account and
    settings** at the top right, then **Import / Export**).
-2. In **Record type**, choose what you want to export:
+2. Open **Advanced: CSV files by item type**. In **Record type**, choose what you want to export:
    - `Botanical identities`
    - `Suppliers`
    - `Locations`
@@ -28,9 +28,31 @@ collection.
 collection: one CSV file per record type, a `README.txt` explaining the columns, and a
 `manifest.json`. Tick **Include photos and files** to add your photos in a `files/` folder; the
 card shows about how big that download will be. The CSV files open in any spreadsheet and stay
-readable without Florabase. **This is not a backup**: it cannot be imported back (see section 3).
+readable without Florabase. **This is not a backup**: it cannot be imported back (see section 4).
 
-## 2. Validate and preview a CSV import
+## 2. Import your own spreadsheet
+
+Use **Import a spreadsheet** to bring in a sheet you already have. Each row is one Plant, one Plant
+group or one Seed lot.
+
+1. Open **Settings** → **Import / Export** and click **Import a spreadsheet**.
+2. **Prepare:** choose what each row is. The page lists the useful columns, what to write in them and
+   an example. **Only the scientific name is required**, and the column titles can be your own. Click
+   **Download example** for an Excel workbook, and replace the example rows with your own. In a sheet
+   of your own, format the date columns as **Text**: otherwise Excel changes `2024-03` to a full date.
+3. **Upload:** choose your file. Keep it as an Excel workbook (`.xlsx`). A `.csv` works too, but only
+   with commas between the columns: the Excel of some countries, such as Italy, writes semicolons,
+   and Florabase then sees a single column.
+4. **Columns:** check which Florabase field each column goes to. Known titles are matched for you.
+5. **Names and places:** species, locations and suppliers that Florabase does not have yet are listed
+   here. Choose an existing one or create a new one; a location or supplier can also be left empty.
+6. **Rows:** check every row. If one needs attention, correct the file and upload it again.
+7. **Import:** only now is anything created, all of it together, with links to the new items.
+
+## 3. Validate and preview a CSV import
+
+This is the **Advanced** import, for CSV files that use Florabase's own column names. For your own
+sheet, use section 2.
 
 Florabase never writes an uploaded CSV file blindly to your collection. Every import starts with a
 read-only **Validate and preview** step so you can inspect every row, resolve any duplicate or
@@ -45,7 +67,7 @@ when bringing in a new collection:
 
 ### Run an import preview (and optionally confirm)
 
-1. Open **Settings** → **Import / Export**.
+1. Open **Settings** → **Import / Export**, then **Advanced: CSV files by item type**.
 2. In **Record type**, select the type of record you want to test or import (for example,
    `Botanical identities`, `Suppliers`, or `Seed lots`).
 3. Under **Import CSV**, you can download a starting file at any time:
@@ -71,7 +93,7 @@ when bringing in a new collection:
 
 <!-- TODO(DOC-04 screenshot): Settings Import / Export screen showing Download CSV, Blank template, Example CSV, Validate and preview, and the Preview table with Ready rows and Confirm import / Cancel preview buttons -->
 
-## 3. Backups, restores, and upgrades
+## 4. Backups, restores, and upgrades
 
 > **Important:** CSV export and the **Export all data** ZIP are designed for spreadsheets, record
 > onboarding and taking your data elsewhere. They are **not** a system backup: neither can be

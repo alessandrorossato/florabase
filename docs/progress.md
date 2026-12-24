@@ -2,6 +2,119 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — Batch beta16-e (fifth of beta.16)
+
+- `ci/batch-beta16-e` from `origin/main` `fe2693d7`: PostgreSQL 18.7 image, the public demo without
+  actions that cannot be saved, the Account and spreadsheet import pages, one layout for the three
+  Geography maps, and the toolbar, picker, lineage and record Overview fixes. No migration.
+  Manifest: [batch-beta16-e.json](release/evidence/batches/batch-beta16-e.json).
+- On the joined sources with rebuilt images: static checks, 2,331 frontend tests, 1,954 backend unit
+  tests (coverage 90.31%), 1,084 integration tests on PostgreSQL 18.7, the workflow stages and the
+  local release rehearsal passed.
+- Looked at in Chromium on a disposable instance with a copy of the DEV data (1853 and 390 px): the
+  maps, record Overviews, directories, Account and Import; the Taxonomy tree has one root, Plantae.
+- Open: the photo source label of a plant that shows its identity cover lies at the bottom of the
+  window (already in beta.15); DEV moves to PostgreSQL 18.7 after the merge.
+
+## 2026-12-24 — Account page and spreadsheet import (`fix/settings-account-import`)
+
+- From `c183857d` (writer `claude-settings-account-import`); frontend, tests and documentation only,
+  no migration, no contract change.
+- **Account:** the dark band was the form action bar, painted with the page colour on a card. The bar
+  now reads `--form-surface`, set by the settings cards, dialogs and Record steps. Password is on the
+  left, tokens and devices on the right; one column below 80rem. At 1853x927 with no token and one
+  device the page fits without scrolling (it was 1330 px high).
+- **Import a spreadsheet:** the row type comes first and shows the useful columns, an example table and
+  **Download example**, a static `.xlsx` per type. The backend suite runs the same files through the
+  real mapping and check; both suites pin their SHA-256. The per-type CSV import and export are in a
+  closed **Advanced** block.
+- Checked in Chromium, desktop and phone, dark and light, and all six steps with the downloaded
+  Seed lot example. Checks: `make format-check`, `make lint`, `make typecheck`, `make doc-links`, all
+  frontend tests (2,308) on the first commit, and after the review fixes the import and text tests
+  again, with `test_import_wizard.py` (25). Independent review passed. FULL not run.
+- The date columns of the examples are Text: Excel turns a typed `2024-03` into a full date, and the
+  import would then keep a day nobody wrote.
+- Open: a CSV separated by semicolons (Excel in Italian) is read as one column; it needs a backend
+  change. Without the WFO source, the names step shows a general server error, as before; the import
+  still works.
+
+## 2026-12-24 — One layout for the three Geography maps (`feat/geography-maps`)
+
+- Branch from `c183857d` (writer `claude-geography-maps`; frontend and documentation only, no
+  migration, no contract change). Step 1 of the operator's request to make the three maps uniform.
+- `MapSwitch` (three links) is in the header of each map and of Geography. The side panel lists only
+  Geography, current on all maps; `Destination.pages` keeps the maps in the command palette and in
+  Recent. Canonical and legacy addresses, breadcrumbs and saved views are unchanged.
+- `MapWorkspace` is the one frame: control bar, map, legend and notes, side panel, full screen with
+  the panel. `MapFrame`, `MapPanel` and `MapMetrics` replace the three separate layouts.
+- The Native ranges map has no browser tooltip; its name stays for assistive technology. On a phone
+  the **Mapped territories** number opens the panel it points to.
+- Measured in Chromium at 1853x927, 1280x800 and 390x844 on synthetic data: switch, search, numbers,
+  map and panel have the same position and size on the three pages. Choosing a species or a filter
+  adds the row of saved views, as in every directory, and moves the map down by its height.
+- Checks: Prettier, ESLint, the stylelint ratchet and `tsc -b` in the quality image, the whole frontend
+  suite in shards (2,314 tests) and `make doc-links`. Not run: the FULL gate, a real phone.
+- Independent review: full screen was broken for maps outside the three pages, and could cut off the
+  notes of Native ranges; both fixed, with the smaller findings. Full screen was then measured on the
+  three pages, Provenance sites and an identity's range and occurrence maps at 1280x813, 1920x813
+  and 844x388.
+- Open (step 2, not started): one base map and projection, and keeping the chosen species when
+  switching.
+
+## 2026-12-23 — PostgreSQL 18.7 (`fix/postgres-18-7`)
+
+- Image `18.7-alpine3.24-florabase.10` from the upstream tag `18.7-alpine3.24` (52 CVEs fixed in the
+  server; same package pins as `.9`). Dependabot #318 is not merged: its digest is on Alpine 3.25.
+  DEV, test and performance stacks use `postgres:18.7-alpine3.24`. No migration, `compose.yaml`
+  unchanged. Digests, package table, compatibility rehearsal and the `REINDEX` answer (none needed)
+  are in the [image notes](security/beta-distribution-001/postgresql-image.md).
+- Checks: `beta_release.py postgres-identity`, then `--check` (`POSTGRES_IDENTITY_REPRODUCED`),
+  `make test-integration` on 18.7 (1,084 passed, 72 skipped), `make workflow-check`,
+  `make format-check`, `make lint`, `make doc-links`, `make smoke-restore`,
+  `make smoke-workflow-cleanup`, `make release-preflight-local` (`BETA_RELEASE_REHEARSAL_PASSED`;
+  Trivy 0 HIGH and 0 CRITICAL on the three images), and the 18.6 to 18.7 data rehearsal.
+- Open: `.10` reaches GHCR only with the beta.16 publication; DEV moves to 18.7 after the merge.
+
+## 2026-12-24 — Toolbar, picker, lineage and record Overview fixes
+
+- `fix/directory-toolbar-alignment` from `c183857d` (writer `claude-toolbar`; frontend and
+  documentation only, no migration, no contract change). Reported by the operator on beta.16.
+- Causes, not overrides: plain-label checkboxes were stretched by `base.css` (record picker); three
+  class names were shared by two pages (`lineage-node`, `record-tabs`, `record-section`), so a visited
+  page restyled another; old page sheets still styled `dl`, `section` and `h2` of the Overview.
+- `displayNodes` treated the second hidden rank as a loop, which put genera outside Plantae.
+- Form dialogs whose dismissal already asks before discarding now close on a click outside. Dialogs
+  without that guard keep their behaviour (open point below).
+- The Activity list sorts by the date it shows; the cutting Overview names the identity.
+- Checked in Chromium on a disposable instance: toolbar controls have equal top and height (40 px, 44
+  px on the phone) on nine directories at 1440, 1024 and 390 px, light and dark; key numbers, Details
+  and the right heading measured on seven record pages at 1853, 1280 and 390 px, light and dark.
+- Checks: `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and all 2,312 frontend tests in the
+  quality container; `make doc-links`. Not run: the FULL gate, which belongs to the batch.
+- Open: Pot on, Re-identify, new identity, germination, provenance site, seed-lot context, plant
+  transfer and saved-view dialogs do not close on a click outside, because they do not ask before
+  discarding. The taxonomy tree was checked by unit tests only; the instance has no WFO data.
+
+## 2026-12-24 — The public demo offers only what it can do (follow-up of `DEMO-003`)
+
+- `fix/demo-readonly-actions` from `origin/main` `fe2693d7` (writer `claude-demo-actions`; frontend
+  and documentation only, no migration, no contract change).
+- One rule, `useCanWrite()`, replaces the per-page guesses from the CSRF token, which the Android app
+  always has. Pages, record menus, bulk selection, empty states, workspace cards and the command
+  palette leave out what changes data; reading actions such as **Print label** and **Show QR code**
+  stay. Addresses of forms open their reading page; Record and Field capture show one short notice.
+- The offline pages of an owner use the same rule; Today keeps its disabled Record panel there, and
+  Field capture without a connection is unchanged.
+- **Install Florabase** in the demo banner and tour was the colour of its background; it now uses the
+  shared primary button style.
+- Checked in Chromium on a disposable showcase instance: 133 addresses at desktop width and 139 at
+  phone width, with tabs and menus, had no control left that starts a change and sent only GET
+  requests; the seven tour steps work; as the owner, every action found before is still there.
+  Offline reading is covered by its tests. Not run: a real Android device.
+- Checks: `make format-check`, `make lint`, `make typecheck`, `make doc-links` and
+  `make test-frontend` (2,302 tests) on the first commit. The Record panel and the Install button
+  came in a second commit, with lint, types and the 203 tests of the touched folders.
+
 ## 2026-12-23 — Batch beta16-d (fourth of beta.16)
 
 - `ci/batch-beta16-d` from `origin/main` `e3f01174`: refreshed backend packages, bounded Dependabot

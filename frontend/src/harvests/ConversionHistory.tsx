@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { useEffect, useState } from "react";
 import {
   activeCsrfToken,
@@ -32,6 +33,7 @@ export function ConversionHistory({
   refreshKey?: string;
   triggerClassName?: string;
 }) {
+  const canWrite = useCanWrite();
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
@@ -176,7 +178,7 @@ export function ConversionHistory({
                   <a href={`#/harvests/${row.harvest_id}`}>
                     {t("conversionHistory.openOriginatingHarvestAndStored")}
                   </a>
-                  {row.status === "applied" && (
+                  {canWrite && row.status === "applied" && (
                     <div className="actions">
                       <button
                         type="button"

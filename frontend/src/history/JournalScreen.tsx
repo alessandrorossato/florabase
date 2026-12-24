@@ -1,3 +1,4 @@
+import { WriteOnly } from "../components/WriteOnly";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
@@ -180,13 +181,15 @@ export function JournalScreen() {
         <ActivityTools
           name="Journal"
           primaryAction={
-            <ActionLink
-              variant="primary"
-              icon="add"
-              href="#/record?flow=journal"
-            >
-              {t("journalScreen.addEntry")}
-            </ActionLink>
+            <WriteOnly>
+              <ActionLink
+                variant="primary"
+                icon="add"
+                href="#/record?flow=journal"
+              >
+                {t("journalScreen.addEntry")}
+              </ActionLink>
+            </WriteOnly>
           }
           query={state.q}
           onSearch={(q) => {

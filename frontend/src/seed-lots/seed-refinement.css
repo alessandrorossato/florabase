@@ -11,43 +11,11 @@
     max-width: 60rem;
     padding: var(--space-4) var(--space-6);
   }
-  .app-content .seed-overview-main .schedule-upcoming h3 {
-    font: var(--type-h3);
-    margin: 0 0 var(--space-2);
-  }
-  .app-content .seeds-workspace .seed-overview .seed-fact-group h4 {
-    font: var(--type-h3);
-  }
-  .seed-overview-main .button-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-  .seed-overview-facts .seed-fact-group {
-    border-radius: 0;
-  }
   .seeds-workspace .collection-form .field > textarea {
     max-width: none;
   }
   .seeds-workspace .collection-detail .detail-header {
     align-items: center;
-  }
-
-  .app-content .seeds-workspace .seed-overview {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-6);
-  }
-  .seed-overview-main,
-  .seed-overview-facts {
-    min-width: 0;
-  }
-  .seed-overview-facts > h3 {
-    font: var(--type-h3);
-    margin: 0 0 var(--space-4);
-  }
-  .seed-overview-facts dd .field-help {
-    display: block;
   }
   .app-content .seeds-workspace .edit-workspace-modal .collection-form {
     max-width: none;
@@ -62,46 +30,7 @@
         calc(var(--space-3) + env(safe-area-inset-bottom));
     }
   }
-  .seed-overview-main {
-    display: grid;
-    align-content: start;
-    gap: var(--space-4);
-  }
-  .app-content .seed-overview-main .schedule-upcoming {
-    padding: var(--space-3) 0;
-    margin: 0;
-    min-height: 0;
-    background: transparent;
-    border: 0;
-  }
-  .seed-overview-facts {
-    padding: var(--space-4);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-normal);
-  }
-  .app-content .seed-overview :is(.seed-fact-group, .seed-fact-group--notes) {
-    padding: 0;
-    background: transparent;
-    border: 0;
-  }
-  .seed-overview-facts .seed-fact-group + .seed-fact-group {
-    border-top: 1px solid var(--border);
-    padding-top: var(--space-3);
-    margin-top: var(--space-3);
-  }
-  .seeds-workspace .seed-overview-facts .seed-fact-group dl {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-  .seeds-workspace .seed-overview-facts .seed-fact-group h4 {
-    margin-bottom: var(--space-2);
-  }
   @media (max-width: 48rem) {
-    .app-content .seeds-workspace .seed-overview {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-3);
-    }
     .app-content .seeds-workspace .operational-layout .collection-form {
       padding: var(--space-3);
     }
@@ -256,45 +185,6 @@
     color: var(--text);
   }
 
-  /* SeedLot reference grammar: one current-state band, then semantic sections. */
-  .app-content .seeds-workspace .seed-overview {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-  }
-  .seed-overview-facts,
-  .seed-overview-main {
-    grid-column: 1 / -1;
-    grid-row: auto;
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  .seed-summary-sections {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-6) var(--space-8);
-    padding: 0;
-  }
-  .app-content
-    .seeds-workspace
-    .seed-summary-sections
-    > :is(.seed-fact-group, .schedule-upcoming, .seed-overview-conversion) {
-    min-width: 0;
-    margin: 0;
-    padding: var(--space-4) 0 0;
-    border: 0;
-    border-top: 1px solid var(--border);
-    border-radius: 0;
-    background: transparent;
-  }
-  .seed-summary-sections :is(h3, h4) {
-    margin: 0 0 var(--space-3);
-    font: var(--type-h3);
-  }
-  .seed-summary-sections p {
-    margin: var(--space-1) 0;
-    overflow-wrap: anywhere;
-  }
   .seed-fact-lead {
     font: var(--type-strong);
   }
@@ -304,38 +194,6 @@
   .seed-secondary-fact {
     color: var(--text-muted);
     font: var(--type-small);
-  }
-  .seed-overview .seed-dates dl {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-    margin: 0;
-  }
-  .seed-overview .seed-dates dl > div {
-    display: grid;
-    grid-template-columns: minmax(8.5rem, 1fr) minmax(0, 1fr);
-    gap: var(--space-3);
-  }
-  .seed-overview .seed-dates dt {
-    text-transform: none;
-    letter-spacing: normal;
-    color: var(--text-muted);
-    font: var(--type-body);
-  }
-  .seed-overview .seed-dates dd {
-    margin: 0;
-  }
-  .seed-summary-sections
-    > :is(.seed-fact-group--notes, .seed-overview-conversion) {
-    grid-column: 1 / -1;
-  }
-  .seed-summary-sections .seed-fact-group--notes p {
-    max-width: 65ch;
-  }
-  @media (max-width: 64rem) {
-    .seed-summary-sections {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
   /* Put the quantity directly after identity, before secondary storage context. */
   .seeds-workspace .seed-row {

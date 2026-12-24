@@ -311,7 +311,7 @@ name: florabase-integration
 
 services:
   db:
-    image: postgres:18.6-alpine
+    image: postgres:18.7-alpine3.24
     environment:
       POSTGRES_DB: florabase_integration
       POSTGRES_USER: florabase_integration

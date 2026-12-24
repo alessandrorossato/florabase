@@ -1,13 +1,24 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
-import { NativeCoverageMap } from "./NativeCoverageMap";
+import { MapWorkspace } from "../maps/MapWorkspace";
+import { NativeCoverageMap as CoverageMap } from "./NativeCoverageMap";
 import { coverageScale } from "./coverageScale";
 import { comparisonPalette, reconcileColors } from "./comparison";
 import type { RangeIdentity } from "./api";
 import geometry from "./data/world-110m.json";
+
+/** The map as its pages show it: inside the shared frame that owns the panel. */
+function NativeCoverageMap(props: ComponentProps<typeof CoverageMap>) {
+  return (
+    <MapWorkspace label="Native ranges" browserLabel="Inspector">
+      <CoverageMap {...props} />
+    </MapWorkspace>
+  );
+}
 let auth: AuthContextValue;
 beforeEach(async () => {
   auth = (await acquireTestAuth()).auth;
@@ -92,7 +103,9 @@ test("map and textual chooser toggle multiple territories independently, union d
   const fetch = vi.spyOn(globalThis, "fetch");
   show();
   const map = screen.getByRole("img", { name: /coverage map/ });
-  const inspector = screen.getByRole("complementary");
+  const inspector = screen.getByRole("complementary", {
+    name: "Territory inspector",
+  });
   const brazil = within(map).getByRole("button", { name: /Brazil/ });
   await user.click(brazil);
   expect(screen.getByRole("status")).toHaveTextContent(
@@ -290,19 +303,19 @@ test("map/inspector controls keep both panels mounted, focus and chosen territor
   const map = screen.getByRole("img", { name: /coverage map/ });
   await user.click(within(map).getByRole("button", { name: /Brazil/ }));
   const inspectorButton = screen.getByRole("button", {
-    name: "Show territory inspector (1)",
+    name: "Inspector",
   });
   await user.click(inspectorButton);
   expect(inspectorButton).toHaveFocus();
   expect(inspectorButton).toHaveAttribute("aria-pressed", "true");
-  expect(container.querySelector(".native-spatial-workspace")).toHaveAttribute(
-    "data-mobile-pane",
-    "inspector",
+  expect(container.querySelector(".maps-workspace")).toHaveAttribute(
+    "data-pane",
+    "browser",
   );
   expect(
     screen.getByRole("button", { name: "Remove territory Brazil" }),
   ).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Show map" }));
+  await user.click(screen.getByRole("button", { name: "Map & evidence" }));
   expect(within(map).getByRole("button", { name: /Brazil/ })).toHaveAttribute(
     "aria-pressed",
     "true",

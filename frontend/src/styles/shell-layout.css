@@ -676,10 +676,6 @@
   .compact-empty-state {
     padding: 1rem;
   }
-  .identity-detail-stack {
-    display: grid;
-    gap: 1.5rem;
-  }
   .identity-reference-stack {
     display: grid;
     gap: 1.25rem;
@@ -920,23 +916,6 @@
     border-top: 1px solid var(--border);
   }
 
-  .plant-detail dl {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-  }
-
-  .plant-detail dt {
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
-  .plant-detail dd {
-    margin: 0.2rem 0 0;
-  }
-
   .plant-form textarea {
     min-height: 6rem;
     resize: vertical;
@@ -1117,21 +1096,7 @@
     padding-top: 0.25rem;
     border-top: 1px solid var(--border);
   }
-  .sowing-detail dl {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-  }
-  .sowing-detail dt {
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-  .sowing-detail dd {
-    margin: 0.2rem 0 0;
-    overflow-wrap: anywhere;
-  }
+
   .germination-section {
     min-width: 0;
   }
@@ -1383,20 +1348,7 @@
   .seed-label {
     color: var(--text-muted);
   }
-  .seed-detail dl {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-  }
-  .seed-detail dt {
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-  .seed-detail dd {
-    margin: 0.2rem 0 0;
-  }
+
   .advanced-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1640,9 +1592,6 @@
     .workspace {
       margin-top: 1rem;
     }
-    .workspace h2 {
-      font-size: 2.25rem;
-    }
     .directory-detail-grid {
       gap: 1rem;
     }
@@ -1658,9 +1607,7 @@
     .sowing-fast-fields,
     .advanced-fields,
     .coordinate-fields,
-    .partial-date-grid,
-    .seed-detail dl,
-    .sowing-detail dl {
+    .partial-date-grid {
       grid-template-columns: 1fr;
     }
     .sowing-master-detail.is-detail-view .sowing-master {
@@ -1724,8 +1671,7 @@
   }
 
   @media (max-width: 26rem) {
-    .partial-date-parts,
-    .plant-detail dl {
+    .partial-date-parts {
       grid-template-columns: 1fr;
     }
   }
@@ -1779,50 +1725,6 @@
     width: 100%;
     min-height: 28rem;
     background: var(--surface-subtle);
-  }
-
-  .occurrence-density-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem 1rem;
-    margin: 0;
-    padding: 0.75rem 0.8rem 0;
-    list-style: none;
-    color: var(--text-muted);
-    font-size: 0.78rem;
-  }
-
-  .occurrence-density-legend li {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .occurrence-density-swatch {
-    width: 0.9rem;
-    height: 0.9rem;
-    border: 1px solid var(--border);
-    border-radius: 0.2rem;
-  }
-
-  .occurrence-density-swatch[data-level="1"] {
-    background: var(--occurrence-density-1);
-  }
-
-  .occurrence-density-swatch[data-level="2"] {
-    background: var(--occurrence-density-2);
-  }
-
-  .occurrence-density-swatch[data-level="3"] {
-    background: var(--occurrence-density-3);
-  }
-
-  .occurrence-density-swatch[data-level="4"] {
-    background: var(--occurrence-density-4);
-  }
-
-  .occurrence-density-swatch[data-level="5"] {
-    background: var(--occurrence-density-5);
   }
 
   .occurrence-grid-canvas {

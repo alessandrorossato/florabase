@@ -1,5 +1,6 @@
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -846,7 +847,10 @@ test.each([
 );
 
 /** Answers the reads a cutting page makes; `save` answers every write. */
-function stubCuttings(detail: object, save: () => Response) {
+function stubCuttings(
+  detail: object,
+  save: () => Response | Promise<Response>,
+) {
   const fetch = vi.fn((path: string, options?: RequestInit) => {
     if (options?.method && options.method !== "GET")
       return Promise.resolve(save());
@@ -989,6 +993,87 @@ test("an edited rooting attempt checks its outcome before saving (FORM-VALIDATIO
   );
 });
 
+test("a labelled lot names its species in Details and lists its activity by the dates shown", async () => {
+  const inner = stubCuttings(
+    {
+      lifecycle: "active",
+      taken_on: { year: 2026, month: 3, day: 2 },
+      created_at: "2026-11-10T11:00:00Z",
+      attempts: [
+        {
+          ...attempt,
+          started_on: { year: 2026, month: 5, day: 4 },
+          created_at: "2026-04-01T09:00:00Z",
+        },
+      ],
+    },
+    () => json({}),
+  );
+  expect(inner()).toEqual([]);
+  const answer = globalThis.fetch as unknown as (
+    path: string,
+    options?: RequestInit,
+  ) => Promise<Response>;
+  vi.stubGlobal("fetch", (path: string, options?: RequestInit) =>
+    path === "/api/v1/botanical-identities/identity"
+      ? Promise.resolve(
+          json({ id: "identity", display_label: "Salvia rosmarinus" }),
+        )
+      : answer(path, options),
+  );
+  show({ route: "lots", id: "lot" });
+  const term = await screen.findByText("Botanical identity", {
+    selector: "dt",
+  });
+  const row = term.closest("div") ?? term;
+  expect(
+    await within(row).findByRole("link", { name: "Salvia rosmarinus" }),
+  ).toHaveAttribute("href", "#/identities/identity");
+  expect(within(row).queryByText("Bench cuttings")).toBeNull();
+  const activity = screen.getByRole("region", { name: "Activity" });
+  expect(
+    within(activity)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent.slice(0, 10)),
+  ).toEqual(["2026-05-04", "2026-03-02"]);
+});
+test("the cutting editor closes on a click outside, asks first when changed and stays while saving", async () => {
+  stubCuttings(
+    { lifecycle: "active", quantity: { value: 4, is_approximate: false } },
+    () => new Promise<Response>(() => undefined),
+  );
+  show({ route: "lots", id: "lot" });
+  const user = userEvent.setup();
+  const outside = { clientX: -10, clientY: -10 };
+  const editor = () =>
+    screen.queryByRole("dialog", { name: "Edit vegetative lot" });
+  const open = async () => {
+    await user.click(
+      await screen.findByRole("button", { name: "Edit vegetative lot" }),
+    );
+    return screen.getByRole("dialog", { name: "Edit vegetative lot" });
+  };
+
+  fireEvent.click(await open(), outside);
+  await waitFor(() => {
+    expect(editor()).toBeNull();
+  });
+
+  const dialog = await open();
+  await user.type(within(dialog).getByLabelText(/label/i), " two");
+  fireEvent.click(dialog, outside);
+  expect(
+    await screen.findByRole("dialog", { name: "Discard unsaved changes?" }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Continue editing" }));
+
+  await user.click(within(dialog).getByRole("button", { name: "Save lot" }));
+  fireEvent.click(dialog, outside);
+  expect(
+    screen.queryByRole("dialog", { name: "Discard unsaved changes?" }),
+  ).toBeNull();
+  expect(dialog).toBeVisible();
+});
 test("a refused start marks the quantity it concerns (FORM-VALIDATION-001)", async () => {
   stubCuttings(
     { lifecycle: "active", quantity: { value: 4, is_approximate: false } },

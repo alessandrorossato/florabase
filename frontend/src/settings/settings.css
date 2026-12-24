@@ -8,6 +8,7 @@
     width: 100%;
   }
   .settings-panel {
+    --form-surface: var(--surface);
     display: grid;
     align-content: start;
     gap: var(--space-3);
@@ -16,6 +17,21 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
     background: var(--surface);
+  }
+  /* Account: the password form beside tokens and devices, so the page fits one screen. */
+  .settings-content--account,
+  .settings-content__column {
+    align-items: start;
+  }
+  .settings-content__column {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  @media (min-width: 80rem) {
+    .settings-content--account:has(> .settings-content__column) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
   .settings-panel :is(h2, h3, p) {
     margin: 0;
@@ -397,8 +413,19 @@
 
   .api-token-form {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
-    max-inline-size: 32rem;
+  }
+  .api-token-form > :is(.field:first-child, button) {
+    grid-column: 1 / -1;
+  }
+  .api-token-form > button {
+    justify-self: start;
+  }
+  @media (max-width: 48rem) {
+    .api-token-form {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .api-token-secret {
     display: grid;

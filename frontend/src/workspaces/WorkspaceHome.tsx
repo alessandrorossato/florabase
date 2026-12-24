@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import { PageFrame } from "../components/PageFrame";
 import { useId } from "react";
 
@@ -439,6 +440,7 @@ function SectionTiles({
   extras?: GlanceExtras;
   pending?: ReadonlySet<GlanceSource>;
 }) {
+  const canWrite = useCanWrite();
   return (
     <ul
       className="workspace-home__tiles"
@@ -446,6 +448,7 @@ function SectionTiles({
     >
       {sections.map((item) => {
         const tile = tiles[item.section] ?? {};
+        const action = canWrite ? tile.action : undefined;
         const waiting = pending.has("summary");
         const count = counts && tile.count ? tile.count(counts) : null;
         const extraCount = tile.extraCount ? tile.extraCount(extras) : null;
@@ -494,16 +497,16 @@ function SectionTiles({
                 <SkeletonText />
               </Skeleton>
             )}
-            {(tile.links ?? tile.action) && (
+            {(tile.links ?? action) && (
               <p className="workspace-home__links">
                 {tile.links?.map((link) => (
                   <a key={link.href} href={link.href}>
                     {link.label}
                   </a>
                 ))}
-                {tile.action && (
-                  <a className="workspace-home__action" href={tile.action.href}>
-                    {tile.action.label}
+                {action && (
+                  <a className="workspace-home__action" href={action.href}>
+                    {action.label}
                   </a>
                 )}
               </p>

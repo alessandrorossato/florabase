@@ -52,8 +52,9 @@ Florabase uses a workspace layout called the **Workbench**:
     - **Taxonomy**
     - **Lineage** (material ancestry from seed or cutting to descendant records)
     - **Media** (shared photos and illustrations)
-    - **Geography** (**Collection origins**, **Species distribution**, **Native ranges**, plus
-      **Places** and **Provenance sites**)
+    - **Geography** (open it for **Places**, **Provenance sites** and the three maps: **Collection
+      origins**, **Species distribution** and **Native ranges**; a switch beside the title moves
+      between the maps)
   - **Sourcing** — where acquired material came from:
     - **Suppliers**
     - **Orders**

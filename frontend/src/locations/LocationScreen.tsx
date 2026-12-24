@@ -1,3 +1,4 @@
+import { WriteOnly } from "../components/WriteOnly";
 import { isLeavingPage } from "../shell/shownPage";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
@@ -975,20 +976,22 @@ export function LocationScreen({
                   : []),
               ]}
               actions={
-                <ActionButton
-                  icon="add"
-                  type="button"
-                  ref={creationTriggerRef}
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    setCreateNameValue("");
-                    setCreateParentId("");
-                    setSave({ status: "idle" });
-                    openCreation();
-                  }}
-                >
-                  {t("locationScreen.newLocation")}
-                </ActionButton>
+                <WriteOnly>
+                  <ActionButton
+                    icon="add"
+                    type="button"
+                    ref={creationTriggerRef}
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      setCreateNameValue("");
+                      setCreateParentId("");
+                      setSave({ status: "idle" });
+                      openCreation();
+                    }}
+                  >
+                    {t("locationScreen.newLocation")}
+                  </ActionButton>
+                </WriteOnly>
               }
             />
           }
@@ -1039,6 +1042,7 @@ export function LocationScreen({
                 <EmptyState
                   action={{
                     label: t("locationScreen.addFirstLocation"),
+                    writes: true,
                     variant: "primary",
                     onClick: () => {
                       setCreateNameValue("");
@@ -1336,11 +1340,8 @@ export function LocationScreen({
                           },
                         ]}
                       />
-                      <section
-                        className="record-section"
-                        style={{ marginTop: "var(--space-4)" }}
-                      >
-                        <h3>
+                      <section className="facts-section">
+                        <h2 className="facts-section__heading">
                           {t("locationScreen.childLocationsLength", {
                             length: String(
                               locations.filter(
@@ -1349,7 +1350,7 @@ export function LocationScreen({
                               ).length,
                             ),
                           })}
-                        </h3>
+                        </h2>
                         {locations.some(
                           (location) => location.parent_id === selected.id,
                         ) ? (
@@ -1567,6 +1568,7 @@ export function LocationScreen({
               ? t("locationScreen.newChildLocation")
               : t("locationScreen.newLocation")
           }
+          dismissOnBackdrop
           onClose={dismissCreate}
         >
           <div ref={creationPanelRef}>

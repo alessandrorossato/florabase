@@ -2,6 +2,7 @@
  * MOBILE-005 native label scanning UI. Imported only through React.lazy from native-only
  * branches in LabelScanFlow and WorkbenchShell, so the web/PWA path never loads it.
  */
+import { useCanWrite } from "../auth/useCanWrite";
 import {
   useEffect,
   useId,
@@ -213,6 +214,7 @@ export function NativeScanLayer({
   hash: string;
   onNavigate: (href: string) => void;
 }) {
+  const canWrite = useCanWrite();
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const csrfToken = activeCsrfToken(auth.state);
@@ -380,7 +382,9 @@ export function NativeScanLayer({
 
   if (session.route && session.sheetOpen && target) {
     // Field actions are pinned; label printing is a bench task, so it sits apart below.
-    const allActions = scanQuickActions(session.route);
+    const allActions = scanQuickActions(session.route).filter(
+      (action) => canWrite || !action.writes,
+    );
     const actions = allActions.filter((a) => !a.href.startsWith("#/labels"));
     const secondaryActions = allActions.filter((a) =>
       a.href.startsWith("#/labels"),
@@ -524,7 +528,7 @@ export function NativeScanLayer({
             })}
           >
             {actions.map(renderAction)}
-            {photoTarget && (
+            {canWrite && photoTarget && (
               <>
                 <button
                   type="button"
@@ -589,16 +593,18 @@ export function NativeScanLayer({
                 />
               </>
             )}
-            <button
-              type="button"
-              className="wb-record__action"
-              onClick={() => {
-                setMoving(session.route);
-              }}
-            >
-              <Icon name="pin" />
-              {t("nativeLabelScan.move")}
-            </button>
+            {canWrite && (
+              <button
+                type="button"
+                className="wb-record__action"
+                onClick={() => {
+                  setMoving(session.route);
+                }}
+              >
+                <Icon name="pin" />
+                {t("nativeLabelScan.move")}
+              </button>
+            )}
             {scanNextButton}
           </nav>
         )}

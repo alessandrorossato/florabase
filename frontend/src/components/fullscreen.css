@@ -52,19 +52,4 @@
   .fullscreen-stage__header > h3 {
     margin: 0;
   }
-  /* Leaflet map frames: off, they add no box; on, the map takes the remaining height. */
-  .occurrence-map-frame:not(.is-fullscreen) {
-    display: contents;
-  }
-  .occurrence-map-frame > .fullscreen-toggle {
-    display: flex;
-    inline-size: fit-content;
-    margin-inline-start: auto;
-    margin-block-end: var(--space-2);
-  }
-  .occurrence-map-frame.is-fullscreen .occurrence-density-map {
-    flex: 1 1 auto;
-    block-size: auto;
-    min-block-size: 0;
-  }
 }

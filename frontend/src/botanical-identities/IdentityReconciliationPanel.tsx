@@ -1,3 +1,4 @@
+import { useCanWrite } from "../auth/useCanWrite";
 import {
   useEffect,
   useRef,
@@ -878,6 +879,8 @@ export function IdentityReconciliationPanel({
       ? state.data.identity.merged_into_id
       : identity.merged_into_id;
 
+  const canWrite = useCanWrite();
+  const canChange = canWrite && !isMerged;
   const operatorSynonyms =
     state.status === "ready"
       ? state.data.former_names.filter(
@@ -1020,7 +1023,7 @@ export function IdentityReconciliationPanel({
                   },
                 )}
               </h4>
-              {!isMerged && !addSynonymOpen && !editingSynonymId && (
+              {canChange && !addSynonymOpen && !editingSynonymId && (
                 <button
                   ref={addSynonymTriggerRef}
                   type="button"
@@ -1040,7 +1043,7 @@ export function IdentityReconciliationPanel({
               )}
             </p>
 
-            {addSynonymOpen && !isMerged && (
+            {addSynonymOpen && canChange && (
               <OperatorSynonymForm
                 mode="add"
                 idPrefix="add-synonym"
@@ -1113,7 +1116,7 @@ export function IdentityReconciliationPanel({
                                 : ""}
                             </span>
                           </div>
-                          {!isMerged && confirmRemoveSynonymId !== item.id && (
+                          {canChange && confirmRemoveSynonymId !== item.id && (
                             <div className="synonym-item-actions actions">
                               <button
                                 ref={(node) => {
@@ -1163,7 +1166,7 @@ export function IdentityReconciliationPanel({
                               </button>
                             </div>
                           )}
-                          {!isMerged && confirmRemoveSynonymId === item.id && (
+                          {canChange && confirmRemoveSynonymId === item.id && (
                             <div
                               className="notice notice--warning"
                               role="alertdialog"
@@ -1386,7 +1389,7 @@ export function IdentityReconciliationPanel({
                           ? t("identityReconciliationPanel.staleLink")
                           : ""}
                       </div>
-                      {!isMerged && candidate && (
+                      {canChange && candidate && (
                         <div className="synonym-item-actions actions">
                           <button
                             type="button"
@@ -1498,7 +1501,7 @@ export function IdentityReconciliationPanel({
                             },
                           )}
                         </p>
-                        {!isMerged && (
+                        {canChange && (
                           <button
                             type="button"
                             className="button--secondary"
@@ -1521,7 +1524,7 @@ export function IdentityReconciliationPanel({
                         )}
                       </div>
                     ) : (
-                      !isMerged && (
+                      canChange && (
                         <button
                           type="button"
                           className="button--secondary"
@@ -1547,7 +1550,7 @@ export function IdentityReconciliationPanel({
             )}
           </div>
 
-          {selectedSuggestion && !isMerged && (
+          {selectedSuggestion && canChange && (
             <form
               className="notice"
               aria-label={t(
@@ -1629,7 +1632,7 @@ export function IdentityReconciliationPanel({
             </form>
           )}
 
-          {mergeTarget && !isMerged && (
+          {mergeTarget && canChange && (
             <form
               className="notice"
               aria-label={t(
@@ -1742,7 +1745,7 @@ export function IdentityReconciliationPanel({
             </form>
           )}
 
-          {!isMerged && (
+          {canChange && (
             <div>
               {!manualOpen ? (
                 <button

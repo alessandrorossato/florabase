@@ -211,6 +211,11 @@ async function openWizard(user: ReturnType<typeof userEvent.setup>) {
   return screen.getByRole("list", { name: "Spreadsheet import steps" });
 }
 
+async function nextAfterUpload(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByLabelText("Header row");
+  await user.click(screen.getByRole("button", { name: "Next" }));
+}
+
 const sheetFile = () =>
   new File(["xlsx-bytes"], "collection.xlsx", {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -234,7 +239,14 @@ test("walks every step from an Italian sheet to a created record", async () => {
   });
   const steps = await openWizard(user);
   expect(screen.getByText("Step 1 of 6")).toBeVisible();
-
+  expect(within(steps).getByText("Prepare").closest("li")).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
+  await user.click(
+    screen.getByRole("radio", { name: /one individual specimen/ }),
+  );
+  await user.click(screen.getByRole("button", { name: "Next" }));
   await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
   await user.selectOptions(await screen.findByLabelText("Sheet"), "Piante");
   await waitFor(() => {
@@ -243,15 +255,6 @@ test("walks every step from an Italian sheet to a created record", async () => {
   expect(
     screen.getByRole("option", { name: "Row 2 (detected)" }),
   ).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Next" }));
-
-  expect(within(steps).getByText("Row type").closest("li")).toHaveAttribute(
-    "aria-current",
-    "step",
-  );
-  await user.click(
-    screen.getByRole("radio", { name: /one individual specimen/ }),
-  );
   await user.click(screen.getByRole("button", { name: "Next" }));
 
   const scientific = await screen.findByLabelText(
@@ -334,6 +337,7 @@ test("reports a rejected file and keeps the wizard on upload", async () => {
       jsonResponse({ detail: "Spreadsheet exceeds 60 columns" }, 422),
   });
   await openWizard(user);
+  await user.click(screen.getByRole("button", { name: "Next" }));
   await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Spreadsheet exceeds 60 columns",
@@ -345,9 +349,9 @@ test("requires a scientific name column and remembers the mapping", async () => 
   const user = userEvent.setup();
   mockServer({});
   await openWizard(user);
-  await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
-  await user.click(await screen.findByRole("button", { name: "Next" }));
   await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
+  await nextAfterUpload(user);
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Map one column to Scientific name.",
@@ -375,9 +379,9 @@ test("requires a scientific name column and remembers the mapping", async () => 
 
   // The same header set gets the remembered mapping instead of the suggestions.
   await openWizard(user);
-  await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
-  await user.click(await screen.findByRole("button", { name: "Next" }));
   await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
+  await nextAfterUpload(user);
   expect(await screen.findByLabelText("Field for column Extra")).toHaveValue(
     "scientific_name",
   );
@@ -399,12 +403,12 @@ test("returns to review when the import is refused", async () => {
       ),
   });
   const steps = await openWizard(user);
+  await user.click(screen.getByRole("button", { name: "Next" }));
   await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
   await user.selectOptions(await screen.findByLabelText("Sheet"), "Piante");
   await waitFor(() => {
     expect(screen.getByLabelText("Header row")).toHaveValue("2");
   });
-  await user.click(screen.getByRole("button", { name: "Next" }));
   await user.click(screen.getByRole("button", { name: "Next" }));
   await user.click(
     await screen.findByRole("button", { name: "Check names and places" }),
@@ -421,4 +425,118 @@ test("returns to review when the import is refused", async () => {
   expect(
     requests.filter((item) => item.path.endsWith("/sheet-imports/apply")),
   ).toHaveLength(1);
+});
+
+test("says what to prepare for the chosen row type and offers the example", async () => {
+  const user = userEvent.setup();
+  const requests = mockServer({});
+  await openWizard(user);
+
+  expect(
+    screen.getByText(/Only the scientific name is required/),
+  ).toBeVisible();
+  expect(screen.getByText(/created only when you press Import/)).toBeVisible();
+  const columns = () =>
+    within(screen.getByRole("table", { name: "Useful columns" }))
+      .getAllByRole("rowheader")
+      .map((cell) => cell.textContent);
+  expect(columns()[0]).toBe("Scientific name Required");
+  expect(columns()).not.toContain("Quantity");
+
+  await user.click(screen.getByRole("radio", { name: /one lot of seeds/ }));
+  expect(columns()).toEqual(
+    expect.arrayContaining(["Quantity", "Harvest date", "Source kind"]),
+  );
+
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:example");
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe("florabase-seed-lots-example.xlsx");
+    });
+  await user.click(screen.getByRole("button", { name: "Download example" }));
+  await waitFor(() => {
+    expect(click).toHaveBeenCalledOnce();
+  });
+  expect(requests.at(-1)?.path).toContain("example-seed-lots.xlsx");
+});
+
+test("reads the file again when the row type changes after the upload", async () => {
+  const user = userEvent.setup();
+  const types: unknown[] = [];
+  mockServer({
+    inspect: (form) => {
+      types.push(form.get("record_type"));
+      return jsonResponse(inspectBody(form));
+    },
+  });
+  await openWizard(user);
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
+  await screen.findByLabelText("Header row");
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  await user.click(screen.getByRole("radio", { name: /one lot of seeds/ }));
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await nextAfterUpload(user);
+  await screen.findByLabelText("Field for column Extra");
+  expect(types).toEqual(["plants", "seed-lots"]);
+});
+
+test("does not carry an error of the upload step to the next one", async () => {
+  const user = userEvent.setup();
+  let calls = 0;
+  mockServer({
+    inspect: (form) => {
+      calls += 1;
+      return calls === 1
+        ? jsonResponse(inspectBody(form))
+        : jsonResponse({ detail: "Header row 5 is blank" }, 422);
+    },
+  });
+  await openWizard(user);
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
+  await user.selectOptions(await screen.findByLabelText("Header row"), "5");
+  expect(await screen.findByText(/Header row 5 is blank/)).toBeVisible();
+  await nextAfterUpload(user);
+  await screen.findByLabelText("Field for column Extra");
+  expect(screen.queryByText(/Header row 5 is blank/)).not.toBeInTheDocument();
+});
+
+test("keeps the row type fixed while the file is read again", async () => {
+  const user = userEvent.setup();
+  mockServer({});
+  await openWizard(user);
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
+  await screen.findByLabelText("Header row");
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  let answer!: (response: Response) => void;
+  vi.mocked(globalThis.fetch).mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    screen.getByRole("radio", { name: /one lot of seeds/ }),
+  ).toBeDisabled();
+  answer(jsonResponse({ detail: "Try again" }, 422));
+  expect(await screen.findByText(/Try again/)).toBeVisible();
+  expect(screen.getByRole("radio", { name: /one lot of seeds/ })).toBeEnabled();
+});
+
+test("does not save the app's page as the example workbook", async () => {
+  const user = userEvent.setup();
+  mockServer({});
+  await openWizard(user);
+  const save = vi.spyOn(URL, "createObjectURL");
+  vi.mocked(globalThis.fetch).mockResolvedValue(
+    new Response("<!doctype html>", {
+      headers: { "Content-Type": "text/html" },
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Download example" }));
+  expect(await screen.findByText(/Could not save the example/)).toBeVisible();
+  expect(save).not.toHaveBeenCalled();
 });

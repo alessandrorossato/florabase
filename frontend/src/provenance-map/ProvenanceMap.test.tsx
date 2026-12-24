@@ -393,11 +393,11 @@ test("page-owned hover content appears in the open tooltip only after the pointe
         sites={[site]}
         selectedId={null}
         onSelect={vi.fn()}
-        controls={<span>Page switch</span>}
+        note={<span>Page note</span>}
         hoverContent={(id) => <span>Photos for {id}</span>}
       />,
     );
-    expect(screen.getByText("Page switch")).toBeInTheDocument();
+    expect(screen.getByText("Page note")).toBeInTheDocument();
     const marker = mocks.markers[0];
     act(() => {
       marker.events.tooltipopen();
@@ -415,6 +415,23 @@ test("page-owned hover content appears in the open tooltip only after the pointe
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("the legend is shown only when the sites say how many items they have", () => {
+  const legend = () => screen.queryByRole("group", { name: "Recorded sites" });
+  const unknown = { ...site, usage: undefined };
+  const view = render(
+    <ProvenanceMap sites={[unknown]} selectedId={null} onSelect={vi.fn()} />,
+  );
+  expect(legend()).toBeNull();
+  view.rerender(
+    <ProvenanceMap
+      sites={[{ ...site, usage: { total: 0 } }]}
+      selectedId={null}
+      onSelect={vi.fn()}
+    />,
+  );
+  expect(legend()).toBeVisible();
 });
 
 test("the shared background is released with the map and a missing one is announced", async () => {

@@ -2,6 +2,7 @@ import { expectInvalidField } from "../components/form/formTestHelpers";
 import { pickReference } from "../test/referencePicker";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -859,4 +860,20 @@ it("sorts Stored material by name before pagination and round-trips URL state (U
     "name_desc",
   );
   expect(first()).toHaveTextContent("Batch 25");
+});
+
+it("closes on a click outside, and asks first when something changed", async () => {
+  const onClose = vi.fn();
+  wrap(<InventoryDialog item={item} onClose={onClose} onSaved={vi.fn()} />);
+  const dialog = screen.getByRole("dialog", { name: "Track stored material" });
+  fireEvent.click(dialog, { clientX: -10, clientY: -10 });
+  expect(onClose).toHaveBeenCalledTimes(1);
+  await userEvent.type(screen.getByLabelText("Remaining now amount"), "8");
+  fireEvent.click(dialog, { clientX: -10, clientY: -10 });
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(
+    screen.getByRole("dialog", {
+      name: "Discard unsaved stored material changes?",
+    }),
+  ).toBeVisible();
 });

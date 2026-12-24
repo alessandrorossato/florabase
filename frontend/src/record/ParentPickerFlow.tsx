@@ -347,7 +347,8 @@ export function ParentPickerFlow({
       return [
         {
           ...item,
-          subtitle: [names.description, item.subtitle]
+          // Common names last: a long one is cut, never the species or the kind.
+          subtitle: [item.subtitle, names.description]
             .filter(Boolean)
             .join(" · "),
         },

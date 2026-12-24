@@ -115,7 +115,9 @@
     gap: var(--space-2) var(--space-3);
     padding-block: var(--space-3);
     border-block-start: 1px solid var(--border);
-    background: var(--background);
+    /* The bar hides what scrolls under it, so it has the colour of what it sits on: a card or a
+       dialog that holds a form sets --form-surface. */
+    background: var(--form-surface, var(--background));
   }
   .form-layout__cancel,
   .form-layout__submit {
@@ -129,10 +131,12 @@
       calc(var(--wb-obscured-bottom) + var(--space-16) + var(--space-8));
   }
   /* Cover the dialog's own padding, so nothing scrolls into view under the bar. */
+  .task-dialog {
+    --form-surface: var(--surface);
+  }
   .task-dialog .form-layout__actions {
     inset-block-end: 0;
     padding-block-end: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
-    background: var(--surface);
     box-shadow: 0 var(--space-6) 0 var(--surface);
   }
   /* The edit workspace has a fixed height: only the fields scroll. A dialog opened from it keeps
