@@ -301,9 +301,11 @@ test("By species says that the collection numbers could not be read and retries 
   window.history.replaceState(null, "", "#/native-ranges?mode=species");
   vi.mocked(getNativeOverview).mockRejectedValueOnce(new Error("offline"));
   show();
-  await user.click(
-    await screen.findByRole("button", { name: /Retry.*overview/i }),
-  );
+  const retry = await screen.findByRole("button", {
+    name: /Retry.*overview/i,
+  });
+  expect(screen.queryByText(/No recorded places/)).not.toBeInTheDocument();
+  await user.click(retry);
   expect(
     await screen.findByRole("button", { name: "Represented identities: 4" }),
   ).toBeVisible();

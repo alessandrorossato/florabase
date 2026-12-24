@@ -555,9 +555,13 @@ function OverviewMetrics({
         {
           label: t("nativeRangesScreen.exactRecordedPlaces"),
           value: overview?.places_total,
-          context: overview?.places_total
-            ? t("nativeRangesScreen.broadPreciseAndCustom")
-            : t("nativeRangesScreen.noRecordedPlaces"),
+          context: overview
+            ? overview.places_total
+              ? t("nativeRangesScreen.broadPreciseAndCustom")
+              : t("nativeRangesScreen.noRecordedPlaces")
+            : failed
+              ? t("nativeRangesScreen.unavailable")
+              : "…",
           onClick: overview?.places_total ? showPlaces : undefined,
         },
       ]}
