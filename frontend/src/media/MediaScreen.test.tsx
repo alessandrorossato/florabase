@@ -1337,7 +1337,10 @@ test("safe initial Cancel, Escape and retry deletion preserve reference conflict
   const trigger = await screen.findByRole("button", {
     name: "Retry asset deletion",
   });
-  expect(screen.getByRole("heading", { name: "Garden image" })).toHaveFocus();
+  // The page moves the focus to its heading in an effect, just after the first render.
+  await waitFor(() => {
+    expect(screen.getByRole("heading", { name: "Garden image" })).toHaveFocus();
+  });
   trigger.focus();
   await user.keyboard("{Enter}");
   let dialog = screen.getByRole("dialog");
