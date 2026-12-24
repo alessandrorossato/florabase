@@ -63,7 +63,6 @@
   "seedLotScreen.cross": "Cross",
   "seedLotScreen.cultivar": "Cultivar",
   "seedLotScreen.deletePermanently": "Delete permanently",
-  "seedLotScreen.deleted": "{label} deleted.",
   "seedLotScreen.discardUnsavedSeedLotChanges": "Discard unsaved seed lot changes?",
   "seedLotScreen.discarded": "Discarded",
   "seedLotScreen.doNotInventAMissing": "Do not invent a missing month or day.",

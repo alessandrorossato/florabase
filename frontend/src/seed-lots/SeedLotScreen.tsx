@@ -3183,17 +3183,9 @@ export function SeedLotScreen({
                             );
                           }}
                           onDeleted={() => {
-                            const label = recordName(
-                              selected,
-                              t("seedLotScreen.unlabelledSeedLot"),
-                            );
                             setSelectedId(null);
                             setAttempt((v) => v + 1);
                             closeCollectionPage("#/seeds");
-                            setSave({
-                              status: "success",
-                              message: t("seedLotScreen.deleted", { label }),
-                            });
                           }}
                           headingRef={detailHeading}
                           scientificName={scientificNames.get(

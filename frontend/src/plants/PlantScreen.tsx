@@ -4183,12 +4183,6 @@ export function PlantScreen({
                           }}
                           onDeleted={() => {
                             const removedKey = recordKey(selected);
-                            const label = recordName(
-                              selected.value,
-                              selected.kind === "plant"
-                                ? t("plantScreen.unlabelledPlant")
-                                : t("plantScreen.unlabelledPlantGroup"),
-                            );
                             setCollection((current) =>
                               current.status === "ready"
                                 ? {
@@ -4207,10 +4201,6 @@ export function PlantScreen({
                                 ? "#/plants"
                                 : "#/plant-groups",
                             );
-                            setSave({
-                              status: "success",
-                              message: t("plantScreen.deleted", { label }),
-                            });
                           }}
                           extractedPlants={records.flatMap((record) =>
                             record.kind === "plant" &&

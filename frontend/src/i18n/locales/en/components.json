@@ -189,6 +189,7 @@
   "materialDelete.confirmBody": "This permanently deletes this mistaken item. Deletion only succeeds when nothing depends on it; otherwise use its lifecycle status.",
   "materialDelete.deleteAction": "Delete permanently",
   "materialDelete.deleteTitle": "Delete {recordLabel}?",
+  "materialDelete.deleted": "{label} deleted.",
   "materialDelete.deleting": "Deleting…",
   "materialDelete.detachedConversionRemoved": "harvest stock stays as recorded",
   "materialDelete.detachedDraft": "field capture draft is discarded",
