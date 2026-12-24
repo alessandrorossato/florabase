@@ -14,10 +14,6 @@ from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity, BotanicalIdentityCommonName
 from florabase.botanical_identities.service import add_missing_common_names
-from florabase.botanical_matching.normalizer import (
-    analyze_identity_name,
-    semantic_comparison_key,
-)
 from florabase.botanical_profiles.enrichment import apply_wikipedia_description_if_empty
 from florabase.botanical_profiles.model import MAX_PROFILE_SECTION_LENGTH, BotanicalProfile
 from florabase.collection_photos.schemas import validate_external_cover_url
@@ -227,9 +223,12 @@ class GbifOnlineSource:
         identity = database.get(BotanicalIdentity, identity_id)
         if identity is None or identity.merged_into_id is not None:
             return SourceResult("not_found", "identity_not_found")
-        if external_botany_service.get_link(database, identity_id) is not None:
+        link = external_botany_service.get_link(database, identity_id)
+        # A link of another name is replaced, but only by a match as certain as a first one.
+        if link is not None and not external_botany_service.link_outdated(link, identity):
             return SourceResult("linked")
 
+        checked_name = identity.scientific_name
         query = (
             f"{identity.scientific_name} {identity.authorship}".strip()
             if identity.authorship
@@ -279,7 +278,7 @@ class GbifOnlineSource:
                 "GBIF returned a non-exact match.",
             )
         candidate_name = " ".join((candidate.canonical_name or candidate.scientific_name).split())
-        expected_name = " ".join(identity.scientific_name.split())
+        expected_name = " ".join(checked_name.split())
         if candidate_name.casefold() != expected_name.casefold():
             return SourceResult(
                 "needs_review",
@@ -294,13 +293,13 @@ class GbifOnlineSource:
             )
 
         try:
-            run_async(
-                external_botany_service.confirm_link(
+            saved = run_async(
+                external_botany_service.confirm_match(
                     database,
                     provider,
                     identity_id,
-                    candidate.external_id,
-                    candidate.scientific_name,
+                    candidate,
+                    checked_name,
                     settings.botanical_cache_ttl_seconds,
                 )
             )
@@ -309,12 +308,11 @@ class GbifOnlineSource:
         except ProviderError as error:
             return SourceResult("unavailable", error.code, str(error)[:500])
 
+        if not saved:
+            return SourceResult(
+                "not_found", "identity_not_found", "The identity changed during the lookup."
+            )
         return SourceResult("linked")
-
-
-def _species_key(name: str) -> str:
-    """A name to compare, without its author: GBIF gives accepted names with one."""
-    return semantic_comparison_key(analyze_identity_name(name).canonical_stem)
 
 
 def _taxon_statement(database: Session, identity: BotanicalIdentity) -> tuple[str, str] | None:
@@ -328,15 +326,7 @@ def _taxon_statement(database: Session, identity: BotanicalIdentity) -> tuple[st
     ):
         return "P7715", wfo_link.external_id
     gbif_link = external_botany_service.get_link(database, identity.id)
-    # A GBIF link does not say which name it was confirmed for, so its own names must match.
-    if gbif_link is not None and _species_key(identity.scientific_name) in {
-        _species_key(name)
-        for name in (
-            gbif_link.canonical_name or gbif_link.scientific_name,
-            gbif_link.accepted_name,
-        )
-        if name
-    }:
+    if gbif_link is not None and not external_botany_service.link_outdated(gbif_link, identity):
         return wikidata_gbif_statement(gbif_link.external_id)
     return None
 

@@ -7,7 +7,7 @@ to know.
 
 ## Unreleased
 
-This version has two database migrations (up to `20261224_0065`). They do not change your data. Going
+This version has three database migrations (up to `20261224_0066`). They do not change your data. Going
 back to beta.16 is refused while notes written in **About** exist, so that they are not lost.
 
 ### Added
@@ -64,9 +64,13 @@ back to beta.16 is refused while notes written in **About** exist, so that they 
   affected identities.
 - **A renamed identity no longer keeps the old species' data sources:** Wikidata, Wikipedia and photo
   suggestions used the World Flora Online or GBIF link of the old name. They now say that the link
-  is for another name, and work again once World Flora Online is linked to the present one. The same
-  goes for a GBIF link you confirmed by hand when neither its name nor its accepted name is the
-  identity's.
+  is for another name, and work again once World Flora Online is linked to the present one.
+- **A renamed identity no longer shows the old species' GBIF map:** the link to GBIF now remembers the
+  name it was confirmed for. After a rename the page says so, hides the old map, and lets you replace
+  the link or keep it. With online enrichment on, a certain match for the new name replaces it by
+  itself. Correcting a name to its accepted form keeps the link. Links you already have get the name
+  the identity had when you confirmed them, so some may ask for a review after the
+  update. A very old rename, from before Florabase kept the history of names, cannot be recognised.
 
 ## v0.1.0-beta.16 — 2026-12-24
 

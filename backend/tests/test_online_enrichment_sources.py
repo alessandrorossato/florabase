@@ -326,29 +326,45 @@ def test_gbif_source_deterministic_rules(monkeypatch: pytest.MonkeyPatch) -> Non
         )
         return db
 
-    # Existing link is never replaced and makes no HTTP call.
-    monkeypatch.setattr(external_botany_service, "get_link", lambda *_a: object())
+    # A link of the present name is never replaced and makes no HTTP call.
+    present = SimpleNamespace(identity_scientific_name="Acer palmatum", canonical_name=None)
+    monkeypatch.setattr(external_botany_service, "get_link", lambda *_a: present)
     assert source.run(_context(_db(), transport=_failing_transport()), IDENTITY_ID) == SourceResult(
         "linked"
     )
 
     monkeypatch.setattr(external_botany_service, "get_link", lambda *_a: None)
 
-    # Exact accepted Plantae single match -> linked via confirm_link.
+    # Exact accepted Plantae single match -> linked via confirm_match.
     confirmed: list[tuple[str, str]] = []
 
-    async def fake_confirm(
-        _db: Any, _prov: Any, _id: UUID, ext_id: str, sci: str, _ttl: int
-    ) -> object:
-        confirmed.append((ext_id, sci))
-        return object()
+    saves = [True]
 
-    monkeypatch.setattr(external_botany_service, "confirm_link", fake_confirm)
+    async def fake_confirm(
+        _db: Any, _prov: Any, _id: UUID, matched: Any, checked: str, _ttl: int
+    ) -> bool:
+        confirmed.append((matched.external_id, matched.scientific_name))
+        assert checked == "Acer palmatum"
+        return saves[0]
+
+    monkeypatch.setattr(external_botany_service, "confirm_match", fake_confirm)
     exact_transport = httpx.MockTransport(lambda _req: _json_response(_gbif_exact_payload()))
     assert source.run(_context(_db(), transport=exact_transport), IDENTITY_ID) == SourceResult(
         "linked"
     )
     assert confirmed == [("3189863", "Acer palmatum Thunb.")]
+
+    # A link of a former name is replaced by a certain match, and by nothing else.
+    former = SimpleNamespace(identity_scientific_name="Quercus robur", canonical_name=None)
+    monkeypatch.setattr(external_botany_service, "get_link", lambda *_a: former)
+    confirmed.clear()
+    assert source.run(_context(_db(), transport=exact_transport), IDENTITY_ID).status == "linked"
+    assert len(confirmed) == 1
+    # A rename during the lookup: what was found is for the former name.
+    saves[0] = False
+    renamed = source.run(_context(_db(), transport=exact_transport), IDENTITY_ID)
+    assert renamed.reason_code == "identity_not_found"
+    confirmed.clear()
 
     # Synonyms, fuzzy, non-Plantae, multiple candidates -> needs_review; none -> not_found.
     cases = [
@@ -380,6 +396,7 @@ def test_gbif_source_deterministic_rules(monkeypatch: pytest.MonkeyPatch) -> Non
         result = source.run(_context(_db(), transport=transport), IDENTITY_ID)
         assert result.status == expected_status
         assert result.reason_code == expected_code
+    assert confirmed == []
 
     # 429 and 500 -> unavailable.
     rate_res = source.run(
@@ -469,9 +486,8 @@ def test_wikidata_source_p7715_p846_and_empty_language_only(
         "get_link",
         lambda *_a: SimpleNamespace(
             external_id="3189863",
-            scientific_name="Acer palmatum Thunb.",
-            canonical_name="Acer palmatum",
-            accepted_name=None,
+            identity_scientific_name="Acer palmatum",
+            canonical_name=None,
         ),
     )
     queries: list[str] = []
@@ -524,30 +540,23 @@ def test_wikidata_source_p7715_p846_and_empty_language_only(
     assert added == [([("it", "Acero giapponese")], "wikidata")]
 
 
-@pytest.mark.parametrize(
-    ("canonical", "accepted", "usable"),
-    [
-        ("Acacia acuminata", None, True),
-        ("Racosperma acuminatum", "Acacia acuminata Benth.", True),
-        ("Racosperma acuminatum", "Acacia acuminata var. minor (Maiden) Benth.", False),
-        ("Acer palmatum", None, False),
-    ],
-)
-def test_a_gbif_link_counts_only_for_a_name_of_the_identity(
-    monkeypatch: pytest.MonkeyPatch, canonical: str, accepted: str | None, usable: bool
+def test_a_gbif_link_counts_only_for_the_name_it_was_confirmed_for(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     identity = SimpleNamespace(id=IDENTITY_ID, scientific_name="Acacia acuminata")
+    # GBIF's own name can be another one: the owner confirmed it for this identity.
     link = SimpleNamespace(
         external_id="G6RG",
-        scientific_name=f"{canonical} Author",
-        canonical_name=canonical,
-        accepted_name=accepted,
+        identity_scientific_name="Acacia acuminata",
+        canonical_name="Racosperma acuminatum",
     )
     monkeypatch.setattr(external_botany_service, "get_link", lambda *_a: link)
     db = MagicMock()
     db.get.return_value = None
     statement = online_sources._taxon_statement(db, cast(Any, identity))
-    assert statement == (("P10585", "G6RG") if usable else None)
+    assert statement == ("P10585", "G6RG")
+    identity.scientific_name = "Acer palmatum"
+    assert online_sources._taxon_statement(db, cast(Any, identity)) is None
 
 
 def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
@@ -1240,7 +1249,9 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
         external_botany_service,
         "get_link",
         lambda *_a: SimpleNamespace(
-            external_id="3189863", canonical_name="Acer palmatum", accepted_name=None
+            external_id="3189863",
+            identity_scientific_name="Acer palmatum",
+            canonical_name=None,
         ),
     )
     db_wd = _make_db()

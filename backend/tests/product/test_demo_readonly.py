@@ -236,6 +236,7 @@ def test_demo_readonly_external_botany_gets_are_cache_only_and_never_call_provid
     owner = _owner_user()
     identity_id = uuid7()
     link = ExternalTaxonLink(
+        identity_scientific_name="Aloe dichotoma",
         id=uuid7(),
         botanical_identity_id=identity_id,
         provider="gbif",

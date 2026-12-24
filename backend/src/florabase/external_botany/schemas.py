@@ -73,14 +73,18 @@ class ExternalTaxonLinkResponse(BaseModel):
     last_refresh_attempt_at: datetime
     refresh_error: str | None
     stale: bool
+    identity_scientific_name: str
+    # The identity was renamed after this link was confirmed.
+    needs_review: bool
 
     @classmethod
-    def from_model(cls, link: ExternalTaxonLink, *, stale: bool) -> Self:
+    def from_model(cls, link: ExternalTaxonLink, *, stale: bool, needs_review: bool) -> Self:
         values = {column.name: getattr(link, column.name) for column in link.__table__.columns}
         values.update(
             provider_display_name="GBIF" if link.provider == "gbif" else link.provider,
             provider_url=f"https://www.gbif.org/species/{link.external_id}",
             stale=stale,
+            needs_review=needs_review,
         )
         return cls.model_validate(values)
 

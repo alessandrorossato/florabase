@@ -76,7 +76,7 @@ def collection_records() -> Subquery:
     ).subquery()
 
 
-def projection() -> Select[tuple[BotanicalIdentity, int, int, int, str | None, int]]:
+def projection() -> Select[tuple[BotanicalIdentity, int, int, int, str | None, str | None, int]]:
     records = collection_records()
     counts = (
         select(
@@ -94,6 +94,17 @@ def projection() -> Select[tuple[BotanicalIdentity, int, int, int, str | None, i
             func.max(
                 case((ExternalTaxonLink.provider == "gbif", ExternalTaxonLink.external_id))
             ).label("gbif_id"),
+            func.max(
+                case(
+                    (
+                        ExternalTaxonLink.provider == "gbif",
+                        ExternalTaxonLink.identity_scientific_name,
+                    )
+                )
+            ).label("gbif_name"),
+            func.max(
+                case((ExternalTaxonLink.provider == "gbif", ExternalTaxonLink.canonical_name))
+            ).label("gbif_canonical_name"),
             func.count().label("links"),
         )
         .group_by(ExternalTaxonLink.botanical_identity_id)
@@ -105,7 +116,16 @@ def projection() -> Select[tuple[BotanicalIdentity, int, int, int, str | None, i
             counts.c.retained,
             counts.c.current,
             counts.c.living,
-            links.c.gbif_id,
+            # Only a link that is still right, like ``link_outdated``: a former name's needs review.
+            case(
+                (
+                    func.lower(BotanicalIdentity.scientific_name).in_(
+                        [func.lower(links.c.gbif_name), func.lower(links.c.gbif_canonical_name)]
+                    ),
+                    links.c.gbif_id,
+                )
+            ).label("gbif_id"),
+            links.c.gbif_name,
             func.coalesce(links.c.links, 0),
         )
         .join(counts, counts.c.identity_id == BotanicalIdentity.id)
@@ -124,13 +144,16 @@ def _matches(scope: RepresentationScope, current: int, living: int) -> bool:
 
 
 def response(
-    row: Row[tuple[BotanicalIdentity, int, int, int, str | None, int]], scope: RepresentationScope
+    row: Row[tuple[BotanicalIdentity, int, int, int, str | None, str | None, int]],
+    scope: RepresentationScope,
 ) -> RepresentedIdentity:
-    identity, retained, current, living, gbif_id, links = row
+    identity, retained, current, living, gbif_id, gbif_name, links = row
     return RepresentedIdentity(
         **collection_response(identity, retained, current, living, scope).model_dump(),
         occurrence_eligibility="available"
         if gbif_id is not None
+        else "needs_review"
+        if gbif_name is not None
         else "incompatible"
         if links
         else "not_linked",
@@ -166,7 +189,7 @@ def filtered_projection(
     scope: RepresentationScope = "all",
     q: str = "",
     record: Sequence[CollectionRecordCategory] = (),
-) -> Select[tuple[BotanicalIdentity, int, int, int, str | None, int]]:
+) -> Select[tuple[BotanicalIdentity, int, int, int, str | None, str | None, int]]:
     statement = projection()
     columns = statement.selected_columns
     if scope == "living":

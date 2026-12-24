@@ -2,6 +2,28 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — GBIF link after a rename (`fix/gbif-link-after-rename`)
+
+- On top of `ENRICHMENT-009` part 2; migration `20261224_0066` adds
+  `external_taxon_links.identity_scientific_name`, the name a link was confirmed for. Reproduced first:
+  after a rename the page showed the old species' link as confirmed, with its occurrence map.
+- A link counts as right when the name it was confirmed for, or GBIF's own name, is the present one.
+  Any other link now needs review in the API, in Reference, in Maps and in Species
+  distribution; the occurrence routes answer `external_taxon_link_outdated`. The GBIF source replaces
+  it only with a match as strict as a first one. An accepted-name correction carries the link along; a
+  merge keeps the name it was confirmed for, and prefers the link that is right for the survivor.
+- An automatic match is saved only if the identity still has the name that was looked up, and never
+  over a link the owner confirmed meanwhile. An outdated link no longer counts as a disagreement
+  that holds back World Flora Online.
+- Existing links get the name the identity had on the day of the link, from its name history;
+  accepted-name corrections do not count as renames. A rename older than the name history
+  (migration `20261109_0045`) left no trace, so such a link counts as confirmed for the present name.
+- Checks: backend unit 2,024 passed (coverage 90.15%), Ruff and mypy; integration on GBIF links,
+  the migration, species distribution, enrichment, identities, matching, demo and export 87 passed, 1
+  skipped; frontend 117 passed, types and lint; a real rename against GBIF. Golden pins updated
+  (`external_taxon_links`, both profiles). Two independent readings, the second with a pass. The
+  canonical FULL gate is left to the beta.17 batch.
+
 ## 2026-12-24 — Geography maps: one background, one choice of species
 
 - On `feat/maps-shared-base` (writer `claude-geography-maps`), on top of `fix/native-ranges-phone-bar`

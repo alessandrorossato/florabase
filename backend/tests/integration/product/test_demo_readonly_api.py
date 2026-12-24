@@ -66,6 +66,7 @@ def test_demo_readonly_allows_unauthenticated_reads_and_blocks_all_writes(
         now = datetime.now(UTC)
         database.add(
             ExternalTaxonLink(
+                identity_scientific_name="Aloe dichotoma",
                 id=uuid7(),
                 botanical_identity_id=identity.id,
                 provider="gbif",

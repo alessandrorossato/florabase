@@ -76,14 +76,15 @@ export function IdentityMaps({
       getExternalTaxonLink(identity.id, capability, controller.signal).then(
         async (link) => ({
           link,
-          cache: link
-            ? await getOccurrenceDensityGrid(
-                identity.id,
-                capability,
-                controller.signal,
-                { includeCells: false },
-              )
-            : null,
+          cache:
+            link && !link.needs_review
+              ? await getOccurrenceDensityGrid(
+                  identity.id,
+                  capability,
+                  controller.signal,
+                  { includeCells: false },
+                )
+              : null,
         }),
       ),
       getCollectionProvenanceMap(capability, controller.signal),
@@ -122,7 +123,9 @@ export function IdentityMaps({
               })
             : t("identityMaps.nativeRangeAvailabilityCouldNot"),
         hasGbifLink:
-          source.status === "fulfilled" ? Boolean(source.value.link) : null,
+          source.status === "fulfilled"
+            ? source.value.link !== null && !source.value.link.needs_review
+            : null,
         occurrencesCount:
           source.status === "fulfilled" && source.value.cache?.summary
             ? source.value.cache.summary.eligible_mapped_records
@@ -130,7 +133,7 @@ export function IdentityMaps({
         occurrences:
           source.status === "fulfilled"
             ? source.value.link
-              ? `${source.value.link.provider_display_name}: ${source.value.link.scientific_name}${source.value.link.stale ? t("identityMaps.linkNeedsReview") : t("identityMaps.confirmedReference")}`
+              ? `${source.value.link.provider_display_name}: ${source.value.link.scientific_name}${source.value.link.stale || source.value.link.needs_review ? t("identityMaps.linkNeedsReview") : t("identityMaps.confirmedReference")}`
               : t("identityMaps.noConfirmedGbifReference")
             : t("identityMaps.occurrenceReferenceCouldNotLoad"),
         originsCount: sites ? sites.length : null,
@@ -142,7 +145,9 @@ export function IdentityMaps({
           : t("identityMaps.recordedOriginsCouldNotLoad"),
         sites,
         cache:
-          source.status === "fulfilled" && source.value.link
+          source.status === "fulfilled" &&
+          source.value.link &&
+          !source.value.link.needs_review
             ? source.value.cache?.summary
               ? t("identityMaps.cacheSummary", {
                   count: source.value.cache.summary.eligible_mapped_records,
@@ -159,7 +164,14 @@ export function IdentityMaps({
     return () => {
       controller.abort();
     };
-  }, [authorized, capability, identity.id, attempt, sessionExpired]);
+  }, [
+    authorized,
+    capability,
+    identity.id,
+    identity.scientific_name,
+    attempt,
+    sessionExpired,
+  ]);
 
   const activeLayer: IdentityMapLayer =
     selectedLayer ??
@@ -320,6 +332,7 @@ export function IdentityMaps({
             <NativeRange id={identity.id} />
           ) : activeLayer === "occurrences" ? (
             <ExternalBotanicalDataPanel
+              key={identity.scientific_name}
               identityId={identity.id}
               scientificName={identity.scientific_name}
               csrfToken={csrfToken}

@@ -332,3 +332,29 @@ test("session recovery suspends summary loads, preserves valid availability with
   expect(await screen.findByText("1 structured entry recorded")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test("a GBIF link of a former name asks for a review and loads no map", async () => {
+  vi.mocked(listBotanicalNativeRanges).mockResolvedValue([]);
+  vi.mocked(getExternalTaxonLink).mockResolvedValue({
+    provider_display_name: "GBIF",
+    scientific_name: "Acer palmatum",
+    stale: false,
+    needs_review: true,
+  } as never);
+  vi.mocked(getCollectionProvenanceMap).mockResolvedValue({
+    sites: [],
+  } as never);
+  render(
+    mapsElement({
+      identity,
+      csrfToken: "csrf",
+      initialLayer: "occurrences",
+      onEditRange: vi.fn(),
+    }),
+  );
+  expect(
+    await screen.findByText(/GBIF: Acer palmatum · link needs review/),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Link GBIF" })).toBeVisible();
+  expect(getOccurrenceDensityGrid).not.toHaveBeenCalled();
+});

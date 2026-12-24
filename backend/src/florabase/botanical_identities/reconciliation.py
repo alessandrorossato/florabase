@@ -48,6 +48,7 @@ from florabase.botanical_profiles.service import copy_profile_field_attributions
 from florabase.collection_photos.model import BotanicalIdentityCoverImage
 from florabase.crosses.model import ExternalParent
 from florabase.cuttings.model import PropagationAttempt, VegetativeLot
+from florabase.external_botany import service as external_botany_service
 from florabase.external_botany.model import ExternalTaxonLink
 from florabase.identifications.model import Identification
 from florabase.lineage.service import lock_lineage_writes
@@ -795,6 +796,7 @@ def _inspect_gbif(
     if link is None:
         return assessments, suggestions
 
+    stale = bool(link.refresh_error) or external_botany_service.link_outdated(link, identity)
     matched_canonical = link.canonical_name or _split_gbif_scientific_name(link.scientific_name)[0]
     accepted_canonical = matched_canonical
     accepted_authorship: str | None = link.authorship
@@ -818,7 +820,7 @@ def _inspect_gbif(
             source_checksum=None,
             linked=True,
             link_version=link.id,
-            stale=bool(link.refresh_error),
+            stale=stale,
             taxon_id=link.external_id,
             scientific_name=matched_canonical,
             authorship=link.authorship,
@@ -857,7 +859,7 @@ def _inspect_gbif(
                 accepted_scientific_name=accepted_canonical,
                 accepted_authorship=accepted_authorship,
                 accepted_rank=link.rank,
-                stale=bool(link.refresh_error),
+                stale=stale,
                 advisory_note=advisory_note,
                 colliding_identity=_colliding_identity_summary(
                     database,
@@ -926,6 +928,13 @@ def inspect_reconciliation(
         database, identity, wcvp_v15_source, wcvp_v16_source
     )
     gbif_assessments, gbif_suggestions = _inspect_gbif(database, identity)
+    gbif_link = external_botany_service.get_link(database, identity.id)
+    # A GBIF link of a former name cannot disagree about this one.
+    compared = (
+        []
+        if gbif_link is not None and external_botany_service.link_outdated(gbif_link, identity)
+        else gbif_assessments
+    )
 
     source_assessments = [*wfo_assessments, *wcvp_assessments, *gbif_assessments]
     suggestions = [*wfo_suggestions, *wcvp_suggestions, *gbif_suggestions]
@@ -934,7 +943,7 @@ def inspect_reconciliation(
     # Check cross-source disagreements across assessments that resolved an accepted name.
     resolved_by_source: dict[str, str] = {}
     display_by_source: dict[str, str] = {}
-    for assessment in source_assessments:
+    for assessment in [*wfo_assessments, *wcvp_assessments, *compared]:
         acc_name = assessment.accepted_scientific_name or assessment.scientific_name
         if acc_name:
             key = (
@@ -1191,6 +1200,9 @@ def correct_accepted_name(
                 )
 
                 keep_articles_after_correction(
+                    database, identity.id, identity.scientific_name, payload.scientific_name
+                )
+                external_botany_service.keep_link_after_correction(
                     database, identity.id, identity.scientific_name, payload.scientific_name
                 )
                 identity.scientific_name = payload.scientific_name
@@ -1558,6 +1570,7 @@ def merge_duplicate_identity(
             ),
         ) from error
 
+    external_botany_service.drop_outdated_link_for_merge(database, duplicate, survivor)
     surv_ext_providers = set(
         database.scalars(
             select(ExternalTaxonLink.provider).where(

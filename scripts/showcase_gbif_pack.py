@@ -237,6 +237,7 @@ def import_gbif_pack(
             .values(
                 id=uuid7(),
                 botanical_identity_id=identity_id,
+                identity_scientific_name=item["scientific_name"],
                 provider=PROVIDER,
                 external_id=item["external_id"],
                 scientific_name=item["scientific_name"],

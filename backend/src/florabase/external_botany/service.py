@@ -4,11 +4,12 @@ from hashlib import sha256
 from typing import Any, cast
 from uuid import UUID, uuid7
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
+from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.external_botany.model import ExternalProviderCache, ExternalTaxonLink
 from florabase.external_botany.occurrence_grid import prune_if_unreferenced
 from florabase.external_botany.provider import (
@@ -20,6 +21,7 @@ from florabase.external_botany.schemas import (
     TaxonCandidate,
     TaxonSearchResponse,
 )
+from florabase.taxonomy.staleness import name_key
 
 
 def utc_now() -> datetime:
@@ -138,10 +140,41 @@ async def _fetch_taxon(
 
 def get_link(database: Session, identity_id: UUID) -> ExternalTaxonLink | None:
     return database.scalar(
-        select(ExternalTaxonLink).where(
+        select(ExternalTaxonLink)
+        .where(
             ExternalTaxonLink.botanical_identity_id == identity_id,
             ExternalTaxonLink.provider == "gbif",
         )
+        # It can have changed since it was read: lookups keep the session open while they wait.
+        .execution_options(populate_existing=True)
+    )
+
+
+def link_outdated(link: ExternalTaxonLink, identity: BotanicalIdentity) -> bool:
+    """The link was confirmed for another name, and GBIF's own name is another one too."""
+    return name_key(identity.scientific_name) not in {
+        name_key(link.identity_scientific_name),
+        name_key(link.canonical_name),
+    }
+
+
+def keep_link_after_correction(
+    database: Session, identity_id: UUID, previous_name: str, name: str
+) -> None:
+    """An accepted-name correction renames the same species, so its GBIF link stays confirmed.
+
+    A link that came with a name before that still needs another look.
+    """
+    database.execute(
+        update(ExternalTaxonLink)
+        .where(
+            ExternalTaxonLink.botanical_identity_id == identity_id,
+            or_(
+                func.lower(ExternalTaxonLink.identity_scientific_name) == previous_name.lower(),
+                func.lower(ExternalTaxonLink.canonical_name) == previous_name.lower(),
+            ),
+        )
+        .values(identity_scientific_name=name)
     )
 
 
@@ -157,16 +190,74 @@ async def confirm_link(
     scientific_name: str,
     ttl_seconds: int,
 ) -> ExternalTaxonLink:
-    previous_link = get_link(database, identity_id)
-    previous_external_id = previous_link.external_id if previous_link is not None else None
+    # Read before asking GBIF: a rename meanwhile leaves the link with the name it was chosen for.
+    identity_name = database.scalar(
+        select(BotanicalIdentity.scientific_name).where(BotanicalIdentity.id == identity_id)
+    )
+    assert identity_name is not None
     candidate, fetched_at, _, _ = await _fetch_taxon(
         database, provider, external_id, scientific_name, ttl_seconds
     )
+    identity = _lock_identity(database, identity_id)
+    if identity is None or identity.merged_into_id is not None:
+        raise LookupError("The identity was merged or removed meanwhile")
+    return _save_link(database, provider, identity_id, identity_name, candidate, fetched_at)
+
+
+async def confirm_match(
+    database: Session,
+    provider: GbifBotanicalProvider,
+    identity_id: UUID,
+    matched: TaxonCandidate,
+    checked_name: str,
+    ttl_seconds: int,
+) -> bool:
+    """Link the taxon an automatic lookup found for ``checked_name``; False after a rename.
+
+    A link that is right by now stays: the owner may have confirmed one during the lookup.
+    """
+    candidate, fetched_at, _, _ = await _fetch_taxon(
+        database, provider, matched.external_id, matched.scientific_name, ttl_seconds
+    )
+    identity = _lock_identity(database, identity_id)
+    if (
+        identity is None
+        or identity.merged_into_id is not None
+        or identity.scientific_name != checked_name
+    ):
+        return False
+    link = get_link(database, identity_id)
+    if link is None or link_outdated(link, identity):
+        _save_link(database, provider, identity_id, checked_name, candidate, fetched_at)
+    return True
+
+
+def _lock_identity(database: Session, identity_id: UUID) -> BotanicalIdentity | None:
+    """Confirmations of one identity wait for each other and for a rename."""
+    return database.scalar(
+        select(BotanicalIdentity)
+        .where(BotanicalIdentity.id == identity_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
+def _save_link(
+    database: Session,
+    provider: GbifBotanicalProvider,
+    identity_id: UUID,
+    identity_name: str,
+    candidate: TaxonCandidate,
+    fetched_at: datetime,
+) -> ExternalTaxonLink:
+    previous_link = get_link(database, identity_id)
+    previous_external_id = previous_link.external_id if previous_link is not None else None
     now = utc_now()
     values = _candidate_values(candidate)
     values.update(
         id=uuid7(),
         botanical_identity_id=identity_id,
+        identity_scientific_name=identity_name,
         provider=provider.provider_id,
         linked_at=now,
         last_refreshed_at=fetched_at,
@@ -246,6 +337,24 @@ def unlink(database: Session, identity_id: UUID) -> bool:
     return bool(result.rowcount)
 
 
-def link_response(link: ExternalTaxonLink, ttl_seconds: int) -> ExternalTaxonLinkResponse:
+def drop_outdated_link_for_merge(
+    database: Session, duplicate: BotanicalIdentity, survivor: BotanicalIdentity
+) -> None:
+    """The survivor's link stays in a merge, unless only the duplicate's is for its name."""
+    kept, moved = get_link(database, survivor.id), get_link(database, duplicate.id)
+    if (
+        kept is not None
+        and moved is not None
+        and link_outdated(kept, survivor)
+        and not link_outdated(moved, survivor)
+    ):
+        unlink(database, survivor.id)
+
+
+def link_response(
+    link: ExternalTaxonLink, identity: BotanicalIdentity, ttl_seconds: int
+) -> ExternalTaxonLinkResponse:
     stale = link.last_refreshed_at < utc_now() - timedelta(seconds=ttl_seconds)
-    return ExternalTaxonLinkResponse.from_model(link, stale=stale)
+    return ExternalTaxonLinkResponse.from_model(
+        link, stale=stale, needs_review=link_outdated(link, identity)
+    )

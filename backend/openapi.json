@@ -9046,6 +9046,10 @@
             ],
             "title": "Genus"
           },
+          "identity_scientific_name": {
+            "title": "Identity Scientific Name",
+            "type": "string"
+          },
           "kingdom": {
             "anyOf": [
               {
@@ -9071,6 +9075,10 @@
             "format": "date-time",
             "title": "Linked At",
             "type": "string"
+          },
+          "needs_review": {
+            "title": "Needs Review",
+            "type": "boolean"
           },
           "order_name": {
             "anyOf": [
@@ -9170,7 +9178,9 @@
           "last_refreshed_at",
           "last_refresh_attempt_at",
           "refresh_error",
-          "stale"
+          "stale",
+          "identity_scientific_name",
+          "needs_review"
         ],
         "title": "ExternalTaxonLinkResponse",
         "type": "object"
@@ -22823,6 +22833,7 @@
             "enum": [
               "available",
               "not_linked",
+              "needs_review",
               "incompatible"
             ],
             "title": "Occurrence Eligibility",

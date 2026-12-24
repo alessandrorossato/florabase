@@ -243,6 +243,7 @@
   "family",
   "genus",
   "id",
+  "identity_scientific_name",
   "kingdom",
   "last_refresh_attempt_at",
   "last_refreshed_at",

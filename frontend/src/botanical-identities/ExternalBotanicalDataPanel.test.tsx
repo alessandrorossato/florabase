@@ -46,6 +46,8 @@ const linked = {
   last_refresh_attempt_at: "2026-09-09T10:00:00Z",
   refresh_error: null,
   stale: false,
+  identity_scientific_name: "Acacia acuminata",
+  needs_review: false,
 };
 
 function json(body: unknown, status = 200) {
@@ -271,4 +273,49 @@ test("narrow viewport preserves loading, empty-search, failure, and keyboard sta
   expect(await screen.findByRole("alert")).toHaveTextContent(
     /temporarily unavailable/i,
   );
+});
+
+test("after a rename the old map is hidden and the link can be kept or replaced", async () => {
+  const old = { ...linked, needs_review: true };
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation((input, init) => {
+      const path = requestPath(input);
+      if (path.endsWith("/occurrence-map/grid"))
+        return Promise.resolve(
+          json({
+            online_sources_enabled: true,
+            summary: null,
+            grid: null,
+            stale: false,
+          }),
+        );
+      if (path.endsWith("external-taxon-link") && !init?.method)
+        return Promise.resolve(json(old));
+      if (path.endsWith("external-taxon-link") && init?.method === "PUT")
+        return Promise.resolve(json(linked));
+      throw new Error(`Unexpected request ${path}`);
+    });
+  const user = userEvent.setup();
+  renderPanel({ identityId, scientificName: "Quercus", csrfToken: "csrf" });
+  expect(
+    await screen.findByText(
+      /confirmed when the name was Acacia acuminata\. Search GBIF/,
+    ),
+  ).toBeVisible();
+  expect(screen.getByText(/its map is not shown/)).toBeVisible();
+  expect(fetch.mock.calls).toHaveLength(1);
+  // The search is ready with the present name.
+  expect(screen.getByLabelText("Scientific-name search")).toHaveValue(
+    "Quercus",
+  );
+  await user.click(screen.getByRole("button", { name: "Keep this link" }));
+  await waitFor(() => {
+    expect(screen.queryByText(/confirmed when the name was/)).toBeNull();
+  });
+  const sent = fetch.mock.calls.find(([, init]) => init?.method === "PUT");
+  expect(JSON.parse(sent?.[1]?.body as string)).toEqual({
+    external_id: "BSJCX",
+    scientific_name: "Acacia acuminata Benth.",
+  });
 });
