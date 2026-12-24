@@ -9,6 +9,7 @@ import { useAuth } from "../auth/context";
 import { getT } from "../i18n";
 import { componentsCatalog } from "../i18n/catalogs/components";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { announceDeleted, pageOfAddress } from "./deletionMessage";
 import {
   extractApiConflictDetail,
   type DeleteRefusalBlocker,
@@ -38,7 +39,7 @@ export function MaterialDeleteDialog({
   recordHref,
   apiPath,
   onDelete,
-  onDeleted,
+  onDeleted: closeRecord,
   onClose,
 }: {
   recordLabel: string;
@@ -54,6 +55,7 @@ export function MaterialDeleteDialog({
     apiPath ? null : "simple",
   );
   const [attempt, setAttempt] = useState(0);
+  const [openedOn] = useState(() => pageOfAddress(window.location.hash));
 
   useEffect(() => {
     if (!apiPath) return;
@@ -77,6 +79,13 @@ export function MaterialDeleteDialog({
     };
   }, [apiPath, capability, attempt]);
 
+  const onDeleted = () => {
+    announceDeleted(
+      t("materialDelete.deleted", { label: recordLabel }),
+      openedOn,
+    );
+    closeRecord();
+  };
   const copy = materialDeleteCopy(recordLabel);
   if (preview === null) {
     return (
@@ -118,6 +127,14 @@ export function MaterialDeleteDialog({
 
 function confirmKey(value: string): string {
   return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/** Letters and digits decide; a label with none, such as "***", has to be typed as it is. */
+function confirmsLabel(typed: string, label: string): boolean {
+  const key = confirmKey(label);
+  return key === ""
+    ? typed.trim() !== "" && typed.trim() === label.trim()
+    : confirmKey(typed) === key;
 }
 
 function useFailureHandling(onClose: () => void) {
@@ -246,8 +263,7 @@ function CascadeDelete({
   const { totals } = preview;
   const label = preview.root.label;
   // Letters and digits only: a fallback label such as "Seed lot · 1a2b3c4d" stays typeable on a phone.
-  const matches =
-    confirmKey(typed) !== "" && confirmKey(typed) === confirmKey(label);
+  const matches = confirmsLabel(typed, label);
   const emptied = preview.kept_acquisitions.filter(
     (item) => item.remaining_linked === 0,
   );

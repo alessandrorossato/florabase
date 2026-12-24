@@ -12,12 +12,27 @@ to know.
 - **Provenance sites looks and works like the maps:** key numbers, a larger map and the list beside it.
   A number narrows the list and the map, for example to the sites **Without coordinates**. A chosen
   site opens beside the map instead of under it. On a phone, tapping a point opens its site.
+- **Clicking outside a form window:** every form window now closes on a click outside it. If you
+  changed something it asks first, and it never closes while saving. Pot on, new identity,
+  germination, plant transfer, re-identify, photo and media details, provenance site and saved views
+  did not close before; crosses, Move, acquisitions, bulk care, linking media and the phone's shared
+  and scanned photos closed without asking. Selecting text and releasing outside no longer closes one.
+- **Spreadsheet import reads semicolon CSV files**, as Excel writes them in Italy and other
+  countries. In such a file `2,5` is read as 2.5, and a quantity such as `1.000` is reported as
+  unclear, with the ways to write it, instead of being guessed. Save the file as CSV UTF-8. The advanced per-type CSV import still
+  uses commas.
+- **Recheck all** in Taxonomy counts records you excluded from WFO on their own, no longer as
+  “Already resolved”.
 
 ### Fixed
 
 - **Native ranges on a phone or a narrow window:** the controls above the map wrap onto more lines
   when there is no room for them. With a species chosen, the label of **Clear selection** no longer
   breaks into single letters and pushes the map down.
+- After deleting a plant, group, sowing, seed lot or cuttings lot, the page you return to now says
+  what was deleted.
+- A record whose label has no letters or digits, such as `***`, can be deleted together with its
+  dependent records: type the label exactly as it is.
 
 ## v0.1.0-beta.16 — 2026-12-24
 

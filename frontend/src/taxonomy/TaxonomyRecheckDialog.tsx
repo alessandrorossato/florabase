@@ -243,6 +243,7 @@ export function TaxonomyRecheckDialog({
       : t("recheckDialog.representedScope");
 
   const counts = preview?.counts;
+  const excludedCount = counts?.excluded ?? 0;
   const actionOptions: {
     outcome: RecheckActionOutcome;
     label: string;
@@ -338,6 +339,12 @@ export function TaxonomyRecheckDialog({
                 <dt>{t("recheckDialog.needsManualReview")}</dt>
                 <dd>{preview.counts.review}</dd>
               </div>
+              {excludedCount > 0 && (
+                <div>
+                  <dt>{t("recheckDialog.excluded")}</dt>
+                  <dd>{excludedCount}</dd>
+                </div>
+              )}
             </dl>
 
             {previewActions.length > 0 ? (

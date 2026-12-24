@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { answerDiscard, clickOutside } from "../test/discard";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { AuthContext, type AuthContextValue } from "../auth/context";
@@ -430,6 +431,11 @@ test("cancelling the share sheet deletes the staged cache file", async () => {
   const dialog = await screen.findByRole("dialog", {
     name: "Add shared photo",
   });
+  await user.type(within(dialog).getByLabelText("Caption"), "Morning sun");
+  clickOutside(dialog);
+  await answerDiscard(user, "keep");
+  expect(clearPendingShare).not.toHaveBeenCalled();
+  await user.clear(within(dialog).getByLabelText("Caption"));
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(clearPendingShare).toHaveBeenCalledWith({ id: stagedId });
   expect(screen.queryByRole("dialog", { name: "Add shared photo" })).toBeNull();

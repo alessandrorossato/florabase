@@ -4021,6 +4021,10 @@
                 "type": "string"
               },
               {
+                "const": "source_disabled",
+                "type": "string"
+              },
+              {
                 "type": "null"
               }
             ],
@@ -4608,6 +4612,51 @@
           "id"
         ],
         "title": "BulkReference",
+        "type": "object"
+      },
+      "CascadeConflictDetail": {
+        "properties": {
+          "code": {
+            "enum": [
+              "delete_preview_stale",
+              "cascade_limit_exceeded"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CascadeTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "totals"
+        ],
+        "title": "CascadeConflictDetail",
+        "type": "object"
+      },
+      "CascadeConflictResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/CascadeConflictDetail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "CascadeConflictResponse",
         "type": "object"
       },
       "CascadeDeleteResult": {
@@ -22100,6 +22149,11 @@
       "RecheckCounts": {
         "additionalProperties": false,
         "properties": {
+          "excluded": {
+            "default": 0,
+            "title": "Excluded",
+            "type": "integer"
+          },
           "link": {
             "default": 0,
             "title": "Link",
@@ -48396,7 +48450,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CascadeConflictResponse"
+                    }
+                  ],
+                  "title": "Response 409 Deleteplantgroup"
                 }
               }
             },
@@ -49836,7 +49898,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CascadeConflictResponse"
+                    }
+                  ],
+                  "title": "Response 409 Deleteplant"
                 }
               }
             },
@@ -54960,7 +55030,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CascadeConflictResponse"
+                    }
+                  ],
+                  "title": "Response 409 Deleteseedlot"
                 }
               }
             },
@@ -56019,7 +56097,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CascadeConflictResponse"
+                    }
+                  ],
+                  "title": "Response 409 Deletesowing"
                 }
               }
             },
@@ -57881,7 +57967,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CascadeConflictResponse"
+                    }
+                  ],
+                  "title": "Response 409 Deletevegetativelot"
                 }
               }
             },

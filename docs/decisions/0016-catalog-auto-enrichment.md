@@ -29,7 +29,7 @@ Introduce a deliberate, **narrow exception** to the "external data is only a pro
   1. Confirm the `WcvpLink` through `native_range_enrichment.service.confirm_link()`.
   2. Generate the frozen `NativeRangeProposal` through `native_range_enrichment.service.propose()`.
   3. If the owner kept the bulk option `apply_native_range=True` **and** the identity's recorded native range is empty **and** the proposal contains at least one mappable `ADD` place, apply the proposal through the existing `native_range_enrichment.service.apply()` service.
-- Any other WCVP outcome (`review_required`, `ambiguous`, `ineligible`, `no_match`, cross-source `conflict`, or `source_unavailable`) creates **no** `WcvpLink`, **no** proposal, and **no** native-range write; the identity is still created with its confirmed `WfoLink` and surfaced for manual review.
+- Any other WCVP outcome (`review_required`, `ambiguous`, `ineligible`, `no_match`, cross-source `conflict`, `source_unavailable`, or `source_disabled` when the owner switched WCVP off) creates **no** `WcvpLink`, **no** proposal, and **no** native-range write; the identity is still created with its confirmed `WfoLink` and surfaced for manual review.
 
 ### 3. Boundaries that remain unchanged
 

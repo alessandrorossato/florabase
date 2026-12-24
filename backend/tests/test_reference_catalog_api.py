@@ -46,6 +46,9 @@ from florabase.native_range_enrichment.source import (
 from florabase.native_range_enrichment.source import (
     SourcePreparingError as WcvpSourcePreparingError,
 )
+from florabase.native_range_enrichment.source import (
+    SourceUnavailableError as WcvpSourceUnavailableError,
+)
 from florabase.reference_catalog import api as catalog_api
 from florabase.reference_catalog import bulk, cache
 from florabase.reference_catalog.schemas import BulkCatalogAddRequest
@@ -392,6 +395,27 @@ def test_bulk_add_unit_paths_for_enrichment_conflicts_and_rollbacks(tmp_path: Pa
         )
     assert bug_resp.results[0].status == "failed"
     assert bug_resp.results[0].error_code == "catalog_add_failed"
+
+    # WCVP switched off in Settings is not the same as WCVP missing.
+    for disabled, outcome in (({"wcvp"}, "source_disabled"), (set(), "source_unavailable")):
+        missing_wcvp = MagicMock(spec=WcvpSource)
+        missing_wcvp.metadata.side_effect = WcvpSourceUnavailableError("Missing")
+        db_off = _mock_unit_db()
+        db_off.scalar.return_value = None
+        with (
+            patch.object(bulk, "disabled_keys", return_value=disabled),
+            patch.object(bulk, "create_botanical_identity", return_value=created_robur),
+            patch.object(taxonomy_service, "confirm"),
+        ):
+            off_resp = bulk.bulk_add_from_catalog(
+                db_off,
+                BulkCatalogAddRequest(wfo_ids=[SP_QUERCUS_ROBUR], apply_native_range=False),
+                wfo_src,
+                missing_wcvp,
+            )
+        assert off_resp.results[0].status == "created"
+        assert off_resp.results[0].wcvp_classifier_outcome == outcome
+        assert off_resp.results[0].wcvp_reason_codes == [outcome]
 
     # WCVP preparing & apply_native_range=False paths
     preparing_wcvp = MagicMock(spec=WcvpSource)

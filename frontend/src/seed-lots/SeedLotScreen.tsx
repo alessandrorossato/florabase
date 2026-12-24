@@ -71,7 +71,10 @@ import { DirectorySortSelect } from "../components/DirectorySort";
 import type { DirectorySort } from "../components/directorySort";
 import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
-import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import {
+  useFormDismissal,
+  useUnsavedChangesGuard,
+} from "../components/useUnsavedChangesGuard";
 import { componentsCatalog } from "../i18n/catalogs/components";
 import { BotanicalIdentityFilter } from "../harvests/BotanicalIdentityFilter";
 import { ConversionHistory } from "../harvests/ConversionHistory";
@@ -396,7 +399,12 @@ function ContextDialog({
   children: ReactNode;
 }) {
   return (
-    <TaskDialog title={title} onClose={onClose} className="seed-context-dialog">
+    <TaskDialog
+      title={title}
+      dismissOnBackdrop
+      onClose={onClose}
+      className="seed-context-dialog"
+    >
       <h3>{title}</h3>
       {children}
     </TaskDialog>
@@ -1298,6 +1306,7 @@ export function SeedLotScreen({
   const [contextErrors, setContextErrors] = useState<FormError[]>();
   const [contextParent, setContextParent] = useState("");
   const [contextSaving, setContextSaving] = useState(false);
+  const [contextEdited, setContextEdited] = useState(false);
   const contextTrigger = useRef<HTMLElement | null>(null);
   const contextualCreationKey = useRef<string | null>(null);
   const [candidateOrderId, setCandidateOrderId] = useState("");
@@ -1325,6 +1334,11 @@ export function SeedLotScreen({
   const directEditHandled = useRef(false);
   const unsavedGuard = useUnsavedChangesGuard({
     title: t("seedLotScreen.discardUnsavedSeedLotChanges"),
+  });
+  const contextDismissal = useFormDismissal({
+    busy: contextSaving,
+    isDirty: () => contextEdited || contextParent !== "",
+    onClose: closeContext,
   });
   const isEditModal = editing && Boolean(selectedId);
   const isCreatePage = editing && !selectedId;
@@ -1716,6 +1730,7 @@ export function SeedLotScreen({
   function openContext(kind: ContextKind, query: string) {
     contextTrigger.current = document.activeElement as HTMLElement | null;
     setContext({ kind, query });
+    setContextEdited(false);
     setContextParent("");
     setContextErrors(undefined);
   }
@@ -1724,7 +1739,6 @@ export function SeedLotScreen({
     setContextErrors(undefined);
     window.setTimeout(() => contextTrigger.current?.focus(), 0);
   }
-
   async function refreshLots(authoritative: SeedLotResponse) {
     setInventory((current) => {
       if (current.status !== "ready") return current;
@@ -3169,17 +3183,9 @@ export function SeedLotScreen({
                             );
                           }}
                           onDeleted={() => {
-                            const label = recordName(
-                              selected,
-                              t("seedLotScreen.unlabelledSeedLot"),
-                            );
                             setSelectedId(null);
                             setAttempt((v) => v + 1);
                             closeCollectionPage("#/seeds");
-                            setSave({
-                              status: "success",
-                              message: t("seedLotScreen.deleted", { label }),
-                            });
                           }}
                           headingRef={detailHeading}
                           scientificName={scientificNames.get(
@@ -3275,6 +3281,7 @@ export function SeedLotScreen({
           </div>
           {editor}
           {unsavedGuard.dialog}
+          {contextDismissal.discardDialog}
           {moveOpen && selected && (
             <MoveDialog
               targets={[{ kind: "seed_lot", id: selected.id }]}
@@ -3411,10 +3418,13 @@ export function SeedLotScreen({
                       ? t("seedLotScreen.createStorageLocation")
                       : t("seedLotScreen.createLocalGeographicPlace")
               }
-              onClose={closeContext}
+              onClose={contextDismissal.dismiss}
             >
               <FormLayout
                 onSubmit={(event) => void submitContext(event)}
+                onChangeCapture={() => {
+                  setContextEdited(true);
+                }}
                 errors={contextErrors}
                 pending={contextSaving}
                 submit={
@@ -3428,7 +3438,8 @@ export function SeedLotScreen({
                   <button
                     type="button"
                     className="button--secondary"
-                    onClick={closeContext}
+                    disabled={contextSaving}
+                    onClick={contextDismissal.dismiss}
                   >
                     {t("seedLotScreen.cancel")}
                   </button>

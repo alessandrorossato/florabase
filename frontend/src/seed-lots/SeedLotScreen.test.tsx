@@ -24,7 +24,7 @@ import type { GeographicPlaceResponse } from "../geographic-places/api";
 // These cases exercise SeedLot interactions; App.lazy.test.tsx owns chunk loading.
 import "./SeedLotScreen";
 import { openSection as openWorkspaceSection } from "../test/navigation";
-import { answerDiscard } from "../test/discard";
+import { answerDiscard, clickOutside } from "../test/discard";
 
 async function openEditSeedLot(user: ReturnType<typeof userEvent.setup>) {
   const edit = await screen.findByRole("button", { name: "Edit seed lot" });
@@ -1555,6 +1555,16 @@ test("contextual creators auto-select references, preserve unsaved lot data, and
   expect(dialogInput).toHaveFocus();
   await user.keyboard("{Escape}");
   expect(supplierPicker).toHaveFocus();
+  await user.click(supplierPicker);
+  await user.click(screen.getByRole("button", { name: /Create supplier/ }));
+  await user.clear(screen.getByLabelText("Name"));
+  await user.type(screen.getByLabelText("Name"), "Nursery");
+  clickOutside(screen.getByRole("dialog"));
+  await answerDiscard(user, "keep");
+  expect(screen.getByLabelText("Name")).toHaveValue("Nursery");
+  clickOutside(screen.getByRole("dialog"));
+  await answerDiscard(user, "discard");
+  expect(screen.queryByRole("dialog")).toBeNull();
 }, 30_000);
 
 test("duplicate and failed contextual creation keep the seed form intact", async () => {
@@ -3417,4 +3427,40 @@ test("a small create inside the seed lot form explains its own fields", async ()
   expect(parent).not.toHaveAttribute("aria-invalid");
   await user.click(create);
   await expectInvalidField(parent, /[Rr]eactivate/);
+});
+
+test("a deleted seed lot is named in the list until the person opens another page", async () => {
+  const record = lot();
+  let deleted = false;
+  mockApi((path, init) => {
+    if (init?.method === "DELETE") {
+      deleted = true;
+      return new Response(null, { status: 204 });
+    }
+    if (path.endsWith("/delete-preview")) return json({}, 404);
+    return directoryHandler(deleted ? [] : [record])(path, init);
+  });
+  window.history.replaceState(null, "", `#/seeds/${record.id}`);
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(
+    screen.getByRole("menuitem", { name: "Delete permanently" }),
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Delete permanently" }),
+  );
+  await waitFor(() => {
+    expect(window.location.hash).toBe("#/seeds");
+  });
+  expect(screen.getByTestId("deleted-notice")).toHaveTextContent(/deleted\.$/);
+  // The sidebar changes the address without any browser event.
+  await user.click(
+    within(
+      screen.getByRole("complementary", { name: "Application sidebar" }),
+    ).getByRole("link", { name: "Sowings" }),
+  );
+  await waitFor(() => {
+    expect(screen.getByTestId("deleted-notice")).toBeEmptyDOMElement();
+  });
 });

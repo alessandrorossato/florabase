@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 
 /** Answer the house unsaved-changes ConfirmDialog that replaced native confirm(). */
@@ -13,4 +13,9 @@ export async function answerDiscard(
       name: choice === "keep" ? "Continue editing" : "Discard changes",
     }),
   );
+}
+
+/** A click on the backdrop: jsdom gives every dialog an empty box at the origin. */
+export function clickOutside(dialog: HTMLElement) {
+  fireEvent.click(dialog, { clientX: -10, clientY: -10 });
 }

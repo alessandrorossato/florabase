@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import {
   cleanup,
   render,
@@ -479,4 +480,32 @@ describe("ReidentifyDialog and ReadOnlyIdentityField", () => {
     await user.click(screen.getByRole("button", { name: "Re-identify…" }));
     expect(onReidentify).toHaveBeenCalledTimes(1);
   });
+});
+
+test("re-identify closes on a click outside and asks once something changed", async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  mockAuthenticatedFetch(() => jsonResponse({ detail: "Not mocked" }, 404));
+  render(
+    <AuthContext.Provider value={authContextValue}>
+      <ReidentifyDialog
+        kind="plant"
+        recordId={plantId}
+        currentIdentityId={carnosaId}
+        identities={identities}
+        onClose={onClose}
+        onSaved={vi.fn()}
+      />
+    </AuthContext.Provider>,
+  );
+  const dialog = screen.getByRole("dialog");
+  clickOutside(dialog);
+  expect(onClose).toHaveBeenCalledOnce();
+  await user.type(screen.getByLabelText("Remarks"), "Leaf margin");
+  clickOutside(dialog);
+  await answerDiscard(user, "keep");
+  expect(onClose).toHaveBeenCalledOnce();
+  clickOutside(dialog);
+  await answerDiscard(user, "discard");
+  expect(onClose).toHaveBeenCalledTimes(2);
 });

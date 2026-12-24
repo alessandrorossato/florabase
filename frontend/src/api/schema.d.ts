@@ -5782,7 +5782,7 @@ export interface components {
              */
             status: "created" | "needs_review" | "already_in_collection" | "conflict" | "failed";
             /** Wcvp Classifier Outcome */
-            wcvp_classifier_outcome?: ("auto_eligible" | "already_linked" | "review_required" | "ambiguous" | "ineligible" | "no_match" | "source_unavailable") | null;
+            wcvp_classifier_outcome?: ("auto_eligible" | "already_linked" | "review_required" | "ambiguous" | "ineligible" | "no_match" | "source_unavailable") | "source_disabled" | null;
             /** Wcvp Reason Codes */
             wcvp_reason_codes?: string[];
             /**
@@ -6022,6 +6022,21 @@ export interface components {
              * @enum {string}
              */
             kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot";
+        };
+        /** CascadeConflictDetail */
+        CascadeConflictDetail: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "delete_preview_stale" | "cascade_limit_exceeded";
+            /** Message */
+            message: string;
+            totals: components["schemas"]["CascadeTotals"] | null;
+        };
+        /** CascadeConflictResponse */
+        CascadeConflictResponse: {
+            detail: components["schemas"]["CascadeConflictDetail"];
         };
         /** CascadeDeleteResult */
         CascadeDeleteResult: {
@@ -11559,6 +11574,11 @@ export interface components {
         };
         /** RecheckCounts */
         RecheckCounts: {
+            /**
+             * Excluded
+             * @default 0
+             */
+            excluded: number;
             /**
              * Link
              * @default 0
@@ -24960,7 +24980,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"];
+                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"] | components["schemas"]["CascadeConflictResponse"];
                 };
             };
             /** @description Validation Error */
@@ -25844,7 +25864,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"];
+                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"] | components["schemas"]["CascadeConflictResponse"];
                 };
             };
             /** @description Validation Error */
@@ -28691,7 +28711,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"];
+                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"] | components["schemas"]["CascadeConflictResponse"];
                 };
             };
             /** @description Validation Error */
@@ -29352,7 +29372,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"];
+                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"] | components["schemas"]["CascadeConflictResponse"];
                 };
             };
             /** @description Validation Error */
@@ -30394,7 +30414,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"];
+                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"] | components["schemas"]["CascadeConflictResponse"];
                 };
             };
             /** @description Validation Error */

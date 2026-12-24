@@ -22,7 +22,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { openSection } from "../test/navigation";
 import { expectInvalidField } from "../components/form/formTestHelpers";
-import { answerDiscard } from "../test/discard";
+import { answerDiscard, clickOutside } from "../test/discard";
 
 function activityTab() {
   return within(screen.getByRole("tablist", { name: "Sections" })).getByRole(
@@ -2106,6 +2106,10 @@ test("explicit Plant transfer records recipient and keeps the historical detail 
   const transfer = screen.getByRole("menuitem", { name: "Transfer" });
   expect(screen.getByRole("button", { name: "Edit Plant" })).toBeVisible();
   await user.click(transfer);
+  clickOutside(screen.getByRole("dialog", { name: "Transfer" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Transfer" }));
   expect(
     screen.getByText(/remain fully available in history/),
   ).toBeInTheDocument();
@@ -2120,6 +2124,8 @@ test("explicit Plant transfer records recipient and keeps the historical detail 
     screen.getByLabelText("Notes", { selector: "textarea" }),
     "Healthy handoff.",
   );
+  clickOutside(screen.getByRole("dialog", { name: "Transfer" }));
+  await answerDiscard(user, "keep");
   await user.click(screen.getByRole("button", { name: "Transfer Plant" }));
   expect(
     await screen.findByText(

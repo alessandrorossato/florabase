@@ -38,6 +38,7 @@ from florabase.import_wizard.mapping import (
     SheetImportField,
     SheetImportRecordType,
     parse_approximate_flag,
+    parse_semicolon_quantity,
     suggest_mapping,
 )
 from florabase.import_wizard.schemas import (
@@ -296,6 +297,14 @@ def _extract_rows(
                 if val:
                     notes_parts.append(f"{col.header}: {val}")
         base["notes"] = "\n".join(notes_parts)
+
+        if parsed.semicolon_separated and SheetImportField.QUANTITY_VALUE in values:
+            try:
+                values[SheetImportField.QUANTITY_VALUE] = parse_semicolon_quantity(
+                    values[SheetImportField.QUANTITY_VALUE].strip()
+                )
+            except ValueError as error:
+                errors.append(("invalid", str(error)))
 
         if options.record_type in {"plants", "plant-groups"}:
             base["collection_entry_date"] = values.get(

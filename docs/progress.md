@@ -51,6 +51,48 @@
   bar or loses its touch height, and the page does not scroll sideways. `NativeRangesScreen.test.tsx` guards the CSS rules, because jsdom has no
   layout. Not run: the FULL gate and a real phone.
 
+## 2026-12-24 — Leftovers of beta.16, second part (`fix/beta17-leftovers-2`)
+
+- Stacked on `fix/beta17-leftovers` `2fdd2a7b` (writer `claude-beta17-leftovers`; no migration; the
+  API description only gains entries).
+- `MaterialDeleteDialog` announces the deletion and `DeletedNotice`, in the workspace above the page,
+  shows it in the list the record closes to, until the person opens another page. It replaces the three
+  messages that were set in the closing record pane and never seen; cuttings had none.
+- A label without letters or digits is confirmed by typing it exactly.
+- `RecheckCounts.excluded`: records excluded from WFO have their own count and row. A record with
+  only WCVP excluded still counts by its WFO result.
+- The 409 of the five material deletes documents `record_has_dependents`, `delete_preview_stale` and
+  `cascade_limit_exceeded` (`CascadeConflictResponse`). The bodies are unchanged.
+- Catalogue bulk add reports `source_disabled` instead of `source_unavailable` when WCVP is switched
+  off in Settings.
+- Checks: `tsc`, ESLint, Prettier; component, taxonomy, App, plant, sowing, seed-lot and cuttings
+  tests; ruff, mypy and the backend tests of the touched modules; API drift. Chromium on this
+  worktree's own instance at 1280 and 390 px: plant, sowing, seed lot `***` and cuttings deleted with
+  the notice in the list and gone on the next page; the recheck row with a substituted response,
+  because that instance has no WFO source. Not run: the FULL gate and integration tests, which belong
+  to the beta.17 batch.
+
+## 2026-12-24 — Leftovers of beta.16 (`fix/beta17-leftovers`)
+
+- From `origin/main` `834c3225` (writer `claude-beta17-leftovers`; no migration, no API change).
+- Form dialogs share `useFormDismissal` (`components/useUnsavedChangesGuard.tsx`): a click outside, or
+  Escape, closes a clean form, asks when it changed and does nothing while it saves. Added to twenty
+  dialogs; pickers that only select, results, information and `ConfirmDialog` are unchanged.
+- The spreadsheet wizard detects a comma or semicolon CSV from the header row (`import_wizard/sheet.py`)
+  and, in a semicolon file only, reads a decimal comma in quantities and refuses `1.000` and `1,000`.
+- Two unstable tests: `readCache.test.ts` restored storage before the background save had run (the old
+  test fails when that save is 1 ms late, the new one does not); `DashboardSearch.test.tsx` loaded
+  the Media page inside a one-second wait and searched on every typed letter.
+- Independent review: no blocking defect; its findings (five more form dialogs, the wording for
+  three-decimal quantities, header ties, a question outliving its form, text dragged out of a field)
+  are fixed. Open: half-typed degrees/minutes/seconds in a provenance site are not seen as a change.
+- Checks: `tsc`, ESLint and Prettier; the changed component test files, mobile, media and components
+  tests, import-export and cache tests; ruff, mypy and the 36 import wizard tests; the two unstable
+  files in 14 parallel runs beside 8 CPU loops, all passed (before: 2 of 12 failed). Chromium on this
+  worktree's own instance at 1280 and 390 px: transfer, re-identify, cross, pot on, germination, new
+  identity, add media and provenance site each close clean, ask when changed, keep and discard. Not run: the FULL
+  gate and integration tests, which belong to the beta.17 batch.
+
 ## 2026-12-24 — v0.1.0-beta.16 publication record
 
 - On `docs/beta-16-publication` from `origin/main` `e3402c64` (writer `claude-pub16`; docs only).

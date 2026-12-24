@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import { pickReference } from "../test/referencePicker";
 import { browserBack, browserForward } from "../test/history";
 import { expectFormSection } from "../test/formSections";
@@ -310,9 +311,15 @@ test("germination tab keeps simple and dated totals distinct and supports correc
   expect(
     screen.getByText(/add dated observations to see observed germination/i),
   ).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Add observation" }));
+  const add = screen.getByRole("button", { name: "Add observation" });
+  await user.click(add);
+  clickOutside(screen.getByRole("dialog"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(add);
   await user.type(screen.getByLabelText("Date"), "2026-04-14");
   await user.type(screen.getByLabelText("Newly germinated"), "8");
+  clickOutside(screen.getByRole("dialog"));
+  await answerDiscard(user, "keep");
   await user.click(screen.getByRole("button", { name: "Save observation" }));
   expect(await screen.findByText(/40%/)).toBeInTheDocument();
   expect(
@@ -336,6 +343,9 @@ test("germination tab keeps simple and dated totals distinct and supports correc
   expect(
     screen.getByText(/simple germinated total will not change/),
   ).toBeInTheDocument();
+  // A delete confirmation is answered with its buttons.
+  clickOutside(screen.getByRole("dialog"));
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Delete observation" }));
   expect(await screen.findByText("No observations yet.")).toBeInTheDocument();
 });

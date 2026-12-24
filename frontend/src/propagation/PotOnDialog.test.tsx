@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import type { ReactElement } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -695,5 +696,52 @@ describe("PotOnDialog", () => {
     expect(posts[1]?.body).toMatchObject({
       botanical_identity_id: "identity-new",
     });
+  });
+});
+
+describe("PotOnDialog dismissal", () => {
+  function open(source: SowingResponse = baseSowing) {
+    const onClose = vi.fn();
+    renderWithAuth(
+      <PotOnDialog
+        source={{ kind: "sowing", sowing: source }}
+        identities={[identity]}
+        locations={[plantLocation, sowingOnlyLocation]}
+        onClose={onClose}
+      />,
+    );
+    return { onClose, dialog: screen.getByRole("dialog") };
+  }
+
+  test("a click outside closes an untouched form", () => {
+    const { onClose, dialog } = open();
+    clickOutside(dialog);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  test("a sowing location that cannot hold plants is not a change", () => {
+    const { onClose, dialog } = open({
+      ...baseSowing,
+      location_id: sowingOnlyLocation.id,
+    });
+    clickOutside(dialog);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  test("a changed form asks on a click outside, Escape and Cancel, also from the review step", async () => {
+    const user = userEvent.setup();
+    const { onClose, dialog } = open();
+    await user.type(screen.getByLabelText("Notes"), "Roots at the rim");
+    clickOutside(dialog);
+    await answerDiscard(user, "keep");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await answerDiscard(user, "keep");
+    await user.keyboard("{Escape}");
+    await answerDiscard(user, "keep");
+    await user.click(screen.getByRole("button", { name: /^(Review|Preview)/ }));
+    expect(onClose).not.toHaveBeenCalled();
+    clickOutside(dialog);
+    await answerDiscard(user, "discard");
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

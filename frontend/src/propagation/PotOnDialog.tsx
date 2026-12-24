@@ -31,6 +31,7 @@ import {
 } from "../components/form/formErrors";
 import { useRecordName } from "../components/recordPresentation";
 import { TaskDialog } from "../components/TaskDialog";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import {
   listLocations,
   locationsForScope,
@@ -41,6 +42,7 @@ import {
   type PlantGroupResponse,
   type PlantResponse,
 } from "../plants/api";
+import { hasDateDraft } from "../seed-lots/dateControls";
 import { PartialDateField } from "../seed-lots/PartialDateField";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
@@ -324,6 +326,39 @@ export function PotOnDialog({
     | null
   >(null);
   const successRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const draft = JSON.stringify({
+    mode,
+    countInput,
+    labelPattern,
+    groupLabel,
+    counterStartInput,
+    counterPaddingInput,
+    identityId,
+    entryDate,
+    notes,
+    resultingLifecycle,
+  });
+  const [baseline] = useState({ draft, locationId });
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: pending,
+    onClose,
+    isDirty: () => {
+      if (step === "success" || references.status !== "ready") return false;
+      // A stored location that cannot hold plants is cleared on load: not a change made here.
+      const startLocation = locationsForScope(
+        references.locations,
+        "plants",
+      ).some(({ id }) => id === baseline.locationId)
+        ? baseline.locationId
+        : "";
+      return (
+        draft !== baseline.draft ||
+        locationId !== startLocation ||
+        hasDateDraft(formRef.current)
+      );
+    },
+  });
 
   useEffect(() => {
     if (providedIdentities && providedLocations) {
@@ -847,547 +882,558 @@ export function PotOnDialog({
       : recordName(source.group, t("potOnDialog.unlabelledPlantGroup"));
 
   return (
-    <TaskDialog
-      title={dialogTitle}
-      className="pot-on-dialog"
-      returnFocusTo={returnFocusTo}
-      fallbackFocusTo={fallbackFocusTo}
-      onClose={() => {
-        if (!pending) onClose();
-      }}
-    >
-      <h2 id={titleId}>{dialogTitle}</h2>
-      <p className="field-help">
-        {t.rich("potOnDialog.from", {
-          sourceDisplayName,
-          strong: (chunks) => <strong>{chunks}</strong>,
-        })}
-      </p>
+    <>
+      <TaskDialog
+        title={dialogTitle}
+        className="pot-on-dialog"
+        returnFocusTo={returnFocusTo}
+        fallbackFocusTo={fallbackFocusTo}
+        dismissOnBackdrop
+        onClose={dismiss}
+      >
+        <h2 id={titleId}>{dialogTitle}</h2>
+        <p className="field-help">
+          {t.rich("potOnDialog.from", {
+            sourceDisplayName,
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
+        </p>
 
-      {references.status === "loading" ? (
-        <div role="status">
-          <p>{t("potOnDialog.loadingBotanicalIdentitiesAndLocations")}</p>
-          <div className="actions">
-            <button
-              type="button"
-              className="button--secondary"
-              onClick={onClose}
-            >
-              {t("potOnDialog.cancel")}
-            </button>
-          </div>
-        </div>
-      ) : references.status === "error" ? (
-        <div>
-          <div className="notice notice--error" role="alert">
-            {t("potOnDialog.florabaseCouldNotLoadBotanical")}
-          </div>
-          <div className="actions">
-            <button
-              type="button"
-              className="button--secondary"
-              onClick={onClose}
-            >
-              {t("potOnDialog.close")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setFetchedReferences({ status: "loading" });
-                setRefAttempt((value) => value + 1);
-              }}
-            >
-              {t("potOnDialog.retry")}
-            </button>
-          </div>
-        </div>
-      ) : step === "success" && result ? (
-        <div>
-          <div
-            className="notice notice--success"
-            role="status"
-            tabIndex={-1}
-            ref={successRef}
-          >
-            <p>{result.summary}</p>
-          </div>
-          {result.kind === "plants" ? (
-            <div style={{ marginBlock: "0.75rem" }}>
-              <p className="field-help">{t("potOnDialog.createdPlants")}</p>
-              <ul
-                style={{
-                  maxHeight: "14rem",
-                  overflowY: "auto",
-                  paddingInlineStart: "1.25rem",
-                  marginBlock: "0.5rem",
-                }}
-              >
-                {result.plants.map((plant) => (
-                  <li key={plant.id}>
-                    <a href={`#/plants/${plant.id}`} onClick={onClose}>
-                      {plant.label ?? plant.botanical_identity.display_label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <p style={{ marginBlock: "0.75rem" }}>
-              <a href={`#/plant-groups/${result.group.id}`} onClick={onClose}>
-                {t("potOnDialog.open", {
-                  value:
-                    result.group.label ??
-                    result.group.botanical_identity.display_label,
-                })}
-              </a>
-            </p>
-          )}
-          <div className="actions">
-            <button className="button--primary" type="button" onClick={onClose}>
-              {t("potOnDialog.done")}
-            </button>
-          </div>
-        </div>
-      ) : step === "preview" ? (
-        <FormLayout
-          key="preview"
-          errors={errors}
-          pending={pending || refreshing}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!staleConflict) void handleConfirm();
-          }}
-          header={<FormSteps steps={stepNames} current={1} />}
-          cancel={
-            <button
-              type="button"
-              className="button--secondary"
-              disabled={pending || refreshing}
-              onClick={() => {
-                setErrors([]);
-                setStaleConflict(false);
-                setStep("form");
-              }}
-            >
-              {t("potOnDialog.backToEdit")}
-            </button>
-          }
-          submit={
-            staleConflict ? (
+        {references.status === "loading" ? (
+          <div role="status">
+            <p>{t("potOnDialog.loadingBotanicalIdentitiesAndLocations")}</p>
+            <div className="actions">
               <button
                 type="button"
-                disabled={refreshing}
+                className="button--secondary"
+                onClick={onClose}
+              >
+                {t("potOnDialog.cancel")}
+              </button>
+            </div>
+          </div>
+        ) : references.status === "error" ? (
+          <div>
+            <div className="notice notice--error" role="alert">
+              {t("potOnDialog.florabaseCouldNotLoadBotanical")}
+            </div>
+            <div className="actions">
+              <button
+                type="button"
+                className="button--secondary"
+                onClick={onClose}
+              >
+                {t("potOnDialog.close")}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
-                  void handleRefreshSource();
+                  setFetchedReferences({ status: "loading" });
+                  setRefAttempt((value) => value + 1);
                 }}
               >
-                {refreshing
-                  ? t("potOnDialog.refreshing")
-                  : source.kind === "sowing"
-                    ? t("potOnDialog.refreshSowing")
-                    : t("potOnDialog.refreshPlantGroup")}
+                {t("potOnDialog.retry")}
               </button>
+            </div>
+          </div>
+        ) : step === "success" && result ? (
+          <div>
+            <div
+              className="notice notice--success"
+              role="status"
+              tabIndex={-1}
+              ref={successRef}
+            >
+              <p>{result.summary}</p>
+            </div>
+            {result.kind === "plants" ? (
+              <div style={{ marginBlock: "0.75rem" }}>
+                <p className="field-help">{t("potOnDialog.createdPlants")}</p>
+                <ul
+                  style={{
+                    maxHeight: "14rem",
+                    overflowY: "auto",
+                    paddingInlineStart: "1.25rem",
+                    marginBlock: "0.5rem",
+                  }}
+                >
+                  {result.plants.map((plant) => (
+                    <li key={plant.id}>
+                      <a href={`#/plants/${plant.id}`} onClick={onClose}>
+                        {plant.label ?? plant.botanical_identity.display_label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : (
+              <p style={{ marginBlock: "0.75rem" }}>
+                <a href={`#/plant-groups/${result.group.id}`} onClick={onClose}>
+                  {t("potOnDialog.open", {
+                    value:
+                      result.group.label ??
+                      result.group.botanical_identity.display_label,
+                  })}
+                </a>
+              </p>
+            )}
+            <div className="actions">
+              <button
+                className="button--primary"
+                type="button"
+                onClick={onClose}
+              >
+                {t("potOnDialog.done")}
+              </button>
+            </div>
+          </div>
+        ) : step === "preview" ? (
+          <FormLayout
+            key="preview"
+            errors={errors}
+            pending={pending || refreshing}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!staleConflict) void handleConfirm();
+            }}
+            header={<FormSteps steps={stepNames} current={1} />}
+            cancel={
+              <button
+                type="button"
+                className="button--secondary"
+                disabled={pending || refreshing}
+                onClick={() => {
+                  setErrors([]);
+                  setStaleConflict(false);
+                  setStep("form");
+                }}
+              >
+                {t("potOnDialog.backToEdit")}
+              </button>
+            }
+            submit={
+              staleConflict ? (
+                <button
+                  type="button"
+                  disabled={refreshing}
+                  onClick={() => {
+                    void handleRefreshSource();
+                  }}
+                >
+                  {refreshing
+                    ? t("potOnDialog.refreshing")
+                    : source.kind === "sowing"
+                      ? t("potOnDialog.refreshSowing")
+                      : t("potOnDialog.refreshPlantGroup")}
+                </button>
+              ) : (
+                <button
+                  className="button--primary"
+                  type="submit"
+                  disabled={pending}
+                >
+                  {pending
+                    ? t("potOnDialog.creating")
+                    : source.kind === "sowing"
+                      ? t("potOnDialog.confirmPotOn")
+                      : t("potOnDialog.confirmSplit")}
+                </button>
+              )
+            }
+          >
+            <div className="notice" aria-live="polite">
+              <p>
+                <strong>{previewSentence}</strong>
+              </p>
+            </div>
+            <dl
+              style={{ display: "grid", gap: "0.5rem", marginBlock: "0.75rem" }}
+            >
+              <div>
+                <dt>{t("potOnDialog.botanicalIdentity")}</dt>
+                <dd>
+                  {selectedIdentity?.display_label ??
+                    t("potOnDialog.selectedIdentity")}
+                </dd>
+              </div>
+              <div>
+                <dt>{t("potOnDialog.location")}</dt>
+                <dd>
+                  {selectedLocation?.display_path ??
+                    t("potOnDialog.notRecorded")}
+                </dd>
+              </div>
+              <div>
+                <dt>{t("potOnDialog.collectionEntryDate")}</dt>
+                <dd>{formatPartialDate(entryDate)}</dd>
+              </div>
+              {(source.kind === "group" || mode === "plants") &&
+                labelSample.head.length > 0 && (
+                  <div>
+                    <dt>
+                      {t("potOnDialog.labels", {
+                        parsedCount: String(parsedCount),
+                      })}
+                    </dt>
+                    <dd>
+                      {labelSample.head.join(", ")}
+                      {labelSample.omitted > 0 && labelSample.tail
+                        ? t("potOnDialog.more", {
+                            omitted: String(labelSample.omitted),
+                            tail: labelSample.tail,
+                          })
+                        : labelSample.tail
+                          ? `, ${labelSample.tail}`
+                          : ""}
+                    </dd>
+                  </div>
+                )}
+            </dl>
+          </FormLayout>
+        ) : (
+          <FormLayout
+            key="form"
+            formRef={formRef}
+            errors={errors}
+            pending={pending}
+            onSubmit={handlePreview}
+            header={<FormSteps steps={stepNames} current={0} />}
+            cancel={
+              <button
+                type="button"
+                className="button--secondary"
+                disabled={pending}
+                onClick={dismiss}
+              >
+                {t("potOnDialog.cancel")}
+              </button>
+            }
+            submit={
               <button
                 className="button--primary"
                 type="submit"
                 disabled={pending}
               >
-                {pending
-                  ? t("potOnDialog.creating")
-                  : source.kind === "sowing"
-                    ? t("potOnDialog.confirmPotOn")
-                    : t("potOnDialog.confirmSplit")}
+                {t("potOnDialog.reviewConfirm")}
               </button>
-            )
-          }
-        >
-          <div className="notice" aria-live="polite">
-            <p>
-              <strong>{previewSentence}</strong>
-            </p>
-          </div>
-          <dl
-            style={{ display: "grid", gap: "0.5rem", marginBlock: "0.75rem" }}
-          >
-            <div>
-              <dt>{t("potOnDialog.botanicalIdentity")}</dt>
-              <dd>
-                {selectedIdentity?.display_label ??
-                  t("potOnDialog.selectedIdentity")}
-              </dd>
-            </div>
-            <div>
-              <dt>{t("potOnDialog.location")}</dt>
-              <dd>
-                {selectedLocation?.display_path ?? t("potOnDialog.notRecorded")}
-              </dd>
-            </div>
-            <div>
-              <dt>{t("potOnDialog.collectionEntryDate")}</dt>
-              <dd>{formatPartialDate(entryDate)}</dd>
-            </div>
-            {(source.kind === "group" || mode === "plants") &&
-              labelSample.head.length > 0 && (
-                <div>
-                  <dt>
-                    {t("potOnDialog.labels", {
-                      parsedCount: String(parsedCount),
-                    })}
-                  </dt>
-                  <dd>
-                    {labelSample.head.join(", ")}
-                    {labelSample.omitted > 0 && labelSample.tail
-                      ? t("potOnDialog.more", {
-                          omitted: String(labelSample.omitted),
-                          tail: labelSample.tail,
-                        })
-                      : labelSample.tail
-                        ? `, ${labelSample.tail}`
-                        : ""}
-                  </dd>
-                </div>
-              )}
-          </dl>
-        </FormLayout>
-      ) : (
-        <FormLayout
-          key="form"
-          errors={errors}
-          pending={pending}
-          onSubmit={handlePreview}
-          header={<FormSteps steps={stepNames} current={0} />}
-          cancel={
-            <button
-              type="button"
-              className="button--secondary"
-              disabled={pending}
-              onClick={onClose}
-            >
-              {t("potOnDialog.cancel")}
-            </button>
-          }
-          submit={
-            <button
-              className="button--primary"
-              type="submit"
-              disabled={pending}
-            >
-              {t("potOnDialog.reviewConfirm")}
-            </button>
-          }
-        >
-          {source.kind === "sowing" && (
-            <FieldGroup
-              name="create_as"
-              label={t("potOnDialog.createAs")}
-              className="sowing-state-options"
-            >
-              <label>
-                <input
-                  type="radio"
-                  name="pot-on-mode"
-                  checked={mode === "plants"}
-                  disabled={pending}
-                  onChange={() => {
-                    setMode("plants");
-                  }}
-                />
-                {t("potOnDialog.nIndividualPlants")}
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="pot-on-mode"
-                  checked={mode === "group"}
-                  disabled={pending}
-                  onChange={() => {
-                    setMode("group");
-                  }}
-                />
-                {t("potOnDialog.onePlantGroupOfN")}
-              </label>
-            </FieldGroup>
-          )}
-
-          <Field
-            name="count"
-            id={countId}
-            label={
-              source.kind === "sowing"
-                ? t("potOnDialog.numberOfSeedlings")
-                : t("potOnDialog.numberOfPlantsToSplit")
             }
-            required
-            help={
-              source.kind === "sowing"
-                ? source.sowing.germinated_count !== null
-                  ? t("potOnDialog.germinatedCountHintOnlyNot", {
-                      germinated_count: String(source.sowing.germinated_count),
-                      MAX_BATCH_COUNT: String(MAX_BATCH_COUNT),
-                    })
-                  : t("potOnDialog.noGerminatedCountRecorded1", {
-                      MAX_BATCH_COUNT: String(MAX_BATCH_COUNT),
-                    })
-                : exactGroupQuantity !== null
-                  ? t("potOnDialog.exactGroupQuantitySplitUp", {
-                      exactGroupQuantity: String(exactGroupQuantity),
-                      maxCount: String(maxCount),
-                    })
-                  : approximateGroupQuantity !== null
-                    ? t("potOnDialog.approximateGroupQuantityUpTo", {
-                        approximateGroupQuantity: String(
-                          approximateGroupQuantity,
+          >
+            {source.kind === "sowing" && (
+              <FieldGroup
+                name="create_as"
+                label={t("potOnDialog.createAs")}
+                className="sowing-state-options"
+              >
+                <label>
+                  <input
+                    type="radio"
+                    name="pot-on-mode"
+                    checked={mode === "plants"}
+                    disabled={pending}
+                    onChange={() => {
+                      setMode("plants");
+                    }}
+                  />
+                  {t("potOnDialog.nIndividualPlants")}
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="pot-on-mode"
+                    checked={mode === "group"}
+                    disabled={pending}
+                    onChange={() => {
+                      setMode("group");
+                    }}
+                  />
+                  {t("potOnDialog.onePlantGroupOfN")}
+                </label>
+              </FieldGroup>
+            )}
+
+            <Field
+              name="count"
+              id={countId}
+              label={
+                source.kind === "sowing"
+                  ? t("potOnDialog.numberOfSeedlings")
+                  : t("potOnDialog.numberOfPlantsToSplit")
+              }
+              required
+              help={
+                source.kind === "sowing"
+                  ? source.sowing.germinated_count !== null
+                    ? t("potOnDialog.germinatedCountHintOnlyNot", {
+                        germinated_count: String(
+                          source.sowing.germinated_count,
                         ),
                         MAX_BATCH_COUNT: String(MAX_BATCH_COUNT),
                       })
-                    : t("potOnDialog.groupQuantityIsUnknownAnd", {
+                    : t("potOnDialog.noGerminatedCountRecorded1", {
                         MAX_BATCH_COUNT: String(MAX_BATCH_COUNT),
                       })
-            }
-          >
-            {(control) => (
-              <input
-                {...control}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={maxCount}
-
-                value={countInput}
-                disabled={pending}
-                onChange={(event) => {
-                  handleCountChange(event.currentTarget.value);
-                }}
-              />
-            )}
-          </Field>
-
-          {approximateGroupQuantity !== null && (
-            <div className="notice notice--duplicate" role="status">
-              {t("potOnDialog.thisGroupHasAnApproximate", {
-                approximateGroupQuantity: String(approximateGroupQuantity),
-              })}
-            </div>
-          )}
-
-          {source.kind === "sowing" && mode === "group" ? (
-            <Field
-              name="label"
-              id={groupLabelId}
-              label={t("potOnDialog.plantGroupLabel")}
+                  : exactGroupQuantity !== null
+                    ? t("potOnDialog.exactGroupQuantitySplitUp", {
+                        exactGroupQuantity: String(exactGroupQuantity),
+                        maxCount: String(maxCount),
+                      })
+                    : approximateGroupQuantity !== null
+                      ? t("potOnDialog.approximateGroupQuantityUpTo", {
+                          approximateGroupQuantity: String(
+                            approximateGroupQuantity,
+                          ),
+                          MAX_BATCH_COUNT: String(MAX_BATCH_COUNT),
+                        })
+                      : t("potOnDialog.groupQuantityIsUnknownAnd", {
+                          MAX_BATCH_COUNT: String(MAX_BATCH_COUNT),
+                        })
+              }
             >
               {(control) => (
                 <input
                   {...control}
-                  value={groupLabel}
-                  maxLength={MAX_LABEL_LENGTH}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={maxCount}
+
+                  value={countInput}
                   disabled={pending}
                   onChange={(event) => {
-                    setGroupLabel(event.currentTarget.value);
+                    handleCountChange(event.currentTarget.value);
                   }}
                 />
               )}
             </Field>
-          ) : (
-            <>
+
+            {approximateGroupQuantity !== null && (
+              <div className="notice notice--duplicate" role="status">
+                {t("potOnDialog.thisGroupHasAnApproximate", {
+                  approximateGroupQuantity: String(approximateGroupQuantity),
+                })}
+              </div>
+            )}
+
+            {source.kind === "sowing" && mode === "group" ? (
               <Field
-                name="label_pattern"
-                id={patternId}
-                label={t("potOnDialog.labelPattern")}
-                help={
-                  <>
-                    {t("potOnDialog.use")} <code>{"{n}"}</code>{" "}
-                    {t("potOnDialog.forTheCounterOrLeave")}
-                  </>
-                }
+                name="label"
+                id={groupLabelId}
+                label={t("potOnDialog.plantGroupLabel")}
               >
                 {(control) => (
                   <input
                     {...control}
-                    placeholder={t("potOnDialog.labelPatternExample")}
-                    value={labelPattern}
+                    value={groupLabel}
                     maxLength={MAX_LABEL_LENGTH}
                     disabled={pending}
                     onChange={(event) => {
-                      setLabelPattern(event.currentTarget.value);
+                      setGroupLabel(event.currentTarget.value);
                     }}
                   />
                 )}
               </Field>
-
-              <div className="form-grid">
+            ) : (
+              <>
                 <Field
-                  name="counter_start"
-                  id={startId}
-                  label={t("potOnDialog.counterStart")}
+                  name="label_pattern"
+                  id={patternId}
+                  label={t("potOnDialog.labelPattern")}
+                  help={
+                    <>
+                      {t("potOnDialog.use")} <code>{"{n}"}</code>{" "}
+                      {t("potOnDialog.forTheCounterOrLeave")}
+                    </>
+                  }
                 >
                   {(control) => (
                     <input
                       {...control}
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      value={counterStartInput}
+                      placeholder={t("potOnDialog.labelPatternExample")}
+                      value={labelPattern}
+                      maxLength={MAX_LABEL_LENGTH}
                       disabled={pending}
                       onChange={(event) => {
-                        setCounterStartInput(event.currentTarget.value);
+                        setLabelPattern(event.currentTarget.value);
                       }}
                     />
                   )}
                 </Field>
-                <Field
-                  name="counter_padding"
-                  id={paddingId}
-                  label={t("potOnDialog.counterPadding")}
-                >
-                  {(control) => (
-                    <input
-                      {...control}
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={MAX_LABEL_LENGTH}
-                      placeholder={t("potOnDialog.auto", {
-                        autoPadding: String(autoPadding),
-                      })}
-                      value={counterPaddingInput}
-                      disabled={pending}
-                      onChange={(event) => {
-                        setCounterPaddingInput(event.currentTarget.value);
-                      }}
-                    />
-                  )}
-                </Field>
-              </div>
 
-              {labelExpansion.duplicateWarning && (
-                <div className="notice notice--duplicate" role="status">
-                  {t("potOnDialog.patternDoesNotInclude")} <code>{"{n}"}</code>{" "}
-                  {t("potOnDialog.allPlantsWillReceiveThe", {
-                    parsedCount,
-                  })}
+                <div className="form-grid">
+                  <Field
+                    name="counter_start"
+                    id={startId}
+                    label={t("potOnDialog.counterStart")}
+                  >
+                    {(control) => (
+                      <input
+                        {...control}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        value={counterStartInput}
+                        disabled={pending}
+                        onChange={(event) => {
+                          setCounterStartInput(event.currentTarget.value);
+                        }}
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    name="counter_padding"
+                    id={paddingId}
+                    label={t("potOnDialog.counterPadding")}
+                  >
+                    {(control) => (
+                      <input
+                        {...control}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={MAX_LABEL_LENGTH}
+                        placeholder={t("potOnDialog.auto", {
+                          autoPadding: String(autoPadding),
+                        })}
+                        value={counterPaddingInput}
+                        disabled={pending}
+                        onChange={(event) => {
+                          setCounterPaddingInput(event.currentTarget.value);
+                        }}
+                      />
+                    )}
+                  </Field>
                 </div>
-              )}
 
-              {!labelExpansion.error && labelSample.head.length > 0 && (
-                <div className="field" aria-live="polite">
-                  <span className="field-help">
-                    {t.rich("potOnDialog.labelPreview", {
-                      join: labelSample.head.join(", "),
-                      value:
-                        labelSample.omitted > 0 && labelSample.tail
-                          ? `, …, ${labelSample.tail}`
-                          : labelSample.tail
-                            ? `, ${labelSample.tail}`
-                            : "",
-                      strong: (chunks) => <strong>{chunks}</strong>,
+                {labelExpansion.duplicateWarning && (
+                  <div className="notice notice--duplicate" role="status">
+                    {t("potOnDialog.patternDoesNotInclude")}{" "}
+                    <code>{"{n}"}</code>{" "}
+                    {t("potOnDialog.allPlantsWillReceiveThe", {
+                      parsedCount,
                     })}
-                  </span>
-                </div>
-              )}
-            </>
-          )}
+                  </div>
+                )}
 
-          <ReferencePicker
-            fieldName="botanical_identity_id"
-            label={t("potOnDialog.botanicalIdentity")}
-            required
-            openOnFocus={false}
-            disabled={pending}
-            choices={references.identities.map((identity) =>
-              botanicalIdentityChoice(identity),
+                {!labelExpansion.error && labelSample.head.length > 0 && (
+                  <div className="field" aria-live="polite">
+                    <span className="field-help">
+                      {t.rich("potOnDialog.labelPreview", {
+                        join: labelSample.head.join(", "),
+                        value:
+                          labelSample.omitted > 0 && labelSample.tail
+                            ? `, …, ${labelSample.tail}`
+                            : labelSample.tail
+                              ? `, ${labelSample.tail}`
+                              : "",
+                        strong: (chunks) => <strong>{chunks}</strong>,
+                      })}
+                    </span>
+                  </div>
+                )}
+              </>
             )}
-            value={identityId}
-            onChange={setIdentityId}
-            onCreate={(query) => {
-              setIdentityDraft(query);
-            }}
-            createLabel={t("potOnDialog.createIdentity")}
-          />
-          {identityDraft !== null && (
-            <IdentityCreateDialog
-              initialName={identityDraft}
-              onClose={() => {
-                setIdentityDraft(null);
+
+            <ReferencePicker
+              fieldName="botanical_identity_id"
+              label={t("potOnDialog.botanicalIdentity")}
+              required
+              openOnFocus={false}
+              disabled={pending}
+              choices={references.identities.map((identity) =>
+                botanicalIdentityChoice(identity),
+              )}
+              value={identityId}
+              onChange={setIdentityId}
+              onCreate={(query) => {
+                setIdentityDraft(query);
               }}
-              onCreated={(identity) => {
-                setCreatedIdentities((current) => [
-                  ...current.filter((item) => item.id !== identity.id),
-                  identity,
-                ]);
-                setIdentityId(identity.id);
-                setIdentityDraft(null);
-              }}
+              createLabel={t("potOnDialog.createIdentity")}
             />
-          )}
-
-          <ReferencePicker
-            fieldName="location_id"
-            label={t("potOnDialog.currentLocation")}
-            placeholder={t("potOnDialog.notRecorded")}
-            openOnFocus={false}
-            disabled={pending}
-            choices={plantLocations.map((location) => ({
-              id: location.id,
-              label: location.display_path,
-              retired: Boolean(location.retired_at),
-            }))}
-            value={locationId}
-            onChange={setLocationId}
-          />
-
-          <PartialDateField
-            id="pot-on-entry-date"
-            fieldName="collection_entry_date"
-            label={t("potOnDialog.collectionEntryDate")}
-            hidePrecisionLabel
-            value={entryDate}
-            disabled={pending}
-            onChange={setEntryDate}
-          />
-
-          <Field name="notes" id={notesId} label={t("potOnDialog.notes")}>
-            {(control) => (
-              <textarea
-                {...control}
-                rows={2}
-                value={notes}
-                disabled={pending}
-                onChange={(event) => {
-                  setNotes(event.currentTarget.value);
+            {identityDraft !== null && (
+              <IdentityCreateDialog
+                initialName={identityDraft}
+                onClose={() => {
+                  setIdentityDraft(null);
+                }}
+                onCreated={(identity) => {
+                  setCreatedIdentities((current) => [
+                    ...current.filter((item) => item.id !== identity.id),
+                    identity,
+                  ]);
+                  setIdentityId(identity.id);
+                  setIdentityDraft(null);
                 }}
               />
             )}
-          </Field>
 
-          {source.kind === "sowing" && (
-            <FieldGroup
-              name="resulting_sowing_lifecycle"
-              label={t("potOnDialog.sowingAfterwards")}
-              help={t("potOnDialog.defaultsToCompletedWhenThe")}
-              className="sowing-state-options"
-            >
-              {sowingLifecycleOptions.map((option) => (
-                <label key={option.value}>
-                  <input
-                    type="radio"
-                    name="pot-on-sowing-lifecycle"
-                    checked={resultingLifecycle === option.value}
-                    disabled={pending}
-                    onChange={() => {
-                      setLifecycleManuallyChosen(true);
-                      setResultingLifecycle(option.value);
-                    }}
-                  />
-                  {option.label}
-                </label>
-              ))}
-            </FieldGroup>
-          )}
-        </FormLayout>
-      )}
-    </TaskDialog>
+            <ReferencePicker
+              fieldName="location_id"
+              label={t("potOnDialog.currentLocation")}
+              placeholder={t("potOnDialog.notRecorded")}
+              openOnFocus={false}
+              disabled={pending}
+              choices={plantLocations.map((location) => ({
+                id: location.id,
+                label: location.display_path,
+                retired: Boolean(location.retired_at),
+              }))}
+              value={locationId}
+              onChange={setLocationId}
+            />
+
+            <PartialDateField
+              id="pot-on-entry-date"
+              fieldName="collection_entry_date"
+              label={t("potOnDialog.collectionEntryDate")}
+              hidePrecisionLabel
+              value={entryDate}
+              disabled={pending}
+              onChange={setEntryDate}
+            />
+
+            <Field name="notes" id={notesId} label={t("potOnDialog.notes")}>
+              {(control) => (
+                <textarea
+                  {...control}
+                  rows={2}
+                  value={notes}
+                  disabled={pending}
+                  onChange={(event) => {
+                    setNotes(event.currentTarget.value);
+                  }}
+                />
+              )}
+            </Field>
+
+            {source.kind === "sowing" && (
+              <FieldGroup
+                name="resulting_sowing_lifecycle"
+                label={t("potOnDialog.sowingAfterwards")}
+                help={t("potOnDialog.defaultsToCompletedWhenThe")}
+                className="sowing-state-options"
+              >
+                {sowingLifecycleOptions.map((option) => (
+                  <label key={option.value}>
+                    <input
+                      type="radio"
+                      name="pot-on-sowing-lifecycle"
+                      checked={resultingLifecycle === option.value}
+                      disabled={pending}
+                      onChange={() => {
+                        setLifecycleManuallyChosen(true);
+                        setResultingLifecycle(option.value);
+                      }}
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </FieldGroup>
+            )}
+          </FormLayout>
+        )}
+      </TaskDialog>
+      {discardDialog}
+    </>
   );
 }
 
