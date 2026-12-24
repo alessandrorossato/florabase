@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.1.0-beta.16",
+      "date": "2026-12-24",
+      "highlights": [
+        {
+          "title": "Read your collection offline",
+          "body": "Without a connection, Today, your lists and the pages you already opened stay readable on the device, with a note that says how old they are."
+        },
+        {
+          "title": "A more natural phone app",
+          "body": "In the Android app, pull a page down to refresh it. On a phone, swipe a row to log care, move it or complete planned work."
+        },
+        {
+          "title": "One Journal for everything",
+          "body": "Journal and History are now one timeline by day. Diary shows what you wrote; Everything adds sowings, harvests and moves."
+        },
+        {
+          "title": "Three maps, one place",
+          "body": "Collection origins, Species distribution and Native ranges share one page layout, and a switch beside the title moves between them."
+        },
+        {
+          "title": "Place an origin on the map",
+          "body": "Tap the map to set where a plant came from, or go to a town first: the list of towns works without a connection."
+        },
+        {
+          "title": "Find plants by common name",
+          "body": "When you record something, search by any common name in any language. Importing a spreadsheet now starts with the columns to prepare and an Excel example."
+        }
+      ]
+    },
+    {
       "version": "0.1.0-beta.15",
       "date": "2026-12-22",
       "highlights": [

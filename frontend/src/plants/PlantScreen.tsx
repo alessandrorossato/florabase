@@ -856,7 +856,7 @@ function Detail({
             hasThumbnail ? (
               <RecordVisual
                 photo={value.primary_photo}
-                showSource
+                showSource="hidden"
                 compact
                 label={
                   value.label ??

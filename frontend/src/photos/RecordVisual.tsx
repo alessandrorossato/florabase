@@ -56,7 +56,9 @@ export function RecordVisual({
   label: string;
   compact?: boolean;
   className?: string;
-  showSource?: boolean;
+  /** "hidden" keeps the source as title and screen-reader text, without the label element that
+      directory styles position against their image. Record headers use it. */
+  showSource?: boolean | "hidden";
 }) {
   const identities = useContext(RecordIdentities);
   const identity = summary
@@ -163,7 +165,13 @@ export function RecordVisual({
         </>
       )}
       {showSource && (
-        <span className={compact ? "record-visual__source" : "sr-only"}>
+        <span
+          className={
+            compact && showSource !== "hidden"
+              ? "record-visual__source"
+              : "sr-only"
+          }
+        >
           {sourceLabel}
         </span>
       )}

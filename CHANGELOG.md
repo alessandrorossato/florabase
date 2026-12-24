@@ -5,7 +5,19 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
-## Unreleased
+## v0.1.0-beta.16 — 2026-12-24
+
+Prerelease of the private beta series: changes since `v0.1.0-beta.15`. No database migration
+(Alembic stays at `20261220_0063`). PostgreSQL moves from 18.6 to 18.7
+(`18.7-alpine3.24-florabase.10`), and `compose.yaml` is unchanged (still `:latest` tags). Take
+`compose.yaml` from the `v0.1.0-beta.16` tag, not from `main`.
+
+**Upgrading from `v0.1.0-beta.15`:** take a [paired backup](docs/operate/installation.md#paired-backup)
+first. Without a migration Florabase does **not** write its automatic pre-upgrade dump, so that
+backup is your only way back. Then run an update (pull and redeploy) in your Compose manager; it
+pulls the new `:latest` `backend`, `frontend` and `postgres` images. Your existing `compose.yaml` and
+data folders keep working unchanged, and no new settings are required. Android: update the app from
+the GitHub Release (Obtainium with prereleases included), and **update the server first**.
 
 ### Added
 
@@ -43,6 +55,8 @@ to know.
   botanical identities show key numbers, facts and the right-hand column at the same place and in
   the same style, also on the phone. The Activity list follows the dates it shows, and a cutting lot
   with a label names its species in Details.
+- **No stray photo label:** a plant or cutting with a picture in its header no longer shows the source of
+  that picture as a strip at the bottom of the window.
 - **Public demo shows only what works:** pages, record menus and the command palette of a read-only
   demo no longer offer actions that cannot be saved, such as New, Edit or Add photo. Addresses of
   forms open the page they belong to. Nothing changes in a normal installation.
@@ -65,10 +79,11 @@ to know.
   and exclusions are under **Advanced**.
 - **Botanical identity Overview:** one way to add a synonym instead of two. Where the identity is
   used is shown when you delete it.
-- **Images are always shown from Florabase:** Media, Photos and identity covers no longer load a
-  picture from its original website. "Preview once" and the privacy tick for external covers are
-  gone; the link stays as the source. A photo or cover that is still only a link shows a placeholder
-  with **Save local copy**.
+- **Photos and covers are always shown from Florabase:** Media, Photos and identity covers no longer
+  load a picture from its original website. "Preview once" and the privacy tick for external covers
+  are gone; the link stays as the source. A photo or cover that is still only a link shows a
+  placeholder with **Save local copy**. Only the preview of a Wikimedia Commons suggestion, with
+  online sources turned on, still comes from Wikimedia until you save it.
 - **Public read-only demo hardening (`DEMO-003`):** in `FLORABASE_DEMO_READONLY=true` mode,
   full-archive and CSV exports, enrichment diagnostics, field-capture drafts, and raw attachment
   metadata return `403` (`demo_read_only`) while public photos and thumbnails remain readable;

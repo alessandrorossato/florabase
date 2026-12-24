@@ -2916,6 +2916,32 @@ test("transfer dialog contains keyboard focus and restores the operation trigger
   expect(trigger).toHaveFocus();
 });
 
+test("a Plant header showing the identity cover names its source without a floating label", async () => {
+  mockApi(
+    plantHandler([plant()], [], (path) =>
+      path.endsWith("/cover-image/thumbnail")
+        ? new Response(new Blob(["img"], { type: "image/png" }))
+        : undefined,
+    ),
+    identities.map((item) => ({ ...item, compact_cover_kind: "local" })),
+  );
+  window.history.replaceState(null, "", `#/plants/${plantId}`);
+  render(<App />);
+  await screen.findByRole("heading", { name: "Avocado #1", level: 1 });
+  const thumb = await waitFor(() => {
+    const element = document.querySelector<HTMLElement>(
+      ".record-header__thumb",
+    );
+    if (!element) throw new Error("the header has no thumbnail yet");
+    return element;
+  });
+  const source = await within(thumb).findByText(
+    "Botanical identity cover · reference",
+  );
+  expect(source).toHaveClass("sr-only");
+  expect(source).not.toHaveClass("record-visual__source");
+});
+
 test.each(["local", "external"] as const)(
   "Plant directory respects %s primary-photo loading",
   async (kind) => {

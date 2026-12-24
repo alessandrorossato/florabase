@@ -451,3 +451,24 @@ test("protected image revokes blob URLs immediately on workspace owner switch", 
   first.unmount();
   second.unmount();
 });
+
+test("a record header keeps the source for screen readers and as title, without a visible label", async () => {
+  mockImageFetch();
+  const visual = (showSource: true | "hidden") => (
+    <RecordVisual
+      kind="plant"
+      label="Specimen"
+      identity={identity}
+      compact
+      showSource={showSource}
+    />
+  );
+  const name = "Botanical identity cover · reference";
+  const { rerender } = renderVisual(visual("hidden"));
+  const img = await screen.findByRole("img");
+  expect(screen.getByTitle(name)).toContainElement(img);
+  expect(screen.getByText(name)).toHaveClass("sr-only");
+  expect(screen.getByText(name)).not.toHaveClass("record-visual__source");
+  rerender(wrap(visual(true)));
+  expect(screen.getByText(name)).toHaveClass("record-visual__source");
+});
