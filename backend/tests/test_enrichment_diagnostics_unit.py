@@ -317,7 +317,9 @@ def test_build_identity_diagnostics_and_api_endpoints(
     monkeypatch.setattr(
         external_botany_service,
         "get_link",
-        lambda *_a, **_k: SimpleNamespace(external_id="3152707"),
+        lambda *_a, **_k: SimpleNamespace(
+            external_id="3152707", identity_scientific_name=identity.scientific_name
+        ),
     )
     monkeypatch.setattr(enrichment_diagnostics, "disabled_keys", lambda _db: set())
 

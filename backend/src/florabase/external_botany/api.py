@@ -11,6 +11,7 @@ from florabase.auth.dependencies import (
     require_csrf,
     require_owner,
 )
+from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_identities.service import get_botanical_identity
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
@@ -33,6 +34,7 @@ from florabase.external_botany.service import (
     DemoCacheMissError,
     confirm_link,
     get_link,
+    link_outdated,
     link_response,
     refresh_link,
     search_taxa,
@@ -46,8 +48,9 @@ def get_provider(settings: Annotated[Settings, Depends(get_settings)]) -> GbifBo
     return GbifBotanicalProvider(settings)
 
 
-def _require_identity(database: Session, identity_id: UUID) -> None:
-    if get_botanical_identity(database, identity_id) is None:
+def _require_identity(database: Session, identity_id: UUID) -> BotanicalIdentity:
+    identity = get_botanical_identity(database, identity_id)
+    if identity is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={
@@ -55,6 +58,7 @@ def _require_identity(database: Session, identity_id: UUID) -> None:
                 "message": "Botanical identity not found",
             },
         )
+    return identity
 
 
 def _provider_http_error(error: ProviderError) -> HTTPException:
@@ -76,7 +80,7 @@ def _provider_http_error(error: ProviderError) -> HTTPException:
 
 
 def _require_occurrence_link(database: Session, identity_id: UUID) -> ExternalTaxonLink:
-    _require_identity(database, identity_id)
+    identity = _require_identity(database, identity_id)
     link = get_link(database, identity_id)
     if link is None:
         raise HTTPException(
@@ -84,6 +88,14 @@ def _require_occurrence_link(database: Session, identity_id: UUID) -> ExternalTa
             detail={
                 "code": "external_taxon_link_required",
                 "message": "Confirm a GBIF taxon link before loading occurrence evidence",
+            },
+        )
+    if link_outdated(link, identity):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "external_taxon_link_outdated",
+                "message": "The GBIF link was confirmed for another name of this identity",
             },
         )
     return link
@@ -134,9 +146,11 @@ def read_link(
     database: Annotated[Session, Depends(get_database_session, scope="function")],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ExternalTaxonLinkResponse | None:
-    _require_identity(database, botanical_identity_id)
+    identity = _require_identity(database, botanical_identity_id)
     link = get_link(database, botanical_identity_id)
-    return None if link is None else link_response(link, settings.botanical_cache_ttl_seconds)
+    if link is None:
+        return None
+    return link_response(link, identity, settings.botanical_cache_ttl_seconds)
 
 
 @router.put(
@@ -153,7 +167,7 @@ async def confirm(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ExternalTaxonLinkResponse:
     require_owner(actor)
-    _require_identity(database, botanical_identity_id)
+    identity = _require_identity(database, botanical_identity_id)
     try:
         link = await confirm_link(
             database,
@@ -165,7 +179,7 @@ async def confirm(
         )
     except ProviderError as error:
         raise _provider_http_error(error) from error
-    return link_response(link, settings.botanical_cache_ttl_seconds)
+    return link_response(link, identity, settings.botanical_cache_ttl_seconds)
 
 
 @router.post(
@@ -181,7 +195,7 @@ async def refresh(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ExternalTaxonLinkResponse:
     require_owner(actor)
-    _require_identity(database, botanical_identity_id)
+    identity = _require_identity(database, botanical_identity_id)
     link = get_link(database, botanical_identity_id)
     if link is None:
         raise HTTPException(
@@ -189,7 +203,7 @@ async def refresh(
             detail={"code": "external_taxon_link_not_found", "message": "No GBIF taxon is linked"},
         )
     refreshed = await refresh_link(database, provider, link, settings.botanical_cache_ttl_seconds)
-    return link_response(refreshed, settings.botanical_cache_ttl_seconds)
+    return link_response(refreshed, identity, settings.botanical_cache_ttl_seconds)
 
 
 @router.delete(

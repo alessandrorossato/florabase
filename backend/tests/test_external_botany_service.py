@@ -5,6 +5,7 @@ from uuid import uuid7
 
 import pytest
 
+from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.external_botany.model import ExternalProviderCache, ExternalTaxonLink
 from florabase.external_botany.provider import ProviderError
 from florabase.external_botany.schemas import TaxonCandidate
@@ -35,6 +36,7 @@ def candidate(*, external_id: str = "BSJCX", name: str = "Acacia acuminata") -> 
 def link(*, refreshed_at: datetime | None = None) -> ExternalTaxonLink:
     now = datetime.now(UTC)
     return ExternalTaxonLink(
+        identity_scientific_name="Acacia acuminata",
         id=uuid7(),
         botanical_identity_id=uuid7(),
         provider="gbif",
@@ -129,7 +131,7 @@ def test_confirm_link_uses_atomic_upsert_and_lookup_is_provider_scoped() -> None
         )
 
     assert result is persisted
-    assert database.scalar.call_count == 2  # previous link, then the upsert
+    assert database.scalar.call_count == 3  # the identity's name, the previous link, the upsert
     database.flush.assert_called_once_with()
     # R5: confirming a link never asks GBIF for occurrence counts or map tiles.
     provider.occurrence_count.assert_not_called()
@@ -183,8 +185,14 @@ def test_unlink_and_link_response_report_database_and_freshness_state() -> None:
     assert not unlink(database, identity_id)
 
     stale_link = link(refreshed_at=datetime.now(UTC) - timedelta(days=2))
-    response = link_response(stale_link, 3600)
+    identity = BotanicalIdentity(scientific_name="acacia  acuminata")
+    response = link_response(stale_link, identity, 3600)
     assert response.stale is True
+    assert response.needs_review is False
+    identity.scientific_name = "Quercus robur"
+    renamed = link_response(stale_link, identity, 3600)
+    assert renamed.needs_review is True
+    assert renamed.identity_scientific_name == "Acacia acuminata"
     assert response.provider_display_name == "GBIF"
     assert response.provider_url == "https://www.gbif.org/species/BSJCX"
 
@@ -196,7 +204,7 @@ def test_replacing_or_removing_a_link_prunes_the_previous_taxon_grid() -> None:
     previous = link()
     previous.external_id = "OLD1"
     replacement = link()
-    database.scalar.side_effect = [previous, replacement]
+    database.scalar.side_effect = ["Acacia acuminata", previous, replacement]
 
     with (
         patch(

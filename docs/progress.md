@@ -2,6 +2,18 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — GBIF link after a rename (`fix/gbif-link-after-rename`)
+
+- On top of `ENRICHMENT-009` part 2; migration `20261224_0066` adds
+  `external_taxon_links.identity_scientific_name`, the name a link was confirmed for. Reproduced first:
+  after a rename the page showed the old species' link as confirmed, with its occurrence map.
+- A link of another name now needs review in the API, in Reference, in Maps and in Species
+  distribution; the occurrence routes answer `external_taxon_link_outdated`. The GBIF source replaces
+  it only with a match as strict as a first one. An accepted-name correction carries the link along; a
+  merge keeps the name it was confirmed for.
+- Existing links: the present name when it is the link's own or accepted name, else the name the
+  identity had on the day of the link, from its name history.
+
 ## 2026-12-24 — Species article, part 2 (`ENRICHMENT-009`)
 
 - On `feat/enrichment-009-lot2`, on top of part 1 (writer `claude-enrichment-009`; migration

@@ -14,10 +14,6 @@ from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity, BotanicalIdentityCommonName
 from florabase.botanical_identities.service import add_missing_common_names
-from florabase.botanical_matching.normalizer import (
-    analyze_identity_name,
-    semantic_comparison_key,
-)
 from florabase.botanical_profiles.enrichment import apply_wikipedia_description_if_empty
 from florabase.botanical_profiles.model import MAX_PROFILE_SECTION_LENGTH, BotanicalProfile
 from florabase.collection_photos.schemas import validate_external_cover_url
@@ -227,7 +223,9 @@ class GbifOnlineSource:
         identity = database.get(BotanicalIdentity, identity_id)
         if identity is None or identity.merged_into_id is not None:
             return SourceResult("not_found", "identity_not_found")
-        if external_botany_service.get_link(database, identity_id) is not None:
+        link = external_botany_service.get_link(database, identity_id)
+        # A link of another name is replaced, but only by a match as certain as a first one.
+        if link is not None and not external_botany_service.link_outdated(link, identity):
             return SourceResult("linked")
 
         query = (
@@ -312,11 +310,6 @@ class GbifOnlineSource:
         return SourceResult("linked")
 
 
-def _species_key(name: str) -> str:
-    """A name to compare, without its author: GBIF gives accepted names with one."""
-    return semantic_comparison_key(analyze_identity_name(name).canonical_stem)
-
-
 def _taxon_statement(database: Session, identity: BotanicalIdentity) -> tuple[str, str] | None:
     """The confirmed identifier Wikidata can match, if it still is the identity's own species.
 
@@ -328,15 +321,7 @@ def _taxon_statement(database: Session, identity: BotanicalIdentity) -> tuple[st
     ):
         return "P7715", wfo_link.external_id
     gbif_link = external_botany_service.get_link(database, identity.id)
-    # A GBIF link does not say which name it was confirmed for, so its own names must match.
-    if gbif_link is not None and _species_key(identity.scientific_name) in {
-        _species_key(name)
-        for name in (
-            gbif_link.canonical_name or gbif_link.scientific_name,
-            gbif_link.accepted_name,
-        )
-        if name
-    }:
+    if gbif_link is not None and not external_botany_service.link_outdated(gbif_link, identity):
         return wikidata_gbif_statement(gbif_link.external_id)
     return None
 

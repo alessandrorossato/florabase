@@ -575,6 +575,7 @@ def test_inspect_reconciliation_evaluates_wfo_wcvp_gbif_and_conflicts(tmp_path: 
         created_at=now,
     )
     gbif_link = ExternalTaxonLink(
+        identity_scientific_name="Lycopersicon esculentum",
         id=uuid7(),
         botanical_identity_id=identity.id,
         provider="gbif",
@@ -843,6 +844,7 @@ def test_correct_accepted_name_and_merge_duplicate_identity_complete_flows() -> 
         source_mode="external",
     )
     ext_link = ExternalTaxonLink(
+        identity_scientific_name="Lycopersicon esculentum",
         id=uuid7(),
         botanical_identity_id=duplicate.id,
         provider="gbif",

@@ -1314,6 +1314,7 @@ def test_preview_recheck_wcvp_ok_review_and_existing_links(tmp_path: Path) -> No
         SimpleNamespace(
             botanical_identity_id=id_ok.id,
             external_id="123456",
+            identity_scientific_name=id_ok.scientific_name,
             provider="gbif",
             canonical_name="Ficus carica",
             scientific_name="Ficus carica L.",

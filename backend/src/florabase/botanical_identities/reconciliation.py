@@ -49,6 +49,7 @@ from florabase.collection_photos.model import BotanicalIdentityCoverImage
 from florabase.crosses.model import ExternalParent
 from florabase.cuttings.model import PropagationAttempt, VegetativeLot
 from florabase.external_botany.model import ExternalTaxonLink
+from florabase.external_botany.service import keep_link_after_correction, link_outdated
 from florabase.identifications.model import Identification
 from florabase.lineage.service import lock_lineage_writes
 from florabase.native_range_enrichment.model import WcvpLink
@@ -795,6 +796,7 @@ def _inspect_gbif(
     if link is None:
         return assessments, suggestions
 
+    stale = bool(link.refresh_error) or link_outdated(link, identity)
     matched_canonical = link.canonical_name or _split_gbif_scientific_name(link.scientific_name)[0]
     accepted_canonical = matched_canonical
     accepted_authorship: str | None = link.authorship
@@ -818,7 +820,7 @@ def _inspect_gbif(
             source_checksum=None,
             linked=True,
             link_version=link.id,
-            stale=bool(link.refresh_error),
+            stale=stale,
             taxon_id=link.external_id,
             scientific_name=matched_canonical,
             authorship=link.authorship,
@@ -857,7 +859,7 @@ def _inspect_gbif(
                 accepted_scientific_name=accepted_canonical,
                 accepted_authorship=accepted_authorship,
                 accepted_rank=link.rank,
-                stale=bool(link.refresh_error),
+                stale=stale,
                 advisory_note=advisory_note,
                 colliding_identity=_colliding_identity_summary(
                     database,
@@ -1191,6 +1193,9 @@ def correct_accepted_name(
                 )
 
                 keep_articles_after_correction(
+                    database, identity.id, identity.scientific_name, payload.scientific_name
+                )
+                keep_link_after_correction(
                     database, identity.id, identity.scientific_name, payload.scientific_name
                 )
                 identity.scientific_name = payload.scientific_name

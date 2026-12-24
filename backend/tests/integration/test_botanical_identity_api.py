@@ -742,6 +742,7 @@ def test_reconciliation_inspects_sources_conflicts_and_corrects_accepted_name_in
             wfo_source,
         )
         gbif_link = ExternalTaxonLink(
+            identity_scientific_name="Lycopersicon esculentum",
             botanical_identity_id=identity_id,
             provider="gbif",
             external_id="2930137",
@@ -994,6 +995,7 @@ def test_reconciliation_refuses_silent_merge_and_merges_duplicate_into_explicit_
             source_mode="external",
         )
         ext_link = ExternalTaxonLink(
+            identity_scientific_name="Lycopersicon esculentum",
             botanical_identity_id=dup_id,
             provider="gbif",
             external_id="2930137",

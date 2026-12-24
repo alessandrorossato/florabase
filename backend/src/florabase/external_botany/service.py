@@ -4,11 +4,12 @@ from hashlib import sha256
 from typing import Any, cast
 from uuid import UUID, uuid7
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
+from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.external_botany.model import ExternalProviderCache, ExternalTaxonLink
 from florabase.external_botany.occurrence_grid import prune_if_unreferenced
 from florabase.external_botany.provider import (
@@ -20,6 +21,7 @@ from florabase.external_botany.schemas import (
     TaxonCandidate,
     TaxonSearchResponse,
 )
+from florabase.taxonomy.staleness import name_key
 
 
 def utc_now() -> datetime:
@@ -145,6 +147,29 @@ def get_link(database: Session, identity_id: UUID) -> ExternalTaxonLink | None:
     )
 
 
+def link_outdated(link: ExternalTaxonLink, identity: BotanicalIdentity) -> bool:
+    """The identity has another name than the one this link was confirmed for."""
+    return name_key(link.identity_scientific_name) != name_key(identity.scientific_name)
+
+
+def keep_link_after_correction(
+    database: Session, identity_id: UUID, previous_name: str, name: str
+) -> None:
+    """An accepted-name correction renames the same species, so its GBIF link stays confirmed.
+
+    A link that came with a name before that still needs another look.
+    """
+    database.execute(
+        update(ExternalTaxonLink)
+        .where(
+            ExternalTaxonLink.botanical_identity_id == identity_id,
+            func.lower(ExternalTaxonLink.identity_scientific_name) == previous_name.lower(),
+        )
+        .values(identity_scientific_name=name)
+        .execution_options(synchronize_session=False)
+    )
+
+
 def _candidate_values(candidate: TaxonCandidate) -> dict[str, Any]:
     return candidate.model_dump(exclude={"match_type", "confidence", "issues"})
 
@@ -157,6 +182,10 @@ async def confirm_link(
     scientific_name: str,
     ttl_seconds: int,
 ) -> ExternalTaxonLink:
+    # Read before asking GBIF: a rename meanwhile leaves the link with the name it was chosen for.
+    identity_name = database.scalar(
+        select(BotanicalIdentity.scientific_name).where(BotanicalIdentity.id == identity_id)
+    )
     previous_link = get_link(database, identity_id)
     previous_external_id = previous_link.external_id if previous_link is not None else None
     candidate, fetched_at, _, _ = await _fetch_taxon(
@@ -167,6 +196,7 @@ async def confirm_link(
     values.update(
         id=uuid7(),
         botanical_identity_id=identity_id,
+        identity_scientific_name=identity_name,
         provider=provider.provider_id,
         linked_at=now,
         last_refreshed_at=fetched_at,
@@ -246,6 +276,10 @@ def unlink(database: Session, identity_id: UUID) -> bool:
     return bool(result.rowcount)
 
 
-def link_response(link: ExternalTaxonLink, ttl_seconds: int) -> ExternalTaxonLinkResponse:
+def link_response(
+    link: ExternalTaxonLink, identity: BotanicalIdentity, ttl_seconds: int
+) -> ExternalTaxonLinkResponse:
     stale = link.last_refreshed_at < utc_now() - timedelta(seconds=ttl_seconds)
-    return ExternalTaxonLinkResponse.from_model(link, stale=stale)
+    return ExternalTaxonLinkResponse.from_model(
+        link, stale=stale, needs_review=link_outdated(link, identity)
+    )

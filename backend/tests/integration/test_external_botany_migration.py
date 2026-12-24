@@ -1,3 +1,6 @@
+from datetime import UTC, datetime
+from uuid import uuid7
+
 import pytest
 from alembic.config import Config
 from sqlalchemy import Engine, inspect, text
@@ -44,3 +47,81 @@ def test_external_botany_downgrade_refuses_data_loss(database_engine: Engine) ->
         with database_engine.begin() as connection:
             connection.execute(text("DELETE FROM external_provider_cache"))
         command.upgrade(config, "head")
+
+
+def test_existing_links_get_the_name_they_were_confirmed_for(database_engine: Engine) -> None:
+    """Links of before the rename, after it, and of a taxon that has the present name anyway."""
+    config = Config("alembic.ini")
+    cases = [
+        # present name, former name (replaced on day 20), linked on day, GBIF name, accepted, result
+        ("Quercus robur", "Acer palmatum", 10, "Acer palmatum", None, "Acer palmatum"),
+        ("Quercus cerris", "Acer rubrum", 25, "Quercus crispa", None, "Quercus cerris"),
+        ("Acer amoenum", "Acer japonicum", 10, "Acer amoenum", None, "Acer amoenum"),
+        (
+            "Solanum lyc",
+            "Lyco escul",
+            10,
+            "Lyco escul",
+            "Solanum lyc L.",
+            "Solanum lyc",
+        ),
+        ("Aloe vera", None, 10, "Aloe barbadensis", None, "Aloe vera"),
+    ]
+    ids = [uuid7() for _ in cases]
+    try:
+        command.downgrade(config, "20261224_0065")
+        with database_engine.begin() as connection:
+            for key, (present, former, day, name, accepted, _) in zip(ids, cases, strict=True):
+                connection.execute(
+                    text(
+                        "INSERT INTO botanical_identities (id, scientific_name, created_at,"
+                        " updated_at) VALUES (:id, :name, now(), now())"
+                    ),
+                    {"id": key, "name": present},
+                )
+                if former is not None:
+                    connection.execute(
+                        text(
+                            "INSERT INTO botanical_identity_names (id, botanical_identity_id,"
+                            " scientific_name, status_kind, source_provider, effective_from,"
+                            " superseded_at, created_at) VALUES (:id, :identity, :name,"
+                            " 'initial_recorded', 'operator', '2026-11-01Z', '2026-11-20Z', now())"
+                        ),
+                        {"id": uuid7(), "identity": key, "name": former},
+                    )
+                connection.execute(
+                    text(
+                        "INSERT INTO external_taxon_links (id, botanical_identity_id, provider,"
+                        " external_id, scientific_name, canonical_name, authorship, accepted_name,"
+                        " linked_at, last_refreshed_at, last_refresh_attempt_at) VALUES (:id,"
+                        " :identity, 'gbif', 'A1', :name, :name, 'L.', :accepted, :day, now(),"
+                        " now())"
+                    ),
+                    {
+                        "id": uuid7(),
+                        "identity": key,
+                        "name": name,
+                        "accepted": accepted,
+                        "day": datetime(2026, 11, day, tzinfo=UTC),
+                    },
+                )
+        command.upgrade(config, "head")
+        with database_engine.connect() as connection:
+            saved = dict(
+                connection.execute(
+                    text(
+                        "SELECT botanical_identity_id, identity_scientific_name"
+                        " FROM external_taxon_links"
+                    )
+                )
+                .tuples()
+                .all()
+            )
+        assert [saved[key] for key in ids] == [case[-1] for case in cases]
+        command.downgrade(config, "20261224_0065")
+    finally:
+        command.upgrade(config, "head")
+        with database_engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM botanical_identities WHERE id = ANY(:ids)"), {"ids": ids}
+            )

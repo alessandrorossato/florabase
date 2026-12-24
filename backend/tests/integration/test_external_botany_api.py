@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, cast
@@ -482,3 +482,120 @@ def test_density_grid_is_explicit_gated_durable_shared_and_pruned(
                     assert [row.external_taxon_id for row in remaining] == expected
 
     asyncio.run(scenario())
+
+
+Scenario = Callable[[httpx.AsyncClient, dict[str, str]], Awaitable[None]]
+
+
+def run(transport: httpx.ASGITransport, scenario: Scenario) -> None:
+    async def main() -> None:
+        async with httpx.AsyncClient(transport=transport, base_url=ORIGIN) as client:
+            login = await client.post(
+                "/api/v1/auth/login",
+                headers={"Origin": ORIGIN},
+                json={"login_name": "owner", "password": PASSWORD},
+            )
+            headers = {"Origin": ORIGIN, "X-CSRF-Token": login.json()["csrf_token"]}
+            await scenario(client, headers)
+
+    asyncio.run(main())
+
+
+async def linked_identity(client: httpx.AsyncClient, headers: dict[str, str], name: str) -> str:
+    created = await client.post(
+        "/api/v1/botanical-identities", headers=headers, json={"scientific_name": name}
+    )
+    assert created.status_code == 201, created.text
+    base = f"/api/v1/botanical-identities/{created.json()['id']}"
+    linked = await client.put(
+        f"{base}/external-taxon-link",
+        headers=headers,
+        json={"external_id": "A1", "scientific_name": name},
+    )
+    assert linked.status_code == 200, linked.text
+    return base
+
+
+async def rename(client: httpx.AsyncClient, headers: dict[str, str], base: str, name: str) -> None:
+    current = (await client.get(base)).json()
+    renamed = await client.put(
+        base,
+        headers=headers,
+        json={
+            "scientific_name": name,
+            "cultivar_name": current["cultivar_name"],
+            "common_name": current["common_name"],
+        },
+    )
+    assert renamed.status_code == 200, renamed.text
+
+
+def test_after_a_rename_the_old_species_map_is_not_shown(
+    database_connection: Connection,
+    external_api: tuple[httpx.ASGITransport, StubGbifProvider],
+) -> None:
+    transport, _provider = external_api
+
+    async def scenario(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
+        base = await linked_identity(client, headers, "Acer palmatum")
+        grid = f"{base}/occurrence-map/grid"
+        # On only for the map: creating or renaming would start the background lookups.
+        enable_online_sources(database_connection, True)
+        assert (await client.post(grid, headers=headers)).status_code == 200
+        enable_online_sources(database_connection, False)
+        await rename(client, headers, base, "Quercus robur")
+        link = (await client.get(f"{base}/external-taxon-link")).json()
+        assert (link["scientific_name"], link.get("needs_review")) == ("Acer palmatum", True)
+        for response in (await client.get(grid), await client.post(grid, headers=headers)):
+            assert response.status_code == 409
+            assert response.json()["detail"]["code"] == "external_taxon_link_outdated"
+        # The old name again: the link was confirmed for it.
+        await rename(client, headers, base, "Acer palmatum")
+        assert (await client.get(f"{base}/external-taxon-link")).json()["needs_review"] is False
+        assert (await client.get(grid)).status_code == 200
+
+    run(transport, scenario)
+
+
+def test_a_correction_keeps_the_link_and_a_new_confirmation_settles_a_rename(
+    external_api: tuple[httpx.ASGITransport, StubGbifProvider],
+) -> None:
+    transport, _provider = external_api
+
+    async def scenario(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
+        base = await linked_identity(client, headers, "Acer palmatum")
+
+        async def needs_review() -> bool:
+            return bool((await client.get(f"{base}/external-taxon-link")).json()["needs_review"])
+
+        async def correct(name: str) -> None:
+            corrected = await client.post(
+                f"{base}/reconciliation/correct-name",
+                headers=headers,
+                json={
+                    "scientific_name": name,
+                    "cultivar_name": None,
+                    "source_provider": "operator",
+                    "identity_updated_at": (await client.get(base)).json()["updated_at"],
+                },
+            )
+            assert corrected.status_code == 200, corrected.text
+
+        # The accepted name of the same species: the link stays confirmed.
+        await correct("Acer amoenum")
+        assert not await needs_review()
+        # Another species, and then its accepted name: the link is still the old one.
+        await rename(client, headers, base, "Quercus robur")
+        assert await needs_review()
+        await correct("Quercus pedunculata")
+        assert await needs_review()
+        # The owner looks at the link and confirms it for the present name.
+        confirmed = await client.put(
+            f"{base}/external-taxon-link",
+            headers=headers,
+            json={"external_id": "A1", "scientific_name": "Acer palmatum"},
+        )
+        assert confirmed.status_code == 200
+        assert not await needs_review()
+
+    run(transport, scenario)

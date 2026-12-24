@@ -49,6 +49,7 @@ def settings() -> Settings:
 def link() -> ExternalTaxonLink:
     now = datetime.now(UTC)
     return ExternalTaxonLink(
+        identity_scientific_name="Welwitschia mirabilis",
         id=uuid7(),
         botanical_identity_id=uuid7(),
         provider="gbif",

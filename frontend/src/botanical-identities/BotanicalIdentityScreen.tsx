@@ -1606,7 +1606,7 @@ function IdentityDetails({
                       />
                       <section id="identity-source">
                         <ExternalBotanicalDataPanel
-                          key={`external-${identity.id}:${String(taxonomyAttempt)}`}
+                          key={`external-${identity.id}:${identity.scientific_name}:${String(taxonomyAttempt)}`}
                           identityId={identity.id}
                           csrfToken={csrfToken}
                           scientificName={identity.scientific_name}

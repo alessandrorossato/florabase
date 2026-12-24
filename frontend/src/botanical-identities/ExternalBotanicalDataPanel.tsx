@@ -96,7 +96,7 @@ export function ExternalBotanicalDataPanel({
     return () => {
       controller.abort();
     };
-  }, [authorized, capability, identityId, sessionExpired]);
+  }, [authorized, capability, identityId, scientificName, sessionExpired]);
 
   async function runSearch(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -182,7 +182,8 @@ export function ExternalBotanicalDataPanel({
     }
   }
 
-  const showSearch = canWrite && (!link || changing);
+  const outdated = link?.needs_review === true;
+  const showSearch = canWrite && (!link || outdated || changing);
   return (
     <section
       className={`external-botany external-botany--${view}`}
@@ -240,6 +241,13 @@ export function ExternalBotanicalDataPanel({
                 ? t("externalBotanicalDataPanel.cachedDataIsStale")
                 : ""}
             </p>
+            {outdated && (
+              <p className="notice notice--warning" role="status">
+                {t("externalBotanicalDataPanel.linkForAnotherName", {
+                  name: link.identity_scientific_name,
+                })}
+              </p>
+            )}
             {link.refresh_error && (
               <p className="notice notice--warning" role="status">
                 {t(
@@ -260,6 +268,20 @@ export function ExternalBotanicalDataPanel({
             </a>
             {canWrite && (
               <>
+                {outdated && (
+                  <button
+                    className="button--secondary"
+                    disabled={busyId !== null}
+                    type="button"
+                    onClick={() =>
+                      void selectTaxon(link.external_id, link.scientific_name)
+                    }
+                  >
+                    {busyId === link.external_id
+                      ? t("externalBotanicalDataPanel.linking")
+                      : t("externalBotanicalDataPanel.keepLink")}
+                  </button>
+                )}
                 <button
                   className="button--secondary"
                   disabled={busyId !== null}
@@ -276,18 +298,20 @@ export function ExternalBotanicalDataPanel({
                   )}
                 >
                   <>
-                    <button
-                      className="button--secondary"
-                      disabled={busyId !== null}
-                      type="button"
-                      onClick={() => {
-                        setChanging((value) => !value);
-                      }}
-                    >
-                      {changing
-                        ? t("externalBotanicalDataPanel.cancelChange")
-                        : t("externalBotanicalDataPanel.changeLink")}
-                    </button>
+                    {!outdated && (
+                      <button
+                        className="button--secondary"
+                        disabled={busyId !== null}
+                        type="button"
+                        onClick={() => {
+                          setChanging((value) => !value);
+                        }}
+                      >
+                        {changing
+                          ? t("externalBotanicalDataPanel.cancelChange")
+                          : t("externalBotanicalDataPanel.changeLink")}
+                      </button>
+                    )}
                     <button
                       className="button--danger"
                       disabled={busyId !== null}
@@ -427,7 +451,14 @@ export function ExternalBotanicalDataPanel({
           )}
         </div>
       )}
-      {view !== "source" && !loadingLink && (
+      {view !== "source" && !loadingLink && outdated && (
+        <p className="notice notice--warning" role="status">
+          {t("externalBotanicalDataPanel.mapForAnotherName", {
+            name: link.identity_scientific_name,
+          })}
+        </p>
+      )}
+      {view !== "source" && !loadingLink && !outdated && (
         <OccurrenceMapPanel
           key={`${identityId}:${link?.external_id ?? "unlinked"}`}
           identityId={identityId}

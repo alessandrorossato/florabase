@@ -49,6 +49,8 @@ const link: ExternalTaxonLinkResponse = {
   last_refresh_attempt_at: "2026-09-12T08:00:00Z",
   refresh_error: null,
   stale: false,
+  identity_scientific_name: "Name",
+  needs_review: false,
 };
 
 function summary(
