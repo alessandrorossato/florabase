@@ -1,5 +1,3 @@
-import { FullscreenButton } from "../components/FullscreenButton";
-import { useFullscreen } from "../components/useFullscreen";
 import {
   latLngBounds,
   map as createMap,
@@ -131,19 +129,8 @@ export function OccurrenceDensityMap({
       setBasemapErrors(0);
     };
   }, [online, identityId]);
-  const {
-    active: fullscreenActive,
-    toggle: toggleFullscreen,
-    setFrame,
-    frameClass,
-  } = useFullscreen<HTMLDivElement>();
   return (
-    <div ref={setFrame} className={`occurrence-map-frame${frameClass}`}>
-      <FullscreenButton
-        active={fullscreenActive}
-        toggle={toggleFullscreen}
-        label={t("occurrenceDensityMap.occurrenceDensityMap")}
-      />
+    <>
       <div className="occurrence-layer-status" aria-live="polite">
         {basemapErrors > 0 && (
           <div className="notice" role="status">
@@ -190,6 +177,6 @@ export function OccurrenceDensityMap({
           </span>
         </label>
       )}
-    </div>
+    </>
   );
 }

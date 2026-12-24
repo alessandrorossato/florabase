@@ -3,78 +3,10 @@
   .native-ranges {
     --native-land: var(--border);
   }
-  .native-ranges .directory-tools {
-    justify-content: flex-end;
-  }
-  .native-ranges .native-mode-toolbar,
-  .native-ranges .native-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .native-ranges .native-mode-toolbar {
-    justify-content: space-between;
-    margin-block: var(--space-3);
-  }
   .native-ranges .native-browser,
   .native-ranges .native-panel {
     min-width: 0;
     overflow-wrap: anywhere;
-  }
-  .app-content .native-ranges .native-panel {
-    background: transparent;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-  }
-  .native-ranges .native-panel > h3,
-  .native-ranges .native-browser > h3 {
-    margin-top: 0;
-  }
-  .native-ranges .native-statistics {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: var(--space-2);
-    margin-bottom: var(--space-3);
-  }
-  .app-content .native-ranges .native-metric {
-    gap: var(--space-1);
-    padding: var(--space-3);
-    color: var(--text);
-    background: var(--surface);
-    text-align: start;
-    white-space: normal;
-    border-color: var(--border);
-    border-radius: var(--radius-normal);
-  }
-  .native-ranges .native-metric .ui-metric__label {
-    font: var(--type-small);
-  }
-  .native-ranges .native-metric .ui-metric__value {
-    font: var(--type-metric);
-  }
-  .native-ranges .native-metric .ui-metric__context {
-    font: var(--type-label);
-    font-weight: 400;
-  }
-  .app-content .native-ranges button.native-metric:hover {
-    border-color: var(--primary);
-    background: var(--primary-subtle);
-  }
-  .native-ranges .native-map {
-    margin: 0;
-  }
-  .native-ranges .native-map-canvas {
-    position: relative;
-  }
-  .native-ranges .native-map svg {
-    display: block;
-    width: 100%;
-    height: clamp(16rem, calc(100svh - 24rem), 30rem);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-normal);
-    background: var(--surface);
   }
   .native-ranges .native-map-water {
     fill: var(--surface);
@@ -126,47 +58,12 @@
   .native-ranges .native-map-preview small {
     color: var(--text-muted);
   }
-  .native-ranges .native-map figcaption,
-  .native-ranges .native-contributors {
-    font: var(--type-small);
-  }
-  .native-ranges .maps-legend {
-    padding-block: var(--space-2);
-  }
-  .native-ranges .native-map-caption {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--space-1) var(--space-4);
-    margin: 0 0 var(--space-2);
-  }
-  .native-ranges .native-inspector {
-    font: var(--type-small);
-  }
-  .native-ranges .native-inspector p {
-    margin-block: var(--space-1);
-  }
-  .native-ranges .native-inspector--selected {
-    margin-block: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border-inline-start: 3px solid var(--primary);
-    background: var(--primary-subtle);
-  }
   .native-ranges .native-place-heading {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-  }
-  .native-ranges
-    :is(
-      .native-map-details details,
-      .native-recorded-details,
-      .native-selected-details
-    ) {
-    border-bottom: 1px solid var(--border);
-    scroll-margin-top: var(--space-4);
   }
   .native-ranges summary {
     min-height: var(--control-height);
@@ -177,39 +74,6 @@
   .native-ranges summary h4 {
     display: inline;
     font: inherit;
-  }
-  .native-ranges .native-map-details {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-  .native-ranges .native-map-details > details[open] {
-    grid-column: 1 / -1;
-  }
-  .native-ranges .native-map-details p {
-    margin-block: var(--space-2);
-  }
-  .native-ranges .native-coverage-list ul {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
-    list-style: none;
-    padding: 0;
-  }
-  .native-ranges .native-territory-choice {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--space-2);
-    width: 100%;
-    text-align: start;
-    white-space: normal;
-    font: var(--type-small);
-  }
-  .native-ranges .native-territory-choice[aria-pressed="true"] {
-    background: var(--primary-subtle);
-    border-color: var(--text);
-    box-shadow: inset 3px 0 var(--text);
   }
   .native-ranges .native-contributors {
     display: block;
@@ -332,40 +196,6 @@
     min-height: var(--control-height);
   }
   @media (max-width: 48rem) {
-    .native-ranges .native-statistics {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-    .native-ranges .native-metric {
-      grid-column: span 2;
-    }
-    .native-ranges .native-metric:nth-child(n + 4) {
-      grid-column: span 3;
-    }
-  }
-  @media (max-width: 64rem) {
-    .native-ranges .native-map svg {
-      height: auto;
-      aspect-ratio: 2;
-    }
-  }
-  @media (max-width: 48rem) {
-    .native-ranges button.native-metric .ui-metric__label::after {
-      content: " →";
-      color: var(--primary);
-    }
-    .native-ranges .native-map-details,
-    .native-ranges .native-coverage-list ul {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .native-ranges .directory-tools {
-      justify-content: start;
-    }
-    .native-ranges .native-metric .ui-metric__value {
-      font: var(--type-h2);
-    }
-    .native-ranges .native-metric .ui-metric__context {
-      display: none;
-    }
     .native-ranges .native-map-preview {
       inset-block-start: var(--space-2);
       inset-inline-end: var(--space-2);
@@ -407,59 +237,49 @@
       justify-content: start;
     }
   }
-
-  /* Spatial exploration: map extent beside a compact, scrollable inspector. */
-  .native-ranges .directory-tools .directory-search {
-    flex: 1 1 18rem;
-    min-width: 12rem;
+  /* The map's own mode, quieter than the switch between maps: text with an underline. */
+  .native-ranges .native-modes {
+    display: flex;
+    gap: var(--space-1);
   }
-  .app-content .native-ranges .native-metric {
-    padding: var(--space-2) var(--space-3);
+  .app-content .native-ranges .native-modes button {
+    padding-inline: var(--space-2);
+    border: 0;
+    border-block-end: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    font: var(--type-strong);
+    white-space: nowrap;
   }
-  .native-ranges .native-metric .ui-metric__value {
-    font: var(--type-h2);
+  .app-content .native-ranges .native-modes button:hover {
+    color: var(--text);
   }
-  .native-ranges .native-metric .ui-metric__context {
-    display: none;
+  .app-content .native-ranges .native-modes button[aria-pressed="true"] {
+    border-block-end-color: var(--primary);
+    color: var(--primary);
   }
-  .native-ranges .native-spatial-workspace {
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(16rem, 3fr);
-    gap: var(--space-4);
-    align-items: start;
-  }
-  .native-ranges .native-spatial-workspace > * {
-    min-width: 0;
-  }
-  .native-ranges .native-map svg {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 2;
+  .native-ranges .native-map {
+    display: block;
+    background: var(--surface);
   }
   .native-ranges .native-territory-inspector {
-    border-inline-start: 1px solid var(--border);
-    padding-inline-start: var(--space-3);
-    max-height: min(36rem, calc(100svh - 19rem));
-    min-height: 15rem;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
     font: var(--type-small);
   }
-  .native-ranges .native-territory-inspector h3 {
-    margin: 0;
-    font: var(--type-h3);
+  .native-ranges .native-inspector-identities {
+    list-style: none;
+    margin-block: var(--space-2);
+    padding: 0;
+  }
+  .identity-native-preview .maps-workspace {
+    --map-canvas-height: 22rem;
   }
   .native-ranges .native-territory-inspector p {
     margin-block: var(--space-2);
-  }
-  .native-ranges .native-territory-options,
-  .native-ranges .native-inspector-identities {
-    list-style: none;
-    padding: 0;
-    margin-block: var(--space-2);
-  }
-  .native-ranges .native-territory-options li {
-    margin-block: var(--space-1);
   }
   .native-ranges .native-inspector-identities li {
     display: grid;
@@ -467,12 +287,6 @@
     padding-block: var(--space-3);
     border-bottom: 1px solid var(--border);
     overflow-wrap: anywhere;
-  }
-  .native-ranges .native-territory-search,
-  .native-ranges .native-match {
-    display: grid;
-    gap: var(--space-1);
-    margin-block: var(--space-2);
   }
   .native-ranges .native-territory-chips {
     display: flex;
@@ -536,50 +350,13 @@
     max-height: calc(100dvh - 2rem);
     overflow-y: auto;
   }
-  @media (max-width: 64rem) {
-    .native-ranges .native-spatial-workspace {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .native-ranges .native-territory-inspector {
-      border-inline-start: 0;
-      border-top: 1px solid var(--border);
-      padding: var(--space-3) 0 0;
-      max-height: 24rem;
-    }
-    .native-ranges .native-statistics {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-    }
-    .native-ranges .native-metric {
-      grid-column: auto;
-    }
-  }
   @media (max-width: 48rem) {
-    .native-ranges .native-statistics {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .native-ranges .native-metric:nth-child(n + 4) {
-      grid-column: auto;
-    }
-    .app-content .native-ranges .page-header {
-      gap: var(--space-2);
-    }
-    .native-ranges .directory-tools .directory-search {
-      flex-basis: 100%;
-    }
     .native-ranges .native-comparison-legend {
       gap: var(--space-1);
     }
     .native-ranges .native-comparison-legend li {
       flex: 1 1 100%;
     }
-    .native-ranges .native-spatial-workspace {
-      gap: var(--space-2);
-    }
-  }
-
-  /* Keep comparison names beside their legend, after the map, so five names never postpone the canvas. */
-  .native-ranges .native-map .native-comparison-legend {
-    margin-block: var(--space-2);
   }
   .native-ranges .native-comparison-legend li {
     display: grid;
@@ -589,107 +366,8 @@
   .native-ranges .native-comparison-legend button {
     white-space: nowrap;
   }
-  .native-ranges .native-mobile-spatial-switch {
-    display: none;
-  }
-  @media (max-width: 64rem) {
-    .native-ranges .native-mobile-spatial-switch {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-      margin-bottom: var(--space-2);
-    }
-    .native-ranges .native-mobile-spatial-switch button[aria-pressed="true"] {
-      border-color: var(--primary);
-      background: var(--primary-subtle);
-      color: var(--text);
-    }
-    .native-ranges .native-spatial-workspace[data-mobile-pane="map"] > div,
-    .native-ranges
-      .native-spatial-workspace[data-mobile-pane="inspector"]
-      > figure {
-      display: none;
-    }
-  }
   .native-ranges .native-comparison-legend li:not(:has(.native-color-key)) {
     grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .native-ranges .native-metric-label-short {
-    display: none;
-  }
-  @media (max-width: 48rem) {
-    .app-content .native-ranges .native-metric {
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      gap: var(--space-1);
-      padding: var(--space-1);
-      min-height: var(--control-height);
-    }
-    .native-ranges .native-metric-label-full {
-      display: none;
-    }
-    .native-ranges .native-metric-label-short {
-      display: inline;
-    }
-    .native-ranges .native-metric .ui-metric__value {
-      font: var(--type-h3);
-    }
-    .native-ranges button.native-metric .ui-metric__label::after {
-      content: none;
-    }
-  }
-
-  /* UI-POLISH-003 C1 / UI-POLISH-004: the coverage figures use the Collection origins cards
-   (maps.css): label and context above, the count below, each card a target. Matching
-   identities are cards with their cover. */
-  .native-ranges .native-statistics {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-    gap: var(--space-2);
-    margin-bottom: var(--space-3);
-  }
-  .app-content .native-ranges .native-metric {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: flex-start;
-    gap: var(--space-1);
-    grid-column: auto;
-    min-width: 0;
-    min-block-size: 0;
-    padding: var(--space-3);
-    color: var(--text);
-    text-align: start;
-    white-space: normal;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-normal);
-    font: var(--type-small);
-  }
-  .native-ranges .native-metric .native-metric-label-full {
-    display: block;
-    order: 1;
-    font: var(--type-small);
-  }
-  .native-ranges .native-metric .native-metric-label-short {
-    display: none;
-  }
-  .native-ranges .native-metric .ui-metric__context {
-    display: block;
-    order: 2;
-    color: var(--text-muted);
-    font: var(--type-label);
-    font-weight: 400;
-  }
-  .native-ranges .native-metric .ui-metric__value {
-    order: 3;
-    font: var(--type-metric);
-    font-variant-numeric: tabular-nums;
-  }
-  .native-ranges button.native-metric .ui-metric__label::after {
-    content: none;
   }
   .native-ranges .native-inspector-identities li {
     grid-template-columns: 3.25rem minmax(0, 1fr);
@@ -711,24 +389,6 @@
   .native-ranges .native-map-preview:has(.hover-photos) {
     max-width: min(15rem, calc(100% - 2rem));
   }
-
-  /* UI-POLISH-004: the map sits in a rounded, clipped frame like the other maps. */
-  .native-ranges .native-map-canvas {
-    overflow: hidden;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-normal);
-    background: var(--surface);
-  }
-  .native-ranges .native-map-canvas svg {
-    border: 0;
-    border-radius: 0;
-  }
-  /* One inspector mask for both modes: a fixed, scrolling Places list, then plants or species. */
-  .native-ranges .native-territory-inspector {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
   .native-ranges .native-inspector-section {
     display: grid;
     gap: var(--space-2);
@@ -743,15 +403,6 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
-  .native-ranges .native-inspector-section .native-territory-options {
-    max-block-size: 12.5rem;
-    margin: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .native-ranges .native-inspector-section .native-territory-search {
-    margin: 0;
-  }
   .native-ranges .native-inspector-section .native-comparison-legend {
     display: grid;
     gap: var(--space-1);
@@ -763,61 +414,5 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
-  }
-  .native-ranges .native-map-canvas > .fullscreen-toggle {
-    position: absolute;
-    inset-block-end: var(--space-2);
-    inset-inline-end: var(--space-2);
-    z-index: var(--z-raised);
-  }
-  /* Full screen keeps the map and its inspector side by side and lets the map grow. */
-  .native-ranges .native-spatial-workspace.is-fullscreen {
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(16rem, 3fr);
-    align-items: start;
-  }
-  .native-ranges
-    .native-spatial-workspace.is-fullscreen
-    .native-territory-inspector {
-    max-height: calc(100dvh - 2 * var(--space-3));
-  }
-  .native-ranges .native-spatial-workspace.is-fullscreen .native-map svg {
-    max-height: calc(100dvh - 12rem);
-  }
-  @media (max-width: 64rem) {
-    .native-ranges .native-spatial-workspace.is-fullscreen {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  /* The map rules above style every svg in the figure; the toggle's icon stays an icon. */
-  .native-ranges .native-map .fullscreen-toggle svg {
-    inline-size: 1rem;
-    block-size: 1rem;
-    aspect-ratio: auto;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    max-height: none;
-  }
-
-  /* UI-POLISH-005 review: phones keep the compact cards (short label, no context, two per row)
-   so the map stays near the top; these follow the desktop card rules above to win. */
-  @media (max-width: 48rem) {
-    .native-ranges .native-statistics {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .app-content .native-ranges .native-metric {
-      padding: var(--space-2);
-    }
-    .native-ranges .native-metric .native-metric-label-full,
-    .native-ranges .native-metric .ui-metric__context {
-      display: none;
-    }
-    .native-ranges .native-metric .native-metric-label-short {
-      display: inline;
-    }
-    .native-ranges .native-metric .ui-metric__value {
-      font: var(--type-h3);
-    }
   }
 }

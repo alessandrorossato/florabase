@@ -236,6 +236,28 @@ test("Ctrl+K opens the palette; sections and actions need no network", async () 
   });
 });
 
+test("the three maps are found in the palette, not in the side panel", async () => {
+  vi.stubGlobal("fetch", vi.fn());
+  const user = userEvent.setup();
+  const { onNavigate } = renderShell();
+  await user.keyboard("{Control>}k{/Control}");
+  const dialog = screen.getByRole("dialog", { name: "Search and commands" });
+  for (const name of [
+    /Collection origins/,
+    /Species distribution/,
+    /Native ranges/,
+  ])
+    expect(within(dialog).getByRole("option", { name })).toBeVisible();
+  await user.type(
+    within(dialog).getByRole("combobox", {
+      name: "Search your collection, sections and actions",
+    }),
+    "native ranges",
+  );
+  await user.keyboard("{Enter}");
+  expect(onNavigate).toHaveBeenCalledWith("#/native-ranges");
+});
+
 test("palette record search shows loading, results, keyboard choice, exact Record ranking and full search", async () => {
   const fetch = vi.fn((path: string) =>
     Promise.resolve(

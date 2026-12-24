@@ -276,13 +276,15 @@ test("functional KPIs deduplicate record keys and identity IDs", async () => {
   const user = userEvent.setup();
   const kpis = await screen.findByLabelText("Collection origin counts");
   expect(
-    within(kpis).getByRole("button", { name: /3 Directly linked items/ }),
+    await within(kpis).findByRole("button", {
+      name: "Directly linked items: 3",
+    }),
   ).toBeVisible();
   expect(
-    within(kpis).getByRole("link", { name: /1 Without coordinates/ }),
+    within(kpis).getByRole("link", { name: "Without coordinates: 1" }),
   ).toHaveAttribute("href", "#/geography?mode=sites");
   const trigger = within(kpis).getByRole("button", {
-    name: /2 Botanical identities/,
+    name: "Botanical identities: 2",
   });
   await user.click(trigger);
   const dialog = screen.getByRole("dialog", {
@@ -392,7 +394,7 @@ test("initial URL and browser navigation restore legacy filters and clear inspec
     screen.queryByRole("heading", { name: site.name }),
   ).not.toBeInTheDocument();
   expect(
-    screen.getByRole("button", { name: /1 Directly linked items/ }),
+    screen.getByRole("button", { name: "Directly linked items: 1" }),
   ).toBeVisible();
 });
 

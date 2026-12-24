@@ -218,16 +218,14 @@ test("overview exposes distinct coverage, exact places, meaning and local-only s
   const user = userEvent.setup();
   show();
   expect(screen.getByRole("heading", { name: "Native ranges" })).toBeVisible();
-  expect(
-    screen.getByText(/distinct from occurrences and material origins/),
-  ).toBeVisible();
+  expect(screen.getByText(/not occurrences or origins/)).toBeVisible();
   expect(
     await screen.findByRole("img", {
       name: /Collection recorded native-range coverage map/,
     }),
   ).toBeVisible();
   expect(
-    screen.getByRole("group", { name: "Without structured range: 1" }),
+    screen.getByRole("group", { name: "Without native range: 1" }),
   ).toBeVisible();
   expect(
     screen.getByRole("button", { name: "Exact recorded places: 2" }),
@@ -893,7 +891,7 @@ test("KPI drill-down reveals exact evidence or opens bounded species selection w
   ).not.toBeInTheDocument();
   expect(represented).toHaveFocus();
   await user.click(
-    screen.getByRole("button", { name: "With recorded native range: 3" }),
+    screen.getByRole("button", { name: "With native range: 3" }),
   );
   await screen.findByRole("checkbox", { name: /^Synthetic species/ });
   expect(listNativeIdentities).toHaveBeenLastCalledWith(
@@ -905,7 +903,7 @@ test("KPI drill-down reveals exact evidence or opens bounded species selection w
   await user.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() => {
     expect(
-      screen.getByRole("button", { name: "Choose species" }),
+      screen.getByRole("button", { name: "With native range: 3" }),
     ).toHaveFocus();
   });
   expect(window.location.hash).toBe("#/native-ranges?withRange=true");

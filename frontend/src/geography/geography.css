@@ -298,6 +298,12 @@
     min-width: 0;
     padding: var(--space-2);
   }
+  /* The panel around it already draws the border. */
+  .provenance-selection .map-frame:not(.is-fullscreen) {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
   .provenance-selection .provenance-map {
     height: clamp(24rem, calc(100dvh - 17rem), 45rem);
   }
@@ -387,13 +393,18 @@
     .provenance-selection .site-map-panel > * {
       flex: none;
     }
-    .provenance-selection .site-map-panel .provenance-map {
+    .provenance-selection .site-map-panel .map-frame {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .provenance-selection .site-map-panel .map-frame__canvas {
       flex: 1 1 auto;
       min-height: 16rem;
-      height: auto;
     }
-    .provenance-selection .site-map-panel .origins-provider-note {
-      margin: 0;
+    .provenance-selection .site-map-panel .provenance-map {
+      flex: 1 1 auto;
+      min-height: 0;
+      height: auto;
     }
   }
   @media (min-width: 48.001rem) and (max-width: 75rem) {

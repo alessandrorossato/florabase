@@ -1781,50 +1781,6 @@
     background: var(--surface-subtle);
   }
 
-  .occurrence-density-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem 1rem;
-    margin: 0;
-    padding: 0.75rem 0.8rem 0;
-    list-style: none;
-    color: var(--text-muted);
-    font-size: 0.78rem;
-  }
-
-  .occurrence-density-legend li {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .occurrence-density-swatch {
-    width: 0.9rem;
-    height: 0.9rem;
-    border: 1px solid var(--border);
-    border-radius: 0.2rem;
-  }
-
-  .occurrence-density-swatch[data-level="1"] {
-    background: var(--occurrence-density-1);
-  }
-
-  .occurrence-density-swatch[data-level="2"] {
-    background: var(--occurrence-density-2);
-  }
-
-  .occurrence-density-swatch[data-level="3"] {
-    background: var(--occurrence-density-3);
-  }
-
-  .occurrence-density-swatch[data-level="4"] {
-    background: var(--occurrence-density-4);
-  }
-
-  .occurrence-density-swatch[data-level="5"] {
-    background: var(--occurrence-density-5);
-  }
-
   .occurrence-grid-canvas {
     position: absolute;
     top: 0;

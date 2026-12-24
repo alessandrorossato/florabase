@@ -15,8 +15,8 @@ import { createPortal } from "react-dom";
 import { addBasemap } from "../maps/basemap";
 import { mapRuntimeConfig } from "./config";
 import "./origins.css";
-import { FullscreenButton } from "../components/FullscreenButton";
-import { useFullscreen } from "../components/useFullscreen";
+import { MapFrame } from "../maps/MapFrame";
+import { MapLegend } from "../maps/MapLegend";
 import { getT } from "../i18n";
 import { provenanceMapCatalog } from "../i18n/catalogs/provenanceMap";
 const t = getT(provenanceMapCatalog);
@@ -94,7 +94,7 @@ export function ProvenanceMap({
   onSelect,
   label = t("provenanceMap.interactiveCollectionProvenanceMap"),
   hoverContent,
-  controls,
+  note,
 }: {
   sites: MapPoint[];
   selectedId: string | null;
@@ -102,8 +102,8 @@ export function ProvenanceMap({
   label?: string;
   /** Extra tooltip content for a hovered or focused site ("Photos on hover"). */
   hoverContent?: (siteId: string) => ReactNode;
-  /** Page-owned controls shown with the map's own (e.g. the photo switch). */
-  controls?: ReactNode;
+  /** Page-owned note shown with the map's own, under the legend. */
+  note?: ReactNode;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
@@ -294,12 +294,6 @@ export function ProvenanceMap({
       window.clearTimeout(timer);
     };
   }, [hovered, hoverContent]);
-  const {
-    active: fullscreenActive,
-    toggle: toggleFullscreen,
-    setFrame,
-    frameClass,
-  } = useFullscreen<HTMLDivElement>();
   const shownPhoto =
     photo && hoverContent && photo.site === hovered ? photo : null;
   useEffect(() => {
@@ -307,69 +301,79 @@ export function ProvenanceMap({
     if (hovered) markersRef.current.get(hovered)?.getTooltip()?.update();
   }, [hovered, shownPhoto]);
   return (
-    <div ref={setFrame} className={`provenance-map-frame${frameClass}`}>
+    <MapFrame
+      label={label}
+      toolbar={
+        <>
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={!sites.length}
+            onClick={() => {
+              if (mapRef.current) fitSites(mapRef.current, sites);
+            }}
+          >
+            {t("provenanceMap.fitVisibleSites")}
+          </button>
+          {/* Not offered at all unless the operator enabled a provider (docs/operate/deployment.md). */}
+          {mapRuntimeConfig.onlineConfigured && (
+            <label className="map-frame__check">
+              <input
+                type="checkbox"
+                checked={online}
+                disabled={tileFailed}
+                onChange={(event) => {
+                  setOnline(event.currentTarget.checked);
+                }}
+              />
+              {t("provenanceMap.onlineBasemap")}
+            </label>
+          )}
+        </>
+      }
+      footer={
+        <>
+          {tileFailed && (
+            <p className="notice" role="status">
+              {t("provenanceMap.onlineBasemapUnavailableItHas")}
+            </p>
+          )}
+          {localError && (
+            <p className="notice" role="status">
+              {t("provenanceMap.localOverviewUnavailableRecordedCoordinates")}
+            </p>
+          )}
+          <MapLegend
+            label={t("provenanceMap.recordedSites")}
+            items={[
+              { label: t("provenanceMap.withLinkedItems"), marker: "filled" },
+              {
+                label: t("provenanceMap.withoutLinkedItems"),
+                marker: "hollow",
+              },
+            ]}
+          />
+          <p className="map-frame__note">
+            {t("provenanceMap.ringsShowAccuracy")}{" "}
+            {online
+              ? t("provenanceMap.onlineTilesDiscloseTheViewed")
+              : mapRuntimeConfig.onlineConfigured
+                ? t("provenanceMap.localOverviewOnlineOptional")
+                : t("provenanceMap.localOverviewOnlineDisabled")}
+          </p>
+          {note && <p className="map-frame__note">{note}</p>}
+        </>
+      }
+    >
       {shownPhoto &&
         hoverContent &&
         createPortal(hoverContent(shownPhoto.site), shownPhoto.slot)}
-      <div className="origins-map-controls">
-        <button
-          type="button"
-          className="button--secondary"
-          disabled={!sites.length}
-          onClick={() => {
-            if (mapRef.current) fitSites(mapRef.current, sites);
-          }}
-        >
-          {t("provenanceMap.fitVisibleSites")}
-        </button>
-        <FullscreenButton
-          active={fullscreenActive}
-          toggle={toggleFullscreen}
-          label={label}
-        />
-        {/* Not offered at all unless the operator enabled a provider (docs/operate/deployment.md). */}
-        {mapRuntimeConfig.onlineConfigured && (
-          <label>
-            <input
-              type="checkbox"
-              checked={online}
-              disabled={tileFailed}
-              onChange={(event) => {
-                setOnline(event.currentTarget.checked);
-              }}
-            />
-            {t("provenanceMap.onlineBasemap")}
-          </label>
-        )}
-        {controls}
-        <span className="origins-marker-key">
-          <span aria-hidden="true">●</span>{" "}
-          {t("provenanceMap.recordedSiteRingsShowAccuracy")}
-        </span>
-      </div>
       <div
         ref={containerRef}
         aria-label={label}
         className="provenance-map"
         role="region"
       />
-      {tileFailed && (
-        <p className="notice" role="status">
-          {t("provenanceMap.onlineBasemapUnavailableItHas")}
-        </p>
-      )}
-      {localError && (
-        <p className="notice" role="status">
-          {t("provenanceMap.localOverviewUnavailableRecordedCoordinates")}
-        </p>
-      )}
-      <p className="origins-provider-note">
-        {online
-          ? t("provenanceMap.onlineTilesDiscloseTheViewed")
-          : mapRuntimeConfig.onlineConfigured
-            ? t("provenanceMap.localOverviewOnlineOptional")
-            : t("provenanceMap.localOverviewOnlineDisabled")}
-      </p>
-    </div>
+    </MapFrame>
   );
 }

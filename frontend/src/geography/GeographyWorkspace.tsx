@@ -1,6 +1,8 @@
 import { lazy, Suspense } from "react";
 import { loadWorkspaceChunk } from "../components/workspaceChunk";
-import type { GeographyView } from "./routes";
+import { PageFrame } from "../components/PageFrame";
+import { MapSwitch } from "../maps/MapSwitch";
+import { geographyPageMeta, type GeographyView } from "./routes";
 import { getT } from "../i18n";
 import { geographyCatalog } from "../i18n/catalogs/geography";
 const t = getT(geographyCatalog);
@@ -35,6 +37,12 @@ const Overview = lazy(() =>
   })),
 );
 
+const mapViews: readonly GeographyView[] = [
+  "origins",
+  "species-distribution",
+  "native-ranges",
+];
+
 export function GeographyWorkspace({
   view,
   siteId,
@@ -49,7 +57,19 @@ export function GeographyWorkspace({
   return (
     <Suspense
       fallback={
-        <p role="status">{t("geographyWorkspace.loadingGeographyView")}</p>
+        <>
+          {/* The heading and the switch keep their place while a map's code loads. */}
+          {mapViews.includes(view) && (
+            <section className="workspace geography-map">
+              <PageFrame
+                {...geographyPageMeta(view)}
+                directory
+                siblings={<MapSwitch current={view} />}
+              />
+            </section>
+          )}
+          <p role="status">{t("geographyWorkspace.loadingGeographyView")}</p>
+        </>
       }
     >
       {view === "overview" ? (

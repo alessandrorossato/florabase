@@ -82,6 +82,14 @@ Migration `20261008_0037` only extends the SavedView surface constraint. Downgra
 refuses while Species distribution views exist, preserving all views; compatible downgrade/re-upgrade
 preserves other surfaces.
 
+## Shared map layout
+
+Collection origins, Species distribution and Native ranges have one page structure
+(`frontend/src/maps/`): `MapSwitch` beside the title, search and filters, `MapMetrics`, then
+`MapWorkspace` with the control bar, the map (`MapFrame`), legend and notes below it, and the side
+panel (`MapPanel`). Full screen shows map and panel together. On a phone **Map & evidence** and
+**Inspector** switch between them. The frame stays in place while data loads. This replaces the
+arrangement described below where they differ.
 
 ## MAPS-DISTRIBUTION-001 presentation
 

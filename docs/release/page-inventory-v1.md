@@ -37,7 +37,7 @@ The inventory is derived from two places in the frontend, and from nothing else:
 | Explore | Taxonomy | `#/taxonomy` | — |
 | Explore | Lineage | `#/lineage` | — |
 | Explore | Media | `#/media` | — |
-| Explore | Geography | `#/geography` | Collection origins `#/map`; Species distribution `#/species-distribution`; Native ranges `#/native-ranges` |
+| Explore | Geography | `#/geography` | In the page, not in the side panel: Collection origins `#/map`; Species distribution `#/species-distribution`; Native ranges `#/native-ranges` |
 | Sourcing | Suppliers | `#/suppliers` | — |
 | Sourcing | Orders | `#/orders` | — |
 | Settings | Theme | `#/settings` | — |

@@ -6,6 +6,9 @@ import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { DirectoryTools } from "../components/DirectoryTools";
 import { DirectorySearch } from "../components/ReferenceUI";
+import { MapFrame, MapMessage } from "../maps/MapFrame";
+import { MapMetrics } from "../maps/MapMetrics";
+import { MapSwitch } from "../maps/MapSwitch";
 import { MapWorkspace } from "../maps/MapWorkspace";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
@@ -88,9 +91,16 @@ export function ProvenanceMapScreen() {
   const clearFilters = () => {
     view.replace({ q: "", seed_lots: true, plants: true, cuttings: true });
   };
+  const dataset = state.status === "ready" ? state.dataset : undefined;
+  const mapLabel = t("provenanceMapScreen.collectionOriginsMap");
+  const breakdownAction = (kind: Breakdown) =>
+    dataset &&
+    (() => {
+      setBreakdown(kind);
+    });
   return (
     <section
-      className="workspace collection-origins"
+      className="workspace geography-map collection-origins"
       aria-labelledby="geography-origins-title"
     >
       <PageFrame
@@ -99,6 +109,7 @@ export function ProvenanceMapScreen() {
         description={t(
           "provenanceMapScreen.recordedOriginsOfPhysicalCollection",
         )}
+        siblings={<MapSwitch current="origins" />}
         tools={
           <DirectoryTools
             name={t("provenanceMapScreen.collectionOrigins")}
@@ -213,200 +224,172 @@ export function ProvenanceMapScreen() {
           />
         }
       />
-      {state.status === "loading" && (
-        <p role="status">{t("provenanceMapScreen.loadingCollectionOrigins")}</p>
-      )}
-      {state.status === "error" && (
-        <div className="notice notice--error" role="alert">
-          <p>{t("provenanceMapScreen.florabaseCouldNotLoadCollection")}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setState({ status: "loading" });
-              setAttempt(attempt + 1);
-            }}
-          >
-            {t("provenanceMapScreen.retry")}
-          </button>
-        </div>
-      )}
-      {state.status === "ready" && (
-        <>
-          <div
-            className="origins-overview"
-            aria-label={t("provenanceMapScreen.collectionOriginCounts")}
-          >
-            <button
-              type="button"
-              className="button--quiet"
-              onClick={() => {
-                setBreakdown("sites");
+      <MapMetrics
+        label={t("provenanceMapScreen.collectionOriginCounts")}
+        items={[
+          {
+            label: t("provenanceMapScreen.mappedSites"),
+            value: dataset && visibleSites.length,
+            context: filtered
+              ? t("provenanceMapScreen.ofTotalFiltered", {
+                  length: String(dataset?.sites.length ?? "…"),
+                })
+              : t("provenanceMapScreen.allMappedSites"),
+            onClick: breakdownAction("sites"),
+          },
+          {
+            label: t("provenanceMapScreen.directlyLinkedRecords"),
+            value: dataset && records.length,
+            context: filtered
+              ? t("provenanceMapScreen.filteredMappedSites")
+              : t("provenanceMapScreen.atMappedSites"),
+            onClick: breakdownAction("records"),
+          },
+          {
+            label: t("provenanceMapScreen.botanicalIdentities"),
+            value: dataset && identities.length,
+            context: filtered
+              ? t("provenanceMapScreen.filteredMappedSites")
+              : t("provenanceMapScreen.atMappedSites"),
+            onClick: breakdownAction("identities"),
+          },
+          {
+            label: t("provenanceMapScreen.withoutCoordinates"),
+            value: dataset?.coordinate_less_sites,
+            context: t("provenanceMapScreen.allSitesGeography"),
+            href: "#/geography?mode=sites",
+          },
+        ]}
+      />
+      <MapWorkspace
+        label={mapLabel}
+        options={
+          <HoverPhotosToggle checked={hoverPhotos} onChange={setHoverPhotos} />
+        }
+        browserLabel={t("provenanceMapScreen.inspector")}
+        browser={
+          dataset &&
+          dataset.sites.length > 0 && (
+            <OriginInspector
+              key={visibleSites.map(({ id }) => id).join(",")}
+              sites={visibleSites}
+              selected={selected}
+              onSelect={setSelectedId}
+              onClear={() => {
+                setSelectedId(null);
               }}
-            >
-              <strong>{visibleSites.length}</strong>{" "}
-              <span>
-                {t("provenanceMapScreen.mappedSites")}
-                <small>
-                  {filtered
-                    ? t("provenanceMapScreen.ofTotalFiltered", {
-                        length: String(state.dataset.sites.length),
-                      })
-                    : t("provenanceMapScreen.allMappedSites")}
-                </small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className="button--quiet"
-              onClick={() => {
-                setBreakdown("records");
-              }}
-            >
-              <strong>{records.length}</strong>{" "}
-              <span>
-                {t("provenanceMapScreen.directlyLinkedRecords")}
-                <small>
-                  {filtered
-                    ? t("provenanceMapScreen.filteredMappedSites")
-                    : t("provenanceMapScreen.atMappedSites")}
-                </small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className="button--quiet"
-              onClick={() => {
-                setBreakdown("identities");
-              }}
-            >
-              <strong>{identities.length}</strong>{" "}
-              <span>
-                {t("provenanceMapScreen.botanicalIdentities")}
-                <small>
-                  {filtered
-                    ? t("provenanceMapScreen.filteredMappedSites")
-                    : t("provenanceMapScreen.atMappedSites")}
-                </small>
-              </span>
-            </button>
-            <a href="#/geography?mode=sites">
-              <strong>{state.dataset.coordinate_less_sites}</strong>{" "}
-              <span>
-                {t.rich(
-                  "provenanceMapScreen.withoutCoordinatesAllSitesGeography",
-                  { small: (chunks) => <small>{chunks}</small> },
-                )}
-              </span>
-            </a>
-          </div>
-          {state.dataset.sites.length === 0 ? (
-            <div className="empty-state">
+            />
+          )
+        }
+      >
+        {!dataset ? (
+          <MapFrame label={mapLabel}>
+            <MapMessage>
+              {state.status === "error" ? (
+                <div className="notice notice--error" role="alert">
+                  <p>
+                    {t("provenanceMapScreen.florabaseCouldNotLoadCollection")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setState({ status: "loading" });
+                      setAttempt(attempt + 1);
+                    }}
+                  >
+                    {t("provenanceMapScreen.retry")}
+                  </button>
+                </div>
+              ) : (
+                <p role="status">
+                  {t("provenanceMapScreen.loadingCollectionOrigins")}
+                </p>
+              )}
+            </MapMessage>
+          </MapFrame>
+        ) : dataset.sites.length === 0 ? (
+          <MapFrame label={mapLabel}>
+            <MapMessage>
               <h3>
-                {state.dataset.total_provenance_sites === 0
+                {dataset.total_provenance_sites === 0
                   ? t("provenanceMapScreen.noProvenanceSitesRecorded")
                   : t("provenanceMapScreen.noProvenanceSitesHaveCoordinates")}
               </h3>
               <p>
-                {state.dataset.total_provenance_sites === 0
+                {dataset.total_provenance_sites === 0
                   ? t("provenanceMapScreen.addARecordedOriginThrough")
                   : t("provenanceMapScreen.sitesWithoutCoordinatesRemainValid")}
               </p>
               <a href="#/geography?mode=sites">
                 {t("provenanceMapScreen.openProvenanceSitesInGeography")}
               </a>
-            </div>
-          ) : (
-            <MapWorkspace
-              browserLabel={t("provenanceMapScreen.inspector")}
-              browser={
-                <OriginInspector
-                  key={visibleSites.map(({ id }) => id).join(",")}
-                  sites={visibleSites}
-                  selected={selected}
-                  onSelect={setSelectedId}
-                  onClear={() => {
-                    setSelectedId(null);
-                  }}
-                />
+            </MapMessage>
+          </MapFrame>
+        ) : (
+          <div
+            className="origins-canvas"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && selectedId) {
+                // Clearing the selection uses this Escape; full screen stays.
+                event.preventDefault();
+                setSelectedId(null);
               }
-            >
-              <div
-                className="origins-canvas"
-                onKeyDown={(event) => {
-                  if (event.key === "Escape" && selectedId) {
-                    // Clearing the selection uses this Escape; full screen stays.
-                    event.preventDefault();
-                    setSelectedId(null);
-                  }
-                }}
-              >
-                {visibleSites.length === 0 && (
-                  <div className="origins-empty" role="status">
-                    <h3>
-                      {t("provenanceMapScreen.noProvenanceSitesMatchThe")}
-                    </h3>
-                    <button
-                      type="button"
-                      className="button--secondary"
-                      onClick={clearFilters}
-                    >
-                      {t("provenanceMapScreen.clearFilters")}
-                    </button>
-                  </div>
-                )}
-                <ProvenanceMap
-                  sites={visibleSites}
-                  selectedId={selected?.id ?? null}
-                  onSelect={setSelectedId}
-                  controls={
-                    <HoverPhotosToggle
-                      checked={hoverPhotos}
-                      onChange={setHoverPhotos}
-                    />
-                  }
-                  hoverContent={
-                    hoverPhotos
-                      ? (siteId) => {
-                          const site = visibleSites.find(
-                            (item) => item.id === siteId,
-                          );
-                          const groups = site
-                            ? identityGroups(site.records)
-                            : [];
-                          return (
-                            <HoverPhotoStrip
-                              identities={groups.map((group) => group.identity)}
-                            />
-                          );
-                        }
-                      : undefined
-                  }
-                />
+            }}
+          >
+            {visibleSites.length === 0 && (
+              <div className="origins-empty" role="status">
+                <h3>{t("provenanceMapScreen.noProvenanceSitesMatchThe")}</h3>
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={clearFilters}
+                >
+                  {t("provenanceMapScreen.clearFilters")}
+                </button>
               </div>
-            </MapWorkspace>
-          )}
-          {selected && (
-            <p className="sr-only" role="status">
-              {t("provenanceMapScreen.selectedSiteDirectlyLinkedRecords", {
-                name: selected.name,
-                total: selected.usage.total,
-              })}
-            </p>
-          )}
-          <p className="origins-evidence-note">
-            {t("provenanceMapScreen.recordedDirectOriginsOnlyRecord")}
-          </p>
-          {breakdown && (
-            <OriginBreakdown
-              kind={breakdown}
+            )}
+            <ProvenanceMap
               sites={visibleSites}
-              onClose={() => {
-                setBreakdown(null);
-              }}
+              selectedId={selected?.id ?? null}
               onSelect={setSelectedId}
+              label={mapLabel}
+              note={t("provenanceMapScreen.recordedDirectOriginsOnlyRecord")}
+              hoverContent={
+                hoverPhotos
+                  ? (siteId) => {
+                      const site = visibleSites.find(
+                        (item) => item.id === siteId,
+                      );
+                      const groups = site ? identityGroups(site.records) : [];
+                      return (
+                        <HoverPhotoStrip
+                          identities={groups.map((group) => group.identity)}
+                        />
+                      );
+                    }
+                  : undefined
+              }
             />
-          )}
-        </>
+          </div>
+        )}
+      </MapWorkspace>
+      {selected && (
+        <p className="sr-only" role="status">
+          {t("provenanceMapScreen.selectedSiteDirectlyLinkedRecords", {
+            name: selected.name,
+            total: selected.usage.total,
+          })}
+        </p>
+      )}
+      {breakdown && (
+        <OriginBreakdown
+          kind={breakdown}
+          sites={visibleSites}
+          onClose={() => {
+            setBreakdown(null);
+          }}
+          onSelect={setSelectedId}
+        />
       )}
     </section>
   );

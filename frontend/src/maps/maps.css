@@ -1,28 +1,259 @@
 @layer features {
-  .maps-workspace {
+  /* The three Geography maps (GEOGRAPHY-MAPS-001) share this file: one heading, one switch,
+   one row of cards, one frame and one panel, so nothing moves when you go from map to map. */
+
+  /* Links between the maps, drawn as joined segments. The border belongs to each link, so the
+   switch is exactly as tall as the other controls. */
+  .map-switch {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem);
-    gap: var(--space-6);
-    align-items: start;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .app-content .map-switch > a {
+    display: grid;
+    place-items: center;
+    min-block-size: var(--control-height);
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font: var(--type-small);
+    /* One weight for every state: the current link must not change the widths. */
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  .app-content .map-switch > a + a {
+    border-inline-start: 0;
+  }
+  .app-content .map-switch > a:first-child {
+    border-start-start-radius: var(--radius-small);
+    border-end-start-radius: var(--radius-small);
+  }
+  .app-content .map-switch > a:last-child {
+    border-start-end-radius: var(--radius-small);
+    border-end-end-radius: var(--radius-small);
+  }
+  .app-content .map-switch > a:hover {
+    background: var(--surface-hover);
+  }
+  .app-content .map-switch > a[aria-current="page"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
+  }
+  .app-content .map-switch > a:focus-visible {
+    position: relative;
+    z-index: var(--z-base);
+  }
+
+  /* The switch sits beside the title; on a phone it takes its own row. */
+  .app-content .page-header.page-header--with-siblings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+  }
+  .app-content .page-header.page-header--with-siblings > .page-tools {
+    grid-column: 1 / -1;
+  }
+  .app-content .geography-map > .page-header {
+    margin-block-end: var(--space-3);
+  }
+  .geography-map .directory-tools .directory-search {
+    flex: 1 1 15rem;
+    min-inline-size: min(12rem, 100%);
+  }
+  @media (max-width: 48rem) {
+    .app-content .page-header.page-header--with-siblings {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .geography-map .directory-tools .directory-search {
+      flex-basis: 100%;
+    }
+  }
+
+  /* Key numbers: always one row, so the map starts at the same height with three cards or five. */
+  .map-metrics {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin-block-end: var(--space-3);
+  }
+  .app-content .map-metric {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+    color: var(--text);
+    font: var(--type-small);
+    text-align: start;
+    text-decoration: none;
+  }
+  .app-content :is(a, button).map-metric:hover {
+    border-color: var(--primary);
+    background: var(--primary-subtle);
+  }
+  .map-metric__label,
+  .map-metric__context {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .map-metric__context {
+    color: var(--text-muted);
+    font: var(--type-label);
+    font-weight: 400;
+  }
+  .map-metric__value {
+    font: var(--type-metric);
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 48rem) {
+    .map-metrics {
+      grid-auto-columns: minmax(9.5rem, 1fr);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    .app-content .map-metric {
+      padding: var(--space-2) var(--space-3);
+    }
+    .map-metric__context {
+      display: none;
+    }
+    .map-metric__value {
+      font: var(--type-h3);
+    }
+  }
+
+  /* The frame: controls, map, legend and notes, with the panel beside it. */
+  .maps-workspace {
+    --map-canvas-height: clamp(20rem, calc(100dvh - 29rem), 44rem);
+
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(17rem, 3fr);
+    gap: var(--space-4);
+  }
+  .maps-workspace.maps-workspace--canvas {
+    grid-template-columns: minmax(0, 1fr);
   }
   .maps-workspace__main,
   .maps-workspace__browser {
-    min-width: 0;
+    min-inline-size: 0;
     overflow-wrap: anywhere;
   }
-  .maps-workspace__browser {
-    border-inline-start: 1px solid var(--border);
-    padding-inline-start: var(--space-4);
+  .map-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    overflow: hidden;
+    background: var(--surface);
   }
-  .maps-pane-switch {
-    display: none;
+  .map-frame__toolbar,
+  .map-frame__controls,
+  .map-frame__options {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .map-frame__toolbar {
+    flex: none;
+    justify-content: space-between;
+    min-block-size: calc(var(--control-height) + 2 * var(--space-2));
+    padding: var(--space-2);
+    font: var(--type-small);
+  }
+  .map-frame__controls {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+  .map-frame__options {
+    flex: none;
+  }
+  .map-frame__slot {
+    display: contents;
+  }
+  .map-frame__check {
+    display: flex;
+    align-items: center;
     gap: var(--space-2);
-    flex-wrap: wrap;
+    white-space: nowrap;
   }
-  .maps-pane-switch [aria-pressed="true"] {
-    background: var(--primary-subtle);
-    border-color: var(--primary);
-    color: var(--primary);
+  .map-frame__canvas {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+  .maps-workspace .map-frame__canvas {
+    block-size: var(--map-canvas-height);
+  }
+  .maps-workspace
+    .map-frame__canvas
+    > :is(.provenance-map, .occurrence-density-map, .native-map) {
+    flex: 1 1 auto;
+    inline-size: 100%;
+    block-size: auto;
+    min-block-size: 0;
+  }
+  .map-frame__message {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-block-size: 0;
+    padding: var(--space-6);
+    overflow-y: auto;
+    background: var(--surface-subtle);
+  }
+  .map-frame__message > * {
+    max-inline-size: 38rem;
+    margin: 0;
+  }
+  .map-frame__footer {
+    display: grid;
+    flex: none;
+    justify-items: start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+  .map-frame__footer > * {
+    margin: 0;
+  }
+  .app-content .map-frame__footer > .notice {
+    padding: var(--space-2) var(--space-3);
+    font: var(--type-small);
+  }
+  .map-frame__note {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  /* Sources of a map that Leaflet does not draw, in the place and style of Leaflet's own. */
+  .map-attribution {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    margin: 0;
+    padding: 0 var(--space-1);
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    color: var(--text-muted);
+    font: var(--type-label);
+    font-weight: 400;
   }
   .maps-legend {
     display: flex;
@@ -30,7 +261,6 @@
     align-items: center;
     gap: var(--space-2) var(--space-4);
     font: var(--type-small);
-    padding-block: var(--space-3);
   }
   .maps-legend ul {
     display: flex;
@@ -46,42 +276,205 @@
     gap: var(--space-2);
   }
   .maps-legend li > span {
-    width: var(--space-4);
-    height: var(--space-4);
+    inline-size: 0.9rem;
+    block-size: 0.9rem;
     border: 1px solid var(--border-strong);
   }
+  .maps-legend li > span[data-marker] {
+    border: 3px solid var(--primary);
+    border-radius: 50%;
+    background: var(--surface);
+  }
+  .maps-legend li > span[data-marker="filled"] {
+    background: var(--primary);
+  }
+
+  /* The panel is as tall as the frame and scrolls inside itself. */
+  .maps-workspace__browser {
+    block-size: 0;
+    min-block-size: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    border-inline-start: 1px solid var(--border);
+    padding-inline: var(--space-4) var(--space-2);
+  }
+  .maps-workspace__browser h3 {
+    margin: 0;
+    font: var(--type-h3);
+  }
+  .map-panel-slot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .map-panel-search {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--text);
+    font: var(--type-strong);
+  }
+  .map-panel-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+  }
+  .map-panel-list:empty {
+    display: none;
+  }
+  .map-panel-list--scroll {
+    position: relative;
+    max-block-size: 18rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .map-panel-list > li + li {
+    border-block-start: 1px solid var(--border);
+  }
+  /* Name and count share a line when there is room; the detail always takes its own. */
+  .app-content .map-panel-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    inline-size: 100%;
+    min-block-size: 2.75rem;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text);
+    font: var(--type-small);
+    text-align: start;
+    white-space: normal;
+  }
+  .map-panel-row__name {
+    flex: 1 1 9rem;
+    min-inline-size: 0;
+    font: var(--type-body);
+    overflow-wrap: anywhere;
+  }
+  .map-panel-row__meta {
+    flex: none;
+    max-inline-size: 100%;
+    color: var(--text-muted);
+  }
+  .map-panel-row__meta[data-ready="true"] {
+    color: var(--primary);
+  }
+  .map-panel-row__detail {
+    flex: 1 0 100%;
+    color: var(--text-muted);
+  }
+  .app-content .map-panel-row:is(:hover, :focus-visible) {
+    background: var(--surface-hover);
+  }
+  .app-content .map-panel-row:focus-visible {
+    outline-offset: -3px;
+  }
+  .app-content .map-panel-row[aria-pressed="true"] {
+    background: var(--primary-subtle);
+    box-shadow: inset 3px 0 var(--primary);
+  }
+  .map-panel-selected {
+    display: grid;
+    order: 1;
+    gap: var(--space-3);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border);
+  }
+  .map-panel-selected > * {
+    margin: 0;
+  }
+  .map-panel-selected__eyebrow {
+    color: var(--text-muted);
+    font: var(--type-label);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .maps-pane-switch {
+    display: none;
+    gap: var(--space-2);
+  }
+  .app-content .maps-pane-switch [aria-pressed="true"] {
+    background: var(--primary-subtle);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  /* Full screen keeps the map and its panel side by side and gives the map the spare height. */
+  .maps-workspace.is-fullscreen {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .is-fullscreen .map-frame__canvas,
+  .map-frame.is-fullscreen .map-frame__canvas {
+    flex: 1 1 auto;
+    block-size: auto;
+    min-block-size: 0;
+  }
+  .map-frame.is-fullscreen .map-frame__canvas > * {
+    flex: 1 1 auto;
+    block-size: auto;
+    min-block-size: 0;
+  }
+
   @media (max-width: 64rem) {
     .maps-workspace {
       grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+    }
+    .maps-workspace.is-fullscreen {
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: var(--space-2);
     }
     .maps-pane-switch {
       display: flex;
     }
     .maps-workspace__browser {
+      block-size: auto;
+      min-block-size: 0;
+      overflow-y: visible;
       border: 0;
       padding: 0;
+    }
+    .is-fullscreen > .maps-workspace__browser {
+      overflow-y: auto;
     }
     .maps-workspace[data-pane="map"] > .maps-workspace__browser,
     .maps-workspace[data-pane="browser"] > .maps-workspace__main {
       display: none;
     }
   }
-
-  .maps-workspace.maps-workspace--canvas {
-    grid-template-columns: minmax(0, 1fr);
+  @media (max-width: 48rem) {
+    .maps-workspace {
+      --map-canvas-height: clamp(16rem, 42dvh, 24rem);
+    }
+    .map-frame__message {
+      padding: var(--space-4);
+    }
+    /* On two lines the option leaves room for the page's own controls. */
+    .map-frame__options label {
+      max-inline-size: 6.5rem;
+      white-space: normal;
+    }
   }
 
-  /* Map overviews (Collection origins, Species distribution) use the Native ranges metric cards:
-   label and context above, the count below, each card a target. */
-  :is(.origins-overview, .distribution-overview, .lineage-overview) {
+  /* The Lineage page keeps its own cards: label and context above, the count below. */
+  .lineage-overview {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
     gap: var(--space-2);
     margin-bottom: var(--space-3);
   }
-  .app-content
-    :is(.origins-overview, .distribution-overview, .lineage-overview)
-    > :is(button, a, span) {
+  .app-content .lineage-overview > :is(button, a, span) {
     display: flex;
     flex-direction: column-reverse;
     justify-content: flex-end;
@@ -98,18 +491,14 @@
     border-radius: var(--radius-normal);
     font: var(--type-small);
   }
-  .app-content
-    :is(.origins-overview, .distribution-overview, .lineage-overview)
-    > :is(button, span) {
+  .app-content .lineage-overview > :is(button, span) {
     color: var(--text);
   }
-  .app-content
-    :is(.origins-overview, .distribution-overview, .lineage-overview)
-    > :is(button, a):hover {
+  .app-content .lineage-overview > :is(button, a):hover {
     border-color: var(--primary);
     background: var(--primary-subtle);
   }
-  :is(.origins-overview, .distribution-overview, .lineage-overview) strong {
+  .lineage-overview strong {
     font: var(--type-metric);
     font-variant-numeric: tabular-nums;
   }

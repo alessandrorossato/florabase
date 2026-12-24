@@ -15,7 +15,8 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import type { ExternalTaxonLinkResponse } from "../botanical-identities/api";
-import { MapWorkspace } from "../maps/MapWorkspace";
+import { MapFrame, MapMessage, MapPanel } from "../maps/MapFrame";
+import { MapLegend } from "../maps/MapLegend";
 import { mapRuntimeConfig } from "../provenance-map/config";
 import { loadWorkspaceChunk } from "../components/workspaceChunk";
 import {
@@ -28,6 +29,15 @@ import { getT } from "../i18n";
 import { occurrenceMapCatalog } from "../i18n/catalogs/occurrenceMap";
 import { dateTimeFormat, formatNumber } from "../i18n/format";
 const t = getT(occurrenceMapCatalog);
+
+/** Legend colours by density level, 1 to 5. */
+const densityColors = [
+  "var(--occurrence-density-1)",
+  "var(--occurrence-density-2)",
+  "var(--occurrence-density-3)",
+  "var(--occurrence-density-4)",
+  "var(--occurrence-density-5)",
+];
 
 const OccurrenceDensityMap = lazy(() =>
   loadWorkspaceChunk(async () => {
@@ -370,21 +380,47 @@ export function OccurrenceMapPanel({
       {dataDetails}
     </section>
   );
+  const noMap = !summary || !grid;
   const canvas = (
-    <>
-      <h3 className="distribution-map-title">
-        {identityLabel ?? t("occurrenceMapPanel.occurrenceEvidence")}
-        {summary ? t("occurrenceMapPanel.observedOccurrences") : ""}
-      </h3>
-      {!summary || !grid ? (
-        <div className="distribution-map-placeholder">
-          {controls}
-          <p className="field-help">
-            {t("occurrenceMapPanel.gbifOccurrenceDataNotNativeRange")}
+    <MapFrame
+      label={t("occurrenceMapPanel.occurrenceDensityMap")}
+      toolbar={
+        <h3 className="distribution-map-title">
+          {identityLabel ?? t("occurrenceMapPanel.occurrenceEvidence")}
+          {summary ? t("occurrenceMapPanel.observedOccurrences") : ""}
+        </h3>
+      }
+      footer={
+        <>
+          {!noMap && grid.cell_count > 0 && (
+            <MapLegend
+              label={t("occurrenceMapPanel.occurrenceDensityLegend")}
+              items={grid.buckets.map((bucket) => ({
+                color: densityColors[bucket.level - 1],
+                label:
+                  bucket.max_count === null || bucket.max_count === undefined
+                    ? t("occurrenceMapPanel.legendOpenRange", {
+                        min: number(bucket.min_count),
+                      })
+                    : t("occurrenceMapPanel.legendRange", {
+                        min: number(bucket.min_count),
+                        max: number(bucket.max_count),
+                      }),
+              }))}
+            />
+          )}
+          <p className="map-frame__note">
+            {noMap
+              ? t("occurrenceMapPanel.gbifOccurrenceDataNotNativeRange")
+              : t("occurrenceMapPanel.recordingDensityNotAbundanceBlank")}
           </p>
-        </div>
+        </>
+      }
+    >
+      {noMap ? (
+        <MapMessage>{controls}</MapMessage>
       ) : grid.cell_count === 0 ? (
-        <div className="distribution-map-placeholder">
+        <MapMessage>
           <h4>{t("occurrenceMapPanel.noMappedOccurrenceRecords")}</h4>
           <p>{t("occurrenceMapPanel.theConfirmedTaxonHasNo")}</p>
           <p className="field-help">
@@ -392,69 +428,42 @@ export function OccurrenceMapPanel({
               date: dateTime(summary.retrieved_at),
             })}
           </p>
-        </div>
+        </MapMessage>
       ) : (
-        <div className="map-canvas-card">
-          <Suspense
-            fallback={
+        <Suspense
+          fallback={
+            <MapMessage>
               <p role="status">
                 {t("occurrenceMapPanel.loadingOccurrenceMap")}
               </p>
-            }
-          >
-            <OccurrenceDensityMap
-              identityId={identityId}
-              grid={{ resolution: grid.resolution, cells: grid.cells ?? {} }}
-              bounds={grid.bounds}
-            />
-          </Suspense>
-          <ul
-            className="occurrence-density-legend"
-            aria-label={t("occurrenceMapPanel.occurrenceDensityLegend")}
-          >
-            {grid.buckets.map((bucket) => (
-              <li key={bucket.level}>
-                <span
-                  aria-hidden="true"
-                  className="occurrence-density-swatch"
-                  data-level={bucket.level}
-                />
-                {bucket.max_count === null || bucket.max_count === undefined
-                  ? t("occurrenceMapPanel.legendOpenRange", {
-                      min: number(bucket.min_count),
-                    })
-                  : t("occurrenceMapPanel.legendRange", {
-                      min: number(bucket.min_count),
-                      max: number(bucket.max_count),
-                    })}
-              </li>
-            ))}
-          </ul>
-          <p className="map-provider-note">
-            {t("occurrenceMapPanel.recordingDensityNotAbundanceBlank")}
-          </p>
-        </div>
+            </MapMessage>
+          }
+        >
+          <OccurrenceDensityMap
+            identityId={identityId}
+            grid={{ resolution: grid.resolution, cells: grid.cells ?? {} }}
+            bounds={grid.bounds}
+          />
+        </Suspense>
       )}
-    </>
+    </MapFrame>
   );
   // Avoid duplicate Load controls in the default map pane; the idle inspector retains local context.
   if (inspector)
     return (
-      <MapWorkspace
-        browserLabel={t("occurrenceMapPanel.inspector")}
-        browser={
-          summary ? (
+      <>
+        {canvas}
+        <MapPanel>
+          {summary ? (
             details
           ) : (
             <section>
               {inspector}
               {dataDetails}
             </section>
-          )
-        }
-      >
-        {canvas}
-      </MapWorkspace>
+          )}
+        </MapPanel>
+      </>
     );
   return (
     <section
