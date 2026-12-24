@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — Photo source label in record headers (`fix/record-header-cover-source`)
+
+- Closes the open point of batch beta16-e. The visible source label is positioned against its image,
+  which only directories and galleries position; in the Plant and cutting headers it anchored to the
+  page. Those headers now use `showSource="hidden"`: the source stays as title and screen-reader text.
+- Checked in Chromium on a disposable instance at 1853 px light and 390 px dark: no label on the plant,
+  cutting lot and attempt pages (before: 1837 and 374 px wide at the window bottom); galleries are
+  unchanged. Guard tests for the three headers fail without the change.
+- Checks: `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, all 2,335 frontend tests,
+  `make doc-links`. Not run: the FULL gate, which belongs to the release preparation.
+
 ## 2026-12-24 — Batch beta16-e (fifth of beta.16)
 
 - `ci/batch-beta16-e` from `origin/main` `fe2693d7`: PostgreSQL 18.7 image, the public demo without

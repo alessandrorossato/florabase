@@ -1037,6 +1037,31 @@ test("a labelled lot names its species in Details and lists its activity by the 
       .map((item) => item.textContent.slice(0, 10)),
   ).toEqual(["2026-05-04", "2026-03-02"]);
 });
+test.each([
+  ["lots", "lot", "vegetative_lot"],
+  ["attempts", "attempt", "propagation_attempt"],
+] as const)(
+  "the %s header names its photo source without a floating label",
+  async (route, id, target) => {
+    stubCuttings({}, () => json({}));
+    const answer = globalThis.fetch as unknown as (
+      path: string,
+      options?: RequestInit,
+    ) => Promise<Response>;
+    vi.stubGlobal("fetch", (path: string, options?: RequestInit) =>
+      path === `/api/v1/collection-records/${target}/${id}/primary-photo`
+        ? Promise.resolve(
+            json({ kind: "local", photo_id: "p", thumbnail_url: "/own" }),
+          )
+        : answer(path, options),
+    );
+    show({ route, id });
+    const source = await screen.findByText("Primary photo");
+    expect(source.closest(".record-header__thumb")).not.toBeNull();
+    expect(source).toHaveClass("sr-only");
+    expect(source).not.toHaveClass("record-visual__source");
+  },
+);
 test("the cutting editor closes on a click outside, asks first when changed and stays while saving", async () => {
   stubCuttings(
     { lifecycle: "active", quantity: { value: 4, is_approximate: false } },
