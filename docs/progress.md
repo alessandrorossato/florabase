@@ -16,7 +16,8 @@
   closed **Advanced** block.
 - Checked in Chromium, desktop and phone, dark and light, and all six steps with the downloaded
   Seed lot example. Checks: `make format-check`, `make lint`, `make typecheck`, `make doc-links`, all
-  frontend tests (2,308) and `test_import_wizard.py` (25). FULL not run.
+  frontend tests (2,308) on the first commit, and after the review fixes the import and text tests
+  again, with `test_import_wizard.py` (25). Independent review passed. FULL not run.
 - The date columns of the examples are Text: Excel turns a typed `2024-03` into a full date, and the
   import would then keep a day nobody wrote.
 - Open: a CSV separated by semicolons (Excel in Italian) is read as one column; it needs a backend
