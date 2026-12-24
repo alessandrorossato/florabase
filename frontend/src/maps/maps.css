@@ -461,9 +461,19 @@
       padding: var(--space-4);
     }
     /* On two lines the option leaves room for the page's own controls. */
-    .map-frame__options label {
-      max-inline-size: 6.5rem;
+    .app-content .map-frame__options label {
+      max-inline-size: 6.25rem;
+      line-height: 1.2;
       white-space: normal;
+    }
+    /* The whole label is the touch target, so the box itself stays small. */
+    .app-content .map-frame__options label > input {
+      flex: none;
+      inline-size: 1.25rem;
+      min-inline-size: 0;
+      block-size: 1.25rem;
+      min-block-size: 0;
+      margin: 0;
     }
   }
 
