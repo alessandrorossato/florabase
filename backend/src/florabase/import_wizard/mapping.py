@@ -445,6 +445,28 @@ def suggest_mapping(
     return suggestions
 
 
+_GROUPED_NUMBER = re.compile(r"[1-9][0-9]{0,2}(?:[.,][0-9]{3})+")
+_DECIMAL_COMMA = re.compile(r"[0-9]+,[0-9]+")
+
+
+def parse_semicolon_quantity(raw: str) -> str:
+    """A quantity from a semicolon-separated CSV, where `2,5` means 2.5.
+
+    `1.000` and `1,000` may be one or one thousand, so they are refused rather than guessed.
+    """
+    if _GROUPED_NUMBER.fullmatch(raw):
+        separators = re.sub("[0-9]", "", raw)
+        ways = (
+            f"write {raw.replace(separators, '')} for the whole number or {raw}0 for the decimal"
+            if len(separators) == 1
+            else "write it without a thousands separator"
+        )
+        raise ValueError(f'Quantity "{raw}" is unclear: {ways}')
+    if _DECIMAL_COMMA.fullmatch(raw):
+        return raw.replace(",", ".")
+    return raw
+
+
 def parse_approximate_flag(value: str) -> Literal["exact", "approximate"]:
     normalized = normalize_header(value)
     if not normalized:

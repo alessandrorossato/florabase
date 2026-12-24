@@ -23,6 +23,7 @@ import {
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PhotosDropZone } from "../components/detail";
 import { TaskDialog } from "../components/TaskDialog";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { saveLocalCopy } from "../media/api";
 import { MediaPicker } from "../media/MediaPicker";
@@ -244,6 +245,8 @@ export function PhotosSection({
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [editor, setEditor] = useState<Editor>(null);
+  const [editorChanged, setEditorChanged] = useState(false);
+  if (!editor && editorChanged) setEditorChanged(false);
   // Only an open upload form needs the Settings → Media defaults.
   const [removing, setRemoving] = useState<CollectionPhoto | null>(null);
   const [pending, setPending] = useState(false);
@@ -284,6 +287,12 @@ export function PhotosSection({
       controller.abort();
     };
   }, [attempt, authorized, capability, sessionExpired, target, targetId]);
+
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: pending,
+    onClose: closeEditor,
+    isDirty: () => editorChanged || capturedFile !== null,
+  });
 
   if (!isPresentationRetainedState(auth.state)) return null;
   const csrfToken = activeCsrfToken(auth.state);
@@ -1008,11 +1017,15 @@ export function PhotosSection({
                 ? t("photosSection.addExternalImage")
                 : t("photosSection.editPhotoDetails")
           }
-          onClose={() => {
-            if (!pending) closeEditor();
-          }}
+          dismissOnBackdrop
+          onClose={dismiss}
         >
-          <form onSubmit={(event) => void submit(event)}>
+          <form
+            onSubmit={(event) => void submit(event)}
+            onChange={() => {
+              setEditorChanged(true);
+            }}
+          >
             {editor === "local" && (
               <>
                 <label>
@@ -1172,9 +1185,7 @@ export function PhotosSection({
                 className="button--secondary"
                 disabled={pending}
                 type="button"
-                onClick={() => {
-                  closeEditor();
-                }}
+                onClick={dismiss}
               >
                 {t("photosSection.cancel")}
               </button>
@@ -1182,6 +1193,7 @@ export function PhotosSection({
           </form>
         </PhotoDialog>
       )}
+      {discardDialog}
       {removing && (
         <ConfirmDialog
           title={

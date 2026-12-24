@@ -19,11 +19,11 @@ from florabase.db.session import get_database_session
 from florabase.identifications.service import resolve_actor_user_id
 from florabase.lineage.cascade import (
     CascadeDeleteResult,
+    MaterialDeleteRefusal,
     add_delete_preview_route,
     cascade_delete_response,
 )
 from florabase.lineage.deletion import (
-    MaterialDeleteConflictResponse,
     MaterialHasDependentsError,
     MaterialNotFoundError,
     delete_material_record,
@@ -265,7 +265,7 @@ def update(
     "/{seed_lot_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="deleteSeedLot",
-    responses={200: {"model": CascadeDeleteResult}, 409: {"model": MaterialDeleteConflictResponse}},
+    responses={200: {"model": CascadeDeleteResult}, 409: {"model": MaterialDeleteRefusal}},
 )
 def delete(
     seed_lot_id: UUID,

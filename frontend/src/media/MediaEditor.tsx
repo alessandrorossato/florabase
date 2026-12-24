@@ -1,5 +1,6 @@
 import { FieldLabel } from "../components/FieldLabel";
 import { useRef, useState, type SyntheticEvent } from "react";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { PhotoDialog } from "../photos/PhotosSection";
 import { resizePhoto } from "../photos/resizePhoto";
 import {
@@ -55,6 +56,16 @@ export function MediaEditor({
   );
   const [error, setError] = useState<string | null>(null);
   const token = activeCsrfToken(auth.state);
+  const [edited, setEdited] = useState(false);
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: pending,
+    isDirty: () => edited || capturedFile !== null,
+    onClose: () => {
+      cleanupCapturedPhotoIfNative(capturedFile);
+      setCapturedFile(null);
+      onClose();
+    },
+  });
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -162,196 +173,197 @@ export function MediaEditor({
       </PhotoDialog>
     );
   return (
-    <PhotoDialog
-      title={
-        asset ? t("mediaEditor.editMediaDetails") : t("mediaEditor.addNewMedia")
-      }
-      onClose={() => {
-        if (!pending) {
-          cleanupCapturedPhotoIfNative(capturedFile);
-          setCapturedFile(null);
-          onClose();
+    <>
+      <PhotoDialog
+        title={
+          asset
+            ? t("mediaEditor.editMediaDetails")
+            : t("mediaEditor.addNewMedia")
         }
-      }}
-    >
-      <form onSubmit={(event) => void submit(event)}>
-        {!asset && (
-          <fieldset className="media-kind-choice">
-            <legend>{t("mediaEditor.mediaSource")}</legend>
-            <label>
-              <input
-                type="radio"
-                name="kind"
-                checked={kind === "local"}
-                onChange={() => {
-                  setKind("local");
-                }}
-                disabled={pending}
-              />{" "}
-              {t("mediaEditor.localImage")}
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="kind"
-                checked={kind === "external"}
-                onChange={() => {
-                  setKind("external");
-                }}
-                disabled={pending}
-              />{" "}
-              {t("mediaEditor.externalReference")}
-            </label>
-          </fieldset>
-        )}
-        <div className="field">
-          <label htmlFor="media-title">{t("mediaEditor.title")}</label>
-          <input
-            id="media-title"
-            name="title"
-            maxLength={2000}
-            defaultValue={asset?.title ?? ""}
-            disabled={pending}
-          />
-        </div>
-        {!asset && kind === "local" && (
+        dismissOnBackdrop
+        onClose={dismiss}
+      >
+        <form
+          onSubmit={(event) => void submit(event)}
+          onChange={() => {
+            setEdited(true);
+          }}
+        >
+          {!asset && (
+            <fieldset className="media-kind-choice">
+              <legend>{t("mediaEditor.mediaSource")}</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="kind"
+                  checked={kind === "local"}
+                  onChange={() => {
+                    setKind("local");
+                  }}
+                  disabled={pending}
+                />{" "}
+                {t("mediaEditor.localImage")}
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="kind"
+                  checked={kind === "external"}
+                  onChange={() => {
+                    setKind("external");
+                  }}
+                  disabled={pending}
+                />{" "}
+                {t("mediaEditor.externalReference")}
+              </label>
+            </fieldset>
+          )}
           <div className="field">
-            <FieldLabel required htmlFor="media-file">
-              {t("mediaEditor.imageFile")}
-            </FieldLabel>
+            <label htmlFor="media-title">{t("mediaEditor.title")}</label>
             <input
-              ref={fileInput}
-              id="media-file"
-              name="file"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              required={!capturedFile}
+              id="media-title"
+              name="title"
+              maxLength={2000}
+              defaultValue={asset?.title ?? ""}
               disabled={pending}
-              onChange={(event) => {
-                const picked = event.currentTarget.files?.[0];
-                if (capturedFile) {
-                  cleanupCapturedPhotoIfNative(capturedFile);
-                  setCapturedFile(null);
-                }
-                if (!picked) return;
-                const check = validateImageFile(picked);
-                if (!check.ok) {
-                  setError(validationMessage(check.reason));
-                  event.currentTarget.value = "";
-                } else {
-                  setError(null);
-                }
-              }}
             />
-            <div className="actions">
-              <button
-                type="button"
-                className="button--secondary"
-                disabled={pending}
-                onClick={() => {
-                  cameraInput.current?.click();
-                }}
-              >
-                {t("mediaEditor.takePhoto")}
-              </button>
+          </div>
+          {!asset && kind === "local" && (
+            <div className="field">
+              <FieldLabel required htmlFor="media-file">
+                {t("mediaEditor.imageFile")}
+              </FieldLabel>
               <input
-                ref={cameraInput}
+                ref={fileInput}
+                id="media-file"
+                name="file"
                 type="file"
-                accept="image/*"
-                capture="environment"
-                className="sr-only"
-                tabIndex={-1}
-                aria-label={t("mediaEditor.takePhoto")}
+                accept="image/jpeg,image/png,image/webp"
+                required={!capturedFile}
                 disabled={pending}
                 onChange={(event) => {
-                  const captured = event.currentTarget.files?.[0];
-                  if (!captured) return;
-                  const check = validateImageFile(captured);
-                  if (!check.ok) {
-                    cleanupCapturedPhotoIfNative(captured);
-                    setCapturedFile(null);
-                    setError(validationMessage(check.reason));
-                    event.currentTarget.value = "";
-                    return;
-                  }
+                  const picked = event.currentTarget.files?.[0];
                   if (capturedFile) {
                     cleanupCapturedPhotoIfNative(capturedFile);
+                    setCapturedFile(null);
                   }
-                  if (fileInput.current) {
-                    fileInput.current.value = "";
+                  if (!picked) return;
+                  const check = validateImageFile(picked);
+                  if (!check.ok) {
+                    setError(validationMessage(check.reason));
+                    event.currentTarget.value = "";
+                  } else {
+                    setError(null);
                   }
-                  setCapturedFile(captured);
-                  setError(null);
                 }}
               />
+              <div className="actions">
+                <button
+                  type="button"
+                  className="button--secondary"
+                  disabled={pending}
+                  onClick={() => {
+                    cameraInput.current?.click();
+                  }}
+                >
+                  {t("mediaEditor.takePhoto")}
+                </button>
+                <input
+                  ref={cameraInput}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-label={t("mediaEditor.takePhoto")}
+                  disabled={pending}
+                  onChange={(event) => {
+                    const captured = event.currentTarget.files?.[0];
+                    if (!captured) return;
+                    const check = validateImageFile(captured);
+                    if (!check.ok) {
+                      cleanupCapturedPhotoIfNative(captured);
+                      setCapturedFile(null);
+                      setError(validationMessage(check.reason));
+                      event.currentTarget.value = "";
+                      return;
+                    }
+                    if (capturedFile) {
+                      cleanupCapturedPhotoIfNative(capturedFile);
+                    }
+                    if (fileInput.current) {
+                      fileInput.current.value = "";
+                    }
+                    setCapturedFile(captured);
+                    setError(null);
+                  }}
+                />
+              </div>
+              {capturedFile && (
+                <p className="field-help">
+                  {t("mediaEditor.photoSelected", {
+                    filename: capturedFile.name,
+                  })}
+                </p>
+              )}
+              <p>{t("mediaEditor.jpegPngOrWebpUp")}</p>
             </div>
-            {capturedFile && (
+          )}
+          {!asset && kind === "external" && (
+            <>
+              <div className="field">
+                <FieldLabel required htmlFor="media-image-url">
+                  {t("mediaEditor.imageUrl")}
+                </FieldLabel>
+                <input
+                  id="media-image-url"
+                  name="image_url"
+                  type="url"
+                  required
+                  maxLength={2048}
+                  disabled={pending}
+                />
+              </div>
+              <div className="field">
+                <FieldLabel required htmlFor="media-source-url">
+                  {t("mediaEditor.sourcePageUrl")}
+                </FieldLabel>
+                <input
+                  id="media-source-url"
+                  name="source_url"
+                  type="url"
+                  required
+                  maxLength={2048}
+                  disabled={pending}
+                />
+              </div>
               <p className="field-help">
-                {t("mediaEditor.photoSelected", {
-                  filename: capturedFile.name,
-                })}
+                {t("mediaEditor.externalSavedLocally")}
               </p>
-            )}
-            <p>{t("mediaEditor.jpegPngOrWebpUp")}</p>
-          </div>
-        )}
-        {!asset && kind === "external" && (
-          <>
-            <div className="field">
-              <FieldLabel required htmlFor="media-image-url">
-                {t("mediaEditor.imageUrl")}
-              </FieldLabel>
-              <input
-                id="media-image-url"
-                name="image_url"
-                type="url"
-                required
-                maxLength={2048}
-                disabled={pending}
-              />
-            </div>
-            <div className="field">
-              <FieldLabel required htmlFor="media-source-url">
-                {t("mediaEditor.sourcePageUrl")}
-              </FieldLabel>
-              <input
-                id="media-source-url"
-                name="source_url"
-                type="url"
-                required
-                maxLength={2048}
-                disabled={pending}
-              />
-            </div>
-            <p className="field-help">
-              {t("mediaEditor.externalSavedLocally")}
+            </>
+          )}
+          {asset && <p>{t("mediaEditor.assetDetailsApplyEverywhereThis")}</p>}
+          {error && (
+            <p className="notice notice--error" role="alert">
+              {error}
             </p>
-          </>
-        )}
-        {asset && <p>{t("mediaEditor.assetDetailsApplyEverywhereThis")}</p>}
-        {error && (
-          <p className="notice notice--error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="actions">
-          <button
-            type="button"
-            className="button--secondary"
-            onClick={() => {
-              cleanupCapturedPhotoIfNative(capturedFile);
-              setCapturedFile(null);
-              onClose();
-            }}
-            disabled={pending}
-          >
-            {t("mediaEditor.cancel")}
-          </button>
-          <button type="submit" disabled={pending}>
-            {pending ? t("mediaEditor.saving") : t("mediaEditor.saveMedia")}
-          </button>
-        </div>
-      </form>
-    </PhotoDialog>
+          )}
+          <div className="actions">
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={dismiss}
+              disabled={pending}
+            >
+              {t("mediaEditor.cancel")}
+            </button>
+            <button type="submit" disabled={pending}>
+              {pending ? t("mediaEditor.saving") : t("mediaEditor.saveMedia")}
+            </button>
+          </div>
+        </form>
+      </PhotoDialog>
+      {discardDialog}
+    </>
   );
 }

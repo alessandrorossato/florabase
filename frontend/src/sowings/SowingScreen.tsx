@@ -2508,19 +2508,11 @@ export function SowingScreen({
             return deleteSowing(selected.id, token, capability);
           }}
           onDeleted={() => {
-            const label = recordName(
-              selected,
-              t("sowingScreen.unlabelledSowing"),
-            );
             setConfirmDelete(false);
             setSelectedId(null);
             setDetail({ status: "idle" });
             setAttempt((v) => v + 1);
             closeCollectionPage("#/sowings");
-            setSave({
-              status: "success",
-              message: t("sowingScreen.deleted", { label }),
-            });
           }}
           onClose={() => {
             setConfirmDelete(false);

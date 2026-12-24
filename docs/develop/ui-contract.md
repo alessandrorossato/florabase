@@ -340,7 +340,9 @@ Every page of the Settings workspace is built from the parts in `frontend/src/se
 - **Interaction surfaces**: `OverflowMenu` for compact popovers; `TaskDialog` for blocking
   decisions, atomic tasks, and native right-side filter drawers; `ConfirmDialog` for destructive
   confirmations (`dismissOnBackdrop={false}`, Cancel left, `button--danger` right); `EditWorkspace`
-  for contextual modal editing above a directory or detail page; native `<details>`/`<summary>` for
+  for contextual modal editing above a directory or detail page. A form in a `TaskDialog` takes its
+  `onClose` from `useFormDismissal`: a click outside or Escape closes a clean form, asks when it
+  changed, and does nothing while it saves; native `<details>`/`<summary>` for
   inline disclosure; `useDismissable` for non-blocking overlays (Escape dismisses Tooltip → menu →
   dialog).
 - **Accessibility**: AA contrast, semantic heading order, visible focus (`--focus-ring-width` /

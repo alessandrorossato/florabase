@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import { expectInvalidField } from "../components/form/formTestHelpers";
 import { pickReference } from "../test/referencePicker";
 import { useState, type ComponentProps } from "react";
@@ -254,6 +255,24 @@ test("creates, edits, and deletes a path-aware ProvenanceSite", async () => {
   expect(
     await screen.findByText("Monte Pellegrino ridge was saved."),
   ).toBeInTheDocument();
+  // A click outside closes an unchanged form, and asks about a changed one.
+  const edit = async () => {
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    return screen.getByRole("dialog", { name: "Edit provenance site" });
+  };
+  clickOutside(await edit());
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const dialog = await edit();
+  const name = screen.getByLabelText("Provenance site name");
+  await user.type(name, " (north)");
+  clickOutside(dialog);
+  await answerDiscard(user, "keep");
+  expect(name).toHaveValue("Monte Pellegrino ridge (north)");
+  clickOutside(dialog);
+  await answerDiscard(user, "discard");
+  // Discarded text does not come back with the next Edit.
+  clickOutside(await edit());
+  expect(screen.queryByRole("dialog")).toBeNull();
   await user.click(screen.getByLabelText("More provenance site actions"));
   await user.click(
     screen.getByRole("button", { name: "Delete provenance site" }),

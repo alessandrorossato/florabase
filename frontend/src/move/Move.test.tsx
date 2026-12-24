@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import { expectInvalidField } from "../components/form/formTestHelpers";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -293,4 +294,26 @@ test("a move without a complete date marks the date and sends nothing", async ()
   expect(date).toHaveAccessibleDescription(/date/i);
   expect(date).toContainElement(document.activeElement as HTMLElement);
   expect(createMove).not.toHaveBeenCalled();
+});
+
+test("a half-filled Move asks before it closes", async () => {
+  const cancel = vi.fn();
+  const user = userEvent.setup();
+  render(
+    <AuthContext.Provider value={auth}>
+      <MoveDialog
+        targets={[{ kind: "plant", id: "plant" }]}
+        onDone={vi.fn()}
+        onCancel={cancel}
+      />
+    </AuthContext.Provider>,
+  );
+  const dialog = screen.getByRole("dialog");
+  await user.type(await screen.findByLabelText("Reason"), "More light");
+  clickOutside(dialog);
+  await answerDiscard(user, "keep");
+  expect(cancel).not.toHaveBeenCalled();
+  await user.keyboard("{Escape}");
+  await answerDiscard(user, "discard");
+  expect(cancel).toHaveBeenCalledOnce();
 });

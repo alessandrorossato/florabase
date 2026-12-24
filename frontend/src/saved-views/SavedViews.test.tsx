@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import {
   act,
   cleanup,
@@ -184,7 +185,13 @@ test("conflict feedback stays in focused dialog and Escape returns focus", async
     "already exists",
   );
   await user.keyboard("{Escape}");
+  await answerDiscard(user, "keep");
+  clickOutside(dialog);
+  await answerDiscard(user, "discard");
   expect(trigger).toHaveFocus();
+  await user.click(trigger);
+  clickOutside(screen.getByRole("dialog"));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("opening uses normal canonical URL, resets page and selection, refresh/history restore filters", async () => {

@@ -33,6 +33,9 @@ const dashboard = {
   recent_events: [],
 };
 
+// Signing out and the search delay use real timers, which a busy machine runs late.
+const BUSY_MACHINE = { timeout: 5_000 };
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -82,9 +85,12 @@ function setup(
 }
 
 beforeAll(async () => {
-  // These assertions exercise Dashboard behavior after routing. Load the lazy module
+  // These assertions exercise Dashboard behavior after routing. Load the lazy modules
   // before rendering so first-use Vite transformation is not part of a DOM wait.
-  await import("./DashboardScreen");
+  await Promise.all([
+    import("./DashboardScreen"),
+    import("../media/MediaScreen"),
+  ]);
 });
 
 beforeEach(() => {
@@ -889,27 +895,27 @@ test("logout-failed retains Dashboard search UI, suspends background reads, and 
   const searchBox = await screen.findByRole("searchbox", {
     name: "Search your collection",
   });
-  await user.type(searchBox, "basil");
+  const searches = () => calls.filter((path) => path.includes("/search"));
+  // One change, so one search: typing on a busy machine can pause long enough to send several.
+  fireEvent.change(searchBox, { target: { value: "basil" } });
   await waitFor(() => {
-    expect(calls.some((p) => p.includes("/search"))).toBe(true);
-  });
+    expect(searches()).toHaveLength(1);
+  }, BUSY_MACHINE);
 
   await user.click(screen.getByRole("button", { name: "Sign out" }));
   expect(
-    await screen.findByRole("button", { name: "Stay signed in" }),
+    await screen.findByRole("button", { name: "Stay signed in" }, BUSY_MACHINE),
   ).toBeVisible();
 
-  const searchCallsWhileLogoutFailed = calls.filter((p) =>
-    p.includes("/search"),
-  ).length;
-  await user.type(searchBox, "x");
-  await Promise.resolve();
-  expect(calls.filter((p) => p.includes("/search")).length).toBe(
-    searchCallsWhileLogoutFailed,
-  );
+  fireEvent.change(searchBox, { target: { value: "basilx" } });
+  // Longer than the pause before a search is sent, so a search that was not held back shows.
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  expect(searches()).toHaveLength(1);
 
   await user.click(screen.getByRole("button", { name: "Stay signed in" }));
   await waitFor(() => {
     expect(screen.queryByRole("button", { name: "Stay signed in" })).toBeNull();
-  });
+    expect(searches()).toHaveLength(2);
+  }, BUSY_MACHINE);
+  expect(searches()[1]).toContain("basilx");
 });

@@ -11,7 +11,7 @@ import { expectInvalidField } from "./components/form/formTestHelpers";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
-import { answerDiscard } from "./test/discard";
+import { answerDiscard, clickOutside } from "./test/discard";
 
 const identity = {
   id: "01900000-0000-7000-8000-000000000099",
@@ -456,6 +456,18 @@ test("identity forms use named grouping with existing help and close with predic
     screen.queryByRole("dialog", { name: "Create a botanical identity" }),
   ).not.toBeInTheDocument();
   expect(create).toHaveFocus();
+  await user.click(create);
+  const reopened = screen.getByRole("dialog");
+  await user.type(screen.getByLabelText("Scientific name"), "Hoya");
+  clickOutside(reopened);
+  await answerDiscard(user, "keep");
+  expect(screen.getByLabelText("Scientific name")).toHaveValue("Hoya");
+  clickOutside(reopened);
+  await answerDiscard(user, "discard");
+  await user.click(create);
+  expect(screen.getByLabelText("Scientific name")).toHaveValue("");
+  clickOutside(screen.getByRole("dialog"));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("broken thumbnails have an intentional local fallback", async () => {

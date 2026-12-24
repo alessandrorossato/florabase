@@ -2,6 +2,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type RefObject,
   type SyntheticEvent,
@@ -23,7 +24,9 @@ import { FieldHelp } from "../components/ContextualHelp";
 import { FieldLabel } from "../components/FieldLabel";
 import { BotanicalName } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import type { PartialDate } from "../plants/api";
+import { hasDateDraft } from "../seed-lots/dateControls";
 import { PartialDateField } from "../seed-lots/PartialDateField";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
@@ -116,6 +119,23 @@ export function ReidentifyDialog({
   const [receivedAs, setReceivedAs] = useState(editing?.received_as ?? false);
   const [remarks, setRemarks] = useState(editing?.remarks ?? "");
   const [saving, setSaving] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const draft = JSON.stringify({
+    identityId,
+    qualifier,
+    basis,
+    determinedOn,
+    determinedBy,
+    verificationLevel,
+    receivedAs,
+    remarks,
+  });
+  const [baseline] = useState(draft);
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: saving || creatingQuery !== null,
+    onClose,
+    isDirty: () => draft !== baseline || hasDateDraft(form.current),
+  });
   const [error, setError] = useState<string | null>(null);
 
   const ids = {
@@ -261,243 +281,255 @@ export function ReidentifyDialog({
   return (
     <>
       {createPortal(
-        <TaskDialog
-          title={dialogTitle}
-          className="seed-context-dialog reidentify-dialog"
-          returnFocusTo={returnFocusTo}
-          onClose={() => {
-            if (!saving && creatingQuery === null) onClose();
-          }}
-        >
-          <h3>{dialogTitle}</h3>
-          {recordLabel && (
-            <p className="field-help">
-              {isEditMode
-                ? t("reidentifyDialog.correctingMetadataForTheLatest", {
-                    recordLabel,
-                  })
-                : t("reidentifyDialog.recordANewBotanicalDetermination", {
-                    recordLabel,
-                  })}
-            </p>
-          )}
-          <form onSubmit={(event) => void submit(event)} noValidate>
-            {isEditMode ? (
-              <div className="field">
-                <span className="field-label">
-                  {t("reidentifyDialog.botanicalIdentity")}
-                </span>
-                <div className="identification-readonly-field">
-                  <BotanicalName
-                    label={formatQualifiedName(
-                      editing.botanical_identity.display_label,
-                      qualifier,
-                    )}
-                  />
+        <>
+          <TaskDialog
+            title={dialogTitle}
+            className="seed-context-dialog reidentify-dialog"
+            returnFocusTo={returnFocusTo}
+            dismissOnBackdrop
+            onClose={dismiss}
+          >
+            <h3>{dialogTitle}</h3>
+            {recordLabel && (
+              <p className="field-help">
+                {isEditMode
+                  ? t("reidentifyDialog.correctingMetadataForTheLatest", {
+                      recordLabel,
+                    })
+                  : t("reidentifyDialog.recordANewBotanicalDetermination", {
+                      recordLabel,
+                    })}
+              </p>
+            )}
+            <form
+              ref={form}
+              onSubmit={(event) => void submit(event)}
+              noValidate
+            >
+              {isEditMode ? (
+                <div className="field">
+                  <span className="field-label">
+                    {t("reidentifyDialog.botanicalIdentity")}
+                  </span>
+                  <div className="identification-readonly-field">
+                    <BotanicalName
+                      label={formatQualifiedName(
+                        editing.botanical_identity.display_label,
+                        qualifier,
+                      )}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <ReferencePicker
+                  id={ids.identity}
+                  label={t("reidentifyDialog.botanicalIdentity")}
+                  required
+                  disabled={saving || loadingIdentities}
+                  openOnFocus={false}
+                  placeholder={
+                    loadingIdentities
+                      ? t("reidentifyDialog.loadingBotanicalIdentities")
+                      : t("reidentifyDialog.searchBotanicalIdentities")
+                  }
+                  choices={choices}
+                  value={identityId}
+                  onChange={(nextId) => {
+                    setIdentityId(nextId);
+                  }}
+                  onCreate={(query) => {
+                    setCreatingQuery(query);
+                  }}
+                  createLabel={t("reidentifyDialog.createBotanicalIdentity")}
+                  help={t("reidentifyDialog.preFilledWithTheCurrent")}
+                />
+              )}
+
+              {previewName && (
+                <p className="field-help" aria-live="polite">
+                  {t("reidentifyDialog.displayedAs")}{" "}
+                  <BotanicalName label={previewName} />
+                </p>
+              )}
+
+              <div className="reidentify-dialog__grid">
+                <div className="field">
+                  <FieldLabel htmlFor={ids.qualifier} required>
+                    {t("reidentifyDialog.qualifier")}
+                  </FieldLabel>
+                  <select
+                    id={ids.qualifier}
+                    value={qualifier}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setQualifier(
+                        event.currentTarget.value as IdentificationQualifier,
+                      );
+                    }}
+                  >
+                    {QUALIFIER_OPTIONS.map((option) => (
+                      <option
+                        key={option.value}
+                        value={option.value}
+                        disabled={
+                          option.value === "sp" &&
+                          !spAllowed &&
+                          qualifier !== "sp"
+                        }
+                      >
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {spBlocked && (
+                    <p className="field-help" role="status">
+                      {SP_HINT}
+                    </p>
+                  )}
+                </div>
+
+                <div className="field">
+                  <FieldLabel htmlFor={ids.basis} required>
+                    {t("reidentifyDialog.basis")}
+                  </FieldLabel>
+                  <select
+                    id={ids.basis}
+                    value={basis}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setBasis(
+                        event.currentTarget.value as IdentificationBasis,
+                      );
+                    }}
+                  >
+                    {basisOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
-            ) : (
-              <ReferencePicker
-                id={ids.identity}
-                label={t("reidentifyDialog.botanicalIdentity")}
-                required
-                disabled={saving || loadingIdentities}
-                openOnFocus={false}
-                placeholder={
-                  loadingIdentities
-                    ? t("reidentifyDialog.loadingBotanicalIdentities")
-                    : t("reidentifyDialog.searchBotanicalIdentities")
-                }
-                choices={choices}
-                value={identityId}
-                onChange={(nextId) => {
-                  setIdentityId(nextId);
-                }}
-                onCreate={(query) => {
-                  setCreatingQuery(query);
-                }}
-                createLabel={t("reidentifyDialog.createBotanicalIdentity")}
-                help={t("reidentifyDialog.preFilledWithTheCurrent")}
-              />
-            )}
 
-            {previewName && (
-              <p className="field-help" aria-live="polite">
-                {t("reidentifyDialog.displayedAs")}{" "}
-                <BotanicalName label={previewName} />
-              </p>
-            )}
-
-            <div className="reidentify-dialog__grid">
-              <div className="field">
-                <FieldLabel htmlFor={ids.qualifier} required>
-                  {t("reidentifyDialog.qualifier")}
-                </FieldLabel>
-                <select
-                  id={ids.qualifier}
-                  value={qualifier}
-                  disabled={saving}
-                  onChange={(event) => {
-                    setQualifier(
-                      event.currentTarget.value as IdentificationQualifier,
-                    );
-                  }}
-                >
-                  {QUALIFIER_OPTIONS.map((option) => (
-                    <option
-                      key={option.value}
-                      value={option.value}
-                      disabled={
-                        option.value === "sp" &&
-                        !spAllowed &&
-                        qualifier !== "sp"
-                      }
-                    >
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                {spBlocked && (
-                  <p className="field-help" role="status">
-                    {SP_HINT}
-                  </p>
-                )}
-              </div>
-
-              <div className="field">
-                <FieldLabel htmlFor={ids.basis} required>
-                  {t("reidentifyDialog.basis")}
-                </FieldLabel>
-                <select
-                  id={ids.basis}
-                  value={basis}
-                  disabled={saving}
-                  onChange={(event) => {
-                    setBasis(event.currentTarget.value as IdentificationBasis);
-                  }}
-                >
-                  {basisOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <PartialDateField
-              id={ids.date}
-              label={t("reidentifyDialog.determinedOn")}
-              hidePrecisionLabel
-              value={determinedOn}
-              disabled={saving}
-              onChange={(nextDate) => {
-                setDeterminedOn(nextDate);
-              }}
-            />
-
-            <div className="reidentify-dialog__grid">
-              <div className="field">
-                <label htmlFor={ids.determinedBy}>
-                  {t("reidentifyDialog.determinedBy")}
-                </label>
-                <input
-                  id={ids.determinedBy}
-                  type="text"
-                  maxLength={200}
-                  value={determinedBy}
-                  disabled={saving}
-                  placeholder={t("reidentifyDialog.optionalPersonOrSource")}
-                  onChange={(event) => {
-                    setDeterminedBy(event.currentTarget.value);
-                  }}
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor={ids.vlev}>
-                  {t("reidentifyDialog.verificationLevelItf2")}
-                </label>
-                <select
-                  id={ids.vlev}
-                  value={verificationLevel}
-                  disabled={saving}
-                  onChange={(event) => {
-                    setVerificationLevel(event.currentTarget.value);
-                  }}
-                >
-                  <option value="">{t("reidentifyDialog.notRecorded")}</option>
-                  {VERIFICATION_LEVEL_OPTIONS.map((option) => (
-                    <option key={option.value} value={String(option.value)}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="field">
-              <label className="checkbox-label" htmlFor={ids.receivedAs}>
-                <input
-                  id={ids.receivedAs}
-                  type="checkbox"
-                  checked={receivedAs}
-                  disabled={saving}
-                  onChange={(event) => {
-                    setReceivedAs(event.currentTarget.checked);
-                  }}
-                />
-                <span>{t("reidentifyDialog.receivedUnderThisNameVendor")}</span>
-              </label>
-            </div>
-
-            <div className="field">
-              <label htmlFor={ids.remarks}>
-                {t("reidentifyDialog.remarks")}
-              </label>
-              <textarea
-                id={ids.remarks}
-                rows={3}
-                maxLength={20000}
-                value={remarks}
+              <PartialDateField
+                id={ids.date}
+                label={t("reidentifyDialog.determinedOn")}
+                hidePrecisionLabel
+                value={determinedOn}
                 disabled={saving}
-                placeholder={t(
-                  "reidentifyDialog.diagnosticFeaturesFlowerCharactersKey",
-                )}
-                onChange={(event) => {
-                  setRemarks(event.currentTarget.value);
+                onChange={(nextDate) => {
+                  setDeterminedOn(nextDate);
                 }}
               />
-              <FieldHelp id={`${ids.remarks}-help`}>
-                {t("reidentifyDialog.optionalNotesRetainedOnThis")}
-              </FieldHelp>
-            </div>
 
-            {error && (
-              <p id={ids.error} className="form-error" role="alert">
-                {error}
-              </p>
-            )}
+              <div className="reidentify-dialog__grid">
+                <div className="field">
+                  <label htmlFor={ids.determinedBy}>
+                    {t("reidentifyDialog.determinedBy")}
+                  </label>
+                  <input
+                    id={ids.determinedBy}
+                    type="text"
+                    maxLength={200}
+                    value={determinedBy}
+                    disabled={saving}
+                    placeholder={t("reidentifyDialog.optionalPersonOrSource")}
+                    onChange={(event) => {
+                      setDeterminedBy(event.currentTarget.value);
+                    }}
+                  />
+                </div>
 
-            <div className="dialog-actions">
-              <button
-                type="button"
-                className="button--secondary"
-                disabled={saving}
-                onClick={onClose}
-              >
-                {t("reidentifyDialog.cancel")}
-              </button>
-              <button type="submit" disabled={saving || !csrfToken}>
-                {saving
-                  ? t("reidentifyDialog.saving")
-                  : isEditMode
-                    ? t("reidentifyDialog.saveDetails")
-                    : t("reidentifyDialog.saveIdentification")}
-              </button>
-            </div>
-          </form>
-        </TaskDialog>,
+                <div className="field">
+                  <label htmlFor={ids.vlev}>
+                    {t("reidentifyDialog.verificationLevelItf2")}
+                  </label>
+                  <select
+                    id={ids.vlev}
+                    value={verificationLevel}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setVerificationLevel(event.currentTarget.value);
+                    }}
+                  >
+                    <option value="">
+                      {t("reidentifyDialog.notRecorded")}
+                    </option>
+                    {VERIFICATION_LEVEL_OPTIONS.map((option) => (
+                      <option key={option.value} value={String(option.value)}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="field">
+                <label className="checkbox-label" htmlFor={ids.receivedAs}>
+                  <input
+                    id={ids.receivedAs}
+                    type="checkbox"
+                    checked={receivedAs}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setReceivedAs(event.currentTarget.checked);
+                    }}
+                  />
+                  <span>
+                    {t("reidentifyDialog.receivedUnderThisNameVendor")}
+                  </span>
+                </label>
+              </div>
+
+              <div className="field">
+                <label htmlFor={ids.remarks}>
+                  {t("reidentifyDialog.remarks")}
+                </label>
+                <textarea
+                  id={ids.remarks}
+                  rows={3}
+                  maxLength={20000}
+                  value={remarks}
+                  disabled={saving}
+                  placeholder={t(
+                    "reidentifyDialog.diagnosticFeaturesFlowerCharactersKey",
+                  )}
+                  onChange={(event) => {
+                    setRemarks(event.currentTarget.value);
+                  }}
+                />
+                <FieldHelp id={`${ids.remarks}-help`}>
+                  {t("reidentifyDialog.optionalNotesRetainedOnThis")}
+                </FieldHelp>
+              </div>
+
+              {error && (
+                <p id={ids.error} className="form-error" role="alert">
+                  {error}
+                </p>
+              )}
+
+              <div className="dialog-actions">
+                <button
+                  type="button"
+                  className="button--secondary"
+                  disabled={saving}
+                  onClick={dismiss}
+                >
+                  {t("reidentifyDialog.cancel")}
+                </button>
+                <button type="submit" disabled={saving || !csrfToken}>
+                  {saving
+                    ? t("reidentifyDialog.saving")
+                    : isEditMode
+                      ? t("reidentifyDialog.saveDetails")
+                      : t("reidentifyDialog.saveIdentification")}
+                </button>
+              </div>
+            </form>
+          </TaskDialog>
+          {discardDialog}
+        </>,
         document.body,
       )}
 

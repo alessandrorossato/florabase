@@ -23,6 +23,8 @@ MAX_COMPRESSION_RATIO = 100
 _CHUNK_SIZE = 64 * 1024
 _XML_DANGEROUS_MARKERS = (b"<!DOCTYPE", b"<!ENTITY")
 _XLSX_MAGIC = b"PK\x03\x04"
+_CSV_DELIMITERS = (",", ";")
+_DELIMITER_SAMPLE_ROWS = 20
 
 SheetFormat = Literal["csv", "xlsx"]
 
@@ -68,6 +70,9 @@ class ParsedSheet:
     header_row: int
     columns: list[ParsedColumn]
     rows: list[ParsedRow]
+    # True for a CSV separated by semicolons: spreadsheet programs write one where the comma is
+    # the decimal separator.
+    semicolon_separated: bool = False
 
 
 def _detect_format(data: bytes, filename: str | None) -> SheetFormat:
@@ -169,6 +174,7 @@ def _finalize_grid(
     selected_sheet: str | None,
     raw_rows: list[tuple[int, list[SheetCell]]],
     header_row: int | None,
+    semicolon_separated: bool = False,
 ) -> ParsedSheet:
     if header_row is not None and not (1 <= header_row <= MAX_HEADER_ROW):
         raise SheetFormatError(f"Header row must be between 1 and {MAX_HEADER_ROW}")
@@ -253,7 +259,50 @@ def _finalize_grid(
         header_row=effective_header_row,
         columns=columns,
         rows=parsed_rows,
+        semicolon_separated=semicolon_separated,
     )
+
+
+def _delimiter_fit(content: str, delimiter: str, header_row: int | None) -> tuple[bool, int, int]:
+    """Whether a sample reads cleanly, how many rows are as wide as the header, and that width."""
+    header_width = 0
+    same_width = 0
+    sampled = 0
+    reader = csv.reader(io.StringIO(content, newline=""), delimiter=delimiter, strict=True)
+    try:
+        for row_number, cells in enumerate(reader, start=1):
+            filled = any(cell.strip() for cell in cells)
+            if header_width == 0:
+                if row_number > MAX_HEADER_ROW:
+                    break
+                # A chosen header row counts even when it holds only separators.
+                if filled if header_row is None else row_number == header_row:
+                    header_width = len(cells)
+                continue
+            if filled:
+                sampled += 1
+                same_width += len(cells) == header_width
+                if sampled == _DELIMITER_SAMPLE_ROWS:
+                    break
+    except csv.Error:
+        # Either the wrong separator, such as a comma for `"a";"b"`, or a malformed file, which
+        # the real parse reports.
+        return False, same_width, header_width
+    return True, same_width, header_width
+
+
+def _detect_delimiter(content: str, header_row: int | None) -> str:
+    """The separator that splits the header row, or a comma when neither does.
+
+    When both split it, the one that reads without errors wins, then the one with more data rows
+    as wide as the header, then the one that gives more columns, then the semicolon: text and
+    decimals often hold a comma, seldom a semicolon.
+    """
+    fits = {
+        delimiter: _delimiter_fit(content, delimiter, header_row) for delimiter in _CSV_DELIMITERS
+    }
+    splitting = [delimiter for delimiter in reversed(_CSV_DELIMITERS) if fits[delimiter][2] > 1]
+    return max(splitting, key=lambda delimiter: fits[delimiter], default=",")
 
 
 def _parse_csv_sheet(data: bytes, header_row: int | None) -> ParsedSheet:
@@ -261,15 +310,16 @@ def _parse_csv_sheet(data: bytes, header_row: int | None) -> ParsedSheet:
         content = data.decode("utf-8-sig")
     except UnicodeDecodeError as error:
         raise SheetFormatError("CSV must be UTF-8") from error
+    delimiter = _detect_delimiter(content, header_row)
     raw_rows: list[tuple[int, list[SheetCell]]] = []
     nonblank_after_header_floor = 0
     try:
-        reader = csv.reader(io.StringIO(content, newline=""), strict=True)
+        reader = csv.reader(io.StringIO(content, newline=""), delimiter=delimiter, strict=True)
         for row_number, cells in enumerate(reader, start=1):
             if row_number > MAX_SCANNED_ROWS:
                 raise SheetFormatError(f"Spreadsheet exceeds {MAX_SCANNED_ROWS} rows")
             if len(cells) > MAX_COLUMNS:
-                # Allow trailing empty commas only if non-empty cells stay within MAX_COLUMNS.
+                # Allow trailing separators only if non-empty cells stay within MAX_COLUMNS.
                 if any(cell.strip() for cell in cells[MAX_COLUMNS:]):
                     raise SheetFormatError(f"Spreadsheet exceeds {MAX_COLUMNS} columns")
                 cells = cells[:MAX_COLUMNS]
@@ -289,6 +339,7 @@ def _parse_csv_sheet(data: bytes, header_row: int | None) -> ParsedSheet:
         selected_sheet=None,
         raw_rows=raw_rows,
         header_row=header_row,
+        semicolon_separated=delimiter == ";",
     )
 
 

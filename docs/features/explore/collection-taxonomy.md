@@ -163,6 +163,8 @@ stateless session HMAC token). Every checked identity receives one outcome:
   installed snapshot. Preview explains why in plain language, lists up to three candidate taxa, and
   links directly to the identity's Taxonomy panel (`?tab=taxonomy`) so the operator can inspect and
   confirm or reconcile the name manually ([ADR 0007](../../decisions/0007-accepted-name-reconciliation.md)).
+- **`excluded` (Excluded from WFO):** The owner excluded WFO on this identity. Recheck leaves it alone;
+  the row appears only when there are such identities.
 - **`unavailable`:** The local WFO reference index is missing or still being prepared; Preview
   reports this once with no rows and no changes can be applied.
 

@@ -13,6 +13,7 @@ import {
   type FormError,
 } from "../components/form/formErrors";
 import { TaskDialog } from "../components/TaskDialog";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import {
   conflictExistingId,
   createBotanicalIdentity,
@@ -53,6 +54,12 @@ export function IdentityCreateDialog({
   const [names, setNames] = useState(() => blankIdentityNames(initialName));
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<FormError[]>([]);
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: saving,
+    onClose,
+    isDirty: () =>
+      JSON.stringify(names) !== JSON.stringify(blankIdentityNames(initialName)),
+  });
 
   async function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
@@ -123,47 +130,49 @@ export function IdentityCreateDialog({
 
   // Portalled so its form is never nested inside the record form that opened it.
   return createPortal(
-    <TaskDialog
-      title={t("identityCreateDialog.createBotanicalIdentity")}
-      className="seed-context-dialog identity-create-dialog"
-      returnFocusTo={picker}
-      onClose={() => {
-        if (!saving) onClose();
-      }}
-    >
-      <FormLayout
-        errors={errors}
-        pending={saving}
-        onSubmit={(event) => void submit(event)}
-        header={<h2>{t("identityCreateDialog.createBotanicalIdentity")}</h2>}
-        cancel={
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={saving}
-            onClick={onClose}
-          >
-            {t("identityCreateDialog.cancel")}
-          </button>
-        }
-        submit={
-          <button type="submit" className="button--primary" disabled={saving}>
-            {saving
-              ? t("identityCreateDialog.creating")
-              : t("identityCreateDialog.createIdentity")}
-          </button>
-        }
+    <>
+      <TaskDialog
+        title={t("identityCreateDialog.createBotanicalIdentity")}
+        className="seed-context-dialog identity-create-dialog"
+        returnFocusTo={picker}
+        dismissOnBackdrop
+        onClose={dismiss}
       >
-        <IdentityNameFields
-          values={names}
-          onChange={(patch) => {
-            setNames((current) => ({ ...current, ...patch }));
-          }}
-          disabled={saving}
-          suggestWith={capability}
-        />
-      </FormLayout>
-    </TaskDialog>,
+        <FormLayout
+          errors={errors}
+          pending={saving}
+          onSubmit={(event) => void submit(event)}
+          header={<h2>{t("identityCreateDialog.createBotanicalIdentity")}</h2>}
+          cancel={
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={saving}
+              onClick={dismiss}
+            >
+              {t("identityCreateDialog.cancel")}
+            </button>
+          }
+          submit={
+            <button type="submit" className="button--primary" disabled={saving}>
+              {saving
+                ? t("identityCreateDialog.creating")
+                : t("identityCreateDialog.createIdentity")}
+            </button>
+          }
+        >
+          <IdentityNameFields
+            values={names}
+            onChange={(patch) => {
+              setNames((current) => ({ ...current, ...patch }));
+            }}
+            disabled={saving}
+            suggestWith={capability}
+          />
+        </FormLayout>
+      </TaskDialog>
+      {discardDialog}
+    </>,
     document.body,
   );
 }

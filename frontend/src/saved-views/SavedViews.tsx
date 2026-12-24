@@ -18,6 +18,7 @@ import {
 import { Icon } from "../components/Icon";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { listAllSavedViews } from "./allViews";
 import {
   createSavedView,
@@ -149,6 +150,13 @@ export function SavedViews({
     target?.focus({ preventScroll: true });
   }, [saves]);
 
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: pending,
+    onClose: () => {
+      setAction(null);
+    },
+    isDirty: () => name !== (action?.kind === "rename" ? action.view.name : ""),
+  });
   function begin(next: Action) {
     setError(null);
     setNotice(null);
@@ -466,9 +474,10 @@ export function SavedViews({
       {action && (
         <TaskDialog
           title={actionTitles[action.kind]}
-          onClose={() => {
-            if (!pending) setAction(null);
-          }}
+          dismissOnBackdrop={
+            action.kind === "create" || action.kind === "rename"
+          }
+          onClose={dismiss}
         >
           <form
             onSubmit={(event) => {
@@ -526,9 +535,7 @@ export function SavedViews({
                 type="button"
                 className="button--secondary"
                 disabled={pending}
-                onClick={() => {
-                  setAction(null);
-                }}
+                onClick={dismiss}
               >
                 {t("savedViews.cancel")}
               </button>
@@ -536,6 +543,7 @@ export function SavedViews({
           </form>
         </TaskDialog>
       )}
+      {discardDialog}
     </>
   );
 }

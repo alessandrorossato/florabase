@@ -310,7 +310,16 @@ describe("READ-CACHE-001 read cache", () => {
     await expect(
       cachedRead(SCOPE_A, PATH, () => Promise.resolve(["new"])),
     ).resolves.toEqual(["new"]);
+    // The read saves its copy when the page is idle. Storage must refuse that one too: once
+    // restored it would keep it.
+    await vi.waitFor(
+      () => {
+        expect(full).toHaveBeenCalledTimes(1);
+      },
+      { timeout: 5_000 },
+    );
     await writeCached(SCOPE_A, PATH, ["new"]);
+    expect(full).toHaveBeenCalledTimes(2);
     full.mockRestore();
     expect(await readCached(SCOPE_A, PATH)).toBeUndefined();
   });

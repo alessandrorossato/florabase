@@ -1,10 +1,15 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { answerDiscard, clickOutside } from "../test/discard";
 import { browserBack } from "../test/history";
 import { useEditRoute } from "./useEditRoute";
-import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard";
+import { TaskDialog } from "./TaskDialog";
+import {
+  useFormDismissal,
+  useUnsavedChangesGuard,
+} from "./useUnsavedChangesGuard";
 
 afterEach(() => {
   cleanup();
@@ -155,4 +160,81 @@ test("useEditRoute intercepts browser Back when dirty and opens ConfirmDialog", 
     screen.queryByRole("dialog", { name: "Edit record" }),
   ).not.toBeInTheDocument();
   expect(window.location.hash).toBe("#/records/1");
+});
+
+function FormHarness({
+  open = true,
+  busy = false,
+  onClose,
+}: {
+  open?: boolean;
+  busy?: boolean;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState("");
+  const { dismiss, discardDialog } = useFormDismissal({
+    open,
+    busy,
+    isDirty: () => name !== "",
+    onClose,
+  });
+  return (
+    <>
+      {open && (
+        <TaskDialog title="Form" dismissOnBackdrop onClose={dismiss}>
+          <input
+            aria-label="Name"
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+            }}
+          />
+        </TaskDialog>
+      )}
+      {discardDialog}
+    </>
+  );
+}
+
+test("a form dialog closes clean, asks when changed and stays while it saves", async () => {
+  const onClose = vi.fn();
+  const user = userEvent.setup();
+  const view = render(<FormHarness onClose={onClose} />);
+  const form = screen.getByRole("dialog", { name: "Form" });
+  clickOutside(form);
+  expect(onClose).toHaveBeenCalledOnce();
+  await user.type(screen.getByLabelText("Name"), "Basil");
+  view.rerender(<FormHarness busy onClose={onClose} />);
+  clickOutside(form);
+  expect(screen.getAllByRole("dialog")).toEqual([form]);
+  view.rerender(<FormHarness onClose={onClose} />);
+  await user.keyboard("{Escape}");
+  await answerDiscard(user, "discard");
+  expect(onClose).toHaveBeenCalledTimes(2);
+});
+
+test("the question goes away with a form that something else closed", async () => {
+  const onClose = vi.fn();
+  const user = userEvent.setup();
+  const view = render(<FormHarness onClose={onClose} />);
+  await user.type(screen.getByLabelText("Name"), "Basil");
+  clickOutside(screen.getByRole("dialog"));
+  expect(screen.getAllByRole("dialog")).toHaveLength(2);
+  view.rerender(<FormHarness open={false} onClose={onClose} />);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  view.rerender(<FormHarness onClose={onClose} />);
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+test("a text selection dragged out of a field does not close the form", () => {
+  const onClose = vi.fn();
+  render(<FormHarness onClose={onClose} />);
+  const form = screen.getByRole("dialog");
+  fireEvent.pointerDown(screen.getByLabelText("Name"));
+  clickOutside(form);
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.pointerDown(form, { clientX: -10, clientY: -10 });
+  clickOutside(form);
+  expect(onClose).toHaveBeenCalledOnce();
 });

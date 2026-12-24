@@ -154,6 +154,8 @@ class RecheckCounts(BaseModel):
     link: int = 0
     wcvp: int = 0
     review: int = 0
+    # Left alone because the owner excluded WFO on the record.
+    excluded: int = 0
 
 
 class TaxonomyRecheckPreviewRequest(BaseModel):

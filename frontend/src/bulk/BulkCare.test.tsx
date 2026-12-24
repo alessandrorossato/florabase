@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import {
   cleanup,
   render,
@@ -452,4 +453,54 @@ test("events Saved Views accept care category and keep existing three categories
   ).toBe(
     "#/events?category=care&category=observations&category=cultivation&category=status",
   );
+});
+
+test("the care form asks before it drops changes and stays open while it logs", async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  render(
+    <AuthContext.Provider value={authValue}>
+      <BulkCareDialog
+        targets={{
+          mode: "location",
+          locationId: "loc",
+          locationLabel: "Greenhouse",
+        }}
+        onClose={onClose}
+        onSuccess={vi.fn()}
+      />
+    </AuthContext.Provider>,
+  );
+  const dialog = screen.getByRole("dialog");
+  clickOutside(dialog);
+  expect(onClose).toHaveBeenCalledOnce();
+  await user.type(screen.getByLabelText("Notes"), "Half dose");
+  clickOutside(dialog);
+  await answerDiscard(user, "keep");
+  expect(onClose).toHaveBeenCalledOnce();
+
+  vi.mocked(careApi.previewBulkCare).mockResolvedValueOnce({
+    kind: "watering",
+    occurred_on: null,
+    notes: "Half dose",
+    location_label: "Greenhouse",
+    sublocation_count: 0,
+    total_count: 1,
+    log_count: 1,
+    plant_count: 1,
+    plant_group_count: 0,
+    skipped_count: 0,
+    can_apply: true,
+    target_signature: "c".repeat(64),
+    rows: [],
+  });
+  vi.mocked(careApi.applyBulkCare).mockReturnValueOnce(
+    new Promise(() => undefined),
+  );
+  await user.click(screen.getByRole("button", { name: "Preview care log" }));
+  await user.click(await screen.findByRole("button", { name: /^Log for/ }));
+  clickOutside(dialog);
+  await user.keyboard("{Escape}");
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
 });

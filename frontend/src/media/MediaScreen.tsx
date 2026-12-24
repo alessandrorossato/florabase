@@ -26,6 +26,7 @@ import {
   openProtectedTab,
   ProtectedTabBlockedError,
 } from "../auth/api";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EmptyState } from "../components/WorkspaceUI";
 import { RecordNotFound } from "../components/RecordNotFound";
@@ -264,6 +265,8 @@ export function MediaScreen({
     null,
   );
   const [editingLink, setEditingLink] = useState<MediaLink | null>(null);
+  const [linkEdited, setLinkEdited] = useState(false);
+  if (!editingLink && linkEdited) setLinkEdited(false);
   const [pending, setPending] = useState(false);
   const [openingOriginal, setOpeningOriginal] = useState(false);
   const [originalError, setOriginalError] = useState<string | null>(null);
@@ -519,6 +522,17 @@ export function MediaScreen({
       navigateMedia(mediaDetailHash(asset.id));
     else setSelected(asset);
   }
+  const { dismiss: dismissLink, discardDialog: discardLink } = useFormDismissal(
+    {
+      open: editingLink !== null,
+      busy: pending,
+      isDirty: () => linkEdited,
+      onClose: () => {
+        setEditingLink(null);
+        setError(null);
+      },
+    },
+  );
   async function saveLink(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingLink) return;
@@ -1228,14 +1242,15 @@ export function MediaScreen({
       {editingLink && (
         <PhotoDialog
           title={t("mediaScreen.editRecordLinkDetails")}
-          onClose={() => {
-            if (!pending) {
-              setEditingLink(null);
-              setError(null);
-            }
-          }}
+          dismissOnBackdrop
+          onClose={dismissLink}
         >
-          <form onSubmit={(event) => void saveLink(event)}>
+          <form
+            onSubmit={(event) => void saveLink(event)}
+            onChange={() => {
+              setLinkEdited(true);
+            }}
+          >
             <p>{editingLink.target_label}</p>
             <div className="field">
               <label htmlFor="media-edit-caption">
@@ -1277,10 +1292,7 @@ export function MediaScreen({
                 type="button"
                 className="button--secondary"
                 disabled={pending}
-                onClick={() => {
-                  setEditingLink(null);
-                  setError(null);
-                }}
+                onClick={dismissLink}
               >
                 {t("mediaScreen.cancel")}
               </button>
@@ -1288,6 +1300,7 @@ export function MediaScreen({
           </form>
         </PhotoDialog>
       )}
+      {discardLink}
       {removing && detail && (
         <ConfirmDialog
           title={
