@@ -2,6 +2,25 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), and milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — Account page and spreadsheet import (`fix/settings-account-import`)
+
+- From `c183857d` (writer `claude-settings-account-import`); frontend, tests and documentation only,
+  no migration, no contract change.
+- **Account:** the dark band was the form action bar, painted with the page colour on a card. The bar
+  now reads `--form-surface`, set by the settings cards, dialogs and Record steps. Password is on the
+  left, tokens and devices on the right; one column below 80rem. At 1853x927 with no token and one
+  device the page fits without scrolling (it was 1330 px high).
+- **Import a spreadsheet:** the row type comes first and shows the useful columns, an example table and
+  **Download example**, a static `.xlsx` per type. The backend suite runs the same files through the
+  real mapping and check; both suites pin their SHA-256. The per-type CSV import and export are in a
+  closed **Advanced** block.
+- Checked in Chromium, desktop and phone, dark and light, and all six steps with the downloaded
+  Seed lot example. Checks: `make format-check`, `make lint`, `make typecheck`, `make doc-links`, all
+  frontend tests (2,308) and `test_import_wizard.py` (25). FULL not run.
+- Open: a CSV separated by semicolons (Excel in Italian) is read as one column; it needs a backend
+  change. Without the WFO source, the names step shows a general server error, as before; the import
+  still works.
+
 ## 2026-12-23 — PostgreSQL 18.7 (`fix/postgres-18-7`)
 
 - Image `18.7-alpine3.24-florabase.10` from the upstream tag `18.7-alpine3.24` (52 CVEs fixed in the

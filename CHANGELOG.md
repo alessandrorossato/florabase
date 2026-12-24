@@ -26,6 +26,9 @@ to know.
 
 ### Changed
 
+- **Clearer spreadsheet import and Account page:** the first step of **Import a spreadsheet** shows
+  which columns to prepare, with an Excel example to download; the CSV files by item type are under
+  **Advanced**. On a computer, Account shows password, tokens and devices side by side.
 - **Public demo shows only what works:** pages, record menus and the command palette of a read-only
   demo no longer offer actions that cannot be saved, such as New, Edit or Add photo. Addresses of
   forms open the page they belong to. Nothing changes in a normal installation.
