@@ -79,6 +79,9 @@ function bindMarkerInteractions(
     }
   });
 }
+function hasSize(container: HTMLElement | null) {
+  return Boolean(container?.clientWidth && container.clientHeight);
+}
 function fitSites(map: LeafletMap, sites: MapPoint[]) {
   if (sites.length)
     map.fitBounds(latLngBounds(sites.map(position)), {
@@ -111,6 +114,8 @@ export function ProvenanceMap({
   const markersRef = useRef<Map<string, LeafletMarker>>(new Map());
   const onSelectRef = useRef(onSelect);
   const lastBoundsRef = useRef("");
+  // Sites to frame once a map in a hidden phone pane is shown and has a size.
+  const pendingFitRef = useRef<MapPoint[] | null>(null);
   const lastSelectedRef = useRef<string | null>(null);
   const slotsRef = useRef<Map<string, HTMLElement>>(new Map());
   // The site whose tooltip is open, and (after a short pause) the one whose photos show.
@@ -147,8 +152,12 @@ export function ProvenanceMap({
       if (!basemap.signal.aborted) setLocalError(true);
     });
     const resize = () => {
-      if (container.clientWidth > 0 && container.clientHeight > 0)
-        map.invalidateSize({ pan: false, animate: false });
+      if (!hasSize(container)) return;
+      map.invalidateSize({ pan: false, animate: false });
+      if (pendingFitRef.current) {
+        fitSites(map, pendingFitRef.current);
+        pendingFitRef.current = null;
+      }
     };
     const observer =
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
@@ -254,6 +263,7 @@ export function ProvenanceMap({
       .join("|");
     if (boundsKey !== lastBoundsRef.current) {
       fitSites(map, sites);
+      pendingFitRef.current = hasSize(containerRef.current) ? null : sites;
       lastBoundsRef.current = boundsKey;
     }
   }, [sites]);
