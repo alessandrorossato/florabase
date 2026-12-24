@@ -458,7 +458,7 @@ def test_the_most_useful_failure_is_reported(
     monkeypatch.setattr(online_sources, "current_wikidata_item", lambda *_a: item)
     monkeypatch.setattr(online_sources, "online_enrichment_languages", lambda *_a: ["en", "it"])
     read = {"it": ReadArticle("Acero", False)}
-    monkeypatch.setattr(online_sources.species_articles_service, "articles_read", lambda *_a: read)
+    monkeypatch.setattr("florabase.species_articles.service.articles_read", lambda *_a: read)
     context = RunContext(MagicMock(), None, MagicMock(), MagicMock())
     identity = BotanicalIdentity(id=IDENTITY_ID, scientific_name="Acer")
     assert source._save_articles(context, identity).reason_code == reason

@@ -69,7 +69,7 @@ class _Wikipedia:
                 self.openings.append(req)
                 if self.openings_failure is not None:
                     return self.openings_failure
-                page = {
+                page: dict[str, Any] = {
                     "title": "Acer (genus)",
                     "revisions": [{"revid": 7, "timestamp": "2026-11-02T08:15:00Z"}],
                     "extract": "Acer is a genus of trees. They are maples. There are many.",
