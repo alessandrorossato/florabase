@@ -210,9 +210,14 @@ make uat-instance-up PROFILE=showcase
 make uat-instance-seed PHOTOS=/absolute/pack/directory # Without PHOTOS: online references only
 ```
 
-The curated files are `scripts/fixtures/showcase/content.json` and `photos.json`; after a change run
+The texts on the **About** tab are frozen Wikipedia articles in
+`scripts/fixtures/showcase/articles.json`; filling an instance never asks Wikipedia. To take new
+versions, run `scripts/showcase_articles.py fetch` in the backend image with
+`FLORABASE_WFO_SNAPSHOT_PATH` set: about 110 requests, two seconds apart.
+
+The curated files are `content.json`, `photos.json` and `articles.json` in that folder; after a change run
 `python3 scripts/showcase_plan.py credits`, `python3 scripts/test-showcase.py` and
-`make showcase-dataset-check`. Photo credits are in
+`make showcase-dataset-check`. Photo and text credits are in
 [`CREDITS.md`](../../../scripts/fixtures/showcase/CREDITS.md). The plan and its limits are in the
 [DEMO-002 record](../../archive/DEMO-002/demo-002-plan.md).
 

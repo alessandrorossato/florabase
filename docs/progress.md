@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — Species article, part 2 (`ENRICHMENT-009`)
+
+- On `feat/enrichment-009-lot2`, on top of part 1 (writer `claude-enrichment-009`; migration
+  `20261224_0065`: table `taxon_summaries`, and `identity_articles.wikidata_item` may be empty). The
+  **About** tab explains order, family and genus, lets the owner pick another article that survives
+  refreshes, and opens the article in another configured language.
+- The showcase and the public demo read frozen texts (`articles.json`, credits in `CREDITS.md`).
+- Tried against the real services with *Arbutus unedo* and *Olea europaea* in Italian and English.
+- Golden baselines: one more empty table in both profiles.
+- CHECKS_PLACEHOLDER
+
 ## 2026-12-24 — Species article and notes, part 1 (`ENRICHMENT-009`)
 
 - On `feat/enrichment-009` from `origin/main` `834c3225` (writer `claude-enrichment-009`; migration
@@ -17,7 +28,6 @@
 - Golden baselines: three empty tables in both profiles. The comprehensive baseline also takes the
   native-range proposal and application hashes of the `v3` country crosswalk that beta.16 introduced;
   that manual check had not been run since.
-- Open: part 2 (classification explained, choosing another article, another language, demo articles).
 
 ## 2026-12-24 — v0.1.0-beta.16 publication record
 

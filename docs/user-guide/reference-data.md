@@ -107,6 +107,16 @@ after that the tab makes no request, and the app can show it offline. **Check fo
 asks Wikipedia again. If that fails, the saved version stays. For an identity you added before this
 tab existed, press **Get the article**.
 
+If the article says little or is not the right one, press **Use a different article** and write its
+title or paste its address. For example, the English article *Olea europaea* is short, while
+*Olive* is complete. Florabase keeps to your choice when it updates; **Use the automatic article**
+goes back. When your languages in **Data sources** include another one with an article,
+**Read in …** opens it. Nothing is translated by a machine.
+
+**Where it belongs** explains the order, the family and the genus in a sentence or two each. It
+needs a confirmed World Flora Online link. For an identity you already had, press **Refresh all
+sources** once.
+
 You cannot edit the article. **My notes** is your own text about the species: only you change it, and
 a new version of the article never touches it. Notes are included in the data export and in backups.
 When you merge two identities, their notes are joined.

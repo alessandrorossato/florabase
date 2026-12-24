@@ -204,6 +204,10 @@
     gap: var(--space-3);
   }
 
+  .identity-about__check + .identity-about__check {
+    margin-top: var(--space-3);
+  }
+
   .identity-about__check p {
     margin: 0;
   }

@@ -65,7 +65,7 @@ def opening_sentences(text: str) -> str:
 
     Botanical text is full of dots that end nothing: "Tourn. ex L.", "F. carica".
     """
-    clean = " ".join(_EMPTY_BRACKETS_RE.sub("", text).split())
+    clean = " ".join(_EMPTY_BRACKETS_RE.sub("", text).split()).replace("( ", "(")
     ends: list[int] = []
     for match in _SENTENCE_END_RE.finditer(clean):
         before = clean[: match.end()]
@@ -97,7 +97,9 @@ def _claimed_wfo_ids(entity: Mapping[str, object]) -> set[str]:
     return found
 
 
-def _titles_by_taxon(client: OnlineHttpClient, wfo_ids: Sequence[str]) -> dict[str, dict[str, str]]:
+def _titles_by_taxon(
+    client: OnlineHttpClient, wfo_ids: Sequence[str], languages: Sequence[str]
+) -> dict[str, dict[str, str]]:
     """Wikipedia titles per WFO id and language; a taxon with two items has none."""
     # The search joins alternatives of one keyword, so all taxa take a single request.
     statement = "|".join(f"P7715={wfo_id}" for wfo_id in wfo_ids)
@@ -130,6 +132,7 @@ def _titles_by_taxon(client: OnlineHttpClient, wfo_ids: Sequence[str]) -> dict[s
                 "action": "wbgetentities",
                 "ids": "|".join(items),
                 "props": "claims|sitelinks",
+                "sitefilter": "|".join(f"{language}wiki" for language in languages),
                 "format": "json",
             },
         )
@@ -222,7 +225,7 @@ def fetch_openings(
     }
     if not names:
         return []
-    titles = _titles_by_taxon(client, list(names))
+    titles = _titles_by_taxon(client, list(names), languages)
     result: list[TaxonOpening] = []
     for language in languages:
         wanted = {

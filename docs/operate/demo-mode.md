@@ -126,6 +126,9 @@ Safety invariants enforced by `--demo-target`:
 - Runs local WFO/WCVP enrichment via the real `POST /api/v1/enrichment/run` endpoint when local
   reference databases are mounted, imports the validated static GBIF pack (if supplied), and
   pre-warms/verifies all 95 photo thumbnails before exiting `0`.
+- The Wikipedia texts of the **About** tab come from `scripts/fixtures/showcase/articles.json`, with
+  their credits in `CREDITS.md` beside it. The demo keeps online sources off and its notes and
+  article choices are read-only, so no visitor makes it ask Wikipedia.
 - Static GBIF packs are fetched once politely from an operator workstation with
   `scripts/showcase_gbif_pack.py fetch --out gbif-grids.json` (identifying itself with the repository
   URL in `User-Agent`, recording fetch date, source, and GBIF attribution) and validated strictly
