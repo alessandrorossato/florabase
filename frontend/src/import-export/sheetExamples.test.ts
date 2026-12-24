@@ -15,11 +15,54 @@ const rowDigests: Record<SheetRecordType, string> = {
     "8caa1381e120738ab085876c417c2e8c1da76681be0cfcd93b297d3636be1b76",
 };
 const workbookDigests: Record<SheetRecordType, string> = {
-  plants: "1dc359dc168efac700d204a65f0ba8f6ebbd378a61501d794f6749278611cd78",
+  plants: "70a88ad6af14b866f403024837c46297d7079d019d545ad913672935184b924e",
   "plant-groups":
-    "28f74532726e3f5986c753d32bce4473f8a43799c6cb55f8ca3f9ec30891b09f",
+    "e648442e4077ca622645af0f429402687f5636ba89576e496e30dc09d421ece2",
   "seed-lots":
-    "26015319146f826f1c999b7a15ba3a866400b2c80f65a59456373c7aa52b3a5b",
+    "05dc69fab8dabcd40f02cdc11d94a03badfcd7642ad48602c4eb43304214a99b",
+};
+
+// The fields the wizard suggests for these headers, as the backend test expects them.
+const fields: Record<SheetRecordType, string[]> = {
+  plants: [
+    "scientific_name",
+    "cultivar_name",
+    "common_name",
+    "label",
+    "location",
+    "supplier",
+    "collection_entry_date",
+    "direct_origin_kind",
+    "notes",
+  ],
+  "plant-groups": [
+    "scientific_name",
+    "cultivar_name",
+    "common_name",
+    "label",
+    "quantity_value",
+    "quantity_approximate",
+    "location",
+    "supplier",
+    "collection_entry_date",
+    "direct_origin_kind",
+    "notes",
+  ],
+  "seed-lots": [
+    "scientific_name",
+    "cultivar_name",
+    "common_name",
+    "label",
+    "quantity_value",
+    "quantity_kind",
+    "quantity_unit",
+    "location",
+    "supplier",
+    "acquisition_date",
+    "harvest_date",
+    "source_kind",
+    "notes",
+  ],
 };
 
 const sha256 = (data: string | Uint8Array) =>
@@ -29,7 +72,7 @@ test.each(Object.keys(rowDigests) as SheetRecordType[])(
   "the %s example is the one the backend checks",
   (type) => {
     const { columns, rows } = sheetExamples[type];
-    expect(columns[0].field).toBe("scientific_name");
+    expect(columns.map((column) => column.field)).toEqual(fields[type]);
     for (const row of rows) expect(row).toHaveLength(columns.length);
     const lines = [columns.map((column) => column.header), ...rows];
     expect(sha256(lines.map((line) => `${line.join(",")}\n`).join(""))).toBe(

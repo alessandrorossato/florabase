@@ -1140,11 +1140,53 @@ def test_apply_sheet_unit_paths_and_api_handlers(monkeypatch: pytest.MonkeyPatch
 # has the same digests): the rows it shows and the workbook it offers to download.
 WIZARD_EXAMPLES: dict[str, str] = {
     "example-plants.csv": "1e9523e7d48585f2b67b4ee1680f0ca2720816f76e694477e239dd125a4efa34",
-    "example-plants.xlsx": "1dc359dc168efac700d204a65f0ba8f6ebbd378a61501d794f6749278611cd78",
+    "example-plants.xlsx": "70a88ad6af14b866f403024837c46297d7079d019d545ad913672935184b924e",
     "example-plant-groups.csv": "b540a48172be6250926833a411de18ba738be15592a906a71a2a00fa486540c1",
-    "example-plant-groups.xlsx": "28f74532726e3f5986c753d32bce4473f8a43799c6cb55f8ca3f9ec30891b09f",
+    "example-plant-groups.xlsx": "e648442e4077ca622645af0f429402687f5636ba89576e496e30dc09d421ece2",
     "example-seed-lots.csv": "8caa1381e120738ab085876c417c2e8c1da76681be0cfcd93b297d3636be1b76",
-    "example-seed-lots.xlsx": "26015319146f826f1c999b7a15ba3a866400b2c80f65a59456373c7aa52b3a5b",
+    "example-seed-lots.xlsx": "05dc69fab8dabcd40f02cdc11d94a03badfcd7642ad48602c4eb43304214a99b",
+}
+
+WIZARD_EXAMPLE_FIELDS: dict[str, list[str]] = {
+    "plants": [
+        "scientific_name",
+        "cultivar_name",
+        "common_name",
+        "label",
+        "location",
+        "supplier",
+        "collection_entry_date",
+        "direct_origin_kind",
+        "notes",
+    ],
+    "plant-groups": [
+        "scientific_name",
+        "cultivar_name",
+        "common_name",
+        "label",
+        "quantity_value",
+        "quantity_approximate",
+        "location",
+        "supplier",
+        "collection_entry_date",
+        "direct_origin_kind",
+        "notes",
+    ],
+    "seed-lots": [
+        "scientific_name",
+        "cultivar_name",
+        "common_name",
+        "label",
+        "quantity_value",
+        "quantity_kind",
+        "quantity_unit",
+        "location",
+        "supplier",
+        "acquisition_date",
+        "harvest_date",
+        "source_kind",
+        "notes",
+    ],
 }
 
 
@@ -1164,7 +1206,21 @@ def test_downloadable_example_maps_itself_and_passes_the_check(
     inspected = inspect_sheet(data, filename=name, record_type=record_type)
     mapping = {column.key: column.suggested_field for column in inspected.columns}
     assert inspected.columns[0].suggested_field is SheetImportField.SCIENTIFIC_NAME
-    assert None not in mapping.values()
+    assert [field and field.value for field in mapping.values()] == WIZARD_EXAMPLE_FIELDS[
+        record_type
+    ]
+
+    # Text, so that Excel keeps a year or a month as typed instead of making it a full date.
+    sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+    assert sheet is not None
+    dates = [
+        cell
+        for row in sheet.iter_rows()
+        for cell in row
+        if "date" in str(sheet.cell(1, cell.column).value)
+    ]
+    assert dates
+    assert all(cell.number_format == "@" for cell in dates)
 
     plan = build_preview_plan(
         _session(_FakeDatabase()),

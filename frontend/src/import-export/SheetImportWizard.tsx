@@ -368,6 +368,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
                   type="radio"
                   name="sheet-import-type"
                   checked={recordType === type.id}
+                  disabled={busy}
                   onChange={() => {
                     setRecordType(type.id);
                   }}
@@ -715,6 +716,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
             disabled={!inspect || busy}
             onClick={() => {
               if (!inspect) return;
+              setError(null);
               setColumns(initialMapping(inspect, recordType));
               setChoices(emptyChoices());
               setStep("map");

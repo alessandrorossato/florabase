@@ -481,3 +481,62 @@ test("reads the file again when the row type changes after the upload", async ()
   await screen.findByLabelText("Field for column Extra");
   expect(types).toEqual(["plants", "seed-lots"]);
 });
+
+test("does not carry an error of the upload step to the next one", async () => {
+  const user = userEvent.setup();
+  let calls = 0;
+  mockServer({
+    inspect: (form) => {
+      calls += 1;
+      return calls === 1
+        ? jsonResponse(inspectBody(form))
+        : jsonResponse({ detail: "Header row 5 is blank" }, 422);
+    },
+  });
+  await openWizard(user);
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
+  await user.selectOptions(await screen.findByLabelText("Header row"), "5");
+  expect(await screen.findByText(/Header row 5 is blank/)).toBeVisible();
+  await nextAfterUpload(user);
+  await screen.findByLabelText("Field for column Extra");
+  expect(screen.queryByText(/Header row 5 is blank/)).not.toBeInTheDocument();
+});
+
+test("keeps the row type fixed while the file is read again", async () => {
+  const user = userEvent.setup();
+  mockServer({});
+  await openWizard(user);
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.upload(screen.getByLabelText("Spreadsheet"), sheetFile());
+  await screen.findByLabelText("Header row");
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  let answer!: (response: Response) => void;
+  vi.mocked(globalThis.fetch).mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    screen.getByRole("radio", { name: /one lot of seeds/ }),
+  ).toBeDisabled();
+  answer(jsonResponse({ detail: "Try again" }, 422));
+  expect(await screen.findByText(/Try again/)).toBeVisible();
+  expect(screen.getByRole("radio", { name: /one lot of seeds/ })).toBeEnabled();
+});
+
+test("does not save the app's page as the example workbook", async () => {
+  const user = userEvent.setup();
+  mockServer({});
+  await openWizard(user);
+  const save = vi.spyOn(URL, "createObjectURL");
+  vi.mocked(globalThis.fetch).mockResolvedValue(
+    new Response("<!doctype html>", {
+      headers: { "Content-Type": "text/html" },
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Download example" }));
+  expect(await screen.findByText(/Could not save the example/)).toBeVisible();
+  expect(save).not.toHaveBeenCalled();
+});

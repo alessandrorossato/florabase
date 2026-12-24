@@ -38,13 +38,14 @@ group or one Seed lot.
 1. Open **Settings** → **Import / Export** and click **Import a spreadsheet**.
 2. **Prepare:** choose what each row is. The page lists the useful columns, what to write in them and
    an example. **Only the scientific name is required**, and the column titles can be your own. Click
-   **Download example** for an Excel workbook that you can fill in or copy from.
+   **Download example** for an Excel workbook, and replace the example rows with your own. In a sheet
+   of your own, format the date columns as **Text**: otherwise Excel changes `2024-03` to a full date.
 3. **Upload:** choose your file. Keep it as an Excel workbook (`.xlsx`). A `.csv` works too, but only
    with commas between the columns: the Excel of some countries, such as Italy, writes semicolons,
    and Florabase then sees a single column.
 4. **Columns:** check which Florabase field each column goes to. Known titles are matched for you.
 5. **Names and places:** species, locations and suppliers that Florabase does not have yet are listed
-   here. Choose an existing one, create a new one or leave it empty.
+   here. Choose an existing one or create a new one; a location or supplier can also be left empty.
 6. **Rows:** check every row. If one needs attention, correct the file and upload it again.
 7. **Import:** only now is anything created, all of it together, with links to the new items.
 

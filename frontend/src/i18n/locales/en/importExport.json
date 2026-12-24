@@ -248,7 +248,7 @@
   "sheetPreparation.moreFields": "The Columns step offers more fields, such as accession number, collector and lifecycle.",
   "sheetPreparation.exampleSheet": "Example sheet",
   "sheetPreparation.downloadExample": "Download example",
-  "sheetPreparation.saveAsXlsx": "An Excel workbook (.xlsx). Keep your own sheet in this format: a CSV must use commas, not semicolons.",
+  "sheetPreparation.saveAsXlsx": "An Excel workbook (.xlsx): replace the example rows with yours. In your own sheet, format the date columns as Text, or Excel changes 2024-03 to a full date. A CSV must use commas, not semicolons.",
   "sheetPreparation.couldNotSaveTheExample": "Could not save the example. Try again.",
   "sheetPreparation.missingItemsAreCreatedLast": "Species, locations and suppliers that are not in Florabase yet are created only when you press Import, after you have reviewed them.",
   "importExportScreen.advancedSummary": "Advanced: CSV files by item type",

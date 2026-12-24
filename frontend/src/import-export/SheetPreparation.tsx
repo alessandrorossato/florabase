@@ -37,6 +37,8 @@ async function saveExample(recordType: SheetRecordType) {
   const response = await fetch(exampleFiles[recordType]);
   if (!response.ok) throw new Error(String(response.status));
   const blob = await response.blob();
+  // After an upgrade the server answers an old address with the app's own page.
+  if (blob.type.startsWith("text/html")) throw new Error("not a workbook");
   const filename = `florabase-${recordType}-example.xlsx`;
   if (isNativeBearerTransport()) {
     const { shareNativeBlob } = await import("../mobile/fileActions");
