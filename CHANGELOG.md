@@ -5,6 +5,20 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
+## Unreleased
+
+### Changed
+
+- **Provenance sites looks and works like the maps:** key numbers, a larger map and the list beside it.
+  A number narrows the list and the map, for example to the sites **Without coordinates**. A chosen
+  site opens beside the map instead of under it. On a phone, tapping a point opens its site.
+
+### Fixed
+
+- **Native ranges on a phone or a narrow window:** the controls above the map wrap onto more lines
+  when there is no room for them. With a species chosen, the label of **Clear selection** no longer
+  breaks into single letters and pushes the map down.
+
 ## v0.1.0-beta.16 — 2026-12-24
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.15`. No database migration

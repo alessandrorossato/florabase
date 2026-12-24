@@ -271,6 +271,30 @@
     border-block-end-color: var(--primary);
     color: var(--primary);
   }
+  /* Modes, Clear selection and display options wrap as one row, so none sits under another. */
+  .native-ranges .map-frame__toolbar {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .native-ranges .map-frame__controls {
+    display: contents;
+  }
+  .app-content .native-ranges .map-frame__toolbar .control-action {
+    flex: none;
+    white-space: nowrap;
+  }
+  .native-ranges .map-frame__options {
+    margin-inline-start: auto;
+  }
+  @media (max-width: 48rem) {
+    /* The controls have their own padding; tighter gaps keep the modes and options on one line. */
+    .native-ranges .map-frame__toolbar {
+      column-gap: var(--space-1);
+    }
+    .native-ranges .native-modes {
+      gap: 0;
+    }
+  }
   .native-ranges .native-map {
     display: block;
     background: var(--surface);

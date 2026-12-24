@@ -7,6 +7,8 @@ import { MapWorkspaceContext } from "./mapWorkspaceContext";
 import "./maps.css";
 const t = getT(mapsCatalog);
 
+type MapPane = "map" | "browser";
+
 /**
  * The frame of a map page: a bar of controls, the map (a `MapFrame`) and a panel beside it.
  * The frame stays mounted while its content loads or changes, so it never moves. Presentation
@@ -20,6 +22,8 @@ export function MapWorkspace({
   browserLabel,
   revealMapFor,
   revealPanelFor,
+  pane: ownPane,
+  onPaneChange,
   children,
 }: {
   /** Names the map for assistive technology, for example in "Full screen: …". */
@@ -34,10 +38,18 @@ export function MapWorkspace({
   revealMapFor?: string;
   /** On a phone, a changed value here brings the panel in front of the map. */
   revealPanelFor?: number;
+  /** For a page that keeps the phone's pane itself, for example in its address. */
+  pane?: MapPane;
+  onPaneChange?: (pane: MapPane) => void;
   children: ReactNode;
 }) {
   const id = useId();
-  const [pane, setPane] = useState<"map" | "browser">("map");
+  const [localPane, setPane] = useState<MapPane>("map");
+  const pane = ownPane ?? localPane;
+  const choosePane = (next: MapPane) => {
+    setPane(next);
+    onPaneChange?.(next);
+  };
   const [revealed, setRevealed] = useState(revealMapFor);
   if (revealed !== revealMapFor) {
     setRevealed(revealMapFor);
@@ -79,7 +91,7 @@ export function MapWorkspace({
             aria-controls={`${id}-map`}
             className="button--secondary"
             onClick={() => {
-              setPane("map");
+              choosePane("map");
             }}
           >
             {t("mapWorkspace.mapEvidence")}
@@ -90,7 +102,7 @@ export function MapWorkspace({
             aria-controls={`${id}-browser`}
             className="button--secondary"
             onClick={() => {
-              setPane("browser");
+              choosePane("browser");
             }}
           >
             {browserLabel}

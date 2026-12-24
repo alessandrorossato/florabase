@@ -2810,11 +2810,12 @@ test("Geography navigation loads, filters, and selects broad and country canonic
     screen.getByRole("navigation", { name: "Breadcrumb" }),
   ).toHaveTextContent("Provenance sites");
   expect(screen.getByLabelText("Search provenance sites")).toBeInTheDocument();
-  await user.click(
-    screen.getByRole("button", { name: "Site map", pressed: false }),
-  );
+  // Without any site the message takes the place of the map, also in the phone's pane.
   expect(
-    screen.getByRole("button", { name: "Site map", pressed: true }),
+    await screen.findByText("No provenance sites recorded."),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Map & evidence", pressed: true }),
   ).toBeInTheDocument();
   act(() => {
     window.location.hash = "#/geography/places";
@@ -4245,7 +4246,9 @@ test("Geography overview is an internal route, preserving the legacy management 
     ).toHaveTextContent("Provenance sites");
   });
   expect(screen.getByLabelText("Search provenance sites")).toHaveValue("site");
-  await user.click(screen.getByRole("button", { name: "Site map" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Map & evidence" }),
+  );
   expect(window.location.hash).toContain("future=keep");
   expect(window.location.hash).toContain("q=site");
 });

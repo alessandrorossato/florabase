@@ -1,0 +1,79 @@
+{
+  "base": "834c32256c7392f028f5e749c8ac8244f8e9b070",
+  "bootstrap": "834c32256c7392f028f5e749c8ac8244f8e9b070",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta17-a",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones and drop the copy of the Provenance sites milestone that the additive merge repeated."
+  },
+  "sources": [
+    {
+      "base": "834c32256c7392f028f5e749c8ac8244f8e9b070",
+      "branch": "feat/provenance-sites-page-main",
+      "claim": "e6c9286d1161",
+      "commits": [
+        "0ac933fcb1f47c5398e533ced4e085473b30f55e",
+        "ab7e0d6d78ee13d1530abd501b06fc116cd1cfdf",
+        "cfd5fa81111b8810d4de75b30568c7902861a901",
+        "ab7a06086be0c5999d0522b22a799b3109a66442"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "PROVENANCE-SITES-001",
+      "merge": "9cd91ec8424f792b5e650a194bf329e6ee811f9a",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "ab7a06086be0c5999d0522b22a799b3109a66442",
+      "writer": "claude-batch17-sites"
+    },
+    {
+      "base": "834c32256c7392f028f5e749c8ac8244f8e9b070",
+      "branch": "fix/deps-2026-12e",
+      "claim": "cec8178a11db",
+      "commits": [
+        "171760189472fde25682f1e2ed306ba542232fa1"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "DEPS-REACT-INTL-13",
+      "merge": "d1c529db537432cb1707b567723f646061706a42",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-independent-review",
+      "tip": "171760189472fde25682f1e2ed306ba542232fa1",
+      "writer": "claude-deps-2026-12e"
+    },
+    {
+      "base": "834c32256c7392f028f5e749c8ac8244f8e9b070",
+      "branch": "fix/native-ranges-phone-bar-main",
+      "claim": "89a019bf2bd8",
+      "commits": [
+        "0ac933fcb1f47c5398e533ced4e085473b30f55e",
+        "ab7e0d6d78ee13d1530abd501b06fc116cd1cfdf",
+        "cfd5fa81111b8810d4de75b30568c7902861a901",
+        "ab7a06086be0c5999d0522b22a799b3109a66442",
+        "171760189472fde25682f1e2ed306ba542232fa1",
+        "2e18a00798f54404066ee7798e2f8a1f529eb1b3",
+        "81b5314fe8c4fcd396d0e874530409508fa0fcd5",
+        "5bb00f41f1c5769c5d2f731b4b87c0689ae35d87",
+        "e75f9a64668b7e7e81b1ea42234b4c45ab0a27b4"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "NATIVE-RANGES-002",
+      "merge": "452b87a24c54cbcabadd50085856eaa650b2e93e",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-independent-review",
+      "tip": "e75f9a64668b7e7e81b1ea42234b4c45ab0a27b4",
+      "writer": "claude-batch17-ranges"
+    }
+  ],
+  "summary": "Provenance sites page, Native ranges bar, react-intl 13",
+  "version": 1
+}
