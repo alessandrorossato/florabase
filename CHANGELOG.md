@@ -5,7 +5,19 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
-## Unreleased
+## v0.1.0-beta.16 — 2026-12-24
+
+Prerelease of the private beta series: changes since `v0.1.0-beta.15`. No database migration
+(Alembic stays at `20261220_0063`). PostgreSQL moves from 18.6 to 18.7
+(`18.7-alpine3.24-florabase.10`), and `compose.yaml` is unchanged (still `:latest` tags). Take
+`compose.yaml` from the `v0.1.0-beta.16` tag, not from `main`.
+
+**Upgrading from `v0.1.0-beta.15`:** take a [paired backup](docs/operate/installation.md#paired-backup)
+first. Without a migration Florabase does **not** write its automatic pre-upgrade dump, so that
+backup is your only way back. Then run an update (pull and redeploy) in your Compose manager; it
+pulls the new `:latest` `backend`, `frontend` and `postgres` images. Your existing `compose.yaml` and
+data folders keep working unchanged, and no new settings are required. Android: update the app from
+the GitHub Release (Obtainium with prereleases included), and **update the server first**.
 
 ### Added
 

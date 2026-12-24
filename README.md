@@ -3,10 +3,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme-showcase.png" alt="Florabase screens: Today, a botanical identity, native ranges, taxonomy, collection origins, the Schedule calendar and two phone views" width="100%">
+  <img src="docs/assets/readme-showcase.png" alt="Florabase screens: Today, a botanical identity, native ranges, the photo library, a lineage tree, the Journal and two phone views" width="100%">
 </p>
 
-<p align="center"><sub>Invented demonstration data, captured on an earlier beta; some screens have changed since.</sub></p>
+<p align="center"><sub>Invented demonstration data. Photos from Wikimedia Commons under their own licences: <a href="scripts/fixtures/showcase/CREDITS.md">authors and licences</a>.</sub></p>
 
 Florabase is a self-hosted application for managing a personal botanical collection, in the browser
 and on Android. It keeps botanical reference information separate from the seeds, cuttings and
@@ -26,10 +26,13 @@ plants you own, and preserves where each of them came from.
 **Every day**
 
 - **Today**: overdue and upcoming work, recent activity, what you hold, global search and saved views
-- **+ Record**: one page to add a plant, sowing, harvest, journal entry or other item in short steps
+- **+ Record**: one page to add a plant, sowing, harvest, journal entry or other item in short steps;
+  its search also finds plants by any common name, in any language
 - **Field capture**: record wild-collected material on the spot with photo and position; without a
   connection, captures wait on the device and are sent later
   ([guide](docs/features/collection/field-capture.md))
+- **Offline reading**: without a connection, Today, the lists and the pages you already opened stay
+  readable on the device, with a note that says how old they are
 
 **Collection**
 
@@ -43,7 +46,8 @@ plants you own, and preserves where each of them came from.
 
 **Activity**
 
-- **Journal**: care, observations and phenology day by day, or everything recorded in the collection
+- **Journal**: one timeline by day. **Diary** shows care, observations and phenology; **Everything**
+  adds sowings, germination, harvests, moves and completed work
 - **Schedule and Calendar**: planned work as a list or a month calendar
 
 **Explore**
@@ -55,22 +59,26 @@ plants you own, and preserves where each of them came from.
 - **Taxonomy and Lineage**: a classification tree, and the ancestry from seed or cutting to plant
 - **Media**: a shared photo library with captions, covers and guarded deletion
   ([guide](docs/features/explore/media-library.md))
-- **Geography**: maps of collection origins, native ranges and species distribution (a GBIF density
-  grid saved on your server and refreshed only when you ask)
+- **Geography**: three maps in one page layout, with a switch between them: collection origins, native
+  ranges by country, and species distribution (a GBIF density grid saved on your server and refreshed
+  only when you ask)
 
 **Sourcing and your data**
 
-- **Suppliers, Orders and Acquisitions**: purchases and provenance linked to the material received
+- **Suppliers, Orders and Acquisitions**: purchases, spending and provenance linked to the material
+  received; a provenance site can be placed by tapping a map, with an offline list of towns
 - **Labels**: printable QR labels that open the matching item after sign-in
-- **Import and export**: guided CSV and spreadsheet import, CSV export and a full data export
+- **Import and export**: guided CSV and spreadsheet import that starts from an Excel example, CSV
+  export and a full data export
   ([guide](docs/features/tools/import-export.md))
 - **Public API**: a declared subset of `/api/v1` with personal access tokens
   ([reference](docs/reference/public-api.md))
 
 **On your phone**
 
-- **Android app**: the same interface, plus QR label scanning, sharing photos to Florabase and
-  optional local reminders. Signed APKs come with each GitHub Release and can be updated with
+- **Android app**: the same interface, plus QR label scanning, sharing photos to Florabase, pull to
+  refresh, swipe actions on rows and optional local reminders. Signed APKs come with each GitHub
+  Release and can be updated with
   [Obtainium](docs/operate/mobile.md#installing-and-updating-with-obtainium); update the server first
 - **Installable web app ([PWA](docs/operate/pwa.md))**: installation on physical phones is not yet
   verified
