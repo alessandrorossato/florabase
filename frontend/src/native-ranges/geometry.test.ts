@@ -29,6 +29,9 @@ test("pinned public domain geometry uses ISO codes and canonical M49 descendants
   expect(rangeGeometry(place("001", "un_m49"), geometry).codes).toContain("AQ");
   // Bouvet Island is the one part of South America without a shape at this scale.
   expect(southAmerica.missing).toEqual(["BV"]);
+  // Kiribati lies on both edges of the map; its frame keeps to one of them.
+  const [left, , right] = geometry.frames.KI;
+  expect(right - left).toBeLessThan(geometry.world / 2);
   expect(Object.keys(geometry.frames)).toEqual(Object.keys(geometry.units));
 });
 

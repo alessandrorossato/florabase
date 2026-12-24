@@ -210,12 +210,14 @@ test("local open, scope/search/select are provider-free; explicit Load reuses MA
   // it although the inspector remounts while the selection loads.
   const chosen = screen.getByRole("button", {
     name: /Ocimum basilicum ‘Long cultivar name’/,
+    pressed: true,
   });
   expect(chosen).toHaveAttribute("aria-pressed", "true");
   await waitFor(() => {
     expect(
       screen.getByRole("button", {
         name: /Ocimum basilicum ‘Long cultivar name’/,
+        pressed: true,
       }),
     ).toHaveFocus();
   });

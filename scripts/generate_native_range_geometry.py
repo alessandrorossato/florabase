@@ -53,8 +53,15 @@ def area(ring: Ring) -> float:
 
 def frame(rings: list[Ring]) -> list[int]:
     """[left, top, right, bottom] of the main parts of a territory."""
-    largest = max(area(ring) for ring in rings)
-    points = [p for ring in rings if area(ring) >= largest * FRAME_SHARE for p in ring]
+    largest = max(rings, key=area)
+    main = [ring for ring in rings if area(ring) >= area(largest) * FRAME_SHARE]
+    if len({min(ring)[0] > WORLD / 2 for ring in main}) > 1:
+        xs = [x for ring in main for x, _ in ring]
+        # Parts on both edges of the map (Kiribati): the frame keeps the side of the largest one.
+        if max(xs) - min(xs) > WORLD / 2:
+            side = min(largest)[0] > WORLD / 2
+            main = [ring for ring in main if (min(ring)[0] > WORLD / 2) == side]
+    points = [point for ring in main for point in ring]
     xs, ys = [x for x, _ in points], [y for _, y in points]
     return [min(xs), min(ys), max(xs), max(ys)]
 

@@ -344,6 +344,10 @@ export function SpeciesDistributionScreen() {
       />
     );
   }
+  const clearSpecies = () => {
+    forgetComparison();
+    view.update("identity", "");
+  };
   const chooser = (
     <section
       className="distribution-browser"
@@ -380,6 +384,7 @@ export function SpeciesDistributionScreen() {
                   data-identity-id={identity.id}
                   onClick={() => {
                     focusAfterChoice.current = identity.id;
+                    forgetComparison(identity.id);
                     view.update("identity", identity.id);
                   }}
                 >
@@ -462,10 +467,7 @@ export function SpeciesDistributionScreen() {
           <MapSwitch
             current="species-distribution"
             species={comparedSpecies(selectedId)}
-            onClearSpecies={() => {
-              forgetComparison();
-              view.update("identity", "");
-            }}
+            onClearSpecies={clearSpecies}
           />
         }
         tools={
@@ -566,9 +568,7 @@ export function SpeciesDistributionScreen() {
             key={`${selectedId}:${scope}:${q}:${String(navigation)}`}
             id={selectedId}
             scope={scope}
-            onClear={() => {
-              view.update("identity", "");
-            }}
+            onClear={clearSpecies}
           />
         ) : (
           <DistributionMessage>

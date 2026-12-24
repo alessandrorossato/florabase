@@ -329,7 +329,7 @@ test("the species chosen on another map narrow the origins, and a species withou
     }),
   ).toBeVisible();
   await user.click(
-    screen.getByRole("button", { name: "Clear the chosen species" }),
+    screen.getByRole("button", { name: /Clear the chosen species$/ }),
   );
   expect(window.location.hash).toBe("#/geography/origins");
   expect(

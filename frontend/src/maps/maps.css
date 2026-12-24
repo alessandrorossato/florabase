@@ -267,7 +267,6 @@
     color: var(--text-muted);
     font: var(--type-small);
   }
-  /* Sources of a map that Leaflet does not draw, in the place and style of Leaflet's own. */
   .maps-legend {
     display: flex;
     flex-wrap: wrap;

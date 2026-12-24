@@ -115,6 +115,8 @@ export function ProvenanceMap({
   const markersRef = useRef<Map<string, LeafletMarker>>(new Map());
   const onSelectRef = useRef(onSelect);
   const lastBoundsRef = useRef("");
+  // The map opened where the previous one was, so its first sites do not frame it.
+  const carriedRef = useRef(false);
   // Sites to frame once a map in a hidden phone pane is shown and has a size.
   const pendingFitRef = useRef<MapPoint[] | null>(null);
   const lastSelectedRef = useRef<string | null>(null);
@@ -149,6 +151,7 @@ export function ProvenanceMap({
     }).setView([20, 0], 2);
     mapRef.current = map;
     const untrack = trackMap(map);
+    carriedRef.current = openCarried(map);
     const basemap = new AbortController();
     addBasemap(map, basemap.signal).catch(() => {
       if (!basemap.signal.aborted) setLocalError(true);
@@ -265,12 +268,13 @@ export function ProvenanceMap({
       .sort()
       .join("|");
     if (boundsKey !== lastBoundsRef.current) {
-      if (lastBoundsRef.current || !openCarried(map)) {
+      if (!carriedRef.current) {
         fitSites(map, sites);
         pendingFitRef.current = hasSize(containerRef.current) ? null : sites;
       }
       lastBoundsRef.current = boundsKey;
     }
+    carriedRef.current = false;
   }, [sites]);
   useEffect(() => {
     for (const site of sites) {

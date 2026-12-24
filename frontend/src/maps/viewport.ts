@@ -15,6 +15,13 @@ export function trackMap(map: LeafletMap): () => void {
   };
 }
 
+// Going anywhere else ends the hand-over, so the same address opened later frames its own content.
+function expire() {
+  if (carriedViewport()) return;
+  carried = null;
+  window.removeEventListener("hashchange", expire);
+}
+
 /** Called when a link to another Geography map is followed. */
 export function carryViewport(hash: string): void {
   if (shown) {
@@ -23,6 +30,7 @@ export function carryViewport(hash: string): void {
   }
   // A page without a map (a species that cannot be drawn) passes on what it received.
   else carried = carriedViewport() && carried && { ...carried, hash };
+  window.addEventListener("hashchange", expire);
 }
 
 /** The place to open at, only at the address the switch led to: later choices frame their own. */

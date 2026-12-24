@@ -44,7 +44,7 @@ export function TerritoryLayer({
   world: number;
   /** What the map opens on; later changes keep the place on screen. */
   frames: Frame[];
-  /** Brought into view, without changing the zoom, when it is chosen elsewhere. */
+  /** Brought into view, without changing the zoom, each time a new frame is passed. */
   reveal?: Frame;
   label: string;
   onContextError: () => void;
@@ -154,7 +154,10 @@ export function TerritoryLayer({
     const map = mapRef.current;
     if (!map || !reveal) return;
     const center = frameBounds([reveal], world).getCenter();
-    if (!map.getBounds().contains(center)) map.panTo(center);
+    if (!map.getBounds().contains(center))
+      map.panTo(center, {
+        animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      });
   }, [reveal, world]);
   return (
     <>

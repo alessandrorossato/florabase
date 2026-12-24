@@ -84,6 +84,8 @@ export function NativeCoverageMap({
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [previewDismissed, setPreviewDismissed] = useState(false);
   const [contextError, setContextError] = useState(false);
+  // A new array for each choice, so choosing the same territory again shows it again.
+  const [reveal, setReveal] = useState<number[]>();
   const paths = useRef(new Map<string, SVGPathElement>());
   const mapLabel = t("nativeCoverageMap.nativeRangeMap");
   const aboutButton = (
@@ -261,7 +263,7 @@ export function NativeCoverageMap({
           frames={available
             .filter((unit) => unit.identity_count > 0)
             .map((unit) => data.frames[unit.source_code])}
-          reveal={data.frames[activeFocus ?? inspected.at(-1) ?? ""]}
+          reveal={reveal}
           onContextError={() => {
             setContextError(true);
           }}
@@ -380,7 +382,11 @@ export function NativeCoverageMap({
                           : undefined
                       }
                       aria-pressed={inspected.includes(code)}
-                      onFocus={() => {
+                      onFocus={(event) => {
+                        // Under a pointer the territory is on screen already, and moving the
+                        // map between press and release would lose the click.
+                        if (event.currentTarget.matches(":focus-visible"))
+                          setReveal([...data.frames[code]]);
                         setFocusedCode(code);
                         setActiveFocus(code);
                         setPreviewDismissed(false);
@@ -540,6 +546,8 @@ export function NativeCoverageMap({
             unavailableCodes={unavailable.map((unit) => unit.source_code)}
             codes={inspected}
             toggle={(code) => {
+              if (units.has(code) && !inspected.includes(code))
+                setReveal([...data.frames[code]]);
               toggle(code);
               setFocusedCode(code);
             }}

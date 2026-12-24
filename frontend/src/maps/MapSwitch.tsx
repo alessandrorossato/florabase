@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { BotanicalName } from "../components/ReferenceUI";
 import { geographyHref, type GeographyView } from "../geography/routes";
@@ -21,7 +22,7 @@ const maps: readonly { view: GeographyView; label: string }[] = [
 
 /** Names one species; several, or one whose name cannot be read, are counted. */
 function SpeciesName({ species }: { species: readonly string[] }) {
-  const { state, capability } = useAuth();
+  const { state, capability, sessionExpired } = useAuth();
   const authorized =
     state.status === "authenticated" && capability.isAuthorized();
   const [identity, setIdentity] = useState<RepresentedIdentity | null>(null);
@@ -33,12 +34,19 @@ function SpeciesName({ species }: { species: readonly string[] }) {
       .then((value) => {
         if (!controller.signal.aborted) setIdentity(value);
       })
-      // The page itself explains a species it cannot read.
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        // The page itself explains a species it cannot read.
+        if (
+          !controller.signal.aborted &&
+          error instanceof ApiError &&
+          error.status === 401
+        )
+          sessionExpired();
+      });
     return () => {
       controller.abort();
     };
-  }, [only, authorized, capability, identity]);
+  }, [only, authorized, capability, identity, sessionExpired]);
   return only && identity?.id === only ? (
     <BotanicalName
       label={identity.display_label}
@@ -76,8 +84,14 @@ export function MapSwitch({
               ref={view === current ? currentRef : undefined}
               href={href}
               aria-current={view === current ? "page" : undefined}
-              onClick={() => {
-                if (current && view !== current) carryViewport(href);
+              onClick={(event) => {
+                // With a modifier the link opens elsewhere and this page stays.
+                const stays =
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.shiftKey ||
+                  event.altKey;
+                if (current && view !== current && !stays) carryViewport(href);
               }}
             >
               {label}
@@ -89,14 +103,14 @@ export function MapSwitch({
         <button
           type="button"
           className="map-species"
-          aria-label={t("mapSwitch.clearSpecies", { count: species.length })}
           onClick={() => {
             onClearSpecies();
             currentRef.current?.focus();
           }}
         >
           <SpeciesName species={species} />
-          <span aria-hidden="true">×</span>
+          <span aria-hidden="true">×</span>{" "}
+          <span className="sr-only">{t("mapSwitch.clearSpecies")}</span>
         </button>
       )}
     </div>

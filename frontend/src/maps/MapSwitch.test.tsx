@@ -61,7 +61,9 @@ test("the chosen species go along and can be cleared, which leaves the focus on 
     "#/geography/native-ranges?mode=species&identity=a",
   );
   await user.click(
-    screen.getByRole("button", { name: /Clear the chosen species/ }),
+    screen.getByRole("button", {
+      name: "Agapanthus africanus Clear the chosen species",
+    }),
   );
   expect(clear).toHaveBeenCalledTimes(1);
   expect(
@@ -69,6 +71,6 @@ test("the chosen species go along and can be cleared, which leaves the focus on 
   ).toHaveFocus();
   view.rerender(switchFor(["a", "b"]));
   expect(
-    screen.getByRole("button", { name: "Clear the 2 chosen species" }),
-  ).toHaveTextContent("2 species");
+    screen.getByRole("button", { name: "2 species Clear the chosen species" }),
+  ).toBeVisible();
 });

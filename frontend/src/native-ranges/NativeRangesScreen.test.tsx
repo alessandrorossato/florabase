@@ -301,7 +301,7 @@ test("selected species preserves broad plus precise records and has existing edi
   expect(getOccurrenceDensityGrid).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Done" }));
   await user.click(
-    screen.getByRole("button", { name: "Clear the chosen species" }),
+    screen.getByRole("button", { name: /Clear the chosen species$/ }),
   );
   expect(screen.getByRole("link", { name: "Native ranges" })).toHaveFocus();
   expect(window.location.hash).toBe("#/native-ranges?mode=species");
@@ -460,7 +460,7 @@ test("stale selection preserves its UUID and mismatch never substitutes another 
   ).toBeVisible();
   expect(screen.getByText(`Selected identity: ${id}`)).toBeVisible();
   expect(
-    screen.getByRole("button", { name: "Clear the chosen species" }),
+    screen.getByRole("button", { name: /Clear the chosen species$/ }),
   ).toBeVisible();
 });
 

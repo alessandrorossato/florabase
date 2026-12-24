@@ -27,11 +27,12 @@ export function comparedSpecies(shown: string): string[] {
   return set.includes(shown) ? set : [shown];
 }
 
-/** Clearing the choice also drops the set, so a later choice starts from that species alone. */
-export function forgetComparison(): void {
+/** Clearing the choice, or choosing a species outside the set, drops the set for good. */
+export function forgetComparison(chosen = ""): void {
   const [path, query = ""] = window.location.hash.split("?", 2);
   const params = new URLSearchParams(query);
-  if (!params.has("compare")) return;
+  if (!params.has("compare") || params.getAll("compare").includes(chosen))
+    return;
   params.delete("compare");
   window.history.replaceState(
     null,

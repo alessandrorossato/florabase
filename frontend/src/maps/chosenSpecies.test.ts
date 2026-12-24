@@ -28,7 +28,9 @@ test("Species distribution shows the first species and gives the whole set back"
   // A species from outside the set, or none, does not bring the set back.
   expect(comparedSpecies("c")).toEqual(["c"]);
   expect(comparedSpecies("")).toEqual([]);
-  forgetComparison();
+  forgetComparison("b");
+  expect(comparedSpecies("b")).toEqual(["a", "b"]);
+  forgetComparison("c");
   expect(window.location.hash).toBe(
     "#/geography/species-distribution?identity=a",
   );

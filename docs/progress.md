@@ -17,7 +17,11 @@
   stripes; full screen; the map on the identity page; the map bar in 84 states (320 to 1440 px) without
   overlaps. Frame times with a four times slower processor are like those of Collection origins (median
   17 ms).
-- Checks: all frontend tests except the known race in `src/cache/readCache.test.ts` (passes on its own),
+- Independent review, ten findings fixed: a press on a large territory could pan the map and lose the
+  click, leaving a territory jumped back to the last chosen one, a species without origins lost the
+  place, a handed-on place could be used again later, and smaller points (reduced motion, the name of
+  the species for screen readers, Kiribati's frame).
+- Checks: all 2,349 frontend tests,
   typecheck, ESLint, Prettier, the stylelint ratchet, `tests/test_saved_views.py`, Ruff, mypy,
   `make doc-links` and `make license-check`. Not run: the FULL gate, integration tests and a real phone.
 

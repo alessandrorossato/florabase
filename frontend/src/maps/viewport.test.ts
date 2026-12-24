@@ -43,6 +43,18 @@ test("place and zoom apply only at the address the switch led to", () => {
   expect(carriedViewport()).toBeNull();
 });
 
+test("going anywhere else ends the hand-over", () => {
+  const untrack = trackMap(map(1, 2, 3));
+  carryViewport("#/geography/origins");
+  untrack();
+  for (const hash of ["#/geography/origins", "#/today"]) {
+    go(hash);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  }
+  go("#/geography/origins");
+  expect(carriedViewport()).toBeNull();
+});
+
 test("a page without a map passes on the place it received", () => {
   const untrack = trackMap(map(1, 2, 3));
   carryViewport("#/geography/species-distribution");
