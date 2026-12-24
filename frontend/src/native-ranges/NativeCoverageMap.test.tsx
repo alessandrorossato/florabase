@@ -9,7 +9,7 @@ import { NativeCoverageMap as CoverageMap } from "./NativeCoverageMap";
 import { coverageScale } from "./coverageScale";
 import { comparisonPalette, reconcileColors } from "./comparison";
 import type { RangeIdentity } from "./api";
-import geometry from "./data/world-110m.json";
+import geometry from "./data/world-50m.json";
 
 /** The map as its pages show it: inside the shared frame that owns the panel. */
 function NativeCoverageMap(props: ComponentProps<typeof CoverageMap>) {

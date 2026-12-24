@@ -57,7 +57,7 @@ const sources = [
     where: "#/map",
     website: "https://www.naturalearthdata.com/",
     dataset:
-      "https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-details/",
+      "https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-details/",
   },
   {
     name: "GeoNames",

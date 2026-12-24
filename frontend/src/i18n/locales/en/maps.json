@@ -1,8 +1,10 @@
 {
   "hoverPhotos.photosOnHover": "Photos on hover",
+  "mapSwitch.clearSpecies": "Clear the chosen species",
   "mapSwitch.collectionOrigins": "Collection origins",
   "mapSwitch.geographyMaps": "Geography maps",
   "mapSwitch.nativeRanges": "Native ranges",
+  "mapSwitch.speciesCount": "{count, plural, one {# species} other {# species}}",
   "mapSwitch.speciesDistribution": "Species distribution",
   "mapWorkspace.mapEvidence": "Map & evidence",
   "mapWorkspace.mapWorkspaceView": "Map workspace view",

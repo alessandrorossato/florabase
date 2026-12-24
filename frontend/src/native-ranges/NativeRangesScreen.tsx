@@ -1046,7 +1046,15 @@ export function NativeRangesScreen() {
         description={t(
           "nativeRangesScreen.structuredBotanicalRangesDistinctFrom",
         )}
-        siblings={<MapSwitch current="native-ranges" />}
+        siblings={
+          <MapSwitch
+            current="native-ranges"
+            species={selectedIds}
+            onClearSpecies={() => {
+              view.update("identity", []);
+            }}
+          />
+        }
         tools={
           <DirectoryTools
             name={t("nativeRangesScreen.nativeRanges")}
@@ -1225,48 +1233,33 @@ export function NativeRangesScreen() {
         label={t("nativeRangesScreen.nativeRangeMap")}
         revealPanelFor={panelRequest}
         toolbar={
-          <>
-            <div
-              className="native-modes"
-              role="group"
-              aria-label={t("nativeRangesScreen.nativeRangesMode")}
+          <div
+            className="native-modes"
+            role="group"
+            aria-label={t("nativeRangesScreen.nativeRangesMode")}
+          >
+            <button
+              type="button"
+              aria-pressed={mode === "overview"}
+              onClick={() => {
+                view.update("mode", "overview");
+              }}
             >
-              <button
-                type="button"
-                aria-pressed={mode === "overview"}
-                onClick={() => {
-                  view.update("mode", "overview");
-                }}
-              >
-                {t("nativeRangesScreen.byPlace")}
-              </button>
-              <button
-                ref={speciesMode}
-                type="button"
-                aria-pressed={mode === "species"}
-                onClick={() => {
-                  view.update("mode", "species");
-                }}
-              >
-                {t("nativeRangesScreen.bySpecies", {
-                  length: String(selectedIds.length),
-                })}
-              </button>
-            </div>
-            {selectedIds.length > 0 && (
-              <ActionButton
-                icon="clear-selection"
-                className="button--quiet"
-                type="button"
-                onClick={() => {
-                  view.update("identity", []);
-                  speciesMode.current?.focus();
-                }}
-              >
-                {t("nativeRangesScreen.clearSelection")}
-              </ActionButton>
-            )}
-          </>
+              {t("nativeRangesScreen.byPlace")}
+            </button>
+            <button
+              ref={speciesMode}
+              type="button"
+              aria-pressed={mode === "species"}
+              onClick={() => {
+                view.update("mode", "species");
+              }}
+            >
+              {t("nativeRangesScreen.bySpecies", {
+                length: String(selectedIds.length),
+              })}
+            </button>
+          </div>
         }
         options={
           <HoverPhotosToggle checked={hoverPhotos} onChange={setHoverPhotos} />

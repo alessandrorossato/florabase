@@ -47,10 +47,8 @@ class SpeciesDistributionState(TextState):
     identity: UUID | None = None
 
 
-class NativeRangesState(TextState):
-    scope: RepresentationScope = "all"
+class IdentitySelectionState(TextState):
     identity: list[UUID] = Field(default_factory=list, max_length=20)
-    record: list[CollectionRecordCategory] = Field(default_factory=list, max_length=7)
 
     @field_validator("identity", mode="before")
     @classmethod
@@ -61,6 +59,11 @@ class NativeRangesState(TextState):
         if isinstance(value, list):
             return sorted({UUID(str(item)) for item in value}, key=str)
         return value
+
+
+class NativeRangesState(IdentitySelectionState):
+    scope: RepresentationScope = "all"
+    record: list[CollectionRecordCategory] = Field(default_factory=list, max_length=7)
 
     @field_validator("record")
     @classmethod
@@ -182,7 +185,7 @@ class GeographyState(TextState):
     mode: Literal["places", "sites", "map"] = "places"
 
 
-class ProvenanceMapState(TextState):
+class ProvenanceMapState(IdentitySelectionState):
     seed_lots: StrictBool = True
     plants: StrictBool = True
     cuttings: StrictBool = True

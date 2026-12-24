@@ -9,6 +9,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { mapRuntimeConfig } from "../provenance-map/config";
 import { addBasemap } from "../maps/basemap";
+import { openCarried, trackMap } from "../maps/viewport";
 import {
   DensityGridLayer,
   MAX_ZOOM,
@@ -56,12 +57,13 @@ export function OccurrenceDensityMap({
       worldCopyJump: false,
     }).setView([20, 0], 2);
     mapRef.current = map;
+    const untrack = trackMap(map);
     map.createPane("occurrence-basemap").style.zIndex = "180";
     const gridPane = map.createPane("occurrence-grid");
     gridPane.style.zIndex = "250";
     gridPane.style.pointerEvents = "none";
     const initial = boundsRef.current;
-    if (initial?.length === 4) {
+    if (!openCarried(map) && initial?.length === 4) {
       const [south, west, north, east] = initial;
       map.fitBounds(latLngBounds([south, west], [north, east]), {
         padding: [24, 24],
@@ -90,6 +92,7 @@ export function OccurrenceDensityMap({
     return () => {
       basemap.abort();
       observer?.disconnect();
+      untrack();
       map.remove();
       mapRef.current = null;
       overlayRef.current = null;
