@@ -379,6 +379,7 @@ def run_online_sources_background(
     scheduled_keys: tuple[str, ...] = (),
     only_keys: tuple[str, ...] | None = None,
     article_max_age: timedelta | None = None,
+    asked_at: datetime | None = None,
 ) -> dict[str, SourceResult]:
     """Execute online enrichment in a background task with its own independent DB session."""
     keys_to_clear = (
@@ -401,6 +402,7 @@ def run_online_sources_background(
                     online_transport=online_transport,
                     request_delay_seconds=request_delay_seconds,
                     article_max_age=article_max_age,
+                    asked_at=asked_at,
                 )
                 if only_keys is not None:
                     outcomes = run_sources(
@@ -516,13 +518,14 @@ def _run_serialized_online_job(
     keys = only_keys
     scheduled = scheduled_keys
     max_age = article_max_age
-    started = datetime.now(UTC)
+    asked_at = datetime.now(UTC)
     retries = 0
     try:
         if asked := _take_asked(worker, identity_id):
             keys = None if keys is None else _in_order({*keys, *asked.keys})
             scheduled = _in_order({*scheduled, *asked.keys})
             max_age = _strictest(max_age, asked.max_age)
+            asked_at = asked_at if asked.max_age is None else datetime.now(UTC)
         while True:
             outcomes = run_online_sources_background(
                 identity_id,
@@ -536,6 +539,7 @@ def _run_serialized_online_job(
                 scheduled_keys=scheduled,
                 only_keys=keys,
                 article_max_age=max_age,
+                asked_at=asked_at,
             )
             limited = tuple(
                 key
@@ -549,12 +553,10 @@ def _run_serialized_online_job(
                 if _ONLINE_STOP.wait(wait):
                     break
                 due.update(_with_dependants(limited, keys))
-                # What this job already downloaded is new enough: do not ask for it once more.
-                if max_age == ALWAYS_ASK:
-                    max_age = datetime.now(UTC) - started
             if asked := _take_asked(worker, identity_id, done=not due):
                 due.update(asked.keys)
                 max_age = _strictest(max_age, asked.max_age)
+                asked_at = asked_at if asked.max_age is None else datetime.now(UTC)
             if not due:
                 break
             keys = scheduled = _in_order(due)

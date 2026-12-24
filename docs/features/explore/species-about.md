@@ -56,7 +56,8 @@ They come from the confirmed WFO link, unless it is for an earlier name. The Wik
 for all missing ones together: two requests to Wikidata (by WFO id, `P7715`), then one per language.
 Two items for one WFO id mean no summary. "No article" is saved too, so nobody asks again until the
 owner refreshes. A failure here never stops the species' own article
-and is not reported as one. `asked` tells "no article" from "not looked up yet".
+and is not reported as one; only when a service asks to wait does
+the source stay "asked to wait", so that it is tried again. `asked` tells "no article" from "not looked up yet".
 
 ## Showcase and public demo
 

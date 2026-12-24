@@ -199,6 +199,14 @@ function AboutPage({
   useEffect(() => {
     if (!moveFocus.current) return;
     moveFocus.current = false;
+    // The owner may have gone on to something else while the article was on its way.
+    const active = document.activeElement;
+    if (
+      active &&
+      active !== document.body &&
+      !active.closest(".identity-about__languages")
+    )
+      return;
     document.getElementById(shown ? ABOUT_START : ABOUT_EMPTY)?.focus();
   }, [shown]);
   const onRead = (code: string) => {

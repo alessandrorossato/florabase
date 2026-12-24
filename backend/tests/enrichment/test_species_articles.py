@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.core.config import CookieMode, Environment, Settings
-from florabase.enrichment_sources import online_client, service
+from florabase.enrichment_sources import online_client, online_sources, service
 from florabase.enrichment_sources.online_client import (
     OnlineHttpClient,
     OnlineRateLimitedError,
@@ -28,6 +28,7 @@ from florabase.enrichment_sources.online_client import (
     run_async,
 )
 from florabase.enrichment_sources.online_sources import wikidata_gbif_statement
+from florabase.enrichment_sources.registry import RunContext
 from florabase.enrichment_sources.state import SourceResult
 from florabase.species_articles import api
 from florabase.species_articles.choice import ArticleChoiceError, parse_reference
@@ -54,6 +55,7 @@ from florabase.species_articles.service import (
     IdentityNotFoundError,
     NotesChangedError,
     NotesTooLongError,
+    ReadArticle,
     get_identity_about,
     merge_identity_about,
     put_identity_notes,
@@ -326,9 +328,11 @@ def test_retry_after_forms() -> None:
 
 def _run_job(monkeypatch: pytest.MonkeyPatch, answers: list[dict[str, SourceResult]]) -> list[Any]:
     asked: list[Any] = []
+    since: set[datetime] = set()
 
     def fake_run(*_a: Any, **kwargs: Any) -> dict[str, SourceResult]:
         asked.append(kwargs["only_keys"])
+        since.add(kwargs["asked_at"])
         return answers.pop(0)
 
     monkeypatch.setattr(service, "run_online_sources_background", fake_run)
@@ -336,6 +340,8 @@ def _run_job(monkeypatch: pytest.MonkeyPatch, answers: list[dict[str, SourceResu
     service._run_serialized_online_job(
         MagicMock(), IDENTITY_ID, None, MagicMock(), MagicMock(), scheduled_keys=("wikipedia",)
     )
+    # What an earlier run saved stays new enough for the next ones.
+    assert len(since) == 1
     return asked
 
 
@@ -380,6 +386,7 @@ def test_a_request_for_a_busy_identity_joins_its_job(
     limited = {"wikipedia": SourceResult("unavailable", "rate_limited")}
     answers = [limited if moment == "waiting" else {}, {}]
     runs: list[tuple[Any, Any]] = []
+    asked_at: list[datetime] = []
     worker = MagicMock()
 
     def press() -> None:
@@ -396,6 +403,7 @@ def test_a_request_for_a_busy_identity_joins_its_job(
 
     def fake_run(*_a: Any, **kwargs: Any) -> dict[str, SourceResult]:
         runs.append((kwargs["only_keys"], kwargs["article_max_age"]))
+        asked_at.append(kwargs["asked_at"])
         if moment == "running" and len(runs) == 1:
             press()
         return answers.pop(0)
@@ -417,8 +425,59 @@ def test_a_request_for_a_busy_identity_joins_its_job(
         assert runs == [(None, ALWAYS_ASK)]
     else:
         assert runs == [(None, None), (("wikidata", "wikipedia"), ALWAYS_ASK)]
+        # What the first run saved is older than this request.
+        assert asked_at[1] > asked_at[0]
     assert service._ASKED_MEANWHILE == {}
     assert not service._PENDING_ONLINE_IDS
+
+
+@pytest.mark.parametrize(
+    ("answers", "described", "reason"),
+    [
+        (["article_not_found", "rate_limited"], "", "rate_limited"),
+        (["article_not_found", None], "", "article_not_found"),
+        (["rate_limited", "article_not_found"], "", "rate_limited"),
+        ([None], "disambiguation_page", "disambiguation_page"),
+        ([None, None], "", None),
+    ],
+)
+def test_the_most_useful_failure_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+    answers: list[str | None],
+    described: str,
+    reason: str | None,
+) -> None:
+    def result(code: str | None) -> SourceResult:
+        return SourceResult("not_found", code) if code else SourceResult("linked")
+
+    source = online_sources.WikipediaOnlineSource()
+    saved = iter(answers)
+    monkeypatch.setattr(source, "_describe", lambda *_a: result(described or None), raising=False)
+    monkeypatch.setattr(source, "_save_article", lambda *_a: result(next(saved)), raising=False)
+    item = {"qid": "Q1", "sitelinks": {"en": "Acer", "it": "Acero"}}
+    monkeypatch.setattr(online_sources, "current_wikidata_item", lambda *_a: item)
+    monkeypatch.setattr(online_sources, "online_enrichment_languages", lambda *_a: ["en", "it"])
+    read = {"it": ReadArticle("Acero", False)}
+    monkeypatch.setattr(online_sources.species_articles_service, "articles_read", lambda *_a: read)
+    context = RunContext(MagicMock(), None, MagicMock(), MagicMock())
+    identity = BotanicalIdentity(id=IDENTITY_ID, scientific_name="Acer")
+    assert source._save_articles(context, identity).reason_code == reason
+    assert list(saved) == []
+
+
+def test_the_age_of_an_article_counts_from_when_it_was_asked_for() -> None:
+    def oldest(age: timedelta | None, asked: datetime | None) -> timedelta | None:
+        context = RunContext(
+            MagicMock(), None, MagicMock(), MagicMock(), article_max_age=age, asked_at=asked
+        )
+        return context.articles_not_older_than()
+
+    asked_at = datetime.now(UTC) - timedelta(minutes=3)
+    assert oldest(None, asked_at) is None
+    assert oldest(ALWAYS_ASK, None) == ALWAYS_ASK
+    since = oldest(ALWAYS_ASK, asked_at)
+    assert since is not None
+    assert timedelta(minutes=3) <= since < timedelta(minutes=4)
 
 
 def test_a_request_without_an_age_does_not_ask_wikipedia_again() -> None:

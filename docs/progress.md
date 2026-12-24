@@ -13,7 +13,13 @@
 - Golden baselines: one more empty table in both profiles.
 - Independent review: passed with fixes. A choice made while a refresh is running is kept, one article
   that fails no longer stops the other languages, a choice in a removed language can be given back,
-  and focus follows the article when the language changes.
+  and focus follows the article when the language changes. The reviewer read those corrections too; what
+  was left (a rerun after a rate limit downloaded an article again, and hid behind another failure) is
+  corrected.
+- Checks: unit suite 2,026 passed (coverage 90.19%); integration for enrichment, online sources, data
+  export, usage, schema drift and identities; frontend tests of the touched areas, type check, linters
+  and document links; showcase dataset check; golden base and comprehensive before the review
+  corrections, which change neither the schema nor the golden data. The canonical FULL is still open.
 
 ## 2026-12-24 — Species article and notes, part 1 (`ENRICHMENT-009`)
 

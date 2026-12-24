@@ -254,6 +254,10 @@ def drop_articles_of_other_items(database: Session, identity_id: UUID, wikidata_
 
 def remove_chosen_article(database: Session, identity_id: UUID, language: str) -> bool:
     """Forget the article the owner picked in this language."""
+    # The identity first, as a running lookup does: it must not link the picked article again.
+    database.execute(
+        select(BotanicalIdentity.id).where(BotanicalIdentity.id == identity_id).with_for_update()
+    )
     lock_articles(database)
     removed = database.scalars(
         delete(IdentityArticle)

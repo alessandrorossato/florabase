@@ -522,7 +522,7 @@ class WikipediaOnlineSource:
         """Save what order, family and genus are, once per taxon; only a failure is returned."""
         database = context.database
         languages = online_enrichment_languages(database)
-        max_age = context.article_max_age
+        max_age = context.articles_not_older_than()
         if max_age is not None:
             # "Check for a newer version" is about the article: recent taxa are not asked again.
             max_age = max(max_age, species_articles_service.RECENT)
@@ -587,7 +587,10 @@ class WikipediaOnlineSource:
                     "No Wikipedia article is available in the configured languages.",
                 )
             )
-        failure = described if described.status == "unavailable" else None
+        # The first language's article counts, unless the owner reads another one instead.
+        picked = {language for language, _, target_item in targets if target_item is None}
+        described_failed = described.status == "unavailable" or (not usable and first not in picked)
+        failure = described if described_failed else None
         for language, title, target_item in targets:
             saved = self._save_article(
                 context, ArticleReader(identity_id, scientific_name, target_item), language, title
@@ -595,7 +598,10 @@ class WikipediaOnlineSource:
             if saved.reason_code == "identity_not_found":
                 return saved
             # One article that cannot be read says nothing about the other languages.
-            if saved.status != "linked" and failure is None:
+            # A service that asks to wait comes first: then the job waits and tries again.
+            if saved.status != "linked" and (
+                failure is None or saved.reason_code == "rate_limited"
+            ):
                 failure = saved
         return failure or SourceResult("linked")
 
@@ -614,7 +620,7 @@ class WikipediaOnlineSource:
             # The owner chose meanwhile, and that choice is newer than this lookup.
             return SourceResult("linked")
         if species_articles_service.reuse_article(
-            database, reader, lang, title, max_age=context.article_max_age
+            database, reader, lang, title, max_age=context.articles_not_older_than()
         ):
             return SourceResult("linked")
         # The request can take a while: hold no lock and no transaction meanwhile.
