@@ -2811,10 +2811,13 @@ test("Geography navigation loads, filters, and selects broad and country canonic
   ).toHaveTextContent("Provenance sites");
   expect(screen.getByLabelText("Search provenance sites")).toBeInTheDocument();
   await user.click(
-    screen.getByRole("button", { name: "Site map", pressed: false }),
+    await screen.findByRole("button", {
+      name: "Map & evidence",
+      pressed: false,
+    }),
   );
   expect(
-    screen.getByRole("button", { name: "Site map", pressed: true }),
+    screen.getByRole("button", { name: "Map & evidence", pressed: true }),
   ).toBeInTheDocument();
   act(() => {
     window.location.hash = "#/geography/places";
@@ -4245,7 +4248,9 @@ test("Geography overview is an internal route, preserving the legacy management 
     ).toHaveTextContent("Provenance sites");
   });
   expect(screen.getByLabelText("Search provenance sites")).toHaveValue("site");
-  await user.click(screen.getByRole("button", { name: "Site map" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Map & evidence" }),
+  );
   expect(window.location.hash).toContain("future=keep");
   expect(window.location.hash).toContain("q=site");
 });

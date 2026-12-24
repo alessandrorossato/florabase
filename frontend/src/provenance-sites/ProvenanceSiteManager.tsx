@@ -1,8 +1,6 @@
 import { useCanWrite } from "../auth/useCanWrite";
 import { SiteSourceRecords } from "../geography/SiteSourceRecords";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
-import "../geography/geography.css";
-import { ActionButton } from "../components/Action";
 import { Field } from "../components/form/Field";
 import { FormLayout, FormSection } from "../components/form/FormLayout";
 import {
@@ -10,7 +8,6 @@ import {
   formErrorsFrom,
   type FormError,
 } from "../components/form/formErrors";
-import { DirectoryResults } from "../components/DirectoryResults";
 import { CoordinateFields } from "./CoordinateFields";
 import {
   lazy,
@@ -25,11 +22,6 @@ import {
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { loadWorkspaceChunk } from "../components/workspaceChunk";
-import {
-  OverflowMenu,
-  QuickPreview,
-  StatStrip,
-} from "../components/ReferenceUI";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { TaskDialog } from "../components/TaskDialog";
 import type { GeographicPlaceResponse } from "../geographic-places/api";
@@ -41,6 +33,16 @@ import {
   provenanceSiteErrorSpec,
   type ProvenanceSiteResponse,
 } from "./api";
+import {
+  hasCoordinates,
+  linkedItems,
+  matchesFilter,
+  type SiteFilter,
+} from "./model";
+import { SitePanel } from "./SitePanel";
+import { MapFrame, MapMessage } from "../maps/MapFrame";
+import { MapMetrics } from "../maps/MapMetrics";
+import { MapWorkspace } from "../maps/MapWorkspace";
 import { getT } from "../i18n";
 import { provenanceSitesCatalog } from "../i18n/catalogs/provenanceSites";
 const t = getT(provenanceSitesCatalog);
@@ -77,28 +79,6 @@ const blank: SiteForm = {
   notes: "",
 };
 
-/**
- * Scrolls only the site list (never the page) so a row chosen on the map is visible in it.
- */
-function revealRow(row: HTMLElement | undefined) {
-  const list = row?.closest("ul");
-  if (!row || !list) return;
-  const top =
-    row.getBoundingClientRect().top -
-    list.getBoundingClientRect().top +
-    list.scrollTop;
-  const bottom = top + row.offsetHeight;
-  let target: number | null = null;
-  if (top < list.scrollTop) target = top;
-  else if (bottom > list.scrollTop + list.clientHeight)
-    target = bottom - list.clientHeight;
-  if (target === null) return;
-  const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (typeof list.scrollTo === "function")
-    list.scrollTo({ top: target, behavior: smooth ? "smooth" : "auto" });
-  else list.scrollTop = target;
-}
-
 export function ProvenanceSiteManager({
   places,
   csrfToken,
@@ -109,16 +89,17 @@ export function ProvenanceSiteManager({
   onPlaceSelect,
   startCreating = false,
   onCreationStarted,
-  showCreateAction = true,
+  onModeChange,
 }: {
   startCreating?: boolean;
   onCreationStarted?: () => void;
-  showCreateAction?: boolean;
   places: GeographicPlaceResponse[];
   csrfToken: string;
   initialSiteId?: string;
   placeId?: string;
+  /** On a phone: the list of sites, or the map. */
   mode?: "browse" | "map";
+  onModeChange?: (mode: "browse" | "map") => void;
   query?: string;
   onPlaceSelect?: (id: string) => void;
 }) {
@@ -128,8 +109,7 @@ export function ProvenanceSiteManager({
     authState.status === "authenticated" && capability.isAuthorized();
   const [sites, setSites] = useState<ProvenanceSiteResponse[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // Directory rows by site, so a site chosen on the map is scrolled into view in the list.
-  const rowRefs = useRef(new Map<string, HTMLButtonElement>());
+  const [filter, setFilter] = useState<SiteFilter>("all");
   const [form, setForm] = useState<SiteForm>(blank);
   const [message, setMessage] = useState<string | null>(null);
   // Remounts the typed fields when the map sets the values they were showing.
@@ -262,7 +242,7 @@ export function ProvenanceSiteManager({
   }
 
   const needle = query.trim().toLocaleLowerCase();
-  const visible = useMemo(
+  const found = useMemo(
     () =>
       sites.filter(
         (site) =>
@@ -274,64 +254,70 @@ export function ProvenanceSiteManager({
       ),
     [sites, needle, placeId],
   );
-  const mapped = useMemo(
-    () =>
-      visible.filter(
-        (
-          site,
-        ): site is ProvenanceSiteResponse & {
-          latitude: string;
-          longitude: string;
-        } => site.latitude != null && site.longitude != null,
-      ),
-    [visible],
+  const listed = useMemo(
+    () => found.filter((site) => matchesFilter(site, filter)),
+    [found, filter],
   );
   const mapPoints = useMemo(
     () =>
-      mapped.map((site) => ({
+      listed.filter(hasCoordinates).map((site) => ({
         id: site.id,
         name: site.name,
         geographic_place_path: site.geographic_place_path,
         latitude: site.latitude,
         longitude: site.longitude,
         coordinate_accuracy_m: site.coordinate_accuracy_m,
+        usage: { total: linkedItems(site) },
       })),
-    [mapped],
+    [listed],
   );
-  const listed = visible;
   const selected = listed.find((site) => site.id === selectedId) ?? null;
+  const ready = !loading && !loadError;
+  const mapLabel = t("provenanceSiteManager.geographyMapOfStoredProvenance");
+  const card = (kind: SiteFilter, label: string, context: string) => ({
+    label,
+    context,
+    value: ready
+      ? found.filter((site) => matchesFilter(site, kind)).length
+      : undefined,
+    ...(ready && {
+      pressed: filter === kind,
+      onClick: () => {
+        // A second press on the same card shows every site again.
+        setFilter(filter === kind ? "all" : kind);
+        setSelectedId(null);
+      },
+    }),
+  });
+
+  function remove(site: ProvenanceSiteResponse) {
+    setConfirmingDelete(false);
+    setPending(true);
+    void deleteProvenanceSite(site.id, csrfToken, capability)
+      .then(async () => {
+        await refresh();
+        setSelectedId(null);
+        setMessage(t("provenanceSiteManager.theProvenanceSiteWasDeleted"));
+      })
+      .catch((error: unknown) => {
+        if (isExpectedAuthCancellation(error)) return;
+        if (error instanceof ApiError && error.status === 401) {
+          sessionExpired();
+          return;
+        }
+        setMessage(
+          error instanceof ApiError && error.status === 409
+            ? t("provenanceSiteManager.thisProvenanceSiteIsUsed")
+            : t("provenanceSiteManager.florabaseCouldNotDeleteThis"),
+        );
+      })
+      .finally(() => {
+        setPending(false);
+      });
+  }
 
   return (
-    <section
-      aria-labelledby="provenance-sites-title"
-      className="provenance-sites-workspace"
-    >
-      <header className="site-workspace-heading">
-        <div>
-          <h3 className="sr-only" id="provenance-sites-title">
-            {t("provenanceSiteManager.provenanceSites")}
-          </h3>
-        </div>
-        {canWrite && showCreateAction && (
-          <ActionButton
-            icon="add"
-            type="button"
-            onClick={() => {
-              setSelectedId(null);
-              setForm(blank);
-              setMessage(null);
-              setEditing(true);
-            }}
-          >
-            {t("provenanceSiteManager.newProvenanceSite")}
-          </ActionButton>
-        )}
-      </header>
-      <p className="field-help">
-        {t.rich("provenanceSiteManager.manageRecordedSitesIncludingSites", {
-          a: (chunks) => <a href="#/map">{chunks}</a>,
-        })}
-      </p>
+    <>
       {placeId && (
         <p className="notice">
           {t("provenanceSiteManager.sitesDirectlyAssociatedWith")}{" "}
@@ -348,314 +334,166 @@ export function ProvenanceSiteManager({
           {message}
         </p>
       )}
-      {loading && (
-        <p role="status" className="notice">
-          {t("provenanceSiteManager.loadingProvenanceSites")}
-        </p>
-      )}
-      {loadError && (
-        <div role="alert" className="notice notice--error">
-          <p>{t("provenanceSiteManager.florabaseCouldNotLoadProvenance")}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setLoading(true);
-              setLoadError(false);
-              void refresh()
-                .then(() => {
-                  setLoading(false);
-                })
-                .catch(() => {
-                  setLoadError(true);
-                  setLoading(false);
-                });
-            }}
-          >
-            {t("provenanceSiteManager.retrySites")}
-          </button>
-        </div>
-      )}
-      {!loading && !loadError && !initialSiteId && listed.length === 0 && (
-        <DirectoryResults count={0} />
-      )}
-      {!loading && !loadError && sites.length === 0 && (
-        <p className="empty-state">
-          {t("provenanceSiteManager.noProvenanceSitesRecorded")}
-        </p>
-      )}
-      {!loading && !loadError && sites.length > 0 && listed.length === 0 && (
-        <p className="empty-state" role="status">
-          {t("provenanceSiteManager.noProvenanceSitesMatchThis")}
-        </p>
-      )}
-      {listed.length > 0 && (
-        <div className="provenance-selection" data-presentation={mode}>
-          <div className="site-navigation-inspector">
-            <div className="site-directory-column">
-              <h4 className="sr-only">
-                {t("provenanceSiteManager.siteDirectory")}
-              </h4>
-              {!initialSiteId && <DirectoryResults count={listed.length} />}
-              <ul
-                className="identity-list"
-                aria-label={t("provenanceSiteManager.provenanceSites")}
-              >
-                {listed.map((site) => (
-                  <li key={site.id}>
-                    <button
-                      ref={(element) => {
-                        if (element) rowRefs.current.set(site.id, element);
-                        else rowRefs.current.delete(site.id);
-                      }}
-                      type="button"
-                      className="identity-list-item geography-directory-row"
-                      aria-pressed={site.id === selectedId}
-                      onClick={() => {
-                        select(site);
-                      }}
-                    >
-                      <span className="geography-row-title">
-                        <strong>{site.name}</strong>
-                        <span className="record-state">
-                          {site.latitude != null && site.longitude != null
-                            ? t("provenanceSiteManager.coordinatesRecorded")
-                            : t("provenanceSiteManager.noCoordinatesRecorded")}
-                        </span>
-                      </span>
-                      <small>
-                        {site.geographic_place_path ??
-                          t("provenanceSiteManager.noNamedGeographicPlace")}
-                      </small>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <QuickPreview tabIndex={0}>
-              {selected ? (
-                <article className="record-inspector">
-                  <p className="eyebrow">
-                    {t("provenanceSiteManager.provenanceSite")}
-                  </p>
-                  <h3>{selected.name}</h3>
-                  {selected.latitude == null || selected.longitude == null ? (
-                    <p className="record-state">
-                      {t("provenanceSiteManager.noCoordinatesRecorded")}
-                    </p>
-                  ) : null}
-                  <div className="actions record-preview__actions">
-                    {!initialSiteId && (
-                      <a
-                        className="button-link"
-                        href={`#/geography/${selected.id}`}
-                      >
-                        {t("provenanceSiteManager.openDetails")}
-                      </a>
-                    )}
-                    {canWrite && (
-                      <ActionButton
-                        icon="edit"
-                        type="button"
-                        className="button--secondary"
-                        onClick={() => {
-                          setEditing(true);
-                        }}
-                      >
-                        {t("provenanceSiteManager.edit")}
-                      </ActionButton>
-                    )}
-                    {canWrite && (
-                      <OverflowMenu
-                        ariaLabel={t(
-                          "provenanceSiteManager.moreProvenanceSiteActions",
-                        )}
-                      >
-                        <button
-                          type="button"
-                          className="button--danger"
-                          disabled={pending}
-                          onClick={() => {
-                            setConfirmingDelete(true);
-                          }}
-                        >
-                          {t("provenanceSiteManager.deleteProvenanceSite")}
-                        </button>
-                      </OverflowMenu>
-                    )}
-                    {confirmingDelete && (
-                      <ConfirmDialog
-                        title={t("provenanceSiteManager.deleteProvenanceSite")}
-                        description={t("provenanceSiteManager.delete", {
-                          name: selected.name,
-                        })}
-                        confirmLabel={t(
-                          "provenanceSiteManager.deleteProvenanceSite",
-                        )}
-                        pending={pending}
-                        onClose={() => {
-                          setConfirmingDelete(false);
-                        }}
-                        onConfirm={() => {
-                          setConfirmingDelete(false);
-                          setPending(true);
-                          void deleteProvenanceSite(
-                            selected.id,
-                            csrfToken,
-                            capability,
-                          )
-                            .then(async () => {
-                              await refresh();
-                              setSelectedId(null);
-                              setMessage(
-                                t(
-                                  "provenanceSiteManager.theProvenanceSiteWasDeleted",
-                                ),
-                              );
-                            })
-                            .catch((error: unknown) => {
-                              if (isExpectedAuthCancellation(error)) return;
-                              if (
-                                error instanceof ApiError &&
-                                error.status === 401
-                              ) {
-                                sessionExpired();
-                                return;
-                              }
-                              setMessage(
-                                error instanceof ApiError &&
-                                  error.status === 409
-                                  ? t(
-                                      "provenanceSiteManager.thisProvenanceSiteIsUsed",
-                                    )
-                                  : t(
-                                      "provenanceSiteManager.florabaseCouldNotDeleteThis",
-                                    ),
-                              );
-                            })
-                            .finally(() => {
-                              setPending(false);
-                            });
-                        }}
-                      />
-                    )}
-                  </div>
-                  <dl className="record-facts">
-                    <div>
-                      <dt>{t("provenanceSiteManager.geographicPlace")}</dt>
-                      <dd>
-                        {selected.geographic_place_id && onPlaceSelect ? (
-                          <button
-                            type="button"
-                            className="text-link"
-                            onClick={() => {
-                              if (selected.geographic_place_id)
-                                onPlaceSelect(selected.geographic_place_id);
-                            }}
-                          >
-                            {selected.geographic_place_path}
-                          </button>
-                        ) : (
-                          (selected.geographic_place_path ??
-                          t("provenanceSiteManager.noNamedGeographicPlace"))
-                        )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{t("provenanceSiteManager.coordinates")}</dt>
-                      <dd>
-                        {selected.latitude != null && selected.longitude != null
-                          ? `${selected.latitude}, ${selected.longitude}`
-                          : t("provenanceSiteManager.notRecorded")}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{t("provenanceSiteManager.accuracy")}</dt>
-                      <dd>
-                        {selected.coordinate_accuracy_m != null
-                          ? t("provenanceSiteManager.m", {
-                              coordinate_accuracy_m:
-                                selected.coordinate_accuracy_m,
-                            })
-                          : t("provenanceSiteManager.notRecorded")}
-                      </dd>
-                    </div>
-                    {initialSiteId && selected.notes && (
-                      <div>
-                        <dt>{t("provenanceSiteManager.notes")}</dt>
-                        <dd className="preserve-lines">{selected.notes}</dd>
-                      </div>
-                    )}
-                  </dl>
-                  <StatStrip
-                    label={t("provenanceSiteManager.directCollectionLinks")}
-                    items={[
-                      {
-                        label: t("provenanceSiteManager.seedLots"),
-                        value: selected.usage.seed_lots,
-                      },
-                      {
-                        label: t("provenanceSiteManager.plants"),
-                        value: selected.usage.plants,
-                      },
-                      {
-                        label: t("provenanceSiteManager.plantGroups"),
-                        value: selected.usage.plant_groups,
-                      },
-                      {
-                        label: t("provenanceSiteManager.vegetativeLots"),
-                        value: selected.usage.vegetative_lots,
-                      },
-                    ]}
-                  />
-                  {initialSiteId && (
-                    <SiteSourceRecords
-                      key={selected.id}
-                      siteId={selected.id}
-                      hasCoordinates={
-                        selected.latitude != null && selected.longitude != null
-                      }
-                    />
-                  )}
-                </article>
-              ) : (
-                <div className="preview-empty">
-                  <h3>{t("provenanceSiteManager.selectAProvenanceSite")}</h3>
-                  <p>{t("provenanceSiteManager.chooseASiteFromThe")}</p>
-                </div>
-              )}
-            </QuickPreview>
-          </div>
-          <div className="map-canvas-card site-map-panel">
-            <Suspense
-              fallback={
-                <p role="status">{t("provenanceSiteManager.loadingMap")}</p>
-              }
+      <MapMetrics
+        label={t("provenanceSiteManager.siteCounts")}
+        failed={loadError}
+        items={[
+          card(
+            "all",
+            t("provenanceSiteManager.provenanceSites"),
+            t("provenanceSiteManager.everyRecordedSite"),
+          ),
+          card(
+            "mapped",
+            t("provenanceSiteManager.onTheMap"),
+            t("provenanceSiteManager.withCoordinates"),
+          ),
+          card(
+            "unmapped",
+            t("provenanceSiteManager.withoutCoordinates"),
+            t("provenanceSiteManager.toPlaceOnTheMap"),
+          ),
+          card(
+            "unlinked",
+            t("provenanceSiteManager.notUsedYet"),
+            t("provenanceSiteManager.noLinkedCollectionItems"),
+          ),
+        ]}
+      />
+      <MapWorkspace
+        label={mapLabel}
+        browserLabel={t("provenanceSiteManager.sites")}
+        pane={mode === "map" ? "map" : "browser"}
+        onPaneChange={(pane) => {
+          onModeChange?.(pane === "map" ? "map" : "browse");
+        }}
+        browser={
+          ready &&
+          sites.length > 0 && (
+            <SitePanel
+              sites={listed}
+              total={sites.length}
+              selected={selected}
+              canWrite={canWrite}
+              pending={pending}
+              detailsPage={selected?.id === initialSiteId}
+              onSelect={select}
+              onClear={() => {
+                setSelectedId(null);
+                // The page of one site gives way to the page of all sites.
+                if (initialSiteId) window.location.hash = "#/geography/sites";
+              }}
+              onEdit={() => {
+                setErrors([]);
+                setEditing(true);
+              }}
+              onDelete={() => {
+                setConfirmingDelete(true);
+              }}
+              onPlaceSelect={onPlaceSelect}
             >
-              <ProvenanceMap
-                sites={mapPoints}
-                selectedId={
-                  mapped.some((site) => site.id === selectedId)
-                    ? selectedId
-                    : null
+              {selected && selected.id === initialSiteId && (
+                <SiteSourceRecords
+                  key={selected.id}
+                  siteId={selected.id}
+                  hasCoordinates={hasCoordinates(selected)}
+                />
+              )}
+            </SitePanel>
+          )
+        }
+      >
+        {!ready || sites.length === 0 ? (
+          <MapFrame label={mapLabel}>
+            <MapMessage>
+              {loading ? (
+                <p role="status">
+                  {t("provenanceSiteManager.loadingProvenanceSites")}
+                </p>
+              ) : loadError ? (
+                <div role="alert" className="notice notice--error">
+                  <p>
+                    {t("provenanceSiteManager.florabaseCouldNotLoadProvenance")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoading(true);
+                      setLoadError(false);
+                      void refresh()
+                        .then(() => {
+                          setLoading(false);
+                        })
+                        .catch(() => {
+                          setLoadError(true);
+                          setLoading(false);
+                        });
+                    }}
+                  >
+                    {t("provenanceSiteManager.retrySites")}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <h3>
+                    {t("provenanceSiteManager.noProvenanceSitesRecorded")}
+                  </h3>
+                  <p>
+                    {t("provenanceSiteManager.aPrecisePlaceWhereBiological")}
+                  </p>
+                </>
+              )}
+            </MapMessage>
+          </MapFrame>
+        ) : (
+          <Suspense
+            fallback={
+              <MapFrame label={mapLabel}>
+                <MapMessage>
+                  <p role="status">{t("provenanceSiteManager.loadingMap")}</p>
+                </MapMessage>
+              </MapFrame>
+            }
+          >
+            <ProvenanceMap
+              sites={mapPoints}
+              selectedId={selected?.id ?? null}
+              onSelect={(id) => {
+                const site = listed.find((item) => item.id === id);
+                if (!site) return;
+                select(site);
+                // On a phone the chosen site is in the other pane.
+                if (mode === "map") {
+                  onModeChange?.("browse");
+                  requestAnimationFrame(() => {
+                    document.getElementById("site-panel-title")?.focus();
+                  });
                 }
-                onSelect={(id) => {
-                  const site = mapped.find((item) => item.id === id);
-                  if (!site) return;
-                  select(site);
-                  revealRow(rowRefs.current.get(id));
-                }}
-                label={t(
-                  "provenanceSiteManager.geographyMapOfStoredProvenance",
-                )}
-              />
-            </Suspense>
-            {mapped.length === 0 && (
-              <p className="notice">
-                {t("provenanceSiteManager.noCoordinatesRecordedForThese")}
-              </p>
-            )}
-          </div>
-        </div>
+              }}
+              label={mapLabel}
+              note={
+                mapPoints.length === 0 &&
+                t("provenanceSiteManager.noCoordinatesRecordedForThese")
+              }
+            />
+          </Suspense>
+        )}
+      </MapWorkspace>
+      {confirmingDelete && selected && (
+        <ConfirmDialog
+          title={t("provenanceSiteManager.deleteProvenanceSite")}
+          description={t("provenanceSiteManager.delete", {
+            name: selected.name,
+          })}
+          confirmLabel={t("provenanceSiteManager.deleteProvenanceSite")}
+          pending={pending}
+          onClose={() => {
+            setConfirmingDelete(false);
+          }}
+          onConfirm={() => {
+            remove(selected);
+          }}
+        />
       )}
       {editing && (
         <TaskDialog
@@ -845,6 +683,6 @@ export function ProvenanceSiteManager({
           </FormLayout>
         </TaskDialog>
       )}
-    </section>
+    </>
   );
 }

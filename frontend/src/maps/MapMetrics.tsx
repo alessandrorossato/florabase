@@ -9,6 +9,8 @@ export interface MapMetric {
   /** A card with an action is a button, a card with an address is a link. */
   onClick?: () => void;
   href?: string;
+  /** For a button that narrows the page: whether it does so now. */
+  pressed?: boolean;
 }
 
 function MetricCard({
@@ -17,6 +19,7 @@ function MetricCard({
   context,
   onClick,
   href,
+  pressed,
   failed,
 }: MapMetric & { failed: boolean }) {
   const id = useId();
@@ -42,7 +45,7 @@ function MetricCard({
       </a>
     );
   return onClick ? (
-    <button type="button" onClick={onClick} {...shared}>
+    <button type="button" aria-pressed={pressed} onClick={onClick} {...shared}>
       {content}
     </button>
   ) : (

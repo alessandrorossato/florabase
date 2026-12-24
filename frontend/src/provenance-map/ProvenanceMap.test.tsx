@@ -220,6 +220,7 @@ test("revealing a hidden map invalidates size without recreation or panning", ()
     callback?.();
   });
   expect(mocks.map.invalidateSize).not.toHaveBeenCalled();
+  mocks.map.fitBounds.mockClear();
   Object.defineProperty(container, "clientWidth", {
     configurable: true,
     value: 600,
@@ -231,6 +232,12 @@ test("revealing a hidden map invalidates size without recreation or panning", ()
     pan: false,
     animate: false,
   });
+  // The sites could not be framed without a size: that happens once, when it appears.
+  expect(mocks.map.fitBounds).toHaveBeenCalledTimes(1);
+  act(() => {
+    callback?.();
+  });
+  expect(mocks.map.fitBounds).toHaveBeenCalledTimes(1);
   expect(mocks.createMap).toHaveBeenCalledTimes(1);
   view.unmount();
   expect(disconnect).toHaveBeenCalled();

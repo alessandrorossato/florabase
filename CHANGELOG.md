@@ -33,6 +33,9 @@ to know.
   Native ranges share the same page: key numbers, map, side panel, legend and full screen are in the
   same place. A three-part switch beside the title moves between them. The side panel now has only
   **Geography**; the maps open from its page and from search. Addresses and saved views do not change.
+- **Provenance sites looks and works like the maps:** key numbers, a larger map and the list beside it.
+  A number narrows the list and the map, for example to the sites **Without coordinates**. A chosen
+  site opens beside the map instead of under it. On a phone, tapping a point opens its site.
 - **Small fixes to lists and record pages:** the List/Gallery switch and the search fields have the
   height of the buttons beside them, also in Acquisitions. **Something happened to my plants** shows
   the names again beside the checkboxes. The Lineage tab no longer draws labels over names after a

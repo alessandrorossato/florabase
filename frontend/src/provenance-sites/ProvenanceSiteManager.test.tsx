@@ -1,6 +1,6 @@
 import { expectInvalidField } from "../components/form/formTestHelpers";
 import { pickReference } from "../test/referencePicker";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import {
   cleanup,
   render,
@@ -19,12 +19,38 @@ import type { ProvenanceSiteResponse } from "./api";
 import type { MapPoint } from "../provenance-map/ProvenanceMap";
 
 let auth: AuthContextValue;
+/** The page around the manager owns the create button and the phone's pane. */
+function Page(props: ComponentProps<typeof ProvenanceSiteManager>) {
+  const [creating, setCreating] = useState(false);
+  const [mode, setMode] = useState(props.mode);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setCreating(true);
+        }}
+      >
+        New provenance site
+      </button>
+      <ProvenanceSiteManager
+        {...props}
+        mode={mode}
+        onModeChange={setMode}
+        startCreating={creating}
+        onCreationStarted={() => {
+          setCreating(false);
+        }}
+      />
+    </>
+  );
+}
 function siteManagerElement(
   props: ComponentProps<typeof ProvenanceSiteManager>,
 ) {
   return (
     <AuthContext.Provider value={auth}>
-      <ProvenanceSiteManager {...props} />
+      <Page {...props} />
     </AuthContext.Provider>
   );
 }
@@ -346,81 +372,77 @@ test("shows an actionable coordinate-pair validation error", async () => {
   expect(screen.getByLabelText("Provenance site name")).toHaveFocus();
 });
 
-test("List and Map share all sites and selection; only stored coordinate pairs create markers", async () => {
-  const coordinateSite: ProvenanceSiteResponse = {
-    id: "mapped-site",
-    name: "Ridge collection",
+function sampleSite(
+  id: string,
+  name: string,
+  changes: Partial<ProvenanceSiteResponse> = {},
+): ProvenanceSiteResponse {
+  return {
+    id,
+    name,
     geographic_place_id: world.id,
     geographic_place_path: "World",
     latitude: "38.1",
     longitude: "13.3",
     coordinate_accuracy_m: null,
     notes: null,
-    usage: { seed_lots: 1, plants: 0, plant_groups: 0, vegetative_lots: 0 },
+    usage: { seed_lots: 0, plants: 0, plant_groups: 0, vegetative_lots: 0 },
     created_at: "2026-09-08T00:00:00Z",
     updated_at: "2026-09-08T00:00:00Z",
+    ...changes,
   };
-  const withoutCoordinates = {
-    ...coordinateSite,
-    id: "unmapped-site",
-    name: "Historical valley",
-    latitude: null,
-    longitude: null,
-  };
+}
+const ridge = sampleSite("mapped-site", "Ridge collection", {
+  usage: { seed_lots: 1, plants: 2, plant_groups: 0, vegetative_lots: 0 },
+});
+const valley = sampleSite("unmapped-site", "Historical valley", {
+  latitude: null,
+  longitude: null,
+  notes: "From an old label",
+});
+const siteList = () => screen.getByRole("list", { name: "Provenance sites" });
+const siteNames = () =>
+  within(siteList())
+    .queryAllByRole("button")
+    .map((row) => row.querySelector(".map-panel-row__name")?.textContent);
+
+test("the list, the map and the panel share one selection; only coordinates create markers", async () => {
   const requests: string[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
     requests.push(requestPath(input));
-    return Promise.resolve(response([coordinateSite, withoutCoordinates]));
+    return Promise.resolve(response([ridge, valley]));
   });
-  const { rerender } = render(
-    siteManagerElement({ places: [world], csrfToken: "csrf", mode: "browse" }),
-  );
-  expect(
-    await screen.findByRole("button", { name: /Historical valley/ }),
-  ).toBeInTheDocument();
-  expect(
-    within(screen.getByRole("list", { name: "Provenance sites" })).getByRole(
-      "button",
-      { name: /Ridge collection/ },
-    ),
-  ).toBeInTheDocument();
-  rerender(
-    siteManagerElement({ places: [world], csrfToken: "csrf", mode: "map" }),
-  );
-  const directory = screen.getByRole("list", { name: "Provenance sites" });
   const user = userEvent.setup();
-  await user.click(
-    within(directory).getByRole("button", { name: /Historical valley/ }),
-  );
+  render(siteManagerElement({ places: [world], csrfToken: "csrf" }));
+  const row = await screen.findByRole("button", { name: /Historical valley/ });
+  expect(row).toHaveTextContent("No coordinates recorded");
   expect(
-    within(directory).getByRole("button", { name: /Historical valley/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+    within(siteList()).getByRole("button", { name: /Ridge collection/ }),
+  ).toHaveTextContent("3 linked items");
   expect(
-    screen.getByRole("button", { name: "Map marker Ridge collection" }),
+    await screen.findByRole("button", { name: "Map marker Ridge collection" }),
   ).toHaveAttribute("aria-pressed", "false");
   expect(
     screen.queryByRole("button", { name: "Map marker Historical valley" }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled();
-  expect(screen.getAllByText("No coordinates recorded")).toHaveLength(2);
-  rerender(
-    siteManagerElement({ places: [world], csrfToken: "csrf", mode: "browse" }),
-  );
-  expect(
-    within(directory).getByRole("button", { name: /Historical valley/ }),
-  ).toHaveAttribute("aria-pressed", "true");
-  expect(
-    within(screen.getByRole("list", { name: "Provenance sites" })).getByRole(
-      "button",
-      { name: /Ridge collection/ },
-    ),
-  ).toBeInTheDocument();
+
+  await user.click(row);
+  const title = screen.getByRole("heading", { name: "Historical valley" });
+  await waitFor(() => {
+    expect(title).toHaveFocus();
+  });
+  expect(screen.getByText("From an old label")).toBeInTheDocument();
+  expect(screen.getByText(/so it is not on the map/)).toBeInTheDocument();
+  await user.keyboard("{Escape}");
+  await waitFor(() => {
+    expect(
+      within(siteList()).getByRole("button", { name: /Historical valley/ }),
+    ).toHaveFocus();
+  });
+
   await user.click(
-    await screen.findByRole("button", { name: "Map marker Ridge collection" }),
+    screen.getByRole("button", { name: "Map marker Ridge collection" }),
   );
-  expect(
-    within(directory).getByRole("button", { name: /Ridge collection/ }),
-  ).toHaveAttribute("aria-pressed", "true");
   expect(
     screen.getByRole("button", { name: "Map marker Ridge collection" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -433,6 +455,63 @@ test("List and Map share all sites and selection; only stored coordinate pairs c
     "Ridge collection",
   );
   expect(requests).toEqual(["/api/v1/provenance-sites"]);
+});
+
+test("the number cards narrow the list and the map, and a second press shows all", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(response([ridge, valley]));
+  const user = userEvent.setup();
+  render(siteManagerElement({ places: [world], csrfToken: "csrf" }));
+  await screen.findByRole("button", { name: /Historical valley/ });
+  await screen.findByRole("button", { name: "Map marker Ridge collection" });
+  const missing = screen.getByRole("button", {
+    name: "Without coordinates: 1",
+  });
+  await user.click(missing);
+  expect(missing).toHaveAttribute("aria-pressed", "true");
+  expect(siteNames()).toEqual(["Historical valley"]);
+  expect(
+    screen.queryByRole("button", { name: /Map marker/ }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "On the map: 1" }));
+  expect(siteNames()).toEqual(["Ridge collection"]);
+  await user.click(screen.getByRole("button", { name: "Not used yet: 1" }));
+  expect(siteNames()).toEqual(["Historical valley"]);
+  await user.click(screen.getByRole("button", { name: "Not used yet: 1" }));
+  expect(siteNames()).toEqual(["Ridge collection", "Historical valley"]);
+  expect(
+    screen.getByRole("button", { name: "Provenance sites: 2" }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("on a phone a marker brings its site in front of the map", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(response([ridge, valley]));
+  const user = userEvent.setup();
+  render(
+    siteManagerElement({ places: [world], csrfToken: "csrf", mode: "map" }),
+  );
+  const pane = await screen.findByRole("button", { name: "Sites" });
+  expect(pane).toHaveAttribute("aria-pressed", "false");
+  await user.click(
+    await screen.findByRole("button", { name: "Map marker Ridge collection" }),
+  );
+  expect(pane).toHaveAttribute("aria-pressed", "true");
+  await waitFor(() => {
+    expect(
+      screen.getByRole("heading", { name: "Ridge collection" }),
+    ).toHaveFocus();
+  });
+});
+
+test("a failed read offers a retry and shows no numbers", async () => {
+  vi.spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(response({ detail: "Unavailable" }, 500))
+    .mockResolvedValue(response([ridge]));
+  const user = userEvent.setup();
+  render(siteManagerElement({ places: [world], csrfToken: "csrf" }));
+  await user.click(await screen.findByRole("button", { name: "Retry sites" }));
+  expect(
+    await screen.findByRole("button", { name: "Provenance sites: 1" }),
+  ).toBeInTheDocument();
 });
 
 test("shows zero accuracy and distinguishes delete conflicts from other failures", async () => {
@@ -466,6 +545,9 @@ test("shows zero accuracy and distinguishes delete conflicts from other failures
     ).getByRole("button", { name: /Survey point/ }),
   );
   expect(screen.getByText("± 0 m")).toBeInTheDocument();
+  await waitFor(() => {
+    expect(screen.getByRole("heading", { name: "Survey point" })).toHaveFocus();
+  });
   await user.click(screen.getByLabelText("More provenance site actions"));
   await user.click(
     screen.getByRole("button", { name: "Delete provenance site" }),
