@@ -52,9 +52,14 @@ export function MapWorkspace({
     useFullscreen<HTMLDivElement>();
   const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
   const [panelSlot, setPanelSlot] = useState<HTMLElement | null>(null);
+  const [selectionSlot, setSelectionSlot] = useState<HTMLElement | null>(null);
   const slots = useMemo(
-    () => ({ toolbar: toolbarSlot, panel: panelSlot }),
-    [toolbarSlot, panelSlot],
+    () => ({
+      toolbar: toolbarSlot,
+      panel: panelSlot,
+      selection: selectionSlot,
+    }),
+    [toolbarSlot, panelSlot, selectionSlot],
   );
   return (
     <div
@@ -109,6 +114,10 @@ export function MapWorkspace({
         <div id={`${id}-browser`} className="maps-workspace__browser">
           {browser}
           <div ref={setPanelSlot} className="map-panel-slot" />
+          <div ref={setSelectionSlot} className="map-panel-slot" />
+          {!browser && (
+            <p className="map-panel-empty">{t("mapWorkspace.nothingToShow")}</p>
+          )}
         </div>
       )}
     </div>

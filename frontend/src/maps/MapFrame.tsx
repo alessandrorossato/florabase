@@ -56,8 +56,18 @@ export function MapMessage({ children }: { children: ReactNode }) {
   return <div className="map-frame__message">{children}</div>;
 }
 
-/** Side-panel content that a map owns, placed after the page's own panel content. */
-export function MapPanel({ children }: { children: ReactNode }) {
-  const panel = use(MapWorkspaceContext)?.panel;
+/**
+ * Side-panel content that a map owns, placed after the page's own panel content.
+ * Details of the chosen species (`selection`) always follow the rest.
+ */
+export function MapPanel({
+  selection = false,
+  children,
+}: {
+  selection?: boolean;
+  children: ReactNode;
+}) {
+  const workspace = use(MapWorkspaceContext);
+  const panel = selection ? workspace?.selection : workspace?.panel;
   return panel ? createPortal(children, panel) : null;
 }

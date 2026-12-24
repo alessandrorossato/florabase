@@ -42,13 +42,6 @@
     margin: 0;
     overflow-wrap: anywhere;
   }
-  .distribution-map-title {
-    margin: 0;
-    overflow: hidden;
-    font: var(--type-strong);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   .species-distribution .detail-list {
     gap: var(--space-3);
   }

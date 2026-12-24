@@ -510,6 +510,7 @@ export function SpeciesDistributionScreen() {
       />
       <MapMetrics
         label={t("speciesDistributionScreen.collectionOccurrenceReadiness")}
+        failed={failed}
         items={[
           {
             label: t("speciesDistributionScreen.representedIdentities"),

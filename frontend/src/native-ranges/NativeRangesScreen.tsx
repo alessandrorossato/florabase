@@ -490,12 +490,14 @@ type OverviewQuery = ReturnType<typeof useLocalRead<Overview>>;
 /** The collection's key numbers; they describe the filtered collection in both modes. */
 function OverviewMetrics({
   overview,
+  failed,
   geometry,
   choose,
   showCoverage,
   showPlaces,
 }: {
   overview?: Overview;
+  failed: boolean;
   geometry: GeometryState;
   choose: (withRange?: boolean) => void;
   /** Only By place shows the whole collection's territories and recorded places. */
@@ -509,6 +511,7 @@ function OverviewMetrics({
   return (
     <MapMetrics
       label={t("nativeRangesScreen.nativeRangeCoverageSummary")}
+      failed={failed}
       items={[
         {
           label: t("nativeRangesScreen.representedIdentitiesPlain"),
@@ -544,7 +547,9 @@ function OverviewMetrics({
               })
             : geometry.status === "error"
               ? t("nativeRangesScreen.boundariesUnavailable")
-              : t("nativeRangesScreen.checkingBoundaries"),
+              : failed
+                ? t("nativeRangesScreen.unavailable")
+                : t("nativeRangesScreen.checkingBoundaries"),
           onClick: mapped?.available.length ? showCoverage : undefined,
         },
         {
@@ -721,7 +726,7 @@ function SelectedPanel({
           evidence={recorded}
         />
       )}
-      <MapPanel>
+      <MapPanel selection>
         <section
           className="map-panel-selected"
           aria-label={t("nativeRangesScreen.selectedSpeciesCapitalized")}
@@ -829,7 +834,7 @@ function ComparisonPanel({
         remove={remove}
         showEvidence={setEvidenceId}
       />
-      <MapPanel>
+      <MapPanel selection>
         <section className="map-panel-selected">
           {ids.length > 5 && (
             <p role="status" className="notice">
@@ -999,7 +1004,10 @@ export function NativeRangesScreen() {
     setChooserOpen(false);
     // A filter or selection can replace the KPI that opened the dialog.
     requestAnimationFrame(() => {
-      if (!chooserInvoker.current?.isConnected) chooserTrigger.current?.focus();
+      if (chooserInvoker.current?.isConnected) return;
+      // In full screen the page header cannot take focus; the map's own bar can.
+      const trigger = chooserTrigger.current;
+      (trigger?.closest("[inert]") ? speciesMode.current : trigger)?.focus();
     });
   };
   const choose = (ranged = false) => {
@@ -1180,6 +1188,7 @@ export function NativeRangesScreen() {
       )}
       <OverviewMetrics
         overview={overviewQuery.data}
+        failed={Boolean(overviewQuery.error)}
         geometry={geometry}
         choose={choose}
         showCoverage={
@@ -1201,6 +1210,13 @@ export function NativeRangesScreen() {
             : undefined
         }
       />
+      {/* By place reports this in the map's place; By species shows its own reads there. */}
+      {mode === "species" && overviewQuery.error && (
+        <ReadError
+          retry={overviewQuery.retry}
+          label={t("nativeRangesScreen.collectionOverview")}
+        />
+      )}
       <MapWorkspace
         label={t("nativeRangesScreen.nativeRangeMap")}
         revealPanelFor={panelRequest}

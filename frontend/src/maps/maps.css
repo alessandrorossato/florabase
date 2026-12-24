@@ -151,7 +151,8 @@
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
-  .map-frame {
+  /* Off full screen only: this layer would win over the fixed overlay of fullscreen.css. */
+  .map-frame:not(.is-fullscreen) {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -382,9 +383,24 @@
     background: var(--primary-subtle);
     box-shadow: inset 3px 0 var(--primary);
   }
+  /* Shown only while neither the page nor the map has anything for the panel. */
+  .map-panel-empty {
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .map-panel-slot:not(:empty) ~ .map-panel-empty {
+    display: none;
+  }
+  .distribution-map-title {
+    margin: 0;
+    overflow: hidden;
+    font: var(--type-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .map-panel-selected {
     display: grid;
-    order: 1;
     gap: var(--space-3);
     padding-block-start: var(--space-3);
     border-block-start: 1px solid var(--border);
@@ -414,16 +430,25 @@
     grid-template-rows: minmax(0, 1fr);
     gap: var(--space-4);
   }
-  .is-fullscreen .map-frame__canvas,
-  .map-frame.is-fullscreen .map-frame__canvas {
+  /* A low window scrolls the frame, so the legend and the notes stay reachable. */
+  .maps-workspace.is-fullscreen > .map-frame {
+    overflow: hidden auto;
+  }
+  .is-fullscreen .map-frame__canvas {
+    flex: 1 0 14rem;
+    block-size: auto;
+  }
+  .map-frame.is-fullscreen
+    .map-frame__canvas
+    > :is(.provenance-map, .occurrence-density-map, .native-map) {
     flex: 1 1 auto;
     block-size: auto;
     min-block-size: 0;
   }
-  .map-frame.is-fullscreen .map-frame__canvas > * {
-    flex: 1 1 auto;
-    block-size: auto;
-    min-block-size: 0;
+  /* The drawing fits the space left: its own proportions must not add height. */
+  .is-fullscreen .map-frame__canvas > .native-map {
+    flex-basis: 0;
+    block-size: 0;
   }
 
   @media (max-width: 64rem) {

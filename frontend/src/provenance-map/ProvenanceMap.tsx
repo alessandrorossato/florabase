@@ -343,16 +343,18 @@ export function ProvenanceMap({
               {t("provenanceMap.localOverviewUnavailableRecordedCoordinates")}
             </p>
           )}
-          <MapLegend
-            label={t("provenanceMap.recordedSites")}
-            items={[
-              { label: t("provenanceMap.withLinkedItems"), marker: "filled" },
-              {
-                label: t("provenanceMap.withoutLinkedItems"),
-                marker: "hollow",
-              },
-            ]}
-          />
+          {sites.some((site) => site.usage?.total != null) && (
+            <MapLegend
+              label={t("provenanceMap.recordedSites")}
+              items={[
+                { label: t("provenanceMap.withLinkedItems"), marker: "filled" },
+                {
+                  label: t("provenanceMap.withoutLinkedItems"),
+                  marker: "hollow",
+                },
+              ]}
+            />
+          )}
           <p className="map-frame__note">
             {t("provenanceMap.ringsShowAccuracy")}{" "}
             {online

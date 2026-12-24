@@ -226,6 +226,7 @@ export function ProvenanceMapScreen() {
       />
       <MapMetrics
         label={t("provenanceMapScreen.collectionOriginCounts")}
+        failed={state.status === "error"}
         items={[
           {
             label: t("provenanceMapScreen.mappedSites"),

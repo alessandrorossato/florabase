@@ -144,6 +144,7 @@
   "nativeRangesScreen.theSelectedIdentityIsMissing": "The selected identity is missing or no longer represented in your collection. Clear the selection or choose another species.",
   "nativeRangesScreen.theSelectedIdentityNoLonger": "The selected identity no longer matches these collection filters. Change the filters or clear the selection.",
   "nativeRangesScreen.thisSavedSelectionContainsIdentities": "{length, plural, one {This saved selection contains # identity.} other {This saved selection contains # identities.}} All are preserved in count-based coverage. Remove identities explicitly to use five-color comparison.",
+  "nativeRangesScreen.unavailable": "Unavailable",
   "nativeRangesScreen.useEditRecordedRangeTo": "Use Edit recorded range to open the existing native-range manager in Reference details. Distribution prose and occurrence evidence are not mapped.",
   "nativeRangesScreen.vegetativeLots": "Vegetative lots",
   "nativeRangesScreen.viewOccurrenceDistribution": "View occurrence distribution",

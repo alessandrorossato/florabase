@@ -4,6 +4,8 @@ import { createContext } from "react";
 export interface MapWorkspaceSlots {
   toolbar: HTMLElement | null;
   panel: HTMLElement | null;
+  /** After `panel`, whichever of the two is filled first. */
+  selection: HTMLElement | null;
 }
 
 export const MapWorkspaceContext = createContext<MapWorkspaceSlots | null>(

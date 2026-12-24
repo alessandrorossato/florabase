@@ -417,6 +417,23 @@ test("page-owned hover content appears in the open tooltip only after the pointe
   }
 });
 
+test("the legend is shown only when the sites say how many items they have", () => {
+  const legend = () => screen.queryByRole("group", { name: "Recorded sites" });
+  const unknown = { ...site, usage: undefined };
+  const view = render(
+    <ProvenanceMap sites={[unknown]} selectedId={null} onSelect={vi.fn()} />,
+  );
+  expect(legend()).toBeNull();
+  view.rerender(
+    <ProvenanceMap
+      sites={[{ ...site, usage: { total: 0 } }]}
+      selectedId={null}
+      onSelect={vi.fn()}
+    />,
+  );
+  expect(legend()).toBeVisible();
+});
+
 test("the shared background is released with the map and a missing one is announced", async () => {
   mocks.addBasemap.mockRejectedValueOnce(new Error("offline"));
   const view = render(

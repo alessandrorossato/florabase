@@ -11,20 +11,28 @@ export interface MapMetric {
   href?: string;
 }
 
-function MetricCard({ label, value, context, onClick, href }: MapMetric) {
+function MetricCard({
+  label,
+  value,
+  context,
+  onClick,
+  href,
+  failed,
+}: MapMetric & { failed: boolean }) {
   const id = useId();
+  const shown = String(value ?? (failed ? "—" : "…"));
   const content = (
     <>
       <span className="map-metric__label">{label}</span>
       <small id={id} className="map-metric__context">
         {context}
       </small>
-      <strong className="map-metric__value">{value ?? "…"}</strong>
+      <strong className="map-metric__value">{shown}</strong>
     </>
   );
   const shared = {
     className: "map-metric",
-    "aria-label": `${label}: ${String(value ?? "…")}`,
+    "aria-label": `${label}: ${shown}`,
     "aria-describedby": id,
   };
   if (href)
@@ -48,14 +56,17 @@ function MetricCard({ label, value, context, onClick, href }: MapMetric) {
 export function MapMetrics({
   label,
   items,
+  failed = false,
 }: {
   label: string;
   items: MapMetric[];
+  /** The read failed: missing numbers are shown as unavailable, not as loading. */
+  failed?: boolean;
 }) {
   return (
     <div className="map-metrics" role="group" aria-label={label}>
       {items.map((item) => (
-        <MetricCard key={item.label} {...item} />
+        <MetricCard key={item.label} failed={failed} {...item} />
       ))}
     </div>
   );

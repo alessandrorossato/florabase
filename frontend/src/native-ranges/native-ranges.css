@@ -8,6 +8,17 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  /* Passes the frame's height on to the map in full screen. */
+  .native-ranges .native-panel {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .native-ranges .native-match {
+    display: grid;
+    gap: var(--space-1);
+    margin-block: var(--space-2);
+  }
   .native-ranges .native-map-water {
     fill: var(--surface);
   }

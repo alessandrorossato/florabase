@@ -17,7 +17,11 @@
   map and panel have the same position and size on the three pages. Choosing a species or a filter
   adds the row of saved views, as in every directory, and moves the map down by its height.
 - Checks: Prettier, ESLint, the stylelint ratchet and `tsc -b` in the quality image, the whole frontend
-  suite in four shards (2,310 tests) and `make doc-links`. Not run: the FULL gate, a real phone.
+  suite in shards (2,314 tests) and `make doc-links`. Not run: the FULL gate, a real phone.
+- Independent review: full screen was broken for maps outside the three pages, and could cut off the
+  notes of Native ranges; both fixed, with the smaller findings. Full screen was then measured on the
+  three pages, Provenance sites and an identity's range and occurrence maps at 1280x813, 1920x813
+  and 844x388.
 - Open (step 2, not started): one base map and projection, and keeping the chosen species when
   switching.
 
