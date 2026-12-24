@@ -7,7 +7,7 @@
 - Stacked on `fix/beta17-leftovers` `2fdd2a7b` (writer `claude-beta17-leftovers`; no migration; the
   API description only gains entries).
 - `MaterialDeleteDialog` announces the deletion and `DeletedNotice`, in the workspace above the page,
-  shows it wherever the record closes to, until the person opens another page. It replaces the three
+  shows it in the list the record closes to, until the person opens another page. It replaces the three
   messages that were set in the closing record pane and never seen; cuttings had none.
 - A label without letters or digits is confirmed by typing it exactly.
 - `RecheckCounts.excluded`: records excluded from WFO have their own count and row. A record with

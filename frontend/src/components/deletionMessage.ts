@@ -1,52 +1,51 @@
 import { useSyncExternalStore } from "react";
 
 /*
- * What a permanent delete says once the record's own page has closed. The person lands wherever
- * the record was opened from, so the message belongs to the workspace and not to one page; it goes
- * away when they move on from there.
+ * What a permanent delete says once the record's own page has closed. The page it closes to is a
+ * different component, so the message lives beside the
+ * pages and goes away when the person moves on from the one it was first shown on.
  */
-let message: string | null = null;
-let deletedPage = "";
-let landingPage: string | null = null;
+interface Deletion {
+  message: string;
+  from: string;
+  landing: string | null;
+}
+
+let deletion: Deletion | null = null;
 const listeners = new Set<() => void>();
 
-const currentPage = () => window.location.hash.split("?", 1)[0];
+/** The page of an address, without its filters and tabs. */
+export function pageOfAddress(address: string) {
+  return address.split("?", 1)[0];
+}
 
-function show(next: string | null) {
-  message = next;
+function set(next: Deletion | null) {
+  deletion = next;
   for (const listener of listeners) listener();
 }
 
-function onNavigation() {
-  const page = currentPage();
-  if (message === null || page === deletedPage) return;
-  landingPage ??= page;
-  if (page !== landingPage) show(null);
+/** `from` is the page the delete was asked on; the person may have left it in the meantime. */
+export function announceDeleted(message: string, from: string) {
+  const page = pageOfAddress(window.location.hash);
+  set({ message, from, landing: page === from ? null : page });
 }
 
-/** Call before the record's page closes. */
-export function announceDeleted(next: string) {
-  deletedPage = currentPage();
-  landingPage = null;
-  show(next);
+/** Tells the message which page is on screen. */
+export function showedPage(page: string) {
+  if (!deletion || page === deletion.from) return;
+  if (deletion.landing === null) deletion.landing = page;
+  else if (page !== deletion.landing) set(null);
 }
 
 function subscribe(listener: () => void) {
-  if (listeners.size === 0) {
-    window.addEventListener("hashchange", onNavigation);
-    window.addEventListener("popstate", onNavigation);
-  }
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    if (listeners.size > 0) return;
-    window.removeEventListener("hashchange", onNavigation);
-    window.removeEventListener("popstate", onNavigation);
     // Signing out takes the workspace away, and the message with it.
-    message = null;
+    if (listeners.size === 0) deletion = null;
   };
 }
 
-export function useDeletedNotice() {
-  return useSyncExternalStore(subscribe, () => message);
+export function useDeletionMessage() {
+  return useSyncExternalStore(subscribe, () => deletion?.message ?? null);
 }

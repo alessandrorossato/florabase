@@ -893,7 +893,7 @@ function ApplicationShell({
           </Suspense>
         )}
         <ServerErrorNotice />
-        <DeletedNotice />
+        <DeletedNotice address={pageAddress} />
         {(offlineReading || !offlineMode) && (
           <OfflineNotice onRetry={refreshPage} />
         )}

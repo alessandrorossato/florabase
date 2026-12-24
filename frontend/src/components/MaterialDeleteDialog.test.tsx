@@ -24,7 +24,7 @@ describe("MaterialDeleteDialog", () => {
     const onDeleted = vi.fn();
     render(
       <AuthContext.Provider value={auth}>
-        <DeletedNotice />
+        <DeletedNotice address="" />
         <MaterialDeleteDialog
           recordLabel="PL-001 (Passiflora edulis)"
           recordHref="#/plants/01900000-0000-7000-8000-000000000001"

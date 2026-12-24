@@ -9,7 +9,7 @@ import { useAuth } from "../auth/context";
 import { getT } from "../i18n";
 import { componentsCatalog } from "../i18n/catalogs/components";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { announceDeleted } from "./deletionMessage";
+import { announceDeleted, pageOfAddress } from "./deletionMessage";
 import {
   extractApiConflictDetail,
   type DeleteRefusalBlocker,
@@ -55,6 +55,7 @@ export function MaterialDeleteDialog({
     apiPath ? null : "simple",
   );
   const [attempt, setAttempt] = useState(0);
+  const [openedOn] = useState(() => pageOfAddress(window.location.hash));
 
   useEffect(() => {
     if (!apiPath) return;
@@ -79,7 +80,10 @@ export function MaterialDeleteDialog({
   }, [apiPath, capability, attempt]);
 
   const onDeleted = () => {
-    announceDeleted(t("materialDelete.deleted", { label: recordLabel }));
+    announceDeleted(
+      t("materialDelete.deleted", { label: recordLabel }),
+      openedOn,
+    );
     closeRecord();
   };
   const copy = materialDeleteCopy(recordLabel);

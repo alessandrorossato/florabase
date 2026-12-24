@@ -3428,3 +3428,39 @@ test("a small create inside the seed lot form explains its own fields", async ()
   await user.click(create);
   await expectInvalidField(parent, /[Rr]eactivate/);
 });
+
+test("a deleted seed lot is named in the list until the person opens another page", async () => {
+  const record = lot();
+  let deleted = false;
+  mockApi((path, init) => {
+    if (init?.method === "DELETE") {
+      deleted = true;
+      return new Response(null, { status: 204 });
+    }
+    if (path.endsWith("/delete-preview")) return json({}, 404);
+    return directoryHandler(deleted ? [] : [record])(path, init);
+  });
+  window.history.replaceState(null, "", `#/seeds/${record.id}`);
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(
+    screen.getByRole("menuitem", { name: "Delete permanently" }),
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Delete permanently" }),
+  );
+  await waitFor(() => {
+    expect(window.location.hash).toBe("#/seeds");
+  });
+  expect(screen.getByTestId("deleted-notice")).toHaveTextContent(/deleted\.$/);
+  // The sidebar changes the address without any browser event.
+  await user.click(
+    within(
+      screen.getByRole("complementary", { name: "Application sidebar" }),
+    ).getByRole("link", { name: "Sowings" }),
+  );
+  await waitFor(() => {
+    expect(screen.getByTestId("deleted-notice")).toBeEmptyDOMElement();
+  });
+});
