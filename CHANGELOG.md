@@ -53,8 +53,7 @@ back to beta.16 is refused while notes written in **About** exist, so that they 
 ### Fixed
 
 - **Native ranges on a phone or a narrow window:** the controls above the map wrap onto more lines
-  when there is no room for them. With a species chosen, the label of **Clear selection** no longer
-  breaks into single letters and pushes the map down.
+  when there is no room for them.
 - After deleting a plant, group, sowing, seed lot or cuttings lot, the page you return to now says
   what was deleted.
 - A record whose label has no letters or digits, such as `***`, can be deleted together with its
