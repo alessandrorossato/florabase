@@ -6,18 +6,21 @@
 
 - From `origin/main` `834c3225` (writer `claude-beta17-leftovers`; no migration, no API change).
 - Form dialogs share `useFormDismissal` (`components/useUnsavedChangesGuard.tsx`): a click outside, or
-  Escape, closes a clean form, asks when it changed and does nothing while it saves. Added to fifteen
+  Escape, closes a clean form, asks when it changed and does nothing while it saves. Added to twenty
   dialogs; pickers that only select, results, information and `ConfirmDialog` are unchanged.
 - The spreadsheet wizard detects a comma or semicolon CSV from the header row (`import_wizard/sheet.py`)
   and, in a semicolon file only, reads a decimal comma in quantities and refuses `1.000` and `1,000`.
 - Two unstable tests: `readCache.test.ts` restored storage before the background save had run (the old
   test fails when that save is 1 ms late, the new one does not); `DashboardSearch.test.tsx` loaded
   the Media page inside a one-second wait and searched on every typed letter.
-- Checks: `tsc`, ESLint and Prettier on the changed files; the 16 changed component test files (387
-  tests), import-export and cache tests; ruff, mypy and the 35 import wizard tests; the two unstable
+- Independent review: no blocking defect; its findings (five more form dialogs, the wording for
+  three-decimal quantities, header ties, a question outliving its form, text dragged out of a field)
+  are fixed. Open: half-typed degrees/minutes/seconds in a provenance site are not seen as a change.
+- Checks: `tsc`, ESLint and Prettier; the changed component test files, mobile, media and components
+  tests, import-export and cache tests; ruff, mypy and the 36 import wizard tests; the two unstable
   files in 14 parallel runs beside 8 CPU loops, all passed (before: 2 of 12 failed). Chromium on this
   worktree's own instance at 1280 and 390 px: transfer, re-identify, cross, pot on, germination, new
-  identity and provenance site each close clean, ask when changed, keep and discard. Not run: the FULL
+  identity, add media and provenance site each close clean, ask when changed, keep and discard. Not run: the FULL
   gate and integration tests, which belong to the beta.17 batch.
 
 ## 2026-12-24 — v0.1.0-beta.16 publication record

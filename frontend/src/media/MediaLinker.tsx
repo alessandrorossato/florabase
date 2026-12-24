@@ -6,6 +6,7 @@ import {
   ApiError,
   isExpectedAuthCancellation,
 } from "../auth/api";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { DirectorySearch } from "../components/ReferenceUI";
 import { PhotoDialog } from "../photos/PhotosSection";
 import type { PhotoTarget } from "../photos/api";
@@ -61,6 +62,12 @@ export function MediaLinker({
     };
   }, [authorized, capability, target, query, offset, attempt, sessionExpired]);
   const token = activeCsrfToken(auth.state);
+  const [detailsEdited, setDetailsEdited] = useState(false);
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: pending,
+    isDirty: () => detailsEdited || selected !== "",
+    onClose,
+  });
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || pending) return;
@@ -97,156 +104,164 @@ export function MediaLinker({
     setError(null);
   }
   return (
-    <PhotoDialog
-      title={t("mediaLinker.linkMediaToAnotherRecord")}
-      onClose={() => {
-        if (!pending) onClose();
-      }}
-    >
-      <form onSubmit={(event) => void submit(event)}>
-        <p>
-          {t("mediaLinker.reuse")}{" "}
-          {asset.title ??
-            asset.original_filename ??
-            t("mediaLinker.thisExternalReference")}{" "}
-          {t("mediaLinker.withoutCopyingIt")}
-        </p>
-        <div className="field">
-          <label htmlFor="media-target-type">
-            {t("mediaLinker.recordType")}
-          </label>
-          <select
-            id="media-target-type"
-            value={target}
-            disabled={pending}
-            onChange={(event) => {
-              setTarget(event.target.value as PhotoTarget);
-              reset();
-            }}
-          >
-            {mediaTargets.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <DirectorySearch
-          id="media-record-query"
-          label={t("mediaLinker.searchRecords")}
-          placeholder={t("mediaLinker.recordLabelBotanicalNameOr")}
-          value={query}
-          disabled={pending}
-          onChange={(value) => {
-            setQuery(value);
-            reset();
-          }}
-        />
-        {!page && !error && (
-          <p role="status">{t("mediaLinker.loadingRecords")}</p>
-        )}
-        {page && (
-          <>
-            <div className="media-target-choices">
-              {page.items.map((record) => (
-                <label key={record.id}>
-                  <input
-                    type="radio"
-                    name="record"
-                    value={record.id}
-                    checked={selected === record.id}
-                    disabled={pending}
-                    onChange={() => {
-                      setSelected(record.id);
-                    }}
-                  />
-                  {record.label}
-                </label>
-              ))}
-            </div>
-            {page.total === 0 && <p>{t("mediaLinker.noMatchingRecords")}</p>}
-            <div className="actions media-pagination">
-              <button
-                type="button"
-                disabled={pending || offset === 0}
-                onClick={() => {
-                  setOffset(Math.max(0, offset - page.limit));
-                  setPage(null);
-                  setSelected("");
-                }}
-              >
-                {t("mediaLinker.previousRecords")}
-              </button>
-              <span>{t("mediaLinker.records", { total: page.total })}</span>
-              <button
-                type="button"
-                disabled={pending || offset + page.limit >= page.total}
-                onClick={() => {
-                  setOffset(offset + page.limit);
-                  setPage(null);
-                  setSelected("");
-                }}
-              >
-                {t("mediaLinker.nextRecords")}
-              </button>
-            </div>
-          </>
-        )}
-        <div className="field">
-          <label htmlFor="media-record-caption">
-            {t("mediaLinker.captionForThisRecord")}
-          </label>
-          <textarea
-            id="media-record-caption"
-            name="caption"
-            maxLength={2000}
-            disabled={pending}
-          />
-        </div>
-        <div className="field">
-          <FieldLabel required htmlFor="media-record-order">
-            {t("mediaLinker.displayOrderForThisRecord")}
-          </FieldLabel>
-          <input
-            id="media-record-order"
-            name="display_order"
-            type="number"
-            min={0}
-            max={2147483647}
-            defaultValue={0}
-            required
-            disabled={pending}
-          />
-        </div>
-        {error && (
-          <div className="notice notice--error" role="alert">
-            <p>{error}</p>
-            <button
-              type="button"
+    <>
+      <PhotoDialog
+        title={t("mediaLinker.linkMediaToAnotherRecord")}
+        dismissOnBackdrop
+        onClose={dismiss}
+      >
+        <form onSubmit={(event) => void submit(event)}>
+          <p>
+            {t("mediaLinker.reuse")}{" "}
+            {asset.title ??
+              asset.original_filename ??
+              t("mediaLinker.thisExternalReference")}{" "}
+            {t("mediaLinker.withoutCopyingIt")}
+          </p>
+          <div className="field">
+            <label htmlFor="media-target-type">
+              {t("mediaLinker.recordType")}
+            </label>
+            <select
+              id="media-target-type"
+              value={target}
               disabled={pending}
-              onClick={() => {
-                setError(null);
-                setAttempt(attempt + 1);
+              onChange={(event) => {
+                setTarget(event.target.value as PhotoTarget);
+                reset();
               }}
             >
-              {t("mediaLinker.retryLoadingRecords")}
+              {mediaTargets.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <DirectorySearch
+            id="media-record-query"
+            label={t("mediaLinker.searchRecords")}
+            placeholder={t("mediaLinker.recordLabelBotanicalNameOr")}
+            value={query}
+            disabled={pending}
+            onChange={(value) => {
+              setQuery(value);
+              reset();
+            }}
+          />
+          {!page && !error && (
+            <p role="status">{t("mediaLinker.loadingRecords")}</p>
+          )}
+          {page && (
+            <>
+              <div className="media-target-choices">
+                {page.items.map((record) => (
+                  <label key={record.id}>
+                    <input
+                      type="radio"
+                      name="record"
+                      value={record.id}
+                      checked={selected === record.id}
+                      disabled={pending}
+                      onChange={() => {
+                        setSelected(record.id);
+                      }}
+                    />
+                    {record.label}
+                  </label>
+                ))}
+              </div>
+              {page.total === 0 && <p>{t("mediaLinker.noMatchingRecords")}</p>}
+              <div className="actions media-pagination">
+                <button
+                  type="button"
+                  disabled={pending || offset === 0}
+                  onClick={() => {
+                    setOffset(Math.max(0, offset - page.limit));
+                    setPage(null);
+                    setSelected("");
+                  }}
+                >
+                  {t("mediaLinker.previousRecords")}
+                </button>
+                <span>{t("mediaLinker.records", { total: page.total })}</span>
+                <button
+                  type="button"
+                  disabled={pending || offset + page.limit >= page.total}
+                  onClick={() => {
+                    setOffset(offset + page.limit);
+                    setPage(null);
+                    setSelected("");
+                  }}
+                >
+                  {t("mediaLinker.nextRecords")}
+                </button>
+              </div>
+            </>
+          )}
+          <div className="field">
+            <label htmlFor="media-record-caption">
+              {t("mediaLinker.captionForThisRecord")}
+            </label>
+            <textarea
+              id="media-record-caption"
+              name="caption"
+              maxLength={2000}
+              disabled={pending}
+              onChange={() => {
+                setDetailsEdited(true);
+              }}
+            />
+          </div>
+          <div className="field">
+            <FieldLabel required htmlFor="media-record-order">
+              {t("mediaLinker.displayOrderForThisRecord")}
+            </FieldLabel>
+            <input
+              id="media-record-order"
+              name="display_order"
+              type="number"
+              min={0}
+              max={2147483647}
+              defaultValue={0}
+              required
+              disabled={pending}
+              onChange={() => {
+                setDetailsEdited(true);
+              }}
+            />
+          </div>
+          {error && (
+            <div className="notice notice--error" role="alert">
+              <p>{error}</p>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setError(null);
+                  setAttempt(attempt + 1);
+                }}
+              >
+                {t("mediaLinker.retryLoadingRecords")}
+              </button>
+            </div>
+          )}
+          <div className="actions">
+            <button type="submit" disabled={!selected || pending}>
+              {pending ? t("mediaLinker.linking") : t("mediaLinker.linkMedia")}
+            </button>
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={pending}
+              onClick={dismiss}
+            >
+              {t("mediaLinker.cancel")}
             </button>
           </div>
-        )}
-        <div className="actions">
-          <button type="submit" disabled={!selected || pending}>
-            {pending ? t("mediaLinker.linking") : t("mediaLinker.linkMedia")}
-          </button>
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={pending}
-            onClick={onClose}
-          >
-            {t("mediaLinker.cancel")}
-          </button>
-        </div>
-      </form>
-    </PhotoDialog>
+        </form>
+      </PhotoDialog>
+      {discardDialog}
+    </>
   );
 }

@@ -1610,6 +1610,7 @@ export function PlantScreen({
     title: t("plantScreen.discardUnsavedPlantChanges"),
   });
   const transferDismissal = useFormDismissal({
+    open: transferTarget !== null,
     busy: transferState.status === "saving",
     isDirty: () =>
       transferDate !== null ||

@@ -455,10 +455,13 @@ def parse_semicolon_quantity(raw: str) -> str:
     `1.000` and `1,000` may be one or one thousand, so they are refused rather than guessed.
     """
     if _GROUPED_NUMBER.fullmatch(raw):
-        raise ValueError(
-            f'Quantity "{raw}" is unclear: write it without a thousands separator '
-            "and without zeros after the decimals"
+        separators = re.sub("[0-9]", "", raw)
+        ways = (
+            f"write {raw.replace(separators, '')} for the whole number or {raw}0 for the decimal"
+            if len(separators) == 1
+            else "write it without a thousands separator"
         )
+        raise ValueError(f'Quantity "{raw}" is unclear: {ways}')
     if _DECIMAL_COMMA.fullmatch(raw):
         return raw.replace(",", ".")
     return raw

@@ -1804,6 +1804,7 @@ export function BotanicalIdentityScreen({
     createState.status === "submitting" ||
     createState.status === "loading-existing";
   const { dismiss: dismissCreation, discardDialog } = useFormDismissal({
+    open: creationExpanded,
     busy: pending,
     isDirty: () =>
       JSON.stringify(createNames) !== JSON.stringify(blankIdentityNames()),

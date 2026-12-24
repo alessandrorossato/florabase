@@ -295,12 +295,13 @@ def _detect_delimiter(content: str, header_row: int | None) -> str:
     """The separator that splits the header row, or a comma when neither does.
 
     When both split it, the one that reads without errors wins, then the one with more data rows
-    as wide as the header, then the one that gives more columns, then the comma.
+    as wide as the header, then the one that gives more columns, then the semicolon: text and
+    decimals often hold a comma, seldom a semicolon.
     """
     fits = {
         delimiter: _delimiter_fit(content, delimiter, header_row) for delimiter in _CSV_DELIMITERS
     }
-    splitting = [delimiter for delimiter in _CSV_DELIMITERS if fits[delimiter][2] > 1]
+    splitting = [delimiter for delimiter in reversed(_CSV_DELIMITERS) if fits[delimiter][2] > 1]
     return max(splitting, key=lambda delimiter: fits[delimiter], default=",")
 
 

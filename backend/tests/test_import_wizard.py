@@ -189,6 +189,11 @@ def _grid(content: str, header_row: int | None = None) -> list[list[str]]:
             id="semicolon-bare-commas-in-header",
         ),
         pytest.param(
+            "Species;Weight, g\nHoya kerrii;2,5\nHoya carnosa;3,5\n",
+            [["Species", "Weight, g"], ["Hoya kerrii", "2,5"], ["Hoya carnosa", "3,5"]],
+            id="semicolon-with-as-many-commas",
+        ),
+        pytest.param(
             "Species\nHoya kerrii\nHoya carnosa; red\n",
             [["Species"], ["Hoya kerrii"], ["Hoya carnosa; red"]],
             id="one-column",
@@ -229,9 +234,14 @@ def test_semicolon_quantities_read_decimal_commas() -> None:
     assert parse_semicolon_quantity("2.5") == "2.5"
     assert parse_semicolon_quantity("1000") == "1000"
     assert parse_semicolon_quantity("") == ""
-    for unclear in ("1.000", "1,000", "12.345.678"):
-        with pytest.raises(ValueError, match="thousands separator"):
-            parse_semicolon_quantity(unclear)
+    with pytest.raises(ValueError, match=r"write 1000 for the whole number or 1\.0000 for"):
+        parse_semicolon_quantity("1.000")
+    with pytest.raises(ValueError, match="write 1234 for the whole number or 1,2340 for the"):
+        parse_semicolon_quantity("1,234")
+    assert parse_semicolon_quantity("1,2340") == "1.2340"
+    for several in ("12.345.678", "1.234,567"):
+        with pytest.raises(ValueError, match="without a thousands separator"):
+            parse_semicolon_quantity(several)
 
 
 def test_xlsx_default_sheet_reports_first_error_when_no_sheet_has_data() -> None:

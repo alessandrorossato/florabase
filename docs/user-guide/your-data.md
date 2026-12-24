@@ -43,7 +43,8 @@ group or one Seed lot.
 3. **Upload:** choose your file. An Excel workbook (`.xlsx`) or a `.csv` both work. In Excel,
    save a CSV as **CSV UTF-8**. The columns may be separated by commas or, as Excel writes them in
    Italy and other countries, by semicolons. In a file with semicolons a quantity such as `2,5` is
-   read as 2.5; write one thousand as `1000`, because `1.000` is unclear and is not accepted.
+   read as 2.5. A quantity such as `1.000` or `1,234` is unclear and is not accepted: write one
+   thousand as `1000`, and three decimals with a zero added, `1,2340`.
 4. **Columns:** check which Florabase field each column goes to. Known titles are matched for you.
 5. **Names and places:** species, locations and suppliers that Florabase does not have yet are listed
    here. Choose an existing one or create a new one; a location or supplier can also be left empty.
