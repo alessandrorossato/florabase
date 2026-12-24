@@ -9,9 +9,9 @@ to know.
 
 ### Fixed
 
-- **Native ranges on a phone or a narrow window:** with a species chosen, **Clear selection** moves to
-  its own line above the map when there is no room for it. Its label no longer breaks into single
-  letters and pushes the map down.
+- **Native ranges on a phone or a narrow window:** the controls above the map wrap onto more lines
+  when there is no room for them. With a species chosen, the label of **Clear selection** no longer
+  breaks into single letters and pushes the map down.
 
 ## v0.1.0-beta.16 — 2026-12-24
 
