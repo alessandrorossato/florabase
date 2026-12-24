@@ -14,7 +14,10 @@ that the owner edits, with field-level provenance, so it is the wrong place for 
 1. **Separate tables.** `species_articles` holds one row per Wikipedia article (language and page),
    `identity_articles` links an identity to its article per language, and `identity_notes` holds the
    owner's text. Identities of the same species share one article. An article that no identity reads
-   any more is deleted. The profile description keeps its ADR 0024 behaviour.
+   any more is deleted. The profile description keeps its ADR 0024 behaviour. A link records the
+   scientific name and the Wikidata item it was made for: after a rename the tab does not show the
+   old species' article, even with online enrichment off. An accepted-name correction and a merge are
+   the owner saying "same species", so they keep the link.
 2. **Plain text only.** The article comes from the MediaWiki `extracts` API as plain text with
    section headings. Florabase stores and shows text, never HTML, and drops references, galleries and
    link lists. The parser, not the browser, decides the structure.
@@ -22,12 +25,15 @@ that the owner edits, with field-level provenance, so it is the wrong place for 
    its heading (English and Italian words) at read time, so better rules need no new download. A
    heading that is not recognised goes to "More from the article" and is never dropped silently.
 4. **Same switch, same background worker.** The article is fetched by the Wikipedia source after
-   Wikidata, never while an identity is being saved, and never with online enrichment off. A bulk
-   refresh reuses an article saved in the last 24 hours; a request for one identity always asks again.
-   A failed request keeps the saved article.
+   Wikidata, never while an identity is being saved, and never with online enrichment off. An article
+   that is already saved is reused at any age: a new identity of the same species never replaces it.
+   A refresh of all sources asks again when the article is more than 24 hours old, and the button in
+   the tab always asks. A failed request keeps the saved article. No lock is held during the download;
+   the identity is checked again before the article is saved.
 5. **Per-host spacing.** Whole articles make a bulk run heavier, so spacing and the `Retry-After`
    cooldown after 429 and 503 are kept per host for the whole process, not per run.
-6. **Notes belong to the owner.** No source writes `identity_notes`. A merge joins the notes of both
+6. **Notes belong to the owner.** No source writes `identity_notes`. Saving names the version it
+   started from, and a version changed on another device is refused, not overwritten. A merge joins the notes of both
    identities, or stops if the result would be too long. The delete preview counts them. Migration
    `20261224_0064` refuses to downgrade while any exist; saved articles can be fetched again, so they
    do not block it.

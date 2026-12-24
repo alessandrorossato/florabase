@@ -11,6 +11,9 @@
   [feature guide](features/explore/species-about.md) hold the decisions and the contract.
 - The online client now spaces requests per host across the whole process and waits out `Retry-After`
   after 429 and 503.
+- Two faults found while trying it against the real services: `wikidata` now recognises GBIF's new
+  Catalogue of Life keys (`P10585`), and an error inside a normal MediaWiki answer is no longer taken
+  as "nothing found".
 - Golden baselines: three empty tables in both profiles. The comprehensive baseline also takes the
   native-range proposal and application hashes of the `v3` country crosswalk that beta.16 introduced;
   that manual check had not been run since.

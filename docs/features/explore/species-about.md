@@ -10,7 +10,7 @@ The decisions are in [ADR 0027](../../decisions/0027-species-articles.md); the o
 | Table | Content |
 | --- | --- |
 | `species_articles` | One Wikipedia article: language, title, URL, revision, plain text, licence, retrieval time |
-| `identity_articles` | Which article an identity reads, one per language |
+| `identity_articles` | Which article an identity reads, one per language, and the name and Wikidata item it was linked for |
 | `identity_notes` | The owner's plain text, up to 20,000 characters, one per identity |
 
 `backend/src/florabase/species_articles/` owns them: `fetch.py` reads an article through the shared
@@ -22,7 +22,8 @@ links, merges and deletes.
 - `GET /api/v1/botanical-identities/{id}/about` returns the article by topic, whether it is about the
   species rather than the cultivar, and the notes.
 - `PUT /api/v1/botanical-identities/{id}/about/notes` (owner, CSRF) replaces the notes; empty text
-  removes them.
+  removes them. `expected_updated_at` is the version the owner started from (null for none); if it
+  changed since, the answer is `409 identity_notes_changed`.
 - A newer version is requested with the existing single-source retry
   (`POST …/enrichment-sources/wikipedia/retry`).
 

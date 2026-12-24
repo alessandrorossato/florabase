@@ -68,7 +68,11 @@ from florabase.plants.model import Plant, PlantGroup
 from florabase.schedule.model import ScheduledActivity
 from florabase.seed_lots.model import SeedLot
 from florabase.sowings.model import Sowing
-from florabase.species_articles.service import NotesTooLongError, merge_identity_about
+from florabase.species_articles.service import (
+    NotesTooLongError,
+    keep_articles_after_correction,
+    merge_identity_about,
+)
 from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.schemas import TaxonomyEvidence
 from florabase.taxonomy.source import (
@@ -1187,6 +1191,7 @@ def correct_accepted_name(
                 )
 
                 identity.scientific_name = payload.scientific_name
+                keep_articles_after_correction(database, identity.id, payload.scientific_name)
                 identity.cultivar_name = payload.cultivar_name
                 if payload.common_name is not None:
                     apply_legacy_common_name_update(

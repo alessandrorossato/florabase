@@ -16,6 +16,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from alembic import command
+from florabase.enrichment_sources import online_sources
+from florabase.species_articles.fetch import fetch_article
 from florabase.species_articles.model import IdentityArticle, IdentityNotes, SpeciesArticle
 
 from .. import test_online_enrichment_sources as online
@@ -70,6 +72,12 @@ class _Browser:
     def about(self, identity: str) -> Any:
         return self.call("GET", f"/botanical-identities/{identity}/about")
 
+    def note(self, identity: str, text: str | None, expect: int = 200, **changes: Any) -> Any:
+        stored = self.about(identity)["notes"]
+        body = {"text": text, "expected_updated_at": stored and stored["updated_at"]} | changes
+        path = f"/botanical-identities/{identity}/about/notes"
+        return self.call("PUT", path, body, expect)
+
     def create(self, name: str, cultivar: str | None = None) -> str:
         body = {"scientific_name": name} | ({"cultivar_name": cultivar} if cultivar else {})
         return str(self.call("POST", "/botanical-identities", body, 201)["id"])
@@ -118,16 +126,14 @@ def test_article_is_saved_refreshed_on_request_and_survives_a_failure(
             }
         ]
 
-        # A cultivar reads the same saved article: no second request in the same day.
+        # A cultivar reads the same saved article: no second request.
         cultivar = browser.create("Acer palmatum", "Osakazuki")
         shared = browser.about(cultivar)
         assert shared["article"] == article
         assert shared["species_level"] is True
         assert len(wikipedia.calls) == 1
 
-        notes = browser.call(
-            "PUT", f"/botanical-identities/{identity}/about/notes", {"text": "Mine <i>only</i>"}
-        )["notes"]
+        notes = browser.note(identity, "Mine <i>only</i>")["notes"]
         wikipedia.revision, wikipedia.text = 101, "A better introduction."
         retry = f"/botanical-identities/{identity}/enrichment-sources/wikipedia/retry"
         browser.call("POST", retry)
@@ -154,13 +160,90 @@ def test_notes_need_an_identity_and_plain_text(
     browser: _Browser,
 ) -> None:
     identity = browser.create("Acer rubrum")
+    saved = browser.note(identity, " Red. ")["notes"]
+    assert saved["text"] == "Red."
+    # A second device that still shows the empty notes does not overwrite the first one.
+    error = browser.note(identity, "Blue.", 409, expected_updated_at=None)
+    assert "identity_notes_changed" in json.dumps(error)
+    assert browser.about(identity)["notes"] == saved
+    browser.note(identity, "x" * 20_001, 422)
     path = f"/botanical-identities/{identity}/about/notes"
-    assert browser.call("PUT", path, {"text": " Red. "})["notes"]["text"] == "Red."
-    browser.call("PUT", path, {"text": "x" * 20_001}, 422)
-    browser.call("PUT", path, {}, 422)
-    assert browser.call("PUT", path, {"text": "  "})["notes"] is None
+    browser.call("PUT", path, {"text": "Without a version."}, 422)
+    assert browser.note(identity, "  ")["notes"] is None
     browser.call("GET", f"/botanical-identities/{uuid7()}/about", expect=404)
-    browser.call("PUT", f"/botanical-identities/{uuid7()}/about/notes", {"text": "x"}, 404)
+    browser.call(
+        "PUT",
+        f"/botanical-identities/{uuid7()}/about/notes",
+        {"text": "x", "expected_updated_at": None},
+        404,
+    )
+
+
+def _names(browser: _Browser, identity: str, **changes: Any) -> None:
+    stored = browser.call("GET", f"/botanical-identities/{identity}")
+    body = {
+        key: stored[key] for key in ("scientific_name", "cultivar_name", "authorship")
+    } | changes
+    browser.call("PUT", f"/botanical-identities/{identity}", body)
+
+
+def test_a_renamed_identity_never_shows_the_old_species(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        identity = browser.create("Acer palmatum")
+        assert browser.about(identity)["article"] is not None
+        browser.call("PUT", "/enrichment-sources/online", {"enabled": False})
+        _names(browser, identity, scientific_name="Quercus robur")
+        assert browser.about(identity)["article"] is None
+        # The same species under its old name again: the saved article is still right.
+        _names(browser, identity, scientific_name="Acer palmatum")
+        assert browser.about(identity)["article"] is not None
+
+
+def test_an_old_article_is_reused_until_the_owner_asks(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        identity = browser.create("Acer palmatum")
+        with Session(database_connection, join_transaction_mode="create_savepoint") as session:
+            session.execute(text("UPDATE species_articles SET retrieved_at = '2026-01-01Z'"))
+            session.commit()
+        wikipedia.revision, wikipedia.text = 101, "New text."
+        browser.create("Acer palmatum", "Osakazuki")
+        assert len(wikipedia.calls) == 1
+        assert browser.about(identity)["article"]["introduction"] == "Acer palmatum is a tree."
+
+        refresh = f"/botanical-identities/{identity}/enrichment-sources/refresh"
+        browser.call("POST", refresh)
+        assert browser.about(identity)["article"]["introduction"] == "New text."
+        browser.call("POST", refresh)
+        assert len(wikipedia.calls) == 2
+
+
+def test_an_identity_that_changed_during_the_download_keeps_out_of_it(
+    database_connection: Connection,
+    browser: _Browser,
+    wikipedia: _Wikipedia,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+
+    def renamed_meanwhile(*args: Any, **kwargs: Any) -> Any:
+        with Session(database_connection, join_transaction_mode="create_savepoint") as session:
+            session.execute(text("UPDATE botanical_identities SET scientific_name = 'Acer novum'"))
+            session.commit()
+        return fetch_article(*args, **kwargs)
+
+    monkeypatch.setattr(online_sources, "fetch_article", renamed_meanwhile)
+    with _online(database_connection, tmp_path, wikipedia):
+        _switch_on(browser)
+        identity = browser.create("Acer palmatum")
+        assert browser.about(identity)["article"] is None
+        with Session(database_connection, join_transaction_mode="create_savepoint") as session:
+            assert session.scalar(select(func.count()).select_from(SpeciesArticle)) == 0
 
 
 def _merge(browser: _Browser, duplicate: str, survivor: str, expect: int = 200) -> Any:
@@ -188,7 +271,7 @@ def test_merge_moves_notes_and_article_and_delete_removes_them(
         duplicate = browser.create("Acer palmatum")
         survivor = browser.create("Acer japonicum")
         for identity, note in ((duplicate, "From Kyoto."), (survivor, "By the gate.")):
-            browser.call("PUT", f"/botanical-identities/{identity}/about/notes", {"text": note})
+            browser.note(identity, note)
         usage = browser.call("GET", f"/botanical-identities/{duplicate}/usage")
         kinds = {group["kind"]: group["disposition"] for group in usage["groups"]}
         assert kinds["identity_notes"] == "auto_purge"
@@ -217,7 +300,11 @@ def test_merge_moves_notes_and_article_and_delete_removes_them(
             session.flush()
             session.add(
                 IdentityArticle(
-                    botanical_identity_id=UUID(alone), language="en", article_id=copy["id"]
+                    botanical_identity_id=UUID(alone),
+                    language="en",
+                    article_id=copy["id"],
+                    scientific_name="Acer rubrum",
+                    wikidata_item="Q2",
                 )
             )
             session.commit()
@@ -230,7 +317,7 @@ def test_merge_refuses_notes_that_do_not_fit(browser: _Browser) -> None:
     duplicate, survivor = browser.create("Acer rubrum"), browser.create("Acer saccharum")
     for identity in (duplicate, survivor):
         text_value = identity + "x" * 15_000
-        browser.call("PUT", f"/botanical-identities/{identity}/about/notes", {"text": text_value})
+        browser.note(identity, text_value)
     error = _merge(browser, duplicate, survivor, expect=409)
     assert "identity_notes_too_long" in json.dumps(error)
     assert browser.about(duplicate)["notes"] is not None

@@ -1,6 +1,7 @@
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -189,11 +190,24 @@ test("ENRICHMENT-009 jumps to a section from the list and from the phone menu", 
   await user.click(within(list).getByRole("button", { name: "Uses" }));
   expect(screen.getByRole("heading", { name: "Uses" })).toHaveFocus();
 
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: "On this page" }),
-    "Introduction",
-  );
-  expect(scrolled).toEqual(["about-uses", "about-start"]);
+  const menu = screen.getByRole("combobox", { name: "On this page" });
+  await user.selectOptions(menu, "Introduction");
+  expect(document.getElementById("about-start")).toHaveFocus();
+  // With the keyboard the menu keeps the focus until Enter.
+  menu.focus();
+  await user.keyboard("{ArrowDown}");
+  fireEvent.change(menu, { target: { value: "about-history" } });
+  expect(menu).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(
+    screen.getByRole("heading", { name: "History and name" }),
+  ).toHaveFocus();
+  expect(scrolled).toEqual([
+    "about-uses",
+    "about-start",
+    "about-history",
+    "about-history",
+  ]);
 });
 
 test("ENRICHMENT-009 opens a long section on request", async () => {
@@ -418,6 +432,59 @@ test("ENRICHMENT-009 saves notes, and keeps the text when saving fails", async (
   });
   expect(screen.getByText("From the coast.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Edit notes" })).toBeVisible();
+});
+
+test("ENRICHMENT-009 keeps the typed note when another device saved first", async () => {
+  const user = userEvent.setup();
+  const older = { text: "Old.", updated_at: "2026-12-01T10:00:00Z" };
+  vi.mocked(getIdentityAbout)
+    .mockResolvedValueOnce(about({ notes: older }))
+    .mockResolvedValue(
+      about({
+        notes: { text: "From my phone.", updated_at: "2026-12-24T10:00:00Z" },
+      }),
+    );
+  vi.mocked(putIdentityNotes).mockRejectedValue(new ApiError(409, "changed"));
+  show();
+
+  await user.click(await screen.findByRole("button", { name: "Edit notes" }));
+  const field = screen.getByRole("textbox", { name: "Notes" });
+  await user.type(field, " Mine.");
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await user.click(screen.getByRole("button", { name: "Save notes" }));
+    expect(
+      await screen.findByText(/changed somewhere else after you opened them/),
+    ).toBeVisible();
+    // A second press must not overwrite the other version either.
+    expect(vi.mocked(putIdentityNotes).mock.lastCall?.[2]).toBe(
+      older.updated_at,
+    );
+  }
+  expect(field).toHaveValue("Old. Mine.");
+  expect(await screen.findByText("From my phone.")).toBeInTheDocument();
+});
+
+test("ENRICHMENT-009 says a version was saved even when the description failed", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getIdentityAbout)
+    .mockResolvedValueOnce(about())
+    .mockResolvedValue(
+      about({ article: { ...article, revision_at: "2026-12-20T10:00:00Z" } }),
+    );
+  vi.mocked(retryIdentitySource).mockResolvedValue(sources({}, true));
+  vi.mocked(getIdentitySources)
+    .mockResolvedValueOnce(sources())
+    .mockResolvedValue(
+      sources({
+        wikipedia: { status: "unavailable", reason_code: "request_timeout" },
+      }),
+    );
+  show();
+
+  await user.click(
+    await screen.findByRole("button", { name: "Check for a newer version" }),
+  );
+  expect(await screen.findByText("A newer version was saved.")).toBeVisible();
 });
 
 test("ENRICHMENT-009 asks before discarding a changed note", async () => {

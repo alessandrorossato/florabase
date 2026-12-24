@@ -7,7 +7,7 @@ import threading
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import AbstractContextManager, contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import cast
 from uuid import UUID, uuid5
 
@@ -72,6 +72,7 @@ from florabase.enrichment_sources.state import (
 from florabase.native_range_enrichment.service import empty_on_purpose, range_gap
 from florabase.native_range_enrichment.source import SourceUnavailableError as WcvpUnavailable
 from florabase.native_range_enrichment.source import WcvpSource
+from florabase.species_articles.service import ALWAYS_ASK, RECENT
 from florabase.taxonomy.auto_refresh import auto_refresh_safe_links
 from florabase.taxonomy.source import WfoSource
 
@@ -83,6 +84,8 @@ SessionFactory = Callable[[], AbstractContextManager[Session]]
 _ONLINE_WORKER: ThreadPoolExecutor | None = None
 _ONLINE_QUEUE_LOCK = threading.Lock()
 _PENDING_ONLINE_IDS: set[UUID] = set()
+# Sources asked for again while that identity's run waits for a busy service.
+_ASKED_WHILE_WAITING: dict[UUID, set[str]] = {}
 # Set at shutdown, so a worker waiting for a rate limit to end stops at once.
 _ONLINE_STOP = threading.Event()
 # The sources behind the shared online client, which knows how long each service asked to wait.
@@ -364,6 +367,7 @@ def run_online_sources_background(
     session_factory: SessionFactory = default_background_session,
     scheduled_keys: tuple[str, ...] = (),
     only_keys: tuple[str, ...] | None = None,
+    article_max_age: timedelta | None = None,
 ) -> dict[str, SourceResult]:
     """Execute online enrichment in a background task with its own independent DB session."""
     keys_to_clear = (
@@ -385,7 +389,7 @@ def run_online_sources_background(
                     settings=settings,
                     online_transport=online_transport,
                     request_delay_seconds=request_delay_seconds,
-                    refresh_articles=only_keys is not None,
+                    article_max_age=article_max_age,
                 )
                 if only_keys is not None:
                     outcomes = run_sources(
@@ -426,6 +430,7 @@ def shutdown_online_worker() -> None:
         _ONLINE_WORKER = None
         _ONLINE_STOP.set()
         _PENDING_ONLINE_IDS.clear()
+        _ASKED_WHILE_WAITING.clear()
     if worker is not None:
         worker.shutdown(wait=False, cancel_futures=True)
 
@@ -463,6 +468,7 @@ def _run_serialized_online_job(
     session_factory: SessionFactory = default_background_session,
     scheduled_keys: tuple[str, ...] = (),
     only_keys: tuple[str, ...] | None = None,
+    article_max_age: timedelta | None = None,
 ) -> None:
     """Run one identity; when a service asks to wait, wait and try that source again.
 
@@ -484,6 +490,7 @@ def _run_serialized_online_job(
                 session_factory=session_factory,
                 scheduled_keys=scheduled,
                 only_keys=keys,
+                article_max_age=article_max_age,
             )
             limited = tuple(
                 key
@@ -497,9 +504,17 @@ def _run_serialized_online_job(
                 or wait > MAX_RATE_LIMIT_WAIT_SECONDS
             ):
                 break
-            if _ONLINE_STOP.wait(wait):
+            with _ONLINE_QUEUE_LOCK:
+                _ASKED_WHILE_WAITING[identity_id] = set()
+            stopped = _ONLINE_STOP.wait(wait)
+            with _ONLINE_QUEUE_LOCK:
+                asked = _ASKED_WHILE_WAITING.pop(identity_id, set())
+            if stopped:
                 break
-            keys = scheduled = _with_dependants(limited, only_keys)
+            due = {*_with_dependants(limited, only_keys), *asked}
+            keys = scheduled = tuple(source.key for source in SOURCES if source.key in due)
+            if asked:
+                article_max_age = ALWAYS_ASK
     finally:
         with _ONLINE_QUEUE_LOCK:
             if _ONLINE_WORKER is worker:
@@ -518,10 +533,14 @@ def submit_online_sources_background(
     session_factory: SessionFactory = default_background_session,
     scheduled_keys: tuple[str, ...] = (),
     only_keys: tuple[str, ...] | None = None,
+    article_max_age: timedelta | None = None,
 ) -> Future[None] | None:
     """Submit one online enrichment run to the process-wide serial worker."""
     with _ONLINE_QUEUE_LOCK:
         if identity_id in _PENDING_ONLINE_IDS:
+            # A queued run covers this one, but a run waiting for a busy service must learn of it.
+            if identity_id in _ASKED_WHILE_WAITING:
+                _ASKED_WHILE_WAITING[identity_id].update(scheduled_keys)
             return None
         _PENDING_ONLINE_IDS.add(identity_id)
         try:
@@ -539,6 +558,7 @@ def submit_online_sources_background(
                 session_factory=session_factory,
                 scheduled_keys=scheduled_keys,
                 only_keys=only_keys,
+                article_max_age=article_max_age,
             )
         except Exception:
             _PENDING_ONLINE_IDS.discard(identity_id)
@@ -552,6 +572,7 @@ def schedule_online_sources(
     *,
     session_factory: SessionFactory = default_background_session,
     only_keys: tuple[str, ...] | None = None,
+    article_max_age: timedelta | None = None,
 ) -> bool:
     """Schedule online enrichment after the HTTP response on the process-wide serial worker."""
     if background_tasks is None:
@@ -576,6 +597,7 @@ def schedule_online_sources(
         session_factory=session_factory,
         scheduled_keys=tuple(runnable_keys),
         only_keys=tuple(runnable_keys) if only_keys is not None else None,
+        article_max_age=article_max_age,
     )
     return True
 
@@ -652,6 +674,7 @@ def retry_identity_source(
                 identity_id,
                 session_factory=session_factory,
                 only_keys=cascade_keys,
+                article_max_age=ALWAYS_ASK,
             )
     return identity_sources(context, identity_id, online_pending_override=scheduled)
 
@@ -1394,6 +1417,7 @@ def run_bulk_enrichment(
                     context,
                     identity_id,
                     session_factory=session_factory,
+                    article_max_age=RECENT,
                 )
 
             local_statuses: dict[str, SourceStatus] = {}

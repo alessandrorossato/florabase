@@ -11,9 +11,15 @@ import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
 import { WriteOnly } from "../components/WriteOnly";
 import { getT } from "../i18n";
 import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
-import { putIdentityNotes, type IdentityAbout } from "./aboutApi";
+import {
+  getIdentityAbout,
+  putIdentityNotes,
+  type IdentityAbout,
+} from "./aboutApi";
 
 const t = getT(identityAboutCatalog);
+
+type Notes = IdentityAbout["notes"];
 
 export const MAX_NOTES_LENGTH = 20_000;
 
@@ -25,20 +31,22 @@ function NotesDialog({
   onClose,
 }: {
   identityId: string;
-  notes: string;
+  notes: Notes;
   csrfToken: string;
   onAbout: (about: IdentityAbout) => void;
   onClose: () => void;
 }) {
   const { capability, sessionExpired } = useAuth();
   const announce = useAnnounce();
-  const [text, setText] = useState(notes);
+  // What the owner started from: the page behind can change while the dialog is open.
+  const [start] = useState(notes);
+  const [text, setText] = useState(notes?.text ?? "");
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<FormError[]>([]);
   const guard = useUnsavedChangesGuard({ title: t("notes.discardTitle") });
 
   const close = () => {
-    if (!pending) guard.confirm(text !== notes, onClose);
+    if (!pending) guard.confirm(text !== (start?.text ?? ""), onClose);
   };
 
   async function save(event: SyntheticEvent<HTMLFormElement>) {
@@ -50,6 +58,7 @@ function NotesDialog({
       const about = await putIdentityNotes(
         identityId,
         text,
+        start?.updated_at ?? null,
         csrfToken,
         capability,
       );
@@ -60,7 +69,11 @@ function NotesDialog({
       setPending(false);
       if (isExpectedAuthCancellation(error)) return;
       if (error instanceof ApiError && error.status === 401) sessionExpired();
-      else
+      else if (error instanceof ApiError && error.status === 409) {
+        setErrors([{ field: null, message: t("notes.changedElsewhere") }]);
+        // Show the other version behind the dialog; the text typed here stays.
+        getIdentityAbout(identityId, capability).then(onAbout, () => undefined);
+      } else
         setErrors(formErrorsFrom(error, { fallback: t("notes.saveFailed") }));
     }
   }
@@ -127,7 +140,7 @@ export function IdentityNotes({
   onAbout,
 }: {
   identityId: string;
-  notes: string | null;
+  notes: Notes;
   csrfToken: string;
   editable: boolean;
   onAbout: (about: IdentityAbout) => void;
@@ -143,7 +156,7 @@ export function IdentityNotes({
       <h2 id={headingId}>{t("notes.heading")}</h2>
       <p className="identity-about__meta">{t("notes.hint")}</p>
       {notes ? (
-        <p className="identity-about__notes">{notes}</p>
+        <p className="identity-about__notes">{notes.text}</p>
       ) : (
         <p>{t("notes.empty")}</p>
       )}
@@ -164,7 +177,7 @@ export function IdentityNotes({
       {editing && (
         <NotesDialog
           identityId={identityId}
-          notes={notes ?? ""}
+          notes={notes}
           csrfToken={csrfToken}
           onAbout={onAbout}
           onClose={() => {

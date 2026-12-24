@@ -14,6 +14,7 @@ from florabase.db.session import get_database_session
 from florabase.species_articles.schemas import IdentityAboutResponse, IdentityNotesPut
 from florabase.species_articles.service import (
     IdentityNotFoundError,
+    NotesChangedError,
     get_identity_about,
     put_identity_notes,
 )
@@ -62,6 +63,7 @@ def read(
         status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
         status.HTTP_403_FORBIDDEN: {"description": "Request forbidden"},
         status.HTTP_404_NOT_FOUND: {"description": "Botanical identity not found"},
+        status.HTTP_409_CONFLICT: {"description": "The notes changed after they were read"},
     },
 )
 def put_notes(
@@ -72,6 +74,19 @@ def put_notes(
 ) -> IdentityAboutResponse:
     require_owner(actor)
     try:
-        return put_identity_notes(database, botanical_identity_id, payload.text)
+        return put_identity_notes(
+            database,
+            botanical_identity_id,
+            payload.text,
+            expected_updated_at=payload.expected_updated_at,
+        )
     except IdentityNotFoundError as error:
         raise _identity_not_found() from error
+    except NotesChangedError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "identity_notes_changed",
+                "message": "The notes were changed after you opened them.",
+            },
+        ) from error

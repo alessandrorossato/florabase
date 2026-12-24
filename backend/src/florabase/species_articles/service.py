@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid7
 
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -30,52 +31,93 @@ from florabase.species_articles.schemas import (
 LICENCE_LABEL = "CC BY-SA 4.0"
 LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 # A bulk run that was interrupted continues where it stopped: recent articles are not asked again.
-FRESH_FOR = timedelta(hours=24)
+RECENT = timedelta(hours=24)
+ALWAYS_ASK = timedelta(0)
+_ARTICLE_LOCK = (1179406162, 9)
 
 
 class IdentityNotFoundError(Exception):
     pass
 
 
+class NotesChangedError(Exception):
+    """The notes are not the ones the owner started from."""
+
+
 class NotesTooLongError(Exception):
     """Two notes do not fit in one when their identities are merged."""
 
 
-def link_article(database: Session, identity_id: UUID, article: SpeciesArticle) -> None:
-    values = {"article_id": article.id}
+@dataclass(frozen=True)
+class ArticleReader:
+    """The identity an article is saved for, and the species it was at that moment."""
+
+    identity_id: UUID
+    scientific_name: str
+    wikidata_item: str
+
+
+def lock_articles(database: Session) -> None:
+    """Keep the removal of unread articles apart from new links, until the transaction ends."""
+    database.execute(select(func.pg_advisory_xact_lock(*_ARTICLE_LOCK)))
+
+
+def link_article(database: Session, reader: ArticleReader, article: SpeciesArticle) -> None:
+    """Make the identity read this article; the caller holds the article lock."""
+    # Articles of another item belong to a species this identity is not any more.
+    database.execute(
+        delete(IdentityArticle).where(
+            IdentityArticle.botanical_identity_id == reader.identity_id,
+            IdentityArticle.wikidata_item != reader.wikidata_item,
+        )
+    )
+    values = {
+        "article_id": article.id,
+        "scientific_name": reader.scientific_name,
+        "wikidata_item": reader.wikidata_item,
+    }
     database.execute(
         insert(IdentityArticle)
-        .values(botanical_identity_id=identity_id, language=article.language, **values)
+        .values(botanical_identity_id=reader.identity_id, language=article.language, **values)
         .on_conflict_do_update(
             index_elements=[IdentityArticle.botanical_identity_id, IdentityArticle.language],
             set_=values,
         )
     )
-    delete_unread_articles(database)
+    _delete_unread(database)
 
 
-def reuse_fresh_article(
-    database: Session, identity_id: UUID, language: str, title: str
+def reuse_article(
+    database: Session,
+    reader: ArticleReader,
+    language: str,
+    title: str,
+    *,
+    max_age: timedelta | None,
 ) -> SpeciesArticle | None:
-    """Link an article saved in the last day under this title, sparing Wikipedia a request."""
-    article = database.scalar(
-        select(SpeciesArticle)
-        .where(
-            SpeciesArticle.language == language,
-            SpeciesArticle.title == title,
-            SpeciesArticle.retrieved_at > datetime.now(UTC) - FRESH_FOR,
-        )
-        .limit(1)
+    """Link the article already saved under this title, sparing Wikipedia a request.
+
+    Without ``max_age`` any saved version will do: only the owner asks for a newer one.
+    """
+    if max_age == ALWAYS_ASK:
+        return None
+    lock_articles(database)
+    query = select(SpeciesArticle).where(
+        SpeciesArticle.language == language, SpeciesArticle.title == title
     )
+    if max_age is not None:
+        query = query.where(SpeciesArticle.retrieved_at > datetime.now(UTC) - max_age)
+    article = database.scalar(query.limit(1))
     if article is not None:
-        link_article(database, identity_id, article)
+        link_article(database, reader, article)
     return article
 
 
 def save_article(
-    database: Session, identity_id: UUID, fetched: FetchedArticle, *, retrieved_at: datetime
+    database: Session, reader: ArticleReader, fetched: FetchedArticle, *, retrieved_at: datetime
 ) -> None:
     """Store the article, or its new version, and make the identity read it."""
+    lock_articles(database)
     values = {
         "title": fetched.title,
         "revision_id": fetched.revision_id,
@@ -99,11 +141,26 @@ def save_article(
         .returning(SpeciesArticle),
         execution_options={"populate_existing": True},
     ).one()
-    link_article(database, identity_id, article)
+    link_article(database, reader, article)
+
+
+def keep_articles_after_correction(database: Session, identity_id: UUID, name: str) -> None:
+    """An accepted-name correction renames the same species, so its articles stay."""
+    database.execute(
+        update(IdentityArticle)
+        .where(IdentityArticle.botanical_identity_id == identity_id)
+        .values(scientific_name=name)
+        .execution_options(synchronize_session=False)
+    )
 
 
 def delete_unread_articles(database: Session) -> None:
     """Remove articles that no identity points to any more."""
+    lock_articles(database)
+    _delete_unread(database)
+
+
+def _delete_unread(database: Session) -> None:
     database.execute(
         delete(SpeciesArticle)
         .where(~exists().where(IdentityArticle.article_id == SpeciesArticle.id))
@@ -118,14 +175,17 @@ def _stored_sections(article: SpeciesArticle) -> list[ArticleSection]:
     ]
 
 
-def _article_for(database: Session, identity_id: UUID) -> SpeciesArticle | None:
-    """The saved article in the first configured language that has one, else any."""
+def _article_for(database: Session, identity: BotanicalIdentity) -> SpeciesArticle | None:
+    """This species' article in the first configured language that has one, else any."""
     articles = {
         article.language: article
         for article in database.scalars(
             select(SpeciesArticle)
             .join(IdentityArticle, IdentityArticle.article_id == SpeciesArticle.id)
-            .where(IdentityArticle.botanical_identity_id == identity_id)
+            .where(
+                IdentityArticle.botanical_identity_id == identity.id,
+                IdentityArticle.scientific_name == identity.scientific_name,
+            )
             .order_by(SpeciesArticle.language)
         )
     }
@@ -171,7 +231,7 @@ def get_identity_about(database: Session, identity_id: UUID) -> IdentityAboutRes
     identity = database.get(BotanicalIdentity, identity_id)
     if identity is None:
         raise IdentityNotFoundError
-    article = _article_for(database, identity_id)
+    article = _article_for(database, identity)
     return IdentityAboutResponse(
         article=_article_response(article) if article is not None else None,
         species_level=identity.cultivar_name is not None,
@@ -180,13 +240,24 @@ def get_identity_about(database: Session, identity_id: UUID) -> IdentityAboutRes
 
 
 def put_identity_notes(
-    database: Session, identity_id: UUID, text: str | None
+    database: Session, identity_id: UUID, text: str | None, *, expected_updated_at: datetime | None
 ) -> IdentityAboutResponse:
-    """Save the owner's notes; an empty text removes them."""
-    identity = database.get(BotanicalIdentity, identity_id)
+    """Save the owner's notes; an empty text removes them.
+
+    ``expected_updated_at`` names the notes the owner started from, so that a second device never
+    overwrites the first one unseen.
+    """
+    # Two saves, or a save and a merge, take turns on the identity.
+    identity = database.get(
+        BotanicalIdentity, identity_id, populate_existing=True, with_for_update=True
+    )
     if identity is None or identity.merged_into_id is not None:
         raise IdentityNotFoundError
-    notes = database.get(IdentityNotes, identity_id)
+    notes = database.get(IdentityNotes, identity_id, populate_existing=True)
+    if (notes.text if notes is not None else None) != text and (
+        notes.updated_at if notes is not None else None
+    ) != expected_updated_at:
+        raise NotesChangedError
     if text is None:
         if notes is not None:
             database.delete(notes)
@@ -232,10 +303,13 @@ def merge_identity_about(
             survivor_notes.updated_at = now
         database.delete(source_notes)
 
+    lock_articles(database)
+    survivor = database.get_one(BotanicalIdentity, survivor_id)
     kept = set(
         database.scalars(
             select(IdentityArticle.language).where(
-                IdentityArticle.botanical_identity_id == survivor_id
+                IdentityArticle.botanical_identity_id == survivor_id,
+                IdentityArticle.scientific_name == survivor.scientific_name,
             )
         )
     )
@@ -247,16 +321,19 @@ def merge_identity_about(
     )
     for link in links:
         if link.language not in kept:
-            database.add(
+            # The owner says that both are one species, so the article follows the survivor's name.
+            database.merge(
                 IdentityArticle(
                     botanical_identity_id=survivor_id,
                     language=link.language,
                     article_id=link.article_id,
+                    scientific_name=survivor.scientific_name,
+                    wikidata_item=link.wikidata_item,
                 )
             )
             moved += 1
         database.delete(link)
     outcome["identity_articles_moved"] = moved
     database.flush()
-    delete_unread_articles(database)
+    _delete_unread(database)
     return outcome

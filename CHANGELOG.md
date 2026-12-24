@@ -20,6 +20,13 @@ is refused while notes written in **About** exist, so that they are not lost.
   update touches. It works when online enrichment is on; for identities you already have, open
   **About** and press **Get the article**, or use **Refresh all sources**.
 
+### Fixed
+
+- **Wikidata finds species again without a World Flora Online link:** GBIF changed the form of its
+  keys, so Wikidata, Wikipedia and photo suggestions reported "not found" for new GBIF links. A busy
+  Wikidata search is no longer reported as "not found" either. Use **Refresh all sources** on the
+  affected identities.
+
 ## v0.1.0-beta.16 — 2026-12-24
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.15`. No database migration

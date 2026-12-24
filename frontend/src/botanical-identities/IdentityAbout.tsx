@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
 import { AsyncBoundary } from "../components/async/AsyncBoundary";
 import { Skeleton, SkeletonText } from "../components/async/Skeleton";
@@ -42,15 +42,28 @@ function contentsOf(article: SpeciesArticle) {
 /** Narrow screens: the contents above the article. The CSS shows this one or the list. */
 function ContentsSelect({ article }: { article: SpeciesArticle }) {
   const id = useId();
+  const [chosen, setChosen] = useState("");
+  const pointer = useRef(false);
   if (article.groups.length < 2) return null;
   return (
     <div className="identity-about__jump">
       <label htmlFor={id}>{t("contents.heading")}</label>
       <select
         id={id}
-        value=""
+        value={chosen}
+        onPointerDown={() => {
+          pointer.current = true;
+        }}
+        onKeyDown={(event) => {
+          pointer.current = false;
+          if (event.key === "Enter" && chosen)
+            scrollTo(chosen)?.focus({ preventScroll: true });
+        }}
         onChange={(event) => {
-          scrollTo(event.target.value);
+          setChosen(event.target.value);
+          const target = scrollTo(event.target.value);
+          // Arrow keys change a closed menu one step at a time: there, Enter moves the focus.
+          if (pointer.current) target?.focus({ preventScroll: true });
         }}
       >
         <option value="">{t("contents.choose")}</option>
@@ -154,7 +167,10 @@ function AboutPage({
       identityId={identity.id}
       csrfToken={csrfToken}
       article={article}
-      onAbout={onAbout}
+      onArticle={(next) => {
+        // Only the article: notes saved during the check are newer than this answer.
+        onAbout({ ...next, notes: about.notes });
+      }}
     />
   );
   return (
@@ -184,7 +200,7 @@ function AboutPage({
         {article && <ContentsList article={article} />}
         <IdentityNotes
           identityId={identity.id}
-          notes={about.notes?.text ?? null}
+          notes={about.notes}
           csrfToken={csrfToken}
           editable={editable}
           onAbout={onAbout}

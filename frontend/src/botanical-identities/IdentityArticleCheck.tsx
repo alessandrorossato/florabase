@@ -64,12 +64,12 @@ export function IdentityArticleCheck({
   identityId,
   csrfToken,
   article,
-  onAbout,
+  onArticle,
 }: {
   identityId: string;
   csrfToken: string;
   article: SpeciesArticle | null;
-  onAbout: (about: IdentityAbout) => void;
+  onArticle: (about: IdentityAbout) => void;
 }) {
   const { capability, sessionExpired } = useAuth();
   const canWrite = useCanWrite();
@@ -85,26 +85,31 @@ export function IdentityArticleCheck({
     else setOutcome({ text: t("check.failed") });
   });
 
+  // Its own event, so that it sees what the page holds when the answer arrives.
+  const deliver = useEffectEvent((about: IdentityAbout) => {
+    onArticle(about);
+  });
+
   const settle = useEffectEvent(
     async (sources: IdentitySources, signal: AbortSignal) => {
       const found = problem(sources);
       const about = await getIdentityAbout(identityId, capability, signal);
       if (signal.aborted) return;
       setPolling(false);
-      if (found)
+      // The article can be new even when another part of the lookup failed.
+      const saved =
+        article !== null &&
+        about.article !== null &&
+        (about.article.revision_at !== article.revision_at ||
+          about.article.source_url !== article.source_url);
+      if (saved) setOutcome({ text: t("check.saved") });
+      else if (found)
         setOutcome({
           ...found,
           text: article ? t("check.kept", { reason: found.text }) : found.text,
         });
-      else if (article)
-        setOutcome({
-          text:
-            about.article?.revision_at === article.revision_at &&
-            about.article.source_url === article.source_url
-              ? t("check.done")
-              : t("check.saved"),
-        });
-      onAbout(about);
+      else if (article) setOutcome({ text: t("check.done") });
+      deliver(about);
     },
   );
 

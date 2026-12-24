@@ -44,6 +44,8 @@ def upgrade() -> None:
         sa.Column("botanical_identity_id", sa.Uuid(), primary_key=True),
         sa.Column("language", sa.String(length=3), primary_key=True),
         sa.Column("article_id", sa.Uuid(), nullable=False),
+        sa.Column("scientific_name", sa.String(length=255), nullable=False),
+        sa.Column("wikidata_item", sa.String(length=32), nullable=False),
         sa.ForeignKeyConstraint(
             ["botanical_identity_id"],
             ["botanical_identities.id"],
@@ -54,7 +56,7 @@ def upgrade() -> None:
             ["article_id"],
             ["species_articles.id"],
             name="fk_identity_articles_article",
-            ondelete="CASCADE",
+            ondelete="RESTRICT",
         ),
     )
     op.create_index("ix_identity_articles_article_id", "identity_articles", ["article_id"])

@@ -7,6 +7,7 @@ orchestrator and the UI only see this interface, so a new source is one class ad
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Protocol
 from uuid import UUID
 
@@ -63,8 +64,8 @@ class RunContext:
     settings: Settings | None = None
     online_transport: httpx.AsyncBaseTransport | None = None
     request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS
-    # The owner asked for a newer version: do not reuse an article saved in the last day.
-    refresh_articles: bool = False
+    # How old a saved article may be and still be reused; None reuses any (nobody asked for news).
+    article_max_age: timedelta | None = None
     _http_client: OnlineHttpClient | None = field(default=None, init=False, repr=False)
 
     @property
@@ -276,7 +277,7 @@ def _fill_native_range(database: Session, identity_id: UUID, wcvp: WcvpSource) -
 
 
 # Run order matters: WFO gives the accepted name every later source joins on;
-# GBIF runs before Wikidata so Wikidata can fall back to P846; Wikidata stores the QID for
+# GBIF runs before Wikidata so Wikidata can fall back to its key; Wikidata stores the QID for
 # Wikipedia and Commons.
 SOURCES: tuple[EnrichmentSource, ...] = (
     WfoTaxonomySource(),

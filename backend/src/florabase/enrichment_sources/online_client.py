@@ -154,6 +154,18 @@ def trim_at_sentence_boundary(text: str, max_length: int) -> str:
     return window.rstrip()
 
 
+def _raise_reported_error(payload: Mapping[str, object]) -> None:
+    """MediaWiki answers 200 with an ``error`` when it is busy: that is not "nothing found"."""
+    error = payload.get("error")
+    if not isinstance(error, dict) or error.get("code") == "no-such-entity":
+        return
+    if error.get("code") == "ratelimited":
+        raise OnlineRateLimitedError(None)
+    raise OnlineSourceUnavailableError(
+        "upstream_unavailable", "The online service could not answer. Try again later."
+    )
+
+
 class OnlineHttpClient:
     """Serialised JSON HTTP client with Wikimedia etiquette and no cookies/credentials."""
 
@@ -294,4 +306,5 @@ class OnlineHttpClient:
             raise OnlineSourceUnavailableError(
                 "invalid_response", "Online service returned an unexpected payload."
             )
+        _raise_reported_error(payload)
         return payload

@@ -24,7 +24,9 @@ from florabase.enrichment_sources.online_client import (
     OnlineRateLimitedError,
     OnlineSourceUnavailableError,
     parse_retry_after,
+    run_async,
 )
+from florabase.enrichment_sources.online_sources import wikidata_gbif_statement
 from florabase.enrichment_sources.state import SourceResult
 from florabase.species_articles import api
 from florabase.species_articles.fetch import (
@@ -41,14 +43,18 @@ from florabase.species_articles.parser import (
     is_dropped_heading,
     parse_extract,
 )
-from florabase.species_articles.schemas import IdentityNotesPut
+from florabase.species_articles.schemas import IdentityAboutResponse, IdentityNotesPut
 from florabase.species_articles.service import (
+    ALWAYS_ASK,
+    RECENT,
+    ArticleReader,
     IdentityNotFoundError,
+    NotesChangedError,
     NotesTooLongError,
     get_identity_about,
     merge_identity_about,
     put_identity_notes,
-    reuse_fresh_article,
+    reuse_article,
     save_article,
 )
 
@@ -362,6 +368,78 @@ def test_the_queue_waits_for_a_rate_limit_and_asks_only_for_what_is_missing(
     assert len(_run_job(monkeypatch, [{"wikipedia": limited}])) == 1
 
 
+def test_a_retry_pressed_during_the_wait_is_not_lost(monkeypatch: pytest.MonkeyPatch) -> None:
+    ages: list[Any] = []
+    answers = [{"wikipedia": SourceResult("unavailable", "rate_limited")}, {}]
+    asked: list[Any] = []
+
+    def fake_run(*_a: Any, **kwargs: Any) -> dict[str, SourceResult]:
+        asked.append(kwargs["only_keys"])
+        ages.append(kwargs["article_max_age"])
+        return answers.pop(0)
+
+    def wait(_seconds: float) -> bool:
+        # The owner presses "Get the article" meanwhile, which starts from Wikidata.
+        future = service.submit_online_sources_background(
+            IDENTITY_ID, None, MagicMock(), MagicMock(), scheduled_keys=("wikidata", "wikipedia")
+        )
+        assert future is None
+        return False
+
+    monkeypatch.setattr(service, "run_online_sources_background", fake_run)
+    monkeypatch.setattr(service, "cooldown_seconds", lambda: 30.0)
+    monkeypatch.setattr(service, "_ONLINE_STOP", SimpleNamespace(wait=wait))
+    monkeypatch.setattr(service, "MAX_RATE_LIMIT_WAIT_SECONDS", 900.0)
+    monkeypatch.setattr(service, "_PENDING_ONLINE_IDS", {IDENTITY_ID})
+    service._run_serialized_online_job(MagicMock(), IDENTITY_ID, None, MagicMock(), MagicMock())
+    assert asked == [None, ("wikidata", "wikipedia")]
+    assert ages == [None, ALWAYS_ASK]
+    assert service._ASKED_WHILE_WAITING == {}
+
+
+@pytest.mark.parametrize(
+    ("payload", "code"),
+    [
+        ({"error": {"code": "cirrussearch-too-busy-error"}}, "upstream_unavailable"),
+        ({"error": {"code": "ratelimited"}}, "rate_limited"),
+    ],
+)
+def test_an_error_inside_a_normal_answer_is_not_an_empty_result(
+    payload: dict[str, object], code: str
+) -> None:
+    client = _client(lambda _request: httpx.Response(200, json=payload))
+    with pytest.raises(OnlineSourceUnavailableError) as error:
+        run_async(client.get_json("https://www.wikidata.org/w/api.php"))
+    assert error.value.code == code
+    missing = {"error": {"code": "no-such-entity"}}
+    client = _client(lambda _request: httpx.Response(200, json=missing))
+    assert run_async(client.get_json("https://www.wikidata.org/w/api.php")) == missing
+
+
+def test_wikidata_knows_both_kinds_of_gbif_key() -> None:
+    assert wikidata_gbif_statement("3189863") == ("P846", "3189863")
+    assert wikidata_gbif_statement("G6RG") == ("P10585", "G6RG")
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "Cultivation and uses",
+        "History and uses",
+        "Ethnobotany",
+        "Fruit and uses",
+        "Safety",
+        "Coltivazione e usi",
+        "Etnobotanica",
+        "Tradizioni e usi",
+        "Side effects",
+    ],
+)
+def test_uses_named_in_another_group_ask_for_the_caution_line(heading: str) -> None:
+    (group,) = group_sections([ArticleSection(heading, 2, "Text.")])
+    assert group.health_caution
+
+
 def _article(language: str = "en", **changes: Any) -> SpeciesArticle:
     values: dict[str, Any] = {
         "id": uuid7(),
@@ -389,10 +467,14 @@ def _database(
 ) -> MagicMock:
     database = MagicMock()
     identity = SimpleNamespace(
-        id=IDENTITY_ID, cultivar_name=cultivar, merged_into_id=uuid7() if merged else None
+        id=IDENTITY_ID,
+        scientific_name="Acer palmatum",
+        cultivar_name=cultivar,
+        merged_into_id=uuid7() if merged else None,
     )
+    database.get_one.return_value = identity
 
-    def get(model: type[Any], key: Any) -> Any:
+    def get(model: type[Any], key: Any, **_options: Any) -> Any:
         if model is IdentityNotes:
             return (notes or {}).get(key)
         if model.__name__ == "ApplicationSettings":
@@ -425,52 +507,63 @@ def test_about_prefers_the_first_configured_language_and_names_the_species_artic
         get_identity_about(nobody, IDENTITY_ID)
 
 
+def _put(database: Any, text: str | None, expected: datetime | None) -> IdentityAboutResponse:
+    return put_identity_notes(database, IDENTITY_ID, text, expected_updated_at=expected)
+
+
 def test_notes_are_written_changed_and_cleared() -> None:
     database = _database()
-    put_identity_notes(database, IDENTITY_ID, "From my grandmother's garden.")
+    _put(database, "From my grandmother's garden.", None)
     added = database.add.call_args.args[0]
     assert added.text == "From my grandmother's garden."
 
     stored = IdentityNotes(botanical_identity_id=IDENTITY_ID, text="Old", updated_at=NOW)
     database = _database(notes={IDENTITY_ID: stored})
-    about = put_identity_notes(database, IDENTITY_ID, "Old")
+    about = _put(database, "Old", None)
     assert about.notes is not None
     assert about.notes.updated_at == NOW
-    put_identity_notes(database, IDENTITY_ID, "New")
+    # Someone else changed the notes after they were read: nothing is overwritten.
+    with pytest.raises(NotesChangedError):
+        _put(database, "New", NOW - timedelta(minutes=1))
+    assert stored.text == "Old"
+    _put(database, "New", NOW)
     assert stored.text == "New"
     assert stored.updated_at > NOW
-    put_identity_notes(database, IDENTITY_ID, None)
+    _put(database, None, stored.updated_at)
     database.delete.assert_called_once_with(stored)
 
     with pytest.raises(IdentityNotFoundError):
-        put_identity_notes(_database(merged=True), IDENTITY_ID, "x")
+        _put(_database(merged=True), "x", None)
+    with pytest.raises(NotesChangedError):
+        _put(_database(), "x", NOW)
 
 
 def test_notes_input() -> None:
-    assert IdentityNotesPut(text="  a\r\nb ").text == "a\nb"
-    assert IdentityNotesPut(text="   ").text is None
+    assert IdentityNotesPut(text="  a\r\nb ", expected_updated_at=None).text == "a\nb"
+    assert IdentityNotesPut(text="   ", expected_updated_at=None).text is None
     for bad in ("x" * 20_001, "a\x07b", 3):
         with pytest.raises(ValidationError):
-            IdentityNotesPut.model_validate({"text": bad})
+            IdentityNotesPut.model_validate({"text": bad, "expected_updated_at": None})
 
 
 def test_saving_and_reusing_an_article_links_it() -> None:
+    reader = ArticleReader(IDENTITY_ID, "Acer palmatum", "Q1")
     database = MagicMock()
     fetched = FetchedArticle(
         "en", 7, "Acer", 8, NOW, "https://en.wikipedia.org/wiki/Acer", "A maple.", []
     )
-    save_article(database, IDENTITY_ID, fetched, retrieved_at=NOW)
-    # The link, then the removal of articles nobody reads.
-    assert database.execute.call_count == 2
+    save_article(database, reader, fetched, retrieved_at=NOW)
+    # The lock, links of another item, the link, then the removal of articles nobody reads.
+    assert database.execute.call_count == 4
 
     database = MagicMock()
+    assert reuse_article(database, reader, "en", "Acer", max_age=ALWAYS_ASK) is None
+    database.scalar.assert_not_called()
     database.scalar.return_value = None
-    assert reuse_fresh_article(database, IDENTITY_ID, "en", "Acer") is None
-    database.execute.assert_not_called()
+    assert reuse_article(database, reader, "en", "Acer", max_age=RECENT) is None
     saved = _article()
     database.scalar.return_value = saved
-    assert reuse_fresh_article(database, IDENTITY_ID, "en", "Acer palmatum") is saved
-    assert database.execute.call_count == 2
+    assert reuse_article(database, reader, "en", "Acer palmatum", max_age=None) is saved
 
 
 def _merge(source: str | None, survivor: str | None) -> tuple[dict[str, object], str | None]:
@@ -482,7 +575,13 @@ def _merge(source: str | None, survivor: str | None) -> tuple[dict[str, object],
     }
     database = _database(notes=notes)
     links = [
-        IdentityArticle(botanical_identity_id=source_id, language=lang, article_id=uuid7())
+        IdentityArticle(
+            botanical_identity_id=source_id,
+            language=lang,
+            article_id=uuid7(),
+            scientific_name="Acer",
+            wikidata_item="Q1",
+        )
         for lang in ("en", "it")
     ]
     database.scalars.side_effect = [["en"], links]

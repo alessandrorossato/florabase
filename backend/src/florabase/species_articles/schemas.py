@@ -59,6 +59,8 @@ class IdentityNotesPut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str | None = Field(max_length=MAX_NOTES_LENGTH)
+    # `updated_at` of the notes the owner started from; null when there were none.
+    expected_updated_at: datetime | None
 
     @field_validator("text", mode="before")
     @classmethod

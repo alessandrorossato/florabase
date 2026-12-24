@@ -124,7 +124,7 @@ When online enrichment is enabled, saving or refreshing a botanical identity run
 sources in the background after the local WFO and WCVP checks finish:
 
 - **GBIF** — links a single exact, accepted `Plantae` taxon so the species occurrence map works.
-- **Wikidata** — matches by confirmed WFO ID (`P7715`) or GBIF taxon key (`P846`) and adds missing
+- **Wikidata** — matches by confirmed WFO ID (`P7715`) or the key of the GBIF link and adds missing
   common names for your configured languages.
 - **Wikipedia** — fills an empty profile **Description** from the plain-text article summary in the
   first configured language that has an article, storing the `CC BY-SA 4.0` licence and article

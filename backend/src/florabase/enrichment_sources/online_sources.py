@@ -41,6 +41,7 @@ from florabase.external_botany.provider import (
 )
 from florabase.species_articles import service as species_articles_service
 from florabase.species_articles.fetch import ArticleNotUsableError, fetch_article
+from florabase.species_articles.service import ArticleReader
 from florabase.taxonomy.model import WfoLink
 
 if TYPE_CHECKING:
@@ -312,8 +313,13 @@ class GbifOnlineSource:
         return SourceResult("linked")
 
 
+def wikidata_gbif_statement(external_id: str) -> tuple[str, str]:
+    """GBIF's older numeric keys are P846; its newer ones are Catalogue of Life ids (P10585)."""
+    return ("P846" if external_id.isdigit() else "P10585"), external_id
+
+
 class WikidataOnlineSource:
-    """Wikidata: deterministic item by WFO (P7715) or GBIF (P846) id, filling empty common names."""
+    """Wikidata: deterministic item by WFO (P7715) or GBIF link id, filling empty common names."""
 
     key = "wikidata"
     kind: SourceKind = "online"
@@ -339,7 +345,7 @@ class WikidataOnlineSource:
                     "taxon_id_missing",
                     "Link WFO or GBIF first so Wikidata can match by taxon identifier.",
                 )
-            prop, external_id = "P846", gbif_link.external_id
+            prop, external_id = wikidata_gbif_statement(gbif_link.external_id)
 
         client = context.http_client()
         try:
@@ -435,6 +441,21 @@ class WikidataOnlineSource:
         return SourceResult("linked", details=details)
 
 
+def _still_reads(database: Session, reader: ArticleReader) -> bool:
+    """Lock the identity and check that it is still the species the article was looked up for."""
+    identity = database.scalar(
+        select(BotanicalIdentity)
+        .where(BotanicalIdentity.id == reader.identity_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return (
+        identity is not None
+        and identity.merged_into_id is None
+        and identity.scientific_name == reader.scientific_name
+    )
+
+
 class WikipediaOnlineSource:
     """Wikipedia: an empty profile description, and the full article for the About tab."""
 
@@ -450,6 +471,8 @@ class WikipediaOnlineSource:
         identity = database.get(BotanicalIdentity, identity_id)
         if identity is None or identity.merged_into_id is not None:
             return SourceResult("not_found", "identity_not_found")
+
+        scientific_name = identity.scientific_name
 
         wd_details = _wikidata_state_details(database, identity_id)
         if wd_details is None:
@@ -492,20 +515,29 @@ class WikipediaOnlineSource:
         described = self._describe(context, identity_id, lang, sitelink_title, qid)
         if described.reason_code in {"article_not_found", "disambiguation_page"}:
             return described
-        article = self._save_article(context, identity_id, lang, sitelink_title)
+        article = self._save_article(
+            context, ArticleReader(identity_id, scientific_name, qid), lang, sitelink_title
+        )
         if article.status != "linked" or described.status == "unavailable":
             return article if article.status != "linked" else described
         return article
 
     def _save_article(
-        self, context: RunContext, identity_id: UUID, lang: str, title: str
+        self, context: RunContext, reader: ArticleReader, lang: str, title: str
     ) -> SourceResult:
         """Save the article; on any failure the version already saved stays as it is."""
         database = context.database
-        if not context.refresh_articles and species_articles_service.reuse_fresh_article(
-            database, identity_id, lang, title
+        changed = SourceResult(
+            "not_found", "identity_not_found", "The identity changed during the lookup."
+        )
+        if not _still_reads(database, reader):
+            return changed
+        if species_articles_service.reuse_article(
+            database, reader, lang, title, max_age=context.article_max_age
         ):
             return SourceResult("linked")
+        # The request can take a while: hold no lock and no transaction meanwhile.
+        database.commit()
         try:
             fetched = fetch_article(
                 context.http_client(),
@@ -520,8 +552,10 @@ class WikipediaOnlineSource:
                 "unavailable" if error.code == "invalid_response" else "not_found"
             )
             return SourceResult(status, error.code, error.message)
+        if not _still_reads(database, reader):
+            return changed
         species_articles_service.save_article(
-            database, identity_id, fetched, retrieved_at=datetime.now(UTC)
+            database, reader, fetched, retrieved_at=datetime.now(UTC)
         )
         return SourceResult("linked")
 

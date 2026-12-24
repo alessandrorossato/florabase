@@ -20,6 +20,7 @@ export function getIdentityAbout(
 export function putIdentityNotes(
   id: string,
   text: string,
+  expectedUpdatedAt: string | null,
   csrfToken: string,
   capability: ProtectedRequestCapability,
 ): Promise<IdentityAbout> {
@@ -30,6 +31,6 @@ export function putIdentityNotes(
       "Content-Type": "application/json",
       "X-CSRF-Token": csrfToken,
     },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, expected_updated_at: expectedUpdatedAt }),
   });
 }

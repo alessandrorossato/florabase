@@ -8485,6 +8485,8 @@ export interface components {
         };
         /** IdentityNotesPut */
         IdentityNotesPut: {
+            /** Expected Updated At */
+            expected_updated_at: string | null;
             /** Text */
             text: string | null;
         };
@@ -16479,6 +16481,13 @@ export interface operations {
             };
             /** @description Botanical identity not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The notes changed after they were read */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

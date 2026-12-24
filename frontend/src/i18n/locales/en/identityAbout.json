@@ -37,6 +37,7 @@
   "loading": "Loading the article",
   "notes.add": "Write a note",
   "notes.cancel": "Cancel",
+  "notes.changedElsewhere": "These notes were changed somewhere else after you opened them. Your text is still here: copy it, close this window and edit the notes again.",
   "notes.discardTitle": "Discard your changes to the notes?",
   "notes.edit": "Edit notes",
   "notes.empty": "Nothing written yet.",

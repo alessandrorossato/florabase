@@ -12252,6 +12252,18 @@
       "IdentityNotesPut": {
         "additionalProperties": false,
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
+          },
           "text": {
             "anyOf": [
               {
@@ -12266,7 +12278,8 @@
           }
         },
         "required": [
-          "text"
+          "text",
+          "expected_updated_at"
         ],
         "title": "IdentityNotesPut",
         "type": "object"
@@ -34421,6 +34434,9 @@
           },
           "404": {
             "description": "Botanical identity not found"
+          },
+          "409": {
+            "description": "The notes changed after they were read"
           },
           "422": {
             "content": {

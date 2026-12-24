@@ -550,7 +550,8 @@ def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
     )
 
     saved: list[FetchedArticle] = []
-    monkeypatch.setattr(species_articles_service, "reuse_fresh_article", lambda *_a: None)
+    monkeypatch.setattr(species_articles_service, "reuse_article", lambda *_a, **_k: None)
+    monkeypatch.setattr(online_sources, "_still_reads", lambda *_a: True)
     monkeypatch.setattr(
         species_articles_service,
         "save_article",
@@ -1079,7 +1080,7 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
 
     # Wikipedia fallback: fetches sitelinks by QID and handles 404/500/empty.
     wiki = WikipediaOnlineSource()
-    monkeypatch.setattr(species_articles_service, "reuse_fresh_article", lambda *_a: None)
+    monkeypatch.setattr(species_articles_service, "reuse_article", lambda *_a, **_k: None)
     wiki_fetch_404 = httpx.MockTransport(
         lambda req: (
             _json_response(

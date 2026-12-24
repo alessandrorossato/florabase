@@ -48,7 +48,11 @@ class SpeciesArticle(Base):
 
 
 class IdentityArticle(Base):
-    """The article an identity reads in one language."""
+    """The article an identity reads in one language.
+
+    It keeps the name and the Wikidata item it was chosen for: once the identity is another species,
+    the article is not shown any more.
+    """
 
     __tablename__ = "identity_articles"
 
@@ -62,10 +66,12 @@ class IdentityArticle(Base):
     language: Mapped[str] = mapped_column(String(3), primary_key=True)
     article_id: Mapped[UUID] = mapped_column(
         Uuid(),
-        ForeignKey("species_articles.id", name="fk_identity_articles_article", ondelete="CASCADE"),
+        ForeignKey("species_articles.id", name="fk_identity_articles_article", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
+    scientific_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    wikidata_item: Mapped[str] = mapped_column(String(32), nullable=False)
 
 
 class IdentityNotes(Base):
