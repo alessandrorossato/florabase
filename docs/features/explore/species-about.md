@@ -39,6 +39,6 @@ every request to that host for the time it asks.
 ## Interface
 
 `frontend/src/botanical-identities/IdentityAbout.tsx` builds the tab. Source text is rendered as text
-nodes with the article's `lang`. Long sections open on request. On narrow screens a menu with a **Go** button replaces the
-list of sections. The tab is readable offline through the read cache; notes and checks need a
-connection.
+nodes with the article's `lang`. Long sections open on request. On narrow screens a menu with
+a **Go** button replaces the list of sections. The tab is readable offline through the read cache;
+notes and checks need a connection.

@@ -71,7 +71,7 @@ function ContentsSelect({ article }: { article: SpeciesArticle }) {
           </option>
         ))}
       </select>
-      <button className="button-secondary" type="submit">
+      <button className="button--secondary" type="submit">
         {t("contents.go")}
       </button>
     </form>
