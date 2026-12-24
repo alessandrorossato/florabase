@@ -5,6 +5,14 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
+## Unreleased
+
+### Changed
+
+- **Provenance sites looks and works like the maps:** key numbers, a larger map and the list beside it.
+  A number narrows the list and the map, for example to the sites **Without coordinates**. A chosen
+  site opens beside the map instead of under it. On a phone, tapping a point opens its site.
+
 ## v0.1.0-beta.16 — 2026-12-24
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.15`. No database migration
@@ -45,9 +53,6 @@ the GitHub Release (Obtainium with prereleases included), and **update the serve
   Native ranges share the same page: key numbers, map, side panel, legend and full screen are in the
   same place. A three-part switch beside the title moves between them. The side panel now has only
   **Geography**; the maps open from its page and from search. Addresses and saved views do not change.
-- **Provenance sites looks and works like the maps:** key numbers, a larger map and the list beside it.
-  A number narrows the list and the map, for example to the sites **Without coordinates**. A chosen
-  site opens beside the map instead of under it. On a phone, tapping a point opens its site.
 - **Small fixes to lists and record pages:** the List/Gallery switch and the search fields have the
   height of the buttons beside them, also in Acquisitions. **Something happened to my plants** shows
   the names again beside the checkboxes. The Lineage tab no longer draws labels over names after a
