@@ -58,6 +58,24 @@
 - Checks: `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, all 2,335 frontend tests,
   `make doc-links`. Not run: the FULL gate, which belongs to the release preparation.
 
+## 2026-12-24 — Provenance sites in the map layout (`feat/provenance-sites-page`)
+
+- Branch from `f9a5c8e6` (writer `claude-geography-maps`; frontend and documentation only, no
+  migration, no contract change). Requested by the operator after the three Geography maps.
+- The page and the page of one site use `MapMetrics` and `MapWorkspace`. `SitePanel` replaces the list
+  on the left and the quick preview under the map. Only a missing position is marked in the list.
+- The number cards filter by coordinates and by use; the filter is not part of a saved view.
+- A Leaflet map first shown in a hidden phone pane now frames its sites when it gets a size.
+- Measured in Chromium at 1853x927, 1280x800 and 390x844 with synthetic data: header, search and map
+  width match Collection origins; the row of saved views adds its height, as before.
+- Independent review: on a phone, loading, a failed read and "no sites" were in the hidden pane, and a
+  site saved while a number card was active left the list; both fixed, with the smaller findings.
+- Checks: `tsc`, ESLint, the stylelint ratchet, Prettier, `make doc-links` and the frontend suite in three
+  shards (one test failed under load and passed alone); after the review fixes, the touched folders and
+  `App.test.tsx` again. Not run: the FULL gate, a real phone, a screen reader.
+- Open: styles for the old site layout remain in `reference-layout.css` and `shell-layout.css`, unused.
+  The provenance site dialog still does not ask before discarding.
+
 ## 2026-12-24 — Batch beta16-e (fifth of beta.16)
 
 - `ci/batch-beta16-e` from `origin/main` `fe2693d7`: PostgreSQL 18.7 image, the public demo without

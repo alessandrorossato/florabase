@@ -656,78 +656,71 @@ export function GeographyScreen({
       aria-labelledby={
         mode === "places" ? "geography-places-title" : "geography-sites-title"
       }
-      className="workspace geography-workspace ui-hierarchy-workspace"
+      className={
+        mode === "places"
+          ? "workspace geography-workspace ui-hierarchy-workspace"
+          : "workspace geography-map"
+      }
     >
       {initialPlaceId ? (
-        <h2 className="sr-only" id="geography-places-title">
-          {t("geographyScreen.geographicPlace")}
+        <h2
+          className="sr-only"
+          id={
+            mode === "places"
+              ? "geography-places-title"
+              : "geography-sites-title"
+          }
+        >
+          {mode === "places"
+            ? t("geographyScreen.geographicPlace")
+            : geographyPageMeta("sites").title}
         </h2>
       ) : (
         <PageFrame
           {...geographyPageMeta(mode === "places" ? "places" : "sites")}
-          directory={mode === "places" || mode === "sites"}
+          directory
           description={
             mode === "places"
               ? t("geographyScreen.manageHierarchicalGeographicPlacesCanonical")
               : t("geographyScreen.managePreciseCollectionOriginSites")
           }
-          actions={
-            initialSiteId || initialPlaceId ? (
-              <WriteOnly>
-                {mode === "places" ? (
-                  <ActionButton
-                    icon="add"
-                    type="button"
-                    ref={creationTriggerRef}
-                    aria-haspopup="dialog"
-                    onClick={() => {
-                      beginCreate();
-                    }}
-                  >
-                    {t("geographyScreen.newLocalPlace")}
-                  </ActionButton>
-                ) : (
-                  <ActionButton
-                    icon="add"
-                    type="button"
-                    onClick={() => {
-                      setSiteCreating(true);
-                    }}
-                  >
-                    {t("geographyScreen.newProvenanceSite")}
-                  </ActionButton>
-                )}
-              </WriteOnly>
-            ) : undefined
-          }
           tools={
-            !initialSiteId &&
-            !initialPlaceId && (
-              <DirectoryTools
-                name={t("geographyScreen.geography")}
-                search={
-                  <DirectorySearch
-                    hideLabel={!initialSiteId && !initialPlaceId}
-                    id="geography-filter"
-                    label={
-                      mode === "places"
-                        ? t("geographyScreen.searchPlaces")
-                        : t("geographyScreen.searchProvenanceSites")
-                    }
-                    placeholder={
-                      mode === "places"
-                        ? t("geographyScreen.placeOrPath")
-                        : t("geographyScreen.provenanceSite")
-                    }
-                    value={filter}
-                    onChange={setFilter}
-                    className="geography-search"
-                  />
-                }
-                savedViews={
+            <DirectoryTools
+              name={t("geographyScreen.geography")}
+              search={
+                <DirectorySearch
+                  hideLabel
+                  id="geography-filter"
+                  label={
+                    mode === "places"
+                      ? t("geographyScreen.searchPlaces")
+                      : t("geographyScreen.searchProvenanceSites")
+                  }
+                  placeholder={
+                    mode === "places"
+                      ? t("geographyScreen.placeOrPath")
+                      : t("geographyScreen.provenanceSite")
+                  }
+                  value={filter}
+                  onChange={setFilter}
+                  className="geography-search"
+                />
+              }
+              savedViews={
+                !initialSiteId && (
                   <SavedViews surface="geography" state={view.savedState} />
-                }
-                actions={
+                )
+              }
+              actions={
+                <>
+                  {mode !== "places" && (
+                    <a
+                      className="button-link button--secondary"
+                      href="#/geography/origins"
+                    >
+                      {t("geographyScreen.collectionOrigins")}
+                    </a>
+                  )}
                   <WriteOnly>
                     {mode === "places" ? (
                       <ActionButton
@@ -753,60 +746,13 @@ export function GeographyScreen({
                       </ActionButton>
                     )}
                   </WriteOnly>
-                }
-              />
-            )
+                </>
+              }
+            />
           }
         />
       )}
 
-      {Boolean(initialSiteId) && (
-        <DirectorySearch
-          hideLabel={!initialSiteId && !initialPlaceId}
-          id="geography-filter"
-          label={
-            mode === "places"
-              ? t("geographyScreen.searchPlaces")
-              : t("geographyScreen.searchProvenanceSites")
-          }
-          placeholder={
-            mode === "places"
-              ? t("geographyScreen.placeOrPath")
-              : t("geographyScreen.provenanceSite")
-          }
-          value={filter}
-          onChange={setFilter}
-          className="geography-search"
-        />
-      )}
-      {mode !== "places" && (
-        <div
-          className="geography-site-modes"
-          role="group"
-          aria-label={t("geographyScreen.provenanceSiteView")}
-        >
-          <button
-            type="button"
-            className="button--secondary"
-            aria-pressed={mode === "sites"}
-            onClick={() => {
-              setMode("sites");
-            }}
-          >
-            {t("geographyScreen.list")}
-          </button>
-          <button
-            type="button"
-            className="button--secondary"
-            aria-pressed={mode === "map"}
-            onClick={() => {
-              setMode("map");
-            }}
-          >
-            {t("geographyScreen.siteMap")}
-          </button>
-        </div>
-      )}
       {directory.status === "ready" && directory.failures && (
         <StaleNotice
           failures={directory.failures}
@@ -1485,12 +1431,14 @@ export function GeographyScreen({
           onCreationStarted={() => {
             setSiteCreating(false);
           }}
-          showCreateAction={false}
           places={places}
           csrfToken={csrfToken}
           initialSiteId={initialSiteId}
           placeId={initialPlaceId}
           mode={mode === "map" ? "map" : "browse"}
+          onModeChange={(next) => {
+            setMode(next === "map" ? "map" : "sites");
+          }}
           query={filter}
           onPlaceSelect={(id) => {
             window.location.hash = `#/geography/places?place=${id}`;

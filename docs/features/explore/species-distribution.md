@@ -91,6 +91,11 @@ panel (`MapPanel`). Full screen shows map and panel together. On a phone **Map &
 **Inspector** switch between them. The frame stays in place while data loads. This replaces the
 arrangement described below where they differ.
 
+Provenance sites uses the same frame without the switch, because it manages records. Its number
+cards are filters (`aria-pressed`, not saved in views), and the panel shows either the list or the
+chosen site. `MapWorkspace` takes the phone's pane from the page (`pane`, `onPaneChange`), so the
+saved `mode=sites` and `mode=map` keep their meaning.
+
 ## MAPS-DISTRIBUTION-001 presentation
 
 The workspace reuses the delivered Native ranges presentation language: Collection PageHeader
