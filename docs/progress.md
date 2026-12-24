@@ -21,6 +21,9 @@
   a real phone.
 - Progress rotation: milestones before the `v0.1.0-beta.15` release preparation moved verbatim to
   [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md).
+- Checks on the joined preparation with rebuilt images: static checks, 2,335 frontend tests, 1,954
+  backend unit tests, 1,084 integration tests, the workflow stages and
+  `make release-preflight-local` passed.
 - Not published: tag, image workflow and publication record wait for the owner's approval.
 
 ## 2026-12-24 — Photo source label in record headers (`fix/record-header-cover-source`)

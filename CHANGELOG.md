@@ -79,10 +79,11 @@ the GitHub Release (Obtainium with prereleases included), and **update the serve
   and exclusions are under **Advanced**.
 - **Botanical identity Overview:** one way to add a synonym instead of two. Where the identity is
   used is shown when you delete it.
-- **Images are always shown from Florabase:** Media, Photos and identity covers no longer load a
-  picture from its original website. "Preview once" and the privacy tick for external covers are
-  gone; the link stays as the source. A photo or cover that is still only a link shows a placeholder
-  with **Save local copy**.
+- **Photos and covers are always shown from Florabase:** Media, Photos and identity covers no longer
+  load a picture from its original website. "Preview once" and the privacy tick for external covers
+  are gone; the link stays as the source. A photo or cover that is still only a link shows a
+  placeholder with **Save local copy**. Only the preview of a Wikimedia Commons suggestion, with
+  online sources turned on, still comes from Wikimedia until you save it.
 - **Public read-only demo hardening (`DEMO-003`):** in `FLORABASE_DEMO_READONLY=true` mode,
   full-archive and CSV exports, enrichment diagnostics, field-capture drafts, and raw attachment
   metadata return `403` (`demo_read_only`) while public photos and thumbnails remain readable;
