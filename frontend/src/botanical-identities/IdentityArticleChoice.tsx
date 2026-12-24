@@ -30,6 +30,8 @@ function ChoiceDialog({
   onChosen: Chosen;
   onClose: () => void;
 }) {
+  // The page behind can switch language while the dialog is open.
+  const [opened] = useState(first);
   const [language, setLanguage] = useState(first);
   const [article, setArticle] = useState("");
   const {
@@ -41,7 +43,7 @@ function ChoiceDialog({
   const pending = fetching !== null;
   const { dismiss, discardDialog } = useFormDismissal({
     busy: pending,
-    isDirty: () => article.trim() !== "" || language !== first,
+    isDirty: () => article.trim() !== "" || language !== opened,
     onClose,
   });
 
