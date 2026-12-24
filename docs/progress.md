@@ -20,6 +20,24 @@
 - Open: styles for the old site layout remain in `reference-layout.css` and `shell-layout.css`, unused.
   The provenance site dialog still does not ask before discarding.
 
+## 2026-12-24 — Provenance sites in the map layout (`feat/provenance-sites-page`)
+
+- Branch from `f9a5c8e6` (writer `claude-geography-maps`; frontend and documentation only, no
+  migration, no contract change). Requested by the operator after the three Geography maps.
+- The page and the page of one site use `MapMetrics` and `MapWorkspace`. `SitePanel` replaces the list
+  on the left and the quick preview under the map. Only a missing position is marked in the list.
+- The number cards filter by coordinates and by use; the filter is not part of a saved view.
+- A Leaflet map first shown in a hidden phone pane now frames its sites when it gets a size.
+- Measured in Chromium at 1853x927, 1280x800 and 390x844 with synthetic data: header, search and map
+  width match Collection origins; the row of saved views adds its height, as before.
+- Independent review: on a phone, loading, a failed read and "no sites" were in the hidden pane, and a
+  site saved while a number card was active left the list; both fixed, with the smaller findings.
+- Checks: `tsc`, ESLint, the stylelint ratchet, Prettier, `make doc-links` and the frontend suite in three
+  shards (one test failed under load and passed alone); after the review fixes, the touched folders and
+  `App.test.tsx` again. Not run: the FULL gate, a real phone, a screen reader.
+- Open: styles for the old site layout remain in `reference-layout.css` and `shell-layout.css`, unused.
+  The provenance site dialog still does not ask before discarding.
+
 ## 2026-12-24 — react-intl 13 (`fix/deps-2026-12e`)
 
 - From `origin/main` `834c3225` (writer `claude-deps-2026-12e`; no migration, no application code). Replaces
@@ -29,6 +47,17 @@
   packages differ only in `package.json` and the script-tag bundles, which Florabase does not import.
 - Two production builds from the same source, one per version: 344 of 345 files are byte-identical. Only
   `THIRD_PARTY_NOTICES.txt` differs, in the version numbers of its paths.
+
+## 2026-12-24 — Native ranges: map bar on a phone
+
+- On `fix/native-ranges-phone-bar` from `origin/main` `834c3225` (writer `claude-geography-maps`; CSS
+  only, no migration or API change). With a species chosen, **Clear selection** broke into one letter
+  per line at 390 px, and also at window widths of 800 and 1100 px. The Native ranges bar now wraps
+  its modes, Clear selection and display options as one row; the other map pages are unchanged.
+- Checked in Chromium with synthetic data: the three maps, with and without a selection, normal and
+  full screen, at 320, 360, 390, 768, 800, 1100 and 1440 px. No control overlaps another, leaves the
+  bar or loses its touch height, and the page does not scroll sideways. `NativeRangesScreen.test.tsx` guards the CSS rules, because jsdom has no
+  layout. Not run: the FULL gate and a real phone.
 
 ## 2026-12-24 — v0.1.0-beta.16 publication record
 

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {
   cleanup,
   fireEvent,
@@ -1269,4 +1270,22 @@ test("Photos on hover starts off and reads no territory photos until switched on
   expect(vi.mocked(listTerritoryIdentities).mock.calls.length).toBe(calls);
   await user.click(toggle);
   expect(toggle).not.toBeChecked();
+});
+
+test("the map's bar wraps its controls, so Clear selection keeps its label whole", () => {
+  // jsdom has no layout: this guards the rules a phone and a narrow window depend on.
+  const css = readFileSync("src/native-ranges/native-ranges.css", "utf8");
+  const rule = (selector: string) =>
+    css.split(`\n  ${selector} {`)[1]?.split("}")[0];
+  expect(rule(".native-ranges .map-frame__toolbar")).toContain(
+    "flex-wrap: wrap",
+  );
+  expect(rule(".native-ranges .map-frame__controls")).toContain(
+    "display: contents",
+  );
+  const action = rule(
+    ".app-content .native-ranges .map-frame__toolbar .control-action",
+  );
+  expect(action).toContain("flex: none");
+  expect(action).toContain("white-space: nowrap");
 });
