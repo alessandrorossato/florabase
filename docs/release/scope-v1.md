@@ -226,8 +226,10 @@ Alembic head `20261205_0055`) was published on 2026-12-07
 ([publication record](evidence/beta-13-publication.md)). `v0.1.0-beta.14` (commit `672be82`,
 Alembic head `20261214_0061`) was published on 2026-12-19
 ([publication record](evidence/beta-14-publication.md)). `v0.1.0-beta.15` (commit `283a0f3`,
-Alembic head `20261220_0063`) was published on 2026-12-22 and is the current baseline under this
-rule ([publication record](evidence/beta-15-publication.md)).
+Alembic head `20261220_0063`) was published on 2026-12-22
+([publication record](evidence/beta-15-publication.md)). `v0.1.0-beta.16` (commit `e3402c6`,
+Alembic head `20261220_0063`) was published on 2026-12-24 and is the current baseline under this
+rule ([publication record](evidence/beta-16-publication.md)).
 
 ### Core acceptance script (G-CORE)
 

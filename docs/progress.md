@@ -2,6 +2,16 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — v0.1.0-beta.16 publication record
+
+- On `docs/beta-16-publication` from `origin/main` `e3402c64` (writer `claude-pub16`; docs only).
+  [evidence/beta-16-publication.md](release/evidence/beta-16-publication.md) records the tag, run
+  `51591405040`, the Release assets, GHCR digests, attestations and APK run `51595061972`, and the
+  first dispatch that was refused because main CI had failed on one unstable test.
+  `release/scope-v1.md` names `v0.1.0-beta.16` as the current baseline.
+- Open: the race in `src/cache/readCache.test.ts` ("still answers a successful read when storage is
+  full"), test only.
+
 ## 2026-12-24 — v0.1.0-beta.16 release preparation
 
 - On `docs/beta-16-prep` from `origin/main` `f9a5c8e6` (writer `claude-beta16-prep`; no migration).
