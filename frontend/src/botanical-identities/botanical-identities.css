@@ -279,26 +279,6 @@
       font: var(--type-h2);
     }
   }
-  .identity-overview-facts {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-6);
-    margin-block: var(--space-4);
-  }
-  .identity-overview-facts > :is(.content-section, .taxonomy-panel) {
-    border: 0;
-    padding: 0;
-    margin: 0;
-    border-radius: 0;
-  }
-  @media (max-width: 48rem) {
-    .identity-overview-facts {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  .identity-reference-page .identity-detail-stack {
-    gap: var(--space-2);
-  }
   .identity-reference-page
     .identity-record-navigation
     :is(.identity-name, .identity-scientific-name, .identity-cultivar) {
@@ -311,14 +291,6 @@
     .entity-title
     :is(.identity-name, .identity-scientific-name) {
     display: inline;
-  }
-  .identity-reference-page .identity-overview-facts > .taxonomy-panel {
-    background: transparent;
-    align-self: start;
-    border-radius: 0;
-  }
-  .identity-reference-page .identity-overview-facts > .taxonomy-panel h3 {
-    font: var(--type-h3);
   }
   .identity-reference-page .identity-editor .identity-cover {
     padding: 0;
@@ -567,42 +539,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .identity-reference-page #panel-overview {
-    display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 1fr);
-    gap: var(--space-4) var(--space-6);
-  }
-  .identity-reference-page
-    #panel-overview
-    > :is(
-      .identity-linked-records,
-      .identity-overview-facts,
-      .identity-record-metadata,
-      .identity-danger-zone
-    ) {
-    grid-column: 1 / -1;
-    margin: 0;
-  }
-  .identity-reference-page .identity-overview-facts {
-    padding-block: var(--space-4);
-    border-block: 1px solid var(--border);
-    gap: var(--space-6);
-  }
-  .identity-reference-page .identity-overview-facts .identity-hub-section {
-    padding-block: 0;
-    border: 0;
-  }
   .identity-snapshot-map-link {
     display: inline-block;
     margin-inline-start: var(--space-4);
-  }
-  .identity-reference-page .identity-recent-history {
-    min-width: 0;
-  }
-  .identity-reference-page .identity-next-action {
-    align-self: start;
-    padding: var(--space-3) var(--space-4);
-    border-inline-start: 2px solid var(--border-strong);
   }
   .identity-reference-page .identity-hub-counts strong {
     font: var(--type-h3);
@@ -738,14 +677,9 @@
     outline-offset: -2px;
   }
   @media (max-width: 48rem) {
-    .identity-reference-page #panel-overview,
     .identity-text-reference .profile-content,
     .identity-media-records {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .identity-reference-page .identity-next-action {
-      padding: 0;
-      border-inline-start: 0;
     }
     .identity-reference-page .identity-summary .entity-title {
       font: var(--type-h2);
@@ -813,18 +747,8 @@
   .identity-reference-page .identity-summary-row .identity-header-actions {
     margin: 0;
   }
-  .identity-reference-page .identity-linked-records > h3,
-  .identity-reference-page .identity-recent-history > h3,
-  .identity-reference-page .identity-overview-facts h3,
-  .identity-reference-page .identity-next-action > h3 {
-    margin: 0 0 var(--space-2);
-  }
   .identity-reference-page .identity-hub-counts {
     padding-block: var(--space-1);
-  }
-  .identity-reference-page .identity-linked-records > .field-help,
-  .identity-reference-page .identity-overview-facts p {
-    margin: var(--space-2) 0;
   }
   @media (max-width: 48rem) {
     .identity-reference-page .identity-summary-row {
@@ -875,15 +799,6 @@
   }
 
   /* Final composition: one primary surface per read section, with quiet internal structure. */
-  .identity-reference-page .identity-detail-stack {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
-  }
-  .identity-reference-page .identity-detail-stack > nav {
-    min-width: 0;
-  }
   .identity-reference-page .identity-detail-layout {
     grid-column: 1 / -1;
   }
@@ -922,15 +837,6 @@
     padding-top: var(--space-1);
   }
 
-  .identity-reference-page .detail-tab-panel {
-    box-sizing: border-box;
-    max-width: none;
-    margin-top: var(--space-2);
-    padding: var(--space-4);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-normal);
-    background: var(--surface);
-  }
   .identity-reference-page .detail-tab-panel > h3,
   .identity-reference-page .identity-media-page > header > h3 {
     margin: 0;
@@ -1113,14 +1019,8 @@
     }
   }
   @media (max-width: 48rem) {
-    .identity-reference-page .identity-detail-stack {
-      gap: var(--space-1) var(--space-2);
-    }
     .identity-reference-page .identity-record-navigation {
       max-width: 12rem;
-    }
-    .identity-reference-page .detail-tab-panel {
-      padding: var(--space-3);
     }
     .identity-reference-page .identity-work-header {
       padding: var(--space-3);
@@ -1530,11 +1430,10 @@
   }
 
   /* UI-POLISH-008: unified RecordHeader + Maps immediate stage + Collection filters */
-  .identity-reference-page .identity-detail-stack.record-detail-shell {
-    display: block;
-  }
   .identity-nav-controls {
     display: flex;
+    /* The links keep their touch height without making this breadcrumb row taller than others. */
+    margin-block: calc((1.75rem - var(--control-height-touch)) / 2);
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
@@ -1547,6 +1446,9 @@
     justify-content: space-between;
     gap: var(--space-2) var(--space-3);
     margin-bottom: var(--space-3);
+  }
+  .identity-collection-filters {
+    justify-content: flex-start;
   }
   .identity-maps-toggles {
     display: flex;

@@ -12,13 +12,13 @@
     min-inline-size: 0;
   }
 
-  .record-section {
+  .record-choices {
     display: grid;
     gap: var(--space-3);
     min-inline-size: 0;
   }
 
-  .record-section__title {
+  .record-choices__title {
     margin: 0;
     font-size: 1rem;
     font-weight: 600;
@@ -259,6 +259,7 @@
     margin: 0;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     max-height: 24rem;
     overflow-y: auto;
@@ -288,12 +289,20 @@
 
   .record-picker-row__text {
     display: grid;
+    flex: 1;
     gap: 0.125rem;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 
+  /* Long common names stop at two lines; the search still reads them whole. */
   .record-picker-row__sub {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     font-size: 0.85rem;
+    font-weight: 400;
     color: var(--text-muted);
   }
 
@@ -301,12 +310,6 @@
     margin-right: auto;
     font-size: 0.9rem;
     color: var(--text-muted);
-  }
-
-  .record-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
   }
 
   .record-scan__form {
@@ -367,8 +370,7 @@
 
     .record-step-footer button,
     .record-step-footer a,
-    .record-back-link,
-    .record-tabs button {
+    .record-back-link {
       min-block-size: 44px;
       min-inline-size: 44px;
     }

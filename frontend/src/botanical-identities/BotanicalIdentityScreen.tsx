@@ -674,7 +674,7 @@ function IdentityDetails({
   return (
     <section
       aria-labelledby="identity-summary-title"
-      className={`collection-detail ui-detail-page identity-detail-stack record-detail-shell${editing ? " identity-detail-stack--editing" : ""}`}
+      className={`collection-detail ui-detail-page identity-detail-stack${editing ? " identity-detail-stack--editing" : ""}`}
     >
       {sourceAction && (
         <IdentitySourceAction
@@ -703,7 +703,7 @@ function IdentityDetails({
         />
       )}
       <div
-        className="collection-context-page"
+        className="collection-context-page record-detail-shell"
         inert={editing}
         aria-hidden={editing || undefined}
       >
@@ -1241,33 +1241,34 @@ function IdentityDetails({
                   </div>
                   <div className="record-overview-grid__activity">
                     <section
-                      className="identity-recent-history"
+                      className="activity-timeline activity-timeline--compact"
                       aria-labelledby="identity-recent-activity-heading"
                     >
-                      <h2
-                        id="identity-recent-activity-heading"
-                        className="facts-section__heading"
-                      >
-                        {t("botanicalIdentityScreen.recentActivity")}
-                      </h2>
+                      <div className="activity-timeline__header">
+                        <h2 id="identity-recent-activity-heading">
+                          {t("botanicalIdentityScreen.recentActivity")}
+                        </h2>
+                        {counts && counts.events.length > 0 && (
+                          <div className="activity-timeline__actions">
+                            <button
+                              type="button"
+                              className="facts-list__inline-action"
+                              onClick={() => {
+                                selectTab("activity");
+                              }}
+                            >
+                              {t("botanicalIdentityScreen.viewAllActivity")}
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       {counts && counts.events.length > 0 ? (
-                        <>
-                          <EventFeed
-                            compact
-                            journal
-                            identityContextId={identity.id}
-                            events={counts.events.slice(0, 4)}
-                          />
-                          <button
-                            type="button"
-                            className="facts-list__inline-action"
-                            onClick={() => {
-                              selectTab("activity");
-                            }}
-                          >
-                            {t("botanicalIdentityScreen.viewAllActivity")}
-                          </button>
-                        </>
+                        <EventFeed
+                          compact
+                          journal
+                          identityContextId={identity.id}
+                          events={counts.events.slice(0, 4)}
+                        />
                       ) : (
                         <p className="detail-empty-hint">
                           {t(
@@ -2100,7 +2101,7 @@ export function BotanicalIdentityScreen({
                 href: "#/identities",
               },
             ]}
-            className="identity-detail-stack"
+            className="identity-detail-stack record-detail-shell"
           />
         ) : directory.status === "error" || fallbackError ? (
           <div role="alert">

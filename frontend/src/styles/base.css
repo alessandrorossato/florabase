@@ -51,6 +51,11 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-small);
   }
+  /* A checkbox or radio keeps its own size: at full width it would push its label away. */
+  input:is([type="checkbox"], [type="radio"]) {
+    flex: none;
+    width: auto;
+  }
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible,

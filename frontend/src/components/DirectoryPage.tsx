@@ -74,7 +74,7 @@ export function DirectoryViewSwitcher({
 }) {
   return (
     <div
-      className="ui-view-switcher segmented-control"
+      className="ui-view-switcher"
       role="group"
       aria-label={t("directoryPage.viewMode")}
     >

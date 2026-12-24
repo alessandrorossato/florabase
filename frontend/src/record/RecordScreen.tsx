@@ -174,10 +174,10 @@ export function RecordScreen({
 
           {!query.trim() && recentChoices.length > 0 && (
             <section
-              className="record-section"
+              className="record-choices"
               aria-labelledby="record-recent-heading"
             >
-              <h2 id="record-recent-heading" className="record-section__title">
+              <h2 id="record-recent-heading" className="record-choices__title">
                 {t("page.recentlyUsed")}
               </h2>
               <RecordChoiceGrid
@@ -191,10 +191,10 @@ export function RecordScreen({
           )}
 
           <section
-            className="record-section"
+            className="record-choices"
             aria-labelledby="record-all-heading"
           >
-            <h2 id="record-all-heading" className="record-section__title">
+            <h2 id="record-all-heading" className="record-choices__title">
               {t("page.allChoices")}
             </h2>
             {filteredChoices.length === 0 ? (

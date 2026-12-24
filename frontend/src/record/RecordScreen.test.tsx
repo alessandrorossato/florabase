@@ -399,7 +399,9 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
     expect(screen.getByText("P-001")).toBeVisible();
     expect(screen.queryByText("P-002")).toBeNull();
     // The row says which plant this is by its common name in the active language.
-    expect(screen.getByText(/English oak · Quercus robur/)).toBeVisible();
+    expect(
+      screen.getByText(/Quercus robur · Plant · English oak/),
+    ).toBeVisible();
   });
 
   it("Cuttings LotPage ?action=start-attempt opens StartDialog once and clears action via replaceState (R9)", async () => {

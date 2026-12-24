@@ -42,7 +42,7 @@
   .taxonomy-refined .directory-filter-summary {
     flex-basis: 100%;
     justify-content: flex-end;
-    margin: 0;
+    margin: var(--space-2) 0 0;
   }
   .taxonomy-screen.taxonomy-refined .taxonomy-stage .taxonomy-workspace {
     flex: 1;

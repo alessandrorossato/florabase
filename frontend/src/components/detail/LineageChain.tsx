@@ -22,23 +22,23 @@ function NodeCard({
 }) {
   const inner = (
     <>
-      <span className="lineage-node__kind">{node.kind}</span>
-      <span className="lineage-node__name">{node.name}</span>
+      <span className="lineage-chain-node__kind">{node.kind}</span>
+      <span className="lineage-chain-node__name">{node.name}</span>
       {node.status && (
-        <span className="lineage-node__status">{node.status}</span>
+        <span className="lineage-chain-node__status">{node.status}</span>
       )}
     </>
   );
   if (node.href && !current) {
     return (
-      <a href={node.href} className="lineage-node">
+      <a href={node.href} className="lineage-chain-node">
         {inner}
       </a>
     );
   }
   return (
     <div
-      className={`lineage-node${current ? " lineage-node--current" : ""}`}
+      className={`lineage-chain-node${current ? " lineage-chain-node--current" : ""}`}
       aria-current={current ? "location" : undefined}
     >
       {inner}
@@ -88,8 +88,8 @@ export function LineageChain({
             {ancestors.length > 0 ? (
               ancestors.map((node) => <NodeCard key={node.id} node={node} />)
             ) : (
-              <div className="lineage-node">
-                <span className="lineage-node__status">
+              <div className="lineage-chain-node">
+                <span className="lineage-chain-node__status">
                   {t("detail.lineageUnrecordedOrigin")}
                 </span>
               </div>
