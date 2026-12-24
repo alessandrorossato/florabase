@@ -1052,6 +1052,7 @@ def main() -> int:
                     "local_photos": ledger["local_photos"],
                     "warmed_thumbnails": ledger.get("warmed_thumbnails", 0),
                     "gbif_grids": ledger.get("gbif_grids", 0),
+                    "articles": ledger.get("articles", 0),
                     "local_references": ledger.get("local_references", "not_configured"),
                 }
             )
