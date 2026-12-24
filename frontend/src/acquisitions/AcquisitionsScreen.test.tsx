@@ -397,3 +397,17 @@ test("a collector typed for wild material is not sent with another answer", asyn
   });
   expect(bodies[0]).toMatchObject({ provenance_type: "G", collector: null });
 });
+
+test("the search keeps its name but shows no label, so it lines up with the toolbar buttons", () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      Promise.resolve(json({ items: [], total: 0, offset: 0, limit: 100 })),
+    ),
+  );
+  show();
+  expect(
+    screen.getByRole("searchbox", { name: "Search acquisitions" }),
+  ).toBeVisible();
+  expect(screen.getByText("Search acquisitions")).toHaveClass("sr-only");
+});

@@ -1,7 +1,7 @@
 @layer features {
   /* ACQUISITION-001: acquisitions page, provenance question and linked acquisition row.
    Every rule is scoped to these components. */
-  .acquisitions-page {
+  .acquisition-detail {
     display: grid;
     gap: var(--space-4);
   }
@@ -11,7 +11,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) var(--space-3);
-    margin: 0;
+    margin: 0 0 var(--space-4);
     color: var(--text-muted);
     font: var(--type-small);
   }

@@ -58,6 +58,17 @@
   }
 
   .identification-card__summary {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .identification-card__summary dt {
+    font: var(--type-small);
+    color: var(--text-muted);
+  }
+
+  .identification-card__summary dd {
     margin: 0;
   }
 

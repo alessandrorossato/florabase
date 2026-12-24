@@ -1206,7 +1206,7 @@ function Detail({
                 ]}
               />
               {showIdHistory && (
-                <div style={{ marginTop: "var(--space-3)" }}>
+                <div>
                   <IdentificationCard
                     kind={record.kind === "plant" ? "plant" : "plant_group"}
                     recordId={value.id}

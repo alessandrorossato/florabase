@@ -129,11 +129,6 @@
     outline: 3px solid var(--color-focus);
     outline-offset: 2px;
   }
-  .seeds-workspace .seed-overview {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.9rem;
-  }
   .seeds-workspace .collection-primary-detail .primary-photo-thumb {
     width: min(100%, 12rem);
     max-height: 8rem;
@@ -171,15 +166,7 @@
   .seeds-workspace .seed-form .field textarea {
     max-width: 34rem;
   }
-  @media (min-width: 75rem) {
-    .seeds-workspace .seed-overview {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
   @media (max-width: 48rem) {
-    .seeds-workspace .seed-overview {
-      grid-template-columns: minmax(0, 1fr);
-    }
     .seeds-workspace .seed-location {
       text-align: left;
     }
@@ -966,9 +953,6 @@
   .harvest-items li p {
     grid-column: 1 / -1;
     margin: 0;
-  }
-  .harvest-detail .detail-tab-panel > section {
-    margin-block: 1.5rem;
   }
   .harvest-line {
     min-width: 0;

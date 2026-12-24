@@ -496,3 +496,13 @@ test("a map frame leaves its full-screen position to the shared overlay", () => 
   expect(maps).toContain(".map-frame:not(.is-fullscreen) {");
   expect(maps).not.toMatch(/^\s*\.map-frame \{/m);
 });
+
+test("the record lineage chain and the Explore lineage share no class name", () => {
+  // Both sheets stay loaded once visited, so a shared name restyles the other page.
+  const classes = (file: string) =>
+    new Set(readFileSync(file, "utf8").match(/\.lineage-[\w-]+/g));
+  const explore = classes("src/lineage/identity-lineage.css");
+  const record = classes("src/components/detail/detail-redesign.css");
+  expect(record.size).toBeGreaterThan(0);
+  expect([...record].filter((name) => explore.has(name))).toEqual([]);
+});

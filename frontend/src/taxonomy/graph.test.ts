@@ -138,17 +138,45 @@ test("both views leave out unbranched intermediate ranks and join across them", 
   ];
   expect(displayNodes(branching, false)).toHaveLength(branching.length);
 });
+test.each([2, 3])(
+  "a genus below %i hidden ranks in a row hangs from its family, not outside the tree",
+  (count) => {
+    const hidden = ["subfamily", "tribe", "subtribe"].slice(0, count);
+    const nodes = [
+      node("kingdom", "Plantae", "kingdom", null),
+      node("family", "Asteraceae", "family", "kingdom"),
+      ...hidden.map((rank, i) =>
+        node(rank, rank, rank, i === 0 ? "family" : hidden[i - 1]),
+      ),
+      node("genus", "Lactuca", "genus", hidden[count - 1]),
+      node("species", "Lactuca sativa", "species", "genus"),
+    ];
+    const shown = displayNodes(nodes, false);
+    expect(shown.map((n) => n.taxon.source_taxon_id)).toEqual([
+      "kingdom",
+      "family",
+      "genus",
+      "species",
+    ]);
+    expect(
+      shown.find((n) => n.taxon.source_taxon_id === "genus")?.parent_id,
+    ).toBe("family");
+    expect(graphIndex(shown).roots).toEqual(["kingdom"]);
+  },
+);
 test("a loop between hidden ranks ends instead of hanging", () => {
   const shown = displayNodes(
     [
       node("a", "A", "clade", "b"),
-      node("b", "B", "clade", "a"),
+      node("b", "B", "clade", ids.genus),
       node(ids.genus, "Ocimum", "genus", "a"),
     ],
     false,
     [],
   );
-  expect(shown.map((n) => n.taxon.source_taxon_id)).toContain(ids.genus);
+  expect(
+    shown.find((n) => n.taxon.source_taxon_id === ids.genus)?.parent_id,
+  ).toBeNull();
 });
 test("the first view keeps names readable and the target with its next level in sight", () => {
   const index = graphIndex(sample.nodes),

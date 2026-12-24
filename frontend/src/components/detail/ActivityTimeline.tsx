@@ -146,16 +146,13 @@ export function ActivityTimeline({
   ];
 
   return (
-    <section className="activity-timeline" aria-labelledby={headingId}>
+    <section
+      className={`activity-timeline${compact ? " activity-timeline--compact" : ""}`}
+      aria-labelledby={headingId}
+    >
       <div className="activity-timeline__header">
         <h2 id={headingId}>{t("detail.activity")}</h2>
-        <div
-          style={{
-            display: "flex",
-            gap: "var(--space-2)",
-            alignItems: "center",
-          }}
-        >
+        <div className="activity-timeline__actions">
           {canWrite && onAddEntry && (
             <button
               type="button"

@@ -1340,11 +1340,8 @@ export function LocationScreen({
                           },
                         ]}
                       />
-                      <section
-                        className="record-section"
-                        style={{ marginTop: "var(--space-4)" }}
-                      >
-                        <h3>
+                      <section className="facts-section">
+                        <h2 className="facts-section__heading">
                           {t("locationScreen.childLocationsLength", {
                             length: String(
                               locations.filter(
@@ -1353,7 +1350,7 @@ export function LocationScreen({
                               ).length,
                             ),
                           })}
-                        </h3>
+                        </h2>
                         {locations.some(
                           (location) => location.parent_id === selected.id,
                         ) ? (
@@ -1571,6 +1568,7 @@ export function LocationScreen({
               ? t("locationScreen.newChildLocation")
               : t("locationScreen.newLocation")
           }
+          dismissOnBackdrop
           onClose={dismissCreate}
         >
           <div ref={creationPanelRef}>

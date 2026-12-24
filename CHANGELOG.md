@@ -33,6 +33,16 @@ to know.
   Native ranges share the same page: key numbers, map, side panel, legend and full screen are in the
   same place. A three-part switch beside the title moves between them. The side panel now has only
   **Geography**; the maps open from its page and from search. Addresses and saved views do not change.
+- **Small fixes to lists and record pages:** the List/Gallery switch and the search fields have the
+  height of the buttons beside them, also in Acquisitions. **Something happened to my plants** shows
+  the names again beside the checkboxes. The Lineage tab no longer draws labels over names after a
+  visit to Explore. The cutting, stored material, new location and cover windows close with a click
+  outside, and still ask first when something changed. In Taxonomy, genera such as *Lactuca* are
+  back under their family instead of outside the tree.
+- **One layout for the record Overview:** harvests, sowings, plants, seed lots, cuttings, locations and
+  botanical identities show key numbers, facts and the right-hand column at the same place and in
+  the same style, also on the phone. The Activity list follows the dates it shows, and a cutting lot
+  with a label names its species in Details.
 - **Public demo shows only what works:** pages, record menus and the command palette of a read-only
   demo no longer offer actions that cannot be saved, such as New, Edit or Add photo. Addresses of
   forms open the page they belong to. Nothing changes in a normal installation.
