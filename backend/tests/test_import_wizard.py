@@ -30,6 +30,7 @@ from florabase.import_wizard.mapping import (
     SheetImportField,
     SheetImportRecordType,
     parse_approximate_flag,
+    parse_semicolon_quantity,
     suggest_mapping,
 )
 from florabase.import_wizard.schemas import (
@@ -144,6 +145,93 @@ def test_csv_and_xlsx_fixture_equivalence(stem: str) -> None:
     for csv_row, xlsx_row in zip(csv_parsed.rows, xlsx_parsed.rows, strict=True):
         assert csv_row.row_number == xlsx_row.row_number
         assert csv_row.cells == xlsx_row.cells
+
+
+def _grid(content: str, header_row: int | None = None) -> list[list[str]]:
+    parsed = parse_sheet(content.encode(), filename="sheet.csv", header_row=header_row)
+    return [
+        [column.header for column in parsed.columns],
+        *([cell.text for cell in row.cells.values()] for row in parsed.rows),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        pytest.param(
+            "Species,Notes\nHoya kerrii,ok\n",
+            [["Species", "Notes"], ["Hoya kerrii", "ok"]],
+            id="comma",
+        ),
+        pytest.param(
+            "Species;Notes\r\nHoya kerrii;ok\r\n",
+            [["Species", "Notes"], ["Hoya kerrii", "ok"]],
+            id="semicolon",
+        ),
+        pytest.param(
+            'Species,"Notes; remarks",Label\nHoya kerrii,"a; b; c",H-1\n',
+            [["Species", "Notes; remarks", "Label"], ["Hoya kerrii", "a; b; c", "H-1"]],
+            id="comma-quoted-semicolons",
+        ),
+        pytest.param(
+            '"Species";"Notes, remarks, other"\n"Hoya kerrii";"a, b, c"\n',
+            [["Species", "Notes, remarks, other"], ["Hoya kerrii", "a, b, c"]],
+            id="semicolon-quoted-commas",
+        ),
+        pytest.param(
+            # Excel quotes a comma only in a comma file, so a semicolon file has bare ones.
+            "Species;Notes, remarks, other\nHoya kerrii;shade, damp\nHoya carnosa;sun\n",
+            [
+                ["Species", "Notes, remarks, other"],
+                ["Hoya kerrii", "shade, damp"],
+                ["Hoya carnosa", "sun"],
+            ],
+            id="semicolon-bare-commas-in-header",
+        ),
+        pytest.param(
+            "Species\nHoya kerrii\nHoya carnosa; red\n",
+            [["Species"], ["Hoya kerrii"], ["Hoya carnosa; red"]],
+            id="one-column",
+        ),
+        pytest.param(
+            "My plants;;\nSpecies;Notes;Label\nHoya kerrii;a, b;H-1\n",
+            [
+                ["My plants", "Column 2", "Column 3"],
+                ["Species", "Notes", "Label"],
+                ["Hoya kerrii", "a, b", "H-1"],
+            ],
+            id="title-row-from-a-spreadsheet",
+        ),
+    ],
+)
+def test_csv_separator_is_detected(content: str, expected: list[list[str]]) -> None:
+    assert _grid(content) == expected
+
+
+def test_csv_separator_follows_the_chosen_header_row() -> None:
+    content = "My plants, 2026\nSpecies;Label\nHoya kerrii;H-1\n"
+
+    assert _grid(content, header_row=2) == [["Species", "Label"], ["Hoya kerrii", "H-1"]]
+
+
+def test_malformed_semicolon_csv_is_reported() -> None:
+    with pytest.raises(SheetFormatError, match="Malformed CSV"):
+        parse_sheet(b'Species;Notes\n"Hoya";"open\n', filename="bad.csv")
+    with pytest.raises(SheetFormatError, match="Malformed CSV"):
+        parse_sheet(f"Species;Notes\nHoya;{'x' * 200_000}\n".encode(), filename="bad.csv")
+    with pytest.raises(SheetFormatError, match="is blank"):
+        parse_sheet(b"Species;Notes\n;\nHoya;x\n", filename="bad.csv", header_row=2)
+
+
+def test_semicolon_quantities_read_decimal_commas() -> None:
+    assert parse_semicolon_quantity("2,5") == "2.5"
+    assert parse_semicolon_quantity("0,125") == "0.125"
+    assert parse_semicolon_quantity("2.5") == "2.5"
+    assert parse_semicolon_quantity("1000") == "1000"
+    assert parse_semicolon_quantity("") == ""
+    for unclear in ("1.000", "1,000", "12.345.678"):
+        with pytest.raises(ValueError, match="thousands separator"):
+            parse_semicolon_quantity(unclear)
 
 
 def test_xlsx_default_sheet_reports_first_error_when_no_sheet_has_data() -> None:
@@ -759,6 +847,32 @@ def test_mapping_validation_and_plant_group_and_seed_lot_preview() -> None:
     assert pg_plan.rows[0].outcome == "ready"
     assert pg_plan.rows[1].outcome == "ready"
     assert pg_plan.rows[2].outcome == "invalid"
+
+    # A semicolon file reads 2,5 as 2.5 and refuses 1.000; a comma file is left as written.
+    weights = (
+        "Species{0}Label{0}Quantity{0}Quantity kind{0}Unit\n"
+        "Phaseolus vulgaris{0}W-1{0}{1}{0}weight{0}g\n"
+        "Phaseolus vulgaris{0}W-2{0}1.000{0}seed_count{0}\n"
+    )
+    for content, outcomes in (
+        (weights.format(";", "2,5"), ["ready", "invalid"]),
+        (weights.format(",", '"2,5"'), ["invalid", "ready"]),
+    ):
+        weight_inspected = inspect_sheet(
+            content.encode(), filename="w.csv", record_type="seed-lots"
+        )
+        weight_plan = build_preview_plan(
+            _session(db),
+            content.encode(),
+            SheetImportOptions(
+                record_type="seed-lots",
+                mapping=SheetImportMapping(
+                    columns={c.key: c.suggested_field for c in weight_inspected.columns}
+                ),
+            ),
+            filename="w.csv",
+        )
+        assert [row.outcome for row in weight_plan.rows] == outcomes
 
     # Seed lots with bad approximate flag & empty quantity
     sl_csv = (
