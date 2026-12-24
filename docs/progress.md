@@ -30,6 +30,17 @@
 - Two production builds from the same source, one per version: 344 of 345 files are byte-identical. Only
   `THIRD_PARTY_NOTICES.txt` differs, in the version numbers of its paths.
 
+## 2026-12-24 — Native ranges: map bar on a phone
+
+- On `fix/native-ranges-phone-bar` from `origin/main` `834c3225` (writer `claude-geography-maps`; CSS
+  only, no migration or API change). With a species chosen, **Clear selection** broke into one letter
+  per line at 390 px, and also at window widths of 800 and 1100 px. The Native ranges bar now wraps
+  its modes, Clear selection and display options as one row; the other map pages are unchanged.
+- Checked in Chromium with synthetic data: the three maps, with and without a selection, normal and
+  full screen, at 320, 360, 390, 768, 800, 1100 and 1440 px. No control overlaps another, leaves the
+  bar or loses its touch height, and the page does not scroll sideways. `NativeRangesScreen.test.tsx` guards the CSS rules, because jsdom has no
+  layout. Not run: the FULL gate and a real phone.
+
 ## 2026-12-24 — v0.1.0-beta.16 publication record
 
 - On `docs/beta-16-publication` from `origin/main` `e3402c64` (writer `claude-pub16`; docs only).
