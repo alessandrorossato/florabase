@@ -57,6 +57,7 @@ def test_existing_links_get_the_name_they_were_confirmed_for(database_engine: En
         ("Quercus robur", "Acer palmatum", False, 10, "Acer palmatum"),
         ("Quercus cerris", "Acer rubrum", False, 25, "Quercus cerris"),
         ("Acacia acuminata", "Racosperma acuminatum", True, 10, "Acacia acuminata"),
+        ("Acacia dealbata", "Racosperma dealbatum", True, 5, "Acacia dealbata"),
         ("Aloe vera", None, False, 10, "Aloe vera"),
     ]
     ids = [uuid7() for _ in cases]
@@ -81,6 +82,18 @@ def test_existing_links_get_the_name_they_were_confirmed_for(database_engine: En
                             " 'initial_recorded', 'operator', '2026-11-01Z', '2026-11-20Z', now())"
                         ),
                         {"id": name_id, "identity": key, "name": former},
+                    )
+                if day == 5:
+                    # Only the cultivar changed between the link and the correction.
+                    connection.execute(
+                        text(
+                            "INSERT INTO botanical_identity_names (id, botanical_identity_id,"
+                            " scientific_name, cultivar_name, status_kind, source_provider,"
+                            " effective_from, superseded_at, created_at) VALUES (:id, :identity,"
+                            " :name, 'Zulu', 'former_accepted', 'operator', '2026-11-01Z',"
+                            " '2026-11-08Z', now())"
+                        ),
+                        {"id": uuid7(), "identity": key, "name": former},
                     )
                 if corrected:
                     connection.execute(

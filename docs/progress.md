@@ -18,6 +18,11 @@
 - Existing links get the name the identity had on the day of the link, from its name history;
   accepted-name corrections do not count as renames. A rename older than the name history
   (migration `20261109_0045`) left no trace, so such a link counts as confirmed for the present name.
+- Checks: backend unit 2,024 passed (coverage 90.15%), Ruff and mypy; integration on GBIF links,
+  the migration, species distribution, enrichment, identities, matching, demo and export 87 passed, 1
+  skipped; frontend 117 passed, types and lint; a real rename against GBIF. Golden pins updated
+  (`external_taxon_links`, both profiles). Two independent readings, the second with a pass. The
+  canonical FULL gate is left to the beta.17 batch.
 
 ## 2026-12-24 — Species article, part 2 (`ENRICHMENT-009`)
 

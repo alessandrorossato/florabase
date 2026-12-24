@@ -198,7 +198,9 @@ async def confirm_link(
     candidate, fetched_at, _, _ = await _fetch_taxon(
         database, provider, external_id, scientific_name, ttl_seconds
     )
-    _lock_identity(database, identity_id)
+    identity = _lock_identity(database, identity_id)
+    if identity is None or identity.merged_into_id is not None:
+        raise LookupError("The identity was merged or removed meanwhile")
     return _save_link(database, provider, identity_id, identity_name, candidate, fetched_at)
 
 

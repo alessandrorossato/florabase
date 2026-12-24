@@ -22,8 +22,8 @@ def upgrade() -> None:
         sa.Column("identity_scientific_name", sa.String(length=255), nullable=True),
     )
     # A link was confirmed for the name the identity had that day: the first one a rename replaced
-    # later, or the present one when there was none. An accepted-name correction is no rename: the
-    # species stayed the same.
+    # later, or the present one when there was none. A change of the cultivar alone is no rename,
+    # and neither is an accepted-name correction: the species stayed the same.
     op.execute(
         sa.text(
             """
@@ -31,10 +31,17 @@ def upgrade() -> None:
             SET identity_scientific_name = coalesce(
               (
                 SELECT former.scientific_name
-                FROM botanical_identity_names AS former
-                WHERE former.botanical_identity_id = link.botanical_identity_id
-                  AND former.status_kind IN ('initial_recorded', 'former_accepted')
-                  AND former.superseded_at > link.linked_at
+                FROM (
+                  SELECT history.*, lead(history.scientific_name) OVER (
+                    ORDER BY history.superseded_at, history.effective_from, history.id
+                  ) AS next_name
+                  FROM botanical_identity_names AS history
+                  WHERE history.botanical_identity_id = link.botanical_identity_id
+                    AND history.status_kind IN ('initial_recorded', 'former_accepted')
+                ) AS former
+                WHERE former.superseded_at > link.linked_at
+                  AND former.scientific_name
+                    <> coalesce(former.next_name, identity.scientific_name)
                   AND NOT EXISTS (
                     SELECT 1
                     FROM botanical_identity_reconciliations AS correction

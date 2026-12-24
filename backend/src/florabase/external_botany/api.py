@@ -51,14 +51,18 @@ def get_provider(settings: Annotated[Settings, Depends(get_settings)]) -> GbifBo
 def _require_identity(database: Session, identity_id: UUID) -> BotanicalIdentity:
     identity = get_botanical_identity(database, identity_id)
     if identity is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "code": "botanical_identity_not_found",
-                "message": "Botanical identity not found",
-            },
-        )
+        raise _identity_not_found()
     return identity
+
+
+def _identity_not_found() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail={
+            "code": "botanical_identity_not_found",
+            "message": "Botanical identity not found",
+        },
+    )
 
 
 def _provider_http_error(error: ProviderError) -> HTTPException:
@@ -177,6 +181,8 @@ async def confirm(
             payload.scientific_name,
             settings.botanical_cache_ttl_seconds,
         )
+    except LookupError as error:
+        raise _identity_not_found() from error
     except ProviderError as error:
         raise _provider_http_error(error) from error
     return link_response(link, identity, settings.botanical_cache_ttl_seconds)

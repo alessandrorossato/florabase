@@ -1,5 +1,6 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid7
 
@@ -119,7 +120,8 @@ def test_confirm_link_uses_atomic_upsert_and_lookup_is_provider_scoped() -> None
     provider.provider_id = "gbif"
     identity_id = uuid7()
     persisted = link()
-    database.scalar.return_value = persisted
+    active = SimpleNamespace(merged_into_id=None)
+    database.scalar.side_effect = ["Acacia acuminata", active, None, persisted]
     fetched_at = datetime.now(UTC)
 
     with patch(
@@ -139,7 +141,7 @@ def test_confirm_link_uses_atomic_upsert_and_lookup_is_provider_scoped() -> None
     provider.occurrence_mvt_tile.assert_not_called()
 
     database.reset_mock()
-    database.scalar.return_value = persisted
+    database.scalar.side_effect = [persisted]
     assert get_link(database, identity_id) is persisted
     database.scalar.assert_called_once()
 
@@ -205,7 +207,12 @@ def test_replacing_or_removing_a_link_prunes_the_previous_taxon_grid() -> None:
     previous = link()
     previous.external_id = "OLD1"
     replacement = link()
-    database.scalar.side_effect = ["Acacia acuminata", None, previous, replacement]
+    database.scalar.side_effect = [
+        "Acacia acuminata",
+        SimpleNamespace(merged_into_id=None),
+        previous,
+        replacement,
+    ]
 
     with (
         patch(
@@ -235,3 +242,17 @@ def test_replacing_or_removing_a_link_prunes_the_previous_taxon_grid() -> None:
     with patch("florabase.external_botany.service.prune_if_unreferenced") as prune:
         assert unlink(database, uuid7())
     prune.assert_called_once_with(database, "gbif", "BSJCX")
+
+
+def test_confirm_link_refuses_an_identity_merged_meanwhile() -> None:
+    database = MagicMock()
+    database.scalar.side_effect = ["Acacia acuminata", SimpleNamespace(merged_into_id=uuid7())]
+    with (
+        patch(
+            "florabase.external_botany.service._fetch_taxon",
+            AsyncMock(return_value=(candidate(), datetime.now(UTC), False, None)),
+        ),
+        pytest.raises(LookupError),
+    ):
+        asyncio.run(confirm_link(database, MagicMock(), uuid7(), "BSJCX", "Acacia acuminata", 3600))
+    database.flush.assert_not_called()

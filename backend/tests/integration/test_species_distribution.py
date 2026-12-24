@@ -6,7 +6,7 @@ from uuid import uuid7
 
 import httpx
 import pytest
-from sqlalchemy import Connection, event, text
+from sqlalchemy import Connection, event, select, text
 from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity
@@ -190,6 +190,14 @@ def test_scopes_counts_links_search_pagination_constant_queries(
             assert page.occurrence_ready == 0
             assert page.items[0].occurrence_eligibility == "needs_review"
             assert page.items[0].external_taxon_id is None
+            # GBIF's own name is the present one: only a spelling was corrected.
+            link = db.scalar(
+                select(ExternalTaxonLink).where(ExternalTaxonLink.botanical_identity_id == a.id)
+            )
+            assert link is not None
+            link.canonical_name = a.scientific_name
+            db.flush()
+            assert list_identities(db).items[0].occurrence_eligibility == "available"
         finally:
             event.remove(database_connection, "before_cursor_execute", count)
 
