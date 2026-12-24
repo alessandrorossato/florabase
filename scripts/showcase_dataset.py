@@ -23,6 +23,7 @@ from typing import Any
 from uuid import UUID, uuid7
 
 import golden_dataset as golden
+import showcase_articles
 import showcase_gbif_pack as gbif_pack_mod
 import showcase_plan as plan
 from fastapi.testclient import TestClient
@@ -928,8 +929,8 @@ def generate(
     demo_target: bool = False,
     fail_at: str | None = None,
 ) -> Record:
-    content, photos = plan.load_content(), plan.load_photos()
-    if found := plan.problems(content, photos, anchor):
+    content, photos, articles = plan.load_content(), plan.load_photos(), plan.load_articles()
+    if found := plan.problems(content, photos, anchor) + plan.article_problems(content, articles):
         raise ShowcaseError(f"Content is inconsistent: {found[0]}")
     pack = read_pack(pack_root, photos)
     gbif_pack = gbif_pack_mod.load_gbif_pack(gbif_pack_path) if gbif_pack_path else None
@@ -968,11 +969,14 @@ def generate(
                 local_refs = _enrich_local_references(
                     client, settings, identity_ids, demo_target=demo_target
                 )
+                by_name = {
+                    row["scientific_name"]: UUID(builder.ids[row["key"]])
+                    for row in content["identities"]
+                }
+                with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
+                    ledger["articles"] = showcase_articles.import_articles(db, by_name, articles)
+                    db.commit()
                 if gbif_pack is not None:
-                    by_name = {
-                        row["scientific_name"]: UUID(builder.ids[row["key"]])
-                        for row in content["identities"]
-                    }
                     with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
                         ledger["gbif_grids"] = gbif_pack_mod.import_gbif_pack(
                             db, by_name, gbif_pack, require_complete=demo_target
@@ -1048,6 +1052,7 @@ def main() -> int:
                     "local_photos": ledger["local_photos"],
                     "warmed_thumbnails": ledger.get("warmed_thumbnails", 0),
                     "gbif_grids": ledger.get("gbif_grids", 0),
+                    "articles": ledger.get("articles", 0),
                     "local_references": ledger.get("local_references", "not_configured"),
                 }
             )

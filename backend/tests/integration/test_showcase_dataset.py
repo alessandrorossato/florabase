@@ -159,6 +159,16 @@ def test_leap_day_generation_matches_the_content(pack: Path, tmp_path: Path) -> 
     assert payload["gbif_grids"] == 1
     assert query("SELECT count(*) FROM external_taxon_links WHERE provider = 'gbif'") == 1
     assert query("SELECT count(*) FROM occurrence_density_grids WHERE provider = 'gbif'") == 1
+    # Frozen texts, saved the way the application saves them, and the version they come from.
+    articles = plan.load_articles()
+    assert payload["articles"] == len(articles["articles"])
+    assert query("SELECT count(*) FROM identity_articles") == len(articles["articles"])
+    assert query(
+        "SELECT count(*) FROM species_articles WHERE licence_label = 'CC BY-SA 4.0'"
+        " AND source_url LIKE 'https://en.wikipedia.org/wiki/%' AND revision_id > 0"
+    ) == len(articles["articles"])
+    assert query("SELECT count(*) FROM taxon_summaries") == len(articles["taxa"])
+    assert not query("SELECT online_enrichment_enabled FROM application_settings")
     for table, kind in TABLES.items():
         assert query(f"SELECT count(*) FROM {table}") == len(content[kind]), table
     assert query("SELECT count(*) FROM seed_lots") == len(plan.index(content)["seed_lots"])

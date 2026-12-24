@@ -7,7 +7,7 @@ orchestrator and the UI only see this interface, so a new source is one class ad
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
@@ -66,7 +66,15 @@ class RunContext:
     request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS
     # How old a saved article may be and still be reused; None reuses any (nobody asked for news).
     article_max_age: timedelta | None = None
+    # The age counts from this moment, so what a job saves stays new enough for its own reruns.
+    asked_at: datetime | None = None
     _http_client: OnlineHttpClient | None = field(default=None, init=False, repr=False)
+
+    def articles_not_older_than(self) -> timedelta | None:
+        """``article_max_age`` as of now, however long ago it was asked for."""
+        if self.article_max_age is None or self.asked_at is None:
+            return self.article_max_age
+        return self.article_max_age + (datetime.now(UTC) - self.asked_at)
 
     @property
     def actor_user_id(self) -> UUID | None:

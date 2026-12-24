@@ -273,6 +273,17 @@ const pages: { hash: string; writes: string[]; reads: string[] }[] = [
     writes: ["Add to collection", "Edit botanical identity", "Actions", "Link"],
     reads: ["Pothos for the study"],
   },
+  {
+    hash: `#/identities/${id(60)}?tab=about`,
+    writes: [
+      "Write a note",
+      "Check for a newer version",
+      "Use a different article",
+      "Use the automatic article",
+      "Read in Italian",
+    ],
+    reads: ["Epipremnum aureum"],
+  },
 ];
 
 beforeEach(() => {

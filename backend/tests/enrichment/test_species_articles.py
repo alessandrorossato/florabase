@@ -17,8 +17,9 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.core.config import CookieMode, Environment, Settings
-from florabase.enrichment_sources import online_client, service
+from florabase.enrichment_sources import online_client, online_sources, service
 from florabase.enrichment_sources.online_client import (
     OnlineHttpClient,
     OnlineRateLimitedError,
@@ -27,14 +28,17 @@ from florabase.enrichment_sources.online_client import (
     run_async,
 )
 from florabase.enrichment_sources.online_sources import wikidata_gbif_statement
+from florabase.enrichment_sources.registry import RunContext
 from florabase.enrichment_sources.state import SourceResult
 from florabase.species_articles import api
+from florabase.species_articles.choice import ArticleChoiceError, parse_reference
 from florabase.species_articles.fetch import (
     ArticleNotUsableError,
     FetchedArticle,
     fetch_article,
     parse_article,
 )
+from florabase.species_articles.lineage import fetch_openings, opening_sentences
 from florabase.species_articles.model import IdentityArticle, IdentityNotes, SpeciesArticle
 from florabase.species_articles.parser import (
     ArticleSection,
@@ -51,14 +55,17 @@ from florabase.species_articles.service import (
     IdentityNotFoundError,
     NotesChangedError,
     NotesTooLongError,
+    ReadArticle,
     get_identity_about,
     merge_identity_about,
     put_identity_notes,
     reuse_article,
     save_article,
 )
+from florabase.taxonomy.source import WfoTaxon
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "wikipedia"
+
 IDENTITY_ID = uuid7()
 NOW = datetime(2026, 12, 24, tzinfo=UTC)
 
@@ -321,9 +328,11 @@ def test_retry_after_forms() -> None:
 
 def _run_job(monkeypatch: pytest.MonkeyPatch, answers: list[dict[str, SourceResult]]) -> list[Any]:
     asked: list[Any] = []
+    since: set[datetime] = set()
 
     def fake_run(*_a: Any, **kwargs: Any) -> dict[str, SourceResult]:
         asked.append(kwargs["only_keys"])
+        since.add(kwargs["asked_at"])
         return answers.pop(0)
 
     monkeypatch.setattr(service, "run_online_sources_background", fake_run)
@@ -331,6 +340,8 @@ def _run_job(monkeypatch: pytest.MonkeyPatch, answers: list[dict[str, SourceResu
     service._run_serialized_online_job(
         MagicMock(), IDENTITY_ID, None, MagicMock(), MagicMock(), scheduled_keys=("wikipedia",)
     )
+    # What an earlier run saved stays new enough for the next ones.
+    assert len(since) == 1
     return asked
 
 
@@ -375,6 +386,7 @@ def test_a_request_for_a_busy_identity_joins_its_job(
     limited = {"wikipedia": SourceResult("unavailable", "rate_limited")}
     answers = [limited if moment == "waiting" else {}, {}]
     runs: list[tuple[Any, Any]] = []
+    asked_at: list[datetime] = []
     worker = MagicMock()
 
     def press() -> None:
@@ -391,6 +403,7 @@ def test_a_request_for_a_busy_identity_joins_its_job(
 
     def fake_run(*_a: Any, **kwargs: Any) -> dict[str, SourceResult]:
         runs.append((kwargs["only_keys"], kwargs["article_max_age"]))
+        asked_at.append(kwargs["asked_at"])
         if moment == "running" and len(runs) == 1:
             press()
         return answers.pop(0)
@@ -412,8 +425,59 @@ def test_a_request_for_a_busy_identity_joins_its_job(
         assert runs == [(None, ALWAYS_ASK)]
     else:
         assert runs == [(None, None), (("wikidata", "wikipedia"), ALWAYS_ASK)]
+        # What the first run saved is older than this request.
+        assert asked_at[1] > asked_at[0]
     assert service._ASKED_MEANWHILE == {}
     assert not service._PENDING_ONLINE_IDS
+
+
+@pytest.mark.parametrize(
+    ("answers", "described", "reason"),
+    [
+        (["article_not_found", "rate_limited"], "", "rate_limited"),
+        (["article_not_found", None], "", "article_not_found"),
+        (["rate_limited", "article_not_found"], "", "rate_limited"),
+        ([None], "disambiguation_page", "disambiguation_page"),
+        ([None, None], "", None),
+    ],
+)
+def test_the_most_useful_failure_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+    answers: list[str | None],
+    described: str,
+    reason: str | None,
+) -> None:
+    def result(code: str | None) -> SourceResult:
+        return SourceResult("not_found", code) if code else SourceResult("linked")
+
+    source = online_sources.WikipediaOnlineSource()
+    saved = iter(answers)
+    monkeypatch.setattr(source, "_describe", lambda *_a: result(described or None), raising=False)
+    monkeypatch.setattr(source, "_save_article", lambda *_a: result(next(saved)), raising=False)
+    item = {"qid": "Q1", "sitelinks": {"en": "Acer", "it": "Acero"}}
+    monkeypatch.setattr(online_sources, "current_wikidata_item", lambda *_a: item)
+    monkeypatch.setattr(online_sources, "online_enrichment_languages", lambda *_a: ["en", "it"])
+    read = {"it": ReadArticle("Acero", False)}
+    monkeypatch.setattr(online_sources.species_articles_service, "articles_read", lambda *_a: read)
+    context = RunContext(MagicMock(), None, MagicMock(), MagicMock())
+    identity = BotanicalIdentity(id=IDENTITY_ID, scientific_name="Acer")
+    assert source._save_articles(context, identity).reason_code == reason
+    assert list(saved) == []
+
+
+def test_the_age_of_an_article_counts_from_when_it_was_asked_for() -> None:
+    def oldest(age: timedelta | None, asked: datetime | None) -> timedelta | None:
+        context = RunContext(
+            MagicMock(), None, MagicMock(), MagicMock(), article_max_age=age, asked_at=asked
+        )
+        return context.articles_not_older_than()
+
+    asked_at = datetime.now(UTC) - timedelta(minutes=3)
+    assert oldest(None, asked_at) is None
+    assert oldest(ALWAYS_ASK, None) == ALWAYS_ASK
+    since = oldest(ALWAYS_ASK, asked_at)
+    assert since is not None
+    assert timedelta(minutes=3) <= since < timedelta(minutes=4)
 
 
 def test_a_request_without_an_age_does_not_ask_wikipedia_again() -> None:
@@ -506,10 +570,10 @@ def _database(
             return (notes or {}).get(key)
         if model.__name__ == "ApplicationSettings":
             return SimpleNamespace(online_enrichment_languages=["it", "en"])
-        return identity
+        return identity if model is BotanicalIdentity else None
 
     database.get.side_effect = get
-    database.scalars.return_value = articles or []
+    database.execute.return_value = [(article, "Q1") for article in articles or []]
     return database
 
 
@@ -519,6 +583,7 @@ def test_about_prefers_the_first_configured_language_and_names_the_species_artic
     )
     assert about.article is not None
     assert about.article.language == "it"
+    assert [article.language for article in about.other_articles] == ["en"]
     assert about.species_level is True
     assert [group.key for group in about.article.groups] == ["uses"]
     assert about.notes is None
@@ -611,7 +676,8 @@ def _merge(source: str | None, survivor: str | None) -> tuple[dict[str, object],
         )
         for lang in ("en", "it")
     ]
-    database.scalars.side_effect = [["en"], links]
+    database.execute.return_value = [("en", "Q1")]
+    database.scalars.side_effect = [links]
     outcome = merge_identity_about(database, source_id, survivor_id)
     added = [
         call.args[0]
@@ -645,3 +711,153 @@ def test_api_maps_a_missing_identity_and_needs_the_owner() -> None:
         api.read(IDENTITY_ID, owner, nobody)
     assert read_error.value.status_code == 404
     assert api.read(IDENTITY_ID, owner, _database()).article is None
+
+
+@pytest.mark.parametrize(
+    ("text", "opening"),
+    [
+        (
+            "Salvia ( or ) is a genus. It has many species. It is large.",
+            "Salvia is a genus. It has many species.",
+        ),
+        (
+            "Iris Tourn. ex L., 1753 è un genere. Il nome viene dal greco.",
+            "Iris Tourn. ex L., 1753 è un genere. Il nome viene dal greco.",
+        ),
+        (
+            "The fig (Ficus L. Moraceae) grows. The common F. Carica too. More.",
+            "The fig (Ficus L. Moraceae) grows. The common F. Carica too.",
+        ),
+        ("First one. Word " + "word " * 200 + "end.", "First one."),
+        ("No full stop", "No full stop"),
+        (
+            "The Rosales (, from Latin rosa) are an order.",
+            "The Rosales (from Latin rosa) are an order.",
+        ),
+    ],
+)
+def test_the_opening_of_a_taxon_is_one_or_two_whole_sentences(text: str, opening: str) -> None:
+    assert opening_sentences(text) == opening
+
+
+def test_an_endless_first_sentence_is_cut_at_a_word() -> None:
+    cut = opening_sentences("word " * 200)
+    assert len(cut) <= 420
+    assert cut.endswith("word…")
+
+
+def _taxon(wfo_id: str, name: str, rank: str) -> WfoTaxon:
+    return WfoTaxon(
+        source_taxon_id=wfo_id,
+        parent_source_taxon_id=None,
+        scientific_name=name,
+        authorship="",
+        rank=rank,
+        taxonomic_status="accepted",
+        accepted_source_taxon_id=None,
+    )
+
+
+ORDER = _taxon("wfo-9000000193", "Ericales", "order")
+FAMILY = _taxon("wfo-7000000218", "Ericaceae", "family")
+GENUS = _taxon("wfo-4000002870", "Arbutus", "genus")
+
+
+def _item(wfo_id: str, **titles: str) -> dict[str, Any]:
+    statement = {"mainsnak": {"datavalue": {"value": wfo_id, "type": "string"}}}
+    return {
+        "claims": {"P7715": [statement]},
+        "sitelinks": {f"{lang}wiki": {"title": title} for lang, title in titles.items()},
+    }
+
+
+def test_all_taxa_are_asked_together_and_a_missing_article_is_remembered() -> None:
+    calls: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        params = request.url.params
+        if params["action"] == "wbgetentities":
+            entities = {
+                "Q1": _item("wfo-9000000193", it="Ericales"),
+                "Q2": _item("wfo-7000000218", it="Ericacee", en="Ericaceae"),
+                # Two items claim the genus, so neither is trusted.
+                "Q3": _item("wfo-4000002870", it="Arbutus"),
+                "Q4": _item("wfo-4000002870", it="Iris (botanica)"),
+            }
+            return httpx.Response(200, json={"entities": entities})
+        if params.get("list") == "search":
+            assert params["srsearch"] == (
+                "haswbstatement:P7715=wfo-9000000193|P7715=wfo-7000000218|P7715=wfo-4000002870"
+            )
+            hits = [{"title": f"Q{number}"} for number in range(1, 5)]
+            return httpx.Response(200, json={"query": {"search": hits}})
+        if request.url.host == "en.wikipedia.org":
+            page = {"title": "Ericaceae", "pageprops": {"disambiguation": ""}, "extract": "X."}
+            return httpx.Response(200, json={"query": {"pages": [page]}})
+        payload = _fixture("openings-it")
+        payload["query"]["redirects"] = [{"from": "Ericacee", "to": "Ericaceae"}]
+        return httpx.Response(200, json=payload)
+
+    openings = fetch_openings(_client(answer), [ORDER, FAMILY, GENUS], ["it", "en"])
+    assert len(calls) == 4
+    found = {(item.wfo_id, item.language): item.title for item in openings}
+    assert found == {
+        ("wfo-9000000193", "it"): "Ericales",
+        ("wfo-7000000218", "it"): "Ericaceae",
+        ("wfo-4000002870", "it"): None,
+        ("wfo-9000000193", "en"): None,
+        ("wfo-7000000218", "en"): None,
+        ("wfo-4000002870", "en"): None,
+    }
+    family = openings[1]
+    assert family.text == (
+        "Le Ericacee (Ericaceae Juss., 1789) sono una famiglia di piante appartenente"
+        " all'ordine Ericales."
+    )
+    assert family.source_url == "https://it.wikipedia.org/wiki/Ericaceae"
+
+
+def test_taxa_nobody_describes_take_one_request() -> None:
+    calls: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json={"query": {"search": []}})
+
+    openings = fetch_openings(_client(answer), [GENUS], ["it"])
+    assert [(item.title, item.text) for item in openings] == [(None, None)]
+    assert len(calls) == 1
+    assert fetch_openings(_client(answer), [], ["it"]) == []
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        (" Olive ", ("it", "Olive")),
+        ("Iris (plant)", ("it", "Iris (plant)")),
+        ("https://en.wikipedia.org/wiki/Olive_(tree)#Uses", ("en", "Olive (tree)")),
+        ("en.wikipedia.org/wiki/Olive", ("en", "Olive")),
+        ("https://en.m.wikipedia.org/wiki/F%C3%AAte?action=raw", ("en", "Fête")),
+    ],
+)
+def test_a_title_or_an_address_names_an_article(typed: str, expected: tuple[str, str]) -> None:
+    assert parse_reference(typed, "it") == expected
+
+
+@pytest.mark.parametrize(
+    ("typed", "code"),
+    [
+        ("Olive|Maple", "article_title_invalid"),
+        ("  ", "article_title_invalid"),
+        ("x" * 256, "article_title_invalid"),
+        ("https://example.org/wiki/Olive", "article_address_invalid"),
+        ("https://en.wikipedia.org.example.org/wiki/Olive", "article_address_invalid"),
+        ("https://en.wikipedia.org/w/index.php?title=Olive", "article_address_invalid"),
+        ("https://en.wikipedia.org/wiki/Olive%7CMaple", "article_title_invalid"),
+    ],
+)
+def test_other_text_is_refused_before_any_request(typed: str, code: str) -> None:
+    with pytest.raises(ArticleChoiceError) as error:
+        parse_reference(typed, "it")
+    assert error.value.code == code

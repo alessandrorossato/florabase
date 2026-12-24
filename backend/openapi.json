@@ -11800,6 +11800,27 @@
               }
             ]
           },
+          "available_languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Languages",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "lineage": {
+            "items": {
+              "$ref": "#/components/schemas/LineageTaxonResponse"
+            },
+            "title": "Lineage",
+            "type": "array"
+          },
           "notes": {
             "anyOf": [
               {
@@ -11810,6 +11831,13 @@
               }
             ]
           },
+          "other_articles": {
+            "items": {
+              "$ref": "#/components/schemas/SpeciesArticleResponse"
+            },
+            "title": "Other Articles",
+            "type": "array"
+          },
           "species_level": {
             "title": "Species Level",
             "type": "boolean"
@@ -11817,10 +11845,42 @@
         },
         "required": [
           "article",
+          "other_articles",
+          "languages",
+          "available_languages",
+          "lineage",
           "species_level",
           "notes"
         ],
         "title": "IdentityAboutResponse",
+        "type": "object"
+      },
+      "IdentityArticlePut": {
+        "additionalProperties": false,
+        "properties": {
+          "article": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Article"
+          },
+          "language": {
+            "pattern": "^[a-z]{2,3}$",
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "article"
+        ],
+        "title": "IdentityArticlePut",
         "type": "object"
       },
       "IdentityCollectionCounts": {
@@ -13689,6 +13749,43 @@
           "ancestors"
         ],
         "title": "LineageResponse",
+        "type": "object"
+      },
+      "LineageTaxonResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "asked": {
+            "title": "Asked",
+            "type": "boolean"
+          },
+          "rank": {
+            "enum": [
+              "order",
+              "family",
+              "genus"
+            ],
+            "title": "Rank",
+            "type": "string"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          },
+          "summaries": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonSummaryResponse"
+            },
+            "title": "Summaries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rank",
+          "scientific_name",
+          "asked",
+          "summaries"
+        ],
+        "title": "LineageTaxonResponse",
         "type": "object"
       },
       "LinkCreate": {
@@ -27859,6 +27956,10 @@
       "SpeciesArticleResponse": {
         "additionalProperties": false,
         "properties": {
+          "chosen": {
+            "title": "Chosen",
+            "type": "boolean"
+          },
           "groups": {
             "items": {
               "$ref": "#/components/schemas/ArticleGroupResponse"
@@ -27904,6 +28005,7 @@
         "required": [
           "language",
           "title",
+          "chosen",
           "source_url",
           "licence_label",
           "licence_url",
@@ -29184,6 +29286,46 @@
           "candidates"
         ],
         "title": "TaxonSearchResponse",
+        "type": "object"
+      },
+      "TaxonSummaryResponse": {
+        "additionalProperties": false,
+        "description": "The first sentences of a taxon's Wikipedia article.",
+        "properties": {
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "licence_label": {
+            "title": "Licence Label",
+            "type": "string"
+          },
+          "licence_url": {
+            "title": "Licence Url",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "title",
+          "text",
+          "source_url",
+          "licence_label",
+          "licence_url"
+        ],
+        "title": "TaxonSummaryResponse",
         "type": "object"
       },
       "TaxonomyCounts": {
@@ -34422,6 +34564,101 @@
           }
         },
         "summary": "Read",
+        "tags": [
+          "species articles"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/botanical-identities/{botanical_identity_id}/about/article": {
+      "put": {
+        "operationId": "putIdentityArticle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "botanical_identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Botanical Identity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityArticlePut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityAboutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Botanical identity not found"
+          },
+          "409": {
+            "description": "The article cannot be used"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "description": "Wikipedia did not answer"
+          }
+        },
+        "summary": "Put Article",
         "tags": [
           "species articles"
         ],

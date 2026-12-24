@@ -2,6 +2,25 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-24 — Species article, part 2 (`ENRICHMENT-009`)
+
+- On `feat/enrichment-009-lot2`, on top of part 1 (writer `claude-enrichment-009`; migration
+  `20261224_0065`: table `taxon_summaries`, and `identity_articles.wikidata_item` may be empty). The
+  **About** tab explains order, family and genus, lets the owner pick another article that survives
+  refreshes, and opens the article in another configured language.
+- The showcase and the public demo read frozen texts (`articles.json`, credits in `CREDITS.md`).
+- Tried against the real services with *Arbutus unedo* and *Olea europaea* in Italian and English.
+- Golden baselines: one more empty table in both profiles.
+- Independent review: passed with fixes. A choice made while a refresh is running is kept, one article
+  that fails no longer stops the other languages, a choice in a removed language can be given back,
+  and focus follows the article when the language changes. The reviewer read those corrections too; what
+  was left (a rerun after a rate limit downloaded an article again, and hid behind another failure) is
+  corrected.
+- Checks: unit suite 2,026 passed (coverage 90.19%); integration for enrichment, online sources, data
+  export, usage, schema drift and identities; frontend tests of the touched areas, type check, linters
+  and document links; showcase dataset check; golden base and comprehensive before the review
+  corrections, which change neither the schema nor the golden data. The canonical FULL is still open.
+
 ## 2026-12-24 — Batch beta17-b (second of beta.17)
 
 - `ci/batch-beta17-b` from `origin/main` `f4972997`: the beta.16 leftovers (form dialogs that ask before
@@ -31,7 +50,6 @@
 - Golden baselines: three empty tables in both profiles. The comprehensive baseline also takes the
   native-range proposal and application hashes of the `v3` country crosswalk that beta.16 introduced;
   that manual check had not been run since.
-- Open: part 2 (classification explained, choosing another article, another language, demo articles).
 
 ## 2026-12-24 — Batch beta17-a (first of beta.17)
 

@@ -583,6 +583,8 @@ def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
                     if existing_description is not None
                     else None
                 )
+            if model is WfoLink:
+                return None
             return settings_row
 
         db.get.side_effect = _get
@@ -608,7 +610,8 @@ def test_wikipedia_source_fills_empty_description_and_handles_disambiguation(
 
     saved: list[FetchedArticle] = []
     monkeypatch.setattr(species_articles_service, "reuse_article", lambda *_a, **_k: None)
-    monkeypatch.setattr(online_sources, "_still_reads", lambda *_a: True)
+    monkeypatch.setattr(species_articles_service, "still_reads", lambda *_a: True)
+    monkeypatch.setattr(species_articles_service, "picked_title", lambda *_a: None)
     monkeypatch.setattr(
         species_articles_service,
         "save_article",
@@ -1107,6 +1110,7 @@ def test_online_settings_commons_actions_and_api_unit(
 
 
 def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(species_articles_service, "picked_title", lambda *_a: None)
     identity = SimpleNamespace(
         id=IDENTITY_ID, scientific_name="Acer palmatum", authorship=None, merged_into_id=None
     )

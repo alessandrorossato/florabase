@@ -62,6 +62,17 @@ def _first(value: object) -> dict[str, object]:
     return value[0]
 
 
+def parse_page_stamp(page: dict[str, object]) -> tuple[int, datetime]:
+    """Revision id and time of a page."""
+    revision = _first(page.get("revisions"))
+    return _positive_int(revision.get("revid")), _timestamp(revision.get("timestamp"))
+
+
+def article_url(language: str, title: str) -> str:
+    """Built here rather than taken from the answer, so the link can only lead to Wikipedia."""
+    return f"https://{language}.wikipedia.org/wiki/{quote(title.replace(' ', '_'), safe='/:(),')}"
+
+
 def parse_article(language: str, payload: dict[str, object] | None) -> FetchedArticle:
     query = payload.get("query") if payload is not None else None
     if not isinstance(query, dict):
@@ -83,19 +94,15 @@ def parse_article(language: str, payload: dict[str, object] | None) -> FetchedAr
     lead, sections = parse_extract(extract)
     if not lead and not any(section.text for section in sections):
         raise ArticleNotUsableError("empty_summary", "The Wikipedia article has no plain text.")
-    revision = _first(page.get("revisions"))
+    revision_id, revision_at = parse_page_stamp(page)
     clean_title = " ".join(title.split())[:MAX_TITLE_LENGTH]
     return FetchedArticle(
         language=language,
         page_id=_positive_int(page.get("pageid")),
         title=clean_title,
-        revision_id=_positive_int(revision.get("revid")),
-        revision_at=_timestamp(revision.get("timestamp")),
-        # Built here rather than taken from the answer, so the link can only lead to Wikipedia.
-        source_url=(
-            f"https://{language}.wikipedia.org/wiki/"
-            f"{quote(clean_title.replace(' ', '_'), safe='/:(),')}"
-        ),
+        revision_id=revision_id,
+        revision_at=revision_at,
+        source_url=article_url(language, clean_title),
         lead=lead,
         sections=sections,
     )

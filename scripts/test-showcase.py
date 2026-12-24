@@ -79,7 +79,26 @@ class ContentTest(unittest.TestCase):
 
     def test_credits_page_is_current(self) -> None:
         page = (plan.FIXTURES / "CREDITS.md").read_text(encoding="utf-8")
-        self.assertEqual(page, plan.credits_page(self.photos), "run showcase_plan.py credits")
+        self.assertEqual(
+            page,
+            plan.credits_page(self.photos, plan.load_articles()),
+            "run showcase_plan.py credits",
+        )
+
+    def test_texts_are_short_credited_and_about_the_collection(self) -> None:
+        self.assertEqual(plan.article_problems(self.content, plan.load_articles()), [])
+        for field, value, message in (
+            ("scientific_name", "Welwitschia mirabilis", "an article without a species"),
+            ("lead", "", "empty or too long"),
+            ("sections", [{"text": "x" * 10_001}], "empty or too long"),
+            ("source_url", "https://example.org/wiki/Acanthus", "incomplete credits"),
+            ("revision_id", None, "incomplete credits"),
+        ):
+            with self.subTest(field=field):
+                pack = plan.load_articles()
+                pack["articles"][0][field] = value
+                found = plan.article_problems(self.content, pack)
+                self.assertTrue(any(message in problem for problem in found), found)
 
     def test_dates_keep_their_precision_and_skip_what_has_not_happened(self) -> None:
         self.assertEqual(plan.partial("Y/3", ANCHOR), {"precision": "year", "year": 2023})

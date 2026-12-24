@@ -137,6 +137,38 @@
     "synonyms": [],
     "needs_enrichment_review": false
   },
+  "/api/v1/botanical-identities/00000000-0000-7000-8000-000000000060/about": {
+    "article": {
+      "language": "en",
+      "title": "Epipremnum aureum",
+      "chosen": true,
+      "source_url": "https://en.wikipedia.org/wiki/Epipremnum_aureum",
+      "licence_label": "CC BY-SA 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "revision_at": "2026-12-01T08:00:00Z",
+      "retrieved_at": "2026-12-24T08:00:00Z",
+      "introduction": "A climbing plant.",
+      "groups": [
+        {
+          "key": "uses",
+          "health_caution": false,
+          "sections": [
+            {
+              "heading": null,
+              "depth": 1,
+              "text": "Grown indoors."
+            }
+          ]
+        }
+      ]
+    },
+    "other_articles": [],
+    "languages": ["en", "it"],
+    "available_languages": ["it"],
+    "lineage": [],
+    "species_level": false,
+    "notes": null
+  },
   "/api/v1/botanical-identities/00000000-0000-7000-8000-000000000060/collection": {
     "identity": {
       "id": "00000000-0000-7000-8000-000000000060",

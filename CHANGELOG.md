@@ -7,8 +7,8 @@ to know.
 
 ## Unreleased
 
-This version has a database migration (`20261224_0064`). It only adds tables. Going back to beta.16
-is refused while notes written in **About** exist, so that they are not lost.
+This version has two database migrations (up to `20261224_0065`). They do not change your data. Going
+back to beta.16 is refused while notes written in **About** exist, so that they are not lost.
 
 ### Added
 
@@ -19,6 +19,12 @@ is refused while notes written in **About** exist, so that they are not lost.
   version, and looks for a newer one only when you ask. **My notes** holds your own text, which no
   update touches. It works when online enrichment is on; for identities you already have, open
   **About** and press **Get the article**, or use **Refresh all sources**.
+- **Your choice of article and language:** when the article is poor or wrong, **Use a different
+  article** takes a title or a Wikipedia address, and updates keep to it. **Read in …** opens the
+  article in another of your languages.
+- **Where a species belongs:** the same tab explains its order, family and genus in a sentence or two
+  each, from Wikipedia. It needs a World Flora Online link; for identities you already have, use
+  **Refresh all sources** once.
 
 ### Changed
 

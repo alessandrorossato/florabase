@@ -82,7 +82,9 @@ def main() -> int:
         partial.replace(target)
         print(f"{number}/{len(photos)} {photo['id']}: {len(body) // 1024} KiB", flush=True)
         time.sleep(PAUSE_SECONDS)
-    (args.directory / "CREDITS.md").write_text(plan.credits_page(photos), encoding="utf-8")
+    (args.directory / "CREDITS.md").write_text(
+        plan.credits_page(photos, plan.load_articles()), encoding="utf-8"
+    )
     if failed:
         print(f"{failed} photos missing; run the same command again", file=sys.stderr)
     else:
