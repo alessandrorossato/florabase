@@ -19,12 +19,14 @@ test("runtime config tile URL and attribution are used when set, trimmed, and fa
   const configured = await import("./config");
   expect(configured.mapRuntimeConfig).toEqual({
     onlineConfigured: true,
+    satelliteEnabled: true,
     tileUrl: "https://tiles.example.test/{z}/{x}/{y}.png",
     attribution: "&copy; Example Tiles",
   });
 
   window.__FLORABASE_RUNTIME_CONFIG__ = {
     mapOnlineEnabled: "true" as unknown as boolean,
+    mapSatelliteEnabled: false,
     mapTileUrl: "   ",
     mapAttribution: "   ",
   };
@@ -32,6 +34,7 @@ test("runtime config tile URL and attribution are used when set, trimmed, and fa
   const blank = await import("./config");
   expect(blank.mapRuntimeConfig).toEqual({
     onlineConfigured: false,
+    satelliteEnabled: false,
     tileUrl: DEFAULT_TILE_URL,
     attribution: DEFAULT_ATTRIBUTION,
   });
@@ -41,6 +44,7 @@ test("runtime config tile URL and attribution are used when set, trimmed, and fa
   const unset = await import("./config");
   expect(unset.mapRuntimeConfig).toEqual({
     onlineConfigured: false,
+    satelliteEnabled: true,
     tileUrl: DEFAULT_TILE_URL,
     attribution: DEFAULT_ATTRIBUTION,
   });
@@ -68,31 +72,40 @@ test("sanitizeMapAttribution allows only text and safe https links and strips sc
   ).toBe("");
 });
 
-test("applyMapRuntimeConfig defaults offline, validates HTTPS tile templates, and sanitises attribution", async () => {
-  const { applyMapRuntimeConfig, mapRuntimeConfig, resetMapRuntimeConfig } =
-    await import("./config");
+test("applyMapRuntimeConfig defaults offline, treats missing satellite as enabled, validates HTTPS tile templates, and sanitises attribution", async () => {
+  const {
+    applyMapRuntimeConfig,
+    mapRuntimeConfig,
+    resetMapRuntimeConfig,
+    subscribeMapRuntimeConfig,
+  } = await import("./config");
+  const notified = vi.fn();
+  const unsubscribe = subscribeMapRuntimeConfig(notified);
 
   applyMapRuntimeConfig(undefined);
   expect(mapRuntimeConfig).toEqual({
     onlineConfigured: false,
+    satelliteEnabled: true,
     tileUrl: DEFAULT_TILE_URL,
     attribution: DEFAULT_ATTRIBUTION,
   });
 
   applyMapRuntimeConfig({
     mapOnlineEnabled: true,
+    mapSatelliteEnabled: false,
     mapTileUrl: "https://tiles.example.org/{z}/{x}/{y}.png",
     mapAttribution:
       '© <a href="https://tiles.example.org">Tiles</a><img src=x onerror=alert(1)>',
   });
   expect(mapRuntimeConfig).toEqual({
     onlineConfigured: true,
+    satelliteEnabled: false,
     tileUrl: "https://tiles.example.org/{z}/{x}/{y}.png",
     attribution:
       '© <a href="https://tiles.example.org/" rel="noopener noreferrer" target="_blank">Tiles</a>',
   });
 
-  // Invalid tile URL and script-only attribution fall back cleanly.
+  // Invalid tile URL, script-only attribution, and omitted satellite flag fall back cleanly.
   applyMapRuntimeConfig({
     mapOnlineEnabled: true,
     mapTileUrl: "http://insecure.example/{z}/{x}/{y}.png",
@@ -100,10 +113,14 @@ test("applyMapRuntimeConfig defaults offline, validates HTTPS tile templates, an
   });
   expect(mapRuntimeConfig).toEqual({
     onlineConfigured: true,
+    satelliteEnabled: true,
     tileUrl: DEFAULT_TILE_URL,
     attribution: DEFAULT_ATTRIBUTION,
   });
 
   resetMapRuntimeConfig();
   expect(mapRuntimeConfig.onlineConfigured).toBe(false);
+  expect(mapRuntimeConfig.satelliteEnabled).toBe(true);
+  expect(notified).toHaveBeenCalledTimes(4);
+  unsubscribe();
 });

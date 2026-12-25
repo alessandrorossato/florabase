@@ -12,7 +12,12 @@ import {
 } from "leaflet";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { addBasemap } from "../maps/basemap";
+import {
+  addBasemap,
+  type BasemapController,
+  type SatelliteStatus,
+} from "../maps/basemap";
+import { SatelliteNotice } from "../maps/SatelliteNotice";
 import { openCarried, trackMap } from "../maps/viewport";
 import { mapRuntimeConfig } from "./config";
 import "./origins.css";
@@ -132,9 +137,11 @@ export function ProvenanceMap({
     slot: HTMLElement;
   } | null>(null);
   const onlineRef = useRef<TileLayer | null>(null);
+  const basemapRef = useRef<BasemapController | null>(null);
   const [online, setOnline] = useState(false);
   const [tileFailed, setTileFailed] = useState(false);
   const [localError, setLocalError] = useState(false);
+  const [satelliteStatus, setSatelliteStatus] = useState<SatelliteStatus>("ok");
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
@@ -157,9 +164,17 @@ export function ProvenanceMap({
     const untrack = trackMap(map);
     carriedRef.current = openCarried(map);
     const basemap = new AbortController();
-    addBasemap(map, basemap.signal).catch(() => {
-      if (!basemap.signal.aborted) setLocalError(true);
-    });
+    addBasemap(map, basemap.signal, {
+      onSatelliteStatus: (status) => {
+        if (!basemap.signal.aborted) setSatelliteStatus(status);
+      },
+    })
+      .then((controller) => {
+        if (!basemap.signal.aborted) basemapRef.current = controller;
+      })
+      .catch(() => {
+        if (!basemap.signal.aborted) setLocalError(true);
+      });
     const resize = () => {
       if (!hasSize(container)) return;
       map.invalidateSize({ pan: false, animate: false });
@@ -175,6 +190,7 @@ export function ProvenanceMap({
     const markers = markersRef.current;
     return () => {
       basemap.abort();
+      basemapRef.current = null;
       observer?.disconnect();
       window.removeEventListener("resize", resize);
       layersRef.current = [];
@@ -356,6 +372,12 @@ export function ProvenanceMap({
       }
       footer={
         <>
+          <SatelliteNotice
+            status={satelliteStatus}
+            onRetry={() => {
+              basemapRef.current?.retrySatellite();
+            }}
+          />
           {tileFailed && (
             <p className="notice" role="status">
               {t("provenanceMap.onlineBasemapUnavailableItHas")}

@@ -127,3 +127,21 @@ test("choosing something to show brings the map pane back", async () => {
   rerender(page());
   expect(container.firstChild).toHaveAttribute("data-pane", "browser");
 });
+
+test("shows the Map style control only when showStyleControl is set", () => {
+  const { rerender } = render(
+    <MapWorkspace label="Example map">
+      <p>Map evidence</p>
+    </MapWorkspace>,
+  );
+  expect(screen.queryByRole("radiogroup", { name: "Map style" })).toBeNull();
+
+  rerender(
+    <MapWorkspace label="Example map" showStyleControl>
+      <p>Map evidence</p>
+    </MapWorkspace>,
+  );
+  expect(
+    screen.getByRole("radiogroup", { name: "Map style" }),
+  ).toBeInTheDocument();
+});

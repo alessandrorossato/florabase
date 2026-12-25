@@ -98,8 +98,15 @@ about 0.7 MB, loaded only when a map opens and never from another server. This i
 overview, not street-level detail; markers retain their exact recorded WGS84 positions
 and accuracy circles. Local geography, records and inspector do not require an external provider.
 
-The frontend image includes `/usr/share/nginx/html/runtime-config.js`. An operator may replace or
-bind-mount it, setting `mapOnlineEnabled: true`, `mapTileUrl` and `mapAttribution` only after verifying
+The frontend image includes `/usr/share/nginx/html/runtime-config.js`. It also carries
+`mapSatelliteEnabled` (default `true`), which lets visitors switch maps between **Plain**
+(offline), **Relief** (default, offline), and **Satellite** (regional NASA GIBS imagery, loaded
+directly from `gibs.earthdata.nasa.gov` only after the visitor chooses Satellite). Set
+`mapSatelliteEnabled: false` to remove Satellite and make no request to NASA: **Plain** and
+**Relief** stay available, and a remembered Satellite choice falls back to Relief.
+
+An operator may also replace or
+bind-mount `/usr/share/nginx/html/runtime-config.js`, setting `mapOnlineEnabled: true`, `mapTileUrl` and `mapAttribution` only after verifying
 that the selected provider permits this deployment. Use a same-origin or HTTPS tile URL. The
 visitor must then explicitly enable Online basemap. The shipped flag is false. Preserve the
 provider's attribution. The canonical public OSM endpoint is
@@ -111,6 +118,8 @@ For the **Android app** (which bundles the UI and does not load `/runtime-config
 matching optional backend environment variables so `GET /api/v1/system/info` exposes the same map
 policy to native clients:
 
+- `FLORABASE_MAP_SATELLITE_ENABLED=false` (defaults to `true`; set `false` to remove the optional
+  NASA GIBS satellite map style in the Android app)
 - `FLORABASE_MAP_ONLINE_ENABLED=true` (defaults to `false`; unset always stays offline)
 - `FLORABASE_MAP_TILE_URL=https://tile.openstreetmap.org/{z}/{x}/{y}.png` (optional; must be an
   `https://` URL containing a `{z}/{x}/{y}` path template, or the backend refuses to start)

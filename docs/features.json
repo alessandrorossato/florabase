@@ -2716,6 +2716,26 @@
       "status": "implemented"
     },
     {
+      "id": "MAPS-DISTRIBUTION-003",
+      "category": "ux",
+      "description": "Draw saved GBIF species distributions as smooth filled areas from zoom-4 R=1024 density grids with pruned parallel fetch, high-latitude row fill, and owner refresh hint for older grids",
+      "acceptance_criteria": [
+        "A refresh of Achillea millefolium fills Europe without regular empty rows or columns, also between 60 and 70 degrees north",
+        "The refresh ends within 25 s or keeps the saved grid and says why; at most four requests run at once",
+        "One failed tile never produces a partial saved grid",
+        "More than 30,000 cells or 256 KiB coarsens the grid; the total number of records counted once does not change",
+        "Old grids still open, are drawn as areas and offer the refresh hint to the owner only",
+        "Isolated cells stay visible at every zoom from 1 to 6",
+        "Names, coasts and borders are readable over the areas in light and dark, and the redraw targets are met",
+        "No migration, no new dependency, no API drift"
+      ],
+      "dependencies": [
+        "MAPS-DISTRIBUTION-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "MAPS-BASEMAP-001",
       "category": "ux",
       "description": "One bundled natural-relief background shared by every Leaflet map",
@@ -2728,6 +2748,26 @@
       "dependencies": [
         "MAPS-DISTRIBUTION-002",
         "MAPS-ORIGINS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "MAPS-STYLES-001",
+      "category": "ux",
+      "description": "Choose the map background between Plain, Relief (default, offline) and optional regional Satellite (NASA GIBS)",
+      "acceptance_criteria": [
+        "The three styles can be chosen on Collection origins, Species distribution, Native ranges and Provenance sites, and every map follows the choice, also after a reload",
+        "With Plain or Relief no map makes an external request, proved with the browser's network log",
+        "With Satellite the only new requests go to gibs.earthdata.nasa.gov, and none starts before the choice",
+        "Changing style keeps place, zoom, chosen species, popup and focus",
+        "Offline or with failing tiles the map stays usable, says what happened and recovers",
+        "mapSatelliteEnabled: false removes the choice on the web and in the native app",
+        "Names, borders, markers, territories and density colors are readable on all three styles, in light and dark",
+        "No migration, no new dependency, no API drift"
+      ],
+      "dependencies": [
+        "MAPS-BASEMAP-001"
       ],
       "priority": "P2",
       "status": "implemented"

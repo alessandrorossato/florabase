@@ -54,7 +54,9 @@ Florabase uses a workspace layout called the **Workbench**:
     - **Media** (shared photos and illustrations)
     - **Geography** (open it for **Places**, **Provenance sites** and the three maps: **Collection
       origins**, **Species distribution** and **Native ranges**; a switch beside the title moves
-      between the maps and keeps the chosen species, the place and the zoom)
+      between the maps and keeps the chosen species, the place and the zoom, and the **Map style**
+      control lets you choose between **Plain**, **Relief** (default, offline), and optional
+      regional **Satellite** imagery from NASA)
   - **Sourcing** — where acquired material came from:
     - **Suppliers**
     - **Orders**

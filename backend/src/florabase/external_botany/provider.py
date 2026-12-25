@@ -1,5 +1,7 @@
 import json
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from typing import Any
 
 import httpx
@@ -52,6 +54,38 @@ class GbifBotanicalProvider:
         self._transport = transport
         self._lookup_user_agent = online_user_agent("botanical-reference", settings.online_contact)
         self._grid_user_agent = online_user_agent("occurrence-grid", settings.online_contact)
+        self._active_client: ContextVar[httpx.AsyncClient | None] = ContextVar(
+            f"gbif_active_client_{id(self)}", default=None
+        )
+
+    @asynccontextmanager
+    async def client_session(self) -> AsyncIterator[None]:
+        """Reuse one HTTP client (and its connection pool) across a multi-request refresh."""
+        async with httpx.AsyncClient(
+            base_url=GBIF_API_BASE_URL,
+            timeout=self._timeout,
+            transport=self._transport,
+            follow_redirects=False,
+        ) as client:
+            token = self._active_client.set(client)
+            try:
+                yield
+            finally:
+                self._active_client.reset(token)
+
+    @asynccontextmanager
+    async def _http_client(self) -> AsyncIterator[httpx.AsyncClient]:
+        active = self._active_client.get()
+        if active is not None:
+            yield active
+            return
+        async with httpx.AsyncClient(
+            base_url=GBIF_API_BASE_URL,
+            timeout=self._timeout,
+            transport=self._transport,
+            follow_redirects=False,
+        ) as client:
+            yield client
 
     async def search_payload(self, query: str) -> dict[str, object]:
         return await self._get(
@@ -101,12 +135,7 @@ class GbifBotanicalProvider:
         headers = {"Accept": "application/json", "User-Agent": self._lookup_user_agent}
         try:
             async with (
-                httpx.AsyncClient(
-                    base_url=GBIF_API_BASE_URL,
-                    timeout=self._timeout,
-                    transport=self._transport,
-                    follow_redirects=False,
-                ) as client,
+                self._http_client() as client,
                 client.stream("GET", path, params=params, headers=headers) as response,
             ):
                 if response.status_code == 404:
@@ -150,12 +179,7 @@ class GbifBotanicalProvider:
         }
         try:
             async with (
-                httpx.AsyncClient(
-                    base_url=GBIF_API_BASE_URL,
-                    timeout=self._timeout,
-                    transport=self._transport,
-                    follow_redirects=False,
-                ) as client,
+                self._http_client() as client,
                 client.stream("GET", path, params=params, headers=headers) as response,
             ):
                 if response.status_code == 204:

@@ -462,6 +462,8 @@ export function NativeApp({
             const sameRuntimeConfig =
               previous.info.runtimeConfig.mapOnlineEnabled ===
                 result.info.runtimeConfig.mapOnlineEnabled &&
+              (previous.info.runtimeConfig.mapSatelliteEnabled !== false) ===
+                (result.info.runtimeConfig.mapSatelliteEnabled !== false) &&
               previous.info.runtimeConfig.mapTileUrl ===
                 result.info.runtimeConfig.mapTileUrl &&
               previous.info.runtimeConfig.mapAttribution ===

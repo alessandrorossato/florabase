@@ -65,3 +65,25 @@ ISO alpha-2 codes map to drawing units; M49 areas use canonical descendant terri
 rendering. Eight CLDR-only codes remain explicitly unsupported rather than relabelled ISO/M49.
 Custom places retain their exact list entries and never borrow ancestor polygons. This changes
 neither the CLDR snapshot nor GeographicPlace/native-range persistence or authority.
+
+## Optional satellite map background (NASA GIBS)
+
+Every Leaflet map defaults to the bundled offline Natural Earth relief background and can be
+switched between **Plain** (offline), **Relief** (default, offline), and **Satellite** (online
+only, loaded directly by the browser only after the visitor chooses it).
+
+- Source: NASA Blue Marble with shaded relief and bathymetry via WMTS in Web Mercator
+  (`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg`).
+- Resolution and zoom limits: regional detail (about 500 m), native matrix set through zoom 8
+  (`maxNativeZoom: 8`, `noWrap: true`, Web Mercator world bounds). Beyond zoom 8 tiles are
+  enlarged; from zoom 11 upward the imagery is hidden and the plain map is shown instead.
+- Caching and privacy: tiles are never proxied, bundled, prefetched, or cached by the service
+  worker; the browser's normal HTTP cache applies. Choosing Satellite sends the browser's IP
+  address and the viewed tile coordinates to `gibs.earthdata.nasa.gov` and never sends species
+  names, sites, records, or the address of the installation (`no-referrer`). Operators can disable the option with `mapSatelliteEnabled: false`
+  (web) or `FLORABASE_MAP_SATELLITE_ENABLED=false` (Android app).
+- Attribution: while Satellite is active, maps display "Imagery: NASA Global Imagery Browse
+  Services (GIBS)" linking to `https://www.earthdata.nasa.gov/gibs`.
+- Acknowledgment: We acknowledge the use of imagery provided by services from NASA's Global
+  Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System
+  (ESDIS).

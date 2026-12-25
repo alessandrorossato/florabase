@@ -26,6 +26,7 @@ SERVER_CAPABILITIES: tuple[ServerCapability, ...] = (
 
 class RuntimeConfigResponse(BaseModel):
     map_online_enabled: bool = False
+    map_satellite_enabled: bool = True
     map_tile_url: str | None = None
     map_attribution: str | None = None
 
@@ -54,6 +55,7 @@ async def system_info(
         capabilities=capabilities,
         runtime_config=RuntimeConfigResponse(
             map_online_enabled=settings.map_online_enabled,
+            map_satellite_enabled=settings.map_satellite_enabled,
             map_tile_url=settings.map_tile_url,
             map_attribution=settings.map_attribution,
         ),

@@ -40,6 +40,7 @@ def test_system_info_returns_compatibility_contract_without_secrets() -> None:
         "capabilities": ["device-auth", "field-capture", "field-capture-drafts"],
         "runtime_config": {
             "map_online_enabled": False,
+            "map_satellite_enabled": True,
             "map_tile_url": None,
             "map_attribution": None,
         },
@@ -97,6 +98,7 @@ def test_system_info_returns_configured_map_runtime_config() -> None:
             "canonical_origin": "https://florabase.example",
             "cookie_mode": CookieMode.SECURE,
             "map_online_enabled": True,
+            "map_satellite_enabled": False,
             "map_tile_url": "  https://tiles.example.org/{z}/{x}/{y}.png  ",
             "map_attribution": '  &copy; <a href="https://tiles.example.org">Example Tiles</a>  ',
         }
@@ -109,6 +111,7 @@ def test_system_info_returns_configured_map_runtime_config() -> None:
     assert response.status_code == 200
     assert response.json()["runtime_config"] == {
         "map_online_enabled": True,
+        "map_satellite_enabled": False,
         "map_tile_url": "https://tiles.example.org/{z}/{x}/{y}.png",
         "map_attribution": '&copy; <a href="https://tiles.example.org">Example Tiles</a>',
     }
@@ -152,6 +155,7 @@ def test_map_runtime_config_blank_values_normalize_to_none() -> None:
         }
     )
     assert settings.map_online_enabled is False
+    assert settings.map_satellite_enabled is True
     assert settings.map_tile_url is None
     assert settings.map_attribution is None
 

@@ -10,7 +10,12 @@ import {
 } from "leaflet";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestCurrentPosition } from "../field-capture/geolocation";
-import { addBasemap } from "../maps/basemap";
+import {
+  addBasemap,
+  type BasemapController,
+  type SatelliteStatus,
+} from "../maps/basemap";
+import { SatelliteNotice } from "../maps/SatelliteNotice";
 import { mapRuntimeConfig } from "../provenance-map/config";
 import "../provenance-map/origins.css";
 import "./point-picker.css";
@@ -70,6 +75,7 @@ export function PointPicker({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
+  const basemapRef = useRef<BasemapController | null>(null);
   const markerRef = useRef<LeafletMarker | null>(null);
   const circleRef = useRef<Circle | null>(null);
   const [detailed, setDetailed] = useState(
@@ -77,6 +83,7 @@ export function PointPicker({
   );
   const [tileFailed, setTileFailed] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
+  const [satelliteStatus, setSatelliteStatus] = useState<SatelliteStatus>("ok");
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
   const online = detailed && !tileFailed;
@@ -116,9 +123,17 @@ export function PointPicker({
     else map.setView([20, 0], 1);
     mapRef.current = map;
     const basemap = new AbortController();
-    addBasemap(map, basemap.signal).catch(() => {
-      if (!basemap.signal.aborted) setMapFailed(true);
-    });
+    addBasemap(map, basemap.signal, {
+      onSatelliteStatus: (status) => {
+        if (!basemap.signal.aborted) setSatelliteStatus(status);
+      },
+    })
+      .then((controller) => {
+        if (!basemap.signal.aborted) basemapRef.current = controller;
+      })
+      .catch(() => {
+        if (!basemap.signal.aborted) setMapFailed(true);
+      });
     map.on("click", (event) => {
       const { lat, lng } = event.latlng.wrap();
       pick(lat, lng);
@@ -133,6 +148,7 @@ export function PointPicker({
     observer?.observe(element);
     return () => {
       basemap.abort();
+      basemapRef.current = null;
       observer?.disconnect();
       map.remove();
       mapRef.current = null;
@@ -249,6 +265,12 @@ export function PointPicker({
         className="provenance-map point-picker__map"
         role="region"
         aria-label={t("pointPicker.map")}
+      />
+      <SatelliteNotice
+        status={satelliteStatus}
+        onRetry={() => {
+          basemapRef.current?.retrySatellite();
+        }}
       />
       <div className="point-picker__actions">
         <button
