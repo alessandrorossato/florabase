@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Batch `beta18-a`: Wikipedia articles in all your languages, steadier tests
+
+- Sources: `feat/enrichment-010-main` (`feat/enrichment-010-2` joined with main after the beta.17 record) and
+  `fix/test-reliability`. First batch of beta.18. No migration.
+- The `ENRICHMENT-010` changelog entry moved to a new Unreleased section, so the published beta.17 text is
+  unchanged.
+- Review of `fix/test-reliability`: the new field capture test fails on the old provider and passes on the new
+  one. Each joined source passed types, lint, format and the whole frontend suite.
+
 ## 2026-12-25 — v0.1.0-beta.17 publication record
 
 - On `docs/beta-17-publication` from `origin/main` `bc276928` (writer `claude-pub17`; docs only).

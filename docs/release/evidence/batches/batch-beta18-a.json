@@ -1,0 +1,52 @@
+{
+  "base": "d77a535a1b48486ef847c114989e339d1372bffe",
+  "bootstrap": "d77a535a1b48486ef847c114989e339d1372bffe",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta18-a",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones."
+  },
+  "sources": [
+    {
+      "base": "d77a535a1b48486ef847c114989e339d1372bffe",
+      "branch": "feat/enrichment-010-main",
+      "claim": "a6541f2f57c3",
+      "commits": [
+        "5488afe193d3db264d021081a1ebdfd47501fb14",
+        "16314539cdf5585a17eb385f7fb91cf519598d09",
+        "283d37b0c12339d58721e7b565899b352aa48c04"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "ENRICHMENT-010",
+      "merge": "d4e95df632e1f1b50233165db2adf43aa2f9afac",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "283d37b0c12339d58721e7b565899b352aa48c04",
+      "writer": "claude-batch18-about"
+    },
+    {
+      "base": "d77a535a1b48486ef847c114989e339d1372bffe",
+      "branch": "fix/test-reliability",
+      "claim": "daca33e0a367",
+      "commits": [
+        "800313d417636a3d007523e8c2f9e00ac8e8afb3",
+        "7a38b0038369eec923aa4393f01aceeb3d2e7a63"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "TEST-RELIABILITY-001",
+      "merge": "6903e2bd36952b4ed4356fefcd2ae10dfdfe26bb",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-independent-review",
+      "tip": "7a38b0038369eec923aa4393f01aceeb3d2e7a63",
+      "writer": "claude-beta18-tests"
+    }
+  ],
+  "summary": "Wikipedia articles in all your languages, steadier tests",
+  "version": 1
+}
