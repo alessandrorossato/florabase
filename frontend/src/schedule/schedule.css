@@ -185,7 +185,6 @@
     align-items: center;
     gap: var(--space-1) var(--space-2);
     padding: var(--space-3) var(--space-4);
-    border-block-end: 1px solid var(--border);
   }
   .schedule-group__header svg {
     inline-size: 1.25rem;
@@ -208,7 +207,6 @@
   }
   .schedule-group--overdue .schedule-group__header {
     background: var(--warning-subtle);
-    border-block-end-color: var(--warning-border);
   }
   .schedule-group--overdue .schedule-group__header > :is(h2, svg) {
     color: var(--warning-text);
@@ -219,7 +217,9 @@
   .schedule-group--today .schedule-group__header > svg {
     color: var(--primary);
   }
+  /* Space, not rules, separates the activities. */
   .activity-page .schedule-group .schedule-list {
+    padding-block: var(--space-2);
     background: transparent;
     border: 0;
     border-radius: 0;
@@ -230,9 +230,6 @@
     background: transparent;
     border: 0;
     border-radius: 0;
-  }
-  .activity-page .schedule-group .schedule-list > li + li {
-    border-block-start: 1px solid var(--border);
   }
   .schedule-row {
     padding: var(--space-3) var(--space-4);
