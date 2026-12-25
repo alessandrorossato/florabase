@@ -41,6 +41,8 @@ FAMILY = "wfo-4000008001"
 GENUS = "wfo-4000008002"
 SP_OKRA = "wfo-0000008001"
 SP_PICK = "wfo-0000008002"
+HOMONYM_A = "wfo-0000008003"
+HOMONYM_B = "wfo-0000008004"
 
 
 def _build_sources(tmp_path: Path) -> tuple[WfoSource, WcvpSource]:
@@ -50,6 +52,8 @@ def _build_sources(tmp_path: Path) -> tuple[WfoSource, WcvpSource]:
         (GENUS, "Abelmoschus", "Medik.", "genus", FAMILY),
         (SP_OKRA, "Abelmoschus esculentus", "L.", "species", GENUS),
         (SP_PICK, "Abelmoschus moschatus", "Medik.", "species", GENUS),
+        (HOMONYM_A, "Abelmoschus dubius", "Medik.", "species", GENUS),
+        (HOMONYM_B, "Abelmoschus dubius", "Moench", "species", GENUS),
     ]
     names = [
         {"ID": ident, "scientificName": name, "authorship": author, "rank": rank}
@@ -484,3 +488,66 @@ def test_dataset_ready_auto_rerun_uses_system_actor_with_null_audit_user(
         )
         assert len(apps) == 1
         assert apps[0].applied_by_user_id is None
+
+
+def test_the_name_picked_for_a_new_species_is_linked_after_it_is_saved(
+    authenticated_browser: tuple[str, str],
+    enrichment_env: tuple[
+        WfoSource, WcvpSource, enrichment_service.SessionFactory, httpx.AsyncBaseTransport
+    ],
+) -> None:
+    """The requests of Record, Add species: save, read the link, confirm the name picked."""
+    read, write = _auth_headers(authenticated_browser)
+    wfo = enrichment_env[0]
+
+    def create(name: str) -> tuple[dict[str, Any], dict[str, Any]]:
+        status, _, created = request(
+            "POST", "/api/v1/botanical-identities", body={"scientific_name": name}, headers=write
+        )
+        assert status == 201, created
+        status, _, taxonomy = request(
+            "GET", f"/api/v1/botanical-identities/{created['id']}/taxonomy", headers=read
+        )
+        assert status == 200
+        assert taxonomy["source"]["checksum"] == wfo.metadata().checksum
+        return created, taxonomy
+
+    def confirm(created: dict[str, Any], taxon: str, version: str | None) -> int:
+        status, _, _ = request(
+            "PUT",
+            f"/api/v1/botanical-identities/{created['id']}/taxonomy/link",
+            body={
+                "source_taxon_id": taxon,
+                "checksum": wfo.metadata().checksum,
+                "expected_version": version,
+                "identity_updated_at": created["updated_at"],
+            },
+            headers=write,
+        )
+        return status
+
+    # A certain match is linked while the species is saved, so a first link is refused.
+    created, taxonomy = create("Abelmoschus esculentus")
+    link = taxonomy["link"]
+    assert link["evidence"]["taxon"]["source_taxon_id"] == SP_OKRA
+    assert confirm(created, SP_OKRA, None) == 409
+    # The name picked wins over the one found.
+    assert confirm(created, SP_PICK, link["version"]) == 200
+
+    # Two names spelled alike: nothing is linked until the owner's pick is sent. Recheck cannot
+    # decide either and asks for a review.
+    created, taxonomy = create("Abelmoschus dubius")
+    assert taxonomy["link"] is None
+    status, _, preview = request(
+        "POST",
+        "/api/v1/taxonomy/recheck/preview",
+        body={"identity_ids": [created["id"]]},
+        headers=write,
+    )
+    assert status == 200, preview
+    assert preview["actions"] == []
+    assert {hint["external_id"] for hint in preview["review_items"][0]["candidates"]} == {
+        HOMONYM_A,
+        HOMONYM_B,
+    }
+    assert confirm(created, HOMONYM_B, None) == 200
