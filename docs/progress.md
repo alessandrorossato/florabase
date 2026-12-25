@@ -22,6 +22,9 @@
   other on and off without end, and crash the page, when a session came back on **Today** before either was
   answered (an offline start or a new sign-in). The question now steps back for the tour. A test that failed
   before the change covers it. The demo tour opened in 36 of 36 fresh Chromium loads.
+- The first GitHub run of the batch failed in two tests that depended on timing: the expired session on Plants
+  (the page now opens a little differently, so its dialog came before the test's click; 6 of 18 runs failed) and
+  the deletion dialog. Both now wait for what they check: 0 of 18 runs failed. Product code unchanged.
 
 ## 2026-12-25 — Shared guided tour with public demo and first sign-in journeys (`TOUR-001`, `feat/tour-001`)
 
