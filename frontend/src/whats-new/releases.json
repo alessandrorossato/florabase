@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.1.0-beta.17",
+      "date": "2026-12-25",
+      "highlights": [
+        {
+          "title": "Read about a species",
+          "body": "A botanical identity has a new About tab with its Wikipedia article, arranged by topic and saved on your server, and a place for your own notes."
+        },
+        {
+          "title": "Order, family and genus explained",
+          "body": "The About tab also says in a few sentences where a species belongs. You can choose another article, or read it in another of your languages."
+        },
+        {
+          "title": "One background for the three maps",
+          "body": "Collection origins, Species distribution and Native ranges look alike, zoom with the wheel and keep the species you chose when you switch."
+        },
+        {
+          "title": "Provenance sites on a larger map",
+          "body": "Key numbers narrow the list and the map, for example to the sites without coordinates, and a chosen site opens beside the map."
+        },
+        {
+          "title": "Renamed species keep the right data",
+          "body": "After a rename, the page tells you when a data source still belongs to the old name, instead of showing the old species' map."
+        },
+        {
+          "title": "Safer form windows",
+          "body": "A click outside a form window closes it, and asks first if you changed something. Spreadsheet import also reads the CSV files Excel writes with semicolons."
+        }
+      ]
+    },
+    {
       "version": "0.1.0-beta.16",
       "date": "2026-12-24",
       "highlights": [
