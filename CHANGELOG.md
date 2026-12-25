@@ -71,6 +71,8 @@ back to beta.16 is refused while notes written in **About** exist, so that they 
   itself. Correcting a name to its accepted form keeps the link. Links you already have get the name
   the identity had when you confirmed them, so some may ask for a review after the
   update. A very old rename, from before Florabase kept the history of names, cannot be recognised.
+- On a slow connection, keyboard focus no longer jumps to the page title when you have already moved
+  on to another control.
 
 ## v0.1.0-beta.16 — 2026-12-24
 
