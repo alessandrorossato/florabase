@@ -2716,6 +2716,26 @@
       "status": "implemented"
     },
     {
+      "id": "MAPS-STYLES-001",
+      "category": "ux",
+      "description": "Choose the map background between Plain, Relief (default, offline) and optional regional Satellite (NASA GIBS)",
+      "acceptance_criteria": [
+        "The three styles can be chosen on Collection origins, Species distribution, Native ranges and Provenance sites, and every map follows the choice, also after a reload",
+        "With Plain or Relief no map makes an external request, proved with the browser's network log",
+        "With Satellite the only new requests go to gibs.earthdata.nasa.gov, and none starts before the choice",
+        "Changing style keeps place, zoom, chosen species, popup and focus",
+        "Offline or with failing tiles the map stays usable, says what happened and recovers",
+        "mapSatelliteEnabled: false removes the choice on the web and in the native app",
+        "Names, borders, markers, territories and density colors are readable on all three styles, in light and dark",
+        "No migration, no new dependency, no API drift"
+      ],
+      "dependencies": [
+        "MAPS-BASEMAP-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "MAPS-ORIGINS-001",
       "category": "ux",
       "description": "Normalize Collection origins into a precise site map and contextual direct-material inspector",
