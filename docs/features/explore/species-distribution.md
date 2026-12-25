@@ -171,7 +171,7 @@ Refreshes descend from the 16 `z = 2` tiles to `z = 4` (pruning empty subtrees, 
 concurrent requests over one reused HTTP client, one retry on transport/5xx errors, no retry on
 `429`, 25 s overall timeout) and save an `R = 1024` grid (~28 km at 45° latitude) without any
 schema change. High-latitude rows (above ~60°) whose centres lie within half a lattice step
-(`0.17578125 / 2` degrees) of a square's centre receive that square's count; if a grid exceeds
+(`0.17578125 / 2` degrees, plus half the square's height) of a square's centre receive that square's count; if a grid exceeds
 30,000 cells or 256 KiB of JSON, it coarsens 2×2 to `512` (and if needed `256`) from the unfilled
 per-square counts so each record is counted once before density classes are assigned.
 

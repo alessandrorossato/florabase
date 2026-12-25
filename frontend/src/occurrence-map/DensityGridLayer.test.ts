@@ -177,6 +177,10 @@ test("draws smooth areas for 256, 512 and 1024 grids and redraws on theme and pa
     cells: { "1": [512 * 1024 + 512], "5": [512 * 1024 + 513] },
   }).addTo(map);
 
+  // Below the country names: Leaflet's default overlay pane would cover them.
+  expect(
+    container.querySelector(".occurrence-grid-canvas")?.parentElement,
+  ).toBe(map.getPane("occurrence-grid"));
   expect(rendered).toHaveLength(1);
   expect(rendered[0].data.some((v, idx) => idx % 4 === 3 && v > 0)).toBe(true);
 

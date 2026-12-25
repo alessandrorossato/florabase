@@ -29,6 +29,12 @@
   `make doc-links`, `scripts/test-showcase.py`, PostgreSQL integration tests (occurrence grid API,
   migration 0061, demo read-only), full frontend test suite, and full backend unit test suite.
   Canonical FULL gate (`make feature-verify`) deferred to review.
+- Independent review (`feat/gbif-areas-2`, writer `claude-geography-maps`): the northern row fill now
+  also covers GBIF's snapping of its lattice to squares (some rows between 60° and 70° were still
+  sparse on live *Achillea* data: 24,100 cells become 24,949, 170 KiB); the legend, note and details
+  name the cell size of the saved grid (28, 55 or 110 km); the canvas now really sits in the
+  `occurrence-grid` pane (it was in Leaflet's overlay pane, above the country names) and the names
+  have a nearly solid halo over the areas. Live refreshes in the review: 5.5 to 17.2 s for five species, all under 25 s.
 
 ## 2026-12-25 — v0.1.0-beta.17 publication record
 

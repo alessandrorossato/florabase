@@ -380,7 +380,10 @@ export class DensityGridLayer extends Layer {
   };
 
   constructor(grid: DensityGrid) {
-    super({ pane: "occurrence-grid" });
+    super();
+    // Leaflet's Layer ignores constructor arguments: without this the canvas lands in the overlay
+    // pane, above the country names.
+    this.options = { ...this.options, pane: "occurrence-grid" };
     this.mipmaps = buildDensityMipmaps(grid);
   }
 

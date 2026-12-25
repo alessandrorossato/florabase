@@ -237,7 +237,7 @@ test("local open, scope/search/select are provider-free; explicit Load reuses MA
   );
   expect(
     screen.getByLabelText(
-      "Occurrence density legend (occurrences per ~28 km cell)",
+      "Occurrence density legend (occurrences per ~55 km cell)",
     ),
   ).toBeVisible();
   await user.click(screen.getByText("Data details", { selector: "summary" }));

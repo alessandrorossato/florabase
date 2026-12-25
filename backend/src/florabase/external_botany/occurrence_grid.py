@@ -148,18 +148,17 @@ def _empty_cells() -> dict[str, list[int]]:
     return {str(level): [] for level in range(1, len(BUCKET_THRESHOLDS) + 1)}
 
 
-def _latitude_filled_rows(row: int, square_lat: float, resolution: int) -> list[int]:
-    """Return every row in the same column whose centre lies within half a lattice step."""
+def _latitude_filled_rows(
+    row: int, square_lat: float, resolution: int, *, reach_degrees: float
+) -> list[int]:
+    """Return every row in the same column whose centre lies within reach of the square's centre."""
     rows = [row]
     r = row - 1
-    while r >= 0 and abs(_row_center_lat(r, resolution) - square_lat) <= HALF_LATTICE_LAT_DEGREES:
+    while r >= 0 and abs(_row_center_lat(r, resolution) - square_lat) <= reach_degrees:
         rows.append(r)
         r -= 1
     r = row + 1
-    while (
-        r < resolution
-        and abs(_row_center_lat(r, resolution) - square_lat) <= HALF_LATTICE_LAT_DEGREES
-    ):
+    while r < resolution and abs(_row_center_lat(r, resolution) - square_lat) <= reach_degrees:
         rows.append(r)
         r += 1
     return rows
@@ -244,7 +243,14 @@ def build_density_grid(
             base_counts[(col, row)] += cell.count
             if apply_lat_fill:
                 square_lat = _y_to_lat((tile_y + cy / extent) / tiles_per_axis)
-                for filled_row in _latitude_filled_rows(row, square_lat, resolution):
+                # GBIF snaps lattice points to its squares, so a centre can be off by half a square;
+                # without that margin some northern rows between two lattice points stay sparse.
+                top_lat = _y_to_lat((tile_y + cell.min_y / extent) / tiles_per_axis)
+                bottom_lat = _y_to_lat((tile_y + cell.max_y / extent) / tiles_per_axis)
+                reach = HALF_LATTICE_LAT_DEGREES + (top_lat - bottom_lat) / 2.0
+                for filled_row in _latitude_filled_rows(
+                    row, square_lat, resolution, reach_degrees=reach
+                ):
                     filled_counts[(col, filled_row)] += cell.count
 
     if not base_counts:

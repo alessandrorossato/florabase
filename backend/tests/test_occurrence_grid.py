@@ -198,6 +198,21 @@ def test_latitude_fill_populates_adjacent_row_at_high_latitudes(latitude: float)
     assert rows[-1] - rows[0] == len(rows) - 1
 
 
+@pytest.mark.parametrize("hemisphere", [1, -1])
+def test_a_full_northern_lattice_snapped_to_squares_leaves_no_empty_row(hemisphere: int) -> None:
+    # GBIF snaps each point of its 0.17578125 deg lattice to a square of 16 units, so centres are
+    # off by up to half a square. Every 1024 row between 60 and 70 deg must still be filled.
+    tiles: dict[tuple[int, int], list[tuple[int, int, int]]] = {}
+    for step in range(math.ceil(60 / 0.17578125), math.floor(70 / 0.17578125) + 1):
+        tile_y, cy = _lat_to_z4_tile_and_cy(hemisphere * step * 0.17578125)
+        tiles.setdefault((8, tile_y), []).append((0, cy // 16 * 16, 1))
+    grid = build_density_grid({key: tile(squares, size=16) for key, squares in tiles.items()})
+
+    rows = sorted(index // 1024 for index in grid.cells["1"])
+    assert rows == list(range(rows[0], rows[-1] + 1))
+    assert len(rows) >= 60
+
+
 def test_coarsens_1024_to_512_to_256_above_cell_cap_counting_each_square_once() -> None:
     # Place 16 squares in a 4x4 block at 65 deg N so 1024 latitude fill adds rows (count 1 each).
     # Merging 2x2 to 512 sums 4 squares = 4 (class 1), not multiplied by filled rows into class 2.

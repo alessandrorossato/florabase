@@ -158,7 +158,7 @@ test("no saved grid performs only a local read, then explicit Load saves and dra
   expect(fetch.mock.calls[1][0]).toMatch(/occurrence-map\/grid$/);
   expect(fetch.mock.calls[1][1]).toMatchObject({ method: "POST" });
   const legend = screen.getByRole("group", {
-    name: "Occurrence density legend (occurrences per ~28 km cell)",
+    name: "Occurrence density legend (occurrences per ~55 km cell)",
   });
   expect(legend).toHaveTextContent("1–5 occurrences");
   expect(legend).toHaveTextContent("501+ occurrences");
@@ -377,6 +377,35 @@ test("keeps density map mounted cleanly while reauthentication is locked without
   ).toBeVisible();
 });
 
+test.each([
+  [1024, 28],
+  [512, 55],
+  [256, 110],
+])(
+  "a saved grid of %i describes its own cell size, %i km",
+  async (resolution, km) => {
+    const base = saved();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      json({ ...base, grid: { ...base.grid, resolution } }),
+    );
+    render(<OccurrenceMapPanel identityId={identityId} link={link} />);
+    expect(
+      await screen.findByRole("group", {
+        name: `Occurrence density legend (occurrences per ~${String(km)} km cell)`,
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        new RegExp(`generalized from cells of about ${String(km)} km\\.`),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        new RegExp(`about ${String(km)} km at 45° latitude\\) in five`),
+      ),
+    ).toBeInTheDocument();
+  },
+);
 test("finer data hint is shown as a quiet hint only for owners when online sources are enabled", async () => {
   const hintText =
     "Finer data is available. Refresh from GBIF to fill the gaps.";
