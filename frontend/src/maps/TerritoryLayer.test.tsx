@@ -46,22 +46,32 @@ test("a drag that starts on a territory moves the map without choosing the terri
   expect(choose).toHaveBeenCalledTimes(1);
 });
 
-test("the wheel zooms the map, as on the other two", async () => {
-  const { container } = render(
+test("the wheel zooms the map only where asked", async () => {
+  const layer = (wheelZoom: boolean) => (
     <TerritoryLayer
+      key={String(wheelZoom)}
+      wheelZoom={wheelZoom}
       world={36000}
       frames={[]}
       label="Test map"
       onContextError={vi.fn()}
     >
       {(unitsPerPixel) => <text data-testid="scale">{unitsPerPixel}</text>}
-    </TerritoryLayer>,
+    </TerritoryLayer>
   );
+  const { container, rerender } = render(layer(false));
   const scale = () => Number(screen.getByTestId("scale").textContent);
   const before = scale();
-  const map = container.querySelector(".leaflet-container");
-  if (!map) throw new Error("no map");
-  fireEvent.wheel(map, { deltaY: -240 });
+  const wheel = () => {
+    const map = container.querySelector(".leaflet-container");
+    if (!map) throw new Error("no map");
+    // False when the map kept the event, so the page does not scroll.
+    return fireEvent.wheel(map, { deltaY: -240 });
+  };
+  expect(wheel()).toBe(true);
+  expect(scale()).toBe(before);
+  rerender(layer(true));
+  expect(wheel()).toBe(false);
   await waitFor(() => {
     expect(scale()).toBeLessThan(before);
   });

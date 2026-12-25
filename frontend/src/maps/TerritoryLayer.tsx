@@ -38,6 +38,7 @@ export function TerritoryLayer({
   frames,
   reveal,
   label,
+  wheelZoom = false,
   onContextError,
   children,
 }: {
@@ -47,13 +48,15 @@ export function TerritoryLayer({
   /** Brought into view, without changing the zoom, each time a new frame is passed. */
   reveal?: Frame;
   label: string;
+  /** The Geography pages zoom with the wheel; a map inside a longer page lets it scroll. */
+  wheelZoom?: boolean;
   onContextError: () => void;
   /** Receives the drawing units in one CSS pixel at the current zoom. */
   children: (unitsPerPixel: number) => ReactNode;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
-  const openingRef = useRef({ frames, world, onContextError });
+  const openingRef = useRef({ frames, world, wheelZoom, onContextError });
   const [surface, setSurface] = useState<SVGSVGElement | null>(null);
   const [zoom, setZoom] = useState(1);
   useEffect(() => {
@@ -73,7 +76,7 @@ export function TerritoryLayer({
       zoomSnap: 0.25,
       maxBounds: WORLD,
       maxBoundsViscosity: 1,
-      scrollWheelZoom: true,
+      scrollWheelZoom: opening.wheelZoom,
       doubleClickZoom: false,
     }).setView([20, 0], 1);
     mapRef.current = map;

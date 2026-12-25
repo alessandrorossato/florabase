@@ -1,7 +1,7 @@
 @layer features {
   /* Native-range presentation consumes the existing UI Foundation tokens. */
   .native-ranges {
-    --native-land: var(--surface);
+    --native-land: var(--map-land);
   }
   .native-ranges .native-browser,
   .native-ranges .native-panel {

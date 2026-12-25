@@ -24,11 +24,14 @@ export function OccurrenceDensityMap({
   identityId,
   grid,
   bounds,
+  wheelZoom = false,
 }: {
   identityId: string;
   grid: DensityGrid;
   /** [south, west, north, east]; framed once per species, refreshes keep the viewport. */
   bounds?: number[] | null;
+  /** The Geography page zooms with the wheel; the identity page lets it scroll. */
+  wheelZoom?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
@@ -52,7 +55,7 @@ export function OccurrenceDensityMap({
       maxZoom: MAX_ZOOM,
       maxBounds: WORLD_BOUNDS,
       maxBoundsViscosity: 1,
-      scrollWheelZoom: true,
+      scrollWheelZoom: wheelZoom,
       worldCopyJump: false,
     }).setView([20, 0], 2);
     mapRef.current = map;
@@ -97,7 +100,7 @@ export function OccurrenceDensityMap({
       overlayRef.current = null;
       onlineRef.current = null;
     };
-  }, [identityId]);
+  }, [identityId, wheelZoom]);
   useEffect(() => {
     overlayRef.current?.setGrid(grid);
   }, [grid]);

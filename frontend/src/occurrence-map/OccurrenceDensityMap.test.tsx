@@ -76,14 +76,14 @@ test("saved grid renders on one bounded regional map, refresh keeps the viewport
   });
   expect(mocks.tileLayer).not.toHaveBeenCalled();
   expect(mocks.createMap).toHaveBeenCalledTimes(1);
-  // PROD-FIX-001 and the regional cap: one bounded world, zoom 6 at most, the wheel zooms as on the other maps.
+  // PROD-FIX-001 and the regional cap: one bounded world, zoom 6 at most, the wheel scrolls the page unless asked.
   expect(mocks.createMap).toHaveBeenCalledWith(
     expect.anything(),
     expect.objectContaining({
       maxZoom: 6,
       maxBounds: "world-bounds",
       maxBoundsViscosity: 1,
-      scrollWheelZoom: true,
+      scrollWheelZoom: false,
     }),
   );
   expect(mocks.map.fitBounds).toHaveBeenCalledExactlyOnceWith(

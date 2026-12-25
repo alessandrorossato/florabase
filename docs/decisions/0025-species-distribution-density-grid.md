@@ -35,7 +35,7 @@ Status: accepted (`MAPS-DISTRIBUTION-002`, batch 17f). Supersedes the raster til
 4. **Frontend Canvas rendering, regional zoom cap, and safe legacy cleanup.**
    - `EvidenceTiles` is replaced by a batched Leaflet Canvas layer (`DensityGridLayer`) styled with five semantic CSS tokens (`--occurrence-density-1..5`) in `tokens.css` for light, dark, print, and forced-colors modes, paired with a discrete 5-class legend.
    - Leaflet zoom is capped at `maxZoom: 6` (initial `fitBounds` capped at `5`) inside `WORLD_BOUNDS` with `scrollWheelZoom: false`
-     (the wheel zooms since v0.1.0-beta.17, as on the other two Geography maps).
+     (on the Geography page the wheel zooms since v0.1.0-beta.17; on the identity page it still scrolls).
    - Migration `20261214_0061` removes legacy `external_provider_cache` `occurrence-v1:%` rows (leaving taxon lookup caches intact). A non-recursive, pattern-only, symlink-refusing helper removes legacy `occurrence-cache-v1` files during `release_schema deploy` and once at server startup without touching `objects/`.
    - `occurrence_density_grids` is included automatically in PostgreSQL backup/restore and listed in `data_export.registry.EXCLUDED` as derived external-provider cache data.
 
