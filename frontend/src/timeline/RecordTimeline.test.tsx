@@ -112,6 +112,9 @@ test("planned work stays planned, overdue is not shown as done, and Journal date
   ).closest("li");
   expect(late).toHaveTextContent("Overdue · not recorded as done");
   expect(
+    late?.querySelector('.action-icon--outlined [data-icon="pot"]'),
+  ).toBeInTheDocument();
+  expect(
     within(plannedLane).getByRole("link", { name: "Pinch tips" }).closest("li"),
   ).toHaveTextContent("Planned");
   expect(
@@ -144,6 +147,11 @@ test("planned work stays planned, overdue is not shown as done, and Journal date
   ).toEqual(["2026-06-03", "2025-04", "2024"]);
   expect(entries[0]).toHaveTextContent("Flowering");
   expect(entries[0]).toHaveTextContent("Journal · First flowers");
+  expect(
+    entries.map((entry) =>
+      entry.querySelector(".action-icon svg")?.getAttribute("data-icon"),
+    ),
+  ).toEqual(["flower", "pot", "eye"]);
   const open = within(recordedLane).getByRole("link", {
     name: "Open Journal (4 entries)",
   });

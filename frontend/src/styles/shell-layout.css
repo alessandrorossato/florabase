@@ -1636,8 +1636,12 @@
 
     /* No room for the line on phones: the icon sits at the end of the entry's title. */
     .event-timeline .event-item .event-card > .event-marker {
-      right: 1rem;
+      right: 0;
       left: auto;
+    }
+
+    .event-card-heading > div:first-child {
+      padding-inline-end: 2.25rem;
     }
 
     .event-card-heading {

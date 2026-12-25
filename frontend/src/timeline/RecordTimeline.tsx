@@ -10,7 +10,7 @@ import {
   eventSourceLabel,
   formatPartialDate,
 } from "../events/eventData";
-import { ActionIcon } from "../events/ActionIcon";
+import { ActionIcon } from "../components/ActionIcon";
 import { activityIcons, eventIcons } from "../events/eventIcons";
 import { historyHash } from "../history/state";
 import { listSchedule, type SchedulePage } from "../schedule/api";
@@ -362,7 +362,7 @@ export function RecordTimeline({
                 >
                   <ActionIcon
                     name={activityIcons[item.activity_kind]}
-                    planned
+                    outlined
                   />
                   <time dateTime={item.due_on}>{item.due_on}</time>
                   <div>

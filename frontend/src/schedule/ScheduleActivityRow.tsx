@@ -3,7 +3,7 @@ import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { ActionButton } from "../components/Action";
 import { ScheduleTargetLabel } from "./ScheduleTargetLabel";
 import { OverflowMenu } from "../components/ReferenceUI";
-import { ActionIcon } from "../events/ActionIcon";
+import { ActionIcon } from "../components/ActionIcon";
 import { activityIcons } from "../events/eventIcons";
 import type { Activity } from "./api";
 import {
@@ -38,7 +38,7 @@ export function ScheduleActivityRow({
       <div>
         <ActionIcon
           name={activityIcons[item.activity_kind]}
-          planned={item.status === "planned"}
+          outlined={item.status !== "completed"}
         />
         <button
           type="button"

@@ -7,7 +7,8 @@
 - `frontend/src/events/eventIcons.ts` is the only map from an action to its icon (all 18 Journal kinds are
   distinct); `ActionIcon` draws it in the identity, Plant and Plant group Journals, the Almanac and
   Schedule rows. The Journal page reads the same map. Five icons were added to `Icon.tsx`.
-- Icons are decorative (`aria-hidden`); the action's name always stays. Planned work is outlined and dashed.
+- Icons are decorative (`aria-hidden`); the action's name always stays. Planned and cancelled work is
+  outlined and dashed.
 - Not changed: the entry type list in **Add entry** (a native select cannot show icons), the month grid
   and the short activity lists of Sowings, Seed lots and Cuttings.
 - Frontend only: no API change, no migration. Alessandro chose this variant from two on real screens.

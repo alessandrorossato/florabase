@@ -22,6 +22,9 @@ for everyday work. Prefer meaningful records, dates, and unknown states over pro
 Use typography, spacing, and dividers before adding surfaces. No gradients, glass, decorative icons,
 fake trend arrows, garden-center greens, colored-card grids, or nested card soup.
 
+The icon of a Journal or Schedule action is not decoration: it says which action it was. Draw it with
+`ActionIcon` and take it from `frontend/src/events/eventIcons.ts`, always beside the action's name.
+
 ## CSS cascade layers and guardrails
 
 Every project stylesheet lives inside an explicit `@layer`. The layer order is declared once in

@@ -63,7 +63,7 @@ test("the Journal page uses the same icons and keeps one for unknown actions", (
   expect(entryIcon(entry("not-known-yet"))).toBe("journal");
 });
 
-test("scheduled work is outlined until it is completed", () => {
+test("scheduled work is outlined unless it was completed", () => {
   const item = {
     id: "a",
     title: "Water the fig",
@@ -82,10 +82,12 @@ test("scheduled work is outlined until it is completed", () => {
   );
   const { container, rerender } = render(row("planned"));
   const mark = () => container.querySelector(".action-icon");
-  expect(mark()).toHaveClass("action-icon--planned");
+  expect(mark()).toHaveClass("action-icon--outlined");
   expect(
     mark()?.querySelector(`[data-icon="${activityIcons.water}"]`),
   ).toBeInTheDocument();
   rerender(row("completed"));
-  expect(mark()).not.toHaveClass("action-icon--planned");
+  expect(mark()).not.toHaveClass("action-icon--outlined");
+  rerender(row("cancelled"));
+  expect(mark()).toHaveClass("action-icon--outlined");
 });

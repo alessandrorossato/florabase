@@ -11,7 +11,7 @@ import {
   measurementText,
   phenophaseLabels,
 } from "./eventData";
-import { ActionIcon } from "./ActionIcon";
+import { ActionIcon } from "../components/ActionIcon";
 import { eventIcons } from "./eventIcons";
 import { getT } from "../i18n";
 import { eventsCatalog } from "../i18n/catalogs/events";

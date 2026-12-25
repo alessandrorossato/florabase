@@ -994,7 +994,11 @@ it("Harvest detail shows status chip, Record disposition primary action when hel
   expect(
     screen.queryByRole("link", { name: "Full lineage" }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("region", { name: "Almanac" })).toBeVisible();
+  const almanac = screen.getByRole("region", { name: "Almanac" });
+  expect(almanac).toBeVisible();
+  expect(
+    almanac.querySelector('.action-icon [data-icon="harvest"]'),
+  ).toBeInTheDocument();
   expect(screen.getByRole("table")).toBeVisible();
   await user.click(screen.getByRole("tab", { name: "Lineage" }));
   expect(window.location.hash).toBe(`#/harvests/${harvest.id}?tab=lineage`);

@@ -40,7 +40,7 @@ import { localDay } from "../schedule/calendar";
 import { OccurrenceDateChoice, type DateChoice } from "./OccurrenceDateChoice";
 import { PhotosSection } from "../photos/PhotosSection";
 import { EventTargetPhoto } from "./EventTargetPhoto";
-import { ActionIcon } from "./ActionIcon";
+import { ActionIcon } from "../components/ActionIcon";
 import { eventIcons } from "./eventIcons";
 import { HeightHistory } from "./HeightHistory";
 import { PhenologyHistory } from "./PhenologyHistory";
@@ -720,7 +720,7 @@ export function EventJournal({
             >
               {visible.map((item) => (
                 <li
-                  className={`event-item event-item--${item.kind}${periodStarts.has(item.id) ? " event-item--period" : ""}`}
+                  className={`event-item${periodStarts.has(item.id) ? " event-item--period" : ""}`}
                   key={item.id}
                 >
                   {periodStarts.has(item.id) && (

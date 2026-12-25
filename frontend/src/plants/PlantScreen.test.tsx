@@ -1,3 +1,4 @@
+import { eventIcons } from "../events/eventIcons";
 import { expectHeadingOrder } from "../test/headings";
 import { clearReference, pickReference } from "../test/referencePicker";
 import { browserBack, browserForward } from "../test/history";
@@ -2276,6 +2277,15 @@ test("Plant Journal entries preserves API order, every label and partial-date pr
   expect(
     items.map((item) => within(item).getByRole("heading").textContent),
   ).toEqual(Object.values(eventKinds));
+  expect(
+    items.map((item) =>
+      item.querySelector(".event-marker svg")?.getAttribute("data-icon"),
+    ),
+  ).toEqual(
+    (Object.keys(eventKinds) as (keyof typeof eventIcons)[]).map(
+      (kind) => eventIcons[kind],
+    ),
+  );
   expect(items[0]).toHaveTextContent("2024");
   expect(items[1]).toHaveTextContent("2025-03");
   expect(items[2]).toHaveTextContent("2026-09-02");
