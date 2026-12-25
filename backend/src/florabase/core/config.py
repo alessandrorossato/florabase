@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     device_session_max_active: int = Field(default=20, ge=1, le=100)
     min_client_version: str = Field(default="0.1.0-beta.8", min_length=1, max_length=64)
     map_online_enabled: bool = False
+    map_satellite_enabled: bool = True
     map_tile_url: str | None = None
     map_attribution: str | None = None
     login_failure_threshold: int = Field(default=5, ge=3, le=10)

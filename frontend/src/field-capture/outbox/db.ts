@@ -637,6 +637,7 @@ export async function updateOfflineSessionServerInfo(
     minClientVersion: string;
     runtimeConfig: {
       mapOnlineEnabled: boolean;
+      mapSatelliteEnabled?: boolean;
       mapTileUrl?: string;
       mapAttribution?: string;
     };
@@ -687,6 +688,7 @@ export async function updateOfflineSessionUser(
     minClientVersion: existing?.minClientVersion ?? "0.0.0",
     runtimeConfig: existing?.runtimeConfig ?? {
       mapOnlineEnabled: false,
+      mapSatelliteEnabled: true,
       mapTileUrl: "",
       mapAttribution: "",
     },

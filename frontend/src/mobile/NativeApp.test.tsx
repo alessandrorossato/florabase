@@ -309,6 +309,7 @@ describe("NativeApp device sign-in and Keystore lifecycle", () => {
 
     expect(mapRuntimeConfig).toEqual({
       onlineConfigured: true,
+      satelliteEnabled: true,
       tileUrl: "https://tiles.example.org/{z}/{x}/{y}.png",
       attribution:
         '© <a href="https://tiles.example.org/" rel="noopener noreferrer" target="_blank">Tiles</a>',

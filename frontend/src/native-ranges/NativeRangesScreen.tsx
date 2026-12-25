@@ -1234,6 +1234,7 @@ export function NativeRangesScreen() {
       )}
       <MapWorkspace
         label={t("nativeRangesScreen.nativeRangeMap")}
+        showStyleControl
         revealPanelFor={panelRequest}
         toolbar={
           <div

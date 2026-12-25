@@ -1,5 +1,12 @@
 {
   "hoverPhotos.photosOnHover": "Photos on hover",
+  "mapStyle.mapStyle": "Map style",
+  "mapStyle.plain": "Plain",
+  "mapStyle.relief": "Relief",
+  "mapStyle.retry": "Retry",
+  "mapStyle.satellite": "Satellite",
+  "mapStyle.satelliteHint": "Satellite needs a connection and loads images from NASA.",
+  "mapStyle.satelliteUnavailable": "Satellite images are not available right now.",
   "mapSwitch.clearSpecies": "Clear the chosen species",
   "mapSwitch.collectionOrigins": "Collection origins",
   "mapSwitch.geographyMaps": "Geography maps",

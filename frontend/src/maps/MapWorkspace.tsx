@@ -3,6 +3,7 @@ import { FullscreenButton } from "../components/FullscreenButton";
 import { useFullscreen } from "../components/useFullscreen";
 import { getT } from "../i18n";
 import { mapsCatalog } from "../i18n/catalogs/maps";
+import { MapStyleControl } from "./MapStyleControl";
 import { MapWorkspaceContext } from "./mapWorkspaceContext";
 import "./maps.css";
 const t = getT(mapsCatalog);
@@ -18,6 +19,7 @@ export function MapWorkspace({
   label,
   toolbar,
   options,
+  showStyleControl = false,
   browser,
   browserLabel,
   revealMapFor,
@@ -32,6 +34,8 @@ export function MapWorkspace({
   toolbar?: ReactNode;
   /** Display options, always beside the full-screen button. */
   options?: ReactNode;
+  /** Shows the Plain / Relief / Satellite switcher in the toolbar (Geography map pages only). */
+  showStyleControl?: boolean;
   browser?: ReactNode;
   browserLabel?: string;
   /** On a phone, a new non-empty value here brings the map back in front of the panel. */
@@ -114,6 +118,7 @@ export function MapWorkspace({
           <div className="map-frame__controls">
             <div ref={setToolbarSlot} className="map-frame__slot" />
             {toolbar}
+            {showStyleControl && <MapStyleControl />}
           </div>
           <div className="map-frame__options">
             {options}

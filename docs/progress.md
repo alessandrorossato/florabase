@@ -137,6 +137,34 @@
   in a background job, and passed when repeated in the foreground.
 - Not published: the tag, the image workflow and the publication record follow the merge.
 
+## 2026-12-25 — Map background styles: Plain, Relief and optional Satellite (`MAPS-STYLES-001`)
+
+- Every Leaflet map now supports three background styles via `addBasemap` in `frontend/src/maps/basemap.ts`
+  without rebuilding the map (preserving place, zoom, markers, popups, territories and focus): **Plain**
+  (flat land and sea, offline), **Relief** (bundled Natural Earth relief fading out from zoom 4 to 7,
+  still the default, offline), and **Satellite** (NASA GIBS Blue Marble shaded relief & bathymetry,
+  online only, off until chosen, `maxNativeZoom: 8`, hidden at zoom 11+ in favour of the plain map).
+- Added shared on-device preference `frontend/src/maps/mapStyle.ts` (`localStorage` key
+  `florabase.map-style.v1`, in-memory fallback when storage is unavailable, unknown values fall back
+  to Relief) and `MapStyleControl` (reusing `.segmented-control`, `role="radiogroup"`, arrow/Home/End
+  keyboard support, 44 px touch targets) in `MapWorkspace` for Collection origins, Species distribution,
+  Native ranges and Provenance sites. Identity page maps and `PointPicker` follow the same preference
+  without their own control.
+- Added `mapSatelliteEnabled` (default `true`) to `frontend/public/runtime-config.js`,
+  `FLORABASE_MAP_SATELLITE_ENABLED` / `runtime_config.map_satellite_enabled` in `GET /api/v1/system/info`
+  (additive API change; OpenAPI, frontend schema and public snapshot updated), and mobile `systemInfo` /
+  offline snapshot handling (older servers and snapshots omitting the field count as `true`).
+- Added gentle offline/tile-error fallback (`SatelliteNotice` with retry; single tile error ignored;
+  automatic recovery on `online`), high-contrast satellite tokens (`--map-satellite-label`,
+  `--map-satellite-halo`, `--map-satellite-border`) with dark-mode imagery dimming, print/`forced-colors`
+  plain fallback, and NASA GIBS ESDIS acknowledgment in Settings → Data sources and
+  `docs/architecture/geography-data.md`. No database migration and no new dependencies.
+- Checks: ESLint, stylelint ratchet, Prettier, `tsc -b`, Ruff check/format, `mypy src`, `make api-check`,
+  `make doc-links`, full frontend suite (264 files, 2,420 tests), full backend unit suite (2,065 passed,
+  5 skipped, 90.19% coverage), and Chromium QA at 1440 px and 390 px in light and dark appearance
+  (confirming 0 external requests on Relief/Plain and only `gibs.earthdata.nasa.gov` on Satellite).
+  Canonical `make feature-verify` intentionally left for post-review.
+
 ## 2026-12-25 — Batch `beta17-e`: adjustments from the pass on DEV
 
 - Sources, stacked in this order: `fix/dev-i18n-catalogs`, `fix/record-wfo-link-main` and
