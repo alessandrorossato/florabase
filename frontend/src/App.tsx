@@ -61,6 +61,7 @@ import { WorkbenchShell } from "./shell/WorkbenchShell";
 import { DeletedNotice } from "./components/DeletedNotice";
 import { ServerErrorNotice } from "./shell/ServerErrorNotice";
 import { OnlineEnrichmentPromptLayer } from "./enrichment-sources/OnlineEnrichmentPromptLayer";
+import { FirstSignInTourTrigger } from "./shell/tour/FirstSignInTourTrigger";
 import { WhatsNewLayer } from "./whats-new/WhatsNewLayer";
 import type { Section } from "./shell/navigation";
 import { isWorkspaceHome, workspaceHomes } from "./shell/navigation";
@@ -720,7 +721,7 @@ function ApplicationShell({
   }
 
   /** Guarded in-app navigation to any existing hash route (shell, palette, menus). */
-  function navigateTo(address: string) {
+  function navigateTo(address: string, onProceed?: () => void) {
     const target = (demoReadOnly ? readOnlyAddress(address) : null) ?? address;
     if (target === window.location.hash && formDeparture.current) return;
     requestNavigation(target, () => {
@@ -731,6 +732,7 @@ function ApplicationShell({
         openCollectionPage(target);
         // Another page starts at the top when it is drawn (WorkbenchShell), not before.
         if (!isLeavingPage() && window.scrollY > 0) window.scrollTo(0, 0);
+        onProceed?.();
         return;
       }
       const previous = route.section;
@@ -746,6 +748,7 @@ function ApplicationShell({
         );
       }
       if (!isLeavingPage() && window.scrollY > 0) window.scrollTo(0, 0);
+      onProceed?.();
     });
   }
 
@@ -1222,6 +1225,17 @@ function ApplicationShell({
           demoReadOnly={demoReadOnly}
           deferred={isReauthenticationState(state)}
         />
+        {!demoReadOnly && (
+          <FirstSignInTourTrigger
+            isOnToday={route.section === "dashboard"}
+            deferred={
+              isReauthenticationState(state) ||
+              unsavedGuard.isOpen ||
+              confirmSignOutCount !== null
+            }
+            onNavigate={navigateTo}
+          />
+        )}
       </main>
     </WorkbenchShell>
   );
