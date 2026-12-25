@@ -1,6 +1,6 @@
 @layer features {
-  /* The bundled map background (MAPS-BASEMAP-001). Colours come from the palette, so the plain
-   map follows the theme; the relief photograph is tuned per appearance to stay behind markers. */
+  /* The bundled map background (MAPS-BASEMAP-001, MAPS-STYLES-001). Colours come from the palette,
+   so the plain map follows the theme; relief and satellite imagery stay behind overlays. */
   .leaflet-container.has-basemap {
     /* The relief's own sea, so the map has no edge where the image ends or fades out. */
     --basemap-sea: color-mix(in srgb, var(--info) 48%, var(--surface));
@@ -18,6 +18,9 @@
     fill: none;
     stroke: var(--border-strong);
     stroke-width: 0.8px;
+  }
+  .basemap-border-casing {
+    display: none;
   }
   .basemap-border {
     stroke: var(--border-strong);
@@ -41,6 +44,26 @@
   :root[data-appearance="dark"] img.basemap-relief {
     filter: brightness(0.34) saturate(0.8) contrast(1.1);
   }
+  /* Satellite imagery (NASA GIBS): slightly dimmed in dark mode; imagery shows coasts and water. */
+  :root[data-appearance="dark"] .leaflet-basemap-satellite-pane {
+    filter: brightness(0.76) contrast(1.04);
+  }
+  .leaflet-container[data-basemap-style="satellite"]
+    :is(.basemap-coast, .basemap-lake, .basemap-river) {
+    display: none;
+  }
+  .leaflet-container[data-basemap-style="satellite"] .basemap-border-casing {
+    display: inline;
+    fill: none;
+    stroke: var(--map-satellite-halo);
+    stroke-width: 2.2px;
+    stroke-opacity: 0.7;
+  }
+  .leaflet-container[data-basemap-style="satellite"] .basemap-border {
+    stroke: var(--map-satellite-border);
+    stroke-width: 1px;
+    stroke-opacity: 0.9;
+  }
   .basemap-name {
     display: grid;
     place-items: center;
@@ -53,9 +76,61 @@
       0 0 3px var(--surface),
       0 0 3px var(--surface);
   }
+  .leaflet-container[data-basemap-style="satellite"] .basemap-name {
+    color: var(--map-satellite-label);
+  }
+  .leaflet-container[data-basemap-style="satellite"] .basemap-name > span {
+    text-shadow:
+      0 0 3px var(--map-satellite-halo),
+      0 0 6px var(--map-satellite-halo),
+      0 1px 2px var(--map-satellite-halo);
+  }
+  /* Keep site markers, accuracy rings, territories and density cells legible over dark imagery. */
+  .leaflet-container[data-basemap-style="satellite"] .origins-marker::before {
+    box-shadow:
+      0 0 0 2px var(--map-satellite-border),
+      0 0 4px var(--map-satellite-halo);
+  }
+  .leaflet-container[data-basemap-style="satellite"] .native-coverage-layer {
+    opacity: 0.88;
+  }
+  .leaflet-container[data-basemap-style="satellite"] .native-boundary-layer {
+    stroke: var(--map-satellite-border);
+    stroke-opacity: 0.85;
+    stroke-width: 1;
+  }
+  .leaflet-container[data-basemap-style="satellite"] .occurrence-grid-canvas {
+    filter: drop-shadow(0 0 1.25px var(--map-satellite-border))
+      drop-shadow(0 0 0.75px var(--map-satellite-border));
+  }
+  :root[data-appearance="dark"]
+    .leaflet-container[data-basemap-style="satellite"]
+    .occurrence-grid-canvas {
+    filter: drop-shadow(0 0 1.5px var(--map-satellite-halo));
+  }
   @media print, (forced-colors: active) {
-    .leaflet-basemap-relief-pane {
+    .leaflet-basemap-relief-pane,
+    .leaflet-basemap-satellite-pane,
+    .leaflet-container[data-basemap-style="satellite"] .basemap-border-casing {
       display: none;
+    }
+    .leaflet-container[data-basemap-style="satellite"]
+      :is(.basemap-coast, .basemap-lake, .basemap-river) {
+      display: inline;
+    }
+    .leaflet-container[data-basemap-style="satellite"] .basemap-border {
+      stroke: var(--border-strong);
+      stroke-width: 0.8px;
+      stroke-opacity: 0.7;
+    }
+    .leaflet-container[data-basemap-style="satellite"] .basemap-name {
+      color: var(--text);
+    }
+    .leaflet-container[data-basemap-style="satellite"] .basemap-name > span {
+      text-shadow: none;
+    }
+    .leaflet-container[data-basemap-style="satellite"] .occurrence-grid-canvas {
+      filter: none;
     }
   }
 }

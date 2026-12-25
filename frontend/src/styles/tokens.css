@@ -86,6 +86,10 @@
     --native-count-high: #2f684f;
     /* The bundled relief's average land, for zooms where the relief gives way. */
     --map-land: #e3e6df;
+    /* MAPS-STYLES-001: high-contrast labels, halos and borders over satellite imagery. */
+    --map-satellite-label: #f5f7f5;
+    --map-satellite-halo: #0d1411;
+    --map-satellite-border: #f2f5f2;
     /* MAPS-DISTRIBUTION-002: GBIF recording density classes 1..5 (amber to plum, never green). */
     --occurrence-density-1: #e9b04f;
     --occurrence-density-2: #d9843f;
@@ -405,6 +409,9 @@
     --native-count-mid: #77a58a;
     --native-count-high: #8dc5a3;
     --map-land: #434540;
+    --map-satellite-label: #eef2ef;
+    --map-satellite-halo: #0a100d;
+    --map-satellite-border: #e6ece8;
     --occurrence-density-1: #82547a;
     --occurrence-density-2: #b36082;
     --occurrence-density-3: #d77d79;
@@ -440,6 +447,9 @@
       --elevation-overlay:
         0 0 0 1px rgb(255 255 255 / 7%), 0 4px 14px rgb(0 0 0 / 20%);
       --map-land: #434540;
+      --map-satellite-label: #eef2ef;
+      --map-satellite-halo: #0a100d;
+      --map-satellite-border: #e6ece8;
       --occurrence-density-1: #82547a;
       --occurrence-density-2: #b36082;
       --occurrence-density-3: #d77d79;
@@ -474,6 +484,9 @@
       --danger-border: #000000;
       --info: #000000;
       --map-land: #ffffff;
+      --map-satellite-label: #000000;
+      --map-satellite-halo: #ffffff;
+      --map-satellite-border: #000000;
       --occurrence-density-1: #d9d9d9;
       --occurrence-density-2: #b3b3b3;
       --occurrence-density-3: #808080;
@@ -506,6 +519,9 @@
       --danger-border: ButtonText;
       --info: LinkText;
       --map-land: Canvas;
+      --map-satellite-label: CanvasText;
+      --map-satellite-halo: Canvas;
+      --map-satellite-border: ButtonText;
       /* Canvas ignores forced colours; the legend's range labels carry the classes. */
       --occurrence-density-1: Highlight;
       --occurrence-density-2: Highlight;

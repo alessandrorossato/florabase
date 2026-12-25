@@ -5,11 +5,18 @@ import {
   marker,
   polygon,
   polyline,
+  tileLayer,
+  type ImageOverlay,
   type LatLngTuple,
+  type Layer,
   type Map as LeafletMap,
+  type TileEvent,
+  type TileLayer,
 } from "leaflet";
 import { activeLocale } from "../i18n";
+import { mapRuntimeConfig } from "../provenance-map/config";
 import reliefUrl from "./data/relief.webp";
+import { getMapStyle, subscribeMapStyle, type MapStyle } from "./mapStyle";
 import "./basemap.css";
 
 /** [ISO 3166-1 code, latitude, longitude, first zoom that has room for the name] */
@@ -24,12 +31,43 @@ export interface BasemapLines {
   labels: CountryLabel[];
 }
 
-// Leaflet's square world; the relief image is stored in exactly this projection.
+export type SatelliteStatus = "ok" | "unavailable";
+
+export interface AddBasemapOptions {
+  /** Initial style; defaults to the shared preference. */
+  style?: MapStyle;
+  /** Follow shared preference updates (default true when `style` is omitted). */
+  followPreference?: boolean;
+  /** Called whenever satellite imagery availability changes. */
+  onSatelliteStatus?: (status: SatelliteStatus) => void;
+}
+
+export interface BasemapController {
+  setStyle(style: MapStyle): void;
+  retrySatellite(): void;
+  remove(): void;
+}
+
+// Leaflet's square world; the relief image and GIBS Web Mercator matrix set share this projection.
 const MERCATOR_LIMIT = 85.0511287798;
 const WORLD: [LatLngTuple, LatLngTuple] = [
   [-MERCATOR_LIMIT, -180],
   [MERCATOR_LIMIT, 180],
 ];
+
+/** NASA Blue Marble with shaded relief and bathymetry, Web Mercator Level 8 (about 500 m). */
+export const SATELLITE_TILE_URL =
+  "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg";
+export const SATELLITE_MAX_NATIVE_ZOOM = 8;
+/** Past zoom 10 enlarged Level 8 tiles are only a blur, so the plain map takes over. */
+export const SATELLITE_HIDE_ZOOM = 11;
+/** Several failed tiles trigger the fallback notice; a single transient failure does not. */
+export const SATELLITE_ERROR_THRESHOLD = 2;
+
+export const NATURAL_EARTH_ATTRIBUTION =
+  'Context: <a href="https://www.naturalearthdata.com/">Natural Earth</a> · 1:50m, public domain';
+export const SATELLITE_ATTRIBUTION =
+  'Imagery: <a href="https://www.earthdata.nasa.gov/gibs" rel="noopener noreferrer" target="_blank">NASA Global Imagery Browse Services (GIBS)</a>';
 
 /** Lines are stored as a first point and differences, longitude before latitude. */
 export function decodeLine(line: number[], unitsPerDegree: number) {
@@ -59,47 +97,300 @@ async function loadLines(): Promise<BasemapLines> {
   return data as unknown as BasemapLines;
 }
 
+function isBrowserOffline(): boolean {
+  return typeof navigator !== "undefined" && !navigator.onLine;
+}
+
 /**
- * The bundled background of every Leaflet map: relief, land, lakes, rivers, borders and
- * country names. It makes no external request. The relief is decoration: without it the
- * plain map stays. The promise rejects only when the lines themselves cannot be loaded.
+ * The shared background of every Leaflet map: Plain, Relief (default, offline), or
+ * optional online Satellite (NASA GIBS). Changing style updates panes and layers in place
+ * without rebuilding the map. The promise rejects only when the bundled lines fail to load.
  */
 export async function addBasemap(
   map: LeafletMap,
   signal: AbortSignal,
-): Promise<void> {
-  map.getContainer().classList.add("has-basemap");
+  options?: AddBasemapOptions,
+): Promise<BasemapController> {
+  const container = map.getContainer();
+  const followPreference =
+    options?.followPreference ?? options?.style === undefined;
+  let requestedStyle: MapStyle = options?.style ?? getMapStyle();
+  let removed = signal.aborted;
+  let reliefFailed = false;
+  let reliefLayer: ImageOverlay | null = null;
+  let satelliteLayer: TileLayer | null = null;
+  let satelliteAttributionAdded = false;
+  let naturalEarthAttributionAdded = false;
+  let satelliteUnavailable = false;
+  let lastReportedStatus: SatelliteStatus = "ok";
+  const failedTiles = new Set<HTMLImageElement>();
+  const vectorLayers: Layer[] = [];
+  let namesLayer: ReturnType<typeof layerGroup> | null = null;
+  let placeNamesHandler: (() => void) | null = null;
+
+  const reportSatelliteStatus = (status: SatelliteStatus) => {
+    if (status === lastReportedStatus) return;
+    lastReportedStatus = status;
+    options?.onSatelliteStatus?.(status);
+  };
+
+  if (removed) {
+    return {
+      setStyle: () => undefined,
+      retrySatellite: () => undefined,
+      remove: () => undefined,
+    };
+  }
+
+  container.classList.add("has-basemap");
   // Below every tile, grid and marker layer (Leaflet's tiles start at 200).
-  const pane = (name: string, zIndex: number) => {
-    const element = map.createPane(name);
+  const ensurePane = (name: string, zIndex: number) => {
+    const element = map.getPane(name) ?? map.createPane(name);
     element.style.zIndex = String(zIndex);
     element.style.pointerEvents = "none";
     return element;
   };
-  pane("basemap-land", 140);
-  const reliefPane = pane("basemap-relief", 145);
-  pane("basemap-lines", 150);
-  const names = pane("basemap-names", 160);
-  names.setAttribute("aria-hidden", "true");
+  ensurePane("basemap-land", 140);
+  const reliefPane = ensurePane("basemap-relief", 145);
+  ensurePane("basemap-satellite", 146);
+  ensurePane("basemap-lines", 150);
+  const namesPane = ensurePane("basemap-names", 160);
+  namesPane.setAttribute("aria-hidden", "true");
 
-  const relief = imageOverlay(reliefUrl, WORLD, {
-    pane: "basemap-relief",
-    className: "basemap-relief",
-    interactive: false,
-    alt: "",
-  });
-  relief.on("error", () => {
-    relief.remove();
-  });
-  relief.addTo(map);
-  const fade = () => {
-    reliefPane.style.opacity = String(reliefOpacity(map.getZoom()));
+  const syncSatelliteAttribution = (active: boolean) => {
+    if (active && !satelliteAttributionAdded) {
+      map.attributionControl.addAttribution(SATELLITE_ATTRIBUTION);
+      satelliteAttributionAdded = true;
+    } else if (!active && satelliteAttributionAdded) {
+      map.attributionControl.removeAttribution(SATELLITE_ATTRIBUTION);
+      satelliteAttributionAdded = false;
+    }
   };
-  map.on("zoomend", fade);
-  fade();
 
+  const detachRelief = () => {
+    if (reliefLayer) {
+      reliefLayer.remove();
+      reliefLayer = null;
+    }
+  };
+
+  const attachRelief = () => {
+    if (reliefFailed || reliefLayer) return;
+    const layer = imageOverlay(reliefUrl, WORLD, {
+      pane: "basemap-relief",
+      className: "basemap-relief",
+      interactive: false,
+      alt: "",
+    });
+    layer.on("error", () => {
+      reliefFailed = true;
+      if (reliefLayer === layer) {
+        layer.remove();
+        reliefLayer = null;
+      }
+    });
+    layer.addTo(map);
+    reliefLayer = layer;
+  };
+
+  const detachSatellite = () => {
+    failedTiles.clear();
+    if (satelliteLayer) {
+      satelliteLayer.remove();
+      satelliteLayer = null;
+    }
+    syncSatelliteAttribution(false);
+  };
+
+  const markSatelliteUnavailable = () => {
+    satelliteUnavailable = true;
+    detachSatellite();
+    container.dataset.basemapStyle = "plain";
+    reportSatelliteStatus("unavailable");
+  };
+
+  const attachSatellite = () => {
+    if (satelliteLayer) return;
+    failedTiles.clear();
+    const layer = tileLayer(SATELLITE_TILE_URL, {
+      pane: "basemap-satellite",
+      maxNativeZoom: SATELLITE_MAX_NATIVE_ZOOM,
+      maxZoom: 19,
+      minZoom: 0,
+      noWrap: true,
+      bounds: WORLD,
+      className: "basemap-satellite-tile",
+      referrerPolicy: "strict-origin-when-cross-origin",
+    });
+    layer.on("tileerror", (event: TileEvent) => {
+      if (removed || satelliteLayer !== layer) return;
+      if (event.tile instanceof HTMLImageElement) {
+        failedTiles.add(event.tile);
+      }
+      if (failedTiles.size >= SATELLITE_ERROR_THRESHOLD) {
+        markSatelliteUnavailable();
+      }
+    });
+    const clearTile = (event: TileEvent) => {
+      if (event.tile instanceof HTMLImageElement) {
+        failedTiles.delete(event.tile);
+      }
+    };
+    layer.on("tileload", clearTile);
+    layer.on("tileunload", clearTile);
+    layer.addTo(map);
+    satelliteLayer = layer;
+    syncSatelliteAttribution(true);
+  };
+
+  const applyStyle = () => {
+    if (removed) return;
+    const style =
+      requestedStyle === "satellite" && !mapRuntimeConfig.satelliteEnabled
+        ? "relief"
+        : requestedStyle;
+
+    if (style !== "satellite") {
+      satelliteUnavailable = false;
+      detachSatellite();
+      reportSatelliteStatus("ok");
+    }
+
+    if (style === "relief") {
+      attachRelief();
+      reliefPane.style.opacity = String(reliefOpacity(map.getZoom()));
+      container.dataset.basemapStyle = "relief";
+      return;
+    }
+
+    detachRelief();
+
+    if (style === "plain") {
+      container.dataset.basemapStyle = "plain";
+      return;
+    }
+
+    // Satellite style: show NASA GIBS below zoom 11 when online and healthy;
+    // otherwise fall back cleanly to the plain map underneath.
+    if (isBrowserOffline()) {
+      markSatelliteUnavailable();
+      return;
+    }
+    if (satelliteUnavailable) {
+      detachSatellite();
+      container.dataset.basemapStyle = "plain";
+      return;
+    }
+    if (map.getZoom() >= SATELLITE_HIDE_ZOOM) {
+      detachSatellite();
+      container.dataset.basemapStyle = "plain";
+      return;
+    }
+
+    attachSatellite();
+    container.dataset.basemapStyle = "satellite";
+  };
+
+  const handleZoom = () => {
+    if (removed) return;
+    applyStyle();
+  };
+
+  const handleOnline = () => {
+    if (removed) return;
+    if (requestedStyle === "satellite" && satelliteUnavailable) {
+      satelliteUnavailable = false;
+      failedTiles.clear();
+      reportSatelliteStatus("ok");
+      applyStyle();
+    }
+  };
+
+  const handleOffline = () => {
+    if (removed) return;
+    if (requestedStyle === "satellite" && mapRuntimeConfig.satelliteEnabled) {
+      markSatelliteUnavailable();
+    }
+  };
+
+  const setStyle = (next: MapStyle) => {
+    if (removed) return;
+    requestedStyle = next;
+    satelliteUnavailable = false;
+    failedTiles.clear();
+    applyStyle();
+  };
+
+  const retrySatellite = () => {
+    if (removed || requestedStyle !== "satellite") return;
+    if (!mapRuntimeConfig.satelliteEnabled) return;
+    if (isBrowserOffline()) {
+      markSatelliteUnavailable();
+      return;
+    }
+    satelliteUnavailable = false;
+    failedTiles.clear();
+    reportSatelliteStatus("ok");
+    applyStyle();
+  };
+
+  let unsubscribePreference: (() => void) | null = null;
+
+  const remove = () => {
+    if (removed) return;
+    removed = true;
+    signal.removeEventListener("abort", remove);
+    unsubscribePreference?.();
+    unsubscribePreference = null;
+    if (typeof window !== "undefined") {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    }
+    map.off("zoomend", handleZoom);
+    map.off("unload", remove);
+    if (placeNamesHandler) {
+      map.off("zoomend", placeNamesHandler);
+      placeNamesHandler = null;
+    }
+    detachRelief();
+    detachSatellite();
+    for (const layer of vectorLayers) {
+      layer.remove();
+    }
+    vectorLayers.length = 0;
+    if (namesLayer) {
+      namesLayer.remove();
+      namesLayer = null;
+    }
+    if (naturalEarthAttributionAdded) {
+      map.attributionControl.removeAttribution(NATURAL_EARTH_ATTRIBUTION);
+      naturalEarthAttributionAdded = false;
+    }
+    container.classList.remove("has-basemap");
+    delete container.dataset.basemapStyle;
+  };
+
+  signal.addEventListener("abort", remove, { once: true });
+  map.once("unload", remove);
+  map.on("zoomend", handleZoom);
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+  }
+  if (followPreference) {
+    unsubscribePreference = subscribeMapStyle(() => {
+      setStyle(getMapStyle());
+    });
+  }
+  applyStyle();
+
+  const isAborted = () => removed || signal.aborted;
   const lines = await loadLines();
-  if (signal.aborted) return;
+  if (isAborted()) {
+    remove();
+    return { setStyle, retrySatellite, remove };
+  }
+
   const decode = (group: number[][]) =>
     group.map((line) => decodeLine(line, lines.unitsPerDegree));
   const style = (className: string, target: string) => ({
@@ -107,31 +398,33 @@ export async function addBasemap(
     className,
     interactive: false,
   });
+  const landRings = decode(lines.land).map((ring) => [ring]);
+  const borderLines = decode(lines.borders);
+
   // Each ring is its own polygon: as one polygon, later rings would become holes.
-  polygon(
-    decode(lines.land).map((ring) => [ring]),
-    style("basemap-land", "basemap-land"),
-  ).addTo(map);
-  polygon(
-    decode(lines.lakes).map((ring) => [ring]),
-    style("basemap-lake", "basemap-lines"),
-  ).addTo(map);
-  polyline(decode(lines.rivers), style("basemap-river", "basemap-lines")).addTo(
-    map,
+  vectorLayers.push(
+    polygon(landRings, style("basemap-land", "basemap-land")).addTo(map),
+    polygon(
+      decode(lines.lakes).map((ring) => [ring]),
+      style("basemap-lake", "basemap-lines"),
+    ).addTo(map),
+    polyline(
+      decode(lines.rivers),
+      style("basemap-river", "basemap-lines"),
+    ).addTo(map),
+    polygon(landRings, style("basemap-coast", "basemap-lines")).addTo(map),
+    polyline(
+      borderLines,
+      style("basemap-border-casing", "basemap-lines"),
+    ).addTo(map),
+    polyline(borderLines, style("basemap-border", "basemap-lines")).addTo(map),
   );
-  polygon(
-    decode(lines.land).map((ring) => [ring]),
-    style("basemap-coast", "basemap-lines"),
-  ).addTo(map);
-  polyline(
-    decode(lines.borders),
-    style("basemap-border", "basemap-lines"),
-  ).addTo(map);
 
   const countryName = new Intl.DisplayNames([activeLocale()], {
     type: "region",
   });
   const shown = layerGroup().addTo(map);
+  namesLayer = shown;
   const placeNames = () => {
     shown.clearLayers();
     const zoom = map.getZoom();
@@ -153,9 +446,11 @@ export async function addBasemap(
       }).addTo(shown);
     }
   };
+  placeNamesHandler = placeNames;
   map.on("zoomend", placeNames);
   placeNames();
-  map.attributionControl.addAttribution(
-    'Context: <a href="https://www.naturalearthdata.com/">Natural Earth</a> · 1:50m, public domain',
-  );
+  map.attributionControl.addAttribution(NATURAL_EARTH_ATTRIBUTION);
+  naturalEarthAttributionAdded = true;
+
+  return { setStyle, retrySatellite, remove };
 }
