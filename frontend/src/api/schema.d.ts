@@ -11998,6 +11998,11 @@ export interface components {
              * @default false
              */
             map_online_enabled: boolean;
+            /**
+             * Map Satellite Enabled
+             * @default true
+             */
+            map_satellite_enabled: boolean;
             /** Map Tile Url */
             map_tile_url?: string | null;
         };

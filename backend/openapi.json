@@ -23218,6 +23218,11 @@
             "title": "Map Online Enabled",
             "type": "boolean"
           },
+          "map_satellite_enabled": {
+            "default": true,
+            "title": "Map Satellite Enabled",
+            "type": "boolean"
+          },
           "map_tile_url": {
             "anyOf": [
               {

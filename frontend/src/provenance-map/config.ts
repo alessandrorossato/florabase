@@ -16,6 +16,7 @@ const DROPPED_HTML_TAGS = new Set([
 
 export interface FlorabaseRuntimeConfig {
   mapOnlineEnabled?: boolean;
+  mapSatelliteEnabled?: boolean;
   mapTileUrl?: string;
   mapAttribution?: string;
 }
@@ -132,9 +133,26 @@ export function sanitizeMapAttribution(raw: string | undefined): string {
   return serialized;
 }
 
+const runtimeConfigListeners = new Set<() => void>();
+
+function notifyMapRuntimeConfig(): void {
+  for (const listener of runtimeConfigListeners) {
+    listener();
+  }
+}
+
+export function subscribeMapRuntimeConfig(listener: () => void): () => void {
+  runtimeConfigListeners.add(listener);
+  return () => {
+    runtimeConfigListeners.delete(listener);
+  };
+}
+
 export const mapRuntimeConfig = {
   onlineConfigured:
     window.__FLORABASE_RUNTIME_CONFIG__?.mapOnlineEnabled === true,
+  satelliteEnabled:
+    window.__FLORABASE_RUNTIME_CONFIG__?.mapSatelliteEnabled !== false,
 
   tileUrl: configured(
     window.__FLORABASE_RUNTIME_CONFIG__?.mapTileUrl,
@@ -148,23 +166,28 @@ export const mapRuntimeConfig = {
 
 /**
  * Applies server-supplied runtime config (e.g. from `GET /api/v1/system/info` in the
- * native mobile app). Never infers online basemap opt-in from a missing value, validates
- * HTTPS `{z}/{x}/{y}` tile URLs, and sanitises attribution HTML before Leaflet renders it.
+ * native mobile app). Never infers online basemap opt-in from a missing value, treats a
+ * missing satellite flag as enabled, validates HTTPS `{z}/{x}/{y}` tile URLs, and
+ * sanitises attribution HTML before Leaflet renders it.
  */
 export function applyMapRuntimeConfig(
   config: FlorabaseRuntimeConfig | undefined,
 ): void {
   mapRuntimeConfig.onlineConfigured = config?.mapOnlineEnabled === true;
+  mapRuntimeConfig.satelliteEnabled = config?.mapSatelliteEnabled !== false;
   mapRuntimeConfig.tileUrl =
     parseSafeTileUrl(config?.mapTileUrl) ?? DEFAULT_TILE_URL;
   const sanitized = sanitizeMapAttribution(config?.mapAttribution);
   mapRuntimeConfig.attribution =
     sanitized.length > 0 ? sanitized : DEFAULT_ATTRIBUTION;
+  notifyMapRuntimeConfig();
 }
 
 export function resetMapRuntimeConfig(): void {
   mapRuntimeConfig.onlineConfigured =
     window.__FLORABASE_RUNTIME_CONFIG__?.mapOnlineEnabled === true;
+  mapRuntimeConfig.satelliteEnabled =
+    window.__FLORABASE_RUNTIME_CONFIG__?.mapSatelliteEnabled !== false;
   mapRuntimeConfig.tileUrl = configured(
     window.__FLORABASE_RUNTIME_CONFIG__?.mapTileUrl,
     DEFAULT_TILE_URL,
@@ -173,4 +196,5 @@ export function resetMapRuntimeConfig(): void {
     window.__FLORABASE_RUNTIME_CONFIG__?.mapAttribution,
     DEFAULT_ATTRIBUTION,
   );
+  notifyMapRuntimeConfig();
 }
