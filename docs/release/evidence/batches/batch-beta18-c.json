@@ -1,0 +1,41 @@
+{
+  "base": "37e8053a6983cbd4474f7bd14a89b9db5360979f",
+  "bootstrap": "37e8053a6983cbd4474f7bd14a89b9db5360979f",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta18-c",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones."
+  },
+  "sources": [
+    {
+      "base": "37e8053a6983cbd4474f7bd14a89b9db5360979f",
+      "branch": "feat/map-styles-3",
+      "claim": "9ee6ce828030",
+      "commits": [
+        "62d78955e0730e5405ac78e40ff590a126602f3b",
+        "de754628193c530de17ed1b00928afea875554a7",
+        "1ca4b0080999d469281e9a056602248664dc119a",
+        "18aca506824fc3fd9772934a873dd1b13618bfe4",
+        "ecac68df15ddc08331330978d7d56d12c43f4f10",
+        "d04733fd903a03921db17c151d8a0ae193b4308c",
+        "ec07f0e40737683de9cae5c3507f653f7e0ce44e",
+        "02e6c5190ce034bfe5a0162cbda174eb26920f85",
+        "e873338b6763a793399fbc12b82410db9c78ad9d",
+        "df3545ee0296afa23af5b6185fd3a60496f11148",
+        "f1a7f35da794a4cd6efbd89986518f7f44cd9b48",
+        "f5f7ff8c8b71afb64431a32f84d372037892131d"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "MAPS-STYLES-001",
+      "merge": "5df86846fd8df01604f0d318c0a55d6fbfd1a742",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "f5f7ff8c8b71afb64431a32f84d372037892131d",
+      "writer": "claude-batch18-src"
+    }
+  ],
+  "summary": "Smooth GBIF areas and plain, relief or satellite maps",
+  "version": 1
+}

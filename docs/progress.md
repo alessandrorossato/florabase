@@ -2,6 +2,52 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Batch `beta18-c`: smooth GBIF areas, plain, relief or satellite maps
+
+- Source: `feat/map-styles-3`, which holds `feat/gbif-areas-2`, `feat/map-styles-2` and one test follow-up, on
+  main after PR #330. No migration.
+- Review: the corrections made after the first review were read again, with no findings.
+- The first whole integration run had 1,189 passed and one failure, the showcase GBIF pack test described
+  below; after its fix that file passes (8 tests).
+
+## 2026-12-25 — Map background styles: Plain, Relief and optional Satellite (`MAPS-STYLES-001`)
+
+- Every Leaflet map now supports three background styles via `addBasemap` in `frontend/src/maps/basemap.ts`
+  without rebuilding the map (preserving place, zoom, markers, popups, territories and focus): **Plain**
+  (flat land and sea, offline), **Relief** (bundled Natural Earth relief fading out from zoom 4 to 7,
+  still the default, offline), and **Satellite** (NASA GIBS Blue Marble shaded relief & bathymetry,
+  online only, off until chosen, `maxNativeZoom: 8`, hidden at zoom 11+ in favour of the plain map).
+- Added shared on-device preference `frontend/src/maps/mapStyle.ts` (`localStorage` key
+  `florabase.map-style.v1`, in-memory fallback when storage is unavailable, unknown values fall back
+  to Relief) and `MapStyleControl` (reusing `.segmented-control`, `role="radiogroup"`, arrow/Home/End
+  keyboard support, 44 px touch targets) in `MapWorkspace` for Collection origins, Species distribution,
+  Native ranges and Provenance sites. Identity page maps and `PointPicker` follow the same preference
+  without their own control.
+- Added `mapSatelliteEnabled` (default `true`) to `frontend/public/runtime-config.js`,
+  `FLORABASE_MAP_SATELLITE_ENABLED` / `runtime_config.map_satellite_enabled` in `GET /api/v1/system/info`
+  (additive API change; OpenAPI, frontend schema and public snapshot updated), and mobile `systemInfo` /
+  offline snapshot handling (older servers and snapshots omitting the field count as `true`).
+- Added gentle offline/tile-error fallback (`SatelliteNotice` with retry; single tile error ignored;
+  automatic recovery on `online`), high-contrast satellite tokens (`--map-satellite-label`,
+  `--map-satellite-halo`, `--map-satellite-border`) with dark-mode imagery dimming, print/`forced-colors`
+  plain fallback, and NASA GIBS ESDIS acknowledgment in Settings → Data sources and
+  `docs/architecture/geography-data.md`. No database migration and no new dependencies.
+- Checks: ESLint, stylelint ratchet, Prettier, `tsc -b`, Ruff check/format, `mypy src`, `make api-check`,
+  `make doc-links`, full frontend suite (264 files, 2,420 tests), full backend unit suite (2,065 passed,
+  5 skipped, 90.19% coverage), and Chromium QA at 1440 px and 390 px in light and dark appearance
+  (confirming 0 external requests on Relief/Plain and only `gibs.earthdata.nasa.gov` on Satellite).
+  Canonical `make feature-verify` intentionally left for post-review.
+- Independent review (`feat/map-styles-2`: main after PR #330, `feat/gbif-areas-2` and `feat/map-styles`
+  joined). Corrections: the style choice no longer adds two rows to the bar; Plain and Relief stay available
+  when the operator removes Satellite; a map closer than the imagery goes says so instead of silently showing
+  the plain map; a failed tile is tried once more before it counts, because a short network change removed the
+  imagery in the browser check; a new choice clears an old "not available" message; tile requests carry no
+  referrer; the lowest GBIF classes keep a light edge on satellite in the dark appearance too. All four pages
+  were then seen on Satellite at 1440 px in light and dark, and on a 390 px screen.
+- Follow-up in `feat/map-styles-3`: the whole integration suite showed that the showcase GBIF pack test still
+  imitated the old zoom 1 tiles. It now imitates the descent from zoom 2 to zoom 4 and checks that the refused
+  tile, not another error, stops the pack. Product code unchanged.
+
 ## 2026-12-25 — Batch `beta18-b`: backend on Alpine 3.25, one source for the PostgreSQL version
 
 - Sources: `fix/alpine-3-25-backend` and `ci/postgres-version-source`, on main after PR #329. They prepare
@@ -75,6 +121,40 @@
   `make workflow-check`, `make check` (513 docs, backend unit/lint/mypy, 261 frontend files / 2,405
   tests), `make test-integration` (1,113 passed, 72 skipped, zero residual resources), and
   `git diff --check origin/main HEAD`. Canonical FULL is left to the batch.
+
+## 2026-12-25 — GBIF distribution as smooth areas from zoom-4 data (`MAPS-DISTRIBUTION-003`, `feat/gbif-areas`)
+
+- Backend (`provider.py`, `occurrence_grid.py`, `schemas.py`, `scripts/showcase_gbif_pack.py`):
+  refreshes now descend from the 16 `z=2` tiles to `z=4` (pruning empty subtrees), run at most 4
+  concurrent tile requests over one reused HTTP client per refresh, retry transport/5xx errors once
+  after a short pause without retrying `429`, enforce a 25 s overall timeout, build an `R=1024`
+  grid (~28 km at 45° latitude) with high-latitude row fill (`±0.17578125/2°`), and coarsen 2×2 to
+  `512` and `256` from single-counted square counts if 30,000 cells or 256 KiB JSON is exceeded.
+  Added additive `finer_data_available: bool` (non-empty 512/256 grids under 7,500 cells) and
+  resolution-truthful `binning` labels; regenerated OpenAPI and TypeScript API types. No migration
+  and no new dependency.
+- Frontend (`DensityGridLayer.ts`, `OccurrenceDensityMap.tsx`, `OccurrenceMapPanel.tsx`, i18n):
+  precomputes cumulative blurred masks (`0.25/0.5/0.25` separable kernel with max-pooled mip levels
+  down to 256 so isolated cells stay >= 4 CSS px wide at zooms 1–6), renders smooth ~85%-opaque
+  filled areas onto an oversized canvas that pans without redrawing during normal drags, raises
+  `basemap-names` above `occurrence-grid`, shows the owner-only quiet refresh hint when
+  `finer_data_available` is true and Online sources are on, and updates all map/legend/details copy.
+- Measurements: live GBIF refreshes — *Welwitschia mirabilis* 5.69–7.42 s (56 tile reqs, 93 cells,
+  0.7 KiB), *Aeonium arboreum* 9.21–12.34 s (96 tile reqs, 842 cells, 5.8 KiB), *Achillea
+  millefolium* 24.52 s (212 tile reqs, 24,100 cells, 164.8 KiB; first cold run hit the 25 s timeout
+  cleanly). Browser perf at 4× CPU slowdown, 390×844 @ dpr=2, 24,100 cells: 0 redraws during drag,
+  median frame 16.7 ms (p95 16.7 ms), redraws 15.9–23.5 ms (median 17.8 ms, max 23.5 ms). Visual
+  review in Chromium at 1440 px and 390 px in light/dark across all three species.
+- Checks: Ruff, mypy, ESLint, Prettier, stylelint ratchet, typecheck, `make api-check`,
+  `make doc-links`, `scripts/test-showcase.py`, PostgreSQL integration tests (occurrence grid API,
+  migration 0061, demo read-only), full frontend test suite, and full backend unit test suite.
+  Canonical FULL gate (`make feature-verify`) deferred to review.
+- Independent review (`feat/gbif-areas-2`, writer `claude-geography-maps`): the northern row fill now
+  also covers GBIF's snapping of its lattice to squares (some rows between 60° and 70° were still
+  sparse on live *Achillea* data: 24,100 cells become 24,949, 170 KiB); the legend, note and details
+  name the cell size of the saved grid (28, 55 or 110 km); the canvas now really sits in the
+  `occurrence-grid` pane (it was in Leaflet's overlay pane, above the country names) and the names
+  have a nearly solid halo over the areas. Live refreshes in the review: 5.5 to 17.2 s for five species, all under 25 s.
 
 ## 2026-12-25 — v0.1.0-beta.17 publication record
 

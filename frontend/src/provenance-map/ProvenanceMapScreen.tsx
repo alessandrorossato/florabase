@@ -291,6 +291,7 @@ export function ProvenanceMapScreen() {
       />
       <MapWorkspace
         label={mapLabel}
+        showStyleControl
         options={
           <HoverPhotosToggle checked={hoverPhotos} onChange={setHoverPhotos} />
         }

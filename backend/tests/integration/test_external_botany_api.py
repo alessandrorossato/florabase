@@ -83,7 +83,9 @@ class StubGbifProvider:
         self, external_id: str, z: int, x: int, y: int, *, square_size: int = 16
     ) -> bytes | None:
         self.occurrence_tile_calls.append((external_id, z, x, y))
-        return WELWITSCHIA_TILE if (x, y) == (1, 1) else None
+        if (z, x, y) in {(2, 2, 2), (3, 4, 4), (4, 8, 8)}:
+            return WELWITSCHIA_TILE
+        return None
 
     def normalize_search(self, payload: dict[str, object]) -> list[Any]:
         from florabase.external_botany.provider import GbifBotanicalProvider
@@ -412,15 +414,17 @@ def test_density_grid_is_explicit_gated_durable_shared_and_pruned(
             body = loaded.json()
             assert body["summary"]["total_matching_records"] == 1539
             assert body["summary"]["eligible_mapped_records"] == 1011
-            assert body["grid"]["resolution"] == 512
-            assert body["grid"]["cell_count"] == 21
-            assert 277 * 512 + 273 in body["grid"]["cells"]["2"]
+            assert "~28 km" in body["summary"]["binning"]
+            assert body["grid"]["resolution"] == 1024
+            assert body["grid"]["cell_count"] > 0
+            assert body["finer_data_available"] is False
             assert body["refresh_error"] is None
-            assert len(provider.occurrence_tile_calls) == 4
+            assert len(provider.occurrence_tile_calls) == 24
+            saved_cell_count = body["grid"]["cell_count"]
 
             # Shared by both identities linked to A1; a light read omits cells.
             light = (await client.get(second, params={"include_cells": "false"})).json()
-            assert light["grid"]["cell_count"] == 21
+            assert light["grid"]["cell_count"] == saved_cell_count
             assert light["grid"]["cells"] is None
 
             with Session(
@@ -439,7 +443,7 @@ def test_density_grid_is_explicit_gated_durable_shared_and_pruned(
             retained = await client.post(first, headers=headers)
             assert retained.status_code == 200
             assert retained.json()["refresh_error"] == "provider_unavailable"
-            assert retained.json()["grid"]["cell_count"] == 21
+            assert retained.json()["grid"]["cell_count"] == saved_cell_count
             assert (await client.get(first)).json()["refresh_error"] == "provider_unavailable"
             provider.fail_occurrences = False
 
@@ -447,7 +451,7 @@ def test_density_grid_is_explicit_gated_durable_shared_and_pruned(
             enable_online_sources(database_connection, False)
             offline = (await client.get(second)).json()
             assert offline["online_sources_enabled"] is False
-            assert offline["grid"]["cell_count"] == 21
+            assert offline["grid"]["cell_count"] == saved_cell_count
 
             # R3: replacing one identity's link keeps the grid the other identity still uses.
             replaced = await client.put(
@@ -457,7 +461,7 @@ def test_density_grid_is_explicit_gated_durable_shared_and_pruned(
             )
             assert replaced.status_code == 200
             assert (await client.get(first)).json()["grid"] is None
-            assert (await client.get(second)).json()["grid"]["cell_count"] == 21
+            assert (await client.get(second)).json()["grid"]["cell_count"] == saved_cell_count
 
             # Replacing the last reference prunes the grid in the same transaction.
             replaced = await client.put(

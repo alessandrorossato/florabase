@@ -135,4 +135,5 @@ class OccurrenceDensityGridResponse(BaseModel):
     fetched_at: datetime | None = None
     last_refresh_attempt_at: datetime | None = None
     stale: bool = False
+    finer_data_available: bool = False
     refresh_error: str | None = None

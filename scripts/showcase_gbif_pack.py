@@ -304,39 +304,38 @@ async def _fetch_species_item(
 ) -> PackRecord:
     """Resolve one species via GbifBotanicalProvider (v2 CoL XR) and fetch its density grid."""
     from florabase.external_botany.occurrence_grid import (
-        FETCH_SQUARE_SIZE,
-        FETCH_TILES,
-        FETCH_ZOOM,
         build_density_grid,
+        fetch_density_tiles,
     )
 
-    payload = await provider.search_payload(scientific_name)
-    candidates = provider.normalize_search(payload)
-    if not candidates:
-        raise GbifPackError(f"{scientific_name}: no GBIF CoL XR match")
-    primary = candidates[0]
-    if (primary.match_type or "").upper() != "EXACT":
-        raise GbifPackError(
-            f"{scientific_name}: expected EXACT match, got {primary.match_type!r} "
-            f"(external_id={primary.external_id!r})"
-        )
-    taxon_key = primary.accepted_external_id or primary.external_id
-    await sleep(POLITE_DELAY_SECONDS)
-
-    total_matching = await provider.occurrence_count(taxon_key, eligible=False)
-    await sleep(POLITE_DELAY_SECONDS)
-
-    eligible_mapped = await provider.occurrence_count(taxon_key, eligible=True)
-    if eligible_mapped <= 0:
-        raise GbifPackError(
-            f"{scientific_name}: zero eligible mapped records (external_id={taxon_key!r})"
-        )
-
-    tiles: dict[tuple[int, int], bytes | None] = {}
-    for tx, ty in FETCH_TILES:
+    async with provider.client_session():
+        payload = await provider.search_payload(scientific_name)
+        candidates = provider.normalize_search(payload)
+        if not candidates:
+            raise GbifPackError(f"{scientific_name}: no GBIF CoL XR match")
+        primary = candidates[0]
+        if (primary.match_type or "").upper() != "EXACT":
+            raise GbifPackError(
+                f"{scientific_name}: expected EXACT match, got {primary.match_type!r} "
+                f"(external_id={primary.external_id!r})"
+            )
+        taxon_key = primary.accepted_external_id or primary.external_id
         await sleep(POLITE_DELAY_SECONDS)
-        tiles[(tx, ty)] = await provider.occurrence_mvt_tile(
-            taxon_key, FETCH_ZOOM, tx, ty, square_size=FETCH_SQUARE_SIZE
+
+        total_matching = await provider.occurrence_count(taxon_key, eligible=False)
+        await sleep(POLITE_DELAY_SECONDS)
+
+        eligible_mapped = await provider.occurrence_count(taxon_key, eligible=True)
+        if eligible_mapped <= 0:
+            raise GbifPackError(
+                f"{scientific_name}: zero eligible mapped records (external_id={taxon_key!r})"
+            )
+
+        tiles = await fetch_density_tiles(
+            provider,
+            taxon_key,
+            tile_pacing_seconds=POLITE_DELAY_SECONDS,
+            sleep=sleep,
         )
 
     built = build_density_grid(tiles)

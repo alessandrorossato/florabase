@@ -15,6 +15,20 @@ to know.
   identities you already have, use **Refresh all sources**, or open **About** and choose the
   language. Removing a language hides its articles without deleting them; an article you picked
   yourself stays.
+- **Map background styles (`MAPS-STYLES-001`):** choose between **Plain** (offline), **Relief**
+  (default, offline), and optional regional **Satellite** imagery from NASA GIBS on Collection
+  origins, Species distribution, Native ranges, and Provenance sites. Every other map follows the
+  same on-device choice without rebuilding the map. Set `mapSatelliteEnabled: false` in
+  `runtime-config.js` (or `FLORABASE_MAP_SATELLITE_ENABLED=false` for the Android app) to remove
+  the Satellite option.
+
+### Changed
+
+- **Species distribution draws smooth areas from finer GBIF data (`MAPS-DISTRIBUTION-003`):**
+  refreshing a species from GBIF now fetches zoom-4 tiles into a ~28 km regional grid (filling the
+  regular gaps that appeared across Europe and northern latitudes) and draws the five density
+  classes as smooth semi-transparent areas with country names above them. Previously saved grids
+  still open as smooth areas and show the owner a quiet hint when finer data can be fetched.
 
 ## v0.1.0-beta.17 — 2026-12-25
 
