@@ -333,6 +333,37 @@ describe("FirstSignInTourTrigger", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("starts the tour before the question when an offline session comes back on Today", async () => {
+    vi.stubGlobal("fetch", mockDashboardFetch(0));
+    const { auth } = await acquireTestAuth({
+      session: {
+        owner: true,
+        demo_readonly: false,
+        online_enrichment_prompt_needed: true,
+      },
+    });
+    const offline = {
+      ...auth,
+      state: { ...auth.state, status: "offline" },
+    } as AuthContextValue;
+    const view = render(
+      <AuthContext.Provider value={offline}>
+        <PromptAndTour />
+      </AuthContext.Provider>,
+    );
+    expect(
+      screen.queryByRole("region", { name: "Interactive guided tour" }),
+    ).toBeNull();
+
+    view.rerender(
+      <AuthContext.Provider value={auth}>
+        <PromptAndTour />
+      </AuthContext.Provider>,
+    );
+    await screen.findByRole("region", { name: "Interactive guided tour" });
+    expect(screen.queryByRole("button", { name: /not now/i })).toBeNull();
+  });
+
   it("does not trigger What's New on a fresh install that finished the tour", async () => {
     const { auth } = await acquireTestAuth({
       session: { owner: true, demo_readonly: false },

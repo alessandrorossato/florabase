@@ -18,6 +18,10 @@
   and workflows through the Journal, because **Record** is closed to visitors and its enrichment table is empty.
 - Checks: types, lint, format and the whole frontend suite. Canonical FULL left to the batch. Not tried on an
   Android device.
+- Second independent read (`feat/tour-001-final`): the tour and the online enrichment question could switch each
+  other on and off without end, and crash the page, when a session came back on **Today** before either was
+  answered (an offline start or a new sign-in). The question now steps back for the tour. A test that failed
+  before the change covers it. The demo tour opened in 36 of 36 fresh Chromium loads.
 
 ## 2026-12-25 — Shared guided tour with public demo and first sign-in journeys (`TOUR-001`, `feat/tour-001`)
 

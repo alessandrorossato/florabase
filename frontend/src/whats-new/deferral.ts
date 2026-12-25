@@ -5,6 +5,8 @@
 
 import { useLayoutEffect, useSyncExternalStore } from "react";
 
+export const ONLINE_ENRICHMENT_PROMPT_BLOCKER = "online-enrichment-prompt";
+
 const activeBlockers = new Set<string>();
 const listeners = new Set<() => void>();
 
@@ -35,9 +37,9 @@ export function isWhatsNewDeferred(): boolean {
   return activeBlockers.size > 0;
 }
 
-export function isWhatsNewDeferredExcept(excludeId: string): boolean {
+export function isWhatsNewDeferredExcept(...excludeIds: string[]): boolean {
   for (const id of activeBlockers) {
-    if (id !== excludeId) return true;
+    if (!excludeIds.includes(id)) return true;
   }
   return false;
 }
@@ -57,11 +59,11 @@ export function useWhatsNewDeferred(): boolean {
   );
 }
 
-export function useWhatsNewDeferredExcept(excludeId: string): boolean {
+export function useWhatsNewDeferredExcept(...excludeIds: string[]): boolean {
   return useSyncExternalStore(
     subscribe,
-    () => isWhatsNewDeferredExcept(excludeId),
-    () => isWhatsNewDeferredExcept(excludeId),
+    () => isWhatsNewDeferredExcept(...excludeIds),
+    () => isWhatsNewDeferredExcept(...excludeIds),
   );
 }
 

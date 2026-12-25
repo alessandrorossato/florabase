@@ -12,7 +12,10 @@ import { useAuth } from "../../auth/context";
 import { readDashboardShared } from "../../collection/api";
 import { loadWorkspaceChunk } from "../../components/workspaceChunk";
 import { localDay } from "../../schedule/state";
-import { useWhatsNewDeferredExcept } from "../../whats-new/deferral";
+import {
+  ONLINE_ENRICHMENT_PROMPT_BLOCKER,
+  useWhatsNewDeferredExcept,
+} from "../../whats-new/deferral";
 import {
   createFirstSignInTourStore,
   type FirstSignInTourStore,
@@ -66,8 +69,15 @@ export function FirstSignInTourTrigger({
     auth.state.session.owner &&
     !auth.state.session.demo_readonly;
 
+  // The enrichment question steps back for the hold, so it must not cancel it: when a session
+  // came back on Today, the two would switch each other on and off without end.
+  const otherLayerOpen = useWhatsNewDeferredExcept(
+    "guided-tour",
+    ONLINE_ENRICHMENT_PROMPT_BLOCKER,
+  );
   const hold =
-    tourOpen || (!decided && isEligibleOwner && isOnToday && !isDeferred);
+    tourOpen ||
+    (!decided && isEligibleOwner && isOnToday && !deferred && !otherLayerOpen);
   useLayoutEffect(() => {
     onHoldChange?.(hold);
   }, [hold, onHoldChange]);

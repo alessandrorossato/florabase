@@ -4,7 +4,10 @@ import { activeCsrfToken, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { getT } from "../i18n";
 import { enrichmentSourcesCatalog } from "../i18n/catalogs/enrichmentSources";
-import { useWhatsNewBlocker } from "../whats-new/deferral";
+import {
+  ONLINE_ENRICHMENT_PROMPT_BLOCKER,
+  useWhatsNewBlocker,
+} from "../whats-new/deferral";
 import { answerOnlineEnrichmentPrompt } from "./api";
 import { OnlineEnrichmentPromptDialog } from "./OnlineEnrichmentPromptDialog";
 
@@ -34,7 +37,7 @@ export function OnlineEnrichmentPromptLayer({
     Boolean(auth.state.session.online_enrichment_prompt_needed) &&
     Boolean(csrfToken);
 
-  useWhatsNewBlocker("online-enrichment-prompt", visible);
+  useWhatsNewBlocker(ONLINE_ENRICHMENT_PROMPT_BLOCKER, visible);
 
   if (!visible || !csrfToken) {
     return null;
