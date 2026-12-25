@@ -80,7 +80,7 @@ only, loaded directly by the browser only after the visitor chooses it).
 - Caching and privacy: tiles are never proxied, bundled, prefetched, or cached by the service
   worker; the browser's normal HTTP cache applies. Choosing Satellite sends the browser's IP
   address and the viewed tile coordinates to `gibs.earthdata.nasa.gov` and never sends species
-  names, sites, or records. Operators can disable the option with `mapSatelliteEnabled: false`
+  names, sites, records, or the address of the installation (`no-referrer`). Operators can disable the option with `mapSatelliteEnabled: false`
   (web) or `FLORABASE_MAP_SATELLITE_ENABLED=false` (Android app).
 - Attribution: while Satellite is active, maps display "Imagery: NASA Global Imagery Browse
   Services (GIBS)" linking to `https://www.earthdata.nasa.gov/gibs`.

@@ -7,7 +7,11 @@ import {
 } from "leaflet";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { addBasemap, type BasemapController } from "./basemap";
+import {
+  addBasemap,
+  type BasemapController,
+  type SatelliteStatus,
+} from "./basemap";
 import { SatelliteNotice } from "./SatelliteNotice";
 import { openCarried, trackMap } from "./viewport";
 
@@ -61,7 +65,7 @@ export function TerritoryLayer({
   const openingRef = useRef({ frames, world, wheelZoom, onContextError });
   const [surface, setSurface] = useState<SVGSVGElement | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [satelliteUnavailable, setSatelliteUnavailable] = useState(false);
+  const [satelliteStatus, setSatelliteStatus] = useState<SatelliteStatus>("ok");
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -105,8 +109,7 @@ export function TerritoryLayer({
     const basemap = new AbortController();
     addBasemap(map, basemap.signal, {
       onSatelliteStatus: (status) => {
-        if (!basemap.signal.aborted)
-          setSatelliteUnavailable(status === "unavailable");
+        if (!basemap.signal.aborted) setSatelliteStatus(status);
       },
     })
       .then((controller) => {
@@ -177,7 +180,7 @@ export function TerritoryLayer({
   return (
     <>
       <SatelliteNotice
-        unavailable={satelliteUnavailable}
+        status={satelliteStatus}
         onRetry={() => {
           basemapRef.current?.retrySatellite();
         }}

@@ -109,14 +109,10 @@
     stroke-opacity: 0.85;
     stroke-width: 1;
   }
+  /* A light edge in both appearances: the lowest classes are close to dark forest and sea. */
   .leaflet-container[data-basemap-style="satellite"] .occurrence-grid-canvas {
     filter: drop-shadow(0 0 1.25px var(--map-satellite-border))
       drop-shadow(0 0 0.75px var(--map-satellite-border));
-  }
-  :root[data-appearance="dark"]
-    .leaflet-container[data-basemap-style="satellite"]
-    .occurrence-grid-canvas {
-    filter: drop-shadow(0 0 1.5px var(--map-satellite-halo));
   }
   @media print, (forced-colors: active) {
     .leaflet-basemap-relief-pane,

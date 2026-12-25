@@ -1,22 +1,29 @@
 import { getT } from "../i18n";
 import { mapsCatalog } from "../i18n/catalogs/maps";
+import type { SatelliteStatus } from "./basemap";
 const t = getT(mapsCatalog);
 
-/** Shown when Satellite imagery is offline or several tiles fail; plain map stays underneath. */
+/** Says why the plain map shows although Satellite is chosen: failed images, or too close. */
 export function SatelliteNotice({
-  unavailable,
+  status,
   onRetry,
 }: {
-  unavailable: boolean;
+  status: SatelliteStatus;
   onRetry: () => void;
 }) {
-  if (!unavailable) return null;
+  if (status === "ok") return null;
   return (
     <div className="notice map-satellite-notice" role="status">
-      <p>{t("mapStyle.satelliteUnavailable")}</p>
-      <button type="button" className="button--secondary" onClick={onRetry}>
-        {t("mapStyle.retry")}
-      </button>
+      {status === "zoomed-in" ? (
+        <p>{t("mapStyle.satelliteZoomedIn")}</p>
+      ) : (
+        <>
+          <p>{t("mapStyle.satelliteUnavailable")}</p>
+          <button type="button" className="button--secondary" onClick={onRetry}>
+            {t("mapStyle.retry")}
+          </button>
+        </>
+      )}
     </div>
   );
 }

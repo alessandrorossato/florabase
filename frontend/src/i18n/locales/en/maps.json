@@ -7,6 +7,7 @@
   "mapStyle.satellite": "Satellite",
   "mapStyle.satelliteHint": "Satellite needs a connection and loads images from NASA.",
   "mapStyle.satelliteUnavailable": "Satellite images are not available right now.",
+  "mapStyle.satelliteZoomedIn": "Satellite images do not go this close. Zoom out to see them.",
   "mapSwitch.clearSpecies": "Clear the chosen species",
   "mapSwitch.collectionOrigins": "Collection origins",
   "mapSwitch.geographyMaps": "Geography maps",

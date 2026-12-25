@@ -12,7 +12,11 @@ import {
 } from "leaflet";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { addBasemap, type BasemapController } from "../maps/basemap";
+import {
+  addBasemap,
+  type BasemapController,
+  type SatelliteStatus,
+} from "../maps/basemap";
 import { SatelliteNotice } from "../maps/SatelliteNotice";
 import { openCarried, trackMap } from "../maps/viewport";
 import { mapRuntimeConfig } from "./config";
@@ -137,7 +141,7 @@ export function ProvenanceMap({
   const [online, setOnline] = useState(false);
   const [tileFailed, setTileFailed] = useState(false);
   const [localError, setLocalError] = useState(false);
-  const [satelliteUnavailable, setSatelliteUnavailable] = useState(false);
+  const [satelliteStatus, setSatelliteStatus] = useState<SatelliteStatus>("ok");
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
@@ -162,8 +166,7 @@ export function ProvenanceMap({
     const basemap = new AbortController();
     addBasemap(map, basemap.signal, {
       onSatelliteStatus: (status) => {
-        if (!basemap.signal.aborted)
-          setSatelliteUnavailable(status === "unavailable");
+        if (!basemap.signal.aborted) setSatelliteStatus(status);
       },
     })
       .then((controller) => {
@@ -370,7 +373,7 @@ export function ProvenanceMap({
       footer={
         <>
           <SatelliteNotice
-            unavailable={satelliteUnavailable}
+            status={satelliteStatus}
             onRetry={() => {
               basemapRef.current?.retrySatellite();
             }}

@@ -8,7 +8,11 @@ import {
 } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { mapRuntimeConfig } from "../provenance-map/config";
-import { addBasemap, type BasemapController } from "../maps/basemap";
+import {
+  addBasemap,
+  type BasemapController,
+  type SatelliteStatus,
+} from "../maps/basemap";
 import { SatelliteNotice } from "../maps/SatelliteNotice";
 import { openCarried, trackMap } from "../maps/viewport";
 import {
@@ -48,7 +52,7 @@ export function OccurrenceDensityMap({
   const [basemapErrors, setBasemapErrors] = useState(0);
   const [online, setOnline] = useState(false);
   const [localMapError, setLocalMapError] = useState(false);
-  const [satelliteUnavailable, setSatelliteUnavailable] = useState(false);
+  const [satelliteStatus, setSatelliteStatus] = useState<SatelliteStatus>("ok");
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -85,8 +89,7 @@ export function OccurrenceDensityMap({
     const basemap = new AbortController();
     addBasemap(map, basemap.signal, {
       onSatelliteStatus: (status) => {
-        if (!basemap.signal.aborted)
-          setSatelliteUnavailable(status === "unavailable");
+        if (!basemap.signal.aborted) setSatelliteStatus(status);
       },
     })
       .then((controller) => {
@@ -95,6 +98,9 @@ export function OccurrenceDensityMap({
       .catch(() => {
         if (!basemap.signal.aborted) setLocalMapError(true);
       });
+    // Country names stay readable over the shaded occurrence areas.
+    const names = map.getPane("basemap-names");
+    if (names) names.style.zIndex = "260";
     const observer =
       typeof ResizeObserver === "undefined"
         ? null
@@ -151,7 +157,7 @@ export function OccurrenceDensityMap({
     <>
       <div className="occurrence-layer-status" aria-live="polite">
         <SatelliteNotice
-          unavailable={satelliteUnavailable}
+          status={satelliteStatus}
           onRetry={() => {
             basemapRef.current?.retrySatellite();
           }}

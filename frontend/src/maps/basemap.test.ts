@@ -10,6 +10,7 @@ import {
 } from "../provenance-map/config";
 import {
   SATELLITE_HIDE_ZOOM,
+  SATELLITE_RETRY_DELAY,
   SATELLITE_TILE_URL,
   addBasemap,
   decodeLine,
@@ -165,11 +166,17 @@ test("switches between Plain, Relief and Satellite in place without rebuilding t
 });
 
 test("hides satellite imagery at zoom 11+ and restores it when zooming back out", async () => {
-  const basemap = await addBasemap(map, new AbortController().signal);
+  const statuses: string[] = [];
+  const basemap = await addBasemap(map, new AbortController().signal, {
+    onSatelliteStatus: (status) => {
+      statuses.push(status);
+    },
+  });
   basemap.setStyle("satellite");
   expect(container.dataset.basemapStyle).toBe("satellite");
 
   map.setZoom(SATELLITE_HIDE_ZOOM, { animate: false });
+  expect(statuses).toEqual(["zoomed-in"]);
   expect(container.dataset.basemapStyle).toBe("plain");
   expect(
     container.querySelector(".leaflet-basemap-satellite-pane img.leaflet-tile"),
@@ -177,10 +184,46 @@ test("hides satellite imagery at zoom 11+ and restores it when zooming back out"
   expect(container.textContent).not.toContain("NASA Global Imagery Browse");
 
   map.setZoom(10, { animate: false });
+  expect(statuses).toEqual(["zoomed-in", "ok"]);
   expect(container.dataset.basemapStyle).toBe("satellite");
   expect(
     container.querySelector(".leaflet-basemap-satellite-pane img.leaflet-tile"),
   ).not.toBeNull();
+});
+
+// The first error of a tile only schedules another try.
+const failForGood = (tile: Element) => {
+  tile.dispatchEvent(new Event("error"));
+  tile.dispatchEvent(new Event("error"));
+};
+
+test("a network change that fails every tile once is retried without a message", async () => {
+  const statuses: string[] = [];
+  setMapStyle("satellite");
+  await addBasemap(map, new AbortController().signal, {
+    onSatelliteStatus: (status) => {
+      statuses.push(status);
+    },
+  });
+  const tiles = [
+    ...container.querySelectorAll<HTMLImageElement>(
+      ".leaflet-basemap-satellite-pane img.leaflet-tile",
+    ),
+  ];
+  vi.useFakeTimers();
+  try {
+    const requests = tiles.map((tile) => vi.spyOn(tile, "setAttribute"));
+    for (const tile of tiles) tile.dispatchEvent(new Event("error"));
+    expect(container.dataset.basemapStyle).toBe("satellite");
+    vi.advanceTimersByTime(SATELLITE_RETRY_DELAY);
+    tiles.forEach((tile, index) => {
+      expect(requests[index]).toHaveBeenCalledWith("src", tile.src);
+      tile.dispatchEvent(new Event("load"));
+    });
+    expect(statuses).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("one failed satellite tile does not show an error; several fall back to plain and recover", async () => {
@@ -199,12 +242,12 @@ test("one failed satellite tile does not show an error; several fall back to pla
   expect(tiles.length).toBeGreaterThanOrEqual(2);
 
   // Single tile error must not trigger unavailable notice.
-  tiles[0]?.dispatchEvent(new Event("error"));
+  failForGood(tiles[0]);
   expect(statuses).toEqual([]);
   expect(container.dataset.basemapStyle).toBe("satellite");
 
   // Second tile error triggers fallback to plain while keeping saved preference.
-  tiles[1]?.dispatchEvent(new Event("error"));
+  failForGood(tiles[1]);
   expect(statuses).toEqual(["unavailable"]);
   expect(container.dataset.basemapStyle).toBe("plain");
   expect(
@@ -219,6 +262,36 @@ test("one failed satellite tile does not show an error; several fall back to pla
   expect(
     container.querySelector(".leaflet-basemap-satellite-pane img.leaflet-tile"),
   ).not.toBeNull();
+});
+
+test("choosing Satellite again after a failure clears the unavailable status", async () => {
+  const statuses: string[] = [];
+  setMapStyle("satellite");
+  await addBasemap(map, new AbortController().signal, {
+    onSatelliteStatus: (status) => {
+      statuses.push(status);
+    },
+  });
+  for (const tile of [
+    ...container.querySelectorAll(
+      ".leaflet-basemap-satellite-pane img.leaflet-tile",
+    ),
+  ].slice(0, 2))
+    failForGood(tile);
+  expect(statuses).toEqual(["unavailable"]);
+
+  setMapStyle("satellite");
+  expect(container.dataset.basemapStyle).toBe("satellite");
+  expect(statuses).toEqual(["unavailable", "ok"]);
+});
+
+test("satellite requests do not tell NASA the address of the installation", async () => {
+  setMapStyle("satellite");
+  await addBasemap(map, new AbortController().signal);
+  const tile = container.querySelector<HTMLImageElement>(
+    ".leaflet-basemap-satellite-pane img.leaflet-tile",
+  );
+  expect(tile?.referrerPolicy).toBe("no-referrer");
 });
 
 test("falls back gently when offline and recovers when the connection returns", async () => {

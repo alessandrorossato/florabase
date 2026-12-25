@@ -17,7 +17,8 @@ const styleLabels: Record<MapStyle, string> = {
 
 /**
  * Shared Plain / Relief / Satellite segmented radio group for the four map pages.
- * Hidden when the operator disables Satellite (`mapSatelliteEnabled: false`).
+ * Without Satellite when the operator disables it (`mapSatelliteEnabled: false`); Plain and
+ * Relief stay, because both are offline and a remembered Plain must remain changeable.
  */
 export function MapStyleControl() {
   const satelliteEnabled = useSatelliteEnabled();
@@ -26,10 +27,12 @@ export function MapStyleControl() {
   const labelId = useId();
   const hintId = useId();
 
-  if (!satelliteEnabled) return null;
+  const styles = satelliteEnabled
+    ? MAP_STYLES
+    : MAP_STYLES.filter((value) => value !== "satellite");
 
   function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const last = MAP_STYLES.length - 1;
+    const last = styles.length - 1;
     const next =
       event.key === "ArrowRight" || event.key === "ArrowDown"
         ? index === last
@@ -46,7 +49,7 @@ export function MapStyleControl() {
               : null;
     if (next === null) return;
     event.preventDefault();
-    setStyle(MAP_STYLES[next]);
+    setStyle(styles[next]);
     buttons.current[next]?.focus();
   }
 
@@ -60,9 +63,9 @@ export function MapStyleControl() {
           className="segmented-control map-style-control__group"
           role="radiogroup"
           aria-labelledby={labelId}
-          aria-describedby={hintId}
+          aria-describedby={satelliteEnabled ? hintId : undefined}
         >
-          {MAP_STYLES.map((value, index) => (
+          {styles.map((value, index) => (
             <button
               key={value}
               ref={(element) => {
@@ -84,9 +87,11 @@ export function MapStyleControl() {
           ))}
         </div>
       </div>
-      <span id={hintId} className="map-style-control__hint">
-        {t("mapStyle.satelliteHint")}
-      </span>
+      {satelliteEnabled && (
+        <span id={hintId} className="map-style-control__hint">
+          {t("mapStyle.satelliteHint")}
+        </span>
+      )}
     </div>
   );
 }

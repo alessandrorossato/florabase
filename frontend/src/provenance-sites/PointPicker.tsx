@@ -10,7 +10,11 @@ import {
 } from "leaflet";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestCurrentPosition } from "../field-capture/geolocation";
-import { addBasemap, type BasemapController } from "../maps/basemap";
+import {
+  addBasemap,
+  type BasemapController,
+  type SatelliteStatus,
+} from "../maps/basemap";
 import { SatelliteNotice } from "../maps/SatelliteNotice";
 import { mapRuntimeConfig } from "../provenance-map/config";
 import "../provenance-map/origins.css";
@@ -79,7 +83,7 @@ export function PointPicker({
   );
   const [tileFailed, setTileFailed] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
-  const [satelliteUnavailable, setSatelliteUnavailable] = useState(false);
+  const [satelliteStatus, setSatelliteStatus] = useState<SatelliteStatus>("ok");
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
   const online = detailed && !tileFailed;
@@ -121,8 +125,7 @@ export function PointPicker({
     const basemap = new AbortController();
     addBasemap(map, basemap.signal, {
       onSatelliteStatus: (status) => {
-        if (!basemap.signal.aborted)
-          setSatelliteUnavailable(status === "unavailable");
+        if (!basemap.signal.aborted) setSatelliteStatus(status);
       },
     })
       .then((controller) => {
@@ -257,17 +260,17 @@ export function PointPicker({
           );
         }}
       />
-      <SatelliteNotice
-        unavailable={satelliteUnavailable}
-        onRetry={() => {
-          basemapRef.current?.retrySatellite();
-        }}
-      />
       <div
         ref={container}
         className="provenance-map point-picker__map"
         role="region"
         aria-label={t("pointPicker.map")}
+      />
+      <SatelliteNotice
+        status={satelliteStatus}
+        onRetry={() => {
+          basemapRef.current?.retrySatellite();
+        }}
       />
       <div className="point-picker__actions">
         <button

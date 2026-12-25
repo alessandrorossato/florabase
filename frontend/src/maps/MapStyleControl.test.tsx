@@ -70,11 +70,19 @@ test("supports arrow, Home and End keyboard navigation", async () => {
   expect(relief).toHaveAttribute("aria-checked", "true");
 });
 
-test("is hidden when mapSatelliteEnabled is false and clamps remembered Satellite to Relief", () => {
+test("offers only Plain and Relief when the operator disables Satellite", async () => {
+  const user = userEvent.setup();
   setMapStyle("satellite");
   applyMapRuntimeConfig({ mapSatelliteEnabled: false });
 
   render(<MapStyleControl />);
-  expect(screen.queryByRole("radiogroup", { name: "Map style" })).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Satellite" })).toBeNull();
+  expect(screen.queryByText(/NASA/)).toBeNull();
+  expect(getMapStyle()).toBe("relief");
+
+  // A remembered Plain must stay changeable.
+  await user.click(screen.getByRole("radio", { name: "Plain" }));
+  await user.keyboard("{End}");
+  expect(screen.getByRole("radio", { name: "Relief" })).toHaveFocus();
   expect(getMapStyle()).toBe("relief");
 });

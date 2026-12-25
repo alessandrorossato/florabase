@@ -2,6 +2,41 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Map background styles: Plain, Relief and optional Satellite (`MAPS-STYLES-001`)
+
+- Every Leaflet map now supports three background styles via `addBasemap` in `frontend/src/maps/basemap.ts`
+  without rebuilding the map (preserving place, zoom, markers, popups, territories and focus): **Plain**
+  (flat land and sea, offline), **Relief** (bundled Natural Earth relief fading out from zoom 4 to 7,
+  still the default, offline), and **Satellite** (NASA GIBS Blue Marble shaded relief & bathymetry,
+  online only, off until chosen, `maxNativeZoom: 8`, hidden at zoom 11+ in favour of the plain map).
+- Added shared on-device preference `frontend/src/maps/mapStyle.ts` (`localStorage` key
+  `florabase.map-style.v1`, in-memory fallback when storage is unavailable, unknown values fall back
+  to Relief) and `MapStyleControl` (reusing `.segmented-control`, `role="radiogroup"`, arrow/Home/End
+  keyboard support, 44 px touch targets) in `MapWorkspace` for Collection origins, Species distribution,
+  Native ranges and Provenance sites. Identity page maps and `PointPicker` follow the same preference
+  without their own control.
+- Added `mapSatelliteEnabled` (default `true`) to `frontend/public/runtime-config.js`,
+  `FLORABASE_MAP_SATELLITE_ENABLED` / `runtime_config.map_satellite_enabled` in `GET /api/v1/system/info`
+  (additive API change; OpenAPI, frontend schema and public snapshot updated), and mobile `systemInfo` /
+  offline snapshot handling (older servers and snapshots omitting the field count as `true`).
+- Added gentle offline/tile-error fallback (`SatelliteNotice` with retry; single tile error ignored;
+  automatic recovery on `online`), high-contrast satellite tokens (`--map-satellite-label`,
+  `--map-satellite-halo`, `--map-satellite-border`) with dark-mode imagery dimming, print/`forced-colors`
+  plain fallback, and NASA GIBS ESDIS acknowledgment in Settings → Data sources and
+  `docs/architecture/geography-data.md`. No database migration and no new dependencies.
+- Checks: ESLint, stylelint ratchet, Prettier, `tsc -b`, Ruff check/format, `mypy src`, `make api-check`,
+  `make doc-links`, full frontend suite (264 files, 2,420 tests), full backend unit suite (2,065 passed,
+  5 skipped, 90.19% coverage), and Chromium QA at 1440 px and 390 px in light and dark appearance
+  (confirming 0 external requests on Relief/Plain and only `gibs.earthdata.nasa.gov` on Satellite).
+  Canonical `make feature-verify` intentionally left for post-review.
+- Independent review (`feat/map-styles-2`: main after PR #330, `feat/gbif-areas-2` and `feat/map-styles`
+  joined). Corrections: the style choice no longer adds two rows to the bar; Plain and Relief stay available
+  when the operator removes Satellite; a map closer than the imagery goes says so instead of silently showing
+  the plain map; a failed tile is tried once more before it counts, because a short network change removed the
+  imagery in the browser check; a new choice clears an old "not available" message; tile requests carry no
+  referrer; the lowest GBIF classes keep a light edge on satellite in the dark appearance too. All four pages
+  were then seen on Satellite at 1440 px in light and dark, and on a 390 px screen.
+
 ## 2026-12-25 — Batch `beta18-b`: backend on Alpine 3.25, one source for the PostgreSQL version
 
 - Sources: `fix/alpine-3-25-backend` and `ci/postgres-version-source`, on main after PR #329. They prepare
@@ -136,34 +171,6 @@
   workflow tests passed. One workflow test about interrupting the gate failed once, when the tests ran
   in a background job, and passed when repeated in the foreground.
 - Not published: the tag, the image workflow and the publication record follow the merge.
-
-## 2026-12-25 — Map background styles: Plain, Relief and optional Satellite (`MAPS-STYLES-001`)
-
-- Every Leaflet map now supports three background styles via `addBasemap` in `frontend/src/maps/basemap.ts`
-  without rebuilding the map (preserving place, zoom, markers, popups, territories and focus): **Plain**
-  (flat land and sea, offline), **Relief** (bundled Natural Earth relief fading out from zoom 4 to 7,
-  still the default, offline), and **Satellite** (NASA GIBS Blue Marble shaded relief & bathymetry,
-  online only, off until chosen, `maxNativeZoom: 8`, hidden at zoom 11+ in favour of the plain map).
-- Added shared on-device preference `frontend/src/maps/mapStyle.ts` (`localStorage` key
-  `florabase.map-style.v1`, in-memory fallback when storage is unavailable, unknown values fall back
-  to Relief) and `MapStyleControl` (reusing `.segmented-control`, `role="radiogroup"`, arrow/Home/End
-  keyboard support, 44 px touch targets) in `MapWorkspace` for Collection origins, Species distribution,
-  Native ranges and Provenance sites. Identity page maps and `PointPicker` follow the same preference
-  without their own control.
-- Added `mapSatelliteEnabled` (default `true`) to `frontend/public/runtime-config.js`,
-  `FLORABASE_MAP_SATELLITE_ENABLED` / `runtime_config.map_satellite_enabled` in `GET /api/v1/system/info`
-  (additive API change; OpenAPI, frontend schema and public snapshot updated), and mobile `systemInfo` /
-  offline snapshot handling (older servers and snapshots omitting the field count as `true`).
-- Added gentle offline/tile-error fallback (`SatelliteNotice` with retry; single tile error ignored;
-  automatic recovery on `online`), high-contrast satellite tokens (`--map-satellite-label`,
-  `--map-satellite-halo`, `--map-satellite-border`) with dark-mode imagery dimming, print/`forced-colors`
-  plain fallback, and NASA GIBS ESDIS acknowledgment in Settings → Data sources and
-  `docs/architecture/geography-data.md`. No database migration and no new dependencies.
-- Checks: ESLint, stylelint ratchet, Prettier, `tsc -b`, Ruff check/format, `mypy src`, `make api-check`,
-  `make doc-links`, full frontend suite (264 files, 2,420 tests), full backend unit suite (2,065 passed,
-  5 skipped, 90.19% coverage), and Chromium QA at 1440 px and 390 px in light and dark appearance
-  (confirming 0 external requests on Relief/Plain and only `gibs.earthdata.nasa.gov` on Satellite).
-  Canonical `make feature-verify` intentionally left for post-review.
 
 ## 2026-12-25 — Batch `beta17-e`: adjustments from the pass on DEV
 

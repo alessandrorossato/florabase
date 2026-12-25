@@ -118,8 +118,8 @@ export function MapWorkspace({
           <div className="map-frame__controls">
             <div ref={setToolbarSlot} className="map-frame__slot" />
             {toolbar}
-            {showStyleControl && <MapStyleControl />}
           </div>
+          {showStyleControl && <MapStyleControl />}
           <div className="map-frame__options">
             {options}
             <FullscreenButton active={active} toggle={toggle} label={label} />

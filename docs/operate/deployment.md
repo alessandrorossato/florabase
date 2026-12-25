@@ -102,8 +102,8 @@ The frontend image includes `/usr/share/nginx/html/runtime-config.js`. It also c
 `mapSatelliteEnabled` (default `true`), which lets visitors switch maps between **Plain**
 (offline), **Relief** (default, offline), and **Satellite** (regional NASA GIBS imagery, loaded
 directly from `gibs.earthdata.nasa.gov` only after the visitor chooses Satellite). Set
-`mapSatelliteEnabled: false` to hide the style switcher and keep every map strictly offline
-(a remembered Satellite choice falls back to Relief and no request leaves).
+`mapSatelliteEnabled: false` to remove Satellite and make no request to NASA: **Plain** and
+**Relief** stay available, and a remembered Satellite choice falls back to Relief.
 
 An operator may also replace or
 bind-mount `/usr/share/nginx/html/runtime-config.js`, setting `mapOnlineEnabled: true`, `mapTileUrl` and `mapAttribution` only after verifying

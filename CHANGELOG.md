@@ -15,6 +15,12 @@ to know.
   identities you already have, use **Refresh all sources**, or open **About** and choose the
   language. Removing a language hides its articles without deleting them; an article you picked
   yourself stays.
+- **Map background styles (`MAPS-STYLES-001`):** choose between **Plain** (offline), **Relief**
+  (default, offline), and optional regional **Satellite** imagery from NASA GIBS on Collection
+  origins, Species distribution, Native ranges, and Provenance sites. Every other map follows the
+  same on-device choice without rebuilding the map. Set `mapSatelliteEnabled: false` in
+  `runtime-config.js` (or `FLORABASE_MAP_SATELLITE_ENABLED=false` for the Android app) to remove
+  the Satellite option.
 
 ### Changed
 
@@ -43,12 +49,6 @@ working unchanged, and no new settings are required. Android: update the app fro
 
 ### Added
 
-- **Map background styles (`MAPS-STYLES-001`):** choose between **Plain** (offline), **Relief**
-  (default, offline), and optional regional **Satellite** imagery from NASA GIBS on Collection
-  origins, Species distribution, Native ranges, and Provenance sites. Every other map follows the
-  same on-device choice without rebuilding the map. Set `mapSatelliteEnabled: false` in
-  `runtime-config.js` (or `FLORABASE_MAP_SATELLITE_ENABLED=false` for the Android app) to remove
-  the Satellite option.
 - **Read about a species (`ENRICHMENT-009`):** a botanical identity has a new **About** tab with the
   Wikipedia article of the species, arranged by topic: history and name, uses, particular features,
   description, cultivation, distribution and classification. The article is saved on your server, so

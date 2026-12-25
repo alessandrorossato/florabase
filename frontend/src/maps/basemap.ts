@@ -31,7 +31,8 @@ export interface BasemapLines {
   labels: CountryLabel[];
 }
 
-export type SatelliteStatus = "ok" | "unavailable";
+/** "zoomed-in": healthy, but closer than the imagery goes, so the plain map is showing. */
+export type SatelliteStatus = "ok" | "unavailable" | "zoomed-in";
 
 export interface AddBasemapOptions {
   /** Initial style; defaults to the shared preference. */
@@ -63,6 +64,8 @@ export const SATELLITE_MAX_NATIVE_ZOOM = 8;
 export const SATELLITE_HIDE_ZOOM = 11;
 /** Several failed tiles trigger the fallback notice; a single transient failure does not. */
 export const SATELLITE_ERROR_THRESHOLD = 2;
+/** A phone changing network fails every tile in flight, so each gets one more try first. */
+export const SATELLITE_RETRY_DELAY = 1500;
 
 export const NATURAL_EARTH_ATTRIBUTION =
   'Context: <a href="https://www.naturalearthdata.com/">Natural Earth</a> · 1:50m, public domain';
@@ -124,6 +127,12 @@ export async function addBasemap(
   let satelliteUnavailable = false;
   let lastReportedStatus: SatelliteStatus = "ok";
   const failedTiles = new Set<HTMLImageElement>();
+  const tileRetries = new Map<HTMLImageElement, number>();
+  const forgetTiles = () => {
+    failedTiles.clear();
+    for (const timer of tileRetries.values()) window.clearTimeout(timer);
+    tileRetries.clear();
+  };
   const vectorLayers: Layer[] = [];
   let namesLayer: ReturnType<typeof layerGroup> | null = null;
   let placeNamesHandler: (() => void) | null = null;
@@ -194,7 +203,7 @@ export async function addBasemap(
   };
 
   const detachSatellite = () => {
-    failedTiles.clear();
+    forgetTiles();
     if (satelliteLayer) {
       satelliteLayer.remove();
       satelliteLayer = null;
@@ -211,7 +220,7 @@ export async function addBasemap(
 
   const attachSatellite = () => {
     if (satelliteLayer) return;
-    failedTiles.clear();
+    forgetTiles();
     const layer = tileLayer(SATELLITE_TILE_URL, {
       pane: "basemap-satellite",
       maxNativeZoom: SATELLITE_MAX_NATIVE_ZOOM,
@@ -220,13 +229,23 @@ export async function addBasemap(
       noWrap: true,
       bounds: WORLD,
       className: "basemap-satellite-tile",
-      referrerPolicy: "strict-origin-when-cross-origin",
+      // NASA has no use for the address of this installation.
+      referrerPolicy: "no-referrer",
     });
     layer.on("tileerror", (event: TileEvent) => {
       if (removed || satelliteLayer !== layer) return;
-      if (event.tile instanceof HTMLImageElement) {
-        failedTiles.add(event.tile);
+      const { tile } = event;
+      if (!(tile instanceof HTMLImageElement)) return;
+      if (!tileRetries.has(tile)) {
+        tileRetries.set(
+          tile,
+          window.setTimeout(() => {
+            tile.setAttribute("src", tile.src);
+          }, SATELLITE_RETRY_DELAY),
+        );
+        return;
       }
+      failedTiles.add(tile);
       if (failedTiles.size >= SATELLITE_ERROR_THRESHOLD) {
         markSatelliteUnavailable();
       }
@@ -234,6 +253,8 @@ export async function addBasemap(
     const clearTile = (event: TileEvent) => {
       if (event.tile instanceof HTMLImageElement) {
         failedTiles.delete(event.tile);
+        window.clearTimeout(tileRetries.get(event.tile));
+        tileRetries.delete(event.tile);
       }
     };
     layer.on("tileload", clearTile);
@@ -283,10 +304,13 @@ export async function addBasemap(
     }
     if (map.getZoom() >= SATELLITE_HIDE_ZOOM) {
       detachSatellite();
+      reportSatelliteStatus("zoomed-in");
       container.dataset.basemapStyle = "plain";
       return;
     }
 
+    // Also after a new choice or a changed setting, which start again without the retry button.
+    reportSatelliteStatus("ok");
     attachSatellite();
     container.dataset.basemapStyle = "satellite";
   };
@@ -300,8 +324,7 @@ export async function addBasemap(
     if (removed) return;
     if (requestedStyle === "satellite" && satelliteUnavailable) {
       satelliteUnavailable = false;
-      failedTiles.clear();
-      reportSatelliteStatus("ok");
+      forgetTiles();
       applyStyle();
     }
   };
@@ -317,7 +340,7 @@ export async function addBasemap(
     if (removed) return;
     requestedStyle = next;
     satelliteUnavailable = false;
-    failedTiles.clear();
+    forgetTiles();
     applyStyle();
   };
 
@@ -329,8 +352,7 @@ export async function addBasemap(
       return;
     }
     satelliteUnavailable = false;
-    failedTiles.clear();
-    reportSatelliteStatus("ok");
+    forgetTiles();
     applyStyle();
   };
 

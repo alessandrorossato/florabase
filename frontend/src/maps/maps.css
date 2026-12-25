@@ -206,12 +206,9 @@
   .map-frame__options {
     flex: none;
   }
+  /* The choice sits in the bar's own row; its hint is a line of its own under every control. */
   .map-style-control {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-    min-inline-size: 0;
+    display: contents;
   }
   .map-style-control__row {
     display: flex;
@@ -227,13 +224,28 @@
   .map-style-control__group {
     grid-auto-columns: auto;
   }
+  /* The track is as tall as the buttons beside it; a finger gets the full touch height. */
   .app-content .map-style-control__group button {
-    min-block-size: var(--control-height-touch);
-    padding: var(--space-1) var(--space-3);
+    min-block-size: calc(var(--control-height) - 2 * var(--space-1) - 2px);
+    padding: 0 var(--space-2);
     font: var(--type-small);
     white-space: nowrap;
   }
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .app-content .map-style-control__group button {
+      min-block-size: var(--control-height-touch);
+    }
+  }
+  @media (max-width: 48rem) {
+    /* The page's own controls keep one line on a phone, and the styles take the next. */
+    .map-style-control__row {
+      flex: 1 0 100%;
+      order: 1;
+    }
+  }
   .map-style-control__hint {
+    flex: 1 0 100%;
+    order: 1;
     color: var(--text-muted);
     font: var(--type-label);
     font-weight: 400;
