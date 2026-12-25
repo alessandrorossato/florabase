@@ -1,0 +1,23 @@
+@layer components {
+  .action-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    color: var(--primary);
+    background: var(--primary-subtle);
+    border: 1px solid transparent;
+    border-radius: 50%;
+  }
+  .action-icon svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+  .action-icon--outlined {
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px dashed var(--text-muted);
+  }
+}

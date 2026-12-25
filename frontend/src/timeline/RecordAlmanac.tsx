@@ -1,7 +1,9 @@
 import { useId, type ReactNode } from "react";
 
 import type { components } from "../api/schema";
+import { ActionIcon } from "../components/ActionIcon";
 import { formatPartialDate } from "../events/eventData";
+import { eventIcons } from "../events/eventIcons";
 import { historyHash } from "../history/state";
 import type { EventTargetKind } from "../events/api";
 import type { TargetKind } from "../schedule/state";
@@ -97,6 +99,7 @@ export function RecordAlmanac(props: RecordAlmanacProps) {
           </p>
           <ol className="record-timeline__list">
             <li className="record-timeline__item">
+              <ActionIcon name={eventIcons.harvest} />
               {props.occurredOn ? (
                 <time>{formatPartialDate(props.occurredOn)}</time>
               ) : (

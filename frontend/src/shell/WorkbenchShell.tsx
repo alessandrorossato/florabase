@@ -636,6 +636,7 @@ export function WorkbenchShell({
             <button
               type="button"
               className="wb-rail__record"
+              data-tour-target="record-button"
               aria-current={isRecordRoute ? "page" : undefined}
               aria-keyshortcuts="N"
               onClick={() => {
@@ -648,6 +649,7 @@ export function WorkbenchShell({
           )}
           <nav
             className="wb-rail__tabs"
+            data-tour-target="workspace-nav"
             aria-label={t("workbenchShell.workspaces")}
           >
             {workspaces.map((workspace) => {
@@ -800,6 +802,7 @@ export function WorkbenchShell({
         ref={bottombar}
         aria-label={t("workbenchShell.mobilePrimaryNavigation")}
         className="wb-bottombar"
+        data-tour-target="workspace-nav"
       >
         {barWorkspaces.map((workspace, index) => {
           const targetHref = workspaceHref(workspace.id);
@@ -810,6 +813,7 @@ export function WorkbenchShell({
                 <button
                   type="button"
                   className="wb-bottombar__record"
+                  data-tour-target="record-button"
                   aria-current={isRecordRoute ? "page" : undefined}
                   onClick={() => {
                     lightHaptic();

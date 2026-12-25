@@ -40,6 +40,8 @@ import { localDay } from "../schedule/calendar";
 import { OccurrenceDateChoice, type DateChoice } from "./OccurrenceDateChoice";
 import { PhotosSection } from "../photos/PhotosSection";
 import { EventTargetPhoto } from "./EventTargetPhoto";
+import { ActionIcon } from "../components/ActionIcon";
+import { eventIcons } from "./eventIcons";
 import { HeightHistory } from "./HeightHistory";
 import { PhenologyHistory } from "./PhenologyHistory";
 import type { PartialDate } from "../seed-lots/api";
@@ -718,7 +720,7 @@ export function EventJournal({
             >
               {visible.map((item) => (
                 <li
-                  className={`event-item event-item--${item.kind}${periodStarts.has(item.id) ? " event-item--period" : ""}`}
+                  className={`event-item${periodStarts.has(item.id) ? " event-item--period" : ""}`}
                   key={item.id}
                 >
                   {periodStarts.has(item.id) && (
@@ -726,12 +728,14 @@ export function EventJournal({
                     // not recorded (Ledger Folio). Read with the entry, not a separate item.
                     <p className="event-period">{periodStarts.get(item.id)}</p>
                   )}
-                  <div className="event-marker" aria-hidden="true" />
                   <article
                     className="event-card"
                     id={`journal-entry-${item.id}`}
                     tabIndex={-1}
                   >
+                    <div className="event-marker">
+                      <ActionIcon name={eventIcons[item.kind]} />
+                    </div>
                     <EventTargetPhoto
                       photo={
                         item.harvest_id

@@ -2,6 +2,111 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Batch `beta18-d2`: guided tour, clearer Schedule and Journal, no bands in GBIF areas
+
+- Sources, on main after PR #331: `fix/gbif-area-bands`, `feat/tour-001-final` (`feat/tour-001-review` and its
+  fixes) and `feat/schedule-sections-001`, which holds `feat/journal-icons-001`. Frontend only, no migration.
+- Review: each source was read again by someone other than its author. The one finding, in the tour, is fixed and
+  tested.
+- Replaces batch `beta18-d` (PR #332): its FULL passed here, but two tests that depended on timing failed on
+  GitHub. They were fixed in the source.
+
+## 2026-12-25 — Dark bands in the GBIF areas when zooming in
+
+- Reported on the demo: grey horizontal bands across dense areas of Species distribution. Grids saved before
+  the finer GBIF data fill every second column on about every third row, so the blurred masks hold wide flat
+  stretches at the value 2, and the edge of the drawing sat at 1.92: those stretches were painted half
+  transparent. The threshold is now 1.5 with a soft edge of at most half a step, so a whole-number stretch is
+  either filled or empty. Areas grow slightly; freshly fetched grids had no such stretches.
+- Checks: a regression test that failed before the change; the same drawing code on the demo's own
+  *Eschscholzia californica* grid at zoom 2 to 6 (flat half-transparent pixels at zoom 6: 59,905 before, 1 after)
+  and on fresh *Eschscholzia californica* and *Digitalis purpurea* data (0 before and after); Chromium at
+  1440 px with old and fresh data in Plain, Relief and Satellite, dark, and Relief, light.
+- The showcase GBIF pack still holds the old coarse data: no bands, but blockier areas until it is fetched again.
+
+## 2026-12-25 — Independent review of the guided tour (`TOUR-001`, `feat/tour-001-review`)
+
+- `feat/tour-001` at `f9aee009` joined with main `ccf6fd28` and tried in Chromium at 1440 px and 360 px on two
+  disposable instances: a real read-only demo with the showcase data, photos and GBIF pack, and an empty server.
+- Fixed: the card sat inside the page, which is inert while the next page loads, so focus left the tour at every
+  step (it is now drawn outside, and pages opened by the tour do not take focus from it); Escape in a dialog also
+  closed the tour; the species distribution step opened an empty map (it now opens on the fig); the last step
+  offered both **Skip tour** and a closing button. Four step texts reworded.
+- After the operator's first try-out: the online enrichment question waits until the tour is closed (or is known
+  not to start), and three steps were added to each journey: a finished sowing, **Media** and **Orders** in the
+  demo (10 steps), **Schedule**, **Print labels** and **Import / Export** at first sign-in (8 steps).
+- After the second try-out the journeys also cover workflows, enrichment, acquisitions and an example Collection
+  section: 14 steps in the demo, 11 at first sign-in. The demo shows enrichment through the fig's saved article
+  and workflows through the Journal, because **Record** is closed to visitors and its enrichment table is empty.
+- Checks: types, lint, format and the whole frontend suite. Canonical FULL left to the batch. Not tried on an
+  Android device.
+- Second independent read (`feat/tour-001-final`): the tour and the online enrichment question could switch each
+  other on and off without end, and crash the page, when a session came back on **Today** before either was
+  answered (an offline start or a new sign-in). The question now steps back for the tour. A test that failed
+  before the change covers it. The demo tour opened in 36 of 36 fresh Chromium loads.
+- The first GitHub run of the batch failed in two tests that depended on timing: the expired session on Plants
+  (the page now opens a little differently, so its dialog came before the test's click; 6 of 18 runs failed) and
+  the deletion dialog. Both now wait for what they check: 0 of 18 runs failed. Product code unchanged.
+
+## 2026-12-25 — Shared guided tour with public demo and first sign-in journeys (`TOUR-001`, `feat/tour-001`)
+
+- Frontend-only increment: extracted the shared `GuidedTour` component (`frontend/src/shell/tour/`)
+  with progress bar, Back / Next / Skip, Escape event claiming, title focus, guarded navigation that
+  keeps the current step if an unsaved form blocks leaving, and a non-blocking `data-tour-target`
+  highlight ring that chooses the visible target, follows resize/scroll/late loading, avoids
+  overlapping the card at 1440 px and 360 px (staying above the phone bottom bar), and respects
+  `prefers-reduced-motion` and `forced-colors`.
+- Public demo journey (`DEMO-001` / `TOUR-001`): updated `DemoExperience` to use `GuidedTour` with
+  7 steps following the showcase fig (*Ficus carica* 'Dottato' and "Fig, mother tree") via runtime
+  read-only lookups (`listBotanicalIdentities`, `listPlants`) and list fallbacks (`#/identities`,
+  `#/plants`, `#/lineage`), preserving `?tour=1`, banner restart, `sessionStorage` dismissal, lazy
+  loading, and zero writes.
+- First sign-in journey (`TOUR-001`): added lightweight `FirstSignInTourTrigger` + lazy-loaded
+  5-step `FirstSignInTour` (Today, **Record** highlight, Collection with workspace navigation
+  highlight, **Settings → Data sources**, Today with **Add your first species**, **Import a
+  spreadsheet**, and **Close**). Auto-starts only for an authenticated non-demo owner on Today with
+  `counts.botanical_identities === 0` (reusing Today's cached/in-flight dashboard read), no prior
+  stored answer in What's New's shared Capacitor Preferences / `localStorage` adapter, and after
+  `OnlineEnrichmentPromptLayer` is answered without a reload. Added `florabase.tour.firstSignIn.v1`
+  to `EXCLUDED_PRIOR_USE_KEYS` and shared `whats-new/deferral.ts` so the tour and What's New never
+  overlap or false-trigger on fresh installs.
+- Added a **Guided tour** group with **Start guided tour** to **Settings → Help** for both demo and
+  owner modes (even when the collection is non-empty). Updated `docs/features.json` (`TOUR-001`,
+  `implemented`), `docs/release/scope-v1.json` (`best-effort`), `docs/operate/demo-mode.md`,
+  `docs/user-guide/first-hour.md`, `docs/agent-map.md`, and `CHANGELOG.md`.
+- Checks: unit tests (`GuidedTour.test.tsx`, `FirstSignInTour.test.tsx`, `DemoExperience.test.tsx`,
+  `styles.test.ts`, `catalogs.test.ts`, `whatsNew.test.tsx`, `HelpAndSources.test.tsx`), real-browser
+  Chromium QA on disposable `florabase-uat-branch-feat-tour-001` (retired afterwards) across 1440 px
+  and 360 px, light and dark, keyboard Escape, and zero-overlap ring assertions; `make check` and
+  `git diff --check origin/main HEAD`. Canonical FULL left to the batch.
+
+## 2026-12-25 — Schedule sections as quiet cards
+
+- Overdue, Today and the other Schedule sections are one card each. Overdue has an amber heading with a
+  clock, Today one in the palette's main colour (green by default) with a sun. The heavy coloured rules, the side bars and the lines between
+  activities are gone, in the calendar's day panel too: space separates the activities (operator's choice).
+- A row says how late or how soon the work is once, in a badge beside its date. Before, it repeated
+  the state ("Due today" twice).
+- Frontend only: no API, schema or migration change. Builds on the action icons below.
+- Checks: whole frontend suite in three shards (266 files, 2,443 tests), then after the review's small
+  corrections the Schedule, events and appearance tests (144), `tsc -b`, ESLint, stylelint ratchet,
+  Prettier and `make doc-links`; Chromium at 1180, 820, 390 and 360 px with the owner's buttons shown.
+  Independent review passed. Canonical `make feature-verify` not run yet: it belongs to the batch.
+
+## 2026-12-25 — One icon for each Journal and Schedule action
+
+- `frontend/src/events/eventIcons.ts` is the only map from an action to its icon (all 18 Journal kinds are
+  distinct); `ActionIcon` draws it in the identity, Plant and Plant group Journals, the Almanac and
+  Schedule rows. The Journal page reads the same map. Five icons were added to `Icon.tsx`.
+- Icons are hidden from assistive technology (`aria-hidden`); the action's name always stays. Planned
+  and cancelled work is outlined and dashed.
+- Not changed: the entry type list in **Add entry** (a native select cannot show icons), the month grid
+  and the short activity lists of Sowings, Seed lots and Cuttings.
+- Frontend only: no API change, no migration. Alessandro chose this variant from two on real screens.
+- Checks: whole frontend suite (266 files, 2,443 tests), `tsc -b`, ESLint, stylelint ratchet, Prettier,
+  `make doc-links`, and Chromium at 1180, 390 and 360 px. Independent review passed after corrections.
+  Canonical `make feature-verify` not run yet: it belongs to the batch.
+
 ## 2026-12-25 — Batch `beta18-c`: smooth GBIF areas, plain, relief or satellite maps
 
 - Source: `feat/map-styles-3`, which holds `feat/gbif-areas-2`, `feat/map-styles-2` and one test follow-up, on
@@ -43,7 +148,8 @@
   the plain map; a failed tile is tried once more before it counts, because a short network change removed the
   imagery in the browser check; a new choice clears an old "not available" message; tile requests carry no
   referrer; the lowest GBIF classes keep a light edge on satellite in the dark appearance too. All four pages
-  were then seen on Satellite at 1440 px in light and dark, and on a 390 px screen.
+  were then seen on Satellite at 1440 px in light and dark, and, except for Provenance sites, on a 390 px
+  screen.
 - Follow-up in `feat/map-styles-3`: the whole integration suite showed that the showcase GBIF pack test still
   imitated the old zoom 1 tiles. It now imitates the descent from zoom 2 to zoom 4 and checks that the refused
   tile, not another error, stops the pack. Product code unchanged.

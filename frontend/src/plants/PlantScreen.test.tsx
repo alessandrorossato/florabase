@@ -1,3 +1,4 @@
+import { eventIcons } from "../events/eventIcons";
 import { expectHeadingOrder } from "../test/headings";
 import { clearReference, pickReference } from "../test/referencePicker";
 import { browserBack, browserForward } from "../test/history";
@@ -1549,7 +1550,10 @@ test("detail loading, detail failure, authorization, and session expiry are expl
         : undefined,
     ),
   );
-  await openPlants(false);
+  // Opened by its address: the expired session covers the navigation as soon as the list answers.
+  setViewportMatches(true);
+  window.history.replaceState(null, "", "#/plants");
+  render(<App />);
   expect(
     await screen.findByText("Your session expired. Sign in again to continue."),
   ).toBeInTheDocument();
@@ -2276,6 +2280,15 @@ test("Plant Journal entries preserves API order, every label and partial-date pr
   expect(
     items.map((item) => within(item).getByRole("heading").textContent),
   ).toEqual(Object.values(eventKinds));
+  expect(
+    items.map((item) =>
+      item.querySelector(".event-marker svg")?.getAttribute("data-icon"),
+    ),
+  ).toEqual(
+    (Object.keys(eventKinds) as (keyof typeof eventIcons)[]).map(
+      (kind) => eventIcons[kind],
+    ),
+  );
   expect(items[0]).toHaveTextContent("2024");
   expect(items[1]).toHaveTextContent("2025-03");
   expect(items[2]).toHaveTextContent("2026-09-02");

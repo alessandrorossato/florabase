@@ -295,6 +295,23 @@ const shapes = {
     </>
   ),
   moon: <path d="M20.9 13.1A9 9 0 0 1 10.9 3.1a9 9 0 1 0 10 10Z" />,
+  // Journal actions (events/eventIcons.ts).
+  fruit: (
+    <>
+      <circle cx="7.5" cy="16.5" r="4" />
+      <circle cx="17" cy="15.5" r="3.5" />
+      <path d="M8 12.5C9 8 12 4 17 3M16.8 12C16 8.5 16.3 5.5 17 3" />
+    </>
+  ),
+  wilted: (
+    <>
+      <path d="M7 21h10M12 21v-9c0-7 7-7 7-1" />
+      <path d="M19 11c-2.5 1.5-3 4-2 6 2.5-.5 4-3 2-6ZM12 16c-3-1.5-6-.5-7.5 3 3 .5 6-.5 7.5-3Z" />
+    </>
+  ),
+  bin: <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6" />,
+  split: <path d="M12 21v-8M12 13 5 5M12 13l7-8M5 10V5h5M19 10V5h-5" />,
+  merge: <path d="m5 3 7 8 7-8M12 11v10M8 17l4 4 4-4" />,
 } satisfies Record<string, ReactNode>;
 export type IconName = keyof typeof shapes;
 

@@ -10,8 +10,13 @@ that group, and reverse an operation.
 
 1. Open your Florabase address in your browser.
 2. Enter your owner **Login name** and **Password**, then click **Sign in**.
-3. You land on **Today**, your daily workspace. On a brand-new database, every counter starts at
-   `0`:
+3. You land on **Today**, your daily workspace. On a brand-new database a short 11-step guided tour
+   starts automatically to introduce **Record** and its guided workflows, the four workspaces, **Plants**
+   as an example section, **Enrichment**, **Settings → Data sources**, **Sourcing**, **Schedule**,
+   **Print labels** and **Import / Export**, ending with quick links to **Add your first
+   species** or **Import a spreadsheet**. You can skip it anytime or start it again later from
+   **Settings → Help**. When you finish or close it, Florabase asks once whether to turn on online
+   enrichment. On an empty database, every counter starts at `0`:
    - **Next work** shows **Overdue** (`0`), **Due today** (`0`), and **Next 7 days** (`0`), with the
      message: *"No planned activities. Schedule work when your collection needs it."*
    - **Recent activity** shows: *"No recent activity. Journal observations and recorded operations

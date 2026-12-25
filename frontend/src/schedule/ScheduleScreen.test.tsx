@@ -105,8 +105,13 @@ test("active intentions show explicit due day, overdue and Activity purpose", as
     await screen.findByRole("button", { name: "Repot basil" }),
   ).toBeVisible();
   expect(api.listSchedule).toHaveBeenCalledTimes(1);
-  expect(screen.getByText("Overdue", { selector: "strong" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Overdue" })).toBeVisible();
+  const overdue = screen.getByRole("region", { name: "Overdue" });
+  expect(
+    within(overdue).getByRole("heading", { name: "Overdue" }),
+  ).toBeVisible();
+  // The lateness is said once, as a day count, beside the date it was due.
+  expect(within(overdue).getByText("2026-10-01")).toBeVisible();
+  expect(within(overdue).getByText(/^\d+ days? overdue$/)).toBeVisible();
   expectHeadingOrder();
   expect(
     screen.getByText("Future work planned for your collection."),
@@ -115,6 +120,21 @@ test("active intentions show explicit due day, overdue and Activity purpose", as
     "href",
     `#/plants/${id}`,
   );
+});
+test("work due today sits in its own section and says so once", async () => {
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+  vi.mocked(api.listSchedule).mockResolvedValue(
+    page([item({ due_on: today, overdue: false })]),
+  );
+  mount();
+  const section = await screen.findByRole("region", { name: "Today" });
+  expect(within(section).getAllByText(/due today/i)).toHaveLength(1);
+  expect(
+    screen.queryByRole("region", { name: "Overdue" }),
+  ).not.toBeInTheDocument();
 });
 test("create a concrete future intention without any Event", async () => {
   const u = userEvent.setup();
@@ -727,7 +747,7 @@ test("terminal calendar evidence uses explicit state and no completion actions",
   );
   const drawer = screen.getByRole("dialog");
   expect(
-    within(drawer).getByText("Cancelled", { selector: "strong" }),
+    within(drawer).getByText("Cancelled", { selector: ".ui-badge" }),
   ).toBeVisible();
   expect(
     within(drawer).queryByRole("button", { name: "Complete Repot basil" }),

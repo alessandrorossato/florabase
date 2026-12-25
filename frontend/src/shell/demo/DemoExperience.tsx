@@ -2,28 +2,38 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 
+import { useOptionalAuth } from "../../auth/context";
+import { getT } from "../../i18n";
+import { shellCatalog } from "../../i18n/catalogs/shell";
+import { GuidedTour } from "../tour/GuidedTour";
+import { subscribeStartTour } from "../tour/tourTrigger";
+import type { TourNavigate } from "../tour/types";
 import "./demo.css";
 import { subscribeDemoReadOnlyBlocked } from "./readonlyNotice";
 import {
+  buildDemoTourSteps,
   DEMO_INSTALL_URL,
-  DEMO_TOUR_STEPS,
+  EMPTY_DEMO_TOUR_TARGETS,
   hasExplicitTourParam,
   readTourDismissed,
+  resolveDemoTourTargets,
   writeTourDismissed,
+  type DemoTourTargets,
 } from "./tourSteps";
-import { getT } from "../../i18n";
-import { shellCatalog } from "../../i18n/catalogs/shell";
+
 const t = getT(shellCatalog);
 
 export interface DemoExperienceProps {
-  onNavigate: (href: string) => void;
+  onNavigate: TourNavigate;
 }
 
 export function DemoExperience({ onNavigate }: DemoExperienceProps) {
+  const auth = useOptionalAuth();
   const [tourOpen, setTourOpen] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     if (hasExplicitTourParam(window.location.search, window.location.hash)) {
@@ -31,10 +41,12 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
     }
     return !readTourDismissed();
   });
-  const [stepIndex, setStepIndex] = useState(0);
+  const [restartToken, setRestartToken] = useState(0);
+  const [targets, setTargets] = useState<DemoTourTargets>(
+    EMPTY_DEMO_TOUR_TARGETS,
+  );
+  const targetsLoadedRef = useRef(false);
   const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
-  const tourTitleRef = useRef<HTMLHeadingElement>(null);
-  const tourStartedRef = useRef(false);
 
   // Subscribe during commit, not in a passive effect: once the banner is on screen a write can
   // already be answered with a demo 403, and a notice published before a passive effect ran
@@ -54,19 +66,23 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
     };
   }, []);
 
-  const currentStep = DEMO_TOUR_STEPS[stepIndex];
-
-  const goToStep = useCallback(
-    (nextIndex: number) => {
-      const clamped = Math.max(
-        0,
-        Math.min(DEMO_TOUR_STEPS.length - 1, nextIndex),
-      );
-      setStepIndex(clamped);
-      onNavigate(DEMO_TOUR_STEPS[clamped].href);
-    },
-    [onNavigate],
-  );
+  // Resolve the showcase fig record IDs at run time once when the tour opens.
+  useEffect(() => {
+    if (!tourOpen || targetsLoadedRef.current || !auth) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    void resolveDemoTourTargets(auth.capability, controller.signal).then(
+      (resolved) => {
+        if (cancelled) return;
+        targetsLoadedRef.current = true;
+        setTargets(resolved);
+      },
+    );
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [auth, tourOpen]);
 
   const dismissTour = useCallback(() => {
     setTourOpen(false);
@@ -76,38 +92,13 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
   const startTour = useCallback(() => {
     writeTourDismissed(false);
     setTourOpen(true);
-    goToStep(0);
-  }, [goToStep]);
+    setRestartToken((token) => token + 1);
+  }, []);
 
-  useEffect(() => {
-    if (!tourOpen) {
-      tourStartedRef.current = false;
-      return;
-    }
-    if (!tourStartedRef.current) {
-      tourStartedRef.current = true;
-      onNavigate(DEMO_TOUR_STEPS[stepIndex].href);
-    }
-    tourTitleRef.current?.focus();
-  }, [tourOpen, stepIndex, onNavigate]);
+  // Allow Settings → Help to start or restart the demo tour.
+  useEffect(() => subscribeStartTour(startTour), [startTour]);
 
-  useEffect(() => {
-    if (!tourOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        // Claim the Escape so Android Back (MOBILE-UX-001) only closes the tour.
-        event.preventDefault();
-        dismissTour();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [tourOpen, dismissTour]);
-
-  const isFirst = stepIndex === 0;
-  const isLast = stepIndex === DEMO_TOUR_STEPS.length - 1;
+  const steps = useMemo(() => buildDemoTourSteps(targets), [targets]);
 
   return (
     <>
@@ -161,117 +152,13 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
       )}
 
       {tourOpen && (
-        <aside
-          className="demo-tour"
-          role="region"
-          aria-label={t("demoExperience.interactiveGuidedTour")}
-        >
-          <div className="demo-tour__header">
-            <div>
-              <p className="demo-tour__eyebrow">
-                {t("demoExperience.stepOf", {
-                  value: String(stepIndex + 1),
-                  length: String(DEMO_TOUR_STEPS.length),
-                  workspaceLabel: currentStep.workspaceLabel,
-                })}
-              </p>
-              <h2 className="demo-tour__title" ref={tourTitleRef} tabIndex={-1}>
-                {currentStep.title}
-              </h2>
-            </div>
-            <button
-              type="button"
-              className="demo-tour__close"
-              aria-label={t("demoExperience.closeGuidedTour")}
-              onClick={dismissTour}
-            >
-              ×
-            </button>
-          </div>
-
-          <div
-            className="demo-tour__dots"
-            role="group"
-            aria-label={t("demoExperience.tourProgress")}
-          >
-            {DEMO_TOUR_STEPS.map((step, index) => (
-              <button
-                key={step.id}
-                type="button"
-                className={`demo-tour__dot${
-                  index === stepIndex
-                    ? " demo-tour__dot--current"
-                    : index < stepIndex
-                      ? " demo-tour__dot--done"
-                      : ""
-                }`}
-                aria-label={t("demoExperience.goToStep", {
-                  value: String(index + 1),
-                  title: step.title,
-                })}
-                aria-current={index === stepIndex ? "step" : undefined}
-                onClick={() => {
-                  goToStep(index);
-                }}
-              />
-            ))}
-          </div>
-
-          <p className="demo-tour__body">{currentStep.body}</p>
-          <p className="demo-tour__hint">{currentStep.hint}</p>
-
-          <div className="demo-tour__footer">
-            <button
-              type="button"
-              className="button--quiet"
-              onClick={dismissTour}
-            >
-              {t("demoExperience.skipTour")}
-            </button>
-            <div className="demo-tour__nav">
-              {!isFirst && (
-                <button
-                  type="button"
-                  className="button--secondary"
-                  onClick={() => {
-                    goToStep(stepIndex - 1);
-                  }}
-                >
-                  {t("demoExperience.back")}
-                </button>
-              )}
-              {isLast ? (
-                <>
-                  <a
-                    className="button-link button--primary demo-banner__install"
-                    href={DEMO_INSTALL_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t("demoExperience.installFlorabase")}
-                  </a>
-                  <button
-                    className="button--primary"
-                    type="button"
-                    onClick={dismissTour}
-                  >
-                    {t("demoExperience.exploreFreely")}
-                  </button>
-                </>
-              ) : (
-                <button
-                  className="button--primary"
-                  type="button"
-                  onClick={() => {
-                    goToStep(stepIndex + 1);
-                  }}
-                >
-                  {t("demoExperience.next")}
-                </button>
-              )}
-            </div>
-          </div>
-        </aside>
+        <GuidedTour
+          steps={steps}
+          onNavigate={onNavigate}
+          onClose={dismissTour}
+          onComplete={dismissTour}
+          restartToken={restartToken}
+        />
       )}
     </>
   );

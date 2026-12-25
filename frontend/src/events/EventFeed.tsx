@@ -11,6 +11,8 @@ import {
   measurementText,
   phenophaseLabels,
 } from "./eventData";
+import { ActionIcon } from "../components/ActionIcon";
+import { eventIcons } from "./eventIcons";
 import { getT } from "../i18n";
 import { eventsCatalog } from "../i18n/catalogs/events";
 import { dateTimeFormat } from "../i18n/format";
@@ -140,6 +142,7 @@ export function EventFeed({
             </time>
             <div className="journal-content">
               <div className="activity-row-heading">
+                <ActionIcon name={eventIcons[event.kind]} />
                 {eventSourceLabel(event) && (
                   <StatusBadge>{eventSourceLabel(event)}</StatusBadge>
                 )}

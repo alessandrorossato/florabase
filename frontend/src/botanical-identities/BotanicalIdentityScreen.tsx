@@ -239,6 +239,8 @@ function IdentityDetails({
   // Focus the title in the commit that mounts it: a passive effect ran a task later and
   // could take focus back from a control the user (or a test) had already reached.
   useLayoutEffect(() => {
+    // The guided tour opens this page under its own card and keeps the reader there.
+    if (document.activeElement?.closest("[data-keeps-focus]")) return;
     titleRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, []);

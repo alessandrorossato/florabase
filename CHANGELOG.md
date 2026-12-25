@@ -9,6 +9,13 @@ to know.
 
 ### Added
 
+- **Guided tour for first sign-in and the public demo (`TOUR-001`):** new self-hosted installations
+  show a short 11-step guided tour on first sign-in that highlights **Record** and the workspace
+  navigation, introduces an example section, enrichment, sourcing, the schedule, printed labels and import / export, and finishes with links to add your first
+  species or import a spreadsheet. The online enrichment question now comes after the tour. The public demo now follows a real fig across its species page,
+  plant journal, lineage and species distribution map, with the plants gallery, an enriched article, a
+  sowing, all photos, the Journal, the schedule, orders and acquisitions along the way. Both journeys can be started again
+  anytime from **Settings → Help**.
 - **The article in all your languages (`ENRICHMENT-010`):** choose up to 10 **Languages** by name in
   **Settings → Data sources**. Online enrichment then saves the Wikipedia article in each of them,
   when there is one, and **About** shows a button for each language, which also works offline. For
@@ -24,6 +31,13 @@ to know.
 
 ### Changed
 
+- **Clearer Overdue and Today in Schedule:** each section is now a card with its own heading, amber for
+  Overdue and the palette's main colour (green by default) for Today, without the heavy coloured lines. Each activity says once how late or
+  how soon it is, beside its date.
+- **Each action has its own icon:** the Journal of identities, plants and plant groups, the Almanac and
+  Schedule now show an icon for the kind of action beside its name, the same one everywhere. Planned
+  and cancelled work has a dashed outline. On the Journal page, fruiting, death, loss, discarded,
+  extraction and reintegration no longer share an icon with another action.
 - **Species distribution draws smooth areas from finer GBIF data (`MAPS-DISTRIBUTION-003`):**
   refreshing a species from GBIF now fetches zoom-4 tiles into a ~28 km regional grid (filling the
   regular gaps that appeared across Europe and northern latitudes) and draws the five density
