@@ -2,6 +2,14 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Batch `beta17-e`: adjustments from the pass on DEV
+
+- Sources, stacked in this order: `fix/dev-i18n-catalogs`, `fix/record-wfo-link-main` and
+  `fix/enrichment-sources-visible`, on main after PR #325. The last one also carries the maps changes of
+  `fix/maps-wheel-and-land-main`. No migration and no API change.
+- Each source was reviewed on its own. An earlier batch, `beta17-d`, was replaced before its FULL gate and
+  never delivered.
+
 ## 2026-12-25 — A long name no longer hides the Enrichment sources (`fix/enrichment-sources-visible`)
 
 - Found by the operator on DEV: Explore > Enrichment listed only the names. The sources were still in

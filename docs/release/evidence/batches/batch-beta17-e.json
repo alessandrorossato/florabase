@@ -1,0 +1,76 @@
+{
+  "base": "ab0982d01cb1683e61ec1a49c4740a497d3735c1",
+  "bootstrap": "ab0982d01cb1683e61ec1a49c4740a497d3735c1",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta17-e",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones."
+  },
+  "sources": [
+    {
+      "base": "ab0982d01cb1683e61ec1a49c4740a497d3735c1",
+      "branch": "fix/dev-i18n-catalogs",
+      "claim": "ec8a3067c7f4",
+      "commits": [
+        "1e6714d22f8ce87730cd8b795678a9f364e5768f"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "DEV-I18N-001",
+      "merge": "de6406f273ea59990a1f09b8a712ae18bdd20c33",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "1e6714d22f8ce87730cd8b795678a9f364e5768f",
+      "writer": "claude-dev-i18n"
+    },
+    {
+      "base": "ab0982d01cb1683e61ec1a49c4740a497d3735c1",
+      "branch": "fix/record-wfo-link-main",
+      "claim": "a7d71ebf4443",
+      "commits": [
+        "1e6714d22f8ce87730cd8b795678a9f364e5768f",
+        "79dc096ed4c006700c1947a51ce66536c5c5fbc9",
+        "4515bc8309fa4d5078a89fdcc12bb2bdd773700a",
+        "239137affdb1a3960f8eaf4a28034bd72859d924"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "RECORD-WFO-001",
+      "merge": "b6452f1cb11b62b7d5700425547b4dc1d9a0a883",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "239137affdb1a3960f8eaf4a28034bd72859d924",
+      "writer": "claude-batch17-wfo"
+    },
+    {
+      "base": "ab0982d01cb1683e61ec1a49c4740a497d3735c1",
+      "branch": "fix/enrichment-sources-visible",
+      "claim": "9b2324523f5b",
+      "commits": [
+        "1e6714d22f8ce87730cd8b795678a9f364e5768f",
+        "79dc096ed4c006700c1947a51ce66536c5c5fbc9",
+        "4515bc8309fa4d5078a89fdcc12bb2bdd773700a",
+        "239137affdb1a3960f8eaf4a28034bd72859d924",
+        "5d66c445828cb93df6b02dbe4ce479ddeeae4e39",
+        "bc295f19d48ebea5c07d7f6931a98271705742ca",
+        "345af6af77858127a8a85a3087eef09bc9123f22",
+        "ca5f9351f113c03361fb10ea579ff8b419f763c3",
+        "c3ad64fbec5b106e4dd68ad67c1e4c9ecff34387",
+        "4e15019aead192f48029f8823d1470710f4a76fd"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "ENRICHMENT-VIEW-001",
+      "merge": "3531f8d54683f682b2dc6ae714a3f9f4742e4b75",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "4e15019aead192f48029f8823d1470710f4a76fd",
+      "writer": "claude-batch17-sources"
+    }
+  ],
+  "summary": "Maps, WFO link and Enrichment list fixes",
+  "version": 1
+}
