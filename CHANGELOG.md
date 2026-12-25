@@ -7,17 +7,54 @@ to know.
 
 ## Unreleased
 
+This version has a database migration (`20261224_0064`). It only adds tables. Going back to beta.16
+is refused while notes written in **About** exist, so that they are not lost.
+
+### Added
+
+- **Read about a species (`ENRICHMENT-009`):** a botanical identity has a new **About** tab with the
+  Wikipedia article of the species, arranged by topic: history and name, uses, particular features,
+  description, cultivation, distribution and classification. The article is saved on your server, so
+  the app can show it offline. The tab always names the article, its authors, the licence and the
+  version, and looks for a newer one only when you ask. **My notes** holds your own text, which no
+  update touches. It works when online enrichment is on; for identities you already have, open
+  **About** and press **Get the article**, or use **Refresh all sources**.
+
 ### Changed
 
 - **Provenance sites looks and works like the maps:** key numbers, a larger map and the list beside it.
   A number narrows the list and the map, for example to the sites **Without coordinates**. A chosen
   site opens beside the map instead of under it. On a phone, tapping a point opens its site.
+- **Clicking outside a form window:** every form window now closes on a click outside it. If you
+  changed something it asks first, and it never closes while saving. Pot on, new identity,
+  germination, plant transfer, re-identify, photo and media details, provenance site and saved views
+  did not close before; crosses, Move, acquisitions, bulk care, linking media and the phone's shared
+  and scanned photos closed without asking. Selecting text and releasing outside no longer closes one.
+- **Spreadsheet import reads semicolon CSV files**, as Excel writes them in Italy and other
+  countries. In such a file `2,5` is read as 2.5, and a quantity such as `1.000` is reported as
+  unclear, with the ways to write it, instead of being guessed. Save the file as CSV UTF-8. The advanced per-type CSV import still
+  uses commas.
+- **Recheck all** in Taxonomy counts records you excluded from WFO on their own, no longer as
+  “Already resolved”.
 
 ### Fixed
 
 - **Native ranges on a phone or a narrow window:** the controls above the map wrap onto more lines
   when there is no room for them. With a species chosen, the label of **Clear selection** no longer
   breaks into single letters and pushes the map down.
+- After deleting a plant, group, sowing, seed lot or cuttings lot, the page you return to now says
+  what was deleted.
+- A record whose label has no letters or digits, such as `***`, can be deleted together with its
+  dependent records: type the label exactly as it is.
+- **Wikidata finds species again without a World Flora Online link:** GBIF changed the form of its
+  keys, so Wikidata, Wikipedia and photo suggestions reported "not found" for new GBIF links. A busy
+  Wikidata search is no longer reported as "not found" either. Use **Refresh all sources** on the
+  affected identities.
+- **A renamed identity no longer keeps the old species' data sources:** Wikidata, Wikipedia and photo
+  suggestions used the World Flora Online or GBIF link of the old name. They now say that the link
+  is for another name, and work again once World Flora Online is linked to the present one. The same
+  goes for a GBIF link you confirmed by hand when neither its name nor its accepted name is the
+  identity's.
 
 ## v0.1.0-beta.16 — 2026-12-24
 

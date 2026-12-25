@@ -290,8 +290,10 @@ below it, in the closed block **Advanced: CSV files by item type**.
 
 1. **Prepare**: Plant, Plant group or Seed lot, with the useful columns, an example table and
    **Download example** (a static `.xlsx` per row type, `frontend/src/import-export/examples/`).
-2. **Upload** a `.csv` or `.xlsx` file; pick the sheet and the header row when needed. A CSV must be
-   separated by commas: a semicolon file is read as one column.
+2. **Upload** a `.csv` or `.xlsx` file; pick the sheet and the header row when needed. A CSV may
+   be separated by commas or semicolons: the header row decides, and the data rows settle a header
+   that contains both. In a semicolon file a quantity such as `2,5` is read as 2.5, while `1.000`
+   and `1,000` are reported as unclear. The per-type CSV import still accepts commas only.
 3. **Columns**: each column shows sample values and a Florabase field (or Ignore). Scientific name is
    required and a field can be used once. The last mapping for the same headers and row type is
    remembered in this browser only.

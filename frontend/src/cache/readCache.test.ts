@@ -34,6 +34,7 @@ describe("OFFLINE-READ-001 copies for an unreachable server", () => {
       "/api/v1/plants",
       `/api/v1/plants/${record}/events`,
       `/api/v1/botanical-identities/${record}/usage`,
+      `/api/v1/botanical-identities/${record}/about`,
       `/api/v1/botanical-identities/${record}/profile/native-ranges`,
       `/api/v1/botanical-identities/${record}/profile/enrichment/wcvp`,
       `/api/v1/botanical-identities/${record}/enrichment-sources`,
@@ -48,6 +49,7 @@ describe("OFFLINE-READ-001 copies for an unreachable server", () => {
       "/api/v1/backups",
       `/api/v1/plants/${record}/delete-preview`,
       `/api/v1/botanical-identities/${record}/enrichment-sources/diagnostics`,
+      `/api/v1/botanical-identities/${record}/about/notes`,
       `/api/v1/botanical-identities/${record}/reconciliation/correct-name`,
     ])
       expect(isOfflineReadable(path), path).toBe(false);
@@ -310,7 +312,16 @@ describe("READ-CACHE-001 read cache", () => {
     await expect(
       cachedRead(SCOPE_A, PATH, () => Promise.resolve(["new"])),
     ).resolves.toEqual(["new"]);
+    // The read saves its copy when the page is idle. Storage must refuse that one too: once
+    // restored it would keep it.
+    await vi.waitFor(
+      () => {
+        expect(full).toHaveBeenCalledTimes(1);
+      },
+      { timeout: 5_000 },
+    );
     await writeCached(SCOPE_A, PATH, ["new"]);
+    expect(full).toHaveBeenCalledTimes(2);
     full.mockRestore();
     expect(await readCached(SCOPE_A, PATH)).toBeUndefined();
   });

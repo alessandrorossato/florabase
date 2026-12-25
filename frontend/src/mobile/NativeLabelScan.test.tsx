@@ -1,5 +1,13 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { answerDiscard, clickOutside } from "../test/discard";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { AuthContext, type AuthContextValue } from "../auth/context";
@@ -436,16 +444,21 @@ test("post-scan Take photo retries on upload failure and rejects unsupported tar
   ).toBeNull();
 
   let attempt = 0;
+  let failFirst: () => void = () => undefined;
   fetch.mockImplementation((path: string, init?: RequestInit) => {
     if (init?.method === "POST" && path.endsWith("/photos/local")) {
       attempt += 1;
       if (attempt === 1) {
-        return Promise.resolve(
-          new Response(JSON.stringify({ detail: "Unavailable" }), {
-            status: 503,
-            headers: { "Content-Type": "application/json" },
-          }),
-        );
+        return new Promise((resolve) => {
+          failFirst = () => {
+            resolve(
+              new Response(JSON.stringify({ detail: "Unavailable" }), {
+                status: 503,
+                headers: { "Content-Type": "application/json" },
+              }),
+            );
+          };
+        });
       }
       return Promise.resolve(
         new Response(
@@ -496,7 +509,17 @@ test("post-scan Take photo retries on upload failure and rejects unsupported tar
     },
   );
   await user.upload(cameraInput, photo);
+  await within(sheet).findByRole("button", { name: "Save photo" });
+  clickOutside(sheet);
+  await answerDiscard(user, "keep");
   await user.click(within(sheet).getByRole("button", { name: "Save photo" }));
+  // Nothing closes the sheet while the photo is being saved.
+  clickOutside(sheet);
+  expect(screen.getAllByRole("dialog")).toEqual([sheet]);
+  await waitFor(() => {
+    expect(attempt).toBe(1);
+  });
+  failFirst();
 
   const retryButton = await within(sheet).findByRole("button", {
     name: "Retry photo",

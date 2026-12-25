@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import {
   cleanup,
   fireEvent,
@@ -944,4 +945,26 @@ test("compact drop zone validates dropped photos, preselects the dropped file, n
     expect(uploaded).toBeInstanceOf(File);
     expect((uploaded as File).name).toBe("packet-front.jpg");
   });
+});
+
+test("the photo form closes on a click outside and asks once something changed", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json([]));
+  const user = userEvent.setup();
+  renderSection();
+  const add = await screen.findByRole("button", { name: "Add new media" });
+  await user.click(add);
+  clickOutside(screen.getByRole("dialog"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(add);
+  await user.type(screen.getByLabelText(/Caption/), "New leaf");
+  clickOutside(screen.getByRole("dialog"));
+  await answerDiscard(user, "keep");
+  expect(screen.getByLabelText(/Caption/)).toHaveValue("New leaf");
+  clickOutside(screen.getByRole("dialog"));
+  await answerDiscard(user, "discard");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  // The next form starts clean.
+  await user.click(add);
+  clickOutside(screen.getByRole("dialog"));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

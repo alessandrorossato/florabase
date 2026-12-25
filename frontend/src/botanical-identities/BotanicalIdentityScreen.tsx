@@ -35,7 +35,10 @@ import { useDirectoryPagination } from "../components/useDirectoryPagination";
 import { DirectorySortSelect } from "../components/DirectorySort";
 import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
-import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import {
+  useFormDismissal,
+  useUnsavedChangesGuard,
+} from "../components/useUnsavedChangesGuard";
 import { EmptyState } from "../components/WorkspaceUI";
 import { componentsCatalog } from "../i18n/catalogs/components";
 import { SavedViews } from "../saved-views/SavedViews";
@@ -51,6 +54,7 @@ import {
   type IdentityNameSuggestion,
 } from "./identityNameForm";
 import { IdentityNameFields } from "./IdentityNameFields";
+import { IdentityAbout } from "./IdentityAbout";
 import { IdentityMaps } from "./IdentityMaps";
 import { IdentityMedia } from "./IdentityMedia";
 import { IdentitySourceAction } from "./IdentitySourceAction";
@@ -866,6 +870,10 @@ function IdentityDetails({
               label: t("botanicalIdentityScreen.tabOverview"),
             },
             {
+              id: "about" as const,
+              label: t("botanicalIdentityScreen.tabAbout"),
+            },
+            {
               id: "collection" as const,
               label: t("botanicalIdentityScreen.tabCollection"),
               count: collectionTotal,
@@ -1493,6 +1501,20 @@ function IdentityDetails({
                 })()}
               </section>
             )}
+            {tab === "about" && (
+              <section
+                id="panel-about"
+                className="detail-tab-panel"
+                role="tabpanel"
+                aria-labelledby="tab-about"
+              >
+                <IdentityAbout
+                  key={identity.id}
+                  identity={identity}
+                  csrfToken={csrfToken}
+                />
+              </section>
+            )}
             {tab === "reference" && (
               <section
                 id="panel-reference"
@@ -1800,11 +1822,16 @@ export function BotanicalIdentityScreen({
   const pending =
     createState.status === "submitting" ||
     createState.status === "loading-existing";
-  const dismissCreation = () => {
-    if (pending) return;
-    resetCreation();
-    closeCreation();
-  };
+  const { dismiss: dismissCreation, discardDialog } = useFormDismissal({
+    open: creationExpanded,
+    busy: pending,
+    isDirty: () =>
+      JSON.stringify(createNames) !== JSON.stringify(blankIdentityNames()),
+    onClose: () => {
+      resetCreation();
+      closeCreation();
+    },
+  });
 
   useEffect(() => {
     if (!authorized) return;
@@ -2456,6 +2483,7 @@ export function BotanicalIdentityScreen({
             <TaskDialog
               className="context-dialog identity-create-dialog"
               title={t("botanicalIdentityScreen.createABotanicalIdentity")}
+              dismissOnBackdrop
               onClose={dismissCreation}
             >
               <div ref={creationPanelRef}>
@@ -2551,6 +2579,7 @@ export function BotanicalIdentityScreen({
               </div>
             </TaskDialog>
           )}
+          {discardDialog}
         </div>
       </DirectoryWorkspace>
     </section>

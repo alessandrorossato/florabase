@@ -104,7 +104,7 @@ class BulkCatalogAddEntry(BaseModel):
     existing_identity_updated_at: datetime | None = None
     wfo_status: BulkWfoStatus
     wcvp_status: BulkWcvpStatus
-    wcvp_classifier_outcome: ProviderOutcomeKind | None = None
+    wcvp_classifier_outcome: ProviderOutcomeKind | Literal["source_disabled"] | None = None
     wcvp_reason_codes: list[str] = Field(default_factory=list)
     native_range_status: BulkNativeRangeStatus
     origin_distribution_status: BulkOriginDistributionStatus = "not_applicable"

@@ -5,6 +5,7 @@ import { ApiError } from "../auth/api";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import { LotPage } from "../ui-pages/Cuttings/CuttingDetails";
+import { DeletedNotice } from "./DeletedNotice";
 import { MaterialDeleteDialog } from "./MaterialDeleteDialog";
 
 let auth: AuthContextValue;
@@ -23,6 +24,7 @@ describe("MaterialDeleteDialog", () => {
     const onDeleted = vi.fn();
     render(
       <AuthContext.Provider value={auth}>
+        <DeletedNotice address="" />
         <MaterialDeleteDialog
           recordLabel="PL-001 (Passiflora edulis)"
           recordHref="#/plants/01900000-0000-7000-8000-000000000001"
@@ -42,6 +44,9 @@ describe("MaterialDeleteDialog", () => {
     );
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onDeleted).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText("PL-001 (Passiflora edulis) deleted."),
+    ).toBeVisible();
   });
 
   it("renders deep links only for navigable blocker kinds and text only for receipts/identifications", async () => {
@@ -271,6 +276,27 @@ describe("MaterialDeleteDialog cascade preview", () => {
     expect(
       new Headers(deletion?.init?.headers).get("X-Delete-Preview-Token"),
     ).toBe("v1:abc");
+  });
+
+  it("asks for a label without letters or digits exactly as it is", async () => {
+    const user = userEvent.setup();
+    const preview = cascadePreview();
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        json({ ...preview, root: { ...preview.root, label: "***" } }),
+      ),
+    );
+    renderCascade();
+    const input = await screen.findByLabelText("Type *** to confirm");
+    const confirm = screen.getByRole("button", { name: "Delete permanently" });
+    expect(confirm).toBeDisabled();
+    for (const other of [" ", "**", "---", "a"]) {
+      await user.type(input, other);
+      expect(confirm).toBeDisabled();
+      await user.clear(input);
+    }
+    await user.type(input, " *** ");
+    expect(confirm).toBeEnabled();
   });
 
   it("offers a refreshed preview after a stale token", async () => {

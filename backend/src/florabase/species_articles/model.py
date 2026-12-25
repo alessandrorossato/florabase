@@ -1,0 +1,96 @@
+from datetime import datetime
+from uuid import UUID, uuid7
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from florabase.db.base import Base
+
+MAX_NOTES_LENGTH = 20_000
+
+
+class SpeciesArticle(Base):
+    """One Wikipedia article as plain text, shared by every identity that points to it."""
+
+    __tablename__ = "species_articles"
+    __table_args__ = (
+        UniqueConstraint("language", "page_id", name="uq_species_articles_language_page"),
+        CheckConstraint("language ~ '^[a-z]{2,3}$'", name="ck_species_articles_language"),
+        CheckConstraint("page_id > 0 AND revision_id > 0", name="ck_species_articles_ids"),
+        CheckConstraint("btrim(title) <> ''", name="ck_species_articles_title"),
+        CheckConstraint("source_url ~ '^https://'", name="ck_species_articles_source_url"),
+        CheckConstraint("jsonb_typeof(sections) = 'array'", name="ck_species_articles_sections"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(), primary_key=True, default=uuid7)
+    language: Mapped[str] = mapped_column(String(3), nullable=False)
+    page_id: Mapped[int] = mapped_column(BigInteger(), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    revision_id: Mapped[int] = mapped_column(BigInteger(), nullable=False)
+    revision_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    source_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    licence_label: Mapped[str] = mapped_column(String(120), nullable=False)
+    licence_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    lead: Mapped[str] = mapped_column(Text(), nullable=False)
+    # Ordered [{"heading": str, "level": int, "text": str}], as the article has them.
+    sections: Mapped[list[dict[str, object]]] = mapped_column(JSONB(), nullable=False)
+
+
+class IdentityArticle(Base):
+    """The article an identity reads in one language.
+
+    It keeps the name and the Wikidata item it was chosen for: once the identity is another species,
+    the article is not shown any more.
+    """
+
+    __tablename__ = "identity_articles"
+
+    botanical_identity_id: Mapped[UUID] = mapped_column(
+        Uuid(),
+        ForeignKey(
+            "botanical_identities.id", name="fk_identity_articles_identity", ondelete="CASCADE"
+        ),
+        primary_key=True,
+    )
+    language: Mapped[str] = mapped_column(String(3), primary_key=True)
+    article_id: Mapped[UUID] = mapped_column(
+        Uuid(),
+        ForeignKey("species_articles.id", name="fk_identity_articles_article", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    scientific_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    wikidata_item: Mapped[str] = mapped_column(String(32), nullable=False)
+
+
+class IdentityNotes(Base):
+    """The owner's own text about an identity. No source and no refresh ever writes it."""
+
+    __tablename__ = "identity_notes"
+    __table_args__ = (
+        CheckConstraint(
+            f"btrim(text) <> '' AND char_length(text) <= {MAX_NOTES_LENGTH}",
+            name="ck_identity_notes_text",
+        ),
+    )
+
+    botanical_identity_id: Mapped[UUID] = mapped_column(
+        Uuid(),
+        ForeignKey(
+            "botanical_identities.id", name="fk_identity_notes_identity", ondelete="CASCADE"
+        ),
+        primary_key=True,
+    )
+    text: Mapped[str] = mapped_column(Text(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

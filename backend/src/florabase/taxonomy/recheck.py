@@ -728,7 +728,7 @@ def preview_recheck(
     for identity, _retained in target_rows:
         match = results_by_id[identity.id]
         if (identity.id, "wfo") in excluded:
-            counts.ok += 1
+            counts.excluded += 1
             continue
         wfo_link = wfo_links.get(identity.id)
         wcvp_link = wcvp_links.get(identity.id)

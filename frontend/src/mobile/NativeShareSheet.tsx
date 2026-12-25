@@ -15,6 +15,7 @@ import {
 import { useAuth } from "../auth/context";
 import { getConfiguredServerUrl } from "../auth/transport";
 import { Icon } from "../components/Icon";
+import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { TaskDialog } from "../components/TaskDialog";
 import { useWhatsNewBlocker } from "../whats-new/deferral";
 import { handOffSharedPhoto } from "../field-capture/sharedPhoto";
@@ -397,215 +398,224 @@ function NativeShareSheetBody({
     }
   }
 
+  const { dismiss, discardDialog } = useFormDismissal({
+    busy: saving,
+    isDirty: () => caption !== "" || selected !== null,
+    onClose: onCancel,
+  });
+
   return (
-    <TaskDialog
-      title={t("nativeShareSheet.addSharedPhoto")}
-      className="wb-sheet native-share-sheet"
-      onClose={() => {
-        if (!saving) onCancel();
-      }}
-      dismissOnBackdrop
-    >
-      <div className="wb-sheet__header">
-        <h2>{t("nativeShareSheet.addSharedPhoto")}</h2>
-        <button
-          type="button"
-          className="button--secondary"
-          disabled={saving}
-          onClick={onCancel}
-        >
-          {t("nativeShareSheet.close")}
-        </button>
-      </div>
-
-      <div className="native-share-sheet__preview">
-        <img
-          src={share.previewUrl}
-          alt={t("nativeShareSheet.previewAlt", { filename: share.filename })}
-        />
-        <div className="native-share-sheet__meta">
-          <p className="native-share-sheet__filename">{share.filename}</p>
-          <p className="field-help">{formatByteSize(share.sizeBytes)}</p>
-        </div>
-      </div>
-
-      {hasFieldCapture && (
-        <div className="actions">
+    <>
+      <TaskDialog
+        title={t("nativeShareSheet.addSharedPhoto")}
+        className="wb-sheet native-share-sheet"
+        onClose={dismiss}
+        dismissOnBackdrop
+      >
+        <div className="wb-sheet__header">
+          <h2>{t("nativeShareSheet.addSharedPhoto")}</h2>
           <button
             type="button"
             className="button--secondary"
             disabled={saving}
-            onClick={() => void startFieldCapture()}
+            onClick={dismiss}
           >
-            <Icon name="camera" />
-            {t("nativeShareSheet.startFieldCapture")}
+            {t("nativeShareSheet.close")}
           </button>
         </div>
-      )}
 
-      <form onSubmit={(event) => void handleSubmit(event)}>
-        <h3 className="native-share-sheet__subheading">
-          {t("nativeShareSheet.attachToExistingRecord")}
-        </h3>
+        <div className="native-share-sheet__preview">
+          <img
+            src={share.previewUrl}
+            alt={t("nativeShareSheet.previewAlt", { filename: share.filename })}
+          />
+          <div className="native-share-sheet__meta">
+            <p className="native-share-sheet__filename">{share.filename}</p>
+            <p className="field-help">{formatByteSize(share.sizeBytes)}</p>
+          </div>
+        </div>
 
-        {selected ? (
-          <div className="native-share-sheet__selected">
-            <div>
-              <p className="native-share-sheet__selected-title">
-                {t("nativeShareSheet.selectedRecord", {
-                  title: selected.title,
-                })}
-              </p>
-              {selected.detail && (
-                <p className="field-help">{selected.detail}</p>
-              )}
-            </div>
+        {hasFieldCapture && (
+          <div className="actions">
             <button
               type="button"
               className="button--secondary"
               disabled={saving}
-              onClick={() => {
-                setSelected(null);
-                setSaveError(null);
-              }}
+              onClick={() => void startFieldCapture()}
             >
-              {t("nativeShareSheet.changeRecord")}
+              <Icon name="camera" />
+              {t("nativeShareSheet.startFieldCapture")}
             </button>
           </div>
-        ) : (
-          <div className="native-share-sheet__finder">
-            <div className="field">
-              <label htmlFor={searchInputId}>
-                {t("nativeShareSheet.searchRecords")}
-              </label>
-              <input
-                id={searchInputId}
-                type="search"
-                value={query}
-                placeholder={t("nativeShareSheet.findRecordPlaceholder")}
-                disabled={saving}
-                onChange={(event) => {
-                  setQuery(event.currentTarget.value);
-                }}
-              />
-            </div>
-            <div className="actions">
+        )}
+
+        <form onSubmit={(event) => void handleSubmit(event)}>
+          <h3 className="native-share-sheet__subheading">
+            {t("nativeShareSheet.attachToExistingRecord")}
+          </h3>
+
+          {selected ? (
+            <div className="native-share-sheet__selected">
+              <div>
+                <p className="native-share-sheet__selected-title">
+                  {t("nativeShareSheet.selectedRecord", {
+                    title: selected.title,
+                  })}
+                </p>
+                {selected.detail && (
+                  <p className="field-help">{selected.detail}</p>
+                )}
+              </div>
               <button
                 type="button"
                 className="button--secondary"
-                disabled={scanning || saving}
-                onClick={() => void handleScanLabel()}
+                disabled={saving}
+                onClick={() => {
+                  setSelected(null);
+                  setSaveError(null);
+                }}
               >
-                <Icon name="tag" />
-                {scanning
-                  ? t("nativeShareSheet.scanning")
-                  : t("nativeShareSheet.orScanALabel")}
+                {t("nativeShareSheet.changeRecord")}
               </button>
             </div>
-            {scanOutcome && (
-              <div className="notice notice--error" role="alert">
-                <p>{scanMessage(scanOutcome)}</p>
-                {scanOutcome.kind === "denied" && scanOutcome.permanent && (
-                  <button
-                    type="button"
-                    className="button--secondary"
-                    onClick={() =>
-                      void openAppSettings().catch(() => undefined)
-                    }
-                  >
-                    <Icon name="settings" />
-                    {t("nativeLabelScan.openAndroidSettings")}
-                  </button>
-                )}
+          ) : (
+            <div className="native-share-sheet__finder">
+              <div className="field">
+                <label htmlFor={searchInputId}>
+                  {t("nativeShareSheet.searchRecords")}
+                </label>
+                <input
+                  id={searchInputId}
+                  type="search"
+                  value={query}
+                  placeholder={t("nativeShareSheet.findRecordPlaceholder")}
+                  disabled={saving}
+                  onChange={(event) => {
+                    setQuery(event.currentTarget.value);
+                  }}
+                />
               </div>
-            )}
-            {scanError && (
-              <p className="notice notice--error" role="alert">
-                {scanError}
-              </p>
-            )}
-            {searchError && (
-              <p className="notice notice--error" role="alert">
-                {searchError}
-              </p>
-            )}
-            {searching ? (
-              <p role="status">{t("nativeShareSheet.searching")}</p>
-            ) : query.trim().length < 2 ? (
-              <p className="field-help">{t("nativeShareSheet.typeToSearch")}</p>
-            ) : hits.length === 0 ? (
-              <p className="field-help">
-                {t("nativeShareSheet.noMatchingRecords")}
-              </p>
-            ) : (
-              <ul className="native-share-sheet__results">
-                {hits.map((hit) => (
-                  <li key={`${hit.kind}:${hit.id}`}>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="button--secondary"
+                  disabled={scanning || saving}
+                  onClick={() => void handleScanLabel()}
+                >
+                  <Icon name="tag" />
+                  {scanning
+                    ? t("nativeShareSheet.scanning")
+                    : t("nativeShareSheet.orScanALabel")}
+                </button>
+              </div>
+              {scanOutcome && (
+                <div className="notice notice--error" role="alert">
+                  <p>{scanMessage(scanOutcome)}</p>
+                  {scanOutcome.kind === "denied" && scanOutcome.permanent && (
                     <button
                       type="button"
-                      className="button--secondary native-share-sheet__result"
-                      disabled={saving}
-                      onClick={() => {
-                        setSelected({
-                          target: hit.kind,
-                          id: hit.id,
-                          title: hit.title,
-                          detail: hit.context || null,
-                          href: hit.href,
-                        });
-                        setSaveError(null);
-                      }}
+                      className="button--secondary"
+                      onClick={() =>
+                        void openAppSettings().catch(() => undefined)
+                      }
                     >
-                      <span>{hit.title}</span>
-                      {hit.context && (
-                        <span className="field-help">{hit.context}</span>
-                      )}
+                      <Icon name="settings" />
+                      {t("nativeLabelScan.openAndroidSettings")}
                     </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                  )}
+                </div>
+              )}
+              {scanError && (
+                <p className="notice notice--error" role="alert">
+                  {scanError}
+                </p>
+              )}
+              {searchError && (
+                <p className="notice notice--error" role="alert">
+                  {searchError}
+                </p>
+              )}
+              {searching ? (
+                <p role="status">{t("nativeShareSheet.searching")}</p>
+              ) : query.trim().length < 2 ? (
+                <p className="field-help">
+                  {t("nativeShareSheet.typeToSearch")}
+                </p>
+              ) : hits.length === 0 ? (
+                <p className="field-help">
+                  {t("nativeShareSheet.noMatchingRecords")}
+                </p>
+              ) : (
+                <ul className="native-share-sheet__results">
+                  {hits.map((hit) => (
+                    <li key={`${hit.kind}:${hit.id}`}>
+                      <button
+                        type="button"
+                        className="button--secondary native-share-sheet__result"
+                        disabled={saving}
+                        onClick={() => {
+                          setSelected({
+                            target: hit.kind,
+                            id: hit.id,
+                            title: hit.title,
+                            detail: hit.context || null,
+                            href: hit.href,
+                          });
+                          setSaveError(null);
+                        }}
+                      >
+                        <span>{hit.title}</span>
+                        {hit.context && (
+                          <span className="field-help">{hit.context}</span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          <div className="field">
+            <label htmlFor={captionInputId}>
+              {t("nativeShareSheet.caption")}
+            </label>
+            <textarea
+              id={captionInputId}
+              name="caption"
+              maxLength={2000}
+              value={caption}
+              disabled={saving}
+              onChange={(event) => {
+                setCaption(event.currentTarget.value);
+              }}
+            />
           </div>
-        )}
 
-        <div className="field">
-          <label htmlFor={captionInputId}>
-            {t("nativeShareSheet.caption")}
-          </label>
-          <textarea
-            id={captionInputId}
-            name="caption"
-            maxLength={2000}
-            value={caption}
-            disabled={saving}
-            onChange={(event) => {
-              setCaption(event.currentTarget.value);
-            }}
-          />
-        </div>
+          {saveError && (
+            <p className="notice notice--error" role="alert">
+              {saveError}
+            </p>
+          )}
 
-        {saveError && (
-          <p className="notice notice--error" role="alert">
-            {saveError}
-          </p>
-        )}
-
-        <div className="actions">
-          <button type="submit" disabled={!selected || saving}>
-            {saving
-              ? t("nativeShareSheet.saving")
-              : t("nativeShareSheet.savePhoto")}
-          </button>
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={saving}
-            onClick={onCancel}
-          >
-            {t("nativeShareSheet.cancel")}
-          </button>
-        </div>
-      </form>
-    </TaskDialog>
+          <div className="actions">
+            <button type="submit" disabled={!selected || saving}>
+              {saving
+                ? t("nativeShareSheet.saving")
+                : t("nativeShareSheet.savePhoto")}
+            </button>
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={saving}
+              onClick={dismiss}
+            >
+              {t("nativeShareSheet.cancel")}
+            </button>
+          </div>
+        </form>
+      </TaskDialog>
+      {discardDialog}
+    </>
   );
 }

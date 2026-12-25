@@ -60,11 +60,11 @@ from florabase.identifications.service import (
 )
 from florabase.lineage.cascade import (
     CascadeDeleteResult,
+    MaterialDeleteRefusal,
     add_delete_preview_route,
     cascade_delete_response,
 )
 from florabase.lineage.deletion import (
-    MaterialDeleteConflictResponse,
     MaterialHasDependentsError,
     MaterialNotFoundError,
     material_delete_conflict_http,
@@ -385,7 +385,7 @@ def update_lot(
     "/vegetative-lots/{lot_id}",
     status_code=204,
     operation_id="deleteVegetativeLot",
-    responses={200: {"model": CascadeDeleteResult}, 409: {"model": MaterialDeleteConflictResponse}},
+    responses={200: {"model": CascadeDeleteResult}, 409: {"model": MaterialDeleteRefusal}},
 )
 def delete_lot(
     lot_id: UUID,

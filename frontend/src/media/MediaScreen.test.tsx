@@ -1,3 +1,4 @@
+import { answerDiscard, clickOutside } from "../test/discard";
 import { selectDirectoryFilter } from "../test/directoryFilters";
 import {
   cleanup,
@@ -302,6 +303,8 @@ test.each(["plant", "supplier"] as const)(
       within(editor).getByLabelText("Display order for this item"),
       "7",
     );
+    clickOutside(editor);
+    await answerDiscard(user, "keep");
     await user.click(
       within(editor).getByRole("button", { name: "Save link details" }),
     );
@@ -426,6 +429,8 @@ test("Link existing picker reuses the asset ID with independent caption/order an
     screen.getByLabelText("Caption for this item"),
     "Evidence for A",
   );
+  clickOutside(screen.getByRole("dialog"));
+  await answerDiscard(user, "keep");
   await user.click(screen.getByRole("button", { name: "Link to this item" }));
   await screen.findByText("This record already links to that media asset.");
   expect(onLinked).not.toHaveBeenCalled();
@@ -1332,7 +1337,10 @@ test("safe initial Cancel, Escape and retry deletion preserve reference conflict
   const trigger = await screen.findByRole("button", {
     name: "Retry asset deletion",
   });
-  expect(screen.getByRole("heading", { name: "Garden image" })).toHaveFocus();
+  // The page moves the focus to its heading in an effect, just after the first render.
+  await waitFor(() => {
+    expect(screen.getByRole("heading", { name: "Garden image" })).toHaveFocus();
+  });
   trigger.focus();
   await user.keyboard("{Enter}");
   let dialog = screen.getByRole("dialog");
@@ -1846,4 +1854,40 @@ describe("MEDIA-GALLERY-001", () => {
     expect(shape(null, null)).toBe(1);
     expect(tileRatio(photo(1, { width: 1600, height: 1200 }))).toBe(1);
   });
+});
+
+test("adding media and linking it ask before an outside click drops what was entered", async () => {
+  const { MediaEditor } = await import("./MediaEditor");
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    json({ items: [], total: 0, offset: 0, limit: 20 }),
+  );
+  const user = userEvent.setup();
+  for (const [form, field] of [
+    [
+      (onClose: () => void) => (
+        <MediaEditor onClose={onClose} onSaved={vi.fn()} />
+      ),
+      "Title",
+    ],
+    [
+      (onClose: () => void) => (
+        <MediaLinker asset={asset()} onClose={onClose} onLinked={vi.fn()} />
+      ),
+      "Caption for this item",
+    ],
+  ] as const) {
+    const onClose = vi.fn();
+    mount(form(onClose));
+    clickOutside(screen.getByRole("dialog"));
+    expect(onClose).toHaveBeenCalledOnce();
+    await user.type(screen.getByLabelText(field), "Kept");
+    clickOutside(screen.getByRole("dialog"));
+    await answerDiscard(user, "keep");
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText(field)).toHaveValue("Kept");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await answerDiscard(user, "discard");
+    expect(onClose).toHaveBeenCalledTimes(2);
+    cleanup();
+  }
 });

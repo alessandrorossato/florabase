@@ -97,7 +97,6 @@
   "sowingScreen.currentLocation": "Current location",
   "sowingScreen.dateNotRecorded": "Date not recorded",
   "sowingScreen.deletePermanently": "Delete permanently",
-  "sowingScreen.deleted": "{label} deleted.",
   "sowingScreen.discardUnsavedSowingChanges": "Discard unsaved sowing changes?",
   "sowingScreen.editSowing": "Edit Sowing",
   "sowingScreen.enterAValidMaximumTemperature": "Enter a valid maximum temperature.",

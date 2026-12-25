@@ -401,6 +401,7 @@ def test_recheck_all_outcomes_apply_and_never_invariants(
             "link": 2,
             "wcvp": 2,
             "review": 4,
+            "excluded": 0,
         }
         review_by_id = {item["identity_id"]: item for item in body["review_items"]}
         assert str(id_syn.id) in review_by_id

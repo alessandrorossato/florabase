@@ -95,6 +95,25 @@ them again. Under **Advanced options** you can exclude a source for that record 
 and Recheck all then leave it alone. **Settings → Data sources → Automatic sources** switches a
 source off for the whole collection.
 
+## About a species
+
+The **About** tab of a botanical identity is there to read. It shows the Wikipedia article of the
+species in your first configured language that has one, arranged by topic. **On this page** jumps to
+a section, and sections Florabase does not recognise are under **More from the article**. For a
+cultivar, the tab shows the article about its species and says so.
+
+The article needs [online enrichment](#online-sources). Florabase saves it once on your server;
+after that the tab makes no request, and the app can show it offline. **Check for a newer version**
+asks Wikipedia again. If that fails, the saved version stays. For an identity you added before this
+tab existed, press **Get the article**.
+
+You cannot edit the article. **My notes** is your own text about the species: only you change it, and
+a new version of the article never touches it. Notes are included in the data export and in backups.
+When you merge two identities, their notes are joined.
+
+Uses in medicine and food are what the article reports. They are not advice, and a missing warning
+does not mean that a plant is safe.
+
 ## Online sources
 
 Online automatic enrichment is **off by default** so Florabase stays completely offline until the
@@ -105,11 +124,11 @@ When online enrichment is enabled, saving or refreshing a botanical identity run
 sources in the background after the local WFO and WCVP checks finish:
 
 - **GBIF** — links a single exact, accepted `Plantae` taxon so the species occurrence map works.
-- **Wikidata** — matches by confirmed WFO ID (`P7715`) or GBIF taxon key (`P846`) and adds missing
+- **Wikidata** — matches by confirmed WFO ID (`P7715`) or the key of the GBIF link and adds missing
   common names for your configured languages.
 - **Wikipedia** — fills an empty profile **Description** from the plain-text article summary in the
   first configured language that has an article, storing the `CC BY-SA 4.0` licence and article
-  attribution.
+  attribution. It also saves the whole article for the identity's [About](#about-a-species) tab.
 - **Wikimedia Commons** — fetches file metadata only and stores a **photo suggestion** in the
   identity's **Sources** panel showing the thumbnail, author, and licence. Nothing is downloaded or
   attached automatically; press **Add as photo** to attach it or **Dismiss** to clear it.

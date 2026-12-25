@@ -3,6 +3,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -19,6 +20,17 @@ function focusableControls(element: HTMLDialogElement | null) {
       !control.closest("[hidden], [inert], [aria-hidden='true']") &&
       getComputedStyle(control).display !== "none" &&
       getComputedStyle(control).visibility !== "hidden",
+  );
+}
+
+function isOnBackdrop(event: MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  const bounds = event.currentTarget.getBoundingClientRect();
+  return (
+    event.clientX < bounds.left ||
+    event.clientX > bounds.right ||
+    event.clientY < bounds.top ||
+    event.clientY > bounds.bottom
   );
 }
 
@@ -51,6 +63,7 @@ export function TaskDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const pressedInside = useRef(false);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -138,16 +151,14 @@ export function TaskDialog({
       role={modal ? "dialog" : "region"}
       className={`task-dialog${className ? ` ${className}` : ""}`}
       ref={dialog}
+      onPointerDown={(event) => {
+        pressedInside.current = !isOnBackdrop(event);
+      }}
       onClick={(event) => {
-        if (!dismissOnBackdrop || event.target !== event.currentTarget) return;
-        const bounds = event.currentTarget.getBoundingClientRect();
-        if (
-          event.clientX < bounds.left ||
-          event.clientX > bounds.right ||
-          event.clientY < bounds.top ||
-          event.clientY > bounds.bottom
-        )
-          onClose();
+        // A text selection dragged out of a field ends as a click on the backdrop.
+        const draggedOut = pressedInside.current;
+        pressedInside.current = false;
+        if (dismissOnBackdrop && !draggedOut && isOnBackdrop(event)) onClose();
       }}
       onCancel={(event) => {
         event.preventDefault();
