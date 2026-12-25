@@ -5,10 +5,22 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
-## Unreleased
+## v0.1.0-beta.17 — 2026-12-25
 
-This version has three database migrations (up to `20261224_0066`). They do not change what
-you wrote. Returning to beta.16 means restoring the backup taken before the update.
+Prerelease of the private beta series: changes since `v0.1.0-beta.16`. Three database migrations
+(Alembic `20261220_0063` → `20261224_0066`: `20261224_0064_species_articles`,
+`20261224_0065_species_article_choice` and `20261224_0066_gbif_link_name`), applied automatically on
+start. They do not change what you wrote. PostgreSQL stays at `18.7-alpine3.24-florabase.10`, and
+`compose.yaml` is unchanged (still `:latest` tags). Take `compose.yaml` from the `v0.1.0-beta.17` tag,
+not from `main`.
+
+**Upgrading from `v0.1.0-beta.16`:** take a [paired backup](docs/operate/installation.md#paired-backup)
+first, then run an update (pull and redeploy) in your Compose manager; it pulls the new `:latest`
+images. Because the Alembic revision changes, the first start writes and verifies an automatic
+pre-upgrade dump of the database, then applies the three migrations. Returning to beta.16 means
+restoring the backup taken before the update. Your existing `compose.yaml` and data folders keep
+working unchanged, and no new settings are required. Android: update the app from the GitHub Release
+(Obtainium with prereleases included), and **update the server first**.
 
 ### Added
 
@@ -38,16 +50,16 @@ you wrote. Returning to beta.16 means restoring the backup taken before the upda
   and scanned photos closed without asking. Selecting text and releasing outside no longer closes one.
 - **Spreadsheet import reads semicolon CSV files**, as Excel writes them in Italy and other
   countries. In such a file `2,5` is read as 2.5, and a quantity such as `1.000` is reported as
-  unclear, with the ways to write it, instead of being guessed. Save the file as CSV UTF-8. The advanced per-type CSV import still
-  uses commas.
+  unclear, with the ways to write it, instead of being guessed. Save the file as CSV UTF-8. The
+  advanced per-type CSV import still uses commas.
 - **Recheck all** in Taxonomy counts records you excluded from WFO on their own, no longer as
   “Already resolved”.
 - **The three Geography maps share one background and one choice of species:** Native ranges now has the
   relief, coasts, borders and country names of Collection origins and Species distribution, and can be
   moved and zoomed. The species you choose, the place and the zoom stay when you switch map. The species
   is shown under the switch; press it to clear it (this replaces **Clear selection** above the Native
-  ranges map). The mouse wheel zooms all three; on an
-  identity's own page it still scrolls. Collection origins can now show only the chosen species, and a saved view keeps it.
+  ranges map). The mouse wheel zooms all three; on an identity's own page it still scrolls. Collection
+  origins can now show only the chosen species, and a saved view keeps it.
 - **Native ranges draws 244 of the 250 territories** (176 before), with boundaries that follow the map
   background. Six very small territories are still listed without a shape.
 

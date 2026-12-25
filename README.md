@@ -53,7 +53,8 @@ plants you own, and preserves where each of them came from.
 **Explore**
 
 - **Botanical identities**: profiles you can leave incomplete, names in several languages, synonyms
-  and accepted-name history
+  and accepted-name history; an **About** tab keeps the species' Wikipedia article on your server,
+  beside your own notes
 - **Enrichment**: fills only empty fields from local World Flora Online (WFO) and Kew WCVP reference
   data; GBIF, Wikidata, Wikipedia and Wikimedia Commons are optional and off by default
 - **Taxonomy and Lineage**: a classification tree, and the ancestry from seed or cutting to plant
