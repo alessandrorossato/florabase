@@ -46,14 +46,20 @@ you wrote. Returning to beta.16 means restoring the backup taken before the upda
   relief, coasts, borders and country names of Collection origins and Species distribution, and can be
   moved and zoomed. The species you choose, the place and the zoom stay when you switch map. The species
   is shown under the switch; press it to clear it (this replaces **Clear selection** above the Native
-  ranges map). Collection origins can now show only the chosen species, and a saved view keeps it.
+  ranges map). The mouse wheel zooms all three; on an
+  identity's own page it still scrolls. Collection origins can now show only the chosen species, and a saved view keeps it.
 - **Native ranges draws 244 of the 250 territories** (176 before), with boundaries that follow the map
   background. Six very small territories are still listed without a shape.
 
 ### Fixed
 
+- **Enrichment shows the state of every source again** when the list has a very long name without spaces:
+  the name now goes onto more lines instead of pushing the sources off the screen.
 - **Native ranges on a phone or a narrow window:** the controls above the map wrap onto more lines
   when there is no room for them.
+- **Maps no longer turn almost black when you zoom in** with the dark theme: the land keeps the color it
+  has from further away. Country names are easier to read on every map, and the colors of Species
+  distribution stand out more from the land.
 - After deleting a plant, group, sowing, seed lot or cuttings lot, the page you return to now says
   what was deleted.
 - A record whose label has no letters or digits, such as `***`, can be deleted together with its

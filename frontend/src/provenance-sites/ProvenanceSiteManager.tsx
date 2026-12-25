@@ -478,6 +478,7 @@ export function ProvenanceSiteManager({
             }
           >
             <ProvenanceMap
+              wheelZoom
               sites={mapPoints}
               selectedId={selected?.id ?? null}
               onSelect={(id) => {

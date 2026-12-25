@@ -2,6 +2,14 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — A long name no longer hides the Enrichment sources (`fix/enrichment-sources-visible`)
+
+- Found by the operator on DEV: Explore > Enrichment listed only the names. The sources were still in
+  the table, but a Golden name of 255 characters without spaces widened the name column past the screen,
+  with the scroll bar below the last row. Names in that column now break. CSS only.
+- Checks: a real browser with six sources and a 254-character name, at 1850 px (all sources fit) and 390 px
+  (cards, no overflow); the page's tests. At 1280 px with the side panel open the table still scrolls sideways.
+
 ## 2026-12-25 — DEV picks up changed interface texts (`fix/dev-i18n-catalogs`)
 
 - After an update with DEV running, Vite kept serving the old compiled text catalogs, so pages with a
@@ -11,17 +19,14 @@
 - Checks: with Vite running, a text added to a catalog is served after the change and was not before it;
   types, lint and i18n tests pass.
 
-## 2026-12-25 — Batch `beta17-c`: About part 2, shared maps, GBIF link names
+## 2026-12-25 — The three maps zoom with the wheel and keep their land color
 
-- Sources, stacked in this order: `feat/enrichment-009-lot2-main`, `feat/maps-shared-base-main` and
-  `fix/gbif-link-after-rename-main`, on main after PR #324. Migrations `20261224_0065` and
-  `20261224_0066`.
-- Checks on the joined tree at `8bbe6712`: 2,397 frontend, 2,065 backend unit and 1,112 integration tests,
-  lint, types, API drift, verification impact and workflow helpers. Its review asked for one focus fix;
-  the focused tests passed after it. The canonical FULL gate runs on this batch.
-- Open, low: `docs/design/themes-controls/build-review.py` still reads the removed `world-110m.json`; a
-  GBIF link that came from a merged duplicate gets the survivor's name history.
-- The operator tries this version on DEV before `v0.1.0-beta.17` is published.
+- Found by the operator on DEV. Past zoom 4 the relief fades out; the plain land under it used the
+  panel color, almost black in the dark theme. The new token `--map-land` is the relief's average land in each
+  appearance. The wheel zoomed only Collection origins; it now zooms all three Geography pages and still
+  scrolls an identity's page. The density colors were raised: the lowest class had 1.0:1 on the dark land.
+- Checks: the map tests, with the wheel on and off, typecheck, lint, and a real browser with both
+  appearances from zoom 3 to 8. No API, migration or data change.
 
 ## 2026-12-25 — Add species links the WFO name picked (`fix/record-wfo-link`)
 
@@ -40,6 +45,18 @@
 - Checks: frontend `src/api`, `src/record`, `src/taxonomy` and `src/reference-catalog`, types, ESLint
   and Prettier; the four new tests that matter fail on the old code; the same requests against the
   real API in `test_enrichment_diagnostics.py` (4 passed). The canonical FULL gate is left to the batch.
+
+## 2026-12-25 — Batch `beta17-c`: About part 2, shared maps, GBIF link names
+
+- Sources, stacked in this order: `feat/enrichment-009-lot2-main`, `feat/maps-shared-base-main` and
+  `fix/gbif-link-after-rename-main`, on main after PR #324. Migrations `20261224_0065` and
+  `20261224_0066`.
+- Checks on the joined tree at `8bbe6712`: 2,397 frontend, 2,065 backend unit and 1,112 integration tests,
+  lint, types, API drift, verification impact and workflow helpers. Its review asked for one focus fix;
+  the focused tests passed after it. The canonical FULL gate runs on this batch.
+- Open, low: `docs/design/themes-controls/build-review.py` still reads the removed `world-110m.json`; a
+  GBIF link that came from a merged duplicate gets the survivor's name history.
+- The operator tries this version on DEV before `v0.1.0-beta.17` is published.
 
 ## 2026-12-25 — A late page title no longer takes focus back
 

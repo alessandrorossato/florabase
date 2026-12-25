@@ -86,8 +86,8 @@ operator-authored botanical facts to Natural Earth.
 `maps/TerritoryLayer.tsx` places the territory drawing on the same Leaflet background as Collection
 origins and Species distribution. The territories stay real SVG buttons with their keyboard order,
 stripes and outlines; the shading lets the relief show through and country names stay above it. A place
-without coverage has no shading. The largest zoom is 6; the buttons and a pinch zoom, the wheel scrolls
-the page, a double click does not zoom, and the end of a drag does not choose the territory below. A territory smaller than 6 pixels gets an outline of its own color.
+without coverage has no shading. The largest zoom is 6; the buttons, a pinch and the wheel zoom, as on
+the other two Geography pages (on an identity's page the wheel scrolls), a double click does not, and the end of a drag does not choose the territory below. A territory smaller than 6 pixels gets an outline of its own color.
 
 `maps/MapSwitch.tsx` carries the chosen species (`identity`) to the next map and shows them under the
 switch, where one press clears them. Collection origins has the same repeated `identity` filter and

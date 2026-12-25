@@ -99,6 +99,7 @@ export function ProvenanceMap({
   label = t("provenanceMap.interactiveCollectionProvenanceMap"),
   hoverContent,
   note,
+  wheelZoom = false,
 }: {
   sites: MapPoint[];
   selectedId: string | null;
@@ -108,12 +109,15 @@ export function ProvenanceMap({
   hoverContent?: (siteId: string) => ReactNode;
   /** Page-owned note shown with the map's own, under the legend. */
   note?: ReactNode;
+  /** The Geography pages zoom with the wheel; the identity page lets it scroll. */
+  wheelZoom?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const layersRef = useRef<Layer[]>([]);
   const markersRef = useRef<Map<string, LeafletMarker>>(new Map());
   const onSelectRef = useRef(onSelect);
+  const openingWheelRef = useRef(wheelZoom);
   const lastBoundsRef = useRef("");
   // The map opened where the previous one was, so its first sites do not frame it.
   const carriedRef = useRef(false);
@@ -145,7 +149,7 @@ export function ProvenanceMap({
       fadeAnimation: !reducedMotion,
       markerZoomAnimation: !reducedMotion,
       inertia: !reducedMotion,
-      scrollWheelZoom: true,
+      scrollWheelZoom: openingWheelRef.current,
       minZoom: 1,
       maxZoom: 19,
     }).setView([20, 0], 2);

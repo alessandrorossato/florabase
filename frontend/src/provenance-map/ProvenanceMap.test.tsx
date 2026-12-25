@@ -307,6 +307,24 @@ test("unknown and zero accuracy never invent a circle; coincident sites retain d
   expect(mocks.markers[1].element).toHaveAttribute("aria-pressed", "true");
 });
 
+test.each([false, true])(
+  "the wheel zooms the map only where asked (%s)",
+  (wheelZoom) => {
+    render(
+      <ProvenanceMap
+        sites={[site]}
+        selectedId={null}
+        onSelect={vi.fn()}
+        wheelZoom={wheelZoom}
+      />,
+    );
+    expect(mocks.createMap).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ scrollWheelZoom: wheelZoom }),
+    );
+  },
+);
+
 test("reduced motion disables Leaflet zoom, marker, fade and inertia animations", () => {
   vi.spyOn(window, "matchMedia").mockReturnValue({
     matches: true,

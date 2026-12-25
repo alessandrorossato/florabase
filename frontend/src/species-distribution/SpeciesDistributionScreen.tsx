@@ -246,6 +246,7 @@ function SelectedIdentity({
     );
   return (
     <OccurrenceMapPanel
+      wheelZoom
       key={`${identity.id}:${identity.external_taxon_id ?? ""}`}
       identityId={identity.id}
       identityLabel={
