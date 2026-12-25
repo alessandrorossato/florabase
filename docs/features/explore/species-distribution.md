@@ -164,3 +164,20 @@ the full data export lists the table as excluded derived provider data. Upgradin
 `occurrence-v1:` cache rows in the migration and the old `occurrence-cache-v1` files at deploy and
 startup, touching only known legacy file names and never following symlinks. See the
 [design note](../../design/maps-distribution-002/README.md).
+
+## Smooth distribution areas and finer zoom-4 data (MAPS-DISTRIBUTION-003)
+
+Refreshes descend from the 16 `z = 2` tiles to `z = 4` (pruning empty subtrees, at most four
+concurrent requests over one reused HTTP client, one retry on transport/5xx errors, no retry on
+`429`, 25 s overall timeout) and save an `R = 1024` grid (~28 km at 45° latitude) without any
+schema change. High-latitude rows (above ~60°) whose centres lie within half a lattice step
+(`0.17578125 / 2` degrees, plus half the square's height) of a square's centre receive that square's count; if a grid exceeds
+30,000 cells or 256 KiB of JSON, it coarsens 2×2 to `512` (and if needed `256`) from the unfilled
+per-square counts so each record is counted once before density classes are assigned.
+
+`OccurrenceDensityGridResponse` reports `finer_data_available` for non-empty older `512`/`256`
+grids under 7,500 cells, showing owners a quiet hint beside **Refresh from GBIF** when Online
+sources are on (never refreshing automatically). `DensityGridLayer` draws precomputed blurred masks
+as smooth ~85%-opaque filled areas with country names raised above the grid pane, keeping isolated
+cells visible (at least 4 CSS px wide) at zooms 1–6 and moving the pre-rendered canvas during
+normal drags.

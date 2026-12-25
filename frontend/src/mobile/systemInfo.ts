@@ -19,6 +19,7 @@ export { REQUIRED_CAPABILITY };
 
 export interface ServerRuntimeConfig {
   mapOnlineEnabled: boolean;
+  mapSatelliteEnabled?: boolean;
   mapTileUrl?: string;
   mapAttribution?: string;
 }
@@ -252,6 +253,7 @@ export async function checkServerCompatibility(
 
   const runtimeConfig: ServerRuntimeConfig = {
     mapOnlineEnabled: rawRuntimeConfig?.map_online_enabled === true,
+    mapSatelliteEnabled: rawRuntimeConfig?.map_satellite_enabled !== false,
     mapTileUrl:
       typeof rawRuntimeConfig?.map_tile_url === "string" &&
       rawRuntimeConfig.map_tile_url.trim() !== ""

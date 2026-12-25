@@ -73,6 +73,7 @@ describe("NativeServerOnboarding", () => {
         capabilities: ["device-auth"],
         runtimeConfig: {
           mapOnlineEnabled: false,
+          mapSatelliteEnabled: true,
           mapTileUrl: undefined,
           mapAttribution: undefined,
         },

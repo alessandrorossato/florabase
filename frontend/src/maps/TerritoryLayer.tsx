@@ -7,7 +7,12 @@ import {
 } from "leaflet";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { addBasemap } from "./basemap";
+import {
+  addBasemap,
+  type BasemapController,
+  type SatelliteStatus,
+} from "./basemap";
+import { SatelliteNotice } from "./SatelliteNotice";
 import { openCarried, trackMap } from "./viewport";
 
 /** [left, top, right, bottom] in the units of a square Web Mercator world. */
@@ -56,9 +61,11 @@ export function TerritoryLayer({
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
+  const basemapRef = useRef<BasemapController | null>(null);
   const openingRef = useRef({ frames, world, wheelZoom, onContextError });
   const [surface, setSurface] = useState<SVGSVGElement | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [satelliteStatus, setSatelliteStatus] = useState<SatelliteStatus>("ok");
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -100,9 +107,17 @@ export function TerritoryLayer({
     map.on("zoomend", measure);
     measure();
     const basemap = new AbortController();
-    addBasemap(map, basemap.signal).catch(() => {
-      if (!basemap.signal.aborted) opening.onContextError();
-    });
+    addBasemap(map, basemap.signal, {
+      onSatelliteStatus: (status) => {
+        if (!basemap.signal.aborted) setSatelliteStatus(status);
+      },
+    })
+      .then((controller) => {
+        if (!basemap.signal.aborted) basemapRef.current = controller;
+      })
+      .catch(() => {
+        if (!basemap.signal.aborted) opening.onContextError();
+      });
     map.createPane("territories").style.zIndex = "250";
     // Country names stay readable over the shaded territories.
     const names = map.getPane("basemap-names");
@@ -143,6 +158,7 @@ export function TerritoryLayer({
     observer?.observe(container);
     return () => {
       basemap.abort();
+      basemapRef.current = null;
       observer?.disconnect();
       container.removeEventListener("pointerdown", press, true);
       container.removeEventListener("click", click, true);
@@ -163,6 +179,12 @@ export function TerritoryLayer({
   }, [reveal, world]);
   return (
     <>
+      <SatelliteNotice
+        status={satelliteStatus}
+        onRetry={() => {
+          basemapRef.current?.retrySatellite();
+        }}
+      />
       <div
         ref={containerRef}
         aria-label={label}

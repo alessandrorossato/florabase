@@ -118,6 +118,7 @@ export interface OfflineSessionMeta {
   readonly minClientVersion: string;
   readonly runtimeConfig: {
     readonly mapOnlineEnabled: boolean;
+    readonly mapSatelliteEnabled?: boolean;
     readonly mapTileUrl?: string;
     readonly mapAttribution?: string;
   };

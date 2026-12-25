@@ -561,6 +561,7 @@ export function SpeciesDistributionScreen() {
       )}
       <MapWorkspace
         label={t("speciesDistributionScreen.occurrenceDensityMap")}
+        showStyleControl
         browserLabel={t("speciesDistributionScreen.inspector")}
         browser={chooser}
         revealMapFor={selectedId}

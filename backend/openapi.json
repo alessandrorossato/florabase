@@ -15518,6 +15518,11 @@
             ],
             "title": "Fetched At"
           },
+          "finer_data_available": {
+            "default": false,
+            "title": "Finer Data Available",
+            "type": "boolean"
+          },
           "grid": {
             "anyOf": [
               {
@@ -23216,6 +23221,11 @@
           "map_online_enabled": {
             "default": false,
             "title": "Map Online Enabled",
+            "type": "boolean"
+          },
+          "map_satellite_enabled": {
+            "default": true,
+            "title": "Map Satellite Enabled",
             "type": "boolean"
           },
           "map_tile_url": {

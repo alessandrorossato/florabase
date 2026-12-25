@@ -381,6 +381,7 @@ export function ProvenanceSiteManager({
       />
       <MapWorkspace
         label={mapLabel}
+        showStyleControl
         browserLabel={t("provenanceSiteManager.sites")}
         // Loading, a failed read and "no sites" are messages in the place of the map.
         pane={

@@ -323,12 +323,13 @@ def test_gbif_pack_fetch_uses_v2_col_xr_and_rejects_bad_tiles(tmp_path: Path) ->
                 assert request.url.params.get("taxon_key") == "C46V"
                 assert request.url.params.get("checklistKey") == GBIF_COL_XR_CHECKLIST_KEY
                 return httpx.Response(200, json={"count": 4200})
-            if request.url.path.startswith("/v2/map/occurrence/adhoc/1/"):
+            if request.url.path.startswith("/v2/map/occurrence/adhoc/"):
                 assert request.url.params.get("taxonKey") == "C46V"
                 assert request.url.params.get("checklistKey") == GBIF_COL_XR_CHECKLIST_KEY
-                if request.url.path.endswith("/1/1.mvt"):
+                # Tiles are descended from zoom 2 to zoom 4; only one branch holds occurrences.
+                if request.url.path.endswith(("/2/2/2.mvt", "/3/4/4.mvt", "/4/8/8.mvt")):
                     return httpx.Response(200, content=mvt_fixture)
-                if request.url.path.endswith("/0/0.mvt"):
+                if request.url.path.endswith("/2/0/0.mvt"):
                     if bad_400:
                         return httpx.Response(400, content=b"Invalid taxonKey parameter")
                     return httpx.Response(400, content=EMPTY_MVT_LAYER_ERROR.encode("utf-8"))
@@ -349,10 +350,13 @@ def test_gbif_pack_fetch_uses_v2_col_xr_and_rejects_bad_tiles(tmp_path: Path) ->
     assert pack["items"][0]["cell_count"] > 0
     assert any(r.url.path == "/v2/species/match" for r in seen_requests)
     assert not any(r.url.path == "/v1/species/match" for r in seen_requests)
+    tile_paths = [r.url.path for r in seen_requests if "/map/occurrence/adhoc/" in r.url.path]
+    assert any(path.endswith("/4/8/8.mvt") for path in tile_paths)
+    assert len(tile_paths) == 16 + 4 + 4
 
     # 2. Unexpected HTTP 400 on a tile fails and writes no output file.
     out_bad_400 = tmp_path / "bad400.json"
-    with pytest.raises(gbif_pack_mod.GbifPackError):
+    with pytest.raises(gbif_pack_mod.GbifPackError, match="ProviderResponseError"):
         asyncio.run(
             gbif_pack_mod.fetch_pack(
                 out_bad_400,
