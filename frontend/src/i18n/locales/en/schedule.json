@@ -9,7 +9,6 @@
   "scheduleActivityRow.completedWithoutAJournalEntry": "Completed without a Journal entry",
   "scheduleActivityRow.editReschedule": "Edit / reschedule",
   "scheduleActivityRow.linkedJournalEntry": "Linked Journal entry",
-  "scheduleActivityRow.planned": "Planned · ",
   "scheduleActivityRow.wholeCollection": "Whole collection",
   "scheduleCalendar.activities": ", {count, plural, one {{count} {value} activity} other {{count} {value} activities}}",
   "scheduleCalendar.activitiesInThisMonth": "{count, plural, one {{count} {value} activity in this month} other {{count} {value} activities in this month}}",

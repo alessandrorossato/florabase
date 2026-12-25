@@ -4,6 +4,7 @@ import {
   formatPartialDate,
   rootingStageLabels,
 } from "../events/eventData";
+import { eventIcons } from "../events/eventIcons";
 import type { HistoryEntry } from "./api";
 import { historyOrigin } from "./presentation";
 import { localDay } from "../schedule/calendar";
@@ -13,25 +14,6 @@ import { historyCatalog } from "../i18n/catalogs/history";
 import { dateTimeFormat } from "../i18n/format";
 const t = getT(historyCatalog);
 
-const eventIcons: Record<string, IconName> = {
-  observation: "eye",
-  watering: "drop",
-  feeding: "flask",
-  movement: "pin",
-  repotting: "pot",
-  flowering: "flower",
-  fruiting: "harvest",
-  pruning: "scissors",
-  treatment: "shield",
-  harvest: "harvest",
-  extraction: "lineage",
-  reintegration: "lineage",
-  transfer: "exchange",
-  death: "ban",
-  loss: "ban",
-  discarded: "ban",
-  measurement: "ruler",
-};
 const sourceIcons: Record<HistoryEntry["source_kind"], IconName> = {
   event: "journal",
   operation_receipt: "sprout",
@@ -44,8 +26,9 @@ const sourceIcons: Record<HistoryEntry["source_kind"], IconName> = {
 };
 
 export const entryIcon = (entry: HistoryEntry): IconName =>
-  (entry.source_kind === "event" ? eventIcons[entry.subtype] : undefined) ??
-  sourceIcons[entry.source_kind];
+  (entry.source_kind === "event"
+    ? (eventIcons as Partial<Record<string, IconName>>)[entry.subtype]
+    : undefined) ?? sourceIcons[entry.source_kind];
 
 export interface EntryText {
   /** The note when there is one, otherwise the recorded fact. */

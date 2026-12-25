@@ -307,11 +307,25 @@
   }
   .schedule-day-drawer .schedule-list > li,
   .schedule-mobile-day .schedule-list > li {
-    padding: var(--space-3) 0;
+    padding: 0;
     border: 0;
-    border-bottom: 1px solid var(--border);
     border-radius: 0;
     margin: 0;
+  }
+  /* The day panel is always narrow: the due line sits under the title, as on a phone. */
+  .schedule-day-drawer .schedule-row__due,
+  .schedule-mobile-day .schedule-row__due {
+    flex-basis: 100%;
+    min-block-size: 0;
+    padding-inline-start: 2.5rem;
+  }
+  .schedule-day-drawer .schedule-row-actions,
+  .schedule-mobile-day .schedule-row-actions {
+    padding-inline-start: 2.5rem;
+  }
+  .schedule-day-drawer .schedule-list,
+  .schedule-mobile-day .schedule-list {
+    margin-block-start: var(--space-3);
   }
   @media (max-width: 64rem) {
     .schedule-cell-activity > strong {

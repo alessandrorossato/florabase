@@ -29,14 +29,6 @@
   .schedule-list > li:last-child {
     border-bottom: 0;
   }
-  .activity-page .schedule-group {
-    margin-bottom: var(--space-6);
-  }
-  .activity-page .schedule-group > h2 {
-    margin: 0 0 var(--space-2);
-    font: var(--type-h2);
-    letter-spacing: normal;
-  }
   .schedule-row {
     display: flex;
     justify-content: space-between;
@@ -45,8 +37,14 @@
     gap: var(--space-2) var(--space-4);
   }
   .schedule-row > div:first-child {
+    position: relative;
     min-width: 0;
     flex: 1 1 18rem;
+    padding-inline-start: 2.5rem;
+  }
+  .schedule-row .action-icon {
+    position: absolute;
+    inset: var(--space-2) auto auto 0;
   }
   .schedule-row-actions {
     display: flex;
@@ -163,47 +161,57 @@
     font: var(--type-small);
   }
 
-  /* M8 final: the Schedule as an operational planning workspace. Agenda lanes carry their
-   state in the header (count and, for Overdue, what overdue means); rows show the planning
-   distance in words and overdue rows a warm edge. Planned work never looks recorded. */
+  /* The Schedule as an operational planning workspace: one card for each lane, as on Today.
+   The header carries the lane's state in words, an icon and a quiet tint; rows say the planning
+   distance once, in a badge. Planned work never looks recorded. */
   .activity-page .schedule-group {
-    margin-block-start: var(--space-6);
+    margin-block: var(--space-6);
+    overflow: clip;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
   }
   .schedule-group__header {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
-    padding-block-end: var(--space-2);
-    border-block-end: 2px solid var(--text);
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-3) var(--space-4);
+  }
+  .schedule-group__header svg {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
   }
   .activity-page .schedule-group .schedule-group__header > h2 {
     margin: 0;
-    font: var(--type-label);
-    font-size: 0.8125rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font: var(--type-h3);
   }
-  .schedule-group__count {
-    color: var(--text-muted);
-    font: 500 0.8125rem/1 var(--font-data);
-  }
+  .schedule-group__count,
   .schedule-group__note {
     color: var(--text-muted);
     font: var(--type-small);
   }
-  .schedule-group--overdue .schedule-group__header {
-    border-block-end-color: var(--warning);
+  .schedule-group__note {
+    margin-inline-start: auto;
   }
-  .schedule-group--overdue .schedule-group__header > h2 {
+  .activity-page .schedule-group--overdue {
+    border-color: var(--warning-border);
+  }
+  .schedule-group--overdue .schedule-group__header {
+    background: var(--warning-subtle);
+  }
+  .schedule-group--overdue .schedule-group__header > :is(h2, svg) {
     color: var(--warning-text);
   }
-  .schedule-group--later .schedule-group__header,
-  .schedule-group--completed .schedule-group__header,
-  .schedule-group--cancelled .schedule-group__header {
-    border-block-end-color: var(--border-strong);
+  .schedule-group--today .schedule-group__header {
+    background: var(--primary-subtle);
   }
+  .schedule-group--today .schedule-group__header > svg {
+    color: var(--primary);
+  }
+  /* Space, not rules, separates the activities. */
   .activity-page .schedule-group .schedule-list {
+    padding-block: var(--space-2);
     background: transparent;
     border: 0;
     border-radius: 0;
@@ -213,37 +221,53 @@
     padding: 0;
     background: transparent;
     border: 0;
-    border-block-end: 1px solid var(--border);
     border-radius: 0;
   }
   .schedule-row {
-    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+    padding: var(--space-3) var(--space-4);
   }
   .schedule-row:hover {
     background: var(--surface-hover);
   }
-  .schedule-row[data-tone="overdue"] {
-    box-shadow: inset 3px 0 0 var(--warning);
+  .schedule-row .schedule-row__facts {
+    margin: 0;
+    color: var(--text-muted);
   }
-  .schedule-row[data-tone="today"] {
-    box-shadow: inset 3px 0 0 var(--primary);
+  .schedule-row[data-tone="overdue"] .action-icon {
+    color: var(--warning-text);
+    border-color: var(--warning);
   }
-  .schedule-row .schedule-title {
-    font: var(--type-strong);
-    font-size: 0.9375rem;
+  .schedule-row[data-tone="today"] .action-icon {
+    color: var(--primary);
+    border-color: var(--primary);
   }
-  .schedule-row time {
-    font-family: var(--font-data);
-  }
-  .schedule-age {
-    display: inline-block;
-    margin-inline-start: var(--space-3);
+  .schedule-row__due {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: var(--control-height);
     color: var(--text-muted);
     font: var(--type-small);
-    font-weight: 600;
   }
-  .schedule-row[data-tone="overdue"] .schedule-age,
-  .schedule-row[data-tone="today"] .schedule-age {
-    color: var(--warning-text);
+  .schedule-row__due time {
+    font-family: var(--font-data);
+  }
+  @media (max-width: 48rem) {
+    .schedule-group__note {
+      flex-basis: 100%;
+      margin-inline-start: 0;
+    }
+  }
+  /* Narrower than a full row: the due line, then the actions, under the title. */
+  @media (max-width: 64rem) {
+    .schedule-row__due {
+      flex-basis: 100%;
+      min-block-size: 0;
+      padding-inline-start: 2.5rem;
+    }
+    .schedule-row-actions {
+      padding-inline-start: 2.5rem;
+    }
   }
 }

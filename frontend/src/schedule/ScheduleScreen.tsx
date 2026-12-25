@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { isLeavingPage } from "../shell/shownPage";
 import { LoadingRegion, TimelineSkeleton } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
@@ -1086,6 +1087,10 @@ export function ScheduleScreen() {
                 aria-label={heading}
               >
                 <div className="schedule-group__header">
+                  {heading === t("scheduleScreen.overdue") && (
+                    <Icon name="clock" />
+                  )}
+                  {heading === t("scheduleScreen.today") && <Icon name="sun" />}
                   <h2>{heading}</h2>
                   <span className="schedule-group__count">
                     {t("scheduleScreen.countActivitiesCount", {

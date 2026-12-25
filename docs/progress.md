@@ -71,6 +71,33 @@
   and 360 px, light and dark, keyboard Escape, and zero-overlap ring assertions; `make check` and
   `git diff --check origin/main HEAD`. Canonical FULL left to the batch.
 
+## 2026-12-25 — Schedule sections as quiet cards
+
+- Overdue, Today and the other Schedule sections are one card each. Overdue has an amber heading with a
+  clock, Today one in the palette's main colour (green by default) with a sun. The heavy coloured rules, the side bars and the lines between
+  activities are gone, in the calendar's day panel too: space separates the activities (operator's choice).
+- A row says how late or how soon the work is once, in a badge beside its date. Before, it repeated
+  the state ("Due today" twice).
+- Frontend only: no API, schema or migration change. Builds on the action icons below.
+- Checks: whole frontend suite in three shards (266 files, 2,443 tests), then after the review's small
+  corrections the Schedule, events and appearance tests (144), `tsc -b`, ESLint, stylelint ratchet,
+  Prettier and `make doc-links`; Chromium at 1180, 820, 390 and 360 px with the owner's buttons shown.
+  Independent review passed. Canonical `make feature-verify` not run yet: it belongs to the batch.
+
+## 2026-12-25 — One icon for each Journal and Schedule action
+
+- `frontend/src/events/eventIcons.ts` is the only map from an action to its icon (all 18 Journal kinds are
+  distinct); `ActionIcon` draws it in the identity, Plant and Plant group Journals, the Almanac and
+  Schedule rows. The Journal page reads the same map. Five icons were added to `Icon.tsx`.
+- Icons are hidden from assistive technology (`aria-hidden`); the action's name always stays. Planned
+  and cancelled work is outlined and dashed.
+- Not changed: the entry type list in **Add entry** (a native select cannot show icons), the month grid
+  and the short activity lists of Sowings, Seed lots and Cuttings.
+- Frontend only: no API change, no migration. Alessandro chose this variant from two on real screens.
+- Checks: whole frontend suite (266 files, 2,443 tests), `tsc -b`, ESLint, stylelint ratchet, Prettier,
+  `make doc-links`, and Chromium at 1180, 390 and 360 px. Independent review passed after corrections.
+  Canonical `make feature-verify` not run yet: it belongs to the batch.
+
 ## 2026-12-25 — Batch `beta18-c`: smooth GBIF areas, plain, relief or satellite maps
 
 - Source: `feat/map-styles-3`, which holds `feat/gbif-areas-2`, `feat/map-styles-2` and one test follow-up, on

@@ -31,6 +31,13 @@ to know.
 
 ### Changed
 
+- **Clearer Overdue and Today in Schedule:** each section is now a card with its own heading, amber for
+  Overdue and the palette's main colour (green by default) for Today, without the heavy coloured lines. Each activity says once how late or
+  how soon it is, beside its date.
+- **Each action has its own icon:** the Journal of identities, plants and plant groups, the Almanac and
+  Schedule now show an icon for the kind of action beside its name, the same one everywhere. Planned
+  and cancelled work has a dashed outline. On the Journal page, fruiting, death, loss, discarded,
+  extraction and reintegration no longer share an icon with another action.
 - **Species distribution draws smooth areas from finer GBIF data (`MAPS-DISTRIBUTION-003`):**
   refreshing a species from GBIF now fetches zoom-4 tiles into a ~28 km regional grid (filling the
   regular gaps that appeared across Europe and northern latitudes) and draws the five density
