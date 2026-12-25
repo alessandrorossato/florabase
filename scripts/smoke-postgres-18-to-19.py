@@ -990,6 +990,83 @@ def main() -> int:
                         flush=True,
                     )
 
+                # --- Case 2 (real docker stop during PG 18 startup/recovery — Sec 2.2) ---
+                tsr = time.monotonic()
+                csr = new_stack(
+                    "stop-pg18-recovery",
+                    db_image=args.postgres_image,
+                    backend_image=args.backend_image,
+                )
+                csr.copy_data_from(base)
+                pg_ctl_real = csr.probe_dir / "pg_ctl.real"
+                run(
+                    [
+                        "docker",
+                        "run",
+                        "--rm",
+                        "--entrypoint",
+                        "/bin/sh",
+                        "-v",
+                        f"{csr.probe_dir}:/out",
+                        args.postgres_image,
+                        "-c",
+                        "cp /opt/postgresql-18/bin/pg_ctl /out/pg_ctl.real && chmod 0755 /out/pg_ctl.real",
+                    ]
+                )
+                pg_ctl_wrap = csr.root / "slow_pg_ctl"
+                pg_ctl_wrap.write_text(
+                    "#!/bin/sh\n"
+                    'is_start=0\n'
+                    'for a in "$@"; do [ "$a" = "start" ] && is_start=1; done\n'
+                    'if [ "$is_start" = "1" ]; then\n'
+                    '  /tmp/pg_ctl.real "$@"\n'
+                    '  touch /tmp/probe/stop_pg18_recovery\n'
+                    '  exec sleep 25\n'
+                    'fi\n'
+                    'exec /tmp/pg_ctl.real "$@"\n',
+                    encoding="utf-8",
+                )
+                pg_ctl_wrap.chmod(0o755)
+                csr.extra_db_volumes = [
+                    f"{pg_ctl_real}:/tmp/pg_ctl.real:ro",
+                    f"{pg_ctl_wrap}:/opt/postgresql-18/bin/pg_ctl:ro",
+                    f"{csr.probe_dir}:/tmp/probe",
+                ]
+                csr.up(wait=False, services=["db"])
+                wait_for_probe_file(csr.probe_dir / "stop_pg18_recovery", timeout=60)
+                t_stop_r = time.monotonic()
+                run(["docker", "stop", f"{csr.tag}-db"])
+                stop_r_elapsed = time.monotonic() - t_stop_r
+                code_r = csr.wait_exit("db", timeout=15)
+                logs_r = csr.logs("db")
+                require(
+                    stop_r_elapsed < 8.0,
+                    f"Sec 2.2 failed: docker stop during PG 18 recovery took {stop_r_elapsed:.1f}s (>=8s)",
+                )
+                require(
+                    code_r in (130, 143),
+                    f"Sec 2.2 failed: expected clean signal exit 130/143 during PG 18 recovery, got {code_r}\n{logs_r}",
+                )
+                require("received SIG" in logs_r, f"missing signal log during PG 18 recovery:\n{logs_r}")
+                csr.down()
+                cd18_r = csr.controldata(args.postgres_image, "postgres/18/docker")
+                require(
+                    cd18_r.get("Database cluster state") == "shut down",
+                    f"Sec 2.2 failed: PG 18 not shut down after docker stop during recovery: {cd18_r.get('Database cluster state')}",
+                )
+                require(
+                    csr.root_sh("test -f /bind/data/postgres/18/docker/postmaster.pid", check=False).returncode != 0,
+                    "postmaster.pid remained after clean docker stop during recovery",
+                )
+                csr.extra_db_volumes = []
+                csr.up()
+                compare_snapshots(snap18, capture_db_snapshot(csr))
+                csr.down()
+                print(
+                    f"PASS case 2 (Sec 2.2 real docker stop during PG 18 recovery: {stop_r_elapsed:.2f}s, exit={code_r}): recovered ({time.monotonic() - tsr:.1f}s)",
+                    flush=True,
+                )
+
                 # --- Case 2 (boundary hooks: before-rename, before-completed, kill-between-marker-writes) ---
                 for fault in ("before-rename", "before-completed", "kill-between-marker-writes"):
                     tf = time.monotonic()
@@ -1289,7 +1366,8 @@ def main() -> int:
                 c8w.up()
                 wlogs = c8w.logs("db")
                 require("maintenance_work_mem" in wlogs, f"Finding 8: postgresql.conf warning missing:\n{wlogs}")
-                require("work_mem=8MB" in wlogs, f"Finding 8: ALTER DATABASE SET warning missing:\n{wlogs}")
+                require("work_mem" in wlogs, f"Finding 8: ALTER DATABASE SET warning missing:\n{wlogs}")
+                require("8MB" not in wlogs, f"Sec 2.4: ALTER DATABASE SET value must not be printed:\n{wlogs}")
                 require("custom pg_hba.conf rules" in wlogs, f"Finding 8: pg_hba.conf warning missing:\n{wlogs}")
                 require("10.99.99.99" not in wlogs, f"Finding 8: pg_hba.conf line was leaked in logs:\n{wlogs}")
                 c8w.down()

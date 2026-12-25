@@ -44,7 +44,18 @@ def _beta_number(version: str) -> int | None:
     return None
 
 
+UPGRADE_SCRIPT = ROOT / "postgres/florabase-postgres-upgrade-18-to-19.sh"
+
+
 class PostgresUpgradeRevisionsTests(unittest.TestCase):
+    def test_upgrade_script_never_passes_pgpassword_via_env_args(self) -> None:
+        text = UPGRADE_SCRIPT.read_text(encoding="utf-8")
+        self.assertNotIn(
+            "env PGPASSWORD=",
+            text,
+            "PGPASSWORD must be passed in environment, never as an argument to env",
+        )
+
     def test_accepted_revisions_match_current_head_and_upgrade_from(self) -> None:
         minimum, revisions = parse_accepted_file()
         self.assertTrue(minimum.startswith("v"), minimum)

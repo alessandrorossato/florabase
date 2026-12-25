@@ -70,10 +70,18 @@ stop_active_child() {
 
 stop_active_server() {
     if [ -n "$ACTIVE_PG_DATA" ] && [ -f "$ACTIVE_PG_DATA/postmaster.pid" ]; then
-        "$ACTIVE_PG_BIN/pg_ctl" -D "$ACTIVE_PG_DATA" -t "$PG_CTL_TIMEOUT" -m fast -w stop >/dev/null 2>&1 || true
+        local pm_pid
+        pm_pid="$(head -n 1 "$ACTIVE_PG_DATA/postmaster.pid" 2>/dev/null | tr -d '[:space:]' || true)"
+        if [ -n "$pm_pid" ] && [ "$pm_pid" != "$$" ]; then
+            "$ACTIVE_PG_BIN/pg_ctl" -D "$ACTIVE_PG_DATA" -t "$PG_CTL_TIMEOUT" -m fast -w stop >/dev/null 2>&1 || true
+        fi
     fi
     ACTIVE_PG_BIN=""
     ACTIVE_PG_DATA=""
+}
+
+run_quiet() {
+    exec "$@" >/dev/null 2>&1
 }
 
 run_interruptible() {
@@ -97,6 +105,11 @@ on_term() {
     CLEAN_EXIT=1
     warn "received SIG${sig} during PostgreSQL 18 -> 19 conversion (${CURRENT_STEP}); stopping running client and temporary server cleanly"
     stop_active_child
+    if [ -n "${log18:-}" ] && [ "$ACTIVE_PG_DATA" = "$src_cluster" ] \
+        && grep -q 'lock file "postmaster.pid" already exists' "$log18" 2>/dev/null; then
+        ACTIVE_PG_BIN=""
+        ACTIVE_PG_DATA=""
+    fi
     stop_active_server
     cleanup_temp
     if [ "$sig" = "INT" ]; then
@@ -230,10 +243,11 @@ EOSQL
 capture_config_file_settings() {
     local sock="$1"
     local out_file="$2"
+    local dbname="${3:-$POSTGRES_DB}"
     PGPASSWORD="$POSTGRES_PASSWORD" psql \
         --host="$sock" \
         --username="$POSTGRES_USER" \
-        --dbname=postgres \
+        --dbname="$dbname" \
         --no-psqlrc \
         --tuples-only \
         --no-align \
@@ -346,9 +360,9 @@ fi
 log "step 3/9: starting temporary PostgreSQL 18 server in read-only mode on private socket"
 ACTIVE_PG_BIN="$pg18_bin"
 ACTIVE_PG_DATA="$src_cluster"
-if ! "$pg18_bin/pg_ctl" -D "$src_cluster" -l "$log18" -t "$PG_CTL_TIMEOUT" \
+if ! run_interruptible run_quiet "$pg18_bin/pg_ctl" -D "$src_cluster" -l "$log18" -t "$PG_CTL_TIMEOUT" \
     -o "-c listen_addresses= -c unix_socket_directories=$sock18 -c hba_file=$hba18 -c default_transaction_read_only=on -c jit=off" \
-    -w start >/dev/null 2>&1; then
+    -w start; then
     if grep -q 'lock file "postmaster.pid" already exists' "$log18" 2>/dev/null; then
         # Do not touch postmaster.pid; clear ACTIVE_PG_DATA so stop_active_server does not try to stop a foreign PID.
         ACTIVE_PG_BIN=""
@@ -439,6 +453,7 @@ fi
 log "step 4/9: verified Alembic revision $rev18 (accepted for conversion)"
 
 # Warn about extra databases, extra roles, and DB/role-level settings (they remain in 18/docker).
+CURRENT_STEP="PostgreSQL 18 custom settings inspection"
 extra_dbs="$(PGPASSWORD="$POSTGRES_PASSWORD" psql \
     --host="$sock18" --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" \
     --no-psqlrc --tuples-only --no-align -v ON_ERROR_STOP=1 \
@@ -462,13 +477,16 @@ fi
 db_role_settings="$(PGPASSWORD="$POSTGRES_PASSWORD" psql \
     --host="$sock18" --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" \
     --no-psqlrc --tuples-only --no-align -v ON_ERROR_STOP=1 \
-    -c "SELECT coalesce(d.datname, '*') || '/' || coalesce(r.rolname, '*') || ': ' || array_to_string(array(SELECT x FROM unnest(s.setconfig) x WHERE x NOT LIKE 'florabase.converted_from=%'), ', ') FROM pg_db_role_setting s LEFT JOIN pg_database d ON d.oid = s.setdatabase LEFT JOIN pg_roles r ON r.oid = s.setrole WHERE EXISTS (SELECT 1 FROM unnest(s.setconfig) x WHERE x NOT LIKE 'florabase.converted_from=%') ORDER BY 1" \
+    -c "SELECT coalesce(d.datname, '*') || '/' || coalesce(r.rolname, '*') || ': ' || array_to_string(array(SELECT split_part(x, '=', 1) FROM unnest(s.setconfig) x WHERE x NOT LIKE 'florabase.converted_from=%'), ', ') FROM pg_db_role_setting s LEFT JOIN pg_database d ON d.oid = s.setdatabase LEFT JOIN pg_roles r ON r.oid = s.setrole WHERE EXISTS (SELECT 1 FROM unnest(s.setconfig) x WHERE x NOT LIKE 'florabase.converted_from=%') ORDER BY 1" \
     2>/dev/null | paste -sd'; ' - || true)"
 if [ -n "$db_role_settings" ]; then
     warn "database/role settings (ALTER DATABASE/ROLE SET) are not copied and stay in $src_cluster: $db_role_settings"
 fi
 conf18="$sock18/conf18.txt"
-capture_config_file_settings "$sock18" "$conf18"
+if ! capture_config_file_settings "$sock18" "$conf18" "$POSTGRES_DB" 2>/dev/null; then
+    warn "could not inspect postgresql.conf settings on PostgreSQL 18; continuing conversion"
+    : > "$conf18"
+fi
 
 # --- Step 6: Dump to fixed work file with PG 19 pg_dump, verify, count rows, stop 18 cleanly ---
 CURRENT_STEP="pg_dump"
@@ -476,7 +494,7 @@ dump_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 counts18="$sock18/counts18.txt"
 
 log "step 5/9: dumping '$POSTGRES_DB' with PostgreSQL 19 pg_dump"
-run_interruptible env PGPASSWORD="$POSTGRES_PASSWORD" pg_dump \
+PGPASSWORD="$POSTGRES_PASSWORD" run_interruptible pg_dump \
     --host="$sock18" \
     --username="$POSTGRES_USER" \
     --dbname="$POSTGRES_DB" \
@@ -503,7 +521,7 @@ table_count="$(wc -l < "$counts18" | tr -d ' ')"
 log "step 6/9: verified work dump in-progress.dump ($toc_lines TOC entries, $table_count tables counted); stopping PostgreSQL 18"
 
 CURRENT_STEP="temporary PostgreSQL 18 shutdown"
-"$pg18_bin/pg_ctl" -D "$src_cluster" -t "$PG_CTL_TIMEOUT" -m fast -w stop >/dev/null 2>&1 || refuse "failed to stop temporary PostgreSQL 18 server cleanly"
+run_interruptible run_quiet "$pg18_bin/pg_ctl" -D "$src_cluster" -t "$PG_CTL_TIMEOUT" -m fast -w stop || refuse "failed to stop temporary PostgreSQL 18 server cleanly"
 ACTIVE_PG_BIN=""
 ACTIVE_PG_DATA=""
 
@@ -546,15 +564,21 @@ conf19="$sock19/conf19.txt"
 
 ACTIVE_PG_BIN="/usr/local/bin"
 ACTIVE_PG_DATA="$dst_partial"
-pg_ctl -D "$dst_partial" -l "$log19" -t "$PG_CTL_TIMEOUT" \
+run_interruptible run_quiet pg_ctl -D "$dst_partial" -l "$log19" -t "$PG_CTL_TIMEOUT" \
     -o "-c listen_addresses= -c unix_socket_directories=$sock19 -c archive_mode=off -c jit=off" \
-    -w start >/dev/null 2>&1 || refuse "could not start temporary PostgreSQL 19 server; see $log19"
+    -w start || refuse "could not start temporary PostgreSQL 19 server; see $log19"
 
 # Compare postgresql.conf / postgresql.auto.conf settings against the fresh PG 19 cluster.
-capture_config_file_settings "$sock19" "$conf19"
-changed_conf="$(comm -23 <(sort "$conf18") <(sort "$conf19") | cut -d= -f1 | paste -sd, - || true)"
-if [ -n "$changed_conf" ]; then
-    warn "custom PostgreSQL settings (postgresql.conf / postgresql.auto.conf) are not copied and stay in $src_cluster: $changed_conf"
+CURRENT_STEP="PostgreSQL 19 custom settings comparison"
+if [ -s "$conf18" ]; then
+    if capture_config_file_settings "$sock19" "$conf19" "postgres" 2>/dev/null; then
+        changed_conf="$(comm -23 <(sort "$conf18") <(sort "$conf19") | cut -d= -f1 | paste -sd, - || true)"
+        if [ -n "$changed_conf" ]; then
+            warn "custom PostgreSQL settings (postgresql.conf / postgresql.auto.conf) are not copied and stay in $src_cluster: $changed_conf"
+        fi
+    else
+        warn "could not inspect postgresql.conf settings on PostgreSQL 19; continuing conversion"
+    fi
 fi
 
 CURRENT_STEP="CREATE DATABASE"
@@ -579,7 +603,7 @@ fault_hook "term-during-restore"
 
 CURRENT_STEP="pg_restore"
 log "step 8/9: restoring verified dump into PostgreSQL 19 and running ANALYZE"
-run_interruptible env PGPASSWORD="$POSTGRES_PASSWORD" pg_restore \
+PGPASSWORD="$POSTGRES_PASSWORD" run_interruptible pg_restore \
     --host="$sock19" \
     --username="$POSTGRES_USER" \
     --dbname="$POSTGRES_DB" \
@@ -590,7 +614,7 @@ run_interruptible env PGPASSWORD="$POSTGRES_PASSWORD" pg_restore \
     "$work_dump"
 
 CURRENT_STEP="ANALYZE"
-run_interruptible env PGPASSWORD="$POSTGRES_PASSWORD" psql \
+PGPASSWORD="$POSTGRES_PASSWORD" run_interruptible psql \
     --host="$sock19" \
     --username="$POSTGRES_USER" \
     --dbname="$POSTGRES_DB" \
@@ -631,7 +655,7 @@ EOSQL
 run_interruptible set_origin_19
 
 CURRENT_STEP="temporary PostgreSQL 19 shutdown"
-pg_ctl -D "$dst_partial" -t "$PG_CTL_TIMEOUT" -m fast -w stop >/dev/null 2>&1 || refuse "failed to stop temporary PostgreSQL 19 server cleanly"
+run_interruptible run_quiet pg_ctl -D "$dst_partial" -t "$PG_CTL_TIMEOUT" -m fast -w stop || refuse "failed to stop temporary PostgreSQL 19 server cleanly"
 ACTIVE_PG_BIN=""
 ACTIVE_PG_DATA=""
 
