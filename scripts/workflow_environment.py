@@ -847,10 +847,53 @@ class Environment:
         )
         return image
 
+    def require_dev_postgres_major(self) -> None:
+        if self.role != "dev":
+            return
+        volume = f"{self.project}_postgres_data"
+        probe = subprocess.run(
+            ["docker", "volume", "inspect", volume],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if probe.returncode != 0:
+            return
+        expected_major = compose_stacks.dev_postgres_major(self.source)
+        previous_major = expected_major - 1
+        image = compose_stacks.dev_postgres_image(self.source)
+        result = run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--entrypoint",
+                "/bin/sh",
+                "-v",
+                f"{volume}:/pgdata:ro",
+                image,
+                "-c",
+                (
+                    f"if [ -f /pgdata/{previous_major}/docker/PG_VERSION ] "
+                    f"&& [ ! -f /pgdata/{expected_major}/docker/PG_VERSION ]; then "
+                    "echo OLD_MAJOR; else echo OK; fi"
+                ),
+            ],
+            capture=True,
+        )
+        if result.strip() == "OLD_MAJOR":
+            raise WorkflowError(
+                f"DEV PostgreSQL volume '{volume}' contains only PostgreSQL {previous_major} data "
+                f"(/var/lib/postgresql/{previous_major}/docker) and no PostgreSQL {expected_major} cluster; "
+                "run `make dev-postgres-upgrade` to back up DEV and convert it to PostgreSQL "
+                f"{expected_major} before running `make dev-up`"
+            )
+
     def upgrade_state(self) -> None:
         self.validate(require_durable_dev=self.role == "dev")
         self.require_owner(allow_stopped_dev=self.role == "dev")
         self.require_durable_legacy_media()
+        self.require_dev_postgres_major()
         self.prepare_initializer("backend")
         self.start_database()
         self.upgrade()
@@ -873,6 +916,7 @@ class Environment:
         self.validate(require_durable_dev=self.role == "dev")
         self.require_owner(allow_stopped_dev=self.role == "dev")
         self.require_durable_legacy_media()
+        self.require_dev_postgres_major()
         self.compose("build")
         self.start_database()
         if self.role in {"review", "uat", "sourcing"}:
