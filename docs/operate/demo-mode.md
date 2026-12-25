@@ -144,6 +144,7 @@ Safety invariants enforced by `--demo-target`:
   run time via existing read-only endpoints; if a lookup fails or finds nothing, the step opens the
   matching list instead.
 - External links can force-open the tour at any time with `/?tour=1#/dashboard`.
+- The species distribution step opens on the fig, so the map is never empty.
 - Visitors can dismiss the tour with `Esc` or **Skip tour** and restart it anytime from the top
   demo banner or **Settings → Help**. Tour dismissal state uses `sessionStorage`
   (`florabase.demo.tour-dismissed.v1`) wrapped in `try/catch` so private-browsing restrictions

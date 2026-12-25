@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 
 import { getT } from "../../i18n";
 import { shellCatalog } from "../../i18n/catalogs/shell";
@@ -103,16 +104,25 @@ export function GuidedTour({
     titleRef.current?.focus();
   }, [safeIndex, restartToken]);
 
-  // Escape closes only the tour and claims the event so Android Back relies on it.
+  // Escape closes only the tour and claims the event so Android Back relies on it. A dialog open
+  // over the tour takes its own Escape first; it may already be closed when the event gets here,
+  // so what was open is read on the way down.
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
+    let dialogOpen = false;
+    const onCapture = () => {
+      dialogOpen =
+        document.querySelector("dialog[open], [aria-modal='true']") !== null;
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || dialogOpen)
+        return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", onCapture, true);
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      window.removeEventListener("keydown", onCapture, true);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [onClose]);
@@ -231,6 +241,10 @@ export function GuidedTour({
 
   const isFirst = safeIndex === 0;
   const isLast = safeIndex === steps.length - 1;
+  // On the last step there is nothing left to skip: its closing action takes that place.
+  const closeAction = isLast
+    ? currentStep.actions?.find((action) => action.kind === "close")
+    : undefined;
 
   const handleFinish = () => {
     if (onComplete) onComplete();
@@ -290,7 +304,9 @@ export function GuidedTour({
     );
   };
 
-  return (
+  // Outside the page: the page is inert while the next one loads, which would drop the focus and
+  // the clicks of a card drawn inside it.
+  return createPortal(
     <>
       {activeHighlightRect && (
         <div
@@ -310,6 +326,7 @@ export function GuidedTour({
         ref={cardRef}
         className="tour-card"
         data-placement={activePlacement}
+        data-keeps-focus=""
         role="region"
         aria-label={t("guidedTour.regionLabel")}
       >
@@ -370,9 +387,13 @@ export function GuidedTour({
         )}
 
         <div className="tour-card__footer">
-          <button type="button" className="button--quiet" onClick={onClose}>
-            {t("guidedTour.skip")}
-          </button>
+          {isLast ? (
+            closeAction && renderAction(closeAction, 0)
+          ) : (
+            <button type="button" className="button--quiet" onClick={onClose}>
+              {t("guidedTour.skip")}
+            </button>
+          )}
           <div className="tour-card__nav">
             {!isFirst && (
               <button
@@ -386,9 +407,9 @@ export function GuidedTour({
               </button>
             )}
             {currentStep.actions && currentStep.actions.length > 0 ? (
-              currentStep.actions.map((action, index) =>
-                renderAction(action, index),
-              )
+              currentStep.actions
+                .filter((action) => action !== closeAction)
+                .map((action, index) => renderAction(action, index))
             ) : !isLast ? (
               <button
                 className="button--primary"
@@ -411,6 +432,7 @@ export function GuidedTour({
           </div>
         </div>
       </aside>
-    </>
+    </>,
+    document.body,
   );
 }

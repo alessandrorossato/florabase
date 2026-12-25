@@ -166,7 +166,7 @@ describe("DemoExperience", () => {
       "#/identities/id-fig-dottato",
       "#/plants/plant-fig-mother",
       "#/lineage/plant/plant-fig-mother",
-      "#/geography/species-distribution",
+      "#/geography/species-distribution?identity=id-fig-dottato",
       "#/schedule",
       "#/dashboard",
     ];

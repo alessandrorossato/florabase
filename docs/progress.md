@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Independent review of the guided tour (`TOUR-001`, `feat/tour-001-review`)
+
+- `feat/tour-001` at `f9aee009` joined with main `ccf6fd28` and tried in Chromium at 1440 px and 360 px on two
+  disposable instances: a real read-only demo with the showcase data, photos and GBIF pack, and an empty server.
+- Fixed: the card sat inside the page, which is inert while the next page loads, so focus left the tour at every
+  step (it is now drawn outside, and pages opened by the tour do not take focus from it); Escape in a dialog also
+  closed the tour; the species distribution step opened an empty map (it now opens on the fig); the last step
+  offered both **Skip tour** and a closing button. Four step texts reworded.
+- Checks: types, lint, format and the whole frontend suite. Canonical FULL left to the batch. Not tried on an
+  Android device.
+
 ## 2026-12-25 — Shared guided tour with public demo and first sign-in journeys (`TOUR-001`, `feat/tour-001`)
 
 - Frontend-only increment: extracted the shared `GuidedTour` component (`frontend/src/shell/tour/`)

@@ -118,7 +118,9 @@ export function buildDemoTourSteps(
     },
     {
       id: "geography",
-      href: "#/geography/species-distribution",
+      href: targets.figIdentityId
+        ? `#/geography/species-distribution?identity=${targets.figIdentityId}`
+        : "#/geography/species-distribution",
       workspaceLabel: t("demoTour.exploreGeography"),
       title: t("demoTour.geographyTitle"),
       body: t("demoTour.geographyBody"),

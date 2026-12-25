@@ -165,6 +165,55 @@ describe("GuidedTour", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it("leaves Escape to a dialog open over the tour", () => {
+    const { fn: onNavigate } = allowNavigate();
+    const onClose = vi.fn();
+    render(
+      <GuidedTour
+        steps={SAMPLE_STEPS}
+        onNavigate={onNavigate}
+        onClose={onClose}
+      />,
+    );
+    const dialog = document.createElement("div");
+    dialog.setAttribute("aria-modal", "true");
+    // The dialog closes on its own Escape before the tour hears the event.
+    dialog.addEventListener("keydown", () => {
+      dialog.remove();
+    });
+    document.body.append(dialog);
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays usable while the page under it is inert, and replaces Skip on the last step", () => {
+    const { fn: onNavigate } = allowNavigate();
+    render(
+      <main inert>
+        <GuidedTour
+          steps={SAMPLE_STEPS}
+          onNavigate={onNavigate}
+          onClose={vi.fn()}
+        />
+      </main>,
+    );
+    const card = screen.getByRole("region", {
+      name: "Interactive guided tour",
+    });
+    expect(card.closest("[inert]")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Skip tour" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("chooses the visible target among several elements with the same data-tour-target", () => {
     const { fn: onNavigate } = allowNavigate();
 
