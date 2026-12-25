@@ -214,6 +214,7 @@ class VerifyHelperTests(unittest.TestCase):
         (self.seed / "backend/alembic/versions/0001_base.py").write_text(
             'revision = "0001"\ndown_revision = None\n'
         )
+        shutil.copy2(ROOT / "compose.dev.yaml", self.seed / "compose.dev.yaml")
         self.shell("git", "-C", str(self.seed), "add", ".")
         self.shell("git", "-C", str(self.seed), "commit", "-m", "base")
         self.shell("git", "-C", str(self.seed), "remote", "add", "origin", str(self.remote))

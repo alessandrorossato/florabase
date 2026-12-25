@@ -31,6 +31,9 @@ services:
 
   db:
     labels: *source
+    # Single tracked source for the DEV and disposable PostgreSQL server image
+    # (derived by scripts/compose_stacks.py and checked by scripts/test-postgres-version.py;
+    # see docs/develop/dependency-maintenance-baseline.md).
     image: postgres:18.7-alpine3.24
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}

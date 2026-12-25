@@ -35,6 +35,38 @@
   (Trivy: 0 CRITICAL, 0 HIGH across `backend` [alpine 3.25.1 + python-pkg], `frontend` [alpine 3.24.4], and
   `postgresql` [alpine 3.24.4]). Canonical FULL left to the batch.
 
+## 2026-12-25 — One tracked source for the DEV and disposable PostgreSQL version (`ci/postgres-version-source`)
+
+- `compose.dev.yaml` (`services.db.image`, currently `postgres:18.7-alpine3.24`) is now the single
+  tracked source for the PostgreSQL server image used by DEV and disposable workflow stacks;
+  `docker compose -f compose.dev.yaml` remains valid standalone with no new dependency or Compose
+  file. No user-facing behaviour change and no Alembic migration.
+- `scripts/compose_stacks.py` exposes `dev_postgres_image`, `dev_postgres_major`,
+  `dev_postgres_pgdata`, and `render_integration`, and derives the standalone `integration` stack
+  from `compose.dev.yaml`. `scripts/dev_golden.py`, `scripts/perf/measure.py`,
+  `scripts/perf/test_measure.py`, `scripts/smoke-workflow-cleanup.py`, and
+  `scripts/test-stage-evidence.py` now derive from it instead of hardcoding `18.7-alpine3.24` or
+  `/18/docker`.
+- `scripts/disposable_workflow.py` passes `FLORABASE_EXPECTED_PG_MAJOR` from `compose.dev.yaml` to
+  the integration `tests` container, and `backend/tests/integration/test_database.py` renames
+  `test_postgresql_18_has_current_migrations` to
+  `test_postgresql_server_matches_expected_major_and_migrations`, failing whenever the running
+  server major differs from `compose.dev.yaml`.
+- Added `scripts/test-postgres-version.py` (`make test-postgres-version`, wired into
+  `make test-environment-workflow` and `make workflow-check`) to fail on stray PostgreSQL server
+  versions in live files, hardcoded versions in derived consumers, or DEV vs `postgres/Dockerfile`
+  major mismatches, with an explicit exclusion list for archives, evidence, history and synthetic
+  test fixtures. Documented how to change the version in
+  `docs/develop/dependency-maintenance-baseline.md`.
+- Checks: rendered Compose configs for all 11 stacks in `compose_stacks.py` identical before and
+  after; negative proofs passed (integration failed with `PostgreSQL 18 != expected PostgreSQL 19`
+  and `make test-postgres-version` failed on a stray `postgres:18.6-alpine` in
+  `docs/operate/backup-restore.md`, both restored); `verification_impact.plan_paths(["compose.dev.yaml"])`
+  selects `full` and `test-stage-evidence.py` (22/22) confirms DB image/model invalidation;
+  `make workflow-check`, `make check` (513 docs, backend unit/lint/mypy, 261 frontend files / 2,405
+  tests), `make test-integration` (1,113 passed, 72 skipped, zero residual resources), and
+  `git diff --check origin/main HEAD`. Canonical FULL is left to the batch.
+
 ## 2026-12-25 — v0.1.0-beta.17 publication record
 
 - On `docs/beta-17-publication` from `origin/main` `bc276928` (writer `claude-pub17`; docs only).

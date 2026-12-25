@@ -33,9 +33,11 @@ for path_entry in (PERF_DIR, SCRIPTS_DIR):
         sys.path.insert(0, str(path_entry))
 
 import comprehensive  # noqa: E402
+from compose_stacks import dev_postgres_image  # noqa: E402
 from workflow_resources import lock_root, machine_lock  # noqa: E402
 
 COMPOSE = ROOT / "scripts/perf/compose.sh"
+DEV_POSTGRES_IMAGE = dev_postgres_image(ROOT)
 ORIGIN = "http://localhost:18080"
 PROJECT = "florabase-perf"
 DB_NAME = "florabase_perf"
@@ -299,9 +301,9 @@ def _collect_software_versions() -> dict[str, str]:
 
 def _collect_image_metadata(invocation: PerfInvocation | None = None) -> list[dict[str, Any]]:
     tags = (
-        [invocation.backend_image, invocation.frontend_image, "postgres:18.7-alpine3.24"]
+        [invocation.backend_image, invocation.frontend_image, DEV_POSTGRES_IMAGE]
         if invocation is not None
-        else [f"{PROJECT}-backend", f"{PROJECT}-frontend", "postgres:18.7-alpine3.24"]
+        else [f"{PROJECT}-backend", f"{PROJECT}-frontend", DEV_POSTGRES_IMAGE]
     )
     raw = _docker_output("image", "inspect", *tags, "--format", "{{json .}}")
     items: list[dict[str, Any]] = []
