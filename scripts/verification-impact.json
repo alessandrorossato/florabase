@@ -112,6 +112,12 @@
     "frontend/src/focusModality.ts",
     "frontend/src/i18n/"
   ],
+  "backend_invariant_tests": [
+    "backend/scripts/test_check_api_routes.py",
+    "backend/tests/integration/product/test_demo_readonly_api.py",
+    "backend/tests/integration/product/test_directory_sort.py",
+    "backend/tests/product/test_demo_readonly.py"
+  ],
   "product_backend_tests": [
     "backend/tests/integration/test_application_settings.py",
     "backend/tests/integration/test_application_settings_migration.py",

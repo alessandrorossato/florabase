@@ -5,10 +5,9 @@ import { FormLayout } from "../components/form/FormLayout";
 import { TaskDialog } from "../components/TaskDialog";
 import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { WriteOnly } from "../components/WriteOnly";
-import { getT } from "../i18n";
+import { getT, languageName } from "../i18n";
 import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
 import type { IdentityAbout, SpeciesArticle } from "./aboutApi";
-import { languageName } from "./aboutLanguage";
 import { useArticleChoice } from "./useArticleChoice";
 
 const t = getT(identityAboutCatalog);

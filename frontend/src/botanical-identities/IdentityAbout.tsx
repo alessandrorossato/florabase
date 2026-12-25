@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { AsyncBoundary } from "../components/async/AsyncBoundary";
 import { Skeleton, SkeletonText } from "../components/async/Skeleton";
 import { useAsyncResource } from "../components/async/useAsyncResource";
-import { getT } from "../i18n";
+import { getT, languageName } from "../i18n";
 import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
 import { formatDate } from "../i18n/format";
 import {
@@ -22,7 +22,6 @@ import {
 } from "./aboutGroups";
 import { IdentityAboutArticle } from "./IdentityAboutArticle";
 import { IdentityAboutFigure } from "./IdentityAboutFigure";
-import { languageName } from "./aboutLanguage";
 import { IdentityArticleCheck } from "./IdentityArticleCheck";
 import { IdentityArticleChoice } from "./IdentityArticleChoice";
 import { IdentityArticleLanguages } from "./IdentityArticleLanguages";
@@ -193,20 +192,16 @@ function AboutPage({
     onAbout({ ...next, notes: notes.current });
   };
 
-  // The control that was pressed goes away with the article it belongs to, so focus moves on.
+  // When the control that triggered a change went away, move focus to the article start.
+  // A pressed language button stays in place, so leave focus on it.
   const moveFocus = useRef(false);
   const shown = article?.source_url;
   useEffect(() => {
     if (!moveFocus.current) return;
     moveFocus.current = false;
-    // The owner may have gone on to something else while the article was on its way.
+    // The owner may still be on the language button or have moved on while the article arrived.
     const active = document.activeElement;
-    if (
-      active &&
-      active !== document.body &&
-      !active.closest(".identity-about__languages")
-    )
-      return;
+    if (active && active !== document.body) return;
     document.getElementById(shown ? ABOUT_START : ABOUT_EMPTY)?.focus();
   }, [shown]);
   const onRead = (code: string) => {
@@ -260,13 +255,14 @@ function AboutPage({
               })
             : null}
         </p>
-        {article && editable && (
+        {article && (
           <IdentityArticleLanguages
             identityId={identity.id}
             csrfToken={csrfToken}
             article={article}
             saved={saved}
-            available={about.available_languages}
+            languages={about.languages}
+            available={editable ? about.available_languages : []}
             onRead={onRead}
             onChosen={onLanguage}
           />

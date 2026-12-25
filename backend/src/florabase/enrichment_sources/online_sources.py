@@ -531,7 +531,7 @@ class WikipediaOnlineSource:
         return None
 
     def _save_articles(self, context: RunContext, identity: BotanicalIdentity) -> SourceResult:
-        """The article of the first configured language that has one, and those already read."""
+        """The article of every configured language that has one, plus any picked by the owner."""
         database = context.database
         identity_id, scientific_name = identity.id, identity.scientific_name
         read = species_articles_service.articles_read(database, identity)
@@ -559,7 +559,7 @@ class WikipediaOnlineSource:
             link = read.get(language)
             if link is not None and link.chosen:
                 targets.append((language, link.title, None))
-            elif language in titles and (usable if language == first else link is not None):
+            elif language in titles and (usable or language != first):
                 targets.append((language, titles[language], qid))
         if not targets:
             if described.status != "linked":
@@ -589,10 +589,12 @@ class WikipediaOnlineSource:
                 return saved
             # One article that cannot be read says nothing about the other languages.
             # A service that asks to wait comes first: then the job waits and tries again.
-            if saved.status != "linked" and (
-                failure is None or saved.reason_code == "rate_limited"
-            ):
-                failure = saved
+            # An extra language saved for the first time stays offered if it fails, without
+            # hiding that the first article is linked.
+            if saved.status != "linked":
+                counts = language == first or target_item is None or language in read
+                if saved.reason_code == "rate_limited" or (counts and failure is None):
+                    failure = saved
         return failure or SourceResult("linked")
 
     def _save_article(

@@ -58,7 +58,9 @@ export function IdentityLineage({
               <dd>
                 {summary ? (
                   <>
-                    <p lang={summary.language}>{summary.text}</p>
+                    <p lang={summary.language} dir="auto">
+                      {summary.text}
+                    </p>
                     <a href={summary.source_url} {...external}>
                       {t("lineage.article", {
                         title: summary.title,

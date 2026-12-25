@@ -432,23 +432,48 @@ def test_a_request_for_a_busy_identity_joins_its_job(
 
 
 @pytest.mark.parametrize(
-    ("answers", "described", "reason"),
+    ("answers", "described", "read", "reason"),
     [
-        (["article_not_found", "rate_limited"], "", "rate_limited"),
-        (["article_not_found", None], "", "article_not_found"),
-        (["rate_limited", "article_not_found"], "", "rate_limited"),
-        ([None], "disambiguation_page", "disambiguation_page"),
-        ([None, None], "", None),
+        (
+            ["article_not_found", "rate_limited"],
+            "",
+            {"it": ReadArticle("Acero", False)},
+            "rate_limited",
+        ),
+        (["article_not_found", None], "", {"it": ReadArticle("Acero", False)}, "article_not_found"),
+        (
+            ["rate_limited", "article_not_found"],
+            "",
+            {"it": ReadArticle("Acero", False)},
+            "rate_limited",
+        ),
+        ([None], "disambiguation_page", {"it": ReadArticle("Acero", False)}, "disambiguation_page"),
+        ([None, None], "", {"it": ReadArticle("Acero", False)}, None),
+        # First-time extra language failures do not hide that the first article is linked,
+        # except rate_limited which must be reported so the job retries.
+        ([None, "article_not_found"], "", {}, None),
+        ([None, "response_too_large"], "", {}, None),
+        ([None, "disambiguation_page"], "", {}, None),
+        ([None, "upstream_unavailable"], "", {}, None),
+        ([None, "rate_limited"], "", {}, "rate_limited"),
+        # An already-saved or picked second language reports its failure as before.
+        ([None, "article_not_found"], "", {"it": ReadArticle("Acero", False)}, "article_not_found"),
+        ([None, "article_not_found"], "", {"it": ReadArticle("Acero", True)}, "article_not_found"),
     ],
 )
 def test_the_most_useful_failure_is_reported(
     monkeypatch: pytest.MonkeyPatch,
     answers: list[str | None],
     described: str,
+    read: dict[str, ReadArticle],
     reason: str | None,
 ) -> None:
     def result(code: str | None) -> SourceResult:
-        return SourceResult("not_found", code) if code else SourceResult("linked")
+        if code is None:
+            return SourceResult("linked")
+        if code in {"rate_limited", "upstream_unavailable", "response_too_large"}:
+            return SourceResult("unavailable", code)
+        return SourceResult("not_found", code)
 
     source = online_sources.WikipediaOnlineSource()
     saved = iter(answers)
@@ -457,7 +482,6 @@ def test_the_most_useful_failure_is_reported(
     item = {"qid": "Q1", "sitelinks": {"en": "Acer", "it": "Acero"}}
     monkeypatch.setattr(online_sources, "current_wikidata_item", lambda *_a: item)
     monkeypatch.setattr(online_sources, "online_enrichment_languages", lambda *_a: ["en", "it"])
-    read = {"it": ReadArticle("Acero", False)}
     monkeypatch.setattr("florabase.species_articles.service.articles_read", lambda *_a: read)
     context = RunContext(MagicMock(), None, MagicMock(), MagicMock())
     identity = BotanicalIdentity(id=IDENTITY_ID, scientific_name="Acer")
@@ -591,6 +615,23 @@ def test_about_prefers_the_first_configured_language_and_names_the_species_artic
     only_french = get_identity_about(_database(articles=[_article("fr")]), IDENTITY_ID)
     assert only_french.article is not None
     assert only_french.article.language == "fr"
+
+    # A removed language's automatic article is hidden when another article remains to show,
+    # while a picked article in a removed language is always returned.
+    with_removed_auto = get_identity_about(
+        _database(articles=[_article("it"), _article("fr")]), IDENTITY_ID
+    )
+    assert with_removed_auto.article is not None
+    assert with_removed_auto.article.language == "it"
+    assert with_removed_auto.other_articles == []
+
+    db_with_picked = _database()
+    db_with_picked.execute.return_value = [(_article("it"), "Q1"), (_article("fr"), None)]
+    with_removed_picked = get_identity_about(db_with_picked, IDENTITY_ID)
+    assert with_removed_picked.article is not None
+    assert with_removed_picked.article.language == "fr"
+    assert [a.language for a in with_removed_picked.other_articles] == ["it"]
+
     assert get_identity_about(_database(), IDENTITY_ID).article is None
 
     nobody = MagicMock()

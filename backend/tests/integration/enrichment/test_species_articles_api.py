@@ -54,6 +54,8 @@ class _Wikipedia:
         # Taxon openings asked for, and the articles besides the maple's.
         self.openings: list[httpx.Request] = []
         self.pages: dict[tuple[str, str], int] = {}
+        self.sitelinks: dict[str, str] = {}
+        self.language_failures: dict[str, list[httpx.Response]] = {}
         self._rest = online._full_online_transport([])
 
     def transport(self) -> httpx.MockTransport:
@@ -63,6 +65,22 @@ class _Wikipedia:
                 return httpx.Response(200, json={"query": {"search": [{"title": "Q42292"}]}})
             if params.get("ids") == "Q42292":
                 return httpx.Response(200, json={"entities": {"Q42292": GENUS_ITEM}})
+            if (
+                req.url.host == "www.wikidata.org"
+                and params.get("action") == "wbgetentities"
+                and self.sitelinks
+            ):
+                response = self._rest.handler(req)
+                assert isinstance(response, httpx.Response)
+                data = response.json()
+                for entity in data.get("entities", {}).values():
+                    if isinstance(entity, dict) and isinstance(entity.get("sitelinks"), dict):
+                        for lang, title in self.sitelinks.items():
+                            entity["sitelinks"][f"{lang}wiki"] = {
+                                "site": f"{lang}wiki",
+                                "title": title,
+                            }
+                return httpx.Response(response.status_code, json=data)
             if req.url.path != "/w/api.php" or not req.url.host.endswith(".wikipedia.org"):
                 return self._rest.handler(req)  # type: ignore[return-value]
             if "exintro" in params:
@@ -79,9 +97,11 @@ class _Wikipedia:
             if (meanwhile := self.meanwhile) is not None:
                 self.meanwhile = None
                 meanwhile()
+            language, title = req.url.host.split(".")[0], params["titles"]
+            if self.language_failures.get(language):
+                return self.language_failures[language].pop(0)
             if self.failure is not None:
                 return self.failure
-            language, title = req.url.host.split(".")[0], params["titles"]
             if (language, title) != ("en", "Acer palmatum") and (language, title) not in self.pages:
                 missing = {"title": title, "missing": True}
                 return httpx.Response(200, json={"query": {"pages": [missing]}})
@@ -381,6 +401,156 @@ def test_one_failing_article_does_not_stop_the_other_language(
         about = _choose(browser, identity, None, "it")
         assert about["other_articles"] == []
         assert len(wikipedia.calls) == asked
+
+
+def test_enrichment_010_saves_all_configured_languages_in_one_run(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.sitelinks = {"it": "Acero palmato"}
+    wikipedia.pages = {("it", "Acero palmato"): 78}
+    with _online(database_connection, tmp_path, wikipedia):
+        browser.call(
+            "PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en", "it"]}
+        )
+        identity = browser.create("Acer palmatum")
+        about = browser.about(identity)
+        assert about["article"]["language"] == "en"
+        assert [(item["language"], item["title"]) for item in about["other_articles"]] == [
+            ("it", "Acero palmato")
+        ]
+        assert about["available_languages"] == []
+
+
+def test_enrichment_010_added_language_is_offered_and_saved_on_refresh(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.sitelinks = {"it": "Acero palmato"}
+    wikipedia.pages = {("it", "Acero palmato"): 78}
+    with _online(database_connection, tmp_path, wikipedia):
+        browser.call("PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en"]})
+        identity = browser.create("Acer palmatum")
+        asked = len(wikipedia.calls)
+        assert asked == 1
+
+        # Saving the setting does not start a bulk download; the new language is offered.
+        browser.call(
+            "PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en", "it"]}
+        )
+        assert len(wikipedia.calls) == asked
+        about = browser.about(identity)
+        assert about["available_languages"] == ["it"]
+        assert about["other_articles"] == []
+
+        # The next refresh saves it.
+        browser.call("POST", f"/botanical-identities/{identity}/enrichment-sources/refresh")
+        about = browser.about(identity)
+        assert about["available_languages"] == []
+        assert [item["language"] for item in about["other_articles"]] == ["it"]
+
+
+def test_enrichment_010_extra_language_failure_and_rate_limit(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.sitelinks = {"it": "Acero palmato"}
+    wikipedia.pages = {("it", "Acero palmato"): 78}
+    wikipedia.language_failures = {"it": [httpx.Response(500)]}
+    with _online(database_connection, tmp_path, wikipedia):
+        browser.call(
+            "PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en", "it"]}
+        )
+        identity = browser.create("Acer palmatum")
+        sources = browser.call("GET", f"/botanical-identities/{identity}/enrichment-sources")
+        state = {item["key"]: item for item in sources["sources"]}["wikipedia"]
+        assert (state["status"], state["reason_code"]) == ("linked", None)
+        about = browser.about(identity)
+        assert about["article"]["language"] == "en"
+        assert about["other_articles"] == []
+        assert about["available_languages"] == ["it"]
+
+        # rate_limited in an extra language is always reported so the job retries.
+        wikipedia.language_failures = {"it": [httpx.Response(429, headers={"Retry-After": "60"})]}
+        browser.call("POST", f"/botanical-identities/{identity}/enrichment-sources/refresh")
+        sources = browser.call("GET", f"/botanical-identities/{identity}/enrichment-sources")
+        state = {item["key"]: item for item in sources["sources"]}["wikipedia"]
+        assert (state["status"], state["reason_code"]) == ("unavailable", "rate_limited")
+        assert browser.about(identity)["available_languages"] == ["it"]
+
+
+def test_enrichment_010_picked_article_in_second_language_survives_run(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.sitelinks = {"it": "Acero palmato"}
+    wikipedia.pages = {("it", "Acero palmato"): 78, ("it", "Acero giapponese"): 79}
+    with _online(database_connection, tmp_path, wikipedia):
+        browser.call(
+            "PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en", "it"]}
+        )
+        identity = browser.create("Acer palmatum")
+        _choose(browser, identity, "Acero giapponese", "it")
+        browser.call("POST", f"/botanical-identities/{identity}/enrichment-sources/refresh")
+        browser.call("POST", f"/botanical-identities/{identity}/enrichment-sources/wikipedia/retry")
+        about = browser.about(identity)
+        by_lang = {
+            item["language"]: (item["title"], item["chosen"])
+            for item in (about["article"], *about["other_articles"])
+        }
+        assert by_lang == {
+            "en": ("Acer palmatum", False),
+            "it": ("Acero giapponese", True),
+        }
+
+
+def test_enrichment_010_removed_language_hidden_unless_only_or_picked_and_returns_without_request(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.sitelinks = {"it": "Acero palmato"}
+    wikipedia.pages = {("it", "Acero palmato"): 78, ("it", "Acero giapponese"): 79}
+    with _online(database_connection, tmp_path, wikipedia):
+        browser.call(
+            "PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en", "it"]}
+        )
+        identity = browser.create("Acer palmatum")
+        asked = len(wikipedia.calls)
+        assert asked == 2
+
+        # Taking "it" out of the setting hides its automatic article without deleting it.
+        browser.call("PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en"]})
+        about = browser.about(identity)
+        assert about["article"]["language"] == "en"
+        assert about["other_articles"] == []
+
+        # Putting "it" back shows the article again without any request.
+        browser.call(
+            "PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en", "it"]}
+        )
+        about = browser.about(identity)
+        assert [item["language"] for item in (about["article"], *about["other_articles"])] == [
+            "en",
+            "it",
+        ]
+        assert len(wikipedia.calls) == asked
+
+        # When no configured language is saved, the removed language's article is still shown.
+        browser.call("PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["de"]})
+        about = browser.about(identity)
+        assert about["article"] is not None
+        assert {item["language"] for item in (about["article"], *about["other_articles"])} == {
+            "en",
+            "it",
+        }
+
+        # A picked article in a removed language is always returned.
+        browser.call(
+            "PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en", "it"]}
+        )
+        _choose(browser, identity, "Acero giapponese", "it")
+        browser.call("PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en"]})
+        about = browser.about(identity)
+        assert [item["language"] for item in (about["article"], *about["other_articles"])] == [
+            "it",
+            "en",
+        ]
+        assert about["article"]["chosen"] is True
 
 
 def test_an_excluded_source_asks_nothing_for_a_choice(

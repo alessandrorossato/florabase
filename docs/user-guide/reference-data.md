@@ -110,8 +110,11 @@ tab existed, press **Get the article**.
 If the article says little or is not the right one, press **Use a different article** and write its
 title or paste its address. For example, the English article *Olea europaea* is short, while
 *Olive* is complete. Florabase keeps to your choice when it updates; **Use the automatic article**
-goes back. When your languages in **Data sources** include another one with an article,
-**Read in …** opens it. Nothing is translated by a machine.
+goes back. When you choose several languages in **Settings → Data sources → Automatic sources →
+Languages**, Florabase saves the article in each of them when one exists, and shows an **Article
+language** switch at the top of **About** whenever a species has more than one. Saved languages
+switch at once, offline too; a language added later is fetched when you press its button or on the
+next refresh. Nothing is translated by a machine.
 
 **Where it belongs** explains the order, the family and the genus in a sentence or two each. It
 needs a confirmed World Flora Online link. For an identity you already had, press **Refresh all
@@ -138,7 +141,8 @@ sources in the background after the local WFO and WCVP checks finish:
   common names for your configured languages.
 - **Wikipedia** — fills an empty profile **Description** from the plain-text article summary in the
   first configured language that has an article, storing the `CC BY-SA 4.0` licence and article
-  attribution. It also saves the whole article for the identity's [About](#about-a-species) tab.
+  attribution. It also saves the whole article in each configured language that has one for the
+  identity's [About](#about-a-species) tab.
 - **Wikimedia Commons** — fetches file metadata only and stores a **photo suggestion** in the
   identity's **Sources** panel showing the thumbnail, author, and licence. Nothing is downloaded or
   attached automatically; press **Add as photo** to attach it or **Dismiss** to clear it.
@@ -153,9 +157,9 @@ photo suggestion in the Sources panel, its preview thumbnail loads directly from
 browser.
 
 **How to change or turn it off:** Open **Settings → Data sources → Automatic sources** at any time
-to switch **Enable online enrichment sources** on or off, edit your preferred **Online enrichment
-languages**, or turn individual sources off. You can also exclude any source on a single identity
-under **Reference → Sources → Advanced options**.
+to switch **Enable online enrichment sources** on or off, choose your preferred **Languages** by
+name (up to 10, in preference order), or turn individual sources off. You can also exclude any
+source on a single identity under **Reference → Sources → Advanced options**.
 
 ## Managing enrichment across your collection
 

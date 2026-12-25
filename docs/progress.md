@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Batch `beta18-a`: Wikipedia articles in all your languages, steadier tests
+
+- Sources: `feat/enrichment-010-main` (`feat/enrichment-010-2` joined with main after the beta.17 record) and
+  `fix/test-reliability`. First batch of beta.18. No migration.
+- The `ENRICHMENT-010` changelog entry moved to a new Unreleased section, so the published beta.17 text is
+  unchanged.
+- Review of `fix/test-reliability`: the new field capture test fails on the old provider and passes on the new
+  one. Each joined source passed types, lint, format and the whole frontend suite.
+
 ## 2026-12-25 — v0.1.0-beta.17 publication record
 
 - On `docs/beta-17-publication` from `origin/main` `bc276928` (writer `claude-pub17`; docs only).
@@ -80,6 +89,52 @@
 - Checks: frontend `src/api`, `src/record`, `src/taxonomy` and `src/reference-catalog`, types, ESLint
   and Prettier; the four new tests that matter fail on the old code; the same requests against the
   real API in `test_enrichment_diagnostics.py` (4 passed). The canonical FULL gate is left to the batch.
+
+## 2026-12-25 — Wikipedia articles in several languages on the About tab (`ENRICHMENT-010`)
+
+- On `feat/enrichment-010` (writer `neon`), on top of `ab0982d0`; no migration, no new setting, no API
+  schema change.
+- Backend: `WikipediaOnlineSource._save_articles` now saves every configured language that has a
+  sitelink on the Wikidata item, keeping first-language profile description, picked-article
+  preservation, reuse, and per-host spacing. Failures of extra languages saved for the first time
+  leave the source `linked` and the language in `available_languages`, while `rate_limited` in any
+  language is always reported and retried. `get_identity_about` hides automatic articles of removed
+  languages while another article remains to show without deleting rows; picked articles are always
+  returned.
+- Frontend: moved `languageName` to `frontend/src/i18n/language.ts`. Replaced the comma-separated
+  input in Settings → Data sources with a named language list (`Opens first`, `Move to first`,
+  `Remove`, `Add a language` select up to 10, unknown codes preserved, focus and status
+  announcements). Replaced the `Read in …` buttons on **About** with an `Article language` switch
+  group (`aria-pressed`, wrapping cleanly at 360 px, read-only visitors see saved languages only,
+  focus stays on the pressed button, `dir="auto"` on article and lineage text).
+- Checks: Ruff check & format check, mypy (576 files, 0 issues), backend unit suite (2,072 passed,
+  5 skipped, 90.19% coverage), integration `test_species_articles_api.py` (28 passed), frontend
+  typecheck, ESLint + stylelint, Prettier check, Vitest (`IdentityAbout.test.tsx`,
+  `EnrichmentSources.test.tsx`, `SettingsPages.test.tsx`, `catalogs.test.ts`, `cssTokens.test.ts`:
+  71 passed), `make api-check` (no drift), `make doc-links` (513 documents), and headless Chromium
+  inspection of Settings and About at 1280 px and 360 px in light and dark modes (zero horizontal
+  overflow). Canonical FULL gate left to review/delivery.
+- Review corrections (`feat/enrichment-010-2`): the language buttons use `aria-disabled` while an article
+  is fetched, because a disabled button lost the keyboard focus in a real browser; the demo read-only
+  test names the new button; the changelog has its own entry, so the beta.17 text stays as it was.
+- Review checks: the whole frontend suite, enrichment unit tests and all integration files on
+  disposable databases; the real app in a browser at 1024 px and 360 px, with an Arabic article, a
+  failed and a successful fetch.
+
+## 2026-12-25 — Steadier and quicker checks (`fix/test-reliability`)
+
+- From the test audit of 25 December. The field capture queue no longer updates its screen after that
+  screen is gone: the late update was the `window is not defined` that failed main quality on 23
+  December. Sending still finishes. A new test fails on the old code.
+- Component tests now clean up after themselves in one place (`src/test/setup.ts`); nine files did not.
+- A message missing from a catalog still fails the tests, but in the development version it shows its key
+  and an error in the console instead of closing the whole page.
+- Every backend change in the `affected` tier now also runs the sign-in, read-only demo and list order
+  tests (`backend_invariant_tests`). FULL already ran them.
+- ESLint uses two workers: 83 instead of 164 seconds on a four-core machine, with about 4.5 GB of memory.
+- Checks, outside the project containers on Node 24 and Python 3.14: all 2,399 frontend tests, types,
+  lint, format, production build, verification impact (47 tests) and the selected backend unit tests.
+  Not run: PostgreSQL integration tests, the other workflow suites and FULL.
 
 ## 2026-12-25 — Batch `beta17-c`: About part 2, shared maps, GBIF link names
 
