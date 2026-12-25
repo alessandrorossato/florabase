@@ -173,6 +173,37 @@ sweep regenerates `requirements.lock` and `requirements-dev.lock`. A Docker base
 the `beta_release.py` "base image identity drift" check until `release/inputs.json` `base_images`
 and the PostgreSQL identity are updated in the same sweep.
 
+## Changing the PostgreSQL version
+
+`compose.dev.yaml` (`services.db.image`) is the single tracked source for the PostgreSQL server
+image used by DEV and every disposable workflow stack. Keeping it in `compose.dev.yaml` keeps
+`docker compose -f compose.dev.yaml` standalone with no extra dependency or Compose file.
+
+- **Derived automatically from `compose.dev.yaml`:** `scripts/compose_stacks.py`
+  (`dev_postgres_image`, `dev_postgres_major`, `dev_postgres_pgdata`, and the standalone
+  `integration` stack), `scripts/disposable_workflow.py` (`FLORABASE_EXPECTED_PG_MAJOR` for
+  integration runs), `scripts/dev_golden.py` (`PGDATA`), `scripts/perf/measure.py`,
+  `scripts/perf/test_measure.py`, `scripts/smoke-workflow-cleanup.py`, and
+  `scripts/test-stage-evidence.py`.
+- **Integration server guard:** `backend/tests/integration/test_database.py`
+  (`test_postgresql_server_matches_expected_major_and_migrations`) compares the running server's
+  major version against the expected major from `compose.dev.yaml` (never from the server itself),
+  so an integration run against the wrong server fails.
+- **To bump the DEV/disposable version (minor or major):**
+  1. Update `services.db.image` in `compose.dev.yaml`.
+  2. Update the production image (`postgres/Dockerfile` `FROM`, labels, and `ENV PGDATA` on a major
+     bump) together with `backend/Dockerfile` (`postgresql<major>-client`), `release/inputs.json`,
+     and any live operator guide references (for example `docs/operate/backup-restore.md`).
+  3. On a major bump, update the Dependabot deferral and policy check
+     (`.github/dependabot.yml`, `scripts/test-dependabot-policy.mjs`) and follow the major upgrade
+     path for existing persistent clusters.
+  4. Run `make test-postgres-version` (also run by `make test-environment-workflow` and
+     `make workflow-check`) and `make test-integration`. `scripts/test-postgres-version.py` fails
+     if DEV and `postgres/Dockerfile` have different major versions, if any live non-excluded file
+     names another PostgreSQL server version, or if a derived consumer hardcodes a version.
+     Changing `compose.dev.yaml` also escalates `verification_impact.py` to `full` and invalidates
+     integration stage evidence.
+
 ## Bot proposals and post-delivery cleanup
 
 Earlier proposals #24/#46/#68/#91/#99 were closed during the delivered baseline. Read-only inspection
