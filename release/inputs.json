@@ -18,6 +18,14 @@
       "index_digest": "sha256:35e905948140421ac0f2eb620a4c387d3d9de12d20e6654f14917dbd2851e0df",
       "platform": "linux/amd64",
       "platform_digest": "sha256:f8268a942c5954345f4fdd8b424c2006f17a950e6c8124ece804ba525d06e54f"
+    },
+    "converter": {
+      "repository": "docker.io/library/postgres",
+      "version": "18.7-alpine3.25",
+      "reference": "docker.io/library/postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5",
+      "index_digest": "sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5",
+      "platform": "linux/amd64",
+      "platform_digest": "sha256:e36f9d7e8a6e720033ec2c0e2592d0bcbdd805a9dc76f03345ff107388c4af79"
     }
   },
   "scanner": "aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c",
