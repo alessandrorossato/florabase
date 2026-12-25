@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import golden_plan
+from compose_stacks import dev_postgres_pgdata
 from dev_golden_snapshot import (
     ARTIFACTS,
     LEDGER,
@@ -41,7 +42,7 @@ from workflow_environment import (
 from workflow_resources import ResourceError, docker, full_capacity, machine_lock
 
 PG_MOUNT = "/var/lib/postgresql"
-PGDATA = f"{PG_MOUNT}/18/docker"
+PGDATA = dev_postgres_pgdata(mount=PG_MOUNT)
 TARGET = "florabase"
 VOLUMES = ("postgres_data", "attachment_data", "frontend_node_modules")
 PORTS = {"db": 5432, "backend": 8000, "frontend": 5173}

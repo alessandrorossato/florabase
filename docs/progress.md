@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Batch `beta18-b`: backend on Alpine 3.25, one source for the PostgreSQL version
+
+- Sources: `fix/alpine-3-25-backend` and `ci/postgres-version-source`, on main after PR #329. They prepare
+  PostgreSQL 19 but stay on 18.7. No migration.
+- Review: the package pins match Alpine 3.25 for x86_64 and aarch64, and every rendered Compose stack is
+  unchanged. With another major set on purpose, both the version check and the integration test fail.
+- The two sources joined on batch `beta18-a` passed 1,118 integration tests, the workflow and environment
+  checks, and a backend image build with `pg_dump` 18.7 on Alpine 3.25.1.
+
 ## 2026-12-25 — Batch `beta18-a`: Wikipedia articles in all your languages, steadier tests
 
 - Sources: `feat/enrichment-010-main` (`feat/enrichment-010-2` joined with main after the beta.17 record) and
@@ -10,6 +19,62 @@
   unchanged.
 - Review of `fix/test-reliability`: the new field capture test fails on the old provider and passes on the new
   one. Each joined source passed types, lint, format and the whole frontend suite.
+
+## 2026-12-25 — Backend production image moved to Alpine 3.25 (`fix/alpine-3-25-backend`)
+
+- Moved `backend/Dockerfile` (`builder` and `runtime` stages) and `release/inputs.json` (`base_images.python`) from
+  `python:3.14-alpine@sha256:eb2c62658b8d51bff0acc408504b76521d02030de56a8a3c1e830083e89b89d2` to
+  `python:3.14-alpine3.25@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193`
+  (Python 3.14.11 on Alpine 3.25.1; multi-arch index covering `linux/amd64` and `linux/arm64/v8`). Left the
+  Debian development stage, `postgres/Dockerfile` and `frontend/Dockerfile` unchanged.
+- Rebuilt the `apk add` pin list for Alpine 3.25 (`x86_64` and `aarch64` verified identical in `v3.25/main`):
+  dropped `zlib=1.4-r0`, `libssl3=3.5.10-r0` and `libcrypto3=3.5.10-r0` (already in the Alpine 3.25.1 base);
+  pinned `busybox=1.38.0-r13`, `busybox-binsh=1.38.0-r13`, `ssl_client=1.38.0-r13` (base has `1.38.0-r9`; `r13`
+  fixes `CVE-2026-124747`, `CVE-2026-38753`, `CVE-2025-60876`, `CVE-2026-38755`), `sqlite-libs=3.54.1-r1` (base
+  has `3.54.1-r0`; `r1` fixes `CVE-2026-119586`), and `postgresql18-client=18.7-r1` (staying on PostgreSQL 18
+  client until Lot 3). Updated `scripts/test-dependabot-policy.mjs` for the explicit `alpine3.25` tag. No
+  Alembic migration and no API change.
+- Checks: all locked Python packages resolve from wheels (`--only-binary=:all: --require-hashes`) on `amd64`
+  and via `pip --dry-run` for `musllinux_1_1_aarch64`/`musllinux_1_2_aarch64` (native `scripts/arm64-images.py`
+  not run on this `linux/amd64` host); before/after `compose.yaml` comparison shows image size 251.8 MiB →
+  245.5 MiB (−6.3 MiB), idle backend memory 140.1 MiB → 140.1 MiB, start wait 13.10 s → 13.06 s, ready 13.28 s →
+  13.21 s; runtime smoke verified first install, sign-in, photo upload + thumbnail, WFO SQLite 3.54.1 builder +
+  hardened reader, and `pg_dump` + `pg_restore --list` (666 entries, PostgreSQL 18.7); `make check`,
+  `make workflow-check`, `make test-integration` (1,113 passed, 72 skipped), and `make release-preflight-local`
+  (Trivy: 0 CRITICAL, 0 HIGH across `backend` [alpine 3.25.1 + python-pkg], `frontend` [alpine 3.24.4], and
+  `postgresql` [alpine 3.24.4]). Canonical FULL left to the batch.
+
+## 2026-12-25 — One tracked source for the DEV and disposable PostgreSQL version (`ci/postgres-version-source`)
+
+- `compose.dev.yaml` (`services.db.image`, currently `postgres:18.7-alpine3.24`) is now the single
+  tracked source for the PostgreSQL server image used by DEV and disposable workflow stacks;
+  `docker compose -f compose.dev.yaml` remains valid standalone with no new dependency or Compose
+  file. No user-facing behaviour change and no Alembic migration.
+- `scripts/compose_stacks.py` exposes `dev_postgres_image`, `dev_postgres_major`,
+  `dev_postgres_pgdata`, and `render_integration`, and derives the standalone `integration` stack
+  from `compose.dev.yaml`. `scripts/dev_golden.py`, `scripts/perf/measure.py`,
+  `scripts/perf/test_measure.py`, `scripts/smoke-workflow-cleanup.py`, and
+  `scripts/test-stage-evidence.py` now derive from it instead of hardcoding `18.7-alpine3.24` or
+  `/18/docker`.
+- `scripts/disposable_workflow.py` passes `FLORABASE_EXPECTED_PG_MAJOR` from `compose.dev.yaml` to
+  the integration `tests` container, and `backend/tests/integration/test_database.py` renames
+  `test_postgresql_18_has_current_migrations` to
+  `test_postgresql_server_matches_expected_major_and_migrations`, failing whenever the running
+  server major differs from `compose.dev.yaml`.
+- Added `scripts/test-postgres-version.py` (`make test-postgres-version`, wired into
+  `make test-environment-workflow` and `make workflow-check`) to fail on stray PostgreSQL server
+  versions in live files, hardcoded versions in derived consumers, or DEV vs `postgres/Dockerfile`
+  major mismatches, with an explicit exclusion list for archives, evidence, history and synthetic
+  test fixtures. Documented how to change the version in
+  `docs/develop/dependency-maintenance-baseline.md`.
+- Checks: rendered Compose configs for all 11 stacks in `compose_stacks.py` identical before and
+  after; negative proofs passed (integration failed with `PostgreSQL 18 != expected PostgreSQL 19`
+  and `make test-postgres-version` failed on a stray `postgres:18.6-alpine` in
+  `docs/operate/backup-restore.md`, both restored); `verification_impact.plan_paths(["compose.dev.yaml"])`
+  selects `full` and `test-stage-evidence.py` (22/22) confirms DB image/model invalidation;
+  `make workflow-check`, `make check` (513 docs, backend unit/lint/mypy, 261 frontend files / 2,405
+  tests), `make test-integration` (1,113 passed, 72 skipped, zero residual resources), and
+  `git diff --check origin/main HEAD`. Canonical FULL is left to the batch.
 
 ## 2026-12-25 — v0.1.0-beta.17 publication record
 

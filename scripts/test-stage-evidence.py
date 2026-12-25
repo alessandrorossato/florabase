@@ -27,8 +27,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.dont_write_bytecode = True
 
+import compose_stacks  # noqa: E402
 import stage_evidence  # noqa: E402
 from stage_evidence import Unknown, model_mounts, observed  # noqa: E402
+
+DEV_POSTGRES_IMAGE = compose_stacks.dev_postgres_image(ROOT)
+NEXT_POSTGRES_IMAGE = f"postgres:{compose_stacks.dev_postgres_major(ROOT) + 1}"
 
 SPEC = importlib.util.spec_from_file_location(
     "feature_workflow_tests", ROOT / "scripts/test-feature-workflow.py"
@@ -63,7 +67,7 @@ def emit(kind):
               {"Type": "volume", "Name": f"{project}_frontend_node_modules", "Destination": "/app/node_modules"}], {}),
         ],
         "integration": [
-            ("db", "postgres:18.7-alpine3.24", None, [], {"/var/lib/postgresql": ""}),
+            ("db", "__DEV_POSTGRES_IMAGE__", None, [], {"/var/lib/postgresql": ""}),
             ("tests", f"{project}-tests", None,
              [{"Type": "bind", "Source": f"{root}/scripts", "Destination": "/review"}],
              {"/tmp/florabase-attachments": "mode=0700"}),
@@ -187,7 +191,7 @@ QUALITY_MODEL = {
             ],
         },
         "db": {
-            "image": "postgres:18.7-alpine3.24",
+            "image": DEV_POSTGRES_IMAGE,
             "volumes": [
                 {"type": "volume", "source": "postgres_data", "target": "/var/lib/postgresql"}
             ],
@@ -198,7 +202,7 @@ QUALITY_MODEL = {
 INTEGRATION_MODEL = {
     "name": "florabase-integration-000000000000",
     "services": {
-        "db": {"image": "postgres:18.7-alpine3.24", "tmpfs": ["/var/lib/postgresql"]},
+        "db": {"image": DEV_POSTGRES_IMAGE, "tmpfs": ["/var/lib/postgresql"]},
         "tests": {
             "build": BACKEND,
             "image": "florabase-integration-000000000000-tests",
@@ -218,7 +222,7 @@ TOOLS = {
 IMAGES = {
     "florabase-quality-fixture-backend-development": "sha256:backend-1",
     "florabase-quality-fixture-frontend-development": "sha256:frontend-1",
-    "postgres:18.7-alpine3.24": "sha256:postgres-1",
+    DEV_POSTGRES_IMAGE: "sha256:postgres-1",
 }
 
 
@@ -266,7 +270,10 @@ class EvidenceFixture(FEATURE.VerifyHelperTests):
         ):
             (self.state / name).write_text(json.dumps(value))
         (self.state / "events.jsonl").write_text("")
-        for name, content in (("docker", FAKE_DOCKER), ("make", FAKE_MAKE)):
+        for name, content in (
+            ("docker", FAKE_DOCKER.replace("__DEV_POSTGRES_IMAGE__", DEV_POSTGRES_IMAGE)),
+            ("make", FAKE_MAKE),
+        ):
             (self.bin / name).write_text(content)
             os.chmod(self.bin / name, 0o755)
         self.metadata = Path(
@@ -789,7 +796,7 @@ class InvalidationTests(EvidenceFixture):
             model["services"]["backend"]["environment"] = {"FEATURE": "on"}
 
         def replace_image(images: dict[str, str]) -> None:
-            images["postgres:18.7-alpine3.24"] = "sha256:postgres-2"
+            images[DEV_POSTGRES_IMAGE] = "sha256:postgres-2"
             images["florabase-quality-fixture-backend-development"] = "sha256:backend-2"
 
         def tool(tools: dict[str, Any]) -> None:
@@ -808,7 +815,7 @@ class InvalidationTests(EvidenceFixture):
                 "Compose integration configuration",
                 self.docker_state(
                     "model-integration.json",
-                    lambda m: m["services"]["db"].update(image="postgres:19"),
+                    lambda m: m["services"]["db"].update(image=NEXT_POSTGRES_IMAGE),
                 ),
                 "",
                 "invalidated: compose",
@@ -839,7 +846,7 @@ class InvalidationTests(EvidenceFixture):
                 "image identity",
                 self.docker_state("images.json", replace_image),
                 "invalidated: images: florabase-quality-fixture-backend-development",
-                "invalidated: images: postgres:18.7-alpine3.24",
+                f"invalidated: images: {DEV_POSTGRES_IMAGE}",
                 {},
             ),
             (

@@ -125,6 +125,10 @@ def compose_invocation(
         override["volumes"] = {
             key: {"labels": labels} for key in ("postgres_data", "attachment_data")
         }
+    if role == "integration" and not compose_stacks.is_legacy(root):
+        override["services"]["tests"]["environment"] = {
+            "FLORABASE_EXPECTED_PG_MAJOR": str(compose_stacks.dev_postgres_major(root))
+        }
     if selected:
         override["services"]["tests"]["command"] = [
             "/bin/sh",

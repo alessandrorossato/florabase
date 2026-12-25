@@ -11,12 +11,145 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import runpy
 import stat
 import tempfile
 from pathlib import Path
 
 DEV = "compose.dev.yaml"
+DEV_POSTGRES_IMAGE_RE = re.compile(
+    r"^postgres:(?P<major>[1-9][0-9]*)(?:\.[0-9]+)*(?:-[A-Za-z0-9._-]+)?(?:@sha256:[a-f0-9]{64})?$"
+)
+TOP_LEVEL_KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):\s*(?:#.*)?$")
+SERVICE_KEY_RE = re.compile(r"^( +)([A-Za-z0-9_-]+):\s*(?:#.*)?$")
+IMAGE_LINE_RE = re.compile(r"^( +)image:\s*(.+?)\s*(?:#.*)?$")
+
+
+def _repo_root(source: Path | None = None) -> Path:
+    return source if source is not None else Path(__file__).resolve().parent.parent
+
+
+def dev_postgres_image(source: Path | None = None) -> str:
+    """Return the PostgreSQL server image from the single tracked source (compose.dev.yaml)."""
+    path = _repo_root(source) / DEV
+    text = path.read_text(encoding="utf-8")
+    in_services = False
+    service_indent: int | None = None
+    in_db = False
+    found: list[str] = []
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        top = TOP_LEVEL_KEY_RE.match(raw)
+        if top:
+            in_services = top.group(1) == "services"
+            service_indent = None
+            in_db = False
+            continue
+        if not in_services:
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        service = SERVICE_KEY_RE.match(raw)
+        if service and (service_indent is None or indent <= service_indent):
+            service_indent = indent
+            in_db = service.group(2) == "db"
+            continue
+        if not in_db or service_indent is None or indent <= service_indent:
+            continue
+        image_match = IMAGE_LINE_RE.match(raw)
+        if image_match and len(image_match.group(1)) > service_indent:
+            value = image_match.group(2).strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+                value = value[1:-1]
+            found.append(value)
+    if len(found) != 1:
+        raise ValueError(f"expected one services.db.image in {path}, found {len(found)}")
+    image = found[0]
+    if not DEV_POSTGRES_IMAGE_RE.match(image):
+        raise ValueError(f"invalid PostgreSQL image in {path}: {image!r}")
+    return image
+
+
+def dev_postgres_major(source: Path | None = None) -> int:
+    """Return the PostgreSQL major version derived from compose.dev.yaml."""
+    image = dev_postgres_image(source)
+    match = DEV_POSTGRES_IMAGE_RE.match(image)
+    assert match is not None
+    return int(match.group("major"))
+
+
+def dev_postgres_pgdata(source: Path | None = None, mount: str = "/var/lib/postgresql") -> str:
+    """Return the PGDATA path for the DEV PostgreSQL major version."""
+    return f"{mount}/{dev_postgres_major(source)}/docker"
+
+
+INTEGRATION_TEMPLATE = """\
+name: florabase-integration
+
+services:
+  db:
+    image: {postgres_image}
+    environment:
+      POSTGRES_DB: florabase_integration
+      POSTGRES_USER: florabase_integration
+      POSTGRES_PASSWORD: disposable-integration-password
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+      start_period: 5s
+    networks: [integration]
+
+  tests:
+    build:
+      context: ./backend
+      target: development
+    environment:
+      FLORABASE_ENVIRONMENT: test
+      FLORABASE_DATABASE_URL: postgresql+psycopg://florabase_integration:disposable-integration-password@db:5432/florabase_integration
+      FLORABASE_DATABASE_DISPOSABLE: "true"
+      FLORABASE_CANONICAL_ORIGIN: http://testserver
+      FLORABASE_ATTACHMENT_STORAGE_ROOT: /tmp/florabase-attachments
+      COVERAGE_FILE: /tmp/florabase-integration-coverage
+      PYTEST_ADDOPTS: -o cache_dir=/tmp/florabase-integration-pytest --durations=20 --durations-min=0.1
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        python -c 'from florabase.core.config import get_settings; from florabase.db.testing import require_disposable_test_database; require_disposable_test_database(get_settings())'
+        alembic upgrade head
+        pytest --no-cov -m integration
+    networks: [integration]
+    init: true
+    volumes:
+      - ./scripts:/review:ro
+    tmpfs:
+      - /tmp/florabase-attachments:mode=0700
+
+networks:
+  integration:
+"""
+
+
+def render_integration(source: Path | None = None) -> str:
+    """Render the standalone integration stack with the PostgreSQL image from compose.dev.yaml."""
+    return INTEGRATION_TEMPLATE.format(postgres_image=dev_postgres_image(source))
+
+
+def _module_integration_override() -> str:
+    root = _repo_root()
+    if (root / DEV).is_file():
+        return render_integration(root)
+    return INTEGRATION_TEMPLATE
+
 
 # Override texts. "production" turns the development stack into the source-built production
 # targets that the old compose.runtime.yaml described; the others are unchanged from their former
@@ -306,58 +439,7 @@ services:
     ports: !override
       - "127.0.0.1:18080:8080"
 """,
-    "integration": """\
-name: florabase-integration
-
-services:
-  db:
-    image: postgres:18.7-alpine3.24
-    environment:
-      POSTGRES_DB: florabase_integration
-      POSTGRES_USER: florabase_integration
-      POSTGRES_PASSWORD: disposable-integration-password
-    tmpfs:
-      - /var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-      interval: 2s
-      timeout: 5s
-      retries: 15
-      start_period: 5s
-    networks: [integration]
-
-  tests:
-    build:
-      context: ./backend
-      target: development
-    environment:
-      FLORABASE_ENVIRONMENT: test
-      FLORABASE_DATABASE_URL: postgresql+psycopg://florabase_integration:disposable-integration-password@db:5432/florabase_integration
-      FLORABASE_DATABASE_DISPOSABLE: "true"
-      FLORABASE_CANONICAL_ORIGIN: http://testserver
-      FLORABASE_ATTACHMENT_STORAGE_ROOT: /tmp/florabase-attachments
-      COVERAGE_FILE: /tmp/florabase-integration-coverage
-      PYTEST_ADDOPTS: -o cache_dir=/tmp/florabase-integration-pytest --durations=20 --durations-min=0.1
-    depends_on:
-      db:
-        condition: service_healthy
-    command:
-      - /bin/sh
-      - -ec
-      - |
-        python -c 'from florabase.core.config import get_settings; from florabase.db.testing import require_disposable_test_database; require_disposable_test_database(get_settings())'
-        alembic upgrade head
-        pytest --no-cov -m integration
-    networks: [integration]
-    init: true
-    volumes:
-      - ./scripts:/review:ro
-    tmpfs:
-      - /tmp/florabase-attachments:mode=0700
-
-networks:
-  integration:
-""",
+    "integration": _module_integration_override(),
 }
 
 # Each stack lists the overrides applied after compose.dev.yaml, in order.
@@ -462,8 +544,12 @@ def files(source: Path, stack: str, directory: Path | None = None) -> list[Path]
 
 def integration(source: Path | None = None, directory: Path | None = None) -> Path:
     """The standalone disposable integration stack of the tree at source (default: this one)."""
-    overrides = definitions(source)[0] if source is not None else OVERRIDES
-    return override("integration", directory, overrides["integration"])
+    if source is not None:
+        text = definitions(source)[0]["integration"]
+        if "{postgres_image}" in text:
+            text = text.format(postgres_image=dev_postgres_image(source))
+        return override("integration", directory, text)
+    return override("integration", directory, render_integration())
 
 
 def main() -> None:
@@ -471,7 +557,7 @@ def main() -> None:
     import sys
 
     source, stack = Path(sys.argv[1]), sys.argv[2]
-    paths = [integration()] if stack == "integration" else files(source, stack)
+    paths = [integration(source)] if stack == "integration" else files(source, stack)
     print("\n".join(str(path) for path in paths))
 
 

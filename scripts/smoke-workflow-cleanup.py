@@ -11,9 +11,11 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from compose_stacks import dev_postgres_image
 from workflow_resources import Owner
 
 ROOT = Path(__file__).resolve().parent.parent
+POSTGRES_IMAGE = dev_postgres_image(ROOT)
 
 
 def run(*args: str, env: dict[str, str] | None = None) -> str:
@@ -80,7 +82,7 @@ def main() -> None:
             ]
             if mount:
                 command += ["--mount", f"type=volume,src={mount},dst=/fixture"]
-            command += ["--entrypoint", "/bin/sh", "postgres:18.7-alpine3.24", "-c", "sleep 300"]
+            command += ["--entrypoint", "/bin/sh", POSTGRES_IMAGE, "-c", "sleep 300"]
             created_containers.append(run(*command))
 
         try:
