@@ -20,18 +20,6 @@
 - Checks: the map tests, with the wheel on and off, typecheck, lint, and a real browser with both
   appearances from zoom 3 to 8. No API, migration or data change.
 
-## 2026-12-25 — Batch `beta17-c`: About part 2, shared maps, GBIF link names
-
-- Sources, stacked in this order: `feat/enrichment-009-lot2-main`, `feat/maps-shared-base-main` and
-  `fix/gbif-link-after-rename-main`, on main after PR #324. Migrations `20261224_0065` and
-  `20261224_0066`.
-- Checks on the joined tree at `8bbe6712`: 2,397 frontend, 2,065 backend unit and 1,112 integration tests,
-  lint, types, API drift, verification impact and workflow helpers. Its review asked for one focus fix;
-  the focused tests passed after it. The canonical FULL gate runs on this batch.
-- Open, low: `docs/design/themes-controls/build-review.py` still reads the removed `world-110m.json`; a
-  GBIF link that came from a merged duplicate gets the survivor's name history.
-- The operator tries this version on DEV before `v0.1.0-beta.17` is published.
-
 ## 2026-12-25 — Add species links the WFO name picked (`fix/record-wfo-link`)
 
 - Record, Add species called two addresses the backend never had (`/taxonomy/status` and
@@ -49,6 +37,18 @@
 - Checks: frontend `src/api`, `src/record`, `src/taxonomy` and `src/reference-catalog`, types, ESLint
   and Prettier; the four new tests that matter fail on the old code; the same requests against the
   real API in `test_enrichment_diagnostics.py` (4 passed). The canonical FULL gate is left to the batch.
+
+## 2026-12-25 — Batch `beta17-c`: About part 2, shared maps, GBIF link names
+
+- Sources, stacked in this order: `feat/enrichment-009-lot2-main`, `feat/maps-shared-base-main` and
+  `fix/gbif-link-after-rename-main`, on main after PR #324. Migrations `20261224_0065` and
+  `20261224_0066`.
+- Checks on the joined tree at `8bbe6712`: 2,397 frontend, 2,065 backend unit and 1,112 integration tests,
+  lint, types, API drift, verification impact and workflow helpers. Its review asked for one focus fix;
+  the focused tests passed after it. The canonical FULL gate runs on this batch.
+- Open, low: `docs/design/themes-controls/build-review.py` still reads the removed `world-110m.json`; a
+  GBIF link that came from a merged duplicate gets the survivor's name history.
+- The operator tries this version on DEV before `v0.1.0-beta.17` is published.
 
 ## 2026-12-25 — A late page title no longer takes focus back
 

@@ -383,6 +383,7 @@ export function ProvenanceMapScreen() {
               </div>
             )}
             <ProvenanceMap
+              wheelZoom
               sites={visibleSites}
               selectedId={selected?.id ?? null}
               onSelect={setSelectedId}
