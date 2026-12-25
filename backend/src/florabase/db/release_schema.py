@@ -5,6 +5,7 @@ import json
 import os
 import posixpath
 import re
+import signal
 import stat
 import subprocess
 import sys
@@ -60,11 +61,13 @@ STATE_DIR = DATA_DIR / "state"
 BACKUP_ROOT = Path("/var/lib/florabase/backup")
 BACKUP_DIR = BACKUP_ROOT / "pre-upgrade"
 MARKER_NAME = "installation.env"
+MARKER_PG18_BACKUP_NAME = "installation.env.pg18"
 # Written right before initial schema creation so an interrupted first deploy can retry.
 PENDING_NAME = "installation.pending"
 # Written if an upgrade fails after dumping so restart loops never write repeated dumps.
 UPGRADE_FAILED_NAME = "upgrade-failed.env"
 MARKER_KEYS = ("FLORABASE_INSTALLATION_ID", "FLORABASE_PG_MAJOR", "FLORABASE_PG_SYSTEM_ID")
+TEST_FAULT_SENTINEL = Path("/etc/florabase-upgrade-test-enabled")
 PLACEHOLDER_DB_PASSWORD = "change-me"
 PLACEHOLDER_CANONICAL_ORIGIN = "https://florabase.example.org"
 MOUNTINFO_PATH = Path("/proc/self/mountinfo")
@@ -159,6 +162,11 @@ def cluster_identity(connection: Connection) -> dict[str, str]:
     return {"FLORABASE_PG_MAJOR": str(major), "FLORABASE_PG_SYSTEM_ID": str(system)}
 
 
+def converted_from_setting(connection: Connection) -> str | None:
+    value = connection.scalar(text("SELECT current_setting('florabase.converted_from', true)"))
+    return str(value) if value else None
+
+
 def read_marker(state_dir: Path) -> dict[str, str] | None:
     path = state_dir / MARKER_NAME
     if path.is_symlink():
@@ -208,6 +216,35 @@ def write_marker(state_dir: Path, identity: dict[str, str]) -> None:
     finally:
         temporary.unlink()
     sync_directory(state_dir)
+
+
+def _write_marker_file_atomic(state_dir: Path, filename: str, values: Mapping[str, str]) -> None:
+    temporary = state_dir / f".{filename}.{uuid.uuid4().hex}.tmp"
+    try:
+        with temporary.open("w") as handle:
+            handle.write("".join(f"{key}={values[key]}\n" for key in MARKER_KEYS))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, state_dir / filename)
+        sync_directory(state_dir)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+def replace_converted_marker(
+    state_dir: Path,
+    previous_marker: Mapping[str, str],
+    updated_marker: Mapping[str, str],
+) -> None:
+    """Save the PG 18 marker as installation.env.pg18, then atomically replace installation.env."""
+    _write_marker_file_atomic(state_dir, MARKER_PG18_BACKUP_NAME, previous_marker)
+    if (
+        TEST_FAULT_SENTINEL.is_file()
+        and os.environ.get("FLORABASE_UPGRADE_TEST_FAULT") == "kill-between-marker-writes"
+    ):
+        os.kill(os.getpid(), signal.SIGKILL)
+    _write_marker_file_atomic(state_dir, MARKER_NAME, updated_marker)
 
 
 def reject_placeholder_config(environ: Mapping[str, str]) -> None:
@@ -483,6 +520,7 @@ def deploy(
         backup_dir, "backup directory", require_private_owner=strict_backup_permissions
     )
     upgrading_dump: str | None = None
+    converted_marker: dict[str, str] | None = None
     try:
         with get_readiness_engine().begin() as connection:
             connection.execute(text("SET LOCAL statement_timeout = 0"))
@@ -490,10 +528,22 @@ def deploy(
             connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": SCHEMA_LOCK})
             identity = cluster_identity(connection)
             if marker is not None and {key: marker[key] for key in identity} != identity:
-                raise SchemaError(
-                    "the installation marker does not match this PostgreSQL cluster; "
-                    "nothing was changed"
-                )
+                converted_from = converted_from_setting(connection)
+                expected_origin = f"18:{marker['FLORABASE_PG_SYSTEM_ID']}"
+                if (
+                    marker["FLORABASE_PG_MAJOR"] == "18"
+                    and identity["FLORABASE_PG_MAJOR"] == "19"
+                    and converted_from == expected_origin
+                ):
+                    converted_marker = {
+                        "FLORABASE_INSTALLATION_ID": marker["FLORABASE_INSTALLATION_ID"],
+                        **identity,
+                    }
+                else:
+                    raise SchemaError(
+                        "the installation marker does not match this PostgreSQL cluster; "
+                        "nothing was changed"
+                    )
             current = current_heads(connection)
             empty = not current and not connection.scalar(USER_OBJECTS)
             if marker is not None and empty:
@@ -538,6 +588,12 @@ def deploy(
     if marker is None:
         write_marker(state_dir, identity)
         (state_dir / PENDING_NAME).unlink(missing_ok=True)
+    elif converted_marker is not None:
+        replace_converted_marker(state_dir, marker, converted_marker)
+        sys.stdout.write(
+            "schema-guard: updated installation marker from PostgreSQL 18 to 19 "
+            f"(saved previous marker as state/{MARKER_PG18_BACKUP_NAME})\n"
+        )
     if media_dir is not None:
         cleanup_legacy_tile_cache(media_dir)
 
