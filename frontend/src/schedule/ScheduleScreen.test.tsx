@@ -121,6 +121,21 @@ test("active intentions show explicit due day, overdue and Activity purpose", as
     `#/plants/${id}`,
   );
 });
+test("work due today sits in its own section and says so once", async () => {
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+  vi.mocked(api.listSchedule).mockResolvedValue(
+    page([item({ due_on: today, overdue: false })]),
+  );
+  mount();
+  const section = await screen.findByRole("region", { name: "Today" });
+  expect(within(section).getAllByText(/due today/i)).toHaveLength(1);
+  expect(
+    screen.queryByRole("region", { name: "Overdue" }),
+  ).not.toBeInTheDocument();
+});
 test("create a concrete future intention without any Event", async () => {
   const u = userEvent.setup();
   mount();

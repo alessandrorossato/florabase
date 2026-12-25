@@ -29,14 +29,6 @@
   .schedule-list > li:last-child {
     border-bottom: 0;
   }
-  .activity-page .schedule-group {
-    margin-bottom: var(--space-6);
-  }
-  .activity-page .schedule-group > h2 {
-    margin: 0 0 var(--space-2);
-    font: var(--type-h2);
-    letter-spacing: normal;
-  }
   .schedule-row {
     display: flex;
     justify-content: space-between;
@@ -237,9 +229,6 @@
   .schedule-row:hover {
     background: var(--surface-hover);
   }
-  .schedule-row .schedule-title {
-    font: var(--type-strong);
-  }
   .schedule-row .schedule-row__facts {
     margin: 0;
     color: var(--text-muted);
@@ -269,7 +258,11 @@
       flex-basis: 100%;
       margin-inline-start: 0;
     }
+  }
+  /* Narrower than a full row: the due line, then the actions, under the title. */
+  @media (max-width: 64rem) {
     .schedule-row__due {
+      flex-basis: 100%;
       min-block-size: 0;
       padding-inline-start: 2.5rem;
     }

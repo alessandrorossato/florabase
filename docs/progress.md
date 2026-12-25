@@ -5,11 +5,15 @@
 ## 2026-12-25 — Schedule sections as quiet cards
 
 - Overdue, Today and the other Schedule sections are one card each. Overdue has an amber heading with a
-  clock, Today a green one with a sun. The heavy coloured rules, the side bars and the lines between
+  clock, Today one in the palette's main colour (green by default) with a sun. The heavy coloured rules, the side bars and the lines between
   activities are gone, in the calendar's day panel too: space separates the activities (operator's choice).
 - A row says how late or how soon the work is once, in a badge beside its date. Before, it repeated
   the state ("Due today" twice).
 - Frontend only: no API, schema or migration change. Builds on the action icons below.
+- Checks: whole frontend suite in three shards (266 files, 2,443 tests), then after the review's small
+  corrections the Schedule, events and appearance tests (144), `tsc -b`, ESLint, stylelint ratchet,
+  Prettier and `make doc-links`; Chromium at 1180, 820, 390 and 360 px with the owner's buttons shown.
+  Independent review passed. Canonical `make feature-verify` not run yet: it belongs to the batch.
 
 ## 2026-12-25 — One icon for each Journal and Schedule action
 

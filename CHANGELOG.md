@@ -25,7 +25,7 @@ to know.
 ### Changed
 
 - **Clearer Overdue and Today in Schedule:** each section is now a card with its own heading, amber for
-  Overdue and green for Today, without the heavy coloured lines. Each activity says once how late or
+  Overdue and the palette's main colour (green by default) for Today, without the heavy coloured lines. Each activity says once how late or
   how soon it is, beside its date.
 - **Each action has its own icon:** the Journal of identities, plants and plant groups, the Almanac and
   Schedule now show an icon for the kind of action beside its name, the same one everywhere. Planned
