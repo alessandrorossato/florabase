@@ -20,4 +20,5 @@ Made with Natural Earth. **Public domain**; attribution is optional under the
 - `relief.webp`: the raster reprojected to Web Mercator, 4096 x 4096 pixels.
 
 Borders are Natural Earth's de facto lines at a small scale. They are orientation, not a statement
-about any territory and not a survey. Native ranges uses its own 1:110m file, joined to territory codes.
+about any territory and not a survey. Native ranges uses its own 1:50m file of the same release, joined to
+territory codes and simplified like these lines.

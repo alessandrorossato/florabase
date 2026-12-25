@@ -18,6 +18,7 @@ import { useAuth } from "../auth/context";
 import { BotanicalName, DirectorySearch } from "../components/ReferenceUI";
 import { MapFrame, MapMessage, MapPanel } from "../maps/MapFrame";
 import { MapMetrics } from "../maps/MapMetrics";
+import { comparedSpecies, forgetComparison } from "../maps/chosenSpecies";
 import { MapSwitch } from "../maps/MapSwitch";
 import { MapWorkspace } from "../maps/MapWorkspace";
 import { OccurrenceMapPanel } from "../occurrence-map/OccurrenceMapPanel";
@@ -343,6 +344,10 @@ export function SpeciesDistributionScreen() {
       />
     );
   }
+  const clearSpecies = () => {
+    forgetComparison();
+    view.update("identity", "");
+  };
   const chooser = (
     <section
       className="distribution-browser"
@@ -379,6 +384,7 @@ export function SpeciesDistributionScreen() {
                   data-identity-id={identity.id}
                   onClick={() => {
                     focusAfterChoice.current = identity.id;
+                    forgetComparison(identity.id);
                     view.update("identity", identity.id);
                   }}
                 >
@@ -457,7 +463,13 @@ export function SpeciesDistributionScreen() {
         description={t(
           "speciesDistributionScreen.observedOccurrenceEvidenceForYour",
         )}
-        siblings={<MapSwitch current="species-distribution" />}
+        siblings={
+          <MapSwitch
+            current="species-distribution"
+            species={comparedSpecies(selectedId)}
+            onClearSpecies={clearSpecies}
+          />
+        }
         tools={
           <DirectoryTools
             name={t("speciesDistributionScreen.speciesDistribution")}
@@ -556,9 +568,7 @@ export function SpeciesDistributionScreen() {
             key={`${selectedId}:${scope}:${q}:${String(navigation)}`}
             id={selectedId}
             scope={scope}
-            onClear={() => {
-              view.update("identity", "");
-            }}
+            onClear={clearSpecies}
           />
         ) : (
           <DistributionMessage>

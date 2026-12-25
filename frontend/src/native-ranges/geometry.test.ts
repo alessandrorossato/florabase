@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import geometry from "./data/world-110m.json";
+import geometry from "./data/world-50m.json";
 import type { RangePlace, Territory } from "./api";
 import { mapCoverage, rangeGeometry } from "./geometry";
 
@@ -18,7 +18,7 @@ test("pinned public domain geometry uses ISO codes and canonical M49 descendants
   expect(geometry.release).toBe("v5.1.2");
   expect(geometry.license).toBe("Public domain");
   expect(geometry.source_sha256).toBe(
-    "718ac51d68ed2bf5de4f563fff2e2e045db706c1d3222805f3e317140a64213b",
+    "b8d421aca6e9e08e8cdf09cc26af111cc3e0deba4fe915611d58ade71e8a4db0",
   );
   expect(rangeGeometry(place("IT"), geometry).codes).toEqual(["IT"]);
   const southAmerica = rangeGeometry(place("005", "un_m49"), geometry);
@@ -27,7 +27,12 @@ test("pinned public domain geometry uses ISO codes and canonical M49 descendants
   expect(southAmerica.codes).toContain("GF");
   expect(southAmerica.codes).not.toContain("FR");
   expect(rangeGeometry(place("001", "un_m49"), geometry).codes).toContain("AQ");
-  expect(southAmerica.missing.length).toBeGreaterThan(0);
+  // Bouvet Island is the one part of South America without a shape at this scale.
+  expect(southAmerica.missing).toEqual(["BV"]);
+  // Kiribati lies on both edges of the map; its frame keeps to one of them.
+  const [left, , right] = geometry.frames.KI;
+  expect(right - left).toBeLessThan(geometry.world / 2);
+  expect(Object.keys(geometry.frames)).toEqual(Object.keys(geometry.units));
 });
 
 test("custom, CLDR-only and unknown codes never borrow ancestor or name geometry", () => {

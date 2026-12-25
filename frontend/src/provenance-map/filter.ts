@@ -5,6 +5,8 @@ export interface MapFilters {
   plants: boolean;
   cuttings?: boolean;
   identityQuery: string;
+  /** Exact botanical identities; none means all of them. */
+  identities?: readonly string[];
 }
 
 function recordMatches(
@@ -19,6 +21,8 @@ function recordMatches(
   const query = filters.identityQuery.trim().toLocaleLowerCase();
   return (
     typeMatches &&
+    (!filters.identities?.length ||
+      filters.identities.includes(record.botanical_identity.id)) &&
     (!query ||
       record.botanical_identity.display_label
         .toLocaleLowerCase()
@@ -43,7 +47,8 @@ export function filterMapSites(
         filters.seedLots &&
         filters.plants &&
         (filters.cuttings ?? true) &&
-        !filters.identityQuery.trim()
+        !filters.identityQuery.trim() &&
+        !filters.identities?.length
       )
     )
       return [];

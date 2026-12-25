@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { addBasemap } from "../maps/basemap";
+import { openCarried, trackMap } from "../maps/viewport";
 import { mapRuntimeConfig } from "./config";
 import "./origins.css";
 import { MapFrame } from "../maps/MapFrame";
@@ -114,6 +115,8 @@ export function ProvenanceMap({
   const markersRef = useRef<Map<string, LeafletMarker>>(new Map());
   const onSelectRef = useRef(onSelect);
   const lastBoundsRef = useRef("");
+  // The map opened where the previous one was, so its first sites do not frame it.
+  const carriedRef = useRef(false);
   // Sites to frame once a map in a hidden phone pane is shown and has a size.
   const pendingFitRef = useRef<MapPoint[] | null>(null);
   const lastSelectedRef = useRef<string | null>(null);
@@ -147,6 +150,8 @@ export function ProvenanceMap({
       maxZoom: 19,
     }).setView([20, 0], 2);
     mapRef.current = map;
+    const untrack = trackMap(map);
+    carriedRef.current = openCarried(map);
     const basemap = new AbortController();
     addBasemap(map, basemap.signal).catch(() => {
       if (!basemap.signal.aborted) setLocalError(true);
@@ -170,6 +175,7 @@ export function ProvenanceMap({
       window.removeEventListener("resize", resize);
       layersRef.current = [];
       markers.clear();
+      untrack();
       map.remove();
       mapRef.current = null;
       lastBoundsRef.current = "";
@@ -262,10 +268,13 @@ export function ProvenanceMap({
       .sort()
       .join("|");
     if (boundsKey !== lastBoundsRef.current) {
-      fitSites(map, sites);
-      pendingFitRef.current = hasSize(containerRef.current) ? null : sites;
+      if (!carriedRef.current) {
+        fitSites(map, sites);
+        pendingFitRef.current = hasSize(containerRef.current) ? null : sites;
+      }
       lastBoundsRef.current = boundsKey;
     }
+    carriedRef.current = false;
   }, [sites]);
   useEffect(() => {
     for (const site of sites) {

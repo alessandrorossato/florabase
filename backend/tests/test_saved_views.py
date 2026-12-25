@@ -75,6 +75,11 @@ from florabase.saved_views.state import SavedViewSurface, canonical_state
         ("locations", {"state": "all"}, {"state": "all"}),
         ("geography", {"q": "Italy", "mode": "map"}, {"q": "Italy", "mode": "map"}),
         ("provenance_map", {"seed_lots": False, "plants": True}, {"seed_lots": False}),
+        (
+            "provenance_map",
+            {"identity": ["01A00000-0000-7000-8000-000000000001"] * 2},
+            {"identity": ["01a00000-0000-7000-8000-000000000001"]},
+        ),
     ],
 )
 def test_surface_canonical_contract(
@@ -154,6 +159,7 @@ def test_each_surface_rejects_unknown_transient_keys(surface: SavedViewSurface) 
         ("geography", {"mode": "unknown"}),
         ("locations", {"scope": "suppliers"}),
         ("provenance_map", {"seed_lots": "false"}),
+        ("provenance_map", {"identity": ["basil"]}),
         ("suppliers", {"q": "x" * 201}),
     ],
 )
