@@ -6,3 +6,4 @@ export type {
   Translate,
 } from "./core";
 export { APP_LOCALE, DISPLAY_LOCALE, activeLocale } from "./locale";
+export { languageName } from "./language";

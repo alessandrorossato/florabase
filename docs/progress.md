@@ -2,6 +2,31 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Wikipedia articles in several languages on the About tab (`ENRICHMENT-010`)
+
+- On `feat/enrichment-010` (writer `neon`), on top of `ab0982d0`; no migration, no new setting, no API
+  schema change.
+- Backend: `WikipediaOnlineSource._save_articles` now saves every configured language that has a
+  sitelink on the Wikidata item, keeping first-language profile description, picked-article
+  preservation, reuse, and per-host spacing. Failures of extra languages saved for the first time
+  leave the source `linked` and the language in `available_languages`, while `rate_limited` in any
+  language is always reported and retried. `get_identity_about` hides automatic articles of removed
+  languages while another article remains to show without deleting rows; picked articles are always
+  returned.
+- Frontend: moved `languageName` to `frontend/src/i18n/language.ts`. Replaced the comma-separated
+  input in Settings → Data sources with a named language list (`Opens first`, `Move to first`,
+  `Remove`, `Add a language` select up to 10, unknown codes preserved, focus and status
+  announcements). Replaced the `Read in …` buttons on **About** with an `Article language` switch
+  group (`aria-pressed`, wrapping cleanly at 360 px, read-only visitors see saved languages only,
+  focus stays on the pressed button, `dir="auto"` on article and lineage text).
+- Checks: Ruff check & format check, mypy (576 files, 0 issues), backend unit suite (2,072 passed,
+  5 skipped, 90.19% coverage), integration `test_species_articles_api.py` (28 passed), frontend
+  typecheck, ESLint + stylelint, Prettier check, Vitest (`IdentityAbout.test.tsx`,
+  `EnrichmentSources.test.tsx`, `SettingsPages.test.tsx`, `catalogs.test.ts`, `cssTokens.test.ts`:
+  71 passed), `make api-check` (no drift), `make doc-links` (513 documents), and headless Chromium
+  inspection of Settings and About at 1280 px and 360 px in light and dark modes (zero horizontal
+  overflow). Canonical FULL gate left to review/delivery.
+
 ## 2026-12-25 — Batch `beta17-c`: About part 2, shared maps, GBIF link names
 
 - Sources, stacked in this order: `feat/enrichment-009-lot2-main`, `feat/maps-shared-base-main` and

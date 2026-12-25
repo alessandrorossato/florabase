@@ -547,19 +547,25 @@ test("ENRICHMENT-009 switches to a saved language without asking anybody", async
     about({ other_articles: [english] }),
   );
   show();
-  await user.click(
-    await screen.findByRole("button", { name: "Read in English" }),
-  );
+  const group = await screen.findByRole("group", { name: "Article language" });
+  const italianButton = within(group).getByRole("button", { name: "Italian" });
+  const englishButton = within(group).getByRole("button", { name: "English" });
+  expect(italianButton).toHaveAttribute("aria-pressed", "true");
+  expect(englishButton).toHaveAttribute("aria-pressed", "false");
+
+  await user.click(englishButton);
   expect(screen.getByText("The strawberry tree is a shrub.")).toBeVisible();
-  expect(document.activeElement).toHaveTextContent(
-    "The strawberry tree is a shrub.",
-  );
+  expect(englishButton).toHaveAttribute("aria-pressed", "true");
+  expect(italianButton).toHaveAttribute("aria-pressed", "false");
+  // The pressed button stays in place, so focus remains on it.
+  expect(englishButton).toHaveFocus();
   expect(
     screen.getByText("Now showing Strawberry tree, in English."),
   ).toHaveAttribute("role", "status");
   expect(screen.getByRole("link", { name: "Strawberry tree" })).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Read in Italian" }));
+  await user.click(italianButton);
   expect(screen.getByText("Il corbezzolo è un arbusto.")).toBeVisible();
+  expect(italianButton).toHaveAttribute("aria-pressed", "true");
   expect(putIdentityArticle).not.toHaveBeenCalled();
 });
 
@@ -575,7 +581,8 @@ test("ENRICHMENT-009 fetches another language once and keeps newer notes", async
     )
     .mockResolvedValueOnce(about({ other_articles: [english] }));
   show();
-  const button = await screen.findByRole("button", { name: "Read in English" });
+  const group = await screen.findByRole("group", { name: "Article language" });
+  const button = within(group).getByRole("button", { name: "English" });
   await user.click(button);
   expect(
     await screen.findByText(
@@ -734,7 +741,12 @@ test("ENRICHMENT-009 explains order, family and genus in the language being read
       "Wikipedia has no article about it in your languages.",
     ),
   ).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Read in English" }));
+  await user.click(
+    within(screen.getByRole("group", { name: "Article language" })).getByRole(
+      "button",
+      { name: "English" },
+    ),
+  );
   expect(within(section).getByText("The heath family.")).toBeVisible();
   expect(
     screen.getByRole("button", { name: "Where it belongs" }),
@@ -759,9 +771,11 @@ test("ENRICHMENT-009 keeps a note saved while an article is on its way", async (
     }),
   );
   show();
-  await user.click(
-    await screen.findByRole("button", { name: "Read in English" }),
-  );
+  const group = await screen.findByRole("group", { name: "Article language" });
+  await user.click(within(group).getByRole("button", { name: "English" }));
+  expect(
+    within(group).getByRole("button", { name: "Getting the article…" }),
+  ).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Write a note" }));
   await user.type(screen.getByRole("textbox"), "Written meanwhile");
   await user.click(screen.getByRole("button", { name: /^Save/ }));
@@ -813,5 +827,112 @@ test("ENRICHMENT-009 opens a picked article that was already saved, and leaves t
   await pick();
   expect(document.activeElement).toHaveTextContent(
     "The strawberry tree is a shrub.",
+  );
+});
+
+test("ENRICHMENT-010 hides the language switch when only one language is present", async () => {
+  vi.mocked(getIdentityAbout).mockResolvedValue(about());
+  show();
+  await screen.findByText("Noto agli antichi.");
+  expect(
+    screen.queryByRole("group", { name: "Article language" }),
+  ).not.toBeInTheDocument();
+});
+
+test("ENRICHMENT-010 read-only visitor sees only saved languages and switches without a request", async () => {
+  const user = userEvent.setup();
+  auth = (
+    await acquireTestAuth({
+      csrfToken: "csrf",
+      session: { demo_readonly: true, owner: false },
+    })
+  ).auth;
+
+  // With only 1 saved language and 1 available (unsaved), the switch is hidden for a read-only person.
+  vi.mocked(getIdentityAbout).mockResolvedValueOnce(
+    about({ available_languages: ["en"] }),
+  );
+  show();
+  await screen.findByText("Noto agli antichi.");
+  expect(
+    screen.queryByRole("group", { name: "Article language" }),
+  ).not.toBeInTheDocument();
+  cleanup();
+
+  // With 2 saved languages and 1 available, only the 2 saved ones appear and switch without any request.
+  vi.mocked(getIdentityAbout).mockResolvedValueOnce(
+    about({
+      languages: ["it", "en", "de"],
+      other_articles: [english],
+      available_languages: ["de"],
+    }),
+  );
+  show();
+  const group = await screen.findByRole("group", { name: "Article language" });
+  expect(
+    within(group)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Italian", "English"]);
+  await user.click(within(group).getByRole("button", { name: "English" }));
+  expect(screen.getByText("The strawberry tree is a shrub.")).toBeVisible();
+  expect(putIdentityArticle).not.toHaveBeenCalled();
+});
+
+test("ENRICHMENT-010 orders switch buttons by setting then other, and sets dir=auto on article text", async () => {
+  const arabic: SpeciesArticle = {
+    ...article,
+    language: "ar",
+    title: "قطلب أونيدو",
+    chosen: true,
+    source_url: "https://ar.wikipedia.org/wiki/%D9%82%D8%B7%D9%84%D8%A8",
+    introduction: "القطلب شجيرة.",
+  };
+  vi.mocked(getIdentityAbout).mockResolvedValue(
+    about({
+      article: arabic,
+      other_articles: [english],
+      languages: ["en", "de"],
+      available_languages: ["de"],
+      lineage: [
+        {
+          rank: "family",
+          scientific_name: "Ericaceae",
+          asked: true,
+          summaries: [
+            {
+              language: "ar",
+              title: "خلنجية",
+              text: "الخلنجية فصيلة نباتية.",
+              source_url: "https://ar.wikipedia.org/wiki/Ericaceae",
+              licence_label: "CC BY-SA 4.0",
+              licence_url: "https://creativecommons.org/licenses/by-sa/4.0/",
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  show();
+  const group = await screen.findByRole("group", { name: "Article language" });
+  expect(
+    within(group)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["English", "German", "Arabic"]);
+  expect(within(group).getByRole("button", { name: "Arabic" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByText("القطلب شجيرة.").closest("[lang]")).toHaveAttribute(
+    "dir",
+    "auto",
+  );
+  expect(
+    screen.getByText("Noto agli antichi.").closest("[lang]"),
+  ).toHaveAttribute("dir", "auto");
+  expect(screen.getByText("الخلنجية فصيلة نباتية.")).toHaveAttribute(
+    "dir",
+    "auto",
   );
 });

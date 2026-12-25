@@ -19,9 +19,13 @@ you wrote. Returning to beta.16 means restoring the backup taken before the upda
   version, and looks for a newer one only when you ask. **My notes** holds your own text, which no
   update touches. It works when online enrichment is on; for identities you already have, open
   **About** and press **Get the article**, or use **Refresh all sources**.
-- **Your choice of article and language:** when the article is poor or wrong, **Use a different
-  article** takes a title or a Wikipedia address, and updates keep to it. **Read in …** opens the
-  article in another of your languages.
+- **Your choice of article and language (`ENRICHMENT-009`, `ENRICHMENT-010`):** when the article is
+  poor or wrong, **Use a different article** takes a title or a Wikipedia address, and updates keep
+  to it. In **Settings → Data sources**, you can choose up to 10 **Languages** by name (with **Opens
+  first**, **Move to first** and **Remove**). Online enrichment saves the Wikipedia article in every
+  configured language that has one, and **About** shows an **Article language** switch whenever a
+  species has more than one (saved languages switch immediately, offline too). Removing a language
+  hides its automatic articles without deleting them.
 - **Where a species belongs:** the same tab explains its order, family and genus in a sentence or two
   each, from Wikipedia. It needs a World Flora Online link; for identities you already have, use
   **Refresh all sources** once.
