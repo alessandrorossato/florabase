@@ -51,7 +51,8 @@ Local verification distinguishes five policy tiers (`docs`, `affected`, `product
     `frontend/LICENSE`, and `postgres/LICENSE`, not root `LICENSE`.)
   - **`affected`:** module-scoped product changes run explicit affected suites, global product
     static checks, selected independent production builds, and skip workflow suites and migration
-    cycling.
+    cycling. Any backend change also runs `backend_invariant_tests`: the rules every route must keep
+    (sign-in, read-only demo, list order).
   - **`product-frontend`:** shared frontend changes (`product_frontend_prefixes` such as
     `frontend/src/components/`, `frontend/src/styles/`, `frontend/src/maps/`, `frontend/src/shell/`,
     and `product_frontend_tests`) without backend-layer changes run global static/API-drift checks,
@@ -76,7 +77,7 @@ for the same machine-readable decision. `REF=<exact-base>` selects a diagnostic 
 verification still fetches main and requires that exact base to be an ancestor. The versioned
 [scripts/verification-impact.json](../../../scripts/verification-impact.json) (schema v2) contains explicit
 source/test ownership (`backend_dirs`, `integration_dirs`, `frontend_dirs`, legacy flat test lists,
-`product_backend_tests`, `product_frontend_tests`, and `full_tests`), consumer regression boundaries
+`product_backend_tests`, `backend_invariant_tests`, `product_frontend_tests`, and `full_tests`), consumer regression boundaries
 and transitive relationships. A new test file placed in a directory owned by a scope (or under a
 `product_backend_prefixes` / `product_frontend_prefixes` / `full_prefixes` directory) is discovered
 and selected automatically with that scope without editing the map; any test file on disk under

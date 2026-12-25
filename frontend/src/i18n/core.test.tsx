@@ -1,8 +1,13 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { defineCatalog, getT } from "./core";
 import source from "./locales/test/fixture.json";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe("getT", () => {
   const t = getT(defineCatalog("fixture", source));
@@ -30,5 +35,21 @@ describe("getT", () => {
       "#/x",
     );
     expect(screen.getByText(/Open/)).toHaveTextContent("Open Rosa");
+  });
+
+  it("fails the tests on a missing message, but shows its key in the app", () => {
+    // What a stale catalog looks like: the code knows a key that its messages do not have.
+    const stale = getT(
+      defineCatalog("fixture", {} as Pick<typeof source, "actions.cancel">),
+    );
+    expect(() => stale("actions.cancel")).toThrow(/MISSING_TRANSLATION/);
+
+    const reported = vi.spyOn(console, "error").mockReturnValue(undefined);
+    vi.stubEnv("MODE", "development");
+    render(<button type="button">{stale("actions.cancel")}</button>);
+    expect(
+      screen.getByRole("button", { name: "fixture.actions.cancel" }),
+    ).toBeInTheDocument();
+    expect(reported).toHaveBeenCalledTimes(1);
   });
 });

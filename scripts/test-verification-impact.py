@@ -264,6 +264,18 @@ class SelectionTests(unittest.TestCase):
         # Independent build contexts: frontend regressions run but unchanged assets need no build.
         self.assertEqual(plan["builds"], ["backend"])
 
+    def test_backend_changes_always_select_the_route_invariants(self) -> None:
+        invariants = load_map()["backend_invariant_tests"]
+        for capability in ("plants", "sowings", "suppliers", "seed_lots"):
+            with self.subTest(capability=capability):
+                plan = self.plan(f"backend/src/florabase/{capability}/api.py")
+                self.assertEqual(plan_tier(plan), "affected")
+                self.assertLessEqual(set(invariants), {*plan["backend"], *plan["integration"]})
+                self.assertTrue(all("/integration/" in p for p in plan["integration"]))
+                self.assertFalse(any("/integration/" in p for p in plan["backend"]))
+        frontend = self.plan("frontend/src/taxonomy/TaxonomyScreen.tsx")
+        self.assertEqual((frontend["backend"], frontend["integration"]), ([], []))
+
     def test_product_tier_matrix_and_no_product_check_loss(self) -> None:
         frontend_product_paths = [
             "frontend/src/components/TaskDialog.tsx",
@@ -653,6 +665,7 @@ class SelectionTests(unittest.TestCase):
         for entry in (
             *data["full_tests"],
             *data["product_backend_tests"],
+            *data["backend_invariant_tests"],
             *data["product_frontend_tests"],
         ):
             self.assertTrue((ROOT / entry).is_file(), entry)
@@ -1862,6 +1875,10 @@ class TestOwnershipInventoryTests(unittest.TestCase):
         ):
             shutil.copy2(ROOT / "scripts" / name, root / "scripts" / name)
         data = json.loads((root / "scripts/verification-impact.json").read_text(encoding="utf-8"))
+        if seed_explicit_scopes:
+            for rel in data["backend_invariant_tests"]:
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text("# fixture test\n", encoding="utf-8")
         for scope_name in seed_explicit_scopes:
             scope = data["scopes"][scope_name]
             target = data["scopes"][scope.get("suite_scope", scope_name)]
@@ -2329,9 +2346,11 @@ class TestOwnershipInventoryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "invalid product_frontend_prefixes"):
                     load_map()
 
-                # Non-test or wrong-layer file in product_backend_tests / product_frontend_tests.
+                # Non-test or wrong-layer file in an explicit test list.
                 for key, bad_entry in (
                     ("product_backend_tests", "backend/src/florabase/main.py"),
+                    ("backend_invariant_tests", "backend/scripts/check_api_routes.py"),
+                    ("backend_invariant_tests", "frontend/src/UX001.test.tsx"),
                     ("product_backend_tests", "frontend/src/UX001.test.tsx"),
                     ("product_frontend_tests", "frontend/src/App.tsx"),
                     ("product_frontend_tests", "backend/tests/test_health.py"),

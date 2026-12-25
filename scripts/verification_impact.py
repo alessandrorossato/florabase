@@ -142,7 +142,7 @@ def test_layer_for(path: str) -> str | None:
     name = candidate.name
     if path.startswith("backend/tests/integration/"):
         return "integration" if is_backend_test_name(name) else None
-    if path.startswith("backend/tests/"):
+    if path.startswith(("backend/tests/", "backend/scripts/")):
         return "backend" if is_backend_test_name(name) else None
     if path.startswith("frontend/"):
         parts = candidate.parts[1:]
@@ -234,6 +234,7 @@ def load_map() -> dict[str, Any]:
     test_requirements: tuple[tuple[str, frozenset[str] | None], ...] = (
         ("full_tests", None),
         ("product_backend_tests", frozenset({"backend", "integration"})),
+        ("backend_invariant_tests", frozenset({"backend", "integration"})),
         ("product_frontend_tests", frozenset({"frontend"})),
     )
     for test_key, allowed_layers in test_requirements:
@@ -466,6 +467,14 @@ def plan_paths(
                         and path.startswith(directory)
                         and Path(path).is_file()
                     )
+            if "backend" in layers:
+                # Rules every route must keep (login, read-only demo, list order), whichever
+                # capability changed.
+                selected.update(
+                    path
+                    for path in data["backend_invariant_tests"]
+                    if test_layer_for(path) == layer
+                )
             suites[layer] = sorted(selected)
         else:
             suites[layer] = []

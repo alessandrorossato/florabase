@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import "@testing-library/jest-dom/vitest";
 
-import { beforeEach, vi } from "vitest";
+import { cleanup } from "@testing-library/react";
+import { afterEach, beforeEach, vi } from "vitest";
 import { clearReadCache } from "../cache/readCache";
 
 const appearanceSource = readFileSync("public/appearance.js", "utf8");
@@ -36,6 +37,10 @@ beforeEach(() => {
   void clearReadCache();
   runInNewContext(appearanceSource, { window, document });
 });
+
+// Testing Library cleans up by itself only with Vitest globals, which this project does not use.
+// Runs after a file's own afterEach, so nothing rendered reaches the next test.
+afterEach(cleanup);
 
 // jsdom has no layout scrolling; browsers use the native method for legacy section links.
 Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
