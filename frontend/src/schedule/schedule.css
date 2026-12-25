@@ -273,5 +273,8 @@
       min-block-size: 0;
       padding-inline-start: 2.5rem;
     }
+    .schedule-row-actions {
+      padding-inline-start: 2.5rem;
+    }
   }
 }

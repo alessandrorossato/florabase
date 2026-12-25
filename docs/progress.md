@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Schedule sections as quiet cards
+
+- Overdue, Today and the other Schedule sections are one card each. Overdue has an amber heading with a
+  clock, Today a green one with a sun. The heavy coloured rules, the side bars and the lines between
+  activities are gone, in the calendar's day panel too: space separates the activities (operator's choice).
+- A row says how late or how soon the work is once, in a badge beside its date. Before, it repeated
+  the state ("Due today" twice).
+- Frontend only: no API, schema or migration change. Builds on the action icons below.
+
 ## 2026-12-25 — One icon for each Journal and Schedule action
 
 - `frontend/src/events/eventIcons.ts` is the only map from an action to its icon (all 18 Journal kinds are
