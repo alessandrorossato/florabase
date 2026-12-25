@@ -1,7 +1,7 @@
 import { Icon, type IconName } from "./Icon";
 import "./action-icon.css";
 
-/** The round icon of a Journal or Schedule action. Decorative: the action's name stays beside it. */
+/** The round icon of a Journal or Schedule action. Hidden from assistive technology: the action's name stays beside it. */
 export function ActionIcon({
   name,
   outlined = false,
