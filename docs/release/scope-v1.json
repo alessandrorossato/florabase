@@ -212,6 +212,7 @@
     "DEMO-001": "best-effort",
     "DEMO-002": "tooling",
     "DEMO-003": "best-effort",
+    "TOUR-001": "best-effort",
     "DATA-EXPORT-001": "best-effort",
     "GOLDEN-REFERENCE-001": "post-1.0",
     "PORTABLE-COMPOSE-001": "certify",
