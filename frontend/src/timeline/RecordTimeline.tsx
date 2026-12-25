@@ -10,6 +10,8 @@ import {
   eventSourceLabel,
   formatPartialDate,
 } from "../events/eventData";
+import { ActionIcon } from "../events/ActionIcon";
+import { activityIcons, eventIcons } from "../events/eventIcons";
 import { historyHash } from "../history/state";
 import { listSchedule, type SchedulePage } from "../schedule/api";
 import {
@@ -358,6 +360,10 @@ export function RecordTimeline({
                       : "record-timeline__item"
                   }
                 >
+                  <ActionIcon
+                    name={activityIcons[item.activity_kind]}
+                    planned
+                  />
                   <time dateTime={item.due_on}>{item.due_on}</time>
                   <div>
                     <a href={`#/schedule/${item.id}`}>{item.title}</a>
@@ -430,6 +436,7 @@ export function RecordTimeline({
                 <ol className="record-timeline__list">
                   {group.entries.map((event) => (
                     <li key={event.id} className="record-timeline__item">
+                      <ActionIcon name={eventIcons[event.kind]} />
                       {event.occurred_on ? (
                         <time>{formatPartialDate(event.occurred_on)}</time>
                       ) : (

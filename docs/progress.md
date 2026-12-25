@@ -2,6 +2,16 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — One icon for each Journal and Schedule action
+
+- `frontend/src/events/eventIcons.ts` is the only map from an action to its icon (all 18 Journal kinds are
+  distinct); `ActionIcon` draws it in the identity, Plant and Plant group Journals, the Almanac and
+  Schedule rows. The Journal page reads the same map. Five icons were added to `Icon.tsx`.
+- Icons are decorative (`aria-hidden`); the action's name always stays. Planned work is outlined and dashed.
+- Not changed: the entry type list in **Add entry** (a native select cannot show icons), the month grid
+  and the short activity lists of Sowings, Seed lots and Cuttings.
+- Frontend only: no API change, no migration. Alessandro chose this variant from two on real screens.
+
 ## 2026-12-25 — Batch `beta18-c`: smooth GBIF areas, plain, relief or satellite maps
 
 - Source: `feat/map-styles-3`, which holds `feat/gbif-areas-2`, `feat/map-styles-2` and one test follow-up, on

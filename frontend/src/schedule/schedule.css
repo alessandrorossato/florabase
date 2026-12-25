@@ -45,8 +45,14 @@
     gap: var(--space-2) var(--space-4);
   }
   .schedule-row > div:first-child {
+    position: relative;
     min-width: 0;
     flex: 1 1 18rem;
+    padding-inline-start: 2.5rem;
+  }
+  .schedule-row .action-icon {
+    position: absolute;
+    inset: var(--space-2) auto auto 0;
   }
   .schedule-row-actions {
     display: flex;

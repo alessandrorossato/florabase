@@ -954,7 +954,7 @@
     display: grid;
     gap: 1rem;
     margin: 1.25rem 0 0;
-    padding: 0 0 0 1.5rem;
+    padding: 0 0 0 2.5rem;
     list-style: none;
   }
 
@@ -962,7 +962,7 @@
     position: absolute;
     top: 0.5rem;
     bottom: 0.5rem;
-    left: 0.37rem;
+    left: calc(0.875rem - 1px);
     width: 2px;
     background: var(--border);
     content: "";
@@ -973,24 +973,16 @@
     min-width: 0;
   }
 
-  .event-marker {
+  /* `auto` keeps the card itself, not one of its grid columns, as the containing block. */
+  .event-timeline .event-item .event-card > .event-marker {
     position: absolute;
-    top: 1.1rem;
-    left: -1.48rem;
-    width: 0.75rem;
-    height: 0.75rem;
-    background: var(--surface);
-    border: 2px solid var(--primary);
-    border-radius: 50%;
-  }
-
-  .event-item--death .event-marker,
-  .event-item--loss .event-marker,
-  .event-item--discarded .event-marker {
-    border-radius: 0.15rem;
+    grid-column: auto;
+    top: 1rem;
+    left: -2.5rem;
   }
 
   .event-card {
+    position: relative;
     min-width: 0;
     padding: 1rem;
     background: var(--surface);
@@ -1638,9 +1630,14 @@
       padding-left: 0;
     }
 
-    .event-timeline::before,
-    .event-marker {
+    .event-timeline::before {
       display: none;
+    }
+
+    /* No room for the line on phones: the icon sits at the end of the entry's title. */
+    .event-timeline .event-item .event-card > .event-marker {
+      right: 1rem;
+      left: auto;
     }
 
     .event-card-heading {

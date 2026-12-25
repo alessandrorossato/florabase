@@ -3,6 +3,8 @@ import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { ActionButton } from "../components/Action";
 import { ScheduleTargetLabel } from "./ScheduleTargetLabel";
 import { OverflowMenu } from "../components/ReferenceUI";
+import { ActionIcon } from "../events/ActionIcon";
+import { activityIcons } from "../events/eventIcons";
 import type { Activity } from "./api";
 import {
   activityAge,
@@ -34,6 +36,10 @@ export function ScheduleActivityRow({
   return (
     <div className="schedule-row" data-tone={activityTone(item, today)}>
       <div>
+        <ActionIcon
+          name={activityIcons[item.activity_kind]}
+          planned={item.status === "planned"}
+        />
         <button
           type="button"
           className="link-button schedule-title"

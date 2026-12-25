@@ -24,6 +24,10 @@ to know.
 
 ### Changed
 
+- **Each action has its own icon:** the Journal of identities, plants and plant groups, the Almanac and
+  Schedule now show an icon for the kind of action beside its name, the same one everywhere. Planned
+  work has a dashed outline. On the Journal page, fruiting, death, loss, discarded, extraction and
+  reintegration no longer share an icon with another action.
 - **Species distribution draws smooth areas from finer GBIF data (`MAPS-DISTRIBUTION-003`):**
   refreshing a species from GBIF now fetches zoom-4 tiles into a ~28 km regional grid (filling the
   regular gaps that appeared across Europe and northern latitudes) and draws the five density
