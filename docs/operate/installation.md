@@ -224,10 +224,11 @@ upload from a permitted tailnet client, and again after a reboot.
 ## Upgrade
 
 1. Read the release notes (and optionally verify `release-manifest.json`). Note that
-   `florabase-postgres:latest` can move to a rebuilt image within PostgreSQL 18 on manager updates
-   (for example Alpine security or entrypoint guard updates), but never crosses a PostgreSQL major
-   version automatically; a PostgreSQL major upgrade needs its own documented maintenance.
-2. Take a [paired backup](#paired-backup) with the current release.
+   `florabase-postgres:latest` carries PostgreSQL 19 with automatic non-destructive conversion from
+   PostgreSQL 18 (see [ADR 0028](../decisions/0028-postgresql-19-automatic-conversion.md)); it
+   never crosses to a later major version without verified converter programs.
+2. Take a [paired backup](#paired-backup) with the current release and copy it off the host before
+   upgrading.
 3. Pull and redeploy the stack (`docker compose --project-name florabase pull && docker compose
    --project-name florabase up -d --wait`, or use your Compose manager's update action). When
    upgrading from `v0.1.0-beta.7`, replace `compose.yaml` with the new file edited with your
@@ -272,6 +273,54 @@ work done by hand outside Florabase:
 
 The checks behind this are in the
 [image notes](../security/beta-distribution-001/postgresql-image.md#which-indexes-need-reindex).
+
+### PostgreSQL 18 to 19 automatic conversion
+
+Starting with `v0.1.0-beta.18`, `florabase-postgres:latest` runs PostgreSQL 19.0 and converts an
+existing `v0.1.0-beta.17` PostgreSQL 18 cluster automatically on first start without editing
+`compose.yaml`:
+
+1. **Take a paired backup first and copy it off the host.** The conversion keeps the old database
+   folder untouched, but an off-host paired backup is your complete recovery point.
+2. **Check free disk space.** The conversion requires at least 1.5× the size of
+   `data/postgres/18/docker` to start, and uses up to roughly 2× the database folder while keeping
+   both the new `data/postgres/19/docker` cluster and the verified dump in
+   `data/postgres/upgrade-18-to-19/`.
+3. **Pull and start normally.** `db` logs one plain line per step (`step 1/9` through `step 9/9`):
+   verifying the PG 18 cluster and free space, starting temporary PG 18 read-only on a private
+   socket, checking `alembic_version`, dumping and verifying the dump, initializing PG 19 in
+   `19/docker.partial`, restoring and running `ANALYZE`, verifying every table's row count,
+   syncing and renaming to `19/docker`, and printing where the old PG 18 folder and verified dump
+   are kept. Any custom `postgresql.conf`, `pg_hba.conf`, extra databases, extra roles, or
+   `ALTER DATABASE/ROLE SET` settings are named in warnings and remain in `18/docker`.
+4. **Updating from before `v0.1.0-beta.17`.** Installations older than `v0.1.0-beta.17` must update
+   to `v0.1.0-beta.17` first (so `alembic_version` reaches the accepted revision before
+   converting). Temporarily pin the three `image:` lines in `compose.yaml` to `v0.1.0-beta.17`
+   (these images remain published on GHCR), deploy once until healthy, then switch back to
+   `:latest`:
+
+   ```yaml
+   image: ghcr.io/alessandrorossato/florabase-backend:0.1.0-beta.17
+   image: ghcr.io/alessandrorossato/florabase-frontend:0.1.0-beta.17
+   image: ghcr.io/alessandrorossato/florabase-postgres:18.7-alpine3.24-florabase.10
+   ```
+
+5. **Optional cleanup some weeks later.** Florabase never deletes `data/postgres/18/docker` or
+   `data/postgres/upgrade-18-to-19/` automatically. Once you have used the upgraded installation
+   for a few weeks and taken fresh paired backups on PostgreSQL 19, you may remove those two
+   folders manually to reclaim disk space.
+
+### Going back to `v0.1.0-beta.17` (PostgreSQL 18)
+
+- **If `backend` never started on `v0.1.0-beta.18`:** put the three `v0.1.0-beta.17` image lines
+  above back in `compose.yaml` and start the stack; `state/installation.env` still points to
+  PostgreSQL 18 and `data/postgres/18/docker` was never modified.
+- **Later, giving up changes entered after the upgrade:** stop the stack, restore the saved
+  marker with owner `10001:10001` (`cp -a data/state/installation.env.pg18 data/state/installation.env && chown 10001:10001 data/state/installation.env`), put the three `v0.1.0-beta.17` image lines back, and start the stack. Note that photos uploaded after the upgrade are not rolled back by this step; restoring your pre-upgrade paired backup is the complete return.
+- **Later, keeping data entered on PostgreSQL 19:** take a [paired backup](#paired-backup) on
+  PostgreSQL 19, then restore it into a fresh empty data folder with the three `v0.1.0-beta.17`
+  images using [Isolated restore](#isolated-restore). This works only while both releases share
+  the same Alembic schema head.
 
 ## Paired backup
 

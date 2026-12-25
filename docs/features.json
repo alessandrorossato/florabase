@@ -4988,6 +4988,23 @@
       ],
       "priority": "P2",
       "status": "implemented"
+    },
+    {
+      "id": "POSTGRES-19-001",
+      "category": "infrastructure",
+      "description": "Upgrade Florabase to PostgreSQL 19.0 with automatic non-destructive 18-to-19 dump-and-restore conversion inside db, guarded DEV upgrade, and release conversion gate",
+      "acceptance_criteria": [
+        "florabase-postgres ships PostgreSQL 19.0 on Alpine 3.25 with pinned 18.7 converter binaries under /opt/postgresql-18/ and a reproducible OCI digest",
+        "Starting db on an existing beta.17 PostgreSQL 18 cluster automatically converts via dump and restore without modifying or deleting postgres/18/docker, verifies row counts and alembic_version, and transitions state/installation.env atomically after schema checks",
+        "DEV and integration tests run on PostgreSQL 19.0 via compose.dev.yaml, dev-up directs PG 18-only DEV volumes to make dev-postgres-upgrade, and Dependabot tracks 19.x while deferring >=20, <21",
+        "SCAN/SMOKE in both release rehearsal and protected publication runs the unattended conversion smoke from published beta.17 images by digest and blocks :latest major crossing without converter programs and passing smoke"
+      ],
+      "dependencies": [
+        "BETA-DIST-001",
+        "CI-003"
+      ],
+      "priority": "P1",
+      "status": "implemented"
     }
   ]
 }

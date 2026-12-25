@@ -474,4 +474,20 @@ On `fix/deps-2026-12d` from `origin/main` `874a2f26` (no product change, no migr
   assertions in `scripts/test-dependabot-policy.mjs`. Python 3.14 and PostgreSQL 18.x updates
   (including digest bumps) remain eligible.
 - **PostgreSQL 19 upgrade design:** Recorded in
-  [postgresql-19-upgrade.md](../archive/DEPENDENCY-MAINTENANCE/postgresql-19-upgrade.md).
+  [postgresql-19-upgrade.md](../archive/DEPENDENCY-MAINTENANCE/postgresql-19-upgrade.md) (historical
+  options comparison; superseded by [ADR 0028](../decisions/0028-postgresql-19-automatic-conversion.md)).
+
+## PostgreSQL 19.0 adoption (2026-12)
+
+- **Server and client versions:** Production (`postgres/Dockerfile`), DEV/tests (`compose.dev.yaml`),
+  and the backend client (`postgresql19-client` in `backend/Dockerfile`) moved to PostgreSQL 19.0 on
+  Alpine 3.25 (`postgres:19.0-alpine3.25`, `19.0-alpine3.25-florabase.1`). Beta.18, `1.0.0-rc.1`,
+  and `1.0` ship on PostgreSQL 19.0; 19.1+ arrives later as a routine minor update.
+- **Dependabot policy:** `.github/dependabot.yml` now allows PostgreSQL 19.x updates and defers
+  `library/postgres` `>=20, <21` (so PostgreSQL 21 is proposed again when ready), enforced by
+  `scripts/test-dependabot-policy.mjs`.
+- **Embedded 18.7 converter:** `postgres/Dockerfile` copies the PostgreSQL 18.7 binaries from
+  `postgres:18.7-alpine3.25` into `/opt/postgresql-18/` for automatic 18-to-19 conversion. Because
+  Trivy does not inspect copied binaries, the converter version and digest are pinned in
+  `release/inputs.json` and `postgres/Dockerfile` labels and must follow upstream 18.x security
+  releases alongside 19.x.

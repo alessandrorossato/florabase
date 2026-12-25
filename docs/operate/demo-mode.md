@@ -155,3 +155,6 @@ Safety invariants enforced by `--demo-target`:
 - **Rate limiting and periodic resets:** Not implemented inside the application container; per-IP
   rate limiting belongs at the reverse proxy / edge layer today, with dedicated demo security
   hardening, rate limiting, and optional periodic reset tooling planned separately (Batch 17).
+- **PostgreSQL major upgrades:** Demo instances are disposable and regenerated from the showcase
+  dataset on a fresh PostgreSQL 19 data folder; never run the PostgreSQL 18-to-19 conversion
+  against a demo volume.

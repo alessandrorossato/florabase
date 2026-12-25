@@ -283,6 +283,7 @@
     "MOBILE-003": "best-effort",
     "MOBILE-004": "best-effort",
     "MOBILE-005": "best-effort",
-    "MOBILE-006": "best-effort"
+    "MOBILE-006": "best-effort",
+    "POSTGRES-19-001": "release-work"
   }
 }
