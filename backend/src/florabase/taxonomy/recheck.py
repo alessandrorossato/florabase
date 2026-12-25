@@ -690,7 +690,7 @@ def preview_recheck(
             links["wcvp"] = _wcvp_link_input(wcvp_row, identity)
         gbif_row = gbif_links.get(identity.id)
         if gbif_row is not None:
-            links["gbif"] = _gbif_link_input(gbif_row)
+            links["gbif"] = _gbif_link_input(gbif_row, identity)
         match_inputs.append(
             IdentityMatchInput(
                 identity_id=identity.id,

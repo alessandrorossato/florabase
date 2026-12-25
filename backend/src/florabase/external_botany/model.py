@@ -46,6 +46,8 @@ class ExternalTaxonLink(Base):
         ),
         nullable=False,
     )
+    # The identity's name when the link was confirmed: after a rename the link needs another look.
+    identity_scientific_name: Mapped[str] = mapped_column(String(255), nullable=False)
     provider: Mapped[str] = mapped_column(String(32), nullable=False)
     external_id: Mapped[str] = mapped_column(String(255), nullable=False)
     scientific_name: Mapped[str] = mapped_column(String(500), nullable=False)

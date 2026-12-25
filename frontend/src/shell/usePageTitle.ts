@@ -58,6 +58,7 @@ export function usePageTitle(
     let pending = navigated;
     const startFocus = document.activeElement;
     let focusedHeading: HTMLElement | null = null;
+    let movedOn = false;
     let frame = 0;
     const expiry = window.setTimeout(() => {
       pending = false;
@@ -92,7 +93,7 @@ export function usePageTitle(
       const ours =
         !focused ||
         focused === document.body ||
-        focused === startFocus ||
+        (focused === startFocus && !movedOn) ||
         focused === focusedHeading ||
         !focused.isConnected;
       if (!ours) {
@@ -101,9 +102,22 @@ export function usePageTitle(
       }
       if (document.querySelector("dialog[open], [aria-modal='true']")) return;
       if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
       focusedHeading = heading;
+      heading.focus({ preventScroll: true });
     };
+
+    // Once focus has gone somewhere else it stays the user's, even if it comes back to the link
+    // that started the navigation (hiding the side panel does that).
+    const leaveFocus = (event: FocusEvent) => {
+      const target = event.target as Element;
+      if (
+        target !== startFocus &&
+        target !== focusedHeading &&
+        !target.closest("dialog, [aria-modal='true']")
+      )
+        movedOn = true;
+    };
+    document.addEventListener("focusin", leaveFocus);
 
     update();
     const observer = new MutationObserver(update);
@@ -114,6 +128,7 @@ export function usePageTitle(
     });
     return () => {
       observer.disconnect();
+      document.removeEventListener("focusin", leaveFocus);
       window.clearTimeout(expiry);
       cancelAnimationFrame(frame);
     };

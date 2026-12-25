@@ -74,10 +74,10 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261224_0065",
+          "schema_revision": "20261224_0066",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "6dd1e81c05d0a3be8d8e2594305aa0417717127be73953dd3a4c8026d75f3568",
+          "canonical_sha256": "3fc13819cd8f3f063d4b826d6a90add0a3d3f9b503bc95ebb7791ad34993964f",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
@@ -164,7 +164,7 @@
             },
             "external_taxon_links": {
               "rows": 1,
-              "sha256": "92f49c96e79982c6c573ea7b5bef2c5271252810b2b5c96326ef34e7154af4db"
+              "sha256": "c2cd99d173c560b90f7beb15fcc5a54b87e2bcd6835d632d4c7a5ce995747063"
             },
             "field_capture_drafts": {
               "rows": 0,
@@ -458,10 +458,10 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261224_0065",
+          "schema_revision": "20261224_0066",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "896310722c94bb8c72d228f227cfde1860b33789fa98f3fcb10f5b6df3221877",
+          "canonical_sha256": "2acb77e21d22202b8150f83d6ae1eaf946765201216e820e2786c288a5e546a9",
           "media_files": 34,
           "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
           "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
@@ -548,7 +548,7 @@
             },
             "external_taxon_links": {
               "rows": 6,
-              "sha256": "3a64355b3fd7b1fcbcce15a9b418946436c7f27e4475f7f3a7202740b4d1d24b"
+              "sha256": "56fa2d1ea7b99daf8b9c10126a410cc8236984d251d5fec64c9066f1d5002e7c"
             },
             "field_capture_drafts": {
               "rows": 0,

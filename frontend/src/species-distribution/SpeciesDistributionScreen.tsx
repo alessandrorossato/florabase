@@ -45,6 +45,7 @@ const scopes: { value: Scope; label: string }[] = [
 const eligibility = {
   available: t("speciesDistributionScreen.occurrenceMapAvailable"),
   not_linked: t("speciesDistributionScreen.externalTaxonNotLinked"),
+  needs_review: t("speciesDistributionScreen.externalLinkNeedsReview"),
   incompatible: t(
     "speciesDistributionScreen.externalLinkUnavailableIncompatible",
   ),

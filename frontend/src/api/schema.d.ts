@@ -7455,6 +7455,8 @@ export interface components {
             family: string | null;
             /** Genus */
             genus: string | null;
+            /** Identity Scientific Name */
+            identity_scientific_name: string;
             /** Kingdom */
             kingdom: string | null;
             /**
@@ -7472,6 +7474,8 @@ export interface components {
              * Format: date-time
              */
             linked_at: string;
+            /** Needs Review */
+            needs_review: boolean;
             /** Order Name */
             order_name: string | null;
             /** Phylum */
@@ -11874,7 +11878,7 @@ export interface components {
              * Occurrence Eligibility
              * @enum {string}
              */
-            occurrence_eligibility: "available" | "not_linked" | "incompatible";
+            occurrence_eligibility: "available" | "not_linked" | "needs_review" | "incompatible";
             /**
              * Representation
              * @enum {string}

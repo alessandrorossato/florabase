@@ -31,7 +31,7 @@ class CollectionIdentity(BaseModel):
 
 
 class RepresentedIdentity(CollectionIdentity):
-    occurrence_eligibility: Literal["available", "not_linked", "incompatible"]
+    occurrence_eligibility: Literal["available", "not_linked", "needs_review", "incompatible"]
     external_taxon_id: str | None
 
 

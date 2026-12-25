@@ -211,6 +211,7 @@ def test_collection_matching_uses_bounded_queries_and_never_mutates(
         )
         session.add(
             ExternalTaxonLink(
+                identity_scientific_name="Lavandula angustifolia",
                 id=uuid7(),
                 botanical_identity_id=rep_identity.id,
                 provider="gbif",

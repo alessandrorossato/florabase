@@ -18,7 +18,9 @@ saving a botanical identity must never block on external network latency or lose
      (plus authorship when present) and links only a single exact, `ACCEPTED`, kingdom-`Plantae`
      match via the existing `external_botany` link service so occurrence maps work. Synonyms,
      fuzzy matches, non-Plantae matches, and multiple candidates become `needs_review`; no match
-     becomes `not_found`. Existing links are never replaced.
+     becomes `not_found`. A link of the present name is never replaced. Since `20261224_0066` a link stores the
+     identity name it was confirmed for: after a rename it needs review, no map is read through it, and
+     the same strict match for the new name replaces it. An accepted-name correction carries it along.
    - `wikidata`: queries Wikidata `haswbstatement` by confirmed WFO ID (`P7715`), falling back to
      GBIF taxon key (`P846`) when WFO is unlinked. Zero items become `not_found`; more than one
      becomes `needs_review`. On a single item, fills common names (`source='wikidata'`) only for

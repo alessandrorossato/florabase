@@ -41,6 +41,7 @@ from florabase.botanical_matching.schemas import (
 from florabase.explore.schemas import RepresentationScope
 from florabase.explore.service import collection_records
 from florabase.external_botany.model import ExternalTaxonLink
+from florabase.external_botany.service import link_outdated
 from florabase.native_range_enrichment.model import WcvpLink
 from florabase.native_range_enrichment.source import (
     SourceMetadata as WcvpSourceMetadata,
@@ -616,7 +617,7 @@ def _wcvp_link_input(link: WcvpLink, identity: BotanicalIdentity) -> ExistingLin
     )
 
 
-def _gbif_link_input(link: ExternalTaxonLink) -> ExistingLinkInput:
+def _gbif_link_input(link: ExternalTaxonLink, identity: BotanicalIdentity) -> ExistingLinkInput:
     return ExistingLinkInput(
         provider="gbif",
         external_id=link.external_id,
@@ -625,7 +626,7 @@ def _gbif_link_input(link: ExternalTaxonLink) -> ExistingLinkInput:
         accepted_scientific_name=link.accepted_name,
         authorship=link.authorship,
         taxonomic_status=link.taxonomic_status,
-        stale=False,
+        stale=link_outdated(link, identity),
         synthetic_golden=False,
     )
 
@@ -722,7 +723,7 @@ def load_collection_match_inputs(
             links["wcvp"] = _wcvp_link_input(wcvp_row, identity)
         gbif_row = gbif_links.get(identity.id)
         if gbif_row is not None:
-            links["gbif"] = _gbif_link_input(gbif_row)
+            links["gbif"] = _gbif_link_input(gbif_row, identity)
 
         inputs.append(
             IdentityMatchInput(
