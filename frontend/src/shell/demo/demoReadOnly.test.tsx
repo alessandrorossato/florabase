@@ -296,13 +296,16 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
+// A page is a lazy chunk plus its first reads: on a busy machine that can pass the default second.
+const PAGE_LOAD = { timeout: 10_000 };
+
 it("offers the owner every action on every page", async () => {
   await openApp(false);
   for (const page of pages) {
     openAddress(page.hash);
     await waitFor(() => {
       expect(missing([...page.reads, ...page.writes]), page.hash).toEqual([]);
-    });
+    }, PAGE_LOAD);
   }
 }, 60_000);
 
@@ -312,7 +315,7 @@ it("offers a demo visitor only what reads", async () => {
     openAddress(page.hash);
     await waitFor(() => {
       expect(missing(page.reads), page.hash).toEqual([]);
-    });
+    }, PAGE_LOAD);
     const shown = controls();
     expect(
       page.writes.filter((name) => shown.includes(name)),
