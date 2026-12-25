@@ -7,9 +7,10 @@
 - PR #324 failed GitHub quality once on `App.test.tsx` "desktop rail opens workspaces", as PR #310 had.
   Cause: `usePageTitle` moved focus to the new page's heading up to ten seconds after a navigation if
   focus was back on the link that started it, even after the person had used another control. Now the
-  first focus elsewhere, outside a dialog, ends that wait.
-- Checks: under half a CPU the App test failed 5 of 24 runs before the change and none of 16 after; a new test
-  in `usePageTitle.test.tsx` fails on the old code.
+  first focus elsewhere, outside a dialog, settles that; if the control used is then removed, the
+  heading still takes focus.
+- Checks: under half a CPU the App test failed 5 of 24 runs before the change and none of 22 after; new
+  tests in `usePageTitle.test.tsx`, one of which fails on the old code.
 
 ## 2026-12-24 — GBIF link after a rename (`fix/gbif-link-after-rename`)
 

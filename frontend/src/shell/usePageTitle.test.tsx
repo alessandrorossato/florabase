@@ -162,6 +162,28 @@ test("UX-41: a late heading leaves focus alone once another control was used", a
   expect(link).toHaveFocus();
 });
 
+test("UX-41: the heading takes focus when the control used meanwhile is gone", async () => {
+  const view = render(
+    <Shell hash="#/history" workspace="Activity">
+      <h1>History</h1>
+    </Shell>,
+  );
+  view.rerender(
+    <Shell hash="#/plants/abc" workspace={null}>
+      <button type="button">Retry</button>
+    </Shell>,
+  );
+  screen.getByRole("button", { name: "Retry" }).focus();
+  view.rerender(
+    <Shell hash="#/plants/abc" workspace={null}>
+      <h1>Basil</h1>
+    </Shell>,
+  );
+  await waitFor(() => {
+    expect(screen.getByRole("heading", { name: "Basil" })).toHaveFocus();
+  });
+});
+
 test("leaving the shell (sign-out) resets the document title", async () => {
   const view = render(
     <Shell hash="#/history" workspace="Activity">

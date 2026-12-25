@@ -58,6 +58,7 @@ export function usePageTitle(
     let pending = navigated;
     const startFocus = document.activeElement;
     let focusedHeading: HTMLElement | null = null;
+    let movedOn = false;
     let frame = 0;
     const expiry = window.setTimeout(() => {
       pending = false;
@@ -92,7 +93,7 @@ export function usePageTitle(
       const ours =
         !focused ||
         focused === document.body ||
-        focused === startFocus ||
+        (focused === startFocus && !movedOn) ||
         focused === focusedHeading ||
         !focused.isConnected;
       if (!ours) {
@@ -114,7 +115,7 @@ export function usePageTitle(
         target !== focusedHeading &&
         !target.closest("dialog, [aria-modal='true']")
       )
-        pending = false;
+        movedOn = true;
     };
     document.addEventListener("focusin", leaveFocus);
 
