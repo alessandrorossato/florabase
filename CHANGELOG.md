@@ -9,6 +9,13 @@ to know.
 
 ### Added
 
+- **Guided tour for first sign-in and the public demo (`TOUR-001`):** new self-hosted installations
+  show a short 11-step guided tour on first sign-in that highlights **Record** and the workspace
+  navigation, introduces an example section, enrichment, sourcing, the schedule, printed labels and import / export, and finishes with links to add your first
+  species or import a spreadsheet. The online enrichment question now comes after the tour. The public demo now follows a real fig across its species page,
+  plant journal, lineage and species distribution map, with the plants gallery, an enriched article, a
+  sowing, all photos, the Journal, the schedule, orders and acquisitions along the way. Both journeys can be started again
+  anytime from **Settings → Help**.
 - **The article in all your languages (`ENRICHMENT-010`):** choose up to 10 **Languages** by name in
   **Settings → Data sources**. Online enrichment then saves the Wikipedia article in each of them,
   when there is one, and **About** shows a button for each language, which also works offline. For

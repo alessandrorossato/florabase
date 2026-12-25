@@ -1,6 +1,7 @@
 import { useOptionalAuth } from "../auth/context";
 import { visibleWorkspace, workspaces } from "../shell/navigation";
 import { sectionDescriptions } from "../shell/sectionDescriptions";
+import { requestStartTour } from "../shell/tour/tourTrigger";
 import { useReleaseDocs } from "./releaseDocs";
 import { SettingsGroup, SettingsPage } from "./SettingsPage";
 import { getT } from "../i18n";
@@ -8,7 +9,7 @@ import { settingsCatalog } from "../i18n/catalogs/settings";
 const t = getT(settingsCatalog);
 
 /** Settings → Help: what each workspace and page is for, built from the navigation itself. */
-export function HelpScreen() {
+export function HelpScreen({ onStartTour }: { onStartTour?: () => void } = {}) {
   const { blobBase, tag } = useReleaseDocs();
   const auth = useOptionalAuth();
   const demoReadOnly =
@@ -19,6 +20,23 @@ export function HelpScreen() {
       titleId="help-heading"
       description={t("helpScreen.whatEachPartOfFlorabase")}
     >
+      <SettingsGroup
+        title={t("helpScreen.guidedTourHeading")}
+        description={t("helpScreen.guidedTourDescription")}
+      >
+        <p>
+          <button
+            type="button"
+            className="button--secondary"
+            onClick={() => {
+              if (onStartTour) onStartTour();
+              else requestStartTour();
+            }}
+          >
+            {t("helpScreen.startGuidedTour")}
+          </button>
+        </p>
+      </SettingsGroup>
       <SettingsGroup
         title={t("helpScreen.userGuideHeading")}
         description={t("helpScreen.userGuideDescription")}

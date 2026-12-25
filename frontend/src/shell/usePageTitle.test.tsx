@@ -196,3 +196,29 @@ test("leaving the shell (sign-out) resets the document title", async () => {
   view.unmount();
   expect(document.title).toBe("Florabase");
 });
+
+test("TOUR-001: a page opened by the guided tour leaves focus on the tour card", async () => {
+  const card = document.createElement("aside");
+  card.dataset.keepsFocus = "";
+  const step = document.createElement("h2");
+  step.tabIndex = -1;
+  card.append(step);
+  document.body.append(card);
+  const view = render(
+    <Shell hash="#/history" workspace="Activity">
+      <h1>History</h1>
+    </Shell>,
+  );
+  step.focus();
+  view.rerender(
+    <Shell hash="#/plants/abc" workspace={null}>
+      <h1>Basil</h1>
+    </Shell>,
+  );
+  await waitFor(() => {
+    expect(document.title).toBe("Basil · Florabase");
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(step).toHaveFocus();
+  card.remove();
+});

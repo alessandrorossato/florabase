@@ -4,6 +4,10 @@ import { activeCsrfToken, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { getT } from "../i18n";
 import { enrichmentSourcesCatalog } from "../i18n/catalogs/enrichmentSources";
+import {
+  ONLINE_ENRICHMENT_PROMPT_BLOCKER,
+  useWhatsNewBlocker,
+} from "../whats-new/deferral";
 import { answerOnlineEnrichmentPrompt } from "./api";
 import { OnlineEnrichmentPromptDialog } from "./OnlineEnrichmentPromptDialog";
 
@@ -23,19 +27,19 @@ export function OnlineEnrichmentPromptLayer({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (
-    deferred ||
-    answered ||
-    auth.state.status !== "authenticated" ||
-    !auth.state.session.owner ||
-    auth.state.session.demo_readonly ||
-    !auth.state.session.online_enrichment_prompt_needed
-  ) {
-    return null;
-  }
-
   const csrfToken = activeCsrfToken(auth.state);
-  if (!csrfToken) {
+  const visible =
+    !deferred &&
+    !answered &&
+    auth.state.status === "authenticated" &&
+    auth.state.session.owner &&
+    !auth.state.session.demo_readonly &&
+    Boolean(auth.state.session.online_enrichment_prompt_needed) &&
+    Boolean(csrfToken);
+
+  useWhatsNewBlocker(ONLINE_ENRICHMENT_PROMPT_BLOCKER, visible);
+
+  if (!visible || !csrfToken) {
     return null;
   }
 

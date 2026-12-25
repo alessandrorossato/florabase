@@ -1549,7 +1549,10 @@ test("detail loading, detail failure, authorization, and session expiry are expl
         : undefined,
     ),
   );
-  await openPlants(false);
+  // Opened by its address: the expired session covers the navigation as soon as the list answers.
+  setViewportMatches(true);
+  window.history.replaceState(null, "", "#/plants");
+  render(<App />);
   expect(
     await screen.findByText("Your session expired. Sign in again to continue."),
   ).toBeInTheDocument();

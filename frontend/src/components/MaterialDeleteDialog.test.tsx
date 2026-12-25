@@ -288,7 +288,10 @@ describe("MaterialDeleteDialog cascade preview", () => {
     );
     renderCascade();
     const input = await screen.findByLabelText("Type *** to confirm");
-    const confirm = screen.getByRole("button", { name: "Delete permanently" });
+    // The dialog opens in an effect after its content is drawn.
+    const confirm = await screen.findByRole("button", {
+      name: "Delete permanently",
+    });
     expect(confirm).toBeDisabled();
     for (const other of [" ", "**", "---", "a"]) {
       await user.type(input, other);

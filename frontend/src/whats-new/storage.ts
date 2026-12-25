@@ -7,6 +7,7 @@
 import { EPOCH_KEY, WRITES_KEY } from "../cache/readCache";
 import { SERVER_URL_PREFERENCE_KEY } from "../mobile/preferences";
 import { getCapacitorGlobal, type CapacitorGlobal } from "../mobile/runtime";
+import { FIRST_SIGN_IN_TOUR_STATE_KEY } from "../shell/tour/keys";
 
 export const WHATS_NEW_LAST_SEEN_KEY = "florabase.whatsNew.lastSeenVersion.v1";
 export const WHATS_NEW_ENABLED_KEY = "florabase.whatsNew.enabled.v1";
@@ -25,10 +26,16 @@ export const WHATS_NEW_ENABLED_KEY = "florabase.whatsNew.enabled.v1";
 const EXCLUDED_PRIOR_USE_KEYS = new Set<string>([
   WHATS_NEW_LAST_SEEN_KEY,
   WHATS_NEW_ENABLED_KEY,
+  FIRST_SIGN_IN_TOUR_STATE_KEY,
   "florabase.workbench.panel-collapsed.v1",
   EPOCH_KEY,
   WRITES_KEY,
 ]);
+
+export interface DevicePreferenceAdapter {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+}
 
 export interface WhatsNewStore {
   getLastSeenVersion(): Promise<string | null>;
@@ -172,6 +179,19 @@ function wrapAdapter(adapter: RawKeyValueAdapter): WhatsNewStore {
       return await adapter.hasPriorDeviceUse();
     },
   };
+}
+
+export function createDevicePreferenceAdapter(
+  target: typeof globalThis = globalThis,
+): DevicePreferenceAdapter {
+  const capacitor = getCapacitorGlobal(target);
+  if (capacitor !== undefined) {
+    const nativeAdapter = createCapacitorAdapter(capacitor);
+    if (nativeAdapter !== null) {
+      return nativeAdapter;
+    }
+  }
+  return createLocalStorageAdapter();
 }
 
 export function createWhatsNewStore(
