@@ -4711,6 +4711,25 @@
       "status": "implemented"
     },
     {
+      "id": "TOUR-001",
+      "category": "ui",
+      "description": "Shared lazy-loaded guided tour component with non-blocking highlight rings and two journeys: a 7-step public demo journey following the showcase fig across real records with list fallbacks, and a 5-step first sign-in journey for empty self-hosted servers coordinated with OnlineEnrichmentPromptLayer and What's New, plus a Start guided tour button in Settings -> Help",
+      "acceptance_criteria": [
+        "Shared GuidedTour component owns the step card, progress dots, Back/Next/Skip, Escape event claiming, title focus, non-blocking data-tour-target highlight ring choosing the visible target without overlapping the card at desktop or 360 px widths, and guarded navigation that keeps the current step if an unsaved form blocks leaving",
+        "Demo journey walks 7 steps (Today, showcase fig botanical identity, Fig mother tree plant, its lineage, Geography species distribution, Schedule, and Today with Install Florabase and Explore freely) resolving record IDs at run time via read-only endpoints with list fallbacks and preserving ?tour=1, banner restart, sessionStorage dismissal, and zero writes",
+        "First sign-in journey walks 5 steps (Today, Record highlight, Collection with workspace navigation highlight, Settings Data sources, and Today with Add your first species, Import a spreadsheet, and Close) and auto-starts only for an authenticated non-demo owner on Today with counts.botanical_identities === 0, no prior stored answer on the device, and no other dialog or OnlineEnrichmentPromptLayer open",
+        "Per-device state reuses What's New's Capacitor Preferences / localStorage adapter, excludes florabase.tour.firstSignIn.v1 from What's New prior-use detection, shares deferral.ts so tour and What's New never overlap, and lazy-loads the tour UI",
+        "Settings -> Help provides a Guided tour group with a Start guided tour button that starts the demo journey in demo mode and the first sign-in journey elsewhere even when the collection is non-empty"
+      ],
+      "dependencies": [
+        "DEMO-001",
+        "DEMO-002",
+        "WHATS-NEW-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "DEMO-001",
       "category": "ops",
       "description": "Opt-in public read-only demo mode (FLORABASE_DEMO_READONLY) with explicit startup marker guard, cache-only external provider GETs, neutral visitor identity, optional Uvicorn worker scaling (FLORABASE_WORKERS), and lazy-loaded interactive guided tour across real workspaces while preserving standard production authentication unchanged",

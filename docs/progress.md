@@ -2,6 +2,38 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Shared guided tour with public demo and first sign-in journeys (`TOUR-001`, `feat/tour-001`)
+
+- Frontend-only increment: extracted the shared `GuidedTour` component (`frontend/src/shell/tour/`)
+  with progress bar, Back / Next / Skip, Escape event claiming, title focus, guarded navigation that
+  keeps the current step if an unsaved form blocks leaving, and a non-blocking `data-tour-target`
+  highlight ring that chooses the visible target, follows resize/scroll/late loading, avoids
+  overlapping the card at 1440 px and 360 px (staying above the phone bottom bar), and respects
+  `prefers-reduced-motion` and `forced-colors`.
+- Public demo journey (`DEMO-001` / `TOUR-001`): updated `DemoExperience` to use `GuidedTour` with
+  7 steps following the showcase fig (*Ficus carica* 'Dottato' and "Fig, mother tree") via runtime
+  read-only lookups (`listBotanicalIdentities`, `listPlants`) and list fallbacks (`#/identities`,
+  `#/plants`, `#/lineage`), preserving `?tour=1`, banner restart, `sessionStorage` dismissal, lazy
+  loading, and zero writes.
+- First sign-in journey (`TOUR-001`): added lightweight `FirstSignInTourTrigger` + lazy-loaded
+  5-step `FirstSignInTour` (Today, **Record** highlight, Collection with workspace navigation
+  highlight, **Settings → Data sources**, Today with **Add your first species**, **Import a
+  spreadsheet**, and **Close**). Auto-starts only for an authenticated non-demo owner on Today with
+  `counts.botanical_identities === 0` (reusing Today's cached/in-flight dashboard read), no prior
+  stored answer in What's New's shared Capacitor Preferences / `localStorage` adapter, and after
+  `OnlineEnrichmentPromptLayer` is answered without a reload. Added `florabase.tour.firstSignIn.v1`
+  to `EXCLUDED_PRIOR_USE_KEYS` and shared `whats-new/deferral.ts` so the tour and What's New never
+  overlap or false-trigger on fresh installs.
+- Added a **Guided tour** group with **Start guided tour** to **Settings → Help** for both demo and
+  owner modes (even when the collection is non-empty). Updated `docs/features.json` (`TOUR-001`,
+  `implemented`), `docs/release/scope-v1.json` (`best-effort`), `docs/operate/demo-mode.md`,
+  `docs/user-guide/first-hour.md`, `docs/agent-map.md`, and `CHANGELOG.md`.
+- Checks: unit tests (`GuidedTour.test.tsx`, `FirstSignInTour.test.tsx`, `DemoExperience.test.tsx`,
+  `styles.test.ts`, `catalogs.test.ts`, `whatsNew.test.tsx`, `HelpAndSources.test.tsx`), real-browser
+  Chromium QA on disposable `florabase-uat-branch-feat-tour-001` (retired afterwards) across 1440 px
+  and 360 px, light and dark, keyboard Escape, and zero-overlap ring assertions; `make check` and
+  `git diff --check origin/main HEAD`. Canonical FULL left to the batch.
+
 ## 2026-12-25 — Batch `beta18-c`: smooth GBIF areas, plain, relief or satellite maps
 
 - Source: `feat/map-styles-3`, which holds `feat/gbif-areas-2`, `feat/map-styles-2` and one test follow-up, on

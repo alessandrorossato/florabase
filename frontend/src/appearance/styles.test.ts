@@ -456,7 +456,14 @@ test("compact-width guardrails keep the named controls at the 44px touch target"
         ".demo-banner__actions button",
         ".demo-banner__actions a",
         ".demo-readonly-notice button",
-        ".demo-tour__close",
+      ],
+    ],
+    [
+      "src/shell/tour/tour.css",
+      [
+        ".tour-card__close",
+        ".tour-card__footer button",
+        ".tour-card__footer a",
       ],
     ],
   ];

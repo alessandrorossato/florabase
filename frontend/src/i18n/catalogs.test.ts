@@ -119,6 +119,8 @@ describe("English message catalogs", () => {
       "settings:helpScreen.onlyRelationshipsYouRecordSown",
       "shell:commandPalette.create",
       "shell:commandPalette.jumpToAnySectionOr",
+      "shell:firstSignInTour.recordHint",
+      "shell:firstSignInTour.recordTitle",
       "shell:workbenchShell.record",
       "sowings:sowingFormFields.recordOnlyTheDateParts",
       "sowings:sowingScreen.aSeedlotIsRequiredBefore",
