@@ -720,20 +720,129 @@ describe("AutomaticSourcesPanel", () => {
       ).toBeChecked();
     });
 
-    const langInput = screen.getByLabelText("Online enrichment languages");
-    await user.clear(langInput);
-    await user.type(langInput, "invalid-code");
-    await user.click(screen.getByRole("button", { name: "Save languages" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /2- or 3-letter language codes/,
-    );
-
-    await user.clear(langInput);
-    await user.type(langInput, "en, it, de");
+    const addSelect = screen.getByLabelText("Add a language");
+    await user.selectOptions(addSelect, "it");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.selectOptions(addSelect, "de");
+    await user.click(screen.getByRole("button", { name: "Add" }));
     await user.click(screen.getByRole("button", { name: "Save languages" }));
     expect(
       await screen.findByText("Online enrichment languages saved."),
     ).toBeInTheDocument();
+    expect(onlineSettings.languages).toEqual(["en", "it", "de"]);
+  });
+
+  it("manages the language list: add, move to first, remove, limit, unknown code, and failed save", async () => {
+    const user = userEvent.setup();
+    let savedLanguages = ["en", "zzz"];
+    let failNextSave = false;
+    const savedBodies: string[][] = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = urlOf(input);
+      if (url.endsWith("/api/v1/enrichment-sources/online")) {
+        if (init?.method === "PUT") {
+          if (failNextSave) {
+            failNextSave = false;
+            return Promise.resolve(jsonResponse({ detail: "fail" }, 500));
+          }
+          const body = JSON.parse(
+            typeof init.body === "string" ? init.body : "{}",
+          ) as { languages?: string[] };
+          if (body.languages) {
+            savedLanguages = body.languages;
+            savedBodies.push(body.languages);
+          }
+          return Promise.resolve(
+            jsonResponse({
+              enabled: true,
+              prompted_at: "2026-12-13T08:00:00Z",
+              languages: savedLanguages,
+            }),
+          );
+        }
+        return Promise.resolve(
+          jsonResponse({
+            enabled: true,
+            prompted_at: "2026-12-13T08:00:00Z",
+            languages: savedLanguages,
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse([setting()]));
+    });
+
+    await renderWithAuth(<AutomaticSourcesPanel readOnly={false} />);
+
+    // Unknown code appears and survives save; first item is marked "Opens first".
+    const list = await screen.findByRole("list");
+    expect(within(list).getByText("English")).toBeInTheDocument();
+    expect(within(list).getByText("Opens first")).toBeInTheDocument();
+    expect(within(list).getByText("zzz")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Move English to first" }),
+    ).not.toBeInTheDocument();
+
+    // Add Italian and move it to first: focus moves sensibly and change is announced.
+    const addSelect = screen.getByLabelText("Add a language");
+    await user.selectOptions(addSelect, "it");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByText("Italian added.")).toHaveAttribute(
+      "role",
+      "status",
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Move Italian to first" }),
+    );
+    expect(screen.getByText("Italian now opens first.")).toHaveAttribute(
+      "role",
+      "status",
+    );
+    expect(
+      screen.getByRole("button", { name: "Remove Italian" }),
+    ).toHaveFocus();
+
+    // Draft is not saved until Save is clicked.
+    expect(savedBodies).toEqual([]);
+
+    // Failed save reports error and keeps draft intact.
+    failNextSave = true;
+    await user.click(screen.getByRole("button", { name: "Save languages" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Florabase could not save this switch. Try again.",
+    );
+    expect(within(list).getByText("zzz")).toBeInTheDocument();
+
+    // Successful save preserves unknown code "zzz" in draft order.
+    await user.click(screen.getByRole("button", { name: "Save languages" }));
+    expect(
+      await screen.findByText("Online enrichment languages saved."),
+    ).toBeInTheDocument();
+    expect(savedBodies).toEqual([["it", "en", "zzz"]]);
+
+    // Remove down to one language: Remove becomes disabled and focus moves to Add select.
+    await user.click(screen.getByRole("button", { name: "Remove zzz" }));
+    expect(screen.getByText("zzz removed.")).toHaveAttribute("role", "status");
+    await user.click(screen.getByRole("button", { name: "Remove English" }));
+    expect(
+      screen.getByRole("button", { name: "Remove Italian" }),
+    ).toBeDisabled();
+    expect(addSelect).toHaveFocus();
+
+    // Limit at 10 languages disables Add and explains why.
+    const toAdd = ["en", "de", "fr", "es", "pt", "nl", "pl", "sv", "ja"];
+    for (const code of toAdd) {
+      await user.selectOptions(addSelect, code);
+      await user.click(screen.getByRole("button", { name: "Add" }));
+    }
+    expect(addSelect).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    expect(
+      screen.getByText(
+        "You can choose up to 10 languages. Remove one to add another.",
+      ),
+    ).toBeVisible();
   });
 
   it("keeps switches read-only in the demo", async () => {

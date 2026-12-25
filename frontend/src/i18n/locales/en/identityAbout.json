@@ -51,7 +51,7 @@
   "group.taxonomy": "Classification",
   "group.uses": "Uses",
   "languages.fetching": "Getting the article…",
-  "languages.read": "Read in {language}",
+  "languages.group": "Article language",
   "languages.reading": "Now showing {title}, in {language}.",
   "lineage.article": "{title} on Wikipedia ({language})",
   "lineage.credit": "The first sentences of each Wikipedia article, by its authors, <licenceLink>{licence}</licenceLink>. Names from World Flora Online.",

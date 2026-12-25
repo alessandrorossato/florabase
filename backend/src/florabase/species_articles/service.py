@@ -297,7 +297,8 @@ def _articles_for(
     database: Session, identity: BotanicalIdentity, languages: Sequence[str]
 ) -> list[tuple[SpeciesArticle, bool]]:
     """This species' articles and whether the owner picked them: picked ones first, then in the
-    order of the configured languages."""
+    order of the configured languages. Automatic articles of languages taken out of the setting
+    are hidden while another article remains to show."""
     order = {language: index for index, language in enumerate(languages)}
     rows = [
         (article, item is None)
@@ -310,8 +311,10 @@ def _articles_for(
             )
         )
     ]
+    visible = [row for row in rows if row[1] or row[0].language in order]
+    selected = visible or rows
     return sorted(
-        rows,
+        selected,
         key=lambda row: (not row[1], order.get(row[0].language, len(order)), row[0].language),
     )
 

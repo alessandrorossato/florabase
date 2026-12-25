@@ -1,6 +1,6 @@
-# Species article and notes (ENRICHMENT-009)
+# Species article and notes (ENRICHMENT-009, ENRICHMENT-010)
 
-> Summary: The About tab of a botanical identity: saved Wikipedia article by topic, its source, and the owner's notes (ENRICHMENT-009).
+> Summary: The About tab of a botanical identity: saved Wikipedia articles in configured languages by topic, their source, and the owner's notes (ENRICHMENT-009, ENRICHMENT-010).
 
 The decisions are in [ADR 0027](../../decisions/0027-species-articles.md); the owner's guide is
 [About a species](../../user-guide/reference-data.md#about-a-species).
@@ -40,10 +40,20 @@ These paths are internal, outside the stable public API.
 
 ## When the article is fetched
 
-The Wikipedia source runs after Wikidata in the background worker. It uses the first configured
-language that has an article. Disambiguation pages, missing articles and oversize answers are not
-saved, and their reason appears in the tab and in **Reference → Sources**. A `429` or `503` pauses
-every request to that host for the time it asks.
+The Wikipedia source runs after Wikidata in the background worker. It fills an empty profile
+description from the first configured language that has an article, and saves the full article for
+every configured language with a sitelink on the Wikidata item. Disambiguation pages, missing
+articles and oversize answers are not saved; failures of the first language, of a picked article or
+of an already-saved language appear in the tab and in **Reference → Sources**, while a first-time
+failure of an extra language leaves the source `linked` and keeps the language in
+`available_languages`. A `429` or `503` pauses every request to that host for the time it asks, and
+`rate_limited` in any language is always reported so the job retries.
+
+Changing the configured languages in **Settings → Data sources** does not start a bulk download.
+New languages reach existing identities on **Refresh all sources**, **Recheck all**, or immediately
+through the language switch on **About**. Removing a language hides its automatic articles while
+another article remains to show without deleting them, so adding the language back restores them
+without a request; picked articles are always shown.
 
 A refresh renews every article the identity reads. One the owner picked is asked for by its own title,
 so Wikidata never replaces it, and a choice made while a refresh runs is kept. One article that fails
@@ -68,6 +78,9 @@ showcase makes no request, and in the public demo both `PUT` paths are refused.
 ## Interface
 
 `frontend/src/botanical-identities/IdentityAbout.tsx` builds the tab. Source text is rendered as text
-nodes with the article's `lang`. Long sections open on request. On narrow screens a menu with
-a **Go** button replaces the list of sections. The tab is readable offline through the read cache;
-notes and checks need a connection.
+nodes with the article's `lang` and `dir="auto"`. When at least two languages are available to the
+viewer (saved languages only for read-only sessions), `IdentityArticleLanguages.tsx` shows an
+**Article language** switch in setting order with `aria-pressed`; saved languages open immediately
+without a request, while unsaved ones fetch once on click. Long sections open on request. On narrow
+screens a menu with a **Go** button replaces the list of sections. The tab is readable offline through
+the read cache; notes and checks need a connection.

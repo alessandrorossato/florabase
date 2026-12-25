@@ -2156,6 +2156,23 @@
       "status": "implemented"
     },
     {
+      "id": "ENRICHMENT-010",
+      "category": "enrichment",
+      "description": "Wikipedia articles in several configured languages on the About tab, with a language picker by name in Settings and a language switch on About",
+      "acceptance_criteria": [
+        "With online enrichment on, the background Wikipedia run saves the article in every configured language that has a Wikidata sitelink, keeping first-language profile description, picked-article preservation, reuse, and per-host spacing",
+        "Failures of extra languages saved for the first time leave the source linked and the language offered, while rate_limited in any language is reported and retried",
+        "Taking a language out of Settings hides its automatic articles while another article remains to show without deleting them; picked articles stay visible and re-adding the language restores hidden articles without a request",
+        "Settings → Data sources replaces the comma-separated code input with a list of languages by name (Opens first, Move to first, Remove, Add a language select up to 10, unknown codes preserved, focus and status announcements)",
+        "The About tab shows an Article language switch group with aria-pressed when at least two languages are available to the viewer (saved only for read-only visitors), wraps cleanly at 360 px, keeps focus on the pressed button, and sets dir=auto on article text"
+      ],
+      "dependencies": [
+        "ENRICHMENT-009"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",
