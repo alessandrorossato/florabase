@@ -1,6 +1,6 @@
 # ADR 0027: Species articles kept apart from the profile
 
-Status: accepted (`ENRICHMENT-009`). Extends [ADR 0024](0024-online-enrichment-sources.md).
+Status: accepted (`ENRICHMENT-009`, extended by `ENRICHMENT-010`). Extends [ADR 0024](0024-online-enrichment-sources.md).
 
 ## Context
 
@@ -51,6 +51,15 @@ that the owner edits, with field-level provenance, so it is the wrong place for 
    never replaces it. There is no machine translation: another language is another article.
 9. **Higher taxa are shared and short.** Order, family and genus get one or two sentences and a link,
    saved once per WFO id for every species below them. Longer texts belong on Wikipedia.
+10. **Every configured language (`ENRICHMENT-010`).** The background Wikipedia run saves the article
+    for every configured language that has a sitelink on the Wikidata item, not only the first. The
+    first configured language still fills the empty profile description and defines the primary
+    source status: a first-time failure of an extra language leaves the source `linked` and keeps
+    the language offered in `available_languages`, while `rate_limited` in any language is always
+    reported so the job waits and retries. Saving the language list never triggers a bulk download.
+    Removing a language hides its automatic articles while another article remains to show without
+    deleting rows, so putting the language back restores them without a request; picked articles are
+    always returned.
 
 ## Consequences
 

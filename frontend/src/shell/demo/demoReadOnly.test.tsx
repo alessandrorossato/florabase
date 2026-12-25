@@ -280,7 +280,7 @@ const pages: { hash: string; writes: string[]; reads: string[] }[] = [
       "Check for a newer version",
       "Use a different article",
       "Use the automatic article",
-      "Read in Italian",
+      "Italian",
     ],
     reads: ["Epipremnum aureum"],
   },

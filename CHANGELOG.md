@@ -5,6 +5,17 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
+## Unreleased
+
+### Added
+
+- **The article in all your languages (`ENRICHMENT-010`):** choose up to 10 **Languages** by name in
+  **Settings → Data sources**. Online enrichment then saves the Wikipedia article in each of them,
+  when there is one, and **About** shows a button for each language, which also works offline. For
+  identities you already have, use **Refresh all sources**, or open **About** and choose the
+  language. Removing a language hides its articles without deleting them; an article you picked
+  yourself stays.
+
 ## v0.1.0-beta.17 — 2026-12-25
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.16`. Three database migrations

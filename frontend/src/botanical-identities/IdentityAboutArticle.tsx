@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from "react";
 
 import { Icon } from "../components/Icon";
-import { activeLocale, getT } from "../i18n";
+import { activeLocale, getT, languageName } from "../i18n";
 import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
 import type { ArticleGroup, ArticleSection, SpeciesArticle } from "./aboutApi";
 import { ABOUT_START, groupAnchor, groupTitle } from "./aboutGroups";
-import { languageName } from "./aboutLanguage";
 
 const t = getT(identityAboutCatalog);
 
@@ -118,7 +117,7 @@ function Group({ group, language }: { group: ArticleGroup; language: string }) {
           <span>{t("article.caution")}</span>
         </p>
       )}
-      <div lang={language}>
+      <div lang={language} dir="auto">
         {group.key === "more" ? (
           <MoreSections sections={group.sections} />
         ) : (
@@ -153,6 +152,7 @@ export function IdentityAboutArticle({
         id={ABOUT_START}
         tabIndex={-1}
         lang={article.language}
+        dir="auto"
         className="identity-about__introduction"
       >
         <Paragraphs text={article.introduction} />
