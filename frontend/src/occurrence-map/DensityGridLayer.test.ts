@@ -147,6 +147,39 @@ test("an isolated cell stays visible as a rounded shape at least 4 pixels wide a
   }
 });
 
+test("sparse regular rows of an older coarse grid join without half-transparent bands", () => {
+  // Every second column on every third row, as grids saved before the finer GBIF data look in Europe.
+  const cells: number[] = [];
+  for (let row = 240; row <= 270; row += 3) {
+    for (let col = 240; col <= 270; col += 2) cells.push(row * 512 + col);
+  }
+  const mips = buildDensityMipmaps({ resolution: 512, cells: { "4": cells } });
+  const colors: [RgbColor, RgbColor, RgbColor, RgbColor, RgbColor] = [
+    [233, 176, 79],
+    [217, 132, 63],
+    [192, 82, 76],
+    [146, 42, 94],
+    [86, 14, 90],
+  ];
+
+  // Zoom 3 and up: below that a coarser level is drawn, with no gaps between the rows.
+  for (let zoom = 3; zoom <= MAX_ZOOM; zoom += 1) {
+    const worldPx = 256 * 2 ** zoom;
+    const mip = chooseMipmap(mips, worldPx);
+    if (!mip) throw new Error("expected mip level");
+    // A window well inside the occupied square: columns and rows 246 to 264.
+    const size = (18 * worldPx) / 512;
+    const origin = (-246 * worldPx) / 512;
+    const buf = new Uint8ClampedArray(size * size * 4);
+    renderMipmapToBuffer(mip, buf, size, size, worldPx, origin, origin, colors);
+    const seen = new Set<string>();
+    for (let i = 0; i < buf.length; i += 4) {
+      seen.add(buf.slice(i, i + 4).join(","));
+    }
+    expect([...seen]).toEqual(["146,42,94,217"]);
+  }
+});
+
 test("parses hex and rgb CSS color tokens cleanly", () => {
   expect(parseCssColor("#e9b04f")).toEqual([233, 176, 79]);
   expect(parseCssColor("#123")).toEqual([17, 34, 51]);

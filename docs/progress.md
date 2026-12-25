@@ -2,6 +2,19 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Dark bands in the GBIF areas when zooming in
+
+- Reported on the demo: grey horizontal bands across dense areas of Species distribution. Grids saved before
+  the finer GBIF data fill every second column on about every third row, so the blurred masks hold wide flat
+  stretches at the value 2, and the edge of the drawing sat at 1.92: those stretches were painted half
+  transparent. The threshold is now 1.5 with a soft edge of at most half a step, so a whole-number stretch is
+  either filled or empty. Areas grow slightly; freshly fetched grids had no such stretches.
+- Checks: a regression test that failed before the change; the same drawing code on the demo's own
+  *Eschscholzia californica* grid at zoom 2 to 6 (flat half-transparent pixels at zoom 6: 59,905 before, 1 after)
+  and on fresh *Eschscholzia californica* and *Digitalis purpurea* data (0 before and after); Chromium at
+  1440 px with old and fresh data in Plain, Relief and Satellite, dark, and Relief, light.
+- The showcase GBIF pack still holds the old coarse data: no bands, but blockier areas until it is fetched again.
+
 ## 2026-12-25 — Batch `beta18-c`: smooth GBIF areas, plain, relief or satellite maps
 
 - Source: `feat/map-styles-3`, which holds `feat/gbif-areas-2`, `feat/map-styles-2` and one test follow-up, on
@@ -43,7 +56,8 @@
   the plain map; a failed tile is tried once more before it counts, because a short network change removed the
   imagery in the browser check; a new choice clears an old "not available" message; tile requests carry no
   referrer; the lowest GBIF classes keep a light edge on satellite in the dark appearance too. All four pages
-  were then seen on Satellite at 1440 px in light and dark, and on a 390 px screen.
+  were then seen on Satellite at 1440 px in light and dark, and, except for Provenance sites, on a 390 px
+  screen.
 - Follow-up in `feat/map-styles-3`: the whole integration suite showed that the showcase GBIF pack test still
   imitated the old zoom 1 tiles. It now imitates the descent from zoom 2 to zoom 4 and checks that the refused
   tile, not another error, stops the pack. Product code unchanged.

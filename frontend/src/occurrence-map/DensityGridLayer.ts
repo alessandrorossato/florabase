@@ -11,8 +11,13 @@ const DRAG_MARGIN_PX = 128;
 /** Minimum CSS pixels per mip cell so an isolated cell stays >= 4 px wide at every zoom. */
 const MIN_CELL_PX = 2;
 const MIN_MIP_RESOLUTION = 256;
-/** Mask threshold (0.12 in [0, 1] scaled by the 3x3 kernel sum of 16). */
-const MASK_THRESHOLD = 0.12 * 16;
+/**
+ * Mask threshold, on the 3x3 kernel sum of 16. Mask values are whole numbers, and sparse regular
+ * data leaves wide flat stretches at one value: halfway between two of them, with a soft edge of at
+ * most half a step, such a stretch is either filled or empty, never a half-transparent band.
+ */
+const MASK_THRESHOLD = 1.5;
+const MAX_EDGE_HALF_WIDTH = 0.5;
 /** Area opacity (~85%) so coasts and borders underneath remain readable. */
 const AREA_ALPHA_255 = 0.85 * 255;
 
@@ -277,7 +282,7 @@ export function renderMipmapToBuffer(
   const m3 = masks[3];
   const m4 = masks[4];
 
-  const halfWidth = Math.min(0.6, Math.max(0.15, 1.5 / cellPx));
+  const halfWidth = Math.min(MAX_EDGE_HALF_WIDTH, Math.max(0.15, 1.5 / cellPx));
   const lo = MASK_THRESHOLD - halfWidth;
   const hi = MASK_THRESHOLD + halfWidth;
   const invSpan = 1 / (2 * halfWidth);
