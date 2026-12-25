@@ -36,6 +36,9 @@
   imagery in the browser check; a new choice clears an old "not available" message; tile requests carry no
   referrer; the lowest GBIF classes keep a light edge on satellite in the dark appearance too. All four pages
   were then seen on Satellite at 1440 px in light and dark, and on a 390 px screen.
+- Follow-up in `feat/map-styles-3`: the whole integration suite showed that the showcase GBIF pack test still
+  imitated the old zoom 1 tiles. It now imitates the descent from zoom 2 to zoom 4 and checks that the refused
+  tile, not another error, stops the pack. Product code unchanged.
 
 ## 2026-12-25 — Batch `beta18-b`: backend on Alpine 3.25, one source for the PostgreSQL version
 
