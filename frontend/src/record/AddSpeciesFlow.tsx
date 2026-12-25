@@ -11,7 +11,7 @@ import {
   activeCsrfToken,
   ApiError,
   isExpectedAuthCancellation,
-  requestJson,
+  type ProtectedRequestCapability,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import {
@@ -29,9 +29,35 @@ import { QuickAddNameField, type NameChoice } from "../quick-add/NameField";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
 import { getT } from "../i18n";
 import { recordCatalog } from "../i18n/catalogs/record";
+import { confirmLink, getIdentityTaxonomy } from "../taxonomy/api";
 
 const t = getT(recordCatalog);
 const tNames = getT(botanicalIdentitiesCatalog);
+
+/** Links the new species to the WFO name the user picked; false when WFO is not available. */
+async function linkPickedTaxon(
+  created: BotanicalIdentityResponse,
+  taxonId: string,
+  token: string,
+  capability: ProtectedRequestCapability,
+): Promise<boolean> {
+  const { link, source } = await getIdentityTaxonomy(created.id, capability);
+  // The server links a certain match by itself while it saves the species.
+  if (link?.evidence.taxon.source_taxon_id === taxonId) return true;
+  if (!source) return false;
+  await confirmLink(
+    created.id,
+    {
+      source_taxon_id: taxonId,
+      checksum: source.checksum,
+      expected_version: link?.version ?? null,
+      identity_updated_at: created.updated_at,
+    },
+    token,
+    capability,
+  );
+  return true;
+}
 
 export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
   const auth = useAuth();
@@ -113,34 +139,15 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
       );
       let wfoWarning = false;
       if (choice.kind === "wfo") {
-        // Best-effort WFO link confirmation using the local index checksum if available.
         try {
-          const statusRes = await requestJson<{
-            snapshot?: { checksum?: string | null } | null;
-          }>("/api/v1/taxonomy/status", { capability });
-          const checksum = statusRes.snapshot?.checksum;
-          if (checksum) {
-            await requestJson(
-              `/api/v1/botanical-identities/${created.id}/taxonomy-link`,
-              {
-                method: "PUT",
-                headers: {
-                  "Content-Type": "application/json",
-                  "X-CSRF-Token": token,
-                },
-                capability,
-                body: JSON.stringify({
-                  source_taxon_id: choice.candidate.taxon.source_taxon_id,
-                  checksum,
-                  expected_version: null,
-                  identity_updated_at: created.updated_at,
-                }),
-              },
-            );
-          } else {
-            wfoWarning = true;
-          }
+          wfoWarning = !(await linkPickedTaxon(
+            created,
+            choice.candidate.taxon.source_taxon_id,
+            token,
+            capability,
+          ));
         } catch {
+          // The species is saved: only its link is missing.
           wfoWarning = true;
         }
       }

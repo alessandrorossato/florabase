@@ -34,7 +34,7 @@ const endpoint = (id: string) =>
 export function getIdentityTaxonomy(
   id: string,
   capability: ProtectedRequestCapability,
-  signal: AbortSignal,
+  signal?: AbortSignal,
 ): Promise<IdentityTaxonomy> {
   return requestJson(endpoint(id), { capability, signal });
 }
