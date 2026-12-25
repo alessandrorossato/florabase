@@ -41,6 +41,7 @@ RUN cp /etc/shadow /tmp/shadow.before \
     && cat /tmp/shadow > /etc/shadow \
     && rm /tmp/shadow /tmp/shadow.before \
     && rm /usr/local/bin/gosu \
+    && chmod 0755 /usr/local/share/florabase \
     && sed -i '1a florabase-postgres-refuse-root || exit 64' /usr/local/bin/docker-entrypoint.sh \
     && test "$(sed -n 2p /usr/local/bin/docker-entrypoint.sh)" = "florabase-postgres-refuse-root || exit 64" \
     && grep -q '^source /usr/local/bin/docker-entrypoint.sh$' /usr/local/bin/docker-ensure-initdb.sh

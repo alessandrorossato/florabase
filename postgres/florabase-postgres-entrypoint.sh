@@ -65,8 +65,8 @@ if [ -e "$marker" ] || [ -L "$marker" ]; then
     system="$(sed -n 's/^FLORABASE_PG_SYSTEM_ID=\([0-9][0-9]*\)$/\1/p' "$marker")"
     [ -n "$major" ] && [ -n "$system" ] || refuse "the installation marker is malformed"
     if [ "$major" = "18" ] && [ "$PG_MAJOR" = "19" ]; then
-        florabase-postgres-upgrade-18-to-19 "$root" "$system"
         rm -f "$pending"
+        exec florabase-postgres-upgrade-18-to-19 "$root" "$system" "$@"
     else
         [ "$major" = "$PG_MAJOR" ] || refuse \
             "the installation uses PostgreSQL $major, this image $PG_MAJOR"

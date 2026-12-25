@@ -8,6 +8,11 @@ florabase-postgres-refuse-root || exit 64
 
 root="${1:-${FLORABASE_PG_ROOT:-/var/lib/postgresql}}"
 marker_system="${2:-}"
+if [ "$#" -ge 2 ]; then
+    shift 2
+else
+    set --
+fi
 src_cluster="$root/postgres/18/docker"
 dst_base="$root/postgres/19"
 dst_cluster="$dst_base/docker"
@@ -85,7 +90,11 @@ fault_hook() {
                 sleep 5
                 ;;
             *)
-                log "test fault hook triggered: $name (sending SIGKILL)"
+                log "test fault hook triggered: $name (hard kill)"
+                if [ "$$" = "1" ]; then
+                    trap - TERM INT EXIT
+                    exit 137
+                fi
                 kill -KILL $$
                 ;;
         esac
@@ -157,8 +166,10 @@ count_all_tables() {
             --no-align \
             -v ON_ERROR_STOP=1 \
             -v s="$schema" \
-            -v t="$table" \
-            -c 'SELECT count(*) FROM :"s".:"t"')"
+            -v t="$table" <<'EOSQL'
+SELECT count(*) FROM :"s".:"t";
+EOSQL
+        )"
         printf '%s.%s=%s\n' "$schema" "$table" "$cnt"
     done > "$out_file"
 }
@@ -193,6 +204,12 @@ if [ -e "$dst_cluster" ]; then
             && [ -n "$rec_new_sys" ] && [ "$rec_new_sys" = "$dst_system" ] \
             && [ -n "$rec_old_ckpt" ] && [ "$rec_old_ckpt" = "$src_checkpoint" ]; then
             log "PostgreSQL 19 cluster already converted from 18 (system $src_system, checkpoint $src_checkpoint); starting 19"
+            if [ "$#" -gt 0 ]; then
+                cleanup_temp
+                trap - TERM INT EXIT
+                export PGDATA="$dst_cluster"
+                exec docker-entrypoint.sh "$@"
+            fi
             exit 0
         fi
         superseded="$(superseded_name)"
@@ -256,7 +273,29 @@ if ! "$pg18_bin/pg_ctl" -D "$src_cluster" -l "$log18" \
     refuse "could not start temporary PostgreSQL 18 server: ${tail_msg:-see $log18}"
 fi
 
+# After an unclean stop in a previous container, deterministic container PIDs can let pg_ctl -w
+# return before WAL recovery finishes binding the new private socket. Wait until $sock18 is ready.
+ready18=0
+for _ in $(seq 1 120); do
+    if pg_isready --host="$sock18" --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" >/dev/null 2>&1; then
+        ready18=1
+        break
+    fi
+    if ! "$pg18_bin/pg_ctl" -D "$src_cluster" status >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.5
+done
+if [ "$ready18" != "1" ]; then
+    if grep -q 'lock file "postmaster.pid" already exists' "$log18" 2>/dev/null; then
+        refuse "the PostgreSQL 18 folder has a postmaster.pid from an unclean stop; if no other container uses this folder, start the previous beta.17 image once for crash recovery and stop it cleanly (or remove 'init: true')"
+    fi
+    tail_msg="$(tail -n 5 "$log18" 2>/dev/null | tr '\n' ' ' || true)"
+    refuse "temporary PostgreSQL 18 server did not become ready on private socket: ${tail_msg:-see $log18}"
+fi
+
 # Verify password over the private socket before doing anything else.
+auth_err="$sock18/auth.err"
 if ! PGPASSWORD="$POSTGRES_PASSWORD" psql \
     --host="$sock18" \
     --username="$POSTGRES_USER" \
@@ -265,8 +304,9 @@ if ! PGPASSWORD="$POSTGRES_PASSWORD" psql \
     --tuples-only \
     --no-align \
     -v ON_ERROR_STOP=1 \
-    -c "SELECT 1" >/dev/null 2>&1; then
-    refuse "could not authenticate to PostgreSQL 18 database '$POSTGRES_DB' as '$POSTGRES_USER' (check FLORABASE_DB_PASSWORD)"
+    -c "SELECT 1" >/dev/null 2>"$auth_err"; then
+    detail="$(tr '\n' ' ' < "$auth_err" 2>/dev/null || true)"
+    refuse "could not authenticate to PostgreSQL 18 database '$POSTGRES_DB' as '$POSTGRES_USER' (check FLORABASE_DB_PASSWORD): $detail"
 fi
 
 # --- Step 5: Check alembic_version against tracked accepted revisions before converting ---
@@ -305,25 +345,27 @@ log "step 4/9: verified Alembic revision $rev18 (accepted for conversion)"
 extra_dbs="$(PGPASSWORD="$POSTGRES_PASSWORD" psql \
     --host="$sock18" --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" \
     --no-psqlrc --tuples-only --no-align -v ON_ERROR_STOP=1 \
-    -v db="$POSTGRES_DB" \
-    -c "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres', :'db') ORDER BY datname" \
-    2>/dev/null | paste -sd, - || true)"
+    -v db="$POSTGRES_DB" <<'EOSQL' 2>/dev/null | paste -sd, - || true
+SELECT datname FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres', :'db') ORDER BY datname;
+EOSQL
+)"
 if [ -n "$extra_dbs" ]; then
     warn "extra databases are not converted and stay in $src_cluster: $extra_dbs"
 fi
 extra_roles="$(PGPASSWORD="$POSTGRES_PASSWORD" psql \
     --host="$sock18" --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" \
     --no-psqlrc --tuples-only --no-align -v ON_ERROR_STOP=1 \
-    -v usr="$POSTGRES_USER" \
-    -c "SELECT rolname FROM pg_roles WHERE rolname NOT LIKE 'pg_%' AND rolname <> :'usr' ORDER BY rolname" \
-    2>/dev/null | paste -sd, - || true)"
+    -v usr="$POSTGRES_USER" <<'EOSQL' 2>/dev/null | paste -sd, - || true
+SELECT rolname FROM pg_roles WHERE rolname NOT LIKE 'pg_%' AND rolname <> :'usr' ORDER BY rolname;
+EOSQL
+)"
 if [ -n "$extra_roles" ]; then
     warn "extra roles are not converted and stay in $src_cluster: $extra_roles"
 fi
 custom_settings="$(PGPASSWORD="$POSTGRES_PASSWORD" psql \
     --host="$sock18" --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" \
     --no-psqlrc --tuples-only --no-align -v ON_ERROR_STOP=1 \
-    -c "SELECT name FROM pg_settings WHERE source = 'override' OR sourcefile LIKE '%postgresql.auto.conf' ORDER BY name" \
+    -c "SELECT name FROM pg_settings WHERE sourcefile LIKE '%postgresql.auto.conf' ORDER BY name" \
     2>/dev/null | paste -sd, - || true)"
 if [ -n "$custom_settings" ]; then
     warn "custom PostgreSQL settings (postgresql.auto.conf) are not copied and stay in $src_cluster: $custom_settings"
@@ -399,8 +441,9 @@ if [ "$POSTGRES_DB" != "postgres" ]; then
         --dbname=postgres \
         --no-psqlrc \
         -v ON_ERROR_STOP=1 \
-        -v db="$POSTGRES_DB" \
-        -c 'CREATE DATABASE :"db"' >/dev/null
+        -v db="$POSTGRES_DB" >/dev/null <<'EOSQL'
+CREATE DATABASE :"db";
+EOSQL
 fi
 
 fault_hook "before-restore"
@@ -449,8 +492,9 @@ PGPASSWORD="$POSTGRES_PASSWORD" psql \
     --no-psqlrc \
     -v ON_ERROR_STOP=1 \
     -v db="$POSTGRES_DB" \
-    -v origin="18:${src_system}" \
-    -c "ALTER DATABASE :\"db\" SET florabase.converted_from = :'origin'" >/dev/null
+    -v origin="18:${src_system}" >/dev/null <<'EOSQL'
+ALTER DATABASE :"db" SET florabase.converted_from = :'origin';
+EOSQL
 
 pg_ctl -D "$dst_partial" -m fast -w stop >/dev/null 2>&1 || refuse "failed to stop temporary PostgreSQL 19 server cleanly"
 ACTIVE_PG_BIN=""
@@ -481,3 +525,9 @@ mv "$completed_tmp" "$completed_env"
 fsync_path "$upgrade_dir"
 
 log "step 9/9: PostgreSQL 18 -> 19 conversion complete (new system $dst_system); old PostgreSQL 18 folder kept at $src_cluster, verified dump at $dump_final"
+if [ "$#" -gt 0 ]; then
+    cleanup_temp
+    trap - TERM INT EXIT
+    export PGDATA="$dst_cluster"
+    exec docker-entrypoint.sh "$@"
+fi
