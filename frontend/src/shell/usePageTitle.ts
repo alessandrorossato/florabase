@@ -88,6 +88,11 @@ export function usePageTitle(
       if (!pending || !heading.isConnected || heading !== pageHeading(element))
         return;
       const focused = document.activeElement;
+      // The guided tour changes the page under its own card and keeps the reader there.
+      if (focused?.closest("[data-keeps-focus]")) {
+        pending = false;
+        return;
+      }
       // A page that loads in steps (directory, then record) swaps its h1: follow it while
       // focus is still where the navigation left it or on the previous heading.
       const ours =

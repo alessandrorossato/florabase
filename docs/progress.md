@@ -15,6 +15,59 @@
   1440 px with old and fresh data in Plain, Relief and Satellite, dark, and Relief, light.
 - The showcase GBIF pack still holds the old coarse data: no bands, but blockier areas until it is fetched again.
 
+## 2026-12-25 — Independent review of the guided tour (`TOUR-001`, `feat/tour-001-review`)
+
+- `feat/tour-001` at `f9aee009` joined with main `ccf6fd28` and tried in Chromium at 1440 px and 360 px on two
+  disposable instances: a real read-only demo with the showcase data, photos and GBIF pack, and an empty server.
+- Fixed: the card sat inside the page, which is inert while the next page loads, so focus left the tour at every
+  step (it is now drawn outside, and pages opened by the tour do not take focus from it); Escape in a dialog also
+  closed the tour; the species distribution step opened an empty map (it now opens on the fig); the last step
+  offered both **Skip tour** and a closing button. Four step texts reworded.
+- After the operator's first try-out: the online enrichment question waits until the tour is closed (or is known
+  not to start), and three steps were added to each journey: a finished sowing, **Media** and **Orders** in the
+  demo (10 steps), **Schedule**, **Print labels** and **Import / Export** at first sign-in (8 steps).
+- After the second try-out the journeys also cover workflows, enrichment, acquisitions and an example Collection
+  section: 14 steps in the demo, 11 at first sign-in. The demo shows enrichment through the fig's saved article
+  and workflows through the Journal, because **Record** is closed to visitors and its enrichment table is empty.
+- Checks: types, lint, format and the whole frontend suite. Canonical FULL left to the batch. Not tried on an
+  Android device.
+- Second independent read (`feat/tour-001-final`): the tour and the online enrichment question could switch each
+  other on and off without end, and crash the page, when a session came back on **Today** before either was
+  answered (an offline start or a new sign-in). The question now steps back for the tour. A test that failed
+  before the change covers it. The demo tour opened in 36 of 36 fresh Chromium loads.
+
+## 2026-12-25 — Shared guided tour with public demo and first sign-in journeys (`TOUR-001`, `feat/tour-001`)
+
+- Frontend-only increment: extracted the shared `GuidedTour` component (`frontend/src/shell/tour/`)
+  with progress bar, Back / Next / Skip, Escape event claiming, title focus, guarded navigation that
+  keeps the current step if an unsaved form blocks leaving, and a non-blocking `data-tour-target`
+  highlight ring that chooses the visible target, follows resize/scroll/late loading, avoids
+  overlapping the card at 1440 px and 360 px (staying above the phone bottom bar), and respects
+  `prefers-reduced-motion` and `forced-colors`.
+- Public demo journey (`DEMO-001` / `TOUR-001`): updated `DemoExperience` to use `GuidedTour` with
+  7 steps following the showcase fig (*Ficus carica* 'Dottato' and "Fig, mother tree") via runtime
+  read-only lookups (`listBotanicalIdentities`, `listPlants`) and list fallbacks (`#/identities`,
+  `#/plants`, `#/lineage`), preserving `?tour=1`, banner restart, `sessionStorage` dismissal, lazy
+  loading, and zero writes.
+- First sign-in journey (`TOUR-001`): added lightweight `FirstSignInTourTrigger` + lazy-loaded
+  5-step `FirstSignInTour` (Today, **Record** highlight, Collection with workspace navigation
+  highlight, **Settings → Data sources**, Today with **Add your first species**, **Import a
+  spreadsheet**, and **Close**). Auto-starts only for an authenticated non-demo owner on Today with
+  `counts.botanical_identities === 0` (reusing Today's cached/in-flight dashboard read), no prior
+  stored answer in What's New's shared Capacitor Preferences / `localStorage` adapter, and after
+  `OnlineEnrichmentPromptLayer` is answered without a reload. Added `florabase.tour.firstSignIn.v1`
+  to `EXCLUDED_PRIOR_USE_KEYS` and shared `whats-new/deferral.ts` so the tour and What's New never
+  overlap or false-trigger on fresh installs.
+- Added a **Guided tour** group with **Start guided tour** to **Settings → Help** for both demo and
+  owner modes (even when the collection is non-empty). Updated `docs/features.json` (`TOUR-001`,
+  `implemented`), `docs/release/scope-v1.json` (`best-effort`), `docs/operate/demo-mode.md`,
+  `docs/user-guide/first-hour.md`, `docs/agent-map.md`, and `CHANGELOG.md`.
+- Checks: unit tests (`GuidedTour.test.tsx`, `FirstSignInTour.test.tsx`, `DemoExperience.test.tsx`,
+  `styles.test.ts`, `catalogs.test.ts`, `whatsNew.test.tsx`, `HelpAndSources.test.tsx`), real-browser
+  Chromium QA on disposable `florabase-uat-branch-feat-tour-001` (retired afterwards) across 1440 px
+  and 360 px, light and dark, keyboard Escape, and zero-overlap ring assertions; `make check` and
+  `git diff --check origin/main HEAD`. Canonical FULL left to the batch.
+
 ## 2026-12-25 — Batch `beta18-c`: smooth GBIF areas, plain, relief or satellite maps
 
 - Source: `feat/map-styles-3`, which holds `feat/gbif-areas-2`, `feat/map-styles-2` and one test follow-up, on
