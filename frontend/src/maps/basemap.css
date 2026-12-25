@@ -10,7 +10,7 @@
     --basemap-sea: color-mix(in srgb, var(--info) 21%, var(--background));
   }
   .basemap-land {
-    fill: var(--surface);
+    fill: var(--map-land);
     fill-opacity: 1;
     stroke: none;
   }
@@ -44,7 +44,7 @@
   .basemap-name {
     display: grid;
     place-items: center;
-    color: var(--text-muted);
+    color: var(--text);
     font: var(--type-label);
     white-space: nowrap;
   }

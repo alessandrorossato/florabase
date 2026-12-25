@@ -63,8 +63,7 @@ export function TerritoryLayer({
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    // The wheel scrolls the page, as on the density map; the buttons and a pinch zoom. Two quick
-    // clicks choose two territories, or one and back: they must not also zoom.
+    // Two quick clicks choose two territories, or one and back: they must not also zoom.
     const map = createMap(container, {
       zoomAnimation: !reducedMotion,
       fadeAnimation: !reducedMotion,
@@ -74,7 +73,7 @@ export function TerritoryLayer({
       zoomSnap: 0.25,
       maxBounds: WORLD,
       maxBoundsViscosity: 1,
-      scrollWheelZoom: false,
+      scrollWheelZoom: true,
       doubleClickZoom: false,
     }).setView([20, 0], 1);
     mapRef.current = map;

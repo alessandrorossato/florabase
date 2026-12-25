@@ -84,6 +84,8 @@
     --native-count-low: #b5cdc0;
     --native-count-mid: #729f86;
     --native-count-high: #2f684f;
+    /* The bundled relief's average land, for zooms where the relief gives way. */
+    --map-land: #e3e6df;
     /* MAPS-DISTRIBUTION-002: GBIF recording density classes 1..5 (amber to plum, never green). */
     --occurrence-density-1: #f2d49b;
     --occurrence-density-2: #e8a466;
@@ -402,6 +404,7 @@
     --native-count-low: #547764;
     --native-count-mid: #77a58a;
     --native-count-high: #8dc5a3;
+    --map-land: #434540;
     --occurrence-density-1: #5b3a4f;
     --occurrence-density-2: #8c4561;
     --occurrence-density-3: #c4645f;
@@ -436,6 +439,7 @@
       --overlay-backdrop: rgb(0 0 0 / 64%);
       --elevation-overlay:
         0 0 0 1px rgb(255 255 255 / 7%), 0 4px 14px rgb(0 0 0 / 20%);
+      --map-land: #434540;
       --occurrence-density-1: #5b3a4f;
       --occurrence-density-2: #8c4561;
       --occurrence-density-3: #c4645f;
@@ -469,6 +473,7 @@
       --warning-border: #000000;
       --danger-border: #000000;
       --info: #000000;
+      --map-land: #ffffff;
       --occurrence-density-1: #d9d9d9;
       --occurrence-density-2: #b3b3b3;
       --occurrence-density-3: #808080;
@@ -500,6 +505,7 @@
       --warning-border: ButtonText;
       --danger-border: ButtonText;
       --info: LinkText;
+      --map-land: Canvas;
       /* Canvas ignores forced colours; the legend's range labels carry the classes. */
       --occurrence-density-1: Highlight;
       --occurrence-density-2: Highlight;

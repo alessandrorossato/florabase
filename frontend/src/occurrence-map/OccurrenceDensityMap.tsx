@@ -46,14 +46,13 @@ export function OccurrenceDensityMap({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    // PROD-FIX-001: stay inside one world (no out-of-range tile requests) and leave the
-    // wheel to page scrolling; buttons, pinch and double-click still zoom.
+    // PROD-FIX-001: stay inside one world (no out-of-range tile requests).
     const map = createMap(container, {
       minZoom: 1,
       maxZoom: MAX_ZOOM,
       maxBounds: WORLD_BOUNDS,
       maxBoundsViscosity: 1,
-      scrollWheelZoom: false,
+      scrollWheelZoom: true,
       worldCopyJump: false,
     }).setView([20, 0], 2);
     mapRef.current = map;
