@@ -150,6 +150,7 @@ def _module_integration_override() -> str:
         return render_integration(root)
     return INTEGRATION_TEMPLATE
 
+
 # Override texts. "production" turns the development stack into the source-built production
 # targets that the old compose.runtime.yaml described; the others are unchanged from their former
 # tracked files.

@@ -17,7 +17,7 @@ _DEV_POSTGRES_IMAGE_RE = re.compile(
 
 
 def _expected_postgres_major() -> int:
-    """Return the expected PostgreSQL major version from the tracked DEV source, never the server."""
+    """Return the expected PostgreSQL major from the tracked DEV source, never the server."""
     env_value = os.environ.get("FLORABASE_EXPECTED_PG_MAJOR")
     if env_value is not None:
         raw = env_value.strip()

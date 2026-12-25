@@ -65,6 +65,9 @@ POSTGRES_IMAGE_RE = re.compile(
 PGDATA_MAJOR_RE = re.compile(
     r"(?:/var/lib/postgresql(?:/postgres)?|\{PG_MOUNT\})/(?P<major>[1-9][0-9]?)/docker\b"
 )
+# Named tuples keep exception handlers valid on host Python 3.12 in CI under Ruff's Python 3.14 target.
+READ_ERRORS = (UnicodeDecodeError, OSError)
+VALIDATION_ERRORS = (OSError, ValueError)
 
 
 def production_postgres_major(root: Path) -> tuple[int, str]:
@@ -73,21 +76,15 @@ def production_postgres_major(root: Path) -> tuple[int, str]:
     text = dockerfile.read_text(encoding="utf-8")
     matches = list(PROD_FROM_RE.finditer(text))
     if len(matches) != 1:
-        raise ValueError(
-            f"expected one postgres FROM line in {dockerfile}, found {len(matches)}"
-        )
+        raise ValueError(f"expected one postgres FROM line in {dockerfile}, found {len(matches)}")
     prod_major = int(matches[0].group("major"))
     prod_tag = matches[0].group("tag")
     pgdata_matches = list(PROD_PGDATA_RE.finditer(text))
     if len(pgdata_matches) != 1:
-        raise ValueError(
-            f"expected one PGDATA major in {dockerfile}, found {len(pgdata_matches)}"
-        )
+        raise ValueError(f"expected one PGDATA major in {dockerfile}, found {len(pgdata_matches)}")
     pgdata_major = int(pgdata_matches[0].group("major"))
     if pgdata_major != prod_major:
-        raise ValueError(
-            f"{dockerfile} FROM major ({prod_major}) != PGDATA major ({pgdata_major})"
-        )
+        raise ValueError(f"{dockerfile} FROM major ({prod_major}) != PGDATA major ({pgdata_major})")
     return prod_major, prod_tag
 
 
@@ -119,7 +116,7 @@ def check_repository(root: Path) -> list[str]:
 
     try:
         prod_major, prod_tag = production_postgres_major(root)
-    except (OSError, ValueError) as exc:
+    except VALIDATION_ERRORS as exc:
         errors.append(str(exc))
     else:
         if dev_major != prod_major:
@@ -136,7 +133,7 @@ def check_repository(root: Path) -> list[str]:
             continue
         try:
             text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
+        except READ_ERRORS:
             continue
         allowed_values = EXCLUDED_TEST_VALUES.get(relpath, frozenset())
         is_consumer = relpath in DERIVED_CONSUMERS
