@@ -1,0 +1,84 @@
+{
+  "base": "ccf6fd2876085a2c191aae702f6b7a7b62a48e93",
+  "bootstrap": "ccf6fd2876085a2c191aae702f6b7a7b62a48e93",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta18-d",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch, its sources and the review result"
+  },
+  "sources": [
+    {
+      "base": "ccf6fd2876085a2c191aae702f6b7a7b62a48e93",
+      "branch": "fix/gbif-area-bands",
+      "claim": "b2f1a9d1935f",
+      "commits": [
+        "ae5edbad7dbcc7b829fa9726f2c6b627f8585b0b"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "MAPS-DISTRIBUTION-003",
+      "merge": "16a9b65a003585ce10f862c1f61820dd9907f253",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "ae5edbad7dbcc7b829fa9726f2c6b627f8585b0b",
+      "writer": "claude-geography-maps"
+    },
+    {
+      "base": "ccf6fd2876085a2c191aae702f6b7a7b62a48e93",
+      "branch": "feat/tour-001-final",
+      "claim": "2b41f17bc4c1",
+      "commits": [
+        "51699c9e5e8c49d38e8848c7e39cca5fa9f9480a",
+        "55dcb0bb030ca3a0c8af67393a9bbb550a08edd3",
+        "bf15424147b44337be749ed8ee0dcd88dae76e7f",
+        "f9aee009755cf8af700ba9800c158d3263478e78",
+        "35e6325ba010e67f90bb3b27c874932e1622357f",
+        "4444603c81acdf9225c0d9cf90ffe687a7734b21",
+        "7dc874b0722916a23e9016a55e5ea0aa56e1b548",
+        "a1d90b56d533b229d82c44bde9fc74ab2771b52c",
+        "9407a12931c255bf6b782ddc7aa0111526d84ad3",
+        "10c0f754d8fcb309095c4525af99388268fd6da8",
+        "3594d83c7c088316d16f5486b8117d23279940ed"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "TOUR-001",
+      "merge": "d6ec69d063163867b9cd4eb18bfed7f066a8c852",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-independent-review",
+      "tip": "3594d83c7c088316d16f5486b8117d23279940ed",
+      "writer": "claude-batch18-src"
+    },
+    {
+      "base": "ccf6fd2876085a2c191aae702f6b7a7b62a48e93",
+      "branch": "feat/schedule-sections-001",
+      "claim": "fe20a8185585",
+      "commits": [
+        "ec61ca41d6ea3603f91bcf027eb352d6049ecb65",
+        "a181b984c9c7bd02c5ef0d52fba428278c5048bf",
+        "39386e43548c5b3e8dd400b8722ae7bbc1a8231e",
+        "ca7dc170d317c2ebfc65e2d223c4611f69b11c75",
+        "d13b40c7eb4639c8baf16d7ebd2378767dbeb061",
+        "36e614d1859459e68b1a8038b845c5fae3944c7c",
+        "87cc32132e736b581301a3fe30375dddbe7a0e9c"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "JOURNAL-ICONS-001",
+      "merge": "b1d1756f6eb3c87dc4c050f37cc219a425fad943",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-independent-review",
+      "tip": "87cc32132e736b581301a3fe30375dddbe7a0e9c",
+      "writer": "claude-journal-icons"
+    }
+  ],
+  "summary": "Guided tour, clearer Schedule and Journal, GBIF areas without bands",
+  "version": 1
+}
