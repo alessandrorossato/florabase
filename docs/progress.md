@@ -76,6 +76,40 @@
   tests), `make test-integration` (1,113 passed, 72 skipped, zero residual resources), and
   `git diff --check origin/main HEAD`. Canonical FULL is left to the batch.
 
+## 2026-12-25 — GBIF distribution as smooth areas from zoom-4 data (`MAPS-DISTRIBUTION-003`, `feat/gbif-areas`)
+
+- Backend (`provider.py`, `occurrence_grid.py`, `schemas.py`, `scripts/showcase_gbif_pack.py`):
+  refreshes now descend from the 16 `z=2` tiles to `z=4` (pruning empty subtrees), run at most 4
+  concurrent tile requests over one reused HTTP client per refresh, retry transport/5xx errors once
+  after a short pause without retrying `429`, enforce a 25 s overall timeout, build an `R=1024`
+  grid (~28 km at 45° latitude) with high-latitude row fill (`±0.17578125/2°`), and coarsen 2×2 to
+  `512` and `256` from single-counted square counts if 30,000 cells or 256 KiB JSON is exceeded.
+  Added additive `finer_data_available: bool` (non-empty 512/256 grids under 7,500 cells) and
+  resolution-truthful `binning` labels; regenerated OpenAPI and TypeScript API types. No migration
+  and no new dependency.
+- Frontend (`DensityGridLayer.ts`, `OccurrenceDensityMap.tsx`, `OccurrenceMapPanel.tsx`, i18n):
+  precomputes cumulative blurred masks (`0.25/0.5/0.25` separable kernel with max-pooled mip levels
+  down to 256 so isolated cells stay >= 4 CSS px wide at zooms 1–6), renders smooth ~85%-opaque
+  filled areas onto an oversized canvas that pans without redrawing during normal drags, raises
+  `basemap-names` above `occurrence-grid`, shows the owner-only quiet refresh hint when
+  `finer_data_available` is true and Online sources are on, and updates all map/legend/details copy.
+- Measurements: live GBIF refreshes — *Welwitschia mirabilis* 5.69–7.42 s (56 tile reqs, 93 cells,
+  0.7 KiB), *Aeonium arboreum* 9.21–12.34 s (96 tile reqs, 842 cells, 5.8 KiB), *Achillea
+  millefolium* 24.52 s (212 tile reqs, 24,100 cells, 164.8 KiB; first cold run hit the 25 s timeout
+  cleanly). Browser perf at 4× CPU slowdown, 390×844 @ dpr=2, 24,100 cells: 0 redraws during drag,
+  median frame 16.7 ms (p95 16.7 ms), redraws 15.9–23.5 ms (median 17.8 ms, max 23.5 ms). Visual
+  review in Chromium at 1440 px and 390 px in light/dark across all three species.
+- Checks: Ruff, mypy, ESLint, Prettier, stylelint ratchet, typecheck, `make api-check`,
+  `make doc-links`, `scripts/test-showcase.py`, PostgreSQL integration tests (occurrence grid API,
+  migration 0061, demo read-only), full frontend test suite, and full backend unit test suite.
+  Canonical FULL gate (`make feature-verify`) deferred to review.
+- Independent review (`feat/gbif-areas-2`, writer `claude-geography-maps`): the northern row fill now
+  also covers GBIF's snapping of its lattice to squares (some rows between 60° and 70° were still
+  sparse on live *Achillea* data: 24,100 cells become 24,949, 170 KiB); the legend, note and details
+  name the cell size of the saved grid (28, 55 or 110 km); the canvas now really sits in the
+  `occurrence-grid` pane (it was in Leaflet's overlay pane, above the country names) and the names
+  have a nearly solid halo over the areas. Live refreshes in the review: 5.5 to 17.2 s for five species, all under 25 s.
+
 ## 2026-12-25 — v0.1.0-beta.17 publication record
 
 - On `docs/beta-17-publication` from `origin/main` `bc276928` (writer `claude-pub17`; docs only).

@@ -15518,6 +15518,11 @@
             ],
             "title": "Fetched At"
           },
+          "finer_data_available": {
+            "default": false,
+            "title": "Finer Data Available",
+            "type": "boolean"
+          },
           "grid": {
             "anyOf": [
               {

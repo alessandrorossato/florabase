@@ -35,6 +35,16 @@
     stroke-width: 0.7px;
     stroke-opacity: 0.45;
   }
+  /* The darkest areas are close to the colour of the names, so the halo here is nearly solid. */
+  .occurrence-density-map .basemap-name > span {
+    text-shadow:
+      0 0 1px var(--surface),
+      0 0 2px var(--surface),
+      0 0 2px var(--surface),
+      0 0 3px var(--surface),
+      0 0 3px var(--surface),
+      0 0 4px var(--surface);
+  }
   img.basemap-relief {
     filter: saturate(0.6) brightness(1.12) contrast(0.85);
   }

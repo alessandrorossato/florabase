@@ -30,6 +30,10 @@ import { occurrenceMapCatalog } from "../i18n/catalogs/occurrenceMap";
 import { dateTimeFormat, formatNumber } from "../i18n/format";
 const t = getT(occurrenceMapCatalog);
 
+/** Width of one saved cell at 45° latitude; older and coarsened grids have larger cells. */
+const cellKilometres = (resolution: number): number =>
+  resolution >= 1024 ? 28 : resolution >= 512 ? 55 : 110;
+
 /** Legend colours by density level, 1 to 5. */
 const densityColors = [
   "var(--occurrence-density-1)",
@@ -159,7 +163,11 @@ export function OccurrenceMapPanel({
         setSaved((current) =>
           current
             ? { ...current, online_sources_enabled: false }
-            : { online_sources_enabled: false, stale: false },
+            : {
+                online_sources_enabled: false,
+                stale: false,
+                finer_data_available: false,
+              },
         );
       else setError(refreshErrorMessage(code));
     } finally {
@@ -174,6 +182,7 @@ export function OccurrenceMapPanel({
       setSaved((current) => ({
         online_sources_enabled: current?.online_sources_enabled ?? false,
         stale: false,
+        finer_data_available: false,
       }));
       setError(null);
     } catch (failure) {
@@ -239,6 +248,11 @@ export function OccurrenceMapPanel({
                   ? t("occurrenceMapPanel.refreshFromGbif")
                   : t("occurrenceMapPanel.loadFromGbif")}
             </ActionButton>
+          )}
+          {owner && online && Boolean(saved?.finer_data_available) && (
+            <p className="field-help">
+              {t("occurrenceMapPanel.finerDataAvailable")}
+            </p>
           )}
           <span className="sr-only" aria-live="polite">
             {pending ? t("occurrenceMapPanel.refreshingFromGbif") : ""}
@@ -332,7 +346,11 @@ export function OccurrenceMapPanel({
               : t("occurrenceMapPanel.theTwoLiveCountsChanged")}{" "}
             {t("occurrenceMapPanel.providerFlagsCannotEliminateEvery")}
           </p>
-          <p>{t("occurrenceMapPanel.squaresShowRegionalRecordingDensity")}</p>
+          <p>
+            {t("occurrenceMapPanel.squaresShowRegionalRecordingDensity", {
+              km: cellKilometres(grid?.resolution ?? 1024),
+            })}
+          </p>
           <p>{t("occurrenceMapPanel.anOccurrenceMeansASpecimen")}</p>
           <p>{t("occurrenceMapPanel.gridIsSavedSnapshot")}</p>
           <p>
@@ -396,7 +414,9 @@ export function OccurrenceMapPanel({
         <>
           {!noMap && grid.cell_count > 0 && (
             <MapLegend
-              label={t("occurrenceMapPanel.occurrenceDensityLegend")}
+              label={t("occurrenceMapPanel.occurrenceDensityLegend", {
+                km: cellKilometres(grid.resolution),
+              })}
               items={grid.buckets.map((bucket) => ({
                 color: densityColors[bucket.level - 1],
                 label:
@@ -414,7 +434,9 @@ export function OccurrenceMapPanel({
           <p className="map-frame__note">
             {noMap
               ? t("occurrenceMapPanel.gbifOccurrenceDataNotNativeRange")
-              : t("occurrenceMapPanel.recordingDensityNotAbundanceBlank")}
+              : t("occurrenceMapPanel.recordingDensityNotAbundanceBlank", {
+                  km: cellKilometres(grid.resolution),
+                })}
           </p>
         </>
       }

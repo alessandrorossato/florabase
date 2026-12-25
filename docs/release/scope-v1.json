@@ -161,6 +161,7 @@
     "MAPS-FOUNDATION-001": "baseline",
     "MAPS-DISTRIBUTION-001": "baseline",
     "MAPS-DISTRIBUTION-002": "best-effort",
+    "MAPS-DISTRIBUTION-003": "best-effort",
     "MAPS-BASEMAP-001": "best-effort",
     "MAPS-ORIGINS-001": "baseline",
     "THEMES-001": "certify",

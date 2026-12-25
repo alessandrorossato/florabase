@@ -9678,6 +9678,11 @@ export interface components {
         OccurrenceDensityGridResponse: {
             /** Fetched At */
             fetched_at?: string | null;
+            /**
+             * Finer Data Available
+             * @default false
+             */
+            finer_data_available: boolean;
             grid?: components["schemas"]["OccurrenceDensityGridPayload"] | null;
             /** Last Refresh Attempt At */
             last_refresh_attempt_at?: string | null;

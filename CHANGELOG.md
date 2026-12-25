@@ -16,6 +16,14 @@ to know.
   language. Removing a language hides its articles without deleting them; an article you picked
   yourself stays.
 
+### Changed
+
+- **Species distribution draws smooth areas from finer GBIF data (`MAPS-DISTRIBUTION-003`):**
+  refreshing a species from GBIF now fetches zoom-4 tiles into a ~28 km regional grid (filling the
+  regular gaps that appeared across Europe and northern latitudes) and draws the five density
+  classes as smooth semi-transparent areas with country names above them. Previously saved grids
+  still open as smooth areas and show the owner a quiet hint when finer data can be fetched.
+
 ## v0.1.0-beta.17 — 2026-12-25
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.16`. Three database migrations
