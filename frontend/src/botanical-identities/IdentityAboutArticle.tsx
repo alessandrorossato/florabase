@@ -5,6 +5,7 @@ import { activeLocale, getT } from "../i18n";
 import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
 import type { ArticleGroup, ArticleSection, SpeciesArticle } from "./aboutApi";
 import { ABOUT_START, groupAnchor, groupTitle } from "./aboutGroups";
+import { languageName } from "./aboutLanguage";
 
 const t = getT(identityAboutCatalog);
 
@@ -127,13 +128,6 @@ function Group({ group, language }: { group: ArticleGroup; language: string }) {
         )}
       </div>
     </section>
-  );
-}
-
-function languageName(code: string): string {
-  return (
-    new Intl.DisplayNames([activeLocale()], { type: "language" }).of(code) ??
-    code
   );
 }
 

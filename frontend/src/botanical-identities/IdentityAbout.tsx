@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { AsyncBoundary } from "../components/async/AsyncBoundary";
 import { Skeleton, SkeletonText } from "../components/async/Skeleton";
@@ -7,15 +7,26 @@ import { getT } from "../i18n";
 import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
 import { formatDate } from "../i18n/format";
 import {
+  articlesOf,
   getIdentityAbout,
   type IdentityAbout as About,
   type SpeciesArticle,
 } from "./aboutApi";
 import type { BotanicalIdentityResponse } from "./api";
-import { ABOUT_START, groupAnchor, groupTitle } from "./aboutGroups";
+import {
+  ABOUT_EMPTY,
+  ABOUT_LINEAGE,
+  ABOUT_START,
+  groupAnchor,
+  groupTitle,
+} from "./aboutGroups";
 import { IdentityAboutArticle } from "./IdentityAboutArticle";
 import { IdentityAboutFigure } from "./IdentityAboutFigure";
+import { languageName } from "./aboutLanguage";
 import { IdentityArticleCheck } from "./IdentityArticleCheck";
+import { IdentityArticleChoice } from "./IdentityArticleChoice";
+import { IdentityArticleLanguages } from "./IdentityArticleLanguages";
+import { IdentityLineage } from "./IdentityLineage";
 import { IdentityNotes } from "./IdentityNotes";
 import "./identity-about.css";
 
@@ -29,23 +40,27 @@ function scrollTo(id: string): HTMLElement | null {
   return target;
 }
 
-function contentsOf(article: SpeciesArticle) {
+interface Entry {
+  id: string;
+  label: string;
+}
+
+function contentsOf(article: SpeciesArticle, lineage: boolean): Entry[] {
   return [
     { id: ABOUT_START, label: t("contents.introduction") },
     ...article.groups.map((group) => ({
       id: groupAnchor(group.key),
       label: groupTitle(group.key),
     })),
+    ...(lineage ? [{ id: ABOUT_LINEAGE, label: t("lineage.heading") }] : []),
   ];
 }
 
 /** Narrow screens: the contents above the article. The CSS shows this one or the list. */
-function ContentsSelect({ article }: { article: SpeciesArticle }) {
+function ContentsSelect({ entries }: { entries: Entry[] }) {
   const id = useId();
   const [chosen, setChosen] = useState(ABOUT_START);
-  if (article.groups.length < 2) return null;
-  // A new version of the article can lack the chosen section.
-  const entries = contentsOf(article);
+  // Another article can lack the chosen section.
   const target = entries.some((entry) => entry.id === chosen)
     ? chosen
     : ABOUT_START;
@@ -78,9 +93,8 @@ function ContentsSelect({ article }: { article: SpeciesArticle }) {
   );
 }
 
-function ContentsList({ article }: { article: SpeciesArticle }) {
+function ContentsList({ entries }: { entries: Entry[] }) {
   const id = useId();
-  if (article.groups.length < 2) return null;
   return (
     <nav
       className="identity-about__box identity-about__box--contents"
@@ -88,7 +102,7 @@ function ContentsList({ article }: { article: SpeciesArticle }) {
     >
       <h2 id={id}>{t("contents.heading")}</h2>
       <ul className="identity-about__contents">
-        {contentsOf(article).map((entry) => (
+        {entries.map((entry) => (
           <li key={entry.id}>
             <button
               type="button"
@@ -161,25 +175,106 @@ function AboutPage({
   csrfToken: string;
   onAbout: (about: About) => void;
 }) {
-  const { article } = about;
+  const [language, setLanguage] = useState<string | null>(null);
+  const saved = articlesOf(about);
+  const article =
+    saved.find((item) => item.language === language) ?? about.article;
+  const lineage = about.lineage.length > 0;
+  const entries = article ? contentsOf(article, lineage) : [];
+  const contents = entries.length > 2;
   const editable = !identity.merged_into_id;
-  const check = editable && (
-    <IdentityArticleCheck
-      identityId={identity.id}
-      csrfToken={csrfToken}
-      article={article}
-      onArticle={(next) => {
-        // Only the article: notes saved during the check are newer than this answer.
-        onAbout({ ...next, notes: about.notes });
-      }}
-    />
+  // Requests outlive the render that started them, so their answers look here.
+  const notes = useRef(about.notes);
+  useEffect(() => {
+    notes.current = about.notes;
+  }, [about.notes]);
+  // Only what comes from Wikipedia: notes saved meanwhile are newer than this answer.
+  const keepNotes = (next: About) => {
+    onAbout({ ...next, notes: notes.current });
+  };
+
+  // The control that was pressed goes away with the article it belongs to, so focus moves on.
+  const moveFocus = useRef(false);
+  const shown = article?.source_url;
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    // The owner may have gone on to something else while the article was on its way.
+    const active = document.activeElement;
+    if (
+      active &&
+      active !== document.body &&
+      !active.closest(".identity-about__languages")
+    )
+      return;
+    document.getElementById(shown ? ABOUT_START : ABOUT_EMPTY)?.focus();
+  }, [shown]);
+  const onRead = (code: string) => {
+    moveFocus.current = true;
+    setLanguage(code);
+  };
+  const onLanguage = (next: About, read: string | null) => {
+    moveFocus.current = true;
+    setLanguage(read);
+    keepNotes(next);
+  };
+  const onChosen = (next: About, read: string | null) => {
+    // An address can name another language: open what the owner picked, wherever it is.
+    const known = new Set(
+      saved.filter((item) => item.chosen).map((item) => item.source_url),
+    );
+    const picked =
+      articlesOf(next).find(
+        (item) => item.chosen && !known.has(item.source_url),
+      ) ?? next.article;
+    moveFocus.current = !article !== !next.article;
+    setLanguage(read ?? picked?.language ?? null);
+    keepNotes(next);
+  };
+  const actions = editable && (
+    <>
+      <IdentityArticleCheck
+        key={article?.language}
+        identityId={identity.id}
+        csrfToken={csrfToken}
+        article={article}
+        onArticle={keepNotes}
+      />
+      <IdentityArticleChoice
+        identityId={identity.id}
+        csrfToken={csrfToken}
+        article={article}
+        languages={about.languages}
+        onChosen={onChosen}
+      />
+    </>
   );
   return (
     <div className="identity-about">
       <div className="identity-about__main">
-        {article && <ContentsSelect article={article} />}
+        <p role="status" className="sr-only">
+          {article && language
+            ? t("languages.reading", {
+                title: article.title,
+                language: languageName(article.language),
+              })
+            : null}
+        </p>
+        {article && editable && (
+          <IdentityArticleLanguages
+            identityId={identity.id}
+            csrfToken={csrfToken}
+            article={article}
+            saved={saved}
+            available={about.available_languages}
+            onRead={onRead}
+            onChosen={onLanguage}
+          />
+        )}
+        {contents && <ContentsSelect entries={entries} />}
         {article ? (
           <IdentityAboutArticle
+            key={article.source_url}
             article={article}
             speciesLevel={about.species_level}
             figure={
@@ -191,14 +286,26 @@ function AboutPage({
           />
         ) : (
           <div className="identity-about__empty">
-            <p className="identity-about__empty-title">{t("empty.title")}</p>
+            <p
+              id={ABOUT_EMPTY}
+              tabIndex={-1}
+              className="identity-about__empty-title"
+            >
+              {t("empty.title")}
+            </p>
             <p>{t("empty.hint")}</p>
-            {check}
+            {actions}
           </div>
+        )}
+        {lineage && (
+          <IdentityLineage
+            lineage={about.lineage}
+            language={article?.language}
+          />
         )}
       </div>
       <div className="identity-about__side">
-        {article && <ContentsList article={article} />}
+        {contents && <ContentsList entries={entries} />}
         <IdentityNotes
           identityId={identity.id}
           notes={about.notes}
@@ -206,7 +313,7 @@ function AboutPage({
           editable={editable}
           onAbout={onAbout}
         />
-        {article && <SourceBox article={article}>{check}</SourceBox>}
+        {article && <SourceBox article={article}>{actions}</SourceBox>}
       </div>
     </div>
   );

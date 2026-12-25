@@ -2,6 +2,92 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Batch `beta17-c`: About part 2, shared maps, GBIF link names
+
+- Sources, stacked in this order: `feat/enrichment-009-lot2-main`, `feat/maps-shared-base-main` and
+  `fix/gbif-link-after-rename-main`, on main after PR #324. Migrations `20261224_0065` and
+  `20261224_0066`.
+- Checks on the joined tree at `8bbe6712`: 2,397 frontend, 2,065 backend unit and 1,112 integration tests,
+  lint, types, API drift, verification impact and workflow helpers. Its review asked for one focus fix;
+  the focused tests passed after it. The canonical FULL gate runs on this batch.
+- Open, low: `docs/design/themes-controls/build-review.py` still reads the removed `world-110m.json`; a
+  GBIF link that came from a merged duplicate gets the survivor's name history.
+- The operator tries this version on DEV before `v0.1.0-beta.17` is published.
+
+## 2026-12-25 — A late page title no longer takes focus back
+
+- PR #324 failed GitHub quality once on `App.test.tsx` "desktop rail opens workspaces", as PR #310 had.
+  Cause: `usePageTitle` moved focus to the new page's heading up to ten seconds after a navigation if
+  focus was back on the link that started it, even after the person had used another control. Now the
+  first focus elsewhere, outside a dialog, settles that; if the control used is then removed, the
+  heading still takes focus.
+- Checks: under half a CPU the App test failed 5 of 24 runs before the change and none of 22 after; new
+  tests in `usePageTitle.test.tsx`, one of which fails on the old code.
+
+## 2026-12-24 — GBIF link after a rename (`fix/gbif-link-after-rename`)
+
+- On top of `ENRICHMENT-009` part 2; migration `20261224_0066` adds
+  `external_taxon_links.identity_scientific_name`, the name a link was confirmed for. Reproduced first:
+  after a rename the page showed the old species' link as confirmed, with its occurrence map.
+- A link counts as right when the name it was confirmed for, or GBIF's own name, is the present one.
+  Any other link now needs review in the API, in Reference, in Maps and in Species
+  distribution; the occurrence routes answer `external_taxon_link_outdated`. The GBIF source replaces
+  it only with a match as strict as a first one. An accepted-name correction carries the link along; a
+  merge keeps the name it was confirmed for, and prefers the link that is right for the survivor.
+- An automatic match is saved only if the identity still has the name that was looked up, and never
+  over a link the owner confirmed meanwhile. An outdated link no longer counts as a disagreement
+  that holds back World Flora Online.
+- Existing links get the name the identity had on the day of the link, from its name history;
+  accepted-name corrections do not count as renames. A rename older than the name history
+  (migration `20261109_0045`) left no trace, so such a link counts as confirmed for the present name.
+- Checks: backend unit 2,024 passed (coverage 90.15%), Ruff and mypy; integration on GBIF links,
+  the migration, species distribution, enrichment, identities, matching, demo and export 87 passed, 1
+  skipped; frontend 117 passed, types and lint; a real rename against GBIF. Golden pins updated
+  (`external_taxon_links`, both profiles). Two independent readings, the second with a pass. The
+  canonical FULL gate is left to the beta.17 batch.
+
+## 2026-12-24 — Geography maps: one background, one choice of species
+
+- On `feat/maps-shared-base` (writer `claude-geography-maps`), on top of `fix/native-ranges-phone-bar`
+  and `feat/provenance-sites-page`; no migration and no API schema change. Native ranges uses the shared
+  Leaflet background; the chosen species, the place and the zoom follow the switch between the maps;
+  Collection origins filters by species, also in saved views (`provenance_map.identity`).
+- Boundaries: Natural Earth 1:50m map units (same release, approved download) instead of 1:110m. 244 of
+  250 territories have a shape; the file is 445 KB, 166 KB compressed, and loads only with Native ranges.
+- Found while checking in the browser and fixed: the end of a drag chose the territory below, and the
+  outline of a hovered territory took the click meant for it.
+- Checked in Chromium with synthetic data: switching through the three maps at 1440 and 390 px keeps the
+  species, place and zoom; drag, click, hover and arrow keys on the territories; three species with
+  stripes; full screen; the map on the identity page; the map bar in 84 states (320 to 1440 px) without
+  overlaps. Frame times with a four times slower processor are like those of Collection origins (median
+  17 ms).
+- Independent review, ten findings fixed: a press on a large territory could pan the map and lose the
+  click, leaving a territory jumped back to the last chosen one, a species without origins lost the
+  place, a handed-on place could be used again later, and smaller points (reduced motion, the name of
+  the species for screen readers, Kiribati's frame).
+- Checks: all 2,349 frontend tests,
+  typecheck, ESLint, Prettier, the stylelint ratchet, `tests/test_saved_views.py`, Ruff, mypy,
+  `make doc-links` and `make license-check`. Not run: the FULL gate, integration tests and a real phone.
+
+## 2026-12-24 — Species article, part 2 (`ENRICHMENT-009`)
+
+- On `feat/enrichment-009-lot2`, on top of part 1 (writer `claude-enrichment-009`; migration
+  `20261224_0065`: table `taxon_summaries`, and `identity_articles.wikidata_item` may be empty). The
+  **About** tab explains order, family and genus, lets the owner pick another article that survives
+  refreshes, and opens the article in another configured language.
+- The showcase and the public demo read frozen texts (`articles.json`, credits in `CREDITS.md`).
+- Tried against the real services with *Arbutus unedo* and *Olea europaea* in Italian and English.
+- Golden baselines: one more empty table in both profiles.
+- Independent review: passed with fixes. A choice made while a refresh is running is kept, one article
+  that fails no longer stops the other languages, a choice in a removed language can be given back,
+  and focus follows the article when the language changes. The reviewer read those corrections too; what
+  was left (a rerun after a rate limit downloaded an article again, and hid behind another failure) is
+  corrected.
+- Checks: unit suite 2,026 passed (coverage 90.19%); integration for enrichment, online sources, data
+  export, usage, schema drift and identities; frontend tests of the touched areas, type check, linters
+  and document links; showcase dataset check; golden base and comprehensive before the review
+  corrections, which change neither the schema nor the golden data. The canonical FULL is still open.
+
 ## 2026-12-24 — Batch beta17-b (second of beta.17)
 
 - `ci/batch-beta17-b` from `origin/main` `f4972997`: the beta.16 leftovers (form dialogs that ask before
@@ -31,7 +117,6 @@
 - Golden baselines: three empty tables in both profiles. The comprehensive baseline also takes the
   native-range proposal and application hashes of the `v3` country crosswalk that beta.16 introduced;
   that manual check had not been run since.
-- Open: part 2 (classification explained, choosing another article, another language, demo articles).
 
 ## 2026-12-24 — Batch beta17-a (first of beta.17)
 

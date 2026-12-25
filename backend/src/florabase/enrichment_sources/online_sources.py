@@ -14,10 +14,6 @@ from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity, BotanicalIdentityCommonName
 from florabase.botanical_identities.service import add_missing_common_names
-from florabase.botanical_matching.normalizer import (
-    analyze_identity_name,
-    semantic_comparison_key,
-)
 from florabase.botanical_profiles.enrichment import apply_wikipedia_description_if_empty
 from florabase.botanical_profiles.model import MAX_PROFILE_SECTION_LENGTH, BotanicalProfile
 from florabase.collection_photos.schemas import validate_external_cover_url
@@ -32,7 +28,10 @@ from florabase.enrichment_sources.online_client import (
 )
 from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind, SourceStatus
 from florabase.enrichment_sources.state import (
+    WIKIDATA_ITEM_RE,
     SourceResult,
+    current_wikidata_item,
+    item_articles,
     online_enrichment_enabled,
     online_enrichment_languages,
 )
@@ -43,6 +42,7 @@ from florabase.external_botany.provider import (
     ProviderNotFoundError,
     ProviderRateLimitedError,
 )
+from florabase.species_articles import lineage
 from florabase.species_articles import service as species_articles_service
 from florabase.species_articles.fetch import ArticleNotUsableError, fetch_article
 from florabase.species_articles.service import ArticleReader
@@ -61,7 +61,6 @@ WIKIPEDIA_LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 # Full articles are heavier than the other calls, so they are spaced ten times wider.
 ARTICLE_DELAY_FACTOR = 10
 
-_QID_RE = re.compile(r"^Q[1-9][0-9]*$")
 _WIKISITE_RE = re.compile(r"^([a-z]{2,3})wiki$")
 
 
@@ -186,24 +185,6 @@ def _extract_p18_image(entity: Mapping[str, Any]) -> str | None:
     return None
 
 
-def current_wikidata_item(
-    database: Session, identity: BotanicalIdentity
-) -> dict[str, object] | None:
-    """The Wikidata item found for the identity's present name.
-
-    An item found for an earlier name, or before the name was recorded, counts as missing.
-    """
-    row = database.get(EnrichmentSourceState, (identity.id, "wikidata"))
-    if row is None or not isinstance(row.details, dict):
-        return None
-    if row.details.get("scientific_name") != identity.scientific_name:
-        return None
-    qid = row.details.get("qid")
-    if not isinstance(qid, str) or not _QID_RE.match(qid):
-        return None
-    return row.details
-
-
 async def _fetch_wikidata_entity(
     client: OnlineHttpClient, qid: str, props: str
 ) -> dict[str, Any] | None:
@@ -242,9 +223,12 @@ class GbifOnlineSource:
         identity = database.get(BotanicalIdentity, identity_id)
         if identity is None or identity.merged_into_id is not None:
             return SourceResult("not_found", "identity_not_found")
-        if external_botany_service.get_link(database, identity_id) is not None:
+        link = external_botany_service.get_link(database, identity_id)
+        # A link of another name is replaced, but only by a match as certain as a first one.
+        if link is not None and not external_botany_service.link_outdated(link, identity):
             return SourceResult("linked")
 
+        checked_name = identity.scientific_name
         query = (
             f"{identity.scientific_name} {identity.authorship}".strip()
             if identity.authorship
@@ -294,7 +278,7 @@ class GbifOnlineSource:
                 "GBIF returned a non-exact match.",
             )
         candidate_name = " ".join((candidate.canonical_name or candidate.scientific_name).split())
-        expected_name = " ".join(identity.scientific_name.split())
+        expected_name = " ".join(checked_name.split())
         if candidate_name.casefold() != expected_name.casefold():
             return SourceResult(
                 "needs_review",
@@ -309,13 +293,13 @@ class GbifOnlineSource:
             )
 
         try:
-            run_async(
-                external_botany_service.confirm_link(
+            saved = run_async(
+                external_botany_service.confirm_match(
                     database,
                     provider,
                     identity_id,
-                    candidate.external_id,
-                    candidate.scientific_name,
+                    candidate,
+                    checked_name,
                     settings.botanical_cache_ttl_seconds,
                 )
             )
@@ -324,12 +308,11 @@ class GbifOnlineSource:
         except ProviderError as error:
             return SourceResult("unavailable", error.code, str(error)[:500])
 
+        if not saved:
+            return SourceResult(
+                "not_found", "identity_not_found", "The identity changed during the lookup."
+            )
         return SourceResult("linked")
-
-
-def _species_key(name: str) -> str:
-    """A name to compare, without its author: GBIF gives accepted names with one."""
-    return semantic_comparison_key(analyze_identity_name(name).canonical_stem)
 
 
 def _taxon_statement(database: Session, identity: BotanicalIdentity) -> tuple[str, str] | None:
@@ -343,15 +326,7 @@ def _taxon_statement(database: Session, identity: BotanicalIdentity) -> tuple[st
     ):
         return "P7715", wfo_link.external_id
     gbif_link = external_botany_service.get_link(database, identity.id)
-    # A GBIF link does not say which name it was confirmed for, so its own names must match.
-    if gbif_link is not None and _species_key(identity.scientific_name) in {
-        _species_key(name)
-        for name in (
-            gbif_link.canonical_name or gbif_link.scientific_name,
-            gbif_link.accepted_name,
-        )
-        if name
-    }:
+    if gbif_link is not None and not external_botany_service.link_outdated(gbif_link, identity):
         return wikidata_gbif_statement(gbif_link.external_id)
     return None
 
@@ -426,7 +401,11 @@ class WikidataOnlineSource:
             for hit in raw_hits:
                 if isinstance(hit, dict):
                     title = hit.get("title")
-                    if isinstance(title, str) and _QID_RE.match(title) and title not in qids:
+                    if (
+                        isinstance(title, str)
+                        and WIKIDATA_ITEM_RE.match(title)
+                        and title not in qids
+                    ):
                         qids.append(title)
 
         if not qids:
@@ -499,21 +478,6 @@ class WikidataOnlineSource:
         return SourceResult("linked", details=details)
 
 
-def _still_reads(database: Session, reader: ArticleReader) -> bool:
-    """Lock the identity and check that it is still the species the article was looked up for."""
-    identity = database.scalar(
-        select(BotanicalIdentity)
-        .where(BotanicalIdentity.id == reader.identity_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    return (
-        identity is not None
-        and identity.merged_into_id is None
-        and identity.scientific_name == reader.scientific_name
-    )
-
-
 class WikipediaOnlineSource:
     """Wikipedia: an empty profile description, and the full article for the About tab."""
 
@@ -530,55 +494,106 @@ class WikipediaOnlineSource:
         if identity is None or identity.merged_into_id is not None:
             return SourceResult("not_found", "identity_not_found")
 
-        scientific_name = identity.scientific_name
+        lineage_failure = self._save_lineage(context, identity)
+        result = self._save_articles(context, identity)
+        # The status is about the article. Missing taxa are asked again by the next refresh, except
+        # that a service asking to wait has this source run once more.
+        if (
+            result.status != "unavailable"
+            and lineage_failure is not None
+            and lineage_failure.reason_code == "rate_limited"
+        ):
+            return lineage_failure
+        return result
 
-        wd_details = current_wikidata_item(database, identity)
-        if wd_details is None:
-            return SourceResult(
-                "not_found",
-                "wikidata_item_missing",
-                "No Wikidata item is linked for this taxon.",
-            )
+    def _save_lineage(
+        self, context: RunContext, identity: BotanicalIdentity
+    ) -> SourceResult | None:
+        """Save what order, family and genus are, once per taxon; only a failure is returned."""
+        database = context.database
+        languages = online_enrichment_languages(database)
+        max_age = context.articles_not_older_than()
+        if max_age is not None:
+            # "Check for a newer version" is about the article: recent taxa are not asked again.
+            max_age = max(max_age, species_articles_service.RECENT)
+        taxa = lineage.missing_taxa(
+            database, lineage.identity_lineage(database, identity), languages, max_age=max_age
+        )
+        if not taxa:
+            return None
+        database.commit()
+        try:
+            openings = lineage.fetch_openings(context.http_client(), taxa, languages)
+        except OnlineSourceUnavailableError as error:
+            return SourceResult("unavailable", error.code, error.message[:500])
+        lineage.save_openings(database, openings, retrieved_at=datetime.now(UTC))
+        database.commit()
+        return None
 
-        qid = str(wd_details["qid"])
-        sitelinks_obj = wd_details.get("sitelinks")
-        sitelinks: dict[str, str]
-        if isinstance(sitelinks_obj, dict):
-            sitelinks = {
-                str(k): str(v)
-                for k, v in sitelinks_obj.items()
-                if isinstance(k, str) and isinstance(v, str) and v.strip()
-            }
-        else:
+    def _save_articles(self, context: RunContext, identity: BotanicalIdentity) -> SourceResult:
+        """The article of the first configured language that has one, and those already read."""
+        database = context.database
+        identity_id, scientific_name = identity.id, identity.scientific_name
+        read = species_articles_service.articles_read(database, identity)
+        item = current_wikidata_item(database, identity)
+        qid = str(item["qid"]) if item is not None else None
+        if item is not None and not isinstance(item.get("sitelinks"), dict):
             try:
-                entity = run_async(_fetch_wikidata_entity(context.http_client(), qid, "sitelinks"))
+                entity = run_async(
+                    _fetch_wikidata_entity(context.http_client(), str(qid), "sitelinks")
+                )
             except OnlineSourceUnavailableError as error:
                 return SourceResult("unavailable", error.code, error.message[:500])
-            sitelinks = _extract_sitelinks(entity) if entity is not None else {}
+            item = {"sitelinks": _extract_sitelinks(entity) if entity is not None else {}}
+        titles = item_articles(item)
 
-        chosen: tuple[str, str] | None = None
-        for lang in online_enrichment_languages(database):
-            title = sitelinks.get(lang)
-            if title:
-                chosen = (lang, title)
-                break
-        if chosen is None:
-            return SourceResult(
-                "not_found",
-                "no_sitelink",
-                "No Wikipedia article is available in the configured languages.",
+        languages = online_enrichment_languages(database)
+        first = next((language for language in languages if language in titles), None)
+        if first is not None and qid is not None:
+            described = self._describe(context, identity_id, first, titles[first], qid)
+        else:
+            described = SourceResult("linked")
+        usable = described.reason_code not in {"article_not_found", "disambiguation_page"}
+        targets: list[tuple[str, str, str | None]] = []
+        for language in languages:
+            link = read.get(language)
+            if link is not None and link.chosen:
+                targets.append((language, link.title, None))
+            elif language in titles and (usable if language == first else link is not None):
+                targets.append((language, titles[language], qid))
+        if not targets:
+            if described.status != "linked":
+                return described
+            return (
+                SourceResult(
+                    "not_found",
+                    "wikidata_item_missing",
+                    "No Wikidata item is linked for this taxon.",
+                )
+                if item is None
+                else SourceResult(
+                    "not_found",
+                    "no_sitelink",
+                    "No Wikipedia article is available in the configured languages.",
+                )
             )
-
-        lang, sitelink_title = chosen
-        described = self._describe(context, identity_id, lang, sitelink_title, qid)
-        if described.reason_code in {"article_not_found", "disambiguation_page"}:
-            return described
-        article = self._save_article(
-            context, ArticleReader(identity_id, scientific_name, qid), lang, sitelink_title
-        )
-        if article.status != "linked" or described.status == "unavailable":
-            return article if article.status != "linked" else described
-        return article
+        # The first language's article counts, unless the owner reads another one instead.
+        picked = {language for language, _, target_item in targets if target_item is None}
+        described_failed = described.status == "unavailable" or (not usable and first not in picked)
+        failure = described if described_failed else None
+        for language, title, target_item in targets:
+            saved = self._save_article(
+                context, ArticleReader(identity_id, scientific_name, target_item), language, title
+            )
+            if saved.reason_code == "identity_not_found":
+                return saved
+            # One article that cannot be read says nothing about the other languages.
+            # A service that asks to wait comes first: then the job waits and tries again.
+            if saved.status != "linked" and (
+                failure is None or saved.reason_code == "rate_limited"
+            ):
+                failure = saved
+        return failure or SourceResult("linked")
 
     def _save_article(
         self, context: RunContext, reader: ArticleReader, lang: str, title: str
@@ -588,10 +603,14 @@ class WikipediaOnlineSource:
         changed = SourceResult(
             "not_found", "identity_not_found", "The identity changed during the lookup."
         )
-        if not _still_reads(database, reader):
+        if not species_articles_service.still_reads(database, reader):
             return changed
+        picked = title if reader.wikidata_item is None else None
+        if species_articles_service.picked_title(database, reader, lang) != picked:
+            # The owner chose meanwhile, and that choice is newer than this lookup.
+            return SourceResult("linked")
         if species_articles_service.reuse_article(
-            database, reader, lang, title, max_age=context.article_max_age
+            database, reader, lang, title, max_age=context.articles_not_older_than()
         ):
             return SourceResult("linked")
         # The request can take a while: hold no lock and no transaction meanwhile.
@@ -610,8 +629,10 @@ class WikipediaOnlineSource:
                 "unavailable" if error.code == "invalid_response" else "not_found"
             )
             return SourceResult(status, error.code, error.message)
-        if not _still_reads(database, reader):
+        if not species_articles_service.still_reads(database, reader):
             return changed
+        if species_articles_service.picked_title(database, reader, lang) != picked:
+            return SourceResult("linked")
         species_articles_service.save_article(
             database, reader, fetched, retrieved_at=datetime.now(UTC)
         )

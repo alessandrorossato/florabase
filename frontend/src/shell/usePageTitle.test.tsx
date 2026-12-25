@@ -139,6 +139,51 @@ test("UX-41: an open dialog and a page that placed focus itself keep their focus
   expect(row).toHaveFocus();
 });
 
+test("UX-41: a late heading leaves focus alone once another control was used", async () => {
+  const page = (hash: string, heading: string | null) => (
+    <Shell hash={hash} workspace="Explore">
+      <a href="#/explore">Open</a>
+      <button type="button">Hide panel</button>
+      {heading && <h1>{heading}</h1>}
+    </Shell>
+  );
+  const view = render(page("#/history", "History"));
+  const link = screen.getByRole("link", { name: "Open" });
+  link.focus();
+  view.rerender(page("#/explore", null));
+  // Hiding the side panel sends focus back to the link that opened the page.
+  screen.getByRole("button", { name: "Hide panel" }).focus();
+  link.focus();
+  view.rerender(page("#/explore", "Explore"));
+  await waitFor(() => {
+    expect(document.title).toBe("Explore · Florabase");
+  });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  expect(link).toHaveFocus();
+});
+
+test("UX-41: the heading takes focus when the control used meanwhile is gone", async () => {
+  const view = render(
+    <Shell hash="#/history" workspace="Activity">
+      <h1>History</h1>
+    </Shell>,
+  );
+  view.rerender(
+    <Shell hash="#/plants/abc" workspace={null}>
+      <button type="button">Retry</button>
+    </Shell>,
+  );
+  screen.getByRole("button", { name: "Retry" }).focus();
+  view.rerender(
+    <Shell hash="#/plants/abc" workspace={null}>
+      <h1>Basil</h1>
+    </Shell>,
+  );
+  await waitFor(() => {
+    expect(screen.getByRole("heading", { name: "Basil" })).toHaveFocus();
+  });
+});
+
 test("leaving the shell (sign-out) resets the document title", async () => {
   const view = render(
     <Shell hash="#/history" workspace="Activity">

@@ -83,6 +83,7 @@
   "provenanceMapScreen.loadingCollectionOrigins": "Loading collection origins…",
   "provenanceMapScreen.manageProvenanceSites": "Manage provenance sites",
   "provenanceMapScreen.mappedSites": "Mapped sites",
+  "provenanceMapScreen.noOriginsForChosenSpecies": "{count, plural, one {The chosen species has no origin on the map} other {The chosen species have no origin on the map}}",
   "provenanceMapScreen.noProvenanceSitesHaveCoordinates": "No provenance sites have coordinates",
   "provenanceMapScreen.noProvenanceSitesMatchThe": "No provenance sites match the current filters",
   "provenanceMapScreen.noProvenanceSitesRecorded": "No provenance sites recorded",

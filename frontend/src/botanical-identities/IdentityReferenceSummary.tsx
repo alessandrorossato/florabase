@@ -67,7 +67,7 @@ export function IdentityReferenceSummary({ id }: { id: string }) {
             : t("identityReferenceSummary.nativeRangeStatusUnavailable"),
         source:
           source.status === "fulfilled" && source.value
-            ? `${source.value.provider_display_name} reference: ${source.value.scientific_name}${source.value.stale ? " (stale)" : ""}`
+            ? `${source.value.provider_display_name} reference: ${source.value.scientific_name}${source.value.needs_review ? t("identityReferenceSummary.linkNeedsReview") : source.value.stale ? " (stale)" : ""}`
             : unavailable(source)
               ? t("identityReferenceSummary.botanicalSourceStatusUnavailable")
               : t("identityReferenceSummary.noConfirmedGbifReference"),

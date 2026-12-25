@@ -48,7 +48,7 @@ Grouped UNION ALL projections aggregate collection records before identity joins
 count and page, independent of page size. A selected identity has a separate single-SELECT local
 read at `/identities/{uuid}?scope=...`; it checks representation independent of search/pagination.
 
-Occurrence-ready means a confirmed GBIF link exists locally, **not** that eligible occurrences exist.
+Occurrence-ready means a GBIF link confirmed for the present name exists locally, **not** that eligible occurrences exist.
 MAP-002 admits the exact stored opaque ID without checking cached rank/status or refresh age;
 EXPLORE-001 preserves that rule. Missing link and unsupported-provider-only link are distinct local
 states. Remote removal/network failure is only known after explicit Load.

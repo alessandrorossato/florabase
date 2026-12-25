@@ -125,6 +125,7 @@ with Session(get_engine()) as db, db.begin():
         )
     db.add(
         ExternalTaxonLink(
+            identity_scientific_name="Aloe vera",
             id=identifier(6, 0),
             botanical_identity_id=identities[0].id,
             provider="gbif",

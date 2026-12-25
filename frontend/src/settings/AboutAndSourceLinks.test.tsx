@@ -102,7 +102,7 @@ test("Data sources link each external source to its official site and data sourc
     ["Natural Earth website", "https://www.naturalearthdata.com/"],
     [
       "Natural Earth data source",
-      "https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-details/",
+      "https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-details/",
     ],
     ["GeoNames website", "https://www.geonames.org/"],
     ["GeoNames data source", "https://download.geonames.org/export/dump/"],

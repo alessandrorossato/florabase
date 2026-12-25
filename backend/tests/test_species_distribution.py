@@ -74,8 +74,8 @@ def test_response_keeps_exact_representation_and_provider_link_states() -> None:
     )
     living = response(
         cast(
-            Row[tuple[BotanicalIdentity, int, int, int, str | None, int]],
-            (identity, 4, 3, 2, "48GBK", 1),
+            Row[tuple[BotanicalIdentity, int, int, int, str | None, str | None, int]],
+            (identity, 4, 3, 2, "48GBK", "Ocimum basilicum", 1),
         ),
         "living",
     )
@@ -95,8 +95,8 @@ def test_response_keeps_exact_representation_and_provider_link_states() -> None:
     )
     current = response(
         cast(
-            Row[tuple[BotanicalIdentity, int, int, int, str | None, int]],
-            (identity, 2, 1, 0, None, 0),
+            Row[tuple[BotanicalIdentity, int, int, int, str | None, str | None, int]],
+            (identity, 2, 1, 0, None, None, 0),
         ),
         "current",
     )
@@ -105,14 +105,23 @@ def test_response_keeps_exact_representation_and_provider_link_states() -> None:
     assert current.occurrence_eligibility == "not_linked"
     historical = response(
         cast(
-            Row[tuple[BotanicalIdentity, int, int, int, str | None, int]],
-            (identity, 2, 0, 0, None, 1),
+            Row[tuple[BotanicalIdentity, int, int, int, str | None, str | None, int]],
+            (identity, 2, 0, 0, None, None, 1),
         ),
         "living",
     )
     assert historical.representation == "historical"
     assert not historical.matches_scope
     assert historical.occurrence_eligibility == "incompatible"
+    renamed = response(
+        cast(
+            Row[tuple[BotanicalIdentity, int, int, int, str | None, str | None, int]],
+            (identity, 2, 1, 0, None, "Ocimum tenuiflorum", 1),
+        ),
+        "current",
+    )
+    assert renamed.occurrence_eligibility == "needs_review"
+    assert renamed.external_taxon_id is None
 
 
 @pytest.mark.parametrize(
@@ -136,7 +145,7 @@ def test_list_projection_is_bounded_two_query_and_scope_aware(
     count_result, page_result = MagicMock(), MagicMock()
     count_result.one.return_value = (3, 1)
     current, living = (0, 0) if scope == "historical" else (1, 1)
-    page_result.all.return_value = [(identity, 2, current, living, "48GBK", 1)]
+    page_result.all.return_value = [(identity, 2, current, living, "48GBK", "Ocimum basilicum", 1)]
     database = MagicMock()
     database.execute.side_effect = [count_result, page_result]
 
@@ -167,7 +176,7 @@ def test_list_projection_is_bounded_two_query_and_scope_aware(
 
 def test_get_identity_returns_exact_local_projection_or_none() -> None:
     identity = BotanicalIdentity(id=uuid7(), scientific_name="Ocimum basilicum")
-    row = (identity, 1, 1, 0, None, 0)
+    row = (identity, 1, 1, 0, None, None, 0)
     database = MagicMock()
     database.execute.return_value.one_or_none.return_value = row
     result = get_identity(database, identity.id, "current")

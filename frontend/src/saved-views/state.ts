@@ -128,6 +128,7 @@ export interface DirectoryStates {
   geography: { q: string; mode: "places" | "sites" | "map" };
   provenance_map: {
     q: string;
+    identity: string[];
     seed_lots: boolean;
     plants: boolean;
     cuttings: boolean;
@@ -247,7 +248,13 @@ export const defaults: DirectoryStates = {
   orders: { q: "", supplier_id: "", sort: "" },
   locations: { q: "", state: "active", scope: "all" },
   geography: { q: "", mode: "places" },
-  provenance_map: { q: "", seed_lots: true, plants: true, cuttings: true },
+  provenance_map: {
+    q: "",
+    identity: [],
+    seed_lots: true,
+    plants: true,
+    cuttings: true,
+  },
 };
 const materials = [
   "fruit",
@@ -362,7 +369,10 @@ function fieldValue(
       ? ordered.filter((item) => values.includes(item))
       : null;
   }
-  if (surface === "native_ranges" && (key === "identity" || key === "record")) {
+  if (
+    (surface === "native_ranges" && (key === "identity" || key === "record")) ||
+    (surface === "provenance_map" && key === "identity")
+  ) {
     const values =
       key === "identity" && typeof value === "string" ? [value] : value;
     if (

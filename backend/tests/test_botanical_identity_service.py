@@ -20,6 +20,7 @@ from florabase.botanical_identities.schemas import (
     BotanicalIdentityUpdate,
     DuplicateIdentityMergeWrite,
     IdentityCollectionCounts,
+    IdentityReconciliationResponse,
 )
 from florabase.botanical_identities.service import (
     BotanicalIdentityConflictError,
@@ -575,6 +576,7 @@ def test_inspect_reconciliation_evaluates_wfo_wcvp_gbif_and_conflicts(tmp_path: 
         created_at=now,
     )
     gbif_link = ExternalTaxonLink(
+        identity_scientific_name="Lycopersicon esculentum",
         id=uuid7(),
         botanical_identity_id=identity.id,
         provider="gbif",
@@ -632,6 +634,33 @@ def test_inspect_reconciliation_evaluates_wfo_wcvp_gbif_and_conflicts(tmp_path: 
         "duplicate_identity_collision",
     }
     assert {s.source_provider for s in result.suggestions} == {"wfo", "wcvp", "gbif"}
+
+    def disagreeing(inspected: IdentityReconciliationResponse) -> set[str]:
+        return {
+            source
+            for conflict in inspected.conflicts
+            if conflict.kind == "cross_source_conflict"
+            for source in conflict.sources
+        }
+
+    assert "gbif" in disagreeing(result)
+    # A GBIF link of a former name cannot disagree about the present one.
+    database.scalars.side_effect = [[former], [event]]
+    with (
+        patch.object(gbif_link, "identity_scientific_name", "Acer palmatum"),
+        patch.object(gbif_link, "canonical_name", "Acer palmatum"),
+        patch(
+            "florabase.botanical_identities.reconciliation.find_duplicate", return_value=colliding
+        ),
+    ):
+        outdated = inspect_reconciliation(
+            database,
+            identity.id,
+            wfo_source=wfo_source,
+            wcvp_v15_source=wcvp_v15,
+            wcvp_v16_source=wcvp_v16,
+        )
+    assert "gbif" not in disagreeing(outdated)
 
     # Also test linked WFO and fallback stored WCVP link when snapshot files are absent
     wfo_link = WfoLink(
@@ -843,6 +872,7 @@ def test_correct_accepted_name_and_merge_duplicate_identity_complete_flows() -> 
         source_mode="external",
     )
     ext_link = ExternalTaxonLink(
+        identity_scientific_name="Lycopersicon esculentum",
         id=uuid7(),
         botanical_identity_id=duplicate.id,
         provider="gbif",
@@ -887,7 +917,8 @@ def test_correct_accepted_name_and_merge_duplicate_identity_complete_flows() -> 
         created_at=now,
     )
     merge_db.get.side_effect = get_merge_side_effect
-    merge_db.scalar.side_effect = [duplicate, survivor, None, dup_cover]
+    # The last two are the GBIF links of the survivor and of the duplicate.
+    merge_db.scalar.side_effect = [duplicate, survivor, None, dup_cover, None, None]
     merge_db.scalars.side_effect = [
         [place_1, place_2],  # dup_place_ids
         [],  # dup_profile_field_attributions
@@ -899,7 +930,6 @@ def test_correct_accepted_name_and_merge_duplicate_identity_complete_flows() -> 
         [],  # identification_ids
         [act_id],  # scheduled_activity_ids
         [],  # external_parent_ids
-        [],  # surv_article_languages
         [],  # duplicate article links
         [],  # surv_ext_providers
         [ext_link],  # duplicate external links

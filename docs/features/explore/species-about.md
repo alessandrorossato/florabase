@@ -10,24 +10,33 @@ The decisions are in [ADR 0027](../../decisions/0027-species-articles.md); the o
 | Table | Content |
 | --- | --- |
 | `species_articles` | One Wikipedia article: language, title, URL, revision, plain text, licence, retrieval time |
-| `identity_articles` | Which article an identity reads, one per language, and the name and Wikidata item it was linked for |
+| `identity_articles` | Which article an identity reads, one per language, and the name and Wikidata item it was linked for; no item means the owner picked it |
+| `taxon_summaries` | The first one or two sentences about an order, family or genus, one per WFO id and language; empty when Wikipedia has no article |
 | `identity_notes` | The owner's plain text, up to 20,000 characters, one per identity |
 
 `backend/src/florabase/species_articles/` owns them: `fetch.py` reads an article through the shared
 online client, `parser.py` splits it into sections and groups them by heading, `service.py` saves,
-links, merges and deletes.
+links, merges and deletes, `choice.py` handles the owner's own choice, `lineage.py` order, family and
+genus.
 
 ## API
 
-- `GET /api/v1/botanical-identities/{id}/about` returns the article by topic, whether it is about the
-  species rather than the cultivar, and the notes.
+- `GET /api/v1/botanical-identities/{id}/about` returns the article by topic, the articles saved in
+  other languages, the configured languages and those with an article not fetched yet, order, family
+  and genus with their summaries, whether the article is about the species rather than the cultivar,
+  and the notes.
+- `PUT /api/v1/botanical-identities/{id}/about/article` (owner, CSRF) takes `language` and `article`.
+  A title or a Wikipedia address makes the identity read that article. `null` goes back to the one
+  Wikidata names in that language, which is also how another language is added. The article is
+  fetched in the request, not in the queue: `409` with a code when it cannot be used, `503` when
+  Wikipedia does not answer. Nothing changes in either case.
 - `PUT /api/v1/botanical-identities/{id}/about/notes` (owner, CSRF) replaces the notes; empty text
   removes them. `expected_updated_at` is the version the owner started from (null for none); if it
   changed since, the answer is `409 identity_notes_changed`.
 - A newer version is requested with the existing single-source retry
   (`POST …/enrichment-sources/wikipedia/retry`).
 
-Both paths are internal, outside the stable public API.
+These paths are internal, outside the stable public API.
 
 ## When the article is fetched
 
@@ -35,6 +44,26 @@ The Wikipedia source runs after Wikidata in the background worker. It uses the f
 language that has an article. Disambiguation pages, missing articles and oversize answers are not
 saved, and their reason appears in the tab and in **Reference → Sources**. A `429` or `503` pauses
 every request to that host for the time it asks.
+
+A refresh renews every article the identity reads. One the owner picked is asked for by its own title,
+so Wikidata never replaces it, and a choice made while a refresh runs is kept. One article that fails
+does not stop the others. A rename hides a picked article like the others; in a merge it wins over an
+automatic one.
+
+## Order, family and genus
+
+They come from the confirmed WFO link, unless it is for an earlier name. The Wikipedia source asks
+for all missing ones together: two requests to Wikidata (by WFO id, `P7715`), then one per language.
+Two items for one WFO id mean no summary. "No article" is saved too, so nobody asks again until the
+owner refreshes. A failure here never stops the species' own article
+and is not reported as one; only when a service asks to wait does
+the source stay "asked to wait", so that it is tried again. `asked` tells "no article" from "not looked up yet".
+
+## Showcase and public demo
+
+`scripts/showcase_articles.py` keeps frozen, shortened articles in
+`scripts/fixtures/showcase/articles.json`; their credits are in `CREDITS.md` beside it. Filling a
+showcase makes no request, and in the public demo both `PUT` paths are refused.
 
 ## Interface
 

@@ -100,6 +100,7 @@ TABLES: tuple[ExportTable, ...] = (
     ExportTable("enrichment_source_states"),
     ExportTable("species_articles", {"lead": _ARTICLE_TEXT, "sections": _ARTICLE_TEXT}),
     ExportTable("identity_articles"),
+    ExportTable("taxon_summaries", {"text": _ARTICLE_TEXT}),
     ExportTable("identity_notes"),
 )
 

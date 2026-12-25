@@ -409,6 +409,13 @@ def test_existing_links_synthetic_golden_and_v15_conflict(tmp_path: Path) -> Non
     assert any(d.kind == "wcvp_version_conflict" for d in v15_conflict.disagreements)
     assert any(d.kind == "existing_gbif_conflict" for d in v15_conflict.disagreements)
 
+    # Confirmed for a former name of the identity: it cannot disagree about this one.
+    inputs[-1].existing_links["gbif"].stale = True
+    renamed = discover_and_classify(
+        inputs[-1:], wfo_source=wfo, wcvp_v16_source=v16, wcvp_v15_source=v15
+    ).results[0]
+    assert not any(d.kind == "existing_gbif_conflict" for d in renamed.disagreements)
+
 
 def test_missing_sources_fail_closed_and_cli_renders_report(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]

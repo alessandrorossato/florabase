@@ -243,6 +243,7 @@
   "family",
   "genus",
   "id",
+  "identity_scientific_name",
   "kingdom",
   "last_refresh_attempt_at",
   "last_refreshed_at",
@@ -711,6 +712,16 @@
   "retired_at",
   "updated_at",
   "website"
+ ],
+ "taxon_summaries": [
+  "language",
+  "retrieved_at",
+  "revision_id",
+  "scientific_name",
+  "source_url",
+  "text",
+  "title",
+  "wfo_id"
  ],
  "vegetative_lots": [
   "acquisition_id",

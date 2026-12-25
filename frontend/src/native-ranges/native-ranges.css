@@ -1,7 +1,7 @@
 @layer features {
   /* Native-range presentation consumes the existing UI Foundation tokens. */
   .native-ranges {
-    --native-land: var(--border);
+    --native-land: var(--surface);
   }
   .native-ranges .native-browser,
   .native-ranges .native-panel {
@@ -19,16 +19,22 @@
     gap: var(--space-1);
     margin-block: var(--space-2);
   }
-  .native-ranges .native-map-water {
-    fill: var(--surface);
-  }
-  .native-ranges .native-land-layer {
-    fill: var(--native-land);
-  }
   .native-ranges .native-territory {
     cursor: pointer;
-    stroke: none;
+    pointer-events: auto;
     outline: none;
+  }
+  /* Shading lets the relief show through; a chosen place without coverage has only an outline. */
+  .native-ranges .native-coverage-layer {
+    opacity: 0.82;
+  }
+  .native-ranges .native-territory[data-empty] {
+    fill-opacity: 0;
+    stroke-opacity: 0;
+  }
+  .native-ranges .native-territory[data-small] {
+    stroke-width: 5px;
+    vector-effect: non-scaling-stroke;
   }
   .native-ranges .native-boundary-layer {
     stroke: var(--surface);
@@ -36,11 +42,11 @@
   }
   .native-ranges .native-emphasis-casing {
     stroke: var(--surface);
-    stroke-width: 9;
+    stroke-width: 6;
   }
   .native-ranges .native-selected-outline {
     stroke: var(--text);
-    stroke-width: 5;
+    stroke-width: 3;
   }
   .native-ranges .native-hover-outline {
     stroke: var(--primary-hover);
@@ -50,6 +56,14 @@
     stroke: var(--focus-ring);
     stroke-width: 3;
     stroke-dasharray: 4 2;
+  }
+  /* Leaflet's own layers stay below the preview. */
+  .native-ranges .territory-map {
+    isolation: isolate;
+  }
+  /* Country names are read over the shading here, not over the pale land. */
+  .native-ranges .basemap-name {
+    color: var(--text);
   }
   .native-ranges .native-map-preview {
     position: absolute;
@@ -271,17 +285,13 @@
     border-block-end-color: var(--primary);
     color: var(--primary);
   }
-  /* Modes, Clear selection and display options wrap as one row, so none sits under another. */
+  /* Modes and display options wrap as one row, so none sits under another. */
   .native-ranges .map-frame__toolbar {
     flex-wrap: wrap;
     justify-content: flex-start;
   }
   .native-ranges .map-frame__controls {
     display: contents;
-  }
-  .app-content .native-ranges .map-frame__toolbar .control-action {
-    flex: none;
-    white-space: nowrap;
   }
   .native-ranges .map-frame__options {
     margin-inline-start: auto;
@@ -297,7 +307,8 @@
   }
   .native-ranges .native-map {
     display: block;
-    background: var(--surface);
+    inline-size: 100%;
+    block-size: 100%;
   }
   .native-ranges .native-territory-inspector {
     display: flex;

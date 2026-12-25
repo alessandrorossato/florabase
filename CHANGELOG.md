@@ -7,8 +7,8 @@ to know.
 
 ## Unreleased
 
-This version has a database migration (`20261224_0064`). It only adds tables. Going back to beta.16
-is refused while notes written in **About** exist, so that they are not lost.
+This version has three database migrations (up to `20261224_0066`). They do not change what
+you wrote. Returning to beta.16 means restoring the backup taken before the update.
 
 ### Added
 
@@ -19,6 +19,12 @@ is refused while notes written in **About** exist, so that they are not lost.
   version, and looks for a newer one only when you ask. **My notes** holds your own text, which no
   update touches. It works when online enrichment is on; for identities you already have, open
   **About** and press **Get the article**, or use **Refresh all sources**.
+- **Your choice of article and language:** when the article is poor or wrong, **Use a different
+  article** takes a title or a Wikipedia address, and updates keep to it. **Read in …** opens the
+  article in another of your languages.
+- **Where a species belongs:** the same tab explains its order, family and genus in a sentence or two
+  each, from Wikipedia. It needs a World Flora Online link; for identities you already have, use
+  **Refresh all sources** once.
 
 ### Changed
 
@@ -36,12 +42,18 @@ is refused while notes written in **About** exist, so that they are not lost.
   uses commas.
 - **Recheck all** in Taxonomy counts records you excluded from WFO on their own, no longer as
   “Already resolved”.
+- **The three Geography maps share one background and one choice of species:** Native ranges now has the
+  relief, coasts, borders and country names of Collection origins and Species distribution, and can be
+  moved and zoomed. The species you choose, the place and the zoom stay when you switch map. The species
+  is shown under the switch; press it to clear it (this replaces **Clear selection** above the Native
+  ranges map). Collection origins can now show only the chosen species, and a saved view keeps it.
+- **Native ranges draws 244 of the 250 territories** (176 before), with boundaries that follow the map
+  background. Six very small territories are still listed without a shape.
 
 ### Fixed
 
 - **Native ranges on a phone or a narrow window:** the controls above the map wrap onto more lines
-  when there is no room for them. With a species chosen, the label of **Clear selection** no longer
-  breaks into single letters and pushes the map down.
+  when there is no room for them.
 - After deleting a plant, group, sowing, seed lot or cuttings lot, the page you return to now says
   what was deleted.
 - A record whose label has no letters or digits, such as `***`, can be deleted together with its
@@ -52,9 +64,16 @@ is refused while notes written in **About** exist, so that they are not lost.
   affected identities.
 - **A renamed identity no longer keeps the old species' data sources:** Wikidata, Wikipedia and photo
   suggestions used the World Flora Online or GBIF link of the old name. They now say that the link
-  is for another name, and work again once World Flora Online is linked to the present one. The same
-  goes for a GBIF link you confirmed by hand when neither its name nor its accepted name is the
-  identity's.
+  is for another name, and work again once World Flora Online or GBIF is linked to the present one.
+- **A renamed identity no longer shows the old species' GBIF map:** the link to GBIF now remembers the
+  name it was confirmed for. After a rename the page says so, hides the old map, and lets you replace
+  the link or keep it. With online enrichment on, a certain match for the new name replaces it by
+  itself. Correcting a name to its accepted form keeps the link. Links you already have get the name
+  the identity had when you confirmed them, so some may ask for a review after the
+  update. A very old rename, from before Florabase kept the history of names, cannot be recognised,
+  and neither can a link that came from a merged duplicate.
+- On a slow connection, keyboard focus no longer jumps to the page title when you have already moved
+  on to another control.
 
 ## v0.1.0-beta.16 — 2026-12-24
 

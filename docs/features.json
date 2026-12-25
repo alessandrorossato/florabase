@@ -2153,7 +2153,7 @@
         "ENRICHMENT-008"
       ],
       "priority": "P2",
-      "status": "in_progress"
+      "status": "implemented"
     },
     {
       "id": "TAXONOMY-001",

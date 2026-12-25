@@ -147,6 +147,7 @@ def _attach_enrichment_evidence(database: Session, identity: BotanicalIdentity) 
     )
     database.add(
         ExternalTaxonLink(
+            identity_scientific_name=identity.scientific_name,
             id=uuid7(),
             botanical_identity_id=identity.id,
             provider="gbif",

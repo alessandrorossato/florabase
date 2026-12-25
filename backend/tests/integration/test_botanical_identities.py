@@ -139,6 +139,7 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
         "identity_articles",
         "identity_notes",
         "species_articles",
+        "taxon_summaries",
         "field_capture_drafts",
         "field_capture_idempotency",
         "germination_observations",

@@ -236,7 +236,11 @@ def build_identity_diagnostics(
     disabled = disabled_keys(database)
     wfo_link = database.get(WfoLink, identity_id)
     gbif_link = external_botany_service.get_link(database, identity_id)
-    gbif_external_id = gbif_link.external_id if gbif_link is not None else None
+    gbif_external_id = (
+        gbif_link.external_id
+        if gbif_link is not None and not external_botany_service.link_outdated(gbif_link, identity)
+        else None
+    )
     wd_state = states.get("wikidata")
     raw_qid = (
         wd_state.details.get("qid")
