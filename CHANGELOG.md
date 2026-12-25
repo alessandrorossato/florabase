@@ -73,9 +73,11 @@ you wrote. Returning to beta.16 means restoring the backup taken before the upda
   update. A very old rename, from before Florabase kept the history of names, cannot be recognised,
   and neither can a link that came from a merged duplicate.
 - **Record, Add species links the World Flora Online name you pick:** before, it always warned that the
-  link could not be confirmed. Species with one certain match were linked all the same; the others
-  stayed without a link. For those, open **Explore → Taxonomy** and press **Recheck all**: it links
-  the certain matches and lists the rest for you to choose.
+  link could not be confirmed. Species with one certain match were linked all the same, and others
+  stayed without a link. For those, press **Recheck all** in **Settings → Data sources**: it proposes
+  the certain matches and lists the rest for you to choose. If you picked one of several names spelled
+  alike, also check the link on the species page: Florabase may have linked the accepted name instead
+  of the one you picked, and Recheck does not list that.
 - On a slow connection, keyboard focus no longer jumps to the page title when you have already moved
   on to another control.
 

@@ -22,8 +22,12 @@
   identity runs the local WFO source, so a first link would be refused with `409`.
 - Species saved before: a certain match was linked when saved. Recheck uses the same rules, so it links
   what was missed only because WFO was not ready, and lists names with several matches for review.
-- `src/api/addresses.test.ts` checks that every `/api/v1/` address written in the frontend is in the
-  generated declarations. No migration and no API change.
+  Recheck all in Settings, Data sources covers every identity; the one in Explore, Taxonomy only those
+  with a collection record. If the owner picked a synonym among names spelled alike and one of them
+  is accepted, saving linked the accepted one, and Recheck does not list it.
+- `src/api/addresses.test.ts` checks the `/api/v1/` addresses written literally in the frontend against
+  the generated declarations. It does not see parts added by a function, such as the `/link` of
+  `confirmLink`. No migration and no API change.
 - Checks: frontend `src/api`, `src/record`, `src/taxonomy` and `src/reference-catalog`, types, ESLint
   and Prettier; the four new tests that matter fail on the old code; the same requests against the
   real API in `test_enrichment_diagnostics.py` (4 passed). The canonical FULL gate is left to the batch.
