@@ -45,6 +45,12 @@ that the owner edits, with field-level provenance, so it is the wrong place for 
 7. **No inferred advice.** Medicinal and food sections carry one fixed line saying that the source
    reports them. Florabase draws no safety statement from an article, nor from a missing warning.
    Structured, reviewed cultivation or use data stays with `BOTANY-004`.
+8. **The owner's choice wins.** The article Wikidata names can be a poor one: `Olea europaea` is
+   nearly empty in English, while "Olive" is complete. The owner can name another article by title or
+   address. Its link has no Wikidata item, which is what marks it as picked: a refresh renews it but
+   never replaces it. There is no machine translation: another language is another article.
+9. **Higher taxa are shared and short.** Order, family and genus get one or two sentences and a link,
+   saved once per WFO id for every species below them. Longer texts belong on Wikipedia.
 
 ## Consequences
 

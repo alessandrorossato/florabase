@@ -1,5 +1,6 @@
 """Stored source outcomes and switches, kept free of source imports (no import cycles)."""
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -9,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from florabase.application_settings.model import ApplicationSettings
+from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.reasons import normalize_reason_code
 from florabase.enrichment_sources.schemas import SourceStatus
@@ -18,6 +20,7 @@ SCHEDULED_AT_KEY = "scheduled_at"
 # Owner decisions about WCVP areas; they live beside the outcome and outlast every new one.
 ACCEPTED_AREAS_KEY = "accepted_areas"
 SCHEDULED_PENDING_TTL_SECONDS = 300
+WIKIDATA_ITEM_RE = re.compile(r"^Q[1-9][0-9]*$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +46,36 @@ def online_enrichment_languages(database: Session) -> list[str]:
     if row is not None and row.online_enrichment_languages:
         return list(row.online_enrichment_languages)
     return list(DEFAULT_ONLINE_LANGUAGES)
+
+
+def current_wikidata_item(
+    database: Session, identity: BotanicalIdentity
+) -> dict[str, object] | None:
+    """The Wikidata item found for the identity's present name.
+
+    An item found for an earlier name, or before the name was recorded, counts as missing.
+    """
+    row = database.get(EnrichmentSourceState, (identity.id, "wikidata"))
+    if row is None or not isinstance(row.details, dict):
+        return None
+    if row.details.get("scientific_name") != identity.scientific_name:
+        return None
+    qid = row.details.get("qid")
+    if not isinstance(qid, str) or not WIKIDATA_ITEM_RE.match(qid):
+        return None
+    return row.details
+
+
+def item_articles(item: dict[str, object] | None) -> dict[str, str]:
+    """Wikipedia titles per language of a stored Wikidata item."""
+    sitelinks = item.get("sitelinks") if item is not None else None
+    if not isinstance(sitelinks, dict):
+        return {}
+    return {
+        str(language): title
+        for language, title in sitelinks.items()
+        if isinstance(title, str) and title.strip()
+    }
 
 
 def online_enrichment_prompt_needed(database: Session) -> bool:

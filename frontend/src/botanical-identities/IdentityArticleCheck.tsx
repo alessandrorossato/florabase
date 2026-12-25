@@ -13,6 +13,7 @@ import { reasonAction, reasonExplanation } from "../enrichment-sources/reasons";
 import { getT } from "../i18n";
 import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
 import {
+  articlesOf,
   getIdentityAbout,
   type IdentityAbout,
   type SpeciesArticle,
@@ -97,11 +98,14 @@ export function IdentityArticleCheck({
       if (signal.aborted) return;
       setPolling(false);
       // The article can be new even when another part of the lookup failed.
+      const now = articlesOf(about).find(
+        (item) => item.language === article?.language,
+      );
       const saved =
         article !== null &&
-        about.article !== null &&
-        (about.article.revision_at !== article.revision_at ||
-          about.article.source_url !== article.source_url);
+        now !== undefined &&
+        (now.revision_at !== article.revision_at ||
+          now.source_url !== article.source_url);
       if (saved) setOutcome({ text: t("check.saved") });
       else if (found)
         setOutcome({

@@ -21,6 +21,7 @@ import { acquireTestAuth } from "../test/auth";
 import { answerDiscard, clickOutside } from "../test/discard";
 import {
   getIdentityAbout,
+  putIdentityArticle,
   putIdentityNotes,
   type IdentityAbout as About,
   type SpeciesArticle,
@@ -31,8 +32,10 @@ import {
 } from "./api";
 import { IdentityAbout } from "./IdentityAbout";
 
-vi.mock("./aboutApi", () => ({
+vi.mock("./aboutApi", async (original) => ({
+  ...(await original<typeof import("./aboutApi")>()),
   getIdentityAbout: vi.fn(),
+  putIdentityArticle: vi.fn(),
   putIdentityNotes: vi.fn(),
 }));
 vi.mock("./api", () => ({ getBotanicalIdentityCover: vi.fn() }));
@@ -57,6 +60,7 @@ const identity = {
 const article: SpeciesArticle = {
   language: "it",
   title: "Arbutus unedo",
+  chosen: false,
   source_url: "https://it.wikipedia.org/wiki/Arbutus_unedo",
   licence_label: "CC BY-SA 4.0",
   licence_url: "https://creativecommons.org/licenses/by-sa/4.0/",
@@ -87,6 +91,10 @@ const article: SpeciesArticle = {
 
 const about = (changes: Partial<About> = {}): About => ({
   article,
+  other_articles: [],
+  languages: ["it", "en"],
+  available_languages: [],
+  lineage: [],
   species_level: false,
   notes: null,
   ...changes,
@@ -523,4 +531,287 @@ test("ENRICHMENT-009 offers a retry when the page cannot load", async () => {
     await screen.findByRole("button", { name: /try again|retry/i }),
   );
   expect(await screen.findByText("Noto agli antichi.")).toBeVisible();
+});
+
+const english: SpeciesArticle = {
+  ...article,
+  language: "en",
+  title: "Strawberry tree",
+  source_url: "https://en.wikipedia.org/wiki/Strawberry_tree",
+  introduction: "The strawberry tree is a shrub.",
+};
+
+test("ENRICHMENT-009 switches to a saved language without asking anybody", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getIdentityAbout).mockResolvedValue(
+    about({ other_articles: [english] }),
+  );
+  show();
+  await user.click(
+    await screen.findByRole("button", { name: "Read in English" }),
+  );
+  expect(screen.getByText("The strawberry tree is a shrub.")).toBeVisible();
+  expect(document.activeElement).toHaveTextContent(
+    "The strawberry tree is a shrub.",
+  );
+  expect(
+    screen.getByText("Now showing Strawberry tree, in English."),
+  ).toHaveAttribute("role", "status");
+  expect(screen.getByRole("link", { name: "Strawberry tree" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Read in Italian" }));
+  expect(screen.getByText("Il corbezzolo è un arbusto.")).toBeVisible();
+  expect(putIdentityArticle).not.toHaveBeenCalled();
+});
+
+test("ENRICHMENT-009 fetches another language once and keeps newer notes", async () => {
+  const user = userEvent.setup();
+  const notes = { text: "Mine", updated_at: "2026-12-24T11:00:00Z" };
+  vi.mocked(getIdentityAbout).mockResolvedValue(
+    about({ available_languages: ["en"], notes }),
+  );
+  vi.mocked(putIdentityArticle)
+    .mockRejectedValueOnce(
+      new ApiError(503, null, { detail: { code: "rate_limited" } }),
+    )
+    .mockResolvedValueOnce(about({ other_articles: [english] }));
+  show();
+  const button = await screen.findByRole("button", { name: "Read in English" });
+  await user.click(button);
+  expect(
+    await screen.findByText(
+      "Wikipedia asked Florabase to slow down. Try again in a few minutes.",
+    ),
+  ).toBeVisible();
+  expect(screen.getByText("Il corbezzolo è un arbusto.")).toBeVisible();
+  await user.click(button);
+  expect(
+    await screen.findByText("The strawberry tree is a shrub."),
+  ).toBeVisible();
+  expect(vi.mocked(putIdentityArticle).mock.calls[1]?.slice(0, 3)).toEqual([
+    "identity",
+    "en",
+    null,
+  ]);
+  expect(screen.getByText("Mine")).toBeVisible();
+});
+
+test("ENRICHMENT-009 reads a picked article and goes back to the automatic one", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getIdentityAbout).mockResolvedValue(about());
+  const picked = { ...english, chosen: true };
+  vi.mocked(putIdentityArticle)
+    .mockRejectedValueOnce(
+      new ApiError(409, null, { detail: { code: "article_not_found" } }),
+    )
+    .mockResolvedValueOnce(
+      about({ article: picked, other_articles: [article] }),
+    )
+    .mockResolvedValueOnce(about());
+  show();
+  await user.click(
+    await screen.findByRole("button", { name: "Use a different article" }),
+  );
+  const dialog = screen.getByRole("dialog");
+  const save = within(dialog).getByRole("button", { name: "Use this article" });
+  await user.click(save);
+  expect(
+    within(dialog).getAllByText("Write a title or paste an address.").length,
+  ).toBeGreaterThan(0);
+  expect(putIdentityArticle).not.toHaveBeenCalled();
+
+  const address = "https://en.wikipedia.org/wiki/Strawberry_tree";
+  await user.type(
+    within(dialog).getByRole("textbox", { name: /Wikipedia article/ }),
+    address,
+  );
+  await user.click(save);
+  expect(
+    (
+      await within(dialog).findAllByText(
+        "Wikipedia has no article with this title in this language.",
+      )
+    ).length,
+  ).toBeGreaterThan(0);
+  await user.click(save);
+  // The address was in another language: the page opens the article it names.
+  expect(
+    await screen.findByText("The strawberry tree is a shrub."),
+  ).toBeVisible();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(vi.mocked(putIdentityArticle).mock.calls[1]?.slice(0, 3)).toEqual([
+    "identity",
+    "it",
+    address,
+  ]);
+
+  expect(
+    screen.getByText("You picked this article. Updates keep to it."),
+  ).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "Use the automatic article" }),
+  );
+  expect(await screen.findByText("Il corbezzolo è un arbusto.")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Use a different article" }),
+  ).toHaveFocus();
+});
+
+test("ENRICHMENT-009 asks before discarding a typed article", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getIdentityAbout).mockResolvedValue(about());
+  show();
+
+  const open = await screen.findByRole("button", {
+    name: "Use a different article",
+  });
+  await user.click(open);
+  clickOutside(screen.getByRole("dialog"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  await user.click(open);
+  const field = within(screen.getByRole("dialog")).getByRole("textbox");
+  await user.type(field, "Acer");
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await answerDiscard(user, "keep");
+  expect(field).toHaveValue("Acer");
+  clickOutside(screen.getByRole("dialog"));
+  await answerDiscard(user, "discard");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("ENRICHMENT-009 explains order, family and genus in the language being read", async () => {
+  const summary = (language: string, title: string, text: string) => ({
+    language,
+    title,
+    text,
+    source_url: `https://${language}.wikipedia.org/wiki/${title}`,
+    licence_label: article.licence_label,
+    licence_url: article.licence_url,
+  });
+  vi.mocked(getIdentityAbout).mockResolvedValue(
+    about({
+      other_articles: [english],
+      lineage: [
+        {
+          rank: "order",
+          scientific_name: "Ericales",
+          asked: true,
+          summaries: [],
+        },
+        {
+          rank: "family",
+          scientific_name: "Ericaceae",
+          asked: true,
+          summaries: [
+            summary("it", "Ericaceae", "Le Ericacee sono una famiglia."),
+            summary("en", "Ericaceae", "The heath family."),
+          ],
+        },
+        {
+          rank: "genus",
+          scientific_name: "Arbutus",
+          asked: false,
+          summaries: [summary("en", "Arbutus", "A genus of <i>trees</i>.")],
+        },
+      ],
+    }),
+  );
+  const user = userEvent.setup();
+  show();
+  const section = await screen.findByRole("region", {
+    name: "Where it belongs",
+  });
+  expect(
+    within(section).getByText("Le Ericacee sono una famiglia."),
+  ).toHaveAttribute("lang", "it");
+  // Only English has the genus; its markup stays text.
+  expect(within(section).getByText("A genus of <i>trees</i>.")).toHaveAttribute(
+    "lang",
+    "en",
+  );
+  expect(
+    within(section).getByText(
+      "Wikipedia has no article about it in your languages.",
+    ),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Read in English" }));
+  expect(within(section).getByText("The heath family.")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Where it belongs" }),
+  ).toBeInTheDocument();
+});
+
+test("ENRICHMENT-009 keeps a note saved while an article is on its way", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getIdentityAbout).mockResolvedValue(
+    about({ available_languages: ["en"] }),
+  );
+  let arrive: (value: About) => void = () => undefined;
+  vi.mocked(putIdentityArticle).mockReturnValue(
+    new Promise((resolve) => {
+      arrive = resolve;
+    }),
+  );
+  vi.mocked(putIdentityNotes).mockResolvedValue(
+    about({
+      available_languages: ["en"],
+      notes: { text: "Written meanwhile", updated_at: "2026-12-24T12:00:00Z" },
+    }),
+  );
+  show();
+  await user.click(
+    await screen.findByRole("button", { name: "Read in English" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Write a note" }));
+  await user.type(screen.getByRole("textbox"), "Written meanwhile");
+  await user.click(screen.getByRole("button", { name: /^Save/ }));
+  expect(await screen.findByText("Written meanwhile")).toBeVisible();
+  await act(async () => {
+    arrive(about({ other_articles: [english] }));
+    await Promise.resolve();
+  });
+  expect(screen.getByText("The strawberry tree is a shrub.")).toBeVisible();
+  expect(screen.getByText("Written meanwhile")).toBeVisible();
+});
+
+test("ENRICHMENT-009 opens a picked article that was already saved, and leaves the empty page", async () => {
+  const user = userEvent.setup();
+  const pick = async () => {
+    await user.click(
+      await screen.findByRole("button", { name: "Use a different article" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await user.type(
+      within(dialog).getByRole("textbox", { name: /Wikipedia article/ }),
+      "Strawberry tree",
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "Use this article" }),
+    );
+    expect(
+      await screen.findByText("The strawberry tree is a shrub."),
+    ).toBeVisible();
+  };
+  const picked = { ...english, chosen: true };
+  vi.mocked(getIdentityAbout).mockResolvedValue(
+    about({ other_articles: [english] }),
+  );
+  vi.mocked(putIdentityArticle).mockResolvedValue(
+    about({ article: picked, other_articles: [article] }),
+  );
+  show();
+  await pick();
+  cleanup();
+
+  vi.mocked(getIdentitySources).mockResolvedValue({
+    online_pending: false,
+    sources: [],
+  } as unknown as IdentitySources);
+  vi.mocked(getIdentityAbout).mockResolvedValue(about({ article: null }));
+  vi.mocked(putIdentityArticle).mockResolvedValue(about({ article: picked }));
+  show();
+  await pick();
+  expect(document.activeElement).toHaveTextContent(
+    "The strawberry tree is a shrub.",
+  );
 });

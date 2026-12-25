@@ -50,8 +50,9 @@ class SpeciesArticle(Base):
 class IdentityArticle(Base):
     """The article an identity reads in one language.
 
-    It keeps the name and the Wikidata item it was chosen for: once the identity is another species,
-    the article is not shown any more.
+    It keeps the name and the Wikidata item it was linked for: once the identity is another species,
+    the article is not shown any more. Without an item, the owner picked the article: no refresh
+    replaces it with another one.
     """
 
     __tablename__ = "identity_articles"
@@ -71,7 +72,34 @@ class IdentityArticle(Base):
         index=True,
     )
     scientific_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    wikidata_item: Mapped[str] = mapped_column(String(32), nullable=False)
+    wikidata_item: Mapped[str | None] = mapped_column(String(32))
+
+
+class TaxonSummary(Base):
+    """The opening of the Wikipedia article of an order, family or genus, shared by its species.
+
+    A row without text says that Wikipedia was asked and has no article in that language.
+    """
+
+    __tablename__ = "taxon_summaries"
+    __table_args__ = (
+        CheckConstraint("wfo_id ~ '^wfo-[0-9]{10}$'", name="ck_taxon_summaries_wfo_id"),
+        CheckConstraint("language ~ '^[a-z]{2,3}$'", name="ck_taxon_summaries_language"),
+        CheckConstraint(
+            "num_nulls(title, text, revision_id, source_url) IN (0, 4)",
+            name="ck_taxon_summaries_complete",
+        ),
+        CheckConstraint("source_url ~ '^https://'", name="ck_taxon_summaries_source_url"),
+    )
+
+    wfo_id: Mapped[str] = mapped_column(String(14), primary_key=True)
+    language: Mapped[str] = mapped_column(String(3), primary_key=True)
+    scientific_name: Mapped[str] = mapped_column(String(1000), nullable=False)
+    title: Mapped[str | None] = mapped_column(String(255))
+    text: Mapped[str | None] = mapped_column(Text())
+    revision_id: Mapped[int | None] = mapped_column(BigInteger())
+    source_url: Mapped[str | None] = mapped_column(String(2048))
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class IdentityNotes(Base):
