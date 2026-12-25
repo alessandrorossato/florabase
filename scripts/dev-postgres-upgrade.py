@@ -290,7 +290,7 @@ def upgrade_dev_postgres(
             env=child_env,
         )
 
-        # Confirm PostgreSQL 19 cluster is present at /19/docker (matching official postgres:19 PGDATA).
+        # Confirm PostgreSQL 19 cluster is present at /19/docker (matching official PostgreSQL 19 PGDATA).
         ver19 = _run(
             [
                 "docker",

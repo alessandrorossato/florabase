@@ -41,7 +41,7 @@ updates:
     directories: [/backend, /frontend, /postgres]
     schedule:
       interval: weekly
-    # Bounded on purpose: Node 27, nginx 1.32 stable, Python 3.16 and PostgreSQL 20 are proposed again.
+    # Bounded on purpose: Node 27, nginx 1.32 stable, Python 3.16 and PostgreSQL 21 are proposed again.
     # Reopening criteria: docs/develop/dependency-maintenance-baseline.md ("Deferred major versions").
     ignore:
       - dependency-name: node
@@ -51,7 +51,7 @@ updates:
       - dependency-name: python
         versions: [">=3.15, <3.16"]
       - dependency-name: library/postgres
-        versions: [">=19, <20"]
+        versions: [">=20, <21"]
     groups:
       docker-minor-patches:
         update-types: [minor, patch]

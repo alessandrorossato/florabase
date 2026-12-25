@@ -323,13 +323,14 @@ def smoke_dev_postgres_18_to_19(repository: Repository) -> None:
     )["postgresql"]["converter"]["reference"]
     pg19_image = compose_stacks.dev_postgres_image(repository.source)
     head = code_heads(migration_graph(repository.source))[0]
+    fixture_pw = f"fixture-{uuid.uuid4().hex[:12]}"
     with tempfile.TemporaryDirectory(prefix=f"{project}-") as tmp:
         tmp_path = Path(tmp)
         env_file = tmp_path / ".env"
         env_file.write_text(
             "POSTGRES_DB=dev_pg19_fixture\n"
             "POSTGRES_USER=dev_pg19_user\n"
-            "POSTGRES_PASSWORD=dev-pg19-fixture-password\n",
+            f"POSTGRES_PASSWORD={fixture_pw}\n",
             encoding="utf-8",
         )
         backup_dir = tmp_path / "backups"
@@ -363,7 +364,7 @@ def smoke_dev_postgres_18_to_19(repository: Repository) -> None:
                     "-e",
                     "POSTGRES_USER=dev_pg19_user",
                     "-e",
-                    "POSTGRES_PASSWORD=dev-pg19-fixture-password",
+                    f"POSTGRES_PASSWORD={fixture_pw}",
                     "-v",
                     f"{pg_volume}:/var/lib/postgresql",
                     pg18_image,
@@ -462,7 +463,7 @@ def smoke_dev_postgres_18_to_19(repository: Repository) -> None:
                     "-e",
                     "POSTGRES_USER=dev_pg19_user",
                     "-e",
-                    "POSTGRES_PASSWORD=dev-pg19-fixture-password",
+                    f"POSTGRES_PASSWORD={fixture_pw}",
                     "-v",
                     f"{pg_volume}:/var/lib/postgresql",
                     pg19_image,

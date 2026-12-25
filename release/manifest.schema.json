@@ -55,11 +55,11 @@
         },
         "version": {
           "type": "string",
-          "pattern": "^18\\.7-alpine3\\.24-florabase\\.[1-9][0-9]*$"
+          "pattern": "^19\\.0-alpine3\\.25-florabase\\.[1-9][0-9]*$"
         },
         "reference": {
           "type": "string",
-          "pattern": "^ghcr\\.io/alessandrorossato/florabase-postgres:18\\.7-alpine3\\.24-florabase\\.[1-9][0-9]*@sha256:[a-f0-9]{64}$"
+          "pattern": "^ghcr\\.io/alessandrorossato/florabase-postgres:19\\.0-alpine3\\.25-florabase\\.[1-9][0-9]*@sha256:[a-f0-9]{64}$"
         },
         "index_digest": {
           "type": "string",
@@ -110,6 +110,42 @@
             "platform_digest",
             "platform"
           ]
+        },
+        "converter": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "const": "docker.io/library/postgres"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^18\\.7-alpine3\\.25$"
+            },
+            "reference": {
+              "type": "string",
+              "pattern": "^docker\\.io/library/postgres:18\\.7-alpine3\\.25@sha256:[a-f0-9]{64}$"
+            },
+            "index_digest": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "platform_digest": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "platform": {
+              "const": "linux/amd64"
+            }
+          },
+          "required": [
+            "repository",
+            "version",
+            "reference",
+            "index_digest",
+            "platform_digest",
+            "platform"
+          ]
         }
       },
       "required": [
@@ -120,7 +156,8 @@
         "platform_digest",
         "platform",
         "source_date_epoch",
-        "upstream"
+        "upstream",
+        "converter"
       ]
     },
     "images": {

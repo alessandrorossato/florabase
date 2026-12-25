@@ -1003,9 +1003,9 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(image=field), self.assertRaises(ValueError):
                 validate_manifest(changed)
         for field, invalid in (
-            ("reference", "postgres:18.7-alpine3.24"),
+            ("reference", "postgres:19.0-alpine3.25"),
             ("repository", "docker.io/library/postgres"),
-            ("version", "18.7-alpine3.24"),
+            ("version", "19.0-alpine3.25"),
             ("platform_digest", "bad"),
             ("platform", "linux/arm64"),
             ("source_date_epoch", "1762387200"),
@@ -2560,6 +2560,32 @@ class RegistryPreflightTests(unittest.TestCase):
 
 
 class SharedPublicationTests(unittest.TestCase):
+    def test_conversion_smoke_cannot_be_omitted_and_latest_crossing_requires_converter_and_smoke(
+        self,
+    ) -> None:
+        # Both rehearsal and protected publication share publish-beta-images.py SCAN/SMOKE.
+        pub_text = (ROOT / "scripts/publish-beta-images.py").read_text(encoding="utf-8")
+        reh_text = (ROOT / "scripts/rehearse-beta-release.py").read_text(encoding="utf-8")
+        wf_pub = (ROOT / ".github/workflows/beta-images.yml").read_text(encoding="utf-8")
+        wf_reh = (ROOT / ".github/workflows/beta-release-rehearsal.yml").read_text(encoding="utf-8")
+        self.assertIn("scripts/smoke-postgres-18-to-19.py", pub_text)
+        self.assertIn("run_postgres_conversion_smoke", pub_text)
+        self.assertIn("publish-beta-images.py", wf_pub)
+        self.assertIn("rehearse-beta-release.py", wf_reh)
+        self.assertIn("publish-beta-images", reh_text)
+
+        pg = copy.deepcopy(beta_release.inputs(ROOT)["postgresql"])
+        # Allowed only when converter programs AND passing conversion smoke are present.
+        beta_release.require_postgres_latest_promotion_allowed(pg, conversion_smoke_passed=True)
+        with self.assertRaises(ValueError):
+            beta_release.require_postgres_latest_promotion_allowed(pg, conversion_smoke_passed=False)
+        without_converter = copy.deepcopy(pg)
+        without_converter.pop("converter", None)
+        with self.assertRaises(ValueError):
+            beta_release.require_postgres_latest_promotion_allowed(
+                without_converter, conversion_smoke_passed=True
+            )
+
     def test_shared_pipeline_validates_complete_output_before_any_version_write(
         self,
     ) -> None:
@@ -2642,6 +2668,11 @@ class SharedPublicationTests(unittest.TestCase):
             ),
             patch.object(publisher, "run_artifact_smoke", side_effect=smoke),
             patch.object(publisher, "run_portable_smoke", side_effect=portable_smoke),
+            patch.object(
+                publisher,
+                "run_postgres_conversion_smoke",
+                side_effect=lambda root, refs, log_path: log_path.write_text("ok\n"),
+            ) as conversion_smoke,
             patch.object(publisher, "promote_image", side_effect=promote) as promotion,
         ):
 
@@ -2657,6 +2688,7 @@ class SharedPublicationTests(unittest.TestCase):
             if fault is None:
                 publisher.run_pipeline(ROOT, output, upstream_postgres_lookup=lambda _r, _t: None)
                 self.assertEqual(promotion.call_count, 6)
+                conversion_smoke.assert_called_once()
             else:
                 with self.assertRaises(ValueError):
                     publisher.run_pipeline(

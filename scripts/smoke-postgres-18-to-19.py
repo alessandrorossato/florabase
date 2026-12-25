@@ -1360,7 +1360,7 @@ def main() -> int:
                 c8w.down()
                 c8w.root_sh(
                     "echo \"maintenance_work_mem = '96MB'\" >> /bind/data/postgres/18/docker/postgresql.conf && "
-                    "echo 'host all all 10.99.99.99/32 scram-sha-256' >> /bind/data/postgres/18/docker/pg_hba.conf"
+                    "echo 'host all all 192.0.2.1/32 scram-sha-256' >> /bind/data/postgres/18/docker/pg_hba.conf"
                 )
                 c8w.db_image, c8w.backend_image = args.postgres_image, args.backend_image
                 c8w.up()
@@ -1369,7 +1369,7 @@ def main() -> int:
                 require("work_mem" in wlogs, f"Finding 8: ALTER DATABASE SET warning missing:\n{wlogs}")
                 require("8MB" not in wlogs, f"Sec 2.4: ALTER DATABASE SET value must not be printed:\n{wlogs}")
                 require("custom pg_hba.conf rules" in wlogs, f"Finding 8: pg_hba.conf warning missing:\n{wlogs}")
-                require("10.99.99.99" not in wlogs, f"Finding 8: pg_hba.conf line was leaked in logs:\n{wlogs}")
+                require("192.0.2.1" not in wlogs, f"Finding 8: pg_hba.conf line was leaked in logs:\n{wlogs}")
                 c8w.down()
                 print(f"PASS case 7 (+ Finding 8 custom settings warnings): ({time.monotonic() - t7:.1f}s)", flush=True)
 

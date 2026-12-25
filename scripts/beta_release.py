@@ -40,7 +40,8 @@ POSTGRES_ENTRYPOINT = "florabase-postgres-entrypoint"
 # The only production Compose (ADR 0008/0009/0010): tracked directly on main with :latest tags
 # and bound by SHA-256 in release-manifest.json; releases attest the images and manifest.
 INSTALL_COMPOSE = "compose.yaml"
-POSTGRES_LATEST_MAJOR = "18"
+POSTGRES_LATEST_MAJOR = "19"
+POSTGRES_CONVERTER_FROM_MAJOR = "18"
 POSTGRES_SBOM = "postgresql-sbom.cdx.json"
 REGISTRY_IMAGE = (
     "registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373"
@@ -438,12 +439,18 @@ def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
     validate_postgres_identity(pg)
     postgres_dockerfile = (root / "postgres/Dockerfile").read_text()
     upstream = pg["upstream"]
+    converter = pg["converter"]
     if (
-        postgres_dockerfile.count("\nFROM ") != 1
+        postgres_dockerfile.count("\nFROM ") != 2
+        or f"\nFROM {converter['reference']} AS pg18\n" not in postgres_dockerfile
         or f"\nFROM {upstream['reference']}\n" not in postgres_dockerfile
         or f'org.opencontainers.image.base.digest="{upstream["index_digest"]}"'
         not in postgres_dockerfile
         or f'org.opencontainers.image.version="{pg["version"]}"' not in postgres_dockerfile
+        or f'io.florabase.postgres.converter.name="{converter["repository"]}:{converter["version"]}"'
+        not in postgres_dockerfile
+        or f'io.florabase.postgres.converter.digest="{converter["index_digest"]}"'
+        not in postgres_dockerfile
         or "ARG " in postgres_dockerfile
         # Users added by package scripts get the SOURCE_DATE_EPOCH day, not the build day.
         or f"-v fixed={pg['source_date_epoch'] // 86400} " not in postgres_dockerfile
@@ -455,8 +462,9 @@ def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
 
 
 def validate_postgres_identity(pg: dict[str, Any], repository: str = POSTGRES_REPOSITORY) -> None:
-    """The derived image is pinned by content; its upstream base is pinned and recorded too."""
+    """The derived image is pinned by content; its upstream base and converter are pinned too."""
     upstream = pg.get("upstream") or {}
+    converter = pg.get("converter") or {}
     if (
         set(pg)
         != {
@@ -468,9 +476,10 @@ def validate_postgres_identity(pg: dict[str, Any], repository: str = POSTGRES_RE
             "platform",
             "source_date_epoch",
             "upstream",
+            "converter",
         }
         or pg["repository"] != repository
-        or not re.fullmatch(r"18\.7-alpine3\.24-florabase\.[1-9][0-9]*", pg["version"])
+        or not re.fullmatch(r"19\.0-alpine3\.25-florabase\.[1-9][0-9]*", pg["version"])
         or pg["platform"] != "linux/amd64"
         or not DIGEST.fullmatch(pg["index_digest"])
         or not DIGEST.fullmatch(pg["platform_digest"])
@@ -487,8 +496,43 @@ def validate_postgres_identity(pg: dict[str, Any], repository: str = POSTGRES_RE
         or upstream["reference"]
         != f"{upstream['repository']}:{upstream['version']}@{upstream['index_digest']}"
         or not pg["version"].startswith(upstream["version"] + "-florabase.")
+        or set(converter)
+        != {"repository", "version", "reference", "index_digest", "platform_digest", "platform"}
+        or converter["repository"] != UPSTREAM_POSTGRES
+        or converter["platform"] != "linux/amd64"
+        or not re.fullmatch(r"18\.7-alpine3\.25", converter["version"])
+        or not DIGEST.fullmatch(converter["index_digest"])
+        or not DIGEST.fullmatch(converter["platform_digest"])
+        or converter["reference"]
+        != f"{converter['repository']}:{converter['version']}@{converter['index_digest']}"
     ):
         raise ValueError("invalid PostgreSQL identity")
+
+
+def require_postgres_latest_promotion_allowed(
+    pg: dict[str, Any],
+    *,
+    conversion_smoke_passed: bool,
+    latest_major: str = POSTGRES_LATEST_MAJOR,
+    require_smoke: bool = True,
+) -> None:
+    """Allow :latest to cross a PostgreSQL major only with the previous major's converter and passing smoke."""
+    if not pg["version"].startswith(latest_major + "."):
+        raise ValueError(
+            "refuse to move florabase-postgres:latest across PostgreSQL major versions"
+        )
+    if latest_major != POSTGRES_CONVERTER_FROM_MAJOR:
+        converter = pg.get("converter") or {}
+        if not str(converter.get("version", "")).startswith(POSTGRES_CONVERTER_FROM_MAJOR + "."):
+            raise ValueError(
+                "refuse to move florabase-postgres:latest across PostgreSQL major versions "
+                "without previous-major converter programs"
+            )
+        if require_smoke and not conversion_smoke_passed:
+            raise ValueError(
+                "refuse to move florabase-postgres:latest across PostgreSQL major versions "
+                "without a passing conversion smoke"
+            )
 
 
 @contextmanager
@@ -1495,7 +1539,7 @@ def prepare_release_assets(
     )
     channel = "prerelease" if "-" in version else "stable release"
     (output / "RELEASE.md").write_text(
-        f"Florabase {version}\n\nSource: {SOURCE}/commit/{sha}\n\nUse release-manifest.json for attested immutable digest references; the pair and PostgreSQL passed native amd64 registry-pull smoke and the pinned Trivy gate (HIGH/CRITICAL vulnerabilities and secrets); that gate is a single scanner, and findings it does not report are recorded in docs/security/beta-distribution-001/postgresql-image.md at this source revision. PostgreSQL is the Florabase-built {pg['version']} image ({pg['reference']}): derived from the official {pg['upstream']['reference']} with pinned Alpine package updates. The gosu executable remains in an upstream layer and is absent from the container filesystem. Install by deploying {INSTALL_COMPOSE} from this repository as described in docs/operate/installation.md at this source revision; it tracks the :latest tags, initializes a new installation and backs up before every upgrade. Note: florabase-postgres:latest can move to a rebuilt image within PostgreSQL {POSTGRES_LATEST_MAJOR} on manager updates (it never crosses a PostgreSQL major version automatically). This is a {channel}. Application images also keep their exact immutable version tag. Never overwrite this release or delete its image identities.\n"
+        f"Florabase {version}\n\nSource: {SOURCE}/commit/{sha}\n\nUse release-manifest.json for attested immutable digest references; the pair and PostgreSQL passed native amd64 registry-pull smoke, automated PostgreSQL 18 -> 19 conversion smoke, and the pinned Trivy gate (HIGH/CRITICAL vulnerabilities and secrets); that gate is a single scanner, and findings it does not report are recorded in docs/security/beta-distribution-001/postgresql-image.md at this source revision. PostgreSQL is the Florabase-built {pg['version']} image ({pg['reference']}): derived from the official {pg['upstream']['reference']} with pinned Alpine package updates and the PostgreSQL {pg['converter']['version']} converter ({pg['converter']['reference']}). The gosu executable remains in an upstream layer and is absent from the container filesystem. Install by deploying {INSTALL_COMPOSE} from this repository as described in docs/operate/installation.md at this source revision; it tracks the :latest tags, initializes a new installation and backs up before every upgrade. Note: florabase-postgres:latest moves to PostgreSQL {POSTGRES_LATEST_MAJOR} with automatic conversion from PostgreSQL {POSTGRES_CONVERTER_FROM_MAJOR} (preserving postgres/{POSTGRES_CONVERTER_FROM_MAJOR}/docker untouched) and never crosses to a later major version without verified converter programs. This is a {channel}. Application images also keep their exact immutable version tag. Never overwrite this release or delete its image identities.\n"
     )
     return release_asset_inventory(output)
 
