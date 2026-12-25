@@ -13,7 +13,7 @@ RUN python -m venv /opt/venv \
 COPY src ./src
 RUN /opt/venv/bin/pip install --no-deps --force-reinstall .
 
-FROM python:3.14-alpine@sha256:eb2c62658b8d51bff0acc408504b76521d02030de56a8a3c1e830083e89b89d2 AS builder
+FROM python:3.14-alpine3.25@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193 AS builder
 
 ENV PATH="/opt/venv/bin:$PATH" \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -27,7 +27,7 @@ RUN python -m venv /opt/venv \
 COPY src ./src
 RUN /opt/venv/bin/pip install --no-deps --force-reinstall .
 
-FROM python:3.14-alpine@sha256:eb2c62658b8d51bff0acc408504b76521d02030de56a8a3c1e830083e89b89d2 AS runtime
+FROM python:3.14-alpine3.25@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193 AS runtime
 
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -38,12 +38,12 @@ ENV PATH="/opt/venv/bin:$PATH" \
     FLORABASE_CORS_ORIGINS=[] \
     FLORABASE_ATTACHMENT_STORAGE_ROOT=/var/lib/florabase/data/media
 
-# Alpine fixes the pinned base predates: zlib (CVE-2026-4738, reported by Grype; Trivy does not
-# flag it), OpenSSL (CVE-2026-107494, CVE-2026-124709), BusyBox (CVE-2026-140044) and SQLite
-# (CVE-2026-119373, CVE-2026-119374, CVE-2026-119379; Python's sqlite3 module links it). Exact
-# versions fail the build once Alpine supersedes them; drop them when the base carries them.
+# Alpine fixes the pinned base predates: BusyBox (CVE-2026-124747, CVE-2026-38753, CVE-2025-60876,
+# CVE-2026-38755) and SQLite (CVE-2026-119586; Python's sqlite3 module links it). zlib and OpenSSL
+# fixes are already carried by the Alpine 3.25.1 base. Exact versions fail the build once Alpine
+# supersedes them; drop them when the base carries them.
 # pg_dump and pg_restore back up before every compose.yaml upgrade (ADR 0008).
-RUN apk add --no-cache zlib=1.4-r0 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 sqlite-libs=3.54.1-r1 postgresql18-client=18.7-r0 \
+RUN apk add --no-cache busybox=1.38.0-r13 busybox-binsh=1.38.0-r13 ssl_client=1.38.0-r13 sqlite-libs=3.54.1-r1 postgresql18-client=18.7-r1 \
     && addgroup -S -g 10001 florabase \
     && adduser -S -D -H -u 10001 -G florabase -h /app florabase \
     && install --directory --owner=10001 --group=10001 --mode=0700 /var/lib/florabase/attachments
