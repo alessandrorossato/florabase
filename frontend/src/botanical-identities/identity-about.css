@@ -253,7 +253,7 @@
     cursor: pointer;
   }
 
-  .identity-about__language-button:hover:not(:disabled):not(
+  .identity-about__language-button:hover:not([aria-disabled]):not(
       [aria-pressed="true"]
     ) {
     background: var(--surface-hover);
@@ -264,6 +264,11 @@
     background: var(--primary-subtle);
     color: var(--primary);
     font-weight: 600;
+  }
+
+  .identity-about__language-button[aria-disabled] {
+    color: var(--text-muted);
+    cursor: not-allowed;
   }
 
   .identity-about__languages p {

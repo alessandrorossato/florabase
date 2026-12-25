@@ -773,9 +773,15 @@ test("ENRICHMENT-009 keeps a note saved while an article is on its way", async (
   show();
   const group = await screen.findByRole("group", { name: "Article language" });
   await user.click(within(group).getByRole("button", { name: "English" }));
-  expect(
-    within(group).getByRole("button", { name: "Getting the article…" }),
-  ).toBeDisabled();
+  // A natively disabled button would drop the keyboard focus in a real browser.
+  const fetching = within(group).getByRole("button", {
+    name: "Getting the article…",
+  });
+  expect(fetching).toHaveAttribute("aria-disabled", "true");
+  expect(fetching).toBeEnabled();
+  expect(fetching).toHaveFocus();
+  await user.click(within(group).getByRole("button", { name: "Italian" }));
+  expect(putIdentityArticle).toHaveBeenCalledOnce();
   await user.click(screen.getByRole("button", { name: "Write a note" }));
   await user.type(screen.getByRole("textbox"), "Written meanwhile");
   await user.click(screen.getByRole("button", { name: /^Save/ }));

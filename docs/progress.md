@@ -26,6 +26,12 @@
   71 passed), `make api-check` (no drift), `make doc-links` (513 documents), and headless Chromium
   inspection of Settings and About at 1280 px and 360 px in light and dark modes (zero horizontal
   overflow). Canonical FULL gate left to review/delivery.
+- Review corrections (`feat/enrichment-010-2`): the language buttons use `aria-disabled` while an article
+  is fetched, because a disabled button lost the keyboard focus in a real browser; the demo read-only
+  test names the new button; the changelog has its own entry, so the beta.17 text stays as it was.
+- Review checks: the whole frontend suite, enrichment unit tests and all integration files on
+  disposable databases; the real app in a browser at 1024 px and 360 px, with an Arabic article, a
+  failed and a successful fetch.
 
 ## 2026-12-25 — Batch `beta17-c`: About part 2, shared maps, GBIF link names
 

@@ -58,9 +58,10 @@ export function IdentityArticleLanguages({
               type="button"
               className="identity-about__language-button"
               aria-pressed={isCurrent}
-              disabled={pending !== null}
+              // Not `disabled`: a disabled button drops the keyboard focus.
+              aria-disabled={pending !== null || undefined}
               onClick={() => {
-                if (isCurrent) return;
+                if (isCurrent || pending !== null) return;
                 if (isSaved) {
                   onRead(code);
                 } else {
