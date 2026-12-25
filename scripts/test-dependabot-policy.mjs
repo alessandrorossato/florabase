@@ -120,7 +120,7 @@ assert.match(
 );
 assert.match(
   readFileSync(path.join(root, "backend/Dockerfile"), "utf8"),
-  /^FROM python:3\.14-alpine@/m,
+  /^FROM python:3\.14-alpine3\.25@/m,
 );
 assert.match(
   readFileSync(path.join(root, "backend/pyproject.toml"), "utf8"),

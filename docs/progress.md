@@ -11,6 +11,30 @@
 - Review of `fix/test-reliability`: the new field capture test fails on the old provider and passes on the new
   one. Each joined source passed types, lint, format and the whole frontend suite.
 
+## 2026-12-25 — Backend production image moved to Alpine 3.25 (`fix/alpine-3-25-backend`)
+
+- Moved `backend/Dockerfile` (`builder` and `runtime` stages) and `release/inputs.json` (`base_images.python`) from
+  `python:3.14-alpine@sha256:eb2c62658b8d51bff0acc408504b76521d02030de56a8a3c1e830083e89b89d2` to
+  `python:3.14-alpine3.25@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193`
+  (Python 3.14.11 on Alpine 3.25.1; multi-arch index covering `linux/amd64` and `linux/arm64/v8`). Left the
+  Debian development stage, `postgres/Dockerfile` and `frontend/Dockerfile` unchanged.
+- Rebuilt the `apk add` pin list for Alpine 3.25 (`x86_64` and `aarch64` verified identical in `v3.25/main`):
+  dropped `zlib=1.4-r0`, `libssl3=3.5.10-r0` and `libcrypto3=3.5.10-r0` (already in the Alpine 3.25.1 base);
+  pinned `busybox=1.38.0-r13`, `busybox-binsh=1.38.0-r13`, `ssl_client=1.38.0-r13` (base has `1.38.0-r9`; `r13`
+  fixes `CVE-2026-124747`, `CVE-2026-38753`, `CVE-2025-60876`, `CVE-2026-38755`), `sqlite-libs=3.54.1-r1` (base
+  has `3.54.1-r0`; `r1` fixes `CVE-2026-119586`), and `postgresql18-client=18.7-r1` (staying on PostgreSQL 18
+  client until Lot 3). Updated `scripts/test-dependabot-policy.mjs` for the explicit `alpine3.25` tag. No
+  Alembic migration and no API change.
+- Checks: all locked Python packages resolve from wheels (`--only-binary=:all: --require-hashes`) on `amd64`
+  and via `pip --dry-run` for `musllinux_1_1_aarch64`/`musllinux_1_2_aarch64` (native `scripts/arm64-images.py`
+  not run on this `linux/amd64` host); before/after `compose.yaml` comparison shows image size 251.8 MiB →
+  245.5 MiB (−6.3 MiB), idle backend memory 140.1 MiB → 140.1 MiB, start wait 13.10 s → 13.06 s, ready 13.28 s →
+  13.21 s; runtime smoke verified first install, sign-in, photo upload + thumbnail, WFO SQLite 3.54.1 builder +
+  hardened reader, and `pg_dump` + `pg_restore --list` (666 entries, PostgreSQL 18.7); `make check`,
+  `make workflow-check`, `make test-integration` (1,113 passed, 72 skipped), and `make release-preflight-local`
+  (Trivy: 0 CRITICAL, 0 HIGH across `backend` [alpine 3.25.1 + python-pkg], `frontend` [alpine 3.24.4], and
+  `postgresql` [alpine 3.24.4]). Canonical FULL left to the batch.
+
 ## 2026-12-25 — v0.1.0-beta.17 publication record
 
 - On `docs/beta-17-publication` from `origin/main` `bc276928` (writer `claude-pub17`; docs only).
