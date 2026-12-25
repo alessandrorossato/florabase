@@ -2,6 +2,26 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — v0.1.0-beta.17 release preparation
+
+- On `docs/beta-17-prep` from `origin/main` `9d70d400` (writer `claude-beta17-prep`; no new migration).
+  `make release-set-version VERSION=0.1.0-beta.17 WRITE_UPGRADE_FROM=1` moves every version surface
+  and the public API snapshot to `0.1.0-beta.17`, and the upgrade source to `0.1.0-beta.16` at Alembic
+  `20261220_0063`; `make api-generate` refreshed `openapi.json`.
+- `CHANGELOG.md`: the Unreleased entries become `v0.1.0-beta.17 — 2026-12-25`, with the three migrations
+  and the upgrade steps. What's new has six highlights, and the README names the **About** tab.
+- Release drills with production images of this preparation: `v0.1.0-beta.16` with a copy of the DEV data
+  from before beta.17, and `v0.1.0-beta.15` with seeded data. Each was updated through the three
+  migrations with no row count changed, rolled back from the automatic pre-upgrade dump and restored
+  into an empty installation with identical table contents and photos. Not covered: a real NAS and a
+  real phone.
+- Progress rotation: milestones before the `v0.1.0-beta.16` release preparation moved verbatim to
+  [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md).
+- Checks: static checks, 2,405 frontend tests, 2,065 backend unit tests, 1,113 integration tests and the
+  workflow tests passed. One workflow test about interrupting the gate failed once, when the tests ran
+  in a background job, and passed when repeated in the foreground.
+- Not published: the tag, the image workflow and the publication record follow the merge.
+
 ## 2026-12-25 — Batch `beta17-e`: adjustments from the pass on DEV
 
 - Sources, stacked in this order: `fix/dev-i18n-catalogs`, `fix/record-wfo-link-main` and
