@@ -1,6 +1,7 @@
 import {
   createIntl,
   createIntlCache,
+  ReactIntlErrorCode,
   type IntlShape,
   type MessageFormatElement,
   type PrimitiveType,
@@ -40,9 +41,14 @@ export interface Translate<Keys extends string> {
 const cache = createIntlCache();
 let intl: IntlShape | undefined;
 
-function onError(error: Error): void {
-  // An English catalog message that fails to format is a bug: fail loudly outside production.
-  if (import.meta.env.PROD) console.error(error);
+function onError(error: Error & { code?: unknown }): void {
+  // An English catalog message that fails to format is a bug: fail loudly outside production. A
+  // missing one also fails the tests, but it must not take a whole page down for whoever tries the
+  // development version: the message shows its key instead.
+  const missing =
+    error.code === ReactIntlErrorCode.MISSING_TRANSLATION &&
+    import.meta.env.MODE !== "test";
+  if (import.meta.env.PROD || missing) console.error(error);
   else throw error;
 }
 

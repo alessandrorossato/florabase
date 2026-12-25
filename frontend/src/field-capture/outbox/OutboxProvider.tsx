@@ -115,6 +115,19 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
   const [pausedForAuth, setPausedForAuth] = useState(false);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
 
+  // Sending goes on after this provider is gone (the queue must not stop halfway), but it then has no
+  // screen to update. Declared before the effects that start work, so it is set when they run.
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const whenMounted = useCallback((update: () => void) => {
+    if (mountedRef.current) update();
+  }, []);
+
   const flushingRef = useRef(false);
   const rerunRequestedRef = useRef(false);
   const scopeRef = useRef<OutboxScope | null>(scope);
@@ -134,16 +147,20 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
         scopeRef.current &&
         makeScopeKey(scopeRef.current) === makeScopeKey(active)
       ) {
-        setEntries(list);
-        setStorageUnavailable(false);
+        whenMounted(() => {
+          setEntries(list);
+          setStorageUnavailable(false);
+        });
       }
     } catch (error: unknown) {
-      if (error instanceof OutboxUnavailableError) {
-        setStorageUnavailable(true);
-      }
-      setEntries([]);
+      whenMounted(() => {
+        if (error instanceof OutboxUnavailableError) {
+          setStorageUnavailable(true);
+        }
+        setEntries([]);
+      });
     }
-  }, []);
+  }, [whenMounted]);
 
   const runFlush = useCallback(
     async (options: { ignoreBackoff?: boolean; onlyEntryId?: string } = {}) => {
@@ -174,7 +191,9 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
             csrfToken: authRef.current.csrfToken,
             capability: authRef.current.capability,
             onUnauthorized: () => {
-              setPausedForAuth(true);
+              whenMounted(() => {
+                setPausedForAuth(true);
+              });
               onUnauth();
             },
             ignoreBackoff,
@@ -183,11 +202,13 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
               void refresh();
             },
           });
-          if (result.pausedForAuth) {
-            setPausedForAuth(true);
-          } else if (result.acquiredLock) {
-            setPausedForAuth(false);
-          }
+          whenMounted(() => {
+            if (result.pausedForAuth) {
+              setPausedForAuth(true);
+            } else if (result.acquiredLock) {
+              setPausedForAuth(false);
+            }
+          });
           await refresh();
           if (
             !shouldRerun() ||
@@ -202,14 +223,18 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
         }
       } catch (error: unknown) {
         if (error instanceof OutboxUnavailableError) {
-          setStorageUnavailable(true);
+          whenMounted(() => {
+            setStorageUnavailable(true);
+          });
         }
       } finally {
         flushingRef.current = false;
-        setFlushing(false);
+        whenMounted(() => {
+          setFlushing(false);
+        });
       }
     },
-    [refresh],
+    [refresh, whenMounted],
   );
 
   // Startup / scope change: recover stuck sending rows (if offline), prune sent, refresh, and flush if online.

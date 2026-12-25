@@ -13,7 +13,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "test": "vitest run --configLoader runner",
-    "lint": "eslint . --max-warnings 0 && pnpm lint:css",
+    "lint": "eslint . --max-warnings 0 --concurrency 2 && pnpm lint:css",
     "lint:css": "node scripts/stylelint-ratchet.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

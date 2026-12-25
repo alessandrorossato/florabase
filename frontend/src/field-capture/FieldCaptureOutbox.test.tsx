@@ -276,6 +276,82 @@ describe("FIELD-OUTBOX-001 UI flows", () => {
     expect(stored[0].idempotencyKey).toBe(firstKey);
   });
 
+  it("finishes sending after its screen is gone without updating it", async () => {
+    let answer: (error: Error) => void = () => undefined;
+    vi.mocked(createFieldCapture).mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          answer = reject;
+        }),
+    );
+    const waiting: CaptureOutboxEntry = {
+      id: "e-late",
+      serverUrl: SCOPE.serverUrl,
+      userId: SCOPE.userId,
+      kind: "capture",
+      idempotencyKey: "idem-late",
+      payload: {
+        material: "seed_lot",
+        identity: {
+          new: {
+            scientific_name: "Aloe vera",
+            cultivar_name: null,
+            common_name: null,
+            wfo: null,
+          },
+        },
+        captured_on: { precision: "day", year: 2026, month: 12, day: 6 },
+        position: null,
+        collector: null,
+        collector_number: null,
+        material_type: null,
+        quantity: null,
+        label: null,
+        location_id: null,
+        notes: null,
+      },
+      displaySpeciesName: "Aloe vera",
+      status: "pending",
+      createdAt: "2026-12-06T10:00:00.000Z",
+      updatedAt: "2026-12-06T10:00:00.000Z",
+      attempts: 0,
+      nextAttemptAt: null,
+      lastError: null,
+    };
+    await enqueueOutboxEntry(waiting);
+    const { unmount } = render(
+      <AuthContext.Provider value={makeAuth("authenticated")}>
+        <FieldOutboxProvider>
+          <p>Shell</p>
+        </FieldOutboxProvider>
+      </AuthContext.Provider>,
+    );
+    await waitFor(() => {
+      expect(createFieldCapture).toHaveBeenCalledTimes(1);
+    });
+    unmount();
+
+    // React reads window.event for every state update, also one it then ignores. When the test page
+    // had already been torn down, that read was the "window is not defined" that failed CI at random.
+    const stateUpdate = vi.fn(() => undefined);
+    Object.defineProperty(window, "event", {
+      configurable: true,
+      get: stateUpdate,
+    });
+    try {
+      answer(new TypeError("Failed to fetch"));
+      await waitFor(async () => {
+        const [entry] = await listOutboxEntries(SCOPE);
+        expect(entry.status).toBe("pending");
+        expect(entry.attempts).toBe(1);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(stateUpdate).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "event");
+    }
+  });
+
   it("renders FieldOutboxScreen with Edit / Discard for 422 and Discard photo only for 410", async () => {
     const user = userEvent.setup();
     const entry422: CaptureOutboxEntry = {

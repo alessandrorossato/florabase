@@ -74,6 +74,21 @@
   and Prettier; the four new tests that matter fail on the old code; the same requests against the
   real API in `test_enrichment_diagnostics.py` (4 passed). The canonical FULL gate is left to the batch.
 
+## 2026-12-25 — Steadier and quicker checks (`fix/test-reliability`)
+
+- From the test audit of 25 December. The field capture queue no longer updates its screen after that
+  screen is gone: the late update was the `window is not defined` that failed main quality on 23
+  December. Sending still finishes. A new test fails on the old code.
+- Component tests now clean up after themselves in one place (`src/test/setup.ts`); nine files did not.
+- A message missing from a catalog still fails the tests, but in the development version it shows its key
+  and an error in the console instead of closing the whole page.
+- Every backend change in the `affected` tier now also runs the sign-in, read-only demo and list order
+  tests (`backend_invariant_tests`). FULL already ran them.
+- ESLint uses two workers: 83 instead of 164 seconds on a four-core machine, with about 4.5 GB of memory.
+- Checks, outside the project containers on Node 24 and Python 3.14: all 2,399 frontend tests, types,
+  lint, format, production build, verification impact (47 tests) and the selected backend unit tests.
+  Not run: PostgreSQL integration tests, the other workflow suites and FULL.
+
 ## 2026-12-25 — Batch `beta17-c`: About part 2, shared maps, GBIF link names
 
 - Sources, stacked in this order: `feat/enrichment-009-lot2-main`, `feat/maps-shared-base-main` and
