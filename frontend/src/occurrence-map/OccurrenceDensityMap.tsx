@@ -8,7 +8,8 @@ import {
 } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { mapRuntimeConfig } from "../provenance-map/config";
-import { addBasemap } from "../maps/basemap";
+import { addBasemap, type BasemapController } from "../maps/basemap";
+import { SatelliteNotice } from "../maps/SatelliteNotice";
 import { openCarried, trackMap } from "../maps/viewport";
 import {
   DensityGridLayer,
@@ -37,6 +38,7 @@ export function OccurrenceDensityMap({
   const mapRef = useRef<LeafletMap | null>(null);
   const overlayRef = useRef<DensityGridLayer | null>(null);
   const onlineRef = useRef<TileLayer | null>(null);
+  const basemapRef = useRef<BasemapController | null>(null);
   // Framing reads the bounds current at map creation; later refreshes keep the viewport.
   const boundsRef = useRef(bounds);
   useEffect(() => {
@@ -46,6 +48,7 @@ export function OccurrenceDensityMap({
   const [basemapErrors, setBasemapErrors] = useState(0);
   const [online, setOnline] = useState(false);
   const [localMapError, setLocalMapError] = useState(false);
+  const [satelliteUnavailable, setSatelliteUnavailable] = useState(false);
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -80,9 +83,18 @@ export function OccurrenceDensityMap({
       'Occurrence data: <a href="https://www.gbif.org" rel="noreferrer">GBIF.org</a> and contributing publishers',
     );
     const basemap = new AbortController();
-    addBasemap(map, basemap.signal).catch(() => {
-      if (!basemap.signal.aborted) setLocalMapError(true);
-    });
+    addBasemap(map, basemap.signal, {
+      onSatelliteStatus: (status) => {
+        if (!basemap.signal.aborted)
+          setSatelliteUnavailable(status === "unavailable");
+      },
+    })
+      .then((controller) => {
+        if (!basemap.signal.aborted) basemapRef.current = controller;
+      })
+      .catch(() => {
+        if (!basemap.signal.aborted) setLocalMapError(true);
+      });
     const observer =
       typeof ResizeObserver === "undefined"
         ? null
@@ -93,6 +105,7 @@ export function OccurrenceDensityMap({
     observer?.observe(container);
     return () => {
       basemap.abort();
+      basemapRef.current = null;
       observer?.disconnect();
       untrack();
       map.remove();
@@ -137,6 +150,12 @@ export function OccurrenceDensityMap({
   return (
     <>
       <div className="occurrence-layer-status" aria-live="polite">
+        <SatelliteNotice
+          unavailable={satelliteUnavailable}
+          onRetry={() => {
+            basemapRef.current?.retrySatellite();
+          }}
+        />
         {basemapErrors > 0 && (
           <div className="notice" role="status">
             <p>{t("occurrenceDensityMap.onlineBasemapTilesAreIncomplete")}</p>

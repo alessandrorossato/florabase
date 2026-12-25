@@ -60,6 +60,15 @@ const sources = [
       "https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-details/",
   },
   {
+    name: t("dataSourcesScreen.nasaGibs"),
+    use: t("dataSourcesScreen.nasaGibsUse"),
+    access: t("dataSourcesScreen.nasaGibsAccess"),
+    licence: t("dataSourcesScreen.publicDomain"),
+    where: "#/map",
+    website: "https://www.earthdata.nasa.gov/gibs",
+    dataset: "https://nasa-gibs.github.io/gibs-api-docs/access-basics/#wmts",
+  },
+  {
     name: "GeoNames",
     use: t("dataSourcesScreen.townSearchForProvenanceSites"),
     access: t("dataSourcesScreen.bundledWithFlorabaseWorksOffline"),
@@ -253,6 +262,9 @@ export function DataSourcesScreen() {
             </tbody>
           </table>
         </div>
+        <p className="field-help">
+          {t("dataSourcesScreen.nasaGibsAcknowledgement")}
+        </p>
       </SettingsGroup>
       {isAuthenticated && <AutomaticSourcesPanel readOnly={demoReadOnly} />}
       {!demoReadOnly && <CommonNamesLanguagePanel />}
