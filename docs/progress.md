@@ -11,6 +11,15 @@
 - Checks: with Vite running, a text added to a catalog is served after the change and was not before it;
   types, lint and i18n tests pass.
 
+## 2026-12-25 — The three maps zoom with the wheel and keep their land color
+
+- Found by the operator on DEV. Past zoom 4 the relief fades out; the plain land under it used the
+  panel color, almost black in the dark theme. The new token `--map-land` is the relief's average land in each
+  appearance. The wheel zoomed only Collection origins; it now zooms all three Geography pages and still
+  scrolls an identity's page. The density colors were raised: the lowest class had 1.0:1 on the dark land.
+- Checks: the map tests, with the wheel on and off, typecheck, lint, and a real browser with both
+  appearances from zoom 3 to 8. No API, migration or data change.
+
 ## 2026-12-25 — Batch `beta17-c`: About part 2, shared maps, GBIF link names
 
 - Sources, stacked in this order: `feat/enrichment-009-lot2-main`, `feat/maps-shared-base-main` and

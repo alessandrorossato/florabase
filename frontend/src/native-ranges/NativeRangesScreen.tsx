@@ -616,6 +616,7 @@ function OverviewPanel({
         {t("nativeRangesScreen.collectionOverviewCapitalized")}
       </h3>
       <NativeCoverageMap
+        wheelZoom
         hoverPhotos={hoverPhotos}
         territoryPhotos={(code) => (
           <TerritoryPhotos code={code} filters={filters} />
@@ -716,6 +717,7 @@ function SelectedPanel({
         </RangeMessage>
       ) : (
         <NativeCoverageMap
+          wheelZoom
           hoverPhotos={hoverPhotos}
           territorySelection={territorySelection}
           territories={territories}
@@ -825,6 +827,7 @@ function ComparisonPanel({
         {t("nativeRangesScreen.selectedSpeciesComparisonCapitalized")}
       </h3>
       <NativeCoverageMap
+        wheelZoom
         hoverPhotos={hoverPhotos}
         territorySelection={territorySelection}
         territories={territories}

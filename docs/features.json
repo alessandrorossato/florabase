@@ -4133,7 +4133,7 @@
       "acceptance_criteria": [
         "DMS conversion returns at most 6 decimals (41°39'09.2\"N 12°33'37.7\"E gives 41.652556, 12.560472) and provenance site and field capture coordinates with more decimals are rounded to 6 on the server instead of refused",
         "Choosing a WFO candidate shows Review exact source taxon above the candidate list and moves focus to it, so Confirm taxonomy link is visible without scrolling the inspector",
-        "GBIF transport errors (closed connections included) become the provider's temporarily unavailable error instead of a 500; the occurrence overlay never requests tiles outside the Web Mercator world (noWrap + bounds), the map keeps to one world and the mouse wheel scrolls the page",
+        "GBIF transport errors (closed connections included) become the provider's temporarily unavailable error instead of a 500; the occurrence overlay never requests tiles outside the Web Mercator world (noWrap + bounds), the map keeps to one world and the mouse wheel scrolls the page (on the Geography page it zooms since v0.1.0-beta.17)",
         "New supplier hides the directory and its results and gives the form the full width",
         "Purchase context ticks Use Order date as acquisition date by default when the seed lot date is unknown (date action copy), as it already does for an unknown supplier",
         "The identity cover dialog marks the selected source (segmented control), Source/page URL is optional (the image URL is used as its source) and Media lists Identity covers; the external-image privacy confirmation stays while the server can fall back to an external reference",

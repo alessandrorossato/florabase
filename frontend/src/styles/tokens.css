@@ -84,12 +84,14 @@
     --native-count-low: #b5cdc0;
     --native-count-mid: #729f86;
     --native-count-high: #2f684f;
+    /* The bundled relief's average land, for zooms where the relief gives way. */
+    --map-land: #e3e6df;
     /* MAPS-DISTRIBUTION-002: GBIF recording density classes 1..5 (amber to plum, never green). */
-    --occurrence-density-1: #f2d49b;
-    --occurrence-density-2: #e8a466;
-    --occurrence-density-3: #cf6a5c;
-    --occurrence-density-4: #9e2f63;
-    --occurrence-density-5: #5a0f5e;
+    --occurrence-density-1: #e9b04f;
+    --occurrence-density-2: #d9843f;
+    --occurrence-density-3: #c0524c;
+    --occurrence-density-4: #922a5e;
+    --occurrence-density-5: #560e5a;
 
     /* System tokens added for Field Ledger. Defaults reproduce UI Foundation exactly, so the
      Botanical, Herbarium and Mineral palettes render as before; Field Ledger overrides them. */
@@ -402,11 +404,12 @@
     --native-count-low: #547764;
     --native-count-mid: #77a58a;
     --native-count-high: #8dc5a3;
-    --occurrence-density-1: #5b3a4f;
-    --occurrence-density-2: #8c4561;
-    --occurrence-density-3: #c4645f;
-    --occurrence-density-4: #e69b6c;
-    --occurrence-density-5: #ffd894;
+    --map-land: #434540;
+    --occurrence-density-1: #82547a;
+    --occurrence-density-2: #b36082;
+    --occurrence-density-3: #d77d79;
+    --occurrence-density-4: #ebaa80;
+    --occurrence-density-5: #ffdd9e;
   }
 
   /* Safe CSS-only fallback when the blocking bootstrap cannot run. */
@@ -436,11 +439,12 @@
       --overlay-backdrop: rgb(0 0 0 / 64%);
       --elevation-overlay:
         0 0 0 1px rgb(255 255 255 / 7%), 0 4px 14px rgb(0 0 0 / 20%);
-      --occurrence-density-1: #5b3a4f;
-      --occurrence-density-2: #8c4561;
-      --occurrence-density-3: #c4645f;
-      --occurrence-density-4: #e69b6c;
-      --occurrence-density-5: #ffd894;
+      --map-land: #434540;
+      --occurrence-density-1: #82547a;
+      --occurrence-density-2: #b36082;
+      --occurrence-density-3: #d77d79;
+      --occurrence-density-4: #ebaa80;
+      --occurrence-density-5: #ffdd9e;
     }
   }
 
@@ -469,6 +473,7 @@
       --warning-border: #000000;
       --danger-border: #000000;
       --info: #000000;
+      --map-land: #ffffff;
       --occurrence-density-1: #d9d9d9;
       --occurrence-density-2: #b3b3b3;
       --occurrence-density-3: #808080;
@@ -500,6 +505,7 @@
       --warning-border: ButtonText;
       --danger-border: ButtonText;
       --info: LinkText;
+      --map-land: Canvas;
       /* Canvas ignores forced colours; the legend's range labels carry the classes. */
       --occurrence-density-1: Highlight;
       --occurrence-density-2: Highlight;
