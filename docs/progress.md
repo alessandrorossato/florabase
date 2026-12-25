@@ -14,6 +14,20 @@
   GBIF link that came from a merged duplicate gets the survivor's name history.
 - The operator tries this version on DEV before `v0.1.0-beta.17` is published.
 
+## 2026-12-25 — Add species links the WFO name picked (`fix/record-wfo-link`)
+
+- Record, Add species called two addresses the backend never had (`/taxonomy/status` and
+  `/taxonomy-link`, since PR #280), and its test mocked one of them. It now reads the identity's
+  taxonomy after saving and confirms the name picked, unless the server already linked it: saving an
+  identity runs the local WFO source, so a first link would be refused with `409`.
+- Species saved before: a certain match was linked when saved. Recheck uses the same rules, so it links
+  what was missed only because WFO was not ready, and lists names with several matches for review.
+- `src/api/addresses.test.ts` checks that every `/api/v1/` address written in the frontend is in the
+  generated declarations. No migration and no API change.
+- Checks: frontend `src/api`, `src/record`, `src/taxonomy` and `src/reference-catalog`, types, ESLint
+  and Prettier; the four new tests that matter fail on the old code; the same requests against the
+  real API in `test_enrichment_diagnostics.py` (4 passed). The canonical FULL gate is left to the batch.
+
 ## 2026-12-25 — A late page title no longer takes focus back
 
 - PR #324 failed GitHub quality once on `App.test.tsx` "desktop rail opens workspaces", as PR #310 had.
