@@ -439,9 +439,7 @@ def run_portable_smoke(
         )
 
 
-def run_postgres_conversion_smoke(
-    root: Path, refs: dict[str, str], log_path: Path
-) -> None:
+def run_postgres_conversion_smoke(root: Path, refs: dict[str, str], log_path: Path) -> None:
     """Prove published beta.17 (PG 18) converts cleanly to the candidate PG 19 images."""
     with log_path.open("w") as log:
         run_smoke_process(

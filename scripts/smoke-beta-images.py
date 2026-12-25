@@ -61,7 +61,9 @@ def check_postgres_image(reference: str, pg: dict[str, Any]) -> None:
         or "PostgreSQL) 19.0" not in files
         or "PostgreSQL) 18.7" not in files
     ):
-        raise ValueError("PostgreSQL image must run as 70 without gosu (19.0 + 18.7 converter): " + files)
+        raise ValueError(
+            "PostgreSQL image must run as 70 without gosu (19.0 + 18.7 converter): " + files
+        )
     # Every entry point, including overridden ones, refuses root before touching the disk.
     for entrypoint in (
         [],

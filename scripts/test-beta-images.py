@@ -2578,7 +2578,9 @@ class SharedPublicationTests(unittest.TestCase):
         # Allowed only when converter programs AND passing conversion smoke are present.
         beta_release.require_postgres_latest_promotion_allowed(pg, conversion_smoke_passed=True)
         with self.assertRaises(ValueError):
-            beta_release.require_postgres_latest_promotion_allowed(pg, conversion_smoke_passed=False)
+            beta_release.require_postgres_latest_promotion_allowed(
+                pg, conversion_smoke_passed=False
+            )
         without_converter = copy.deepcopy(pg)
         without_converter.pop("converter", None)
         with self.assertRaises(ValueError):

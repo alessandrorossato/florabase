@@ -487,7 +487,7 @@ On `fix/deps-2026-12d` from `origin/main` `874a2f26` (no product change, no migr
   `library/postgres` `>=20, <21` (so PostgreSQL 21 is proposed again when ready), enforced by
   `scripts/test-dependabot-policy.mjs`.
 - **Embedded 18.7 converter:** `postgres/Dockerfile` copies the PostgreSQL 18.7 binaries from
-  `postgres:18.7-alpine3.25` into `/opt/postgresql-18/` for automatic 18-to-19 conversion. Because
+  the official PostgreSQL 18.7 Alpine 3.25 image into `/opt/postgresql-18/` for automatic 18-to-19 conversion. Because
   Trivy does not inspect copied binaries, the converter version and digest are pinned in
   `release/inputs.json` and `postgres/Dockerfile` labels and must follow upstream 18.x security
   releases alongside 19.x.

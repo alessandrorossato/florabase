@@ -34,6 +34,7 @@ EXCLUDED_FILES: frozenset[str] = frozenset(
 # Deliberately invented test values and intentional PG 18.7 converter/beta.17 references
 # (path -> exact allowed matches).
 EXCLUDED_TEST_VALUES: dict[str, frozenset[str]] = {
+    "docs/operate/installation.md": frozenset({"florabase-postgres:18.7-alpine3.24-florabase.10"}),
     "postgres/Dockerfile": frozenset({"postgres:18.7-alpine3.25"}),
     "release/inputs.json": frozenset({"postgres:18.7-alpine3.25"}),
     "release/manifest.schema.json": frozenset({"postgres:18"}),

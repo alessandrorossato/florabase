@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -446,8 +445,13 @@ def smoke_dev_postgres_18_to_19(repository: Repository) -> None:
             )
             dumps = list(backup_dir.glob("florabase-dev-pg18-*.dump"))
             atts = list(backup_dir.glob("florabase-dev-pg18-*.attachments.tar"))
-            require(len(dumps) == 1 and dumps[0].stat().st_size > 0, f"missing DEV dump backup: {dumps}")
-            require(len(atts) == 1 and atts[0].stat().st_size > 0, f"missing DEV attachment backup: {atts}")
+            require(
+                len(dumps) == 1 and dumps[0].stat().st_size > 0, f"missing DEV dump backup: {dumps}"
+            )
+            require(
+                len(atts) == 1 and atts[0].stat().st_size > 0,
+                f"missing DEV attachment backup: {atts}",
+            )
 
             # 3. dev-up's volume guard must now pass, and official PG 19 must serve the converted row.
             fixture_env.require_dev_postgres_major()
@@ -528,7 +532,9 @@ def smoke_dev_postgres_18_to_19(repository: Repository) -> None:
             for cname in (pg18_container, pg19_container):
                 subprocess.run(["docker", "rm", "-f", cname], capture_output=True, check=False)
             for vname in (pg_volume, att_volume):
-                subprocess.run(["docker", "volume", "rm", "-f", vname], capture_output=True, check=False)
+                subprocess.run(
+                    ["docker", "volume", "rm", "-f", vname], capture_output=True, check=False
+                )
 
 
 if __name__ == "__main__":
