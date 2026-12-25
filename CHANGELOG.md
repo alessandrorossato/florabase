@@ -53,6 +53,8 @@ you wrote. Returning to beta.16 means restoring the backup taken before the upda
 
 ### Fixed
 
+- **Enrichment shows the state of every source again** when the list has a very long name without spaces:
+  the name now goes onto more lines instead of pushing the sources off the screen.
 - **Native ranges on a phone or a narrow window:** the controls above the map wrap onto more lines
   when there is no room for them.
 - **Maps no longer turn almost black when you zoom in** with the dark theme: the land keeps the color it

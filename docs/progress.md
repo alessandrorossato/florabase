@@ -2,6 +2,14 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), and milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — A long name no longer hides the Enrichment sources (`fix/enrichment-sources-visible`)
+
+- Found by the operator on DEV: Explore > Enrichment listed only the names. The sources were still in
+  the table, but a Golden name of 255 characters without spaces widened the name column past the screen,
+  with the scroll bar below the last row. Names in that column now break. CSS only.
+- Checks: a real browser with six sources and a 254-character name, at 1850 px (all sources fit) and 390 px
+  (cards, no overflow); the page's tests. At 1280 px with the side panel open the table still scrolls sideways.
+
 ## 2026-12-25 — DEV picks up changed interface texts (`fix/dev-i18n-catalogs`)
 
 - After an update with DEV running, Vite kept serving the old compiled text catalogs, so pages with a
