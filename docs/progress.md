@@ -13,6 +13,9 @@
 - After the operator's first try-out: the online enrichment question waits until the tour is closed (or is known
   not to start), and three steps were added to each journey: a finished sowing, **Media** and **Orders** in the
   demo (10 steps), **Schedule**, **Print labels** and **Import / Export** at first sign-in (8 steps).
+- After the second try-out the journeys also cover workflows, enrichment, acquisitions and an example Collection
+  section: 14 steps in the demo, 11 at first sign-in. The demo shows enrichment through the fig's saved article
+  and workflows through the Journal, because **Record** is closed to visitors and its enrichment table is empty.
 - Checks: types, lint, format and the whole frontend suite. Canonical FULL left to the batch. Not tried on an
   Android device.
 

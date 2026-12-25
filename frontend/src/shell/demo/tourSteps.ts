@@ -101,6 +101,14 @@ export function buildDemoTourSteps(
       hint: t("demoTour.todayHint"),
     },
     {
+      id: "section",
+      href: "#/plants?view=gallery",
+      workspaceLabel: t("demoTour.collectionPlants"),
+      title: t("demoTour.sectionTitle"),
+      body: t("demoTour.sectionBody"),
+      hint: t("demoTour.sectionHint"),
+    },
+    {
       id: "identity",
       href: targets.figIdentityId
         ? `#/identities/${targets.figIdentityId}`
@@ -109,6 +117,16 @@ export function buildDemoTourSteps(
       title: t("demoTour.identityTitle"),
       body: t("demoTour.identityBody"),
       hint: t("demoTour.identityHint"),
+    },
+    {
+      id: "enrichment",
+      href: targets.figIdentityId
+        ? `#/identities/${targets.figIdentityId}?tab=about`
+        : "#/enrichment",
+      workspaceLabel: t("demoTour.exploreEnrichment"),
+      title: t("demoTour.enrichmentTitle"),
+      body: t("demoTour.enrichmentBody"),
+      hint: t("demoTour.enrichmentHint"),
     },
     {
       id: "plant",
@@ -155,6 +173,14 @@ export function buildDemoTourSteps(
       hint: t("demoTour.geographyHint"),
     },
     {
+      id: "workflows",
+      href: "#/events",
+      workspaceLabel: t("demoTour.activityJournal"),
+      title: t("demoTour.workflowsTitle"),
+      body: t("demoTour.workflowsBody"),
+      hint: t("demoTour.workflowsHint"),
+    },
+    {
       id: "schedule",
       href: "#/schedule",
       workspaceLabel: t("demoTour.activitySchedule"),
@@ -169,6 +195,14 @@ export function buildDemoTourSteps(
       title: t("demoTour.ordersTitle"),
       body: t("demoTour.ordersBody"),
       hint: t("demoTour.ordersHint"),
+    },
+    {
+      id: "acquisitions",
+      href: "#/acquisitions",
+      workspaceLabel: t("demoTour.sourcingAcquisitions"),
+      title: t("demoTour.acquisitionsTitle"),
+      body: t("demoTour.acquisitionsBody"),
+      hint: t("demoTour.acquisitionsHint"),
     },
     {
       id: "finish",

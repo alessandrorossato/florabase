@@ -96,7 +96,7 @@ describe("FirstSignInTourTrigger", () => {
     vi.restoreAllMocks();
   });
 
-  it("starts automatically on an empty server and walks through all 8 steps", async () => {
+  it("starts automatically on an empty server and walks through all 11 steps", async () => {
     const { auth } = await acquireTestAuth({
       session: { owner: true, demo_readonly: false },
     });
@@ -119,11 +119,14 @@ describe("FirstSignInTourTrigger", () => {
 
     const expectedRoutes = [
       "#/dashboard",
-      "#/dashboard",
+      "#/record",
       "#/collection",
+      "#/plants",
+      "#/enrichment",
+      "#/data-sources",
+      "#/sourcing",
       "#/schedule",
       "#/labels",
-      "#/data-sources",
       "#/import-export",
       "#/dashboard",
     ];

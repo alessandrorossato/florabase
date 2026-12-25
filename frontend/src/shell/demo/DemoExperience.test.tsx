@@ -172,14 +172,18 @@ describe("DemoExperience", () => {
 
     const expectedHrefs = [
       "#/dashboard",
+      "#/plants?view=gallery",
       "#/identities/id-fig-dottato",
+      "#/identities/id-fig-dottato?tab=about",
       "#/plants/plant-fig-mother",
       "#/lineage/plant/plant-fig-mother",
       "#/sowings/sow-tom",
       "#/media",
       "#/geography/species-distribution?identity=id-fig-dottato",
+      "#/events",
       "#/schedule",
       "#/orders",
+      "#/acquisitions",
       "#/dashboard",
     ];
 
@@ -215,11 +219,11 @@ describe("DemoExperience", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: `Go to step 2: ${expectedSteps[1].title}`,
+        name: `Go to step 3: ${expectedSteps[2].title}`,
       }),
     );
     expect(
-      screen.getByRole("heading", { name: expectedSteps[1].title }),
+      screen.getByRole("heading", { name: expectedSteps[2].title }),
     ).toBeInTheDocument();
     expect(onNavigate).toHaveBeenLastCalledWith(
       "#/identities/id-fig-dottato",
@@ -261,7 +265,19 @@ describe("DemoExperience", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(onNavigate).toHaveBeenLastCalledWith(
+      "#/plants?view=gallery",
+      expect.any(Function),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(onNavigate).toHaveBeenLastCalledWith(
       "#/identities",
+      expect.any(Function),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(onNavigate).toHaveBeenLastCalledWith(
+      "#/enrichment",
       expect.any(Function),
     );
 
