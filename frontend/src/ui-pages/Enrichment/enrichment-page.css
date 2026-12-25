@@ -126,8 +126,10 @@
     width: 2.5rem;
   }
 
+  /* A long name without spaces must break: it would push the sources off screen. */
   .enrichment-table__identity {
     min-width: 12rem;
+    overflow-wrap: anywhere;
   }
 
   .enrichment-table__identity a {

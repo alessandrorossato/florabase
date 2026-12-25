@@ -146,6 +146,15 @@ function i18nCatalogs(): Plugin {
       }
       return `export default ${JSON.stringify(compiled)};`;
     },
+    // The compiled module has its own id, so the dev server does not connect it to its file: without
+    // this it keeps serving old messages, and a page that needs a new one fails to open.
+    hotUpdate({ file }) {
+      if (!file.startsWith(catalogDirectory) || !file.endsWith(".json")) return;
+      const compiled = this.environment.moduleGraph.getModuleById(
+        `${catalogPrefix}${file}.js`,
+      );
+      return compiled ? [compiled] : undefined;
+    },
   };
 }
 

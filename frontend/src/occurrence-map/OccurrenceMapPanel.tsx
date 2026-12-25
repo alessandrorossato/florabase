@@ -76,11 +76,13 @@ export function OccurrenceMapPanel({
   link,
   inspector,
   identityLabel,
+  wheelZoom,
 }: {
   identityId: string;
   link: Pick<ExternalTaxonLinkResponse, "provider" | "external_id"> | null;
   inspector?: ReactNode;
   identityLabel?: ReactNode;
+  wheelZoom?: boolean;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
@@ -440,6 +442,7 @@ export function OccurrenceMapPanel({
           }
         >
           <OccurrenceDensityMap
+            wheelZoom={wheelZoom}
             identityId={identityId}
             grid={{ resolution: grid.resolution, cells: grid.cells ?? {} }}
             bounds={grid.bounds}

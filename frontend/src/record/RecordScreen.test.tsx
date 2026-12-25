@@ -786,79 +786,146 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
     expect(wildLink).toHaveAttribute("href", "#/field-capture");
   });
 
-  it("AddSpeciesFlow shows warning with species link when WFO linking fails (Nit 12)", async () => {
-    const user = userEvent.setup();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        const url =
-          typeof input === "string"
-            ? input
-            : input instanceof URL
-              ? input.toString()
-              : input.url;
-        if (url.includes("/api/v1/botanical-identities") && !init?.method)
-          return jsonResponse([]);
-        if (url.includes("/api/v1/explore/taxonomy/candidates")) {
-          return jsonResponse([
-            {
-              taxon: {
-                source_taxon_id: "wfo-0001",
-                scientific_name: "Quercus suber",
-                authorship: "L.",
-                taxonomic_status: "Accepted",
-                rank: "species",
-              },
-              classification: [{ rank: "family", scientific_name: "Fagaceae" }],
-              accepted: null,
-            },
-          ]);
-        }
-        if (
-          url.includes("/api/v1/botanical-identities") &&
-          init?.method === "POST"
-        ) {
-          return jsonResponse(
-            {
-              id: "id-qsuber",
-              display_label: "Quercus suber",
-              scientific_name: "Quercus suber",
-              updated_at: "2026-12-13T10:00:00Z",
-            },
-            201,
-          );
-        }
-        if (url.includes("/api/v1/taxonomy/status")) {
-          return jsonResponse(
-            { detail: { code: "taxonomy_unavailable" } },
-            503,
-          );
-        }
-        return jsonResponse({});
-      }),
+  describe("AddSpeciesFlow links the World Flora Online name picked", () => {
+    const created = {
+      id: "id-qsuber",
+      display_label: "Quercus suber",
+      scientific_name: "Quercus suber",
+      updated_at: "2026-12-13T10:00:00Z",
+    };
+    const source = { checksum: "c".repeat(64) };
+    const linkTo = (taxonId: string) => ({
+      version: "version-1",
+      evidence: { taxon: { source_taxon_id: taxonId } },
+    });
+
+    /** Adds Quercus suber; `taxonomy` is what the server says of it once it is saved. */
+    async function add(
+      taxonomy: () => Response,
+      link: () => Response = () => jsonResponse({}),
+    ) {
+      const sent: unknown[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+          const url =
+            typeof input === "string"
+              ? input
+              : input instanceof URL
+                ? input.toString()
+                : input.url;
+          const call = `${init?.method ?? "GET"} ${url.split("?")[0] ?? ""}`;
+          switch (call) {
+            case "GET /api/v1/botanical-identities":
+              return Promise.resolve(jsonResponse([]));
+            case "GET /api/v1/explore/taxonomy/candidates":
+              return Promise.resolve(
+                jsonResponse([
+                  {
+                    taxon: {
+                      source_taxon_id: "wfo-0000000001",
+                      scientific_name: "Quercus suber",
+                      authorship: "L.",
+                      taxonomic_status: "Accepted",
+                      rank: "species",
+                    },
+                    classification: [
+                      { rank: "family", scientific_name: "Fagaceae" },
+                    ],
+                    accepted: null,
+                  },
+                ]),
+              );
+            case "POST /api/v1/botanical-identities":
+              return Promise.resolve(jsonResponse(created, 201));
+            case "GET /api/v1/botanical-identities/id-qsuber/taxonomy":
+              return Promise.resolve(taxonomy());
+            case "PUT /api/v1/botanical-identities/id-qsuber/taxonomy/link":
+              sent.push(
+                JSON.parse(typeof init?.body === "string" ? init.body : "{}"),
+              );
+              return Promise.resolve(link());
+            default:
+              return Promise.resolve(
+                jsonResponse({ detail: `Not an address: ${call}` }, 404),
+              );
+          }
+        }),
+      );
+      const user = userEvent.setup();
+      render(
+        <AuthContext.Provider value={auth}>
+          <RecordScreen initialFlow="add-species" />
+        </AuthContext.Provider>,
+      );
+      const input = await screen.findByRole("combobox", { name: /Species/i });
+      await user.click(screen.getByRole("button", { name: "Save species" }));
+      await expectInvalidField(
+        input,
+        "Enter a species name before continuing.",
+      );
+      await user.type(input, "Quercus");
+      await user.click(
+        await screen.findByRole("option", { name: /Quercus suber/i }),
+      );
+      await user.click(screen.getByRole("button", { name: "Save species" }));
+      const status = await screen.findByText(/Saved species/);
+      expect(
+        within(status).getByRole("link", { name: "Quercus suber" }),
+      ).toHaveAttribute("href", "#/identities/id-qsuber");
+      return { status, sent };
+    }
+
+    it.each([
+      ["nothing", null, null],
+      ["another name", linkTo("wfo-0000000002"), "version-1"],
+    ])(
+      "when the server linked %s by itself",
+      async (_, link, expectedVersion) => {
+        const { status, sent } = await add(() =>
+          jsonResponse({ source_available: true, source, link, related: [] }),
+        );
+        expect(status).toHaveClass("notice--success");
+        expect(sent).toEqual([
+          {
+            source_taxon_id: "wfo-0000000001",
+            checksum: source.checksum,
+            expected_version: expectedVersion,
+            identity_updated_at: created.updated_at,
+          },
+        ]);
+      },
     );
 
-    render(
-      <AuthContext.Provider value={auth}>
-        <RecordScreen initialFlow="add-species" />
-      </AuthContext.Provider>,
-    );
+    it("sends nothing when the server already linked that name", async () => {
+      const { status, sent } = await add(() =>
+        jsonResponse({
+          source_available: true,
+          source,
+          link: linkTo("wfo-0000000001"),
+          related: [],
+        }),
+      );
+      expect(status).toHaveClass("notice--success");
+      expect(sent).toEqual([]);
+    });
 
-    const input = await screen.findByRole("combobox", { name: /Species/i });
-    await user.click(screen.getByRole("button", { name: "Save species" }));
-    await expectInvalidField(input, "Enter a species name before continuing.");
-    await user.type(input, "Quercus");
-    await user.click(
-      await screen.findByRole("option", { name: /Quercus suber/i }),
-    );
-    await user.click(screen.getByRole("button", { name: "Save species" }));
-
-    const status = await screen.findByText(
-      /World Flora Online link could not/i,
-    );
-    expect(status).toHaveClass("notice--warning");
-    expect(
-      within(status).getByRole("link", { name: "Quercus suber" }),
-    ).toHaveAttribute("href", "#/identities/id-qsuber");
+    it.each([
+      ["WFO is not available", { source: null }, 200],
+      ["the link is refused", { source }, 409],
+    ])("keeps the species and warns when %s", async (_, answer, linkStatus) => {
+      const { status } = await add(
+        () =>
+          jsonResponse({
+            source_available: answer.source !== null,
+            link: null,
+            related: [],
+            ...answer,
+          }),
+        () => jsonResponse({ detail: "Changed" }, linkStatus),
+      );
+      expect(status).toHaveClass("notice--warning");
+      expect(status).toHaveTextContent(/World Flora Online link could not/i);
+    });
   });
 });

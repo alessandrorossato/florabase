@@ -30,6 +30,7 @@ export function NativeCoverageMap({
   territories,
   geometry,
   selected = false,
+  wheelZoom,
   retry,
   contributors,
   coverageRef,
@@ -55,6 +56,7 @@ export function NativeCoverageMap({
   territories: (Territory & { identity_ids?: string[] })[];
   geometry: GeometryState;
   selected?: boolean;
+  wheelZoom?: boolean;
   retry: () => void;
   contributors?: Partial<Record<string, string[]>>;
   coverageRef?: RefObject<HTMLDivElement | null>;
@@ -259,6 +261,7 @@ export function NativeCoverageMap({
       >
         <TerritoryLayer
           label={mapLabel}
+          wheelZoom={wheelZoom}
           world={data.world}
           frames={available
             .filter((unit) => unit.identity_count > 0)
