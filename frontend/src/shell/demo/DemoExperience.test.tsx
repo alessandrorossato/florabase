@@ -121,6 +121,14 @@ describe("DemoExperience", () => {
           ),
         );
       }
+      if (url.endsWith("/api/v1/sowings")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([{ id: "sow-tom", label: "Tomatoes, first year" }]),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
       return Promise.reject(new Error(`Unexpected fetch: ${url}`));
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -135,6 +143,7 @@ describe("DemoExperience", () => {
     const expectedSteps = buildDemoTourSteps({
       figIdentityId: "id-fig-dottato",
       figPlantId: "plant-fig-mother",
+      sowingId: "sow-tom",
     });
 
     expect(
@@ -154,7 +163,7 @@ describe("DemoExperience", () => {
 
     // Wait for runtime showcase lookup to settle and update steps before stepping through.
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
     });
     await act(async () => {
       await Promise.resolve();
@@ -166,8 +175,11 @@ describe("DemoExperience", () => {
       "#/identities/id-fig-dottato",
       "#/plants/plant-fig-mother",
       "#/lineage/plant/plant-fig-mother",
+      "#/sowings/sow-tom",
+      "#/media",
       "#/geography/species-distribution?identity=id-fig-dottato",
       "#/schedule",
+      "#/orders",
       "#/dashboard",
     ];
 
@@ -244,7 +256,7 @@ describe("DemoExperience", () => {
     );
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));

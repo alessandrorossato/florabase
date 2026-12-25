@@ -10,6 +10,9 @@
   step (it is now drawn outside, and pages opened by the tour do not take focus from it); Escape in a dialog also
   closed the tour; the species distribution step opened an empty map (it now opens on the fig); the last step
   offered both **Skip tour** and a closing button. Four step texts reworded.
+- After the operator's first try-out: the online enrichment question waits until the tour is closed (or is known
+  not to start), and three steps were added to each journey: a finished sowing, **Media** and **Orders** in the
+  demo (10 steps), **Schedule**, **Print labels** and **Import / Export** at first sign-in (8 steps).
 - Checks: types, lint, format and the whole frontend suite. Canonical FULL left to the batch. Not tried on an
   Android device.
 

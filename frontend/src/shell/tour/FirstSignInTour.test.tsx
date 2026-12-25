@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthContext, type AuthContextValue } from "../../auth/context";
@@ -95,7 +96,7 @@ describe("FirstSignInTourTrigger", () => {
     vi.restoreAllMocks();
   });
 
-  it("starts automatically on an empty server and walks through all 5 steps", async () => {
+  it("starts automatically on an empty server and walks through all 8 steps", async () => {
     const { auth } = await acquireTestAuth({
       session: { owner: true, demo_readonly: false },
     });
@@ -120,7 +121,10 @@ describe("FirstSignInTourTrigger", () => {
       "#/dashboard",
       "#/dashboard",
       "#/collection",
+      "#/schedule",
+      "#/labels",
       "#/data-sources",
+      "#/import-export",
       "#/dashboard",
     ];
     expect(onNavigate).toHaveBeenCalledWith(
@@ -263,7 +267,21 @@ describe("FirstSignInTourTrigger", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("waits for OnlineEnrichmentPromptLayer to be answered and starts without a reload", async () => {
+  function PromptAndTour({ isOnToday = true }: { isOnToday?: boolean }) {
+    const [held, setHeld] = useState(true);
+    return (
+      <>
+        <OnlineEnrichmentPromptLayer deferred={held} />
+        <FirstSignInTourTrigger
+          isOnToday={isOnToday}
+          onNavigate={allowNavigate()}
+          onHoldChange={setHeld}
+        />
+      </>
+    );
+  }
+
+  async function renderPromptAndTour(isOnToday = true) {
     const { auth } = await acquireTestAuth({
       session: {
         owner: true,
@@ -271,29 +289,45 @@ describe("FirstSignInTourTrigger", () => {
         online_enrichment_prompt_needed: true,
       },
     });
-    const fetchMock = mockDashboardFetch(0);
-    vi.stubGlobal("fetch", fetchMock);
-
     render(
       <AuthContext.Provider value={auth}>
-        <OnlineEnrichmentPromptLayer />
-        <FirstSignInTourTrigger isOnToday onNavigate={allowNavigate()} />
+        <PromptAndTour isOnToday={isOnToday} />
       </AuthContext.Provider>,
     );
+  }
 
-    // Enrichment prompt is open first; tour must NOT open yet.
-    const notNowButton = screen.getByRole("button", { name: /not now/i });
-    expect(notNowButton).toBeInTheDocument();
+  it("asks about online enrichment only after the tour is closed", async () => {
+    vi.stubGlobal("fetch", mockDashboardFetch(0));
+    await renderPromptAndTour();
+
+    expect(screen.queryByRole("button", { name: /not now/i })).toBeNull();
+    await screen.findByRole("region", { name: "Interactive guided tour" });
+    expect(screen.queryByRole("button", { name: /not now/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Skip tour" }));
+    fireEvent.click(await screen.findByRole("button", { name: /not now/i }));
     expect(
       screen.queryByRole("region", { name: "Interactive guided tour" }),
     ).not.toBeInTheDocument();
+  });
 
-    // Answer the enrichment question; tour starts immediately without reload.
-    fireEvent.click(notNowButton);
+  it("asks at once when the tour does not start: collection in use, failed check, another page", async () => {
+    vi.stubGlobal("fetch", mockDashboardFetch(3));
+    await renderPromptAndTour();
+    await screen.findByRole("button", { name: /not now/i });
+    cleanup();
+    window.localStorage.clear();
 
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("down")));
+    await renderPromptAndTour();
+    await screen.findByRole("button", { name: /not now/i });
+    cleanup();
+
+    await renderPromptAndTour(false);
+    await screen.findByRole("button", { name: /not now/i });
     expect(
-      await screen.findByRole("region", { name: "Interactive guided tour" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("region", { name: "Interactive guided tour" }),
+    ).not.toBeInTheDocument();
   });
 
   it("does not trigger What's New on a fresh install that finished the tour", async () => {

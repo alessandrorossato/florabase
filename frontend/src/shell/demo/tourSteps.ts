@@ -3,6 +3,7 @@ import { listBotanicalIdentities } from "../../botanical-identities/api";
 import { getT } from "../../i18n";
 import { shellCatalog } from "../../i18n/catalogs/shell";
 import { listPlants } from "../../plants/api";
+import { listSowings } from "../../sowings/api";
 import type { TourStep } from "../tour/types";
 
 const t = getT(shellCatalog);
@@ -14,11 +15,13 @@ export const DEMO_TOUR_DISMISSED_KEY = "florabase.demo.tour-dismissed.v1";
 export interface DemoTourTargets {
   readonly figIdentityId: string | null;
   readonly figPlantId: string | null;
+  readonly sowingId: string | null;
 }
 
 export const EMPTY_DEMO_TOUR_TARGETS: DemoTourTargets = {
   figIdentityId: null,
   figPlantId: null,
+  sowingId: null,
 };
 
 function matchesText(
@@ -29,8 +32,8 @@ function matchesText(
 }
 
 /**
- * Resolves the showcase fig botanical identity (Ficus carica 'Dottato') and
- * plant ("Fig, mother tree") using existing read-only endpoints.
+ * Resolves the showcase fig botanical identity (Ficus carica 'Dottato'), its
+ * plant ("Fig, mother tree") and one finished sowing ("Tomatoes, first year") using existing read-only endpoints.
  * Any failure or missing record degrades cleanly to `null` so the step opens
  * the matching list instead.
  */
@@ -38,10 +41,12 @@ export async function resolveDemoTourTargets(
   capability: ProtectedRequestCapability,
   signal?: AbortSignal,
 ): Promise<DemoTourTargets> {
-  const [identitiesResult, plantsResult] = await Promise.allSettled([
-    listBotanicalIdentities(capability, signal),
-    listPlants(capability, signal),
-  ]);
+  const [identitiesResult, plantsResult, sowingsResult] =
+    await Promise.allSettled([
+      listBotanicalIdentities(capability, signal),
+      listPlants(capability, signal),
+      listSowings(capability, signal),
+    ]);
 
   let figIdentityId: string | null = null;
   if (identitiesResult.status === "fulfilled") {
@@ -73,7 +78,14 @@ export async function resolveDemoTourTargets(
     figPlantId = fallbackFigPlant?.id ?? null;
   }
 
-  return { figIdentityId, figPlantId };
+  const sowingId =
+    sowingsResult.status === "fulfilled"
+      ? (sowingsResult.value.find((item) =>
+          matchesText(item.label, "tomatoes, first year"),
+        )?.id ?? null)
+      : null;
+
+  return { figIdentityId, figPlantId, sowingId };
 }
 
 export function buildDemoTourSteps(
@@ -117,6 +129,22 @@ export function buildDemoTourSteps(
       hint: t("demoTour.lineageHint"),
     },
     {
+      id: "sowing",
+      href: targets.sowingId ? `#/sowings/${targets.sowingId}` : "#/sowings",
+      workspaceLabel: t("demoTour.collectionSowings"),
+      title: t("demoTour.sowingTitle"),
+      body: t("demoTour.sowingBody"),
+      hint: t("demoTour.sowingHint"),
+    },
+    {
+      id: "media",
+      href: "#/media",
+      workspaceLabel: t("demoTour.exploreMedia"),
+      title: t("demoTour.mediaTitle"),
+      body: t("demoTour.mediaBody"),
+      hint: t("demoTour.mediaHint"),
+    },
+    {
       id: "geography",
       href: targets.figIdentityId
         ? `#/geography/species-distribution?identity=${targets.figIdentityId}`
@@ -133,6 +161,14 @@ export function buildDemoTourSteps(
       title: t("demoTour.scheduleTitle"),
       body: t("demoTour.scheduleBody"),
       hint: t("demoTour.scheduleHint"),
+    },
+    {
+      id: "orders",
+      href: "#/orders",
+      workspaceLabel: t("demoTour.sourcingOrders"),
+      title: t("demoTour.ordersTitle"),
+      body: t("demoTour.ordersBody"),
+      hint: t("demoTour.ordersHint"),
     },
     {
       id: "finish",

@@ -86,7 +86,7 @@ serving requests. When accepted, the backend logs a loud startup warning:
    `session.demo_readonly === true`, preventing returning visitors from being served stale lists
    referencing yesterday's deleted IDs.
 6. **Lazy-loaded demo and tour code:** The frontend lazy-loads `DemoExperience` (slim top banner,
-   read-only mutation notice, and 7-step demo guided tour) only when `session.demo_readonly === true`.
+   read-only mutation notice, and 10-step demo guided tour) only when `session.demo_readonly === true`.
    Normal installations load only the small first sign-in tour eligibility check and lazy-load the
    shared `GuidedTour` UI only when a tour actually opens (`TOUR-001`).
 7. **No action that cannot be saved:** the pages use one rule, `useCanWrite()` (`demo_readonly` and
@@ -137,10 +137,10 @@ Safety invariants enforced by `--demo-target`:
 
 ## Guided tour entry
 
-- First-time demo visitors automatically see the 7-step demo journey (`TOUR-001`) walking through
+- First-time demo visitors automatically see the 10-step demo journey (`TOUR-001`) walking through
   **Today**, the showcase fig's **Botanical identity** (*Ficus carica* 'Dottato'), the living plant
-  **"Fig, mother tree"**, its **Lineage**, **Geography → Species distribution**, **Schedule**, and
-  back to **Today** with **Install Florabase** and **Explore freely**. Record IDs are resolved at
+  **"Fig, mother tree"**, its **Lineage**, the finished sowing **"Tomatoes, first year"**, **Media**,
+  **Geography → Species distribution**, **Schedule**, **Orders**, and back to **Today** with **Install Florabase** and **Explore freely**. Record IDs are resolved at
   run time via existing read-only endpoints; if a lookup fails or finds nothing, the step opens the
   matching list instead.
 - External links can force-open the tour at any time with `/?tour=1#/dashboard`.
@@ -150,8 +150,8 @@ Safety invariants enforced by `--demo-target`:
   (`florabase.demo.tour-dismissed.v1`) wrapped in `try/catch` so private-browsing restrictions
   degrade cleanly.
 - Standard self-hosted installations use the same shared `GuidedTour` component for a separate
-  5-step first sign-in journey when an owner first lands on an empty collection (`counts.botanical_identities === 0`),
-  after the one-time online enrichment prompt is answered, and can restart it anytime from
+  8-step first sign-in journey when an owner first lands on an empty collection (`counts.botanical_identities === 0`),
+  before the one-time online enrichment prompt, which waits until the tour is closed, and can restart it anytime from
   **Settings → Help**.
 
 ## Caching & rate limiting notes

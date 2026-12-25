@@ -3,8 +3,8 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 
@@ -31,6 +31,8 @@ export interface FirstSignInTourTriggerProps {
   readonly isOnToday: boolean;
   readonly deferred?: boolean;
   readonly onNavigate: TourNavigate;
+  /** True while the tour is open or may still open by itself: first-use questions wait for it. */
+  readonly onHoldChange?: (hold: boolean) => void;
   readonly store?: FirstSignInTourStore;
 }
 
@@ -43,6 +45,7 @@ export function FirstSignInTourTrigger({
   isOnToday,
   deferred = false,
   onNavigate,
+  onHoldChange,
   store,
 }: FirstSignInTourTriggerProps) {
   const auth = useAuth();
@@ -55,12 +58,19 @@ export function FirstSignInTourTrigger({
 
   const [tourOpen, setTourOpen] = useState(false);
   const [restartToken, setRestartToken] = useState(0);
-  const resolvedAutomaticallyRef = useRef(false);
+  /** Whether this session already knows if the tour starts by itself. */
+  const [decided, setDecided] = useState(false);
 
   const isEligibleOwner =
     auth.state.status === "authenticated" &&
     auth.state.session.owner &&
     !auth.state.session.demo_readonly;
+
+  const hold =
+    tourOpen || (!decided && isEligibleOwner && isOnToday && !isDeferred);
+  useLayoutEffect(() => {
+    onHoldChange?.(hold);
+  }, [hold, onHoldChange]);
 
   // Settings → Help can start the tour at any time, even when the collection is non-empty.
   useEffect(() => {
@@ -78,13 +88,7 @@ export function FirstSignInTourTrigger({
 
   // Automatic first sign-in check: runs only while no stored answer exists on this device.
   useEffect(() => {
-    if (
-      tourOpen ||
-      resolvedAutomaticallyRef.current ||
-      !isEligibleOwner ||
-      !isOnToday ||
-      isDeferred
-    ) {
+    if (tourOpen || decided || !isEligibleOwner || !isOnToday || isDeferred) {
       return;
     }
 
@@ -94,7 +98,7 @@ export function FirstSignInTourTrigger({
     void (async () => {
       const stored = await resolvedStore.getState();
       if (isAborted() || stored !== null) {
-        if (stored !== null) resolvedAutomaticallyRef.current = true;
+        if (!isAborted()) setDecided(true);
         return;
       }
 
@@ -105,14 +109,15 @@ export function FirstSignInTourTrigger({
           controller.signal,
         );
         if (isAborted()) return;
-        resolvedAutomaticallyRef.current = true;
+        setDecided(true);
         if (dashboard.counts.botanical_identities === 0) {
           setTourOpen(true);
         } else {
           await resolvedStore.setState("not-empty");
         }
       } catch {
-        // Ignore cancelled or failed reads; never interrupt the owner.
+        // A failed read never interrupts the owner, nor keeps other questions waiting.
+        if (!isAborted()) setDecided(true);
       }
     })();
 
@@ -121,6 +126,7 @@ export function FirstSignInTourTrigger({
     };
   }, [
     auth.capability,
+    decided,
     isDeferred,
     isEligibleOwner,
     isOnToday,
@@ -130,13 +136,13 @@ export function FirstSignInTourTrigger({
 
   const handleClose = useCallback(() => {
     setTourOpen(false);
-    resolvedAutomaticallyRef.current = true;
+    setDecided(true);
     void resolvedStore.setState("skipped");
   }, [resolvedStore]);
 
   const handleComplete = useCallback(() => {
     setTourOpen(false);
-    resolvedAutomaticallyRef.current = true;
+    setDecided(true);
     void resolvedStore.setState("completed");
   }, [resolvedStore]);
 

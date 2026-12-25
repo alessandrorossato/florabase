@@ -649,6 +649,8 @@ function ApplicationShell({
       window.clearTimeout(timer);
     };
   }, [announce, changingPage]);
+  /** The first sign-in tour comes before the online enrichment question (TOUR-001). */
+  const [firstTourHolds, setFirstTourHolds] = useState(!demoReadOnly);
   const formChanged = useRef(false);
   const formDeparture = useRef<((proceed: () => void) => void) | null>(null);
   const unsavedGuard = useUnsavedChangesGuard({
@@ -1219,7 +1221,7 @@ function ApplicationShell({
         )}
         {unsavedGuard.dialog}
         <OnlineEnrichmentPromptLayer
-          deferred={isReauthenticationState(state)}
+          deferred={isReauthenticationState(state) || firstTourHolds}
         />
         <WhatsNewLayer
           demoReadOnly={demoReadOnly}
@@ -1234,6 +1236,7 @@ function ApplicationShell({
               confirmSignOutCount !== null
             }
             onNavigate={navigateTo}
+            onHoldChange={setFirstTourHolds}
           />
         )}
       </main>
