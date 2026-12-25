@@ -158,7 +158,7 @@ test("no saved grid performs only a local read, then explicit Load saves and dra
   expect(fetch.mock.calls[1][0]).toMatch(/occurrence-map\/grid$/);
   expect(fetch.mock.calls[1][1]).toMatchObject({ method: "POST" });
   const legend = screen.getByRole("group", {
-    name: "Occurrence density legend",
+    name: "Occurrence density legend (occurrences per ~28 km cell)",
   });
   expect(legend).toHaveTextContent("1–5 occurrences");
   expect(legend).toHaveTextContent("501+ occurrences");
@@ -375,6 +375,60 @@ test("keeps density map mounted cleanly while reauthentication is locked without
       "Interactive GBIF occurrence-record density map",
     ),
   ).toBeVisible();
+});
+
+test("finer data hint is shown as a quiet hint only for owners when online sources are enabled", async () => {
+  const hintText =
+    "Finer data is available. Refresh from GBIF to fill the gaps.";
+
+  // Owner + online + finer_data_available: true -> shown as a hint, not an alert.
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    json(saved({ finer_data_available: true, online_sources_enabled: true })),
+  );
+  const ownerView = render(
+    <OccurrenceMapPanel identityId={identityId} link={link} />,
+  );
+  expect(await screen.findByText(hintText)).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  ownerView.unmount();
+
+  // Owner + online + finer_data_available: false -> hidden.
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    json(saved({ finer_data_available: false, online_sources_enabled: true })),
+  );
+  const upToDateView = render(
+    <OccurrenceMapPanel identityId={identityId} link={link} />,
+  );
+  expect(await screen.findByLabelText(mapLabel)).toBeVisible();
+  expect(screen.queryByText(hintText)).toBeNull();
+  upToDateView.unmount();
+
+  // Owner + online sources off -> hidden even when finer_data_available is true.
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    json(saved({ finer_data_available: true, online_sources_enabled: false })),
+  );
+  const offlineView = render(
+    <OccurrenceMapPanel identityId={identityId} link={link} />,
+  );
+  expect(await screen.findByLabelText(mapLabel)).toBeVisible();
+  expect(screen.queryByText(hintText)).toBeNull();
+  offlineView.unmount();
+
+  // Non-owner + online -> hidden even when finer_data_available is true.
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    json(saved({ finer_data_available: true, online_sources_enabled: true })),
+  );
+  const state = auth.state as Extract<
+    AuthContextValue["state"],
+    { status: "authenticated" }
+  >;
+  const viewer: AuthContextValue = {
+    ...auth,
+    state: { ...state, session: { ...state.session, owner: false } },
+  };
+  render(<OccurrenceMapPanel identityId={identityId} link={link} />, viewer);
+  expect(await screen.findByLabelText(mapLabel)).toBeVisible();
+  expect(screen.queryByText(hintText)).toBeNull();
 });
 
 test("treats AuthRequestLockedError during evidence check as cancellation without showing false error", async () => {

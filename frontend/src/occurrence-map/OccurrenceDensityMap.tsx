@@ -83,6 +83,9 @@ export function OccurrenceDensityMap({
     addBasemap(map, basemap.signal).catch(() => {
       if (!basemap.signal.aborted) setLocalMapError(true);
     });
+    // Country names stay readable over the shaded occurrence areas.
+    const names = map.getPane("basemap-names");
+    if (names) names.style.zIndex = "260";
     const observer =
       typeof ResizeObserver === "undefined"
         ? null

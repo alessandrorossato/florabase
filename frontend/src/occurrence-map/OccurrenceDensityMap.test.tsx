@@ -7,10 +7,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 const mocks = vi.hoisted(() => {
+  const namesPane = { style: { zIndex: "160" } };
   const map = {
     remove: vi.fn(),
     invalidateSize: vi.fn(),
     createPane: vi.fn(() => ({ style: {} })),
+    getPane: vi.fn((name: string) =>
+      name === "basemap-names" ? namesPane : undefined,
+    ),
     attributionControl: { addAttribution: vi.fn() },
     setView: vi.fn(),
     fitBounds: vi.fn(),
@@ -21,6 +25,7 @@ const mocks = vi.hoisted(() => {
   layer.on.mockReturnValue(layer);
   return {
     map,
+    namesPane,
     layer,
     addBasemap: vi.fn(() => Promise.resolve()),
     createMap: vi.fn(() => map),
@@ -94,6 +99,7 @@ test("saved grid renders on one bounded regional map, refresh keeps the viewport
     { padding: [24, 24], maxZoom: 5 },
   );
   expect(mocks.overlayConstruct).toHaveBeenCalledTimes(1);
+  expect(mocks.namesPane.style.zIndex).toBe("260");
   expect(mocks.setGrid).toHaveBeenLastCalledWith(grid);
   const refreshed = { resolution: 256, cells: { "5": [1] } };
   view.rerender(

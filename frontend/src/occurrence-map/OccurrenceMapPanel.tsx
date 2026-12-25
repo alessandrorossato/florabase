@@ -159,7 +159,11 @@ export function OccurrenceMapPanel({
         setSaved((current) =>
           current
             ? { ...current, online_sources_enabled: false }
-            : { online_sources_enabled: false, stale: false },
+            : {
+                online_sources_enabled: false,
+                stale: false,
+                finer_data_available: false,
+              },
         );
       else setError(refreshErrorMessage(code));
     } finally {
@@ -174,6 +178,7 @@ export function OccurrenceMapPanel({
       setSaved((current) => ({
         online_sources_enabled: current?.online_sources_enabled ?? false,
         stale: false,
+        finer_data_available: false,
       }));
       setError(null);
     } catch (failure) {
@@ -239,6 +244,11 @@ export function OccurrenceMapPanel({
                   ? t("occurrenceMapPanel.refreshFromGbif")
                   : t("occurrenceMapPanel.loadFromGbif")}
             </ActionButton>
+          )}
+          {owner && online && Boolean(saved?.finer_data_available) && (
+            <p className="field-help">
+              {t("occurrenceMapPanel.finerDataAvailable")}
+            </p>
           )}
           <span className="sr-only" aria-live="polite">
             {pending ? t("occurrenceMapPanel.refreshingFromGbif") : ""}

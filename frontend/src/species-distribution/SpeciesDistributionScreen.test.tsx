@@ -143,6 +143,7 @@ beforeEach(async () => {
     summary: null,
     grid: null,
     stale: false,
+    finer_data_available: false,
     refresh_error: null,
   });
   vi.mocked(refreshOccurrenceDensityGrid).mockResolvedValue({
@@ -150,6 +151,7 @@ beforeEach(async () => {
     summary,
     grid,
     stale: false,
+    finer_data_available: false,
     refresh_error: null,
   });
   vi.mocked(listSavedViews).mockResolvedValue([]);
@@ -233,7 +235,11 @@ test("local open, scope/search/select are provider-free; explicit Load reuses MA
     "csrf",
     auth.capability,
   );
-  expect(screen.getByLabelText("Occurrence density legend")).toBeVisible();
+  expect(
+    screen.getByLabelText(
+      "Occurrence density legend (occurrences per ~28 km cell)",
+    ),
+  ).toBeVisible();
   await user.click(screen.getByText("Data details", { selector: "summary" }));
   expect(screen.getByText(/Attribution: GBIF.org/)).toBeVisible();
   expect(
@@ -263,6 +269,7 @@ test("provider failure/retry and zero eligible records keep the directory usable
       summary: { ...summary, eligible_mapped_records: 0 },
       grid: { ...grid, cell_count: 0, bounds: null },
       stale: false,
+      finer_data_available: false,
       refresh_error: null,
     });
   const user = userEvent.setup();
@@ -417,6 +424,7 @@ test("Saved View create/open restores selection and cached evidence without anot
     summary,
     grid,
     stale: false,
+    finer_data_available: false,
     refresh_error: null,
   });
   await user.click(await screen.findByRole("link", { name: "Living basil" }));
@@ -546,6 +554,7 @@ test("session expiry keeps loaded map and directory intact, ignores lock cancell
     summary,
     grid,
     stale: false,
+    finer_data_available: false,
     refresh_error: null,
   });
 
