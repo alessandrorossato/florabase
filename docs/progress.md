@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-25 — Batch `beta18-b`: backend on Alpine 3.25, one source for the PostgreSQL version
+
+- Sources: `fix/alpine-3-25-backend` and `ci/postgres-version-source`, on main after PR #329. They prepare
+  PostgreSQL 19 but stay on 18.7. No migration.
+- Review: the package pins match Alpine 3.25 for x86_64 and aarch64, and every rendered Compose stack is
+  unchanged. With another major set on purpose, both the version check and the integration test fail.
+- The two sources joined on batch `beta18-a` passed 1,118 integration tests, the workflow and environment
+  checks, and a backend image build with `pg_dump` 18.7 on Alpine 3.25.1.
+
 ## 2026-12-25 — Batch `beta18-a`: Wikipedia articles in all your languages, steadier tests
 
 - Sources: `feat/enrichment-010-main` (`feat/enrichment-010-2` joined with main after the beta.17 record) and

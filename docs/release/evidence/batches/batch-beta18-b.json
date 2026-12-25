@@ -1,0 +1,56 @@
+{
+  "base": "55c9f64d554089ec2a69c4c204533c56b7de6242",
+  "bootstrap": "55c9f64d554089ec2a69c4c204533c56b7de6242",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta18-b",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones."
+  },
+  "sources": [
+    {
+      "base": "d77a535a1b48486ef847c114989e339d1372bffe",
+      "branch": "fix/alpine-3-25-backend",
+      "claim": "a89842d68610",
+      "commits": [
+        "97533ad25538ecf8e93bb48d1b38f48de67779cb",
+        "2893a147ffb948be288589161d4020ec150e4f4d"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "ALPINE-325-001",
+      "merge": "9820b73b36e120967b3ad56a449a1e277bb25f32",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-independent-review",
+      "tip": "2893a147ffb948be288589161d4020ec150e4f4d",
+      "writer": "neon-alpine-325"
+    },
+    {
+      "base": "d77a535a1b48486ef847c114989e339d1372bffe",
+      "branch": "ci/postgres-version-source",
+      "claim": "a6653badafa2",
+      "commits": [
+        "4efd4009e111e23fbc48ad321851922c824d4c1f",
+        "697a54c107079936f7d410729be9b9947ebbd29b",
+        "8d1b7f9a089f20e78476179c08b9618bfe958c8a",
+        "27de39db7eac9c15521ea346a76b66a3b81b4561",
+        "bc1e900bbfbee3bb625a258feeee0eb786f774c2"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "POSTGRES-VERSION-001",
+      "merge": "b2e59d2da709e8748790efcca7ec69c0b51b2aa9",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-independent-review",
+      "tip": "bc1e900bbfbee3bb625a258feeee0eb786f774c2",
+      "writer": "neon-pg-version"
+    }
+  ],
+  "summary": "Backend on Alpine 3.25, one source for the PostgreSQL version",
+  "version": 1
+}
