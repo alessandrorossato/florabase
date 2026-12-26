@@ -6,8 +6,8 @@
   ],
   "postgresql": {
     "repository": "ghcr.io/alessandrorossato/florabase-postgres",
-    "version": "19.0-alpine3.25-florabase.2",
-    "reference": "ghcr.io/alessandrorossato/florabase-postgres:19.0-alpine3.25-florabase.2@sha256:00832e60dbfb132f98db3e325cc13e0d87f3b34ab16f46f47b0c5e6ff13e795e",
+    "version": "19.0-alpine3.25-florabase.3",
+    "reference": "ghcr.io/alessandrorossato/florabase-postgres:19.0-alpine3.25-florabase.3@sha256:00832e60dbfb132f98db3e325cc13e0d87f3b34ab16f46f47b0c5e6ff13e795e",
     "index_digest": "sha256:00832e60dbfb132f98db3e325cc13e0d87f3b34ab16f46f47b0c5e6ff13e795e",
     "platform_digests": {
       "linux/amd64": "sha256:d6183893b9b4f857b6f24ef71fc9117961ec9424782a9e0a63e3ce16d6c0db8a",
