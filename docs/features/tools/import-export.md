@@ -66,10 +66,15 @@ saved records before retrying a batch.
   leading apostrophe removed; any ordinary leading apostrophe (such as `'Borlotto'`) is left
   untouched. Numeric, date, UUID, and controlled-value cells are never altered on export or import.
 - **What comes back on a CSV round trip and what does not:** exporting and re-importing into an
-  empty collection through the documented import columns preserves every documented import column
-  for all eight kinds (including formula-like text, accents, quotes, commas, and newlines) when
-  references use exact labels (or UUIDs within the same database). What does **not** come back
-  as-is: `record_ref` (exports emit the current UUID for identification, while re-importing into an
+  empty collection preserves the documented import columns of all eight kinds (including
+  formula-like text, accents, quotes, commas, and newlines), with the exceptions below. An export is
+  not ready to import as it is: references hold UUIDs of the old database, so first copy each
+  readable companion column into its reference column (for example `identity_label` into
+  `identity_ref`), then delete `record_ref` and the companion columns. What does **not** come back
+  as-is: `producer_plant_ref` and `producer_plant_group_ref` on seed lots (they accept only a UUID,
+  so leave them blank and set the producer again in the application), a `wfo_id` when the local WFO
+  reference is not ready or does not match, a parent Location whose name starts with `@` (it reads
+  as an `@import_key`; use its UUID), `record_ref` (exports emit the current UUID for identification, while re-importing into an
   empty collection creates new UUIDs and re-importing an existing `record_ref` on create-only kinds
   reports a conflict), file-local `import_key` on Locations (exported blank; re-import parent
   Locations before children or assign local `@import_key` values), export-only companion columns
