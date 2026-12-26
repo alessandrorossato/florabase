@@ -7,15 +7,38 @@ to know.
 
 ## Unreleased
 
+## v0.1.0-beta.18 — 2026-12-26
+
+Prerelease of the private beta series: changes since `v0.1.0-beta.17`. **The database server moves from
+PostgreSQL 18.7 to 19.0** (`19.0-alpine3.25-florabase.1`) and converts your data by itself on the first
+start. There is no Alembic migration (the schema stays at `20261224_0066`), and `compose.yaml` is unchanged
+(still `:latest` tags). Take `compose.yaml` from the `v0.1.0-beta.18` tag, not from `main`.
+
+**Upgrading from `v0.1.0-beta.17`:** take a [paired backup](docs/operate/installation.md#paired-backup) and
+copy it off the host, and check that the disk has free space for about twice the size of
+`data/postgres/18/docker` (the conversion refuses to start below 1.5 times). Then run an update (pull and
+redeploy) in your Compose manager, for all three images together. The first start takes longer than usual: do
+not interrupt it, and follow the `db` log, which shows steps 1 to 9. The old database folder stays untouched
+in `data/postgres/18`, and a verified dump is kept in `data/postgres/upgrade-18-to-19`. Settings you changed
+by hand in PostgreSQL (`postgresql.conf`, `pg_hba.conf`, extra databases or roles) are named in the log and
+not copied. No new Florabase settings are required. See
+[the conversion, and how to go back](docs/operate/installation.md#postgresql-18-to-19-automatic-conversion).
+Android: update the app from the GitHub Release (Obtainium with prereleases included), and **update the
+server first**.
+
+**Upgrading from an older version:** install `v0.1.0-beta.17` first, then this version. The conversion
+refuses older databases and leaves them as they are.
+
 ### Added
 
 - **Guided tour for first sign-in and the public demo (`TOUR-001`):** new self-hosted installations
   show a short 11-step guided tour on first sign-in that highlights **Record** and the workspace
-  navigation, introduces an example section, enrichment, sourcing, the schedule, printed labels and import / export, and finishes with links to add your first
-  species or import a spreadsheet. The online enrichment question now comes after the tour. The public demo now follows a real fig across its species page,
-  plant journal, lineage and species distribution map, with the plants gallery, an enriched article, a
-  sowing, all photos, the Journal, the schedule, orders and acquisitions along the way. Both journeys can be started again
-  anytime from **Settings → Help**.
+  navigation, introduces an example section, enrichment, sourcing, the schedule, printed labels and
+  import / export, and finishes with links to add your first species or import a spreadsheet. The online
+  enrichment question now comes after the tour. The public demo now follows a real fig across its species
+  page, plant journal, lineage and species distribution map, with the plants gallery, an enriched
+  article, a sowing, all photos, the Journal, the schedule, orders and acquisitions along the way. Both
+  journeys can be started again anytime from **Settings → Help**.
 - **The article in all your languages (`ENRICHMENT-010`):** choose up to 10 **Languages** by name in
   **Settings → Data sources**. Online enrichment then saves the Wikipedia article in each of them,
   when there is one, and **About** shows a button for each language, which also works offline. For
@@ -32,8 +55,8 @@ to know.
 ### Changed
 
 - **Clearer Overdue and Today in Schedule:** each section is now a card with its own heading, amber for
-  Overdue and the palette's main colour (green by default) for Today, without the heavy coloured lines. Each activity says once how late or
-  how soon it is, beside its date.
+  Overdue and the palette's main colour (green by default) for Today, without the heavy coloured lines.
+  Each activity says once how late or how soon it is, beside its date.
 - **Each action has its own icon:** the Journal of identities, plants and plant groups, the Almanac and
   Schedule now show an icon for the kind of action beside its name, the same one everywhere. Planned
   and cancelled work has a dashed outline. On the Journal page, fruiting, death, loss, discarded,
@@ -43,13 +66,7 @@ to know.
   regular gaps that appeared across Europe and northern latitudes) and draws the five density
   classes as smooth semi-transparent areas with country names above them. Previously saved grids
   still open as smooth areas and show the owner a quiet hint when finer data can be fetched.
-- **PostgreSQL 19.0 with automatic conversion (`POSTGRES-19-001`):** `florabase-postgres:latest`
-  now runs PostgreSQL 19.0 (`19.0-alpine3.25-florabase.1`) and automatically converts an existing
-  `v0.1.0-beta.17` PostgreSQL 18 database on first start via verified dump and restore, without
-  editing `compose.yaml` or touching `data/postgres/18/docker`. Take a paired backup off-host
-  first and ensure at least 1.5× (up to ~2×) the database folder size in free disk space;
-  installations older than `v0.1.0-beta.17` must install `v0.1.0-beta.17` first. See
-  [docs/operate/installation.md](docs/operate/installation.md#postgresql-18-to-19-automatic-conversion).
+- **PostgreSQL 19.0 with automatic conversion (`POSTGRES-19-001`):** see the upgrade steps above.
 
 ## v0.1.0-beta.17 — 2026-12-25
 

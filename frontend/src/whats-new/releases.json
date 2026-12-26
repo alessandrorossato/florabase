@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.1.0-beta.18",
+      "date": "2026-12-26",
+      "highlights": [
+        {
+          "title": "Articles in all your languages",
+          "body": "Choose up to 10 languages in Settings, under Data sources. The About tab then keeps the species' Wikipedia article in each of them, readable offline too."
+        },
+        {
+          "title": "Pick your map background",
+          "body": "Every map can be plain, in relief or, with a connection, a satellite picture. Your choice stays on this device."
+        },
+        {
+          "title": "Smoother species distribution",
+          "body": "The areas where a species was observed have soft edges and finer detail. Refresh a species you already have to fetch the finer data."
+        },
+        {
+          "title": "A guided tour",
+          "body": "A short tour shows where things are and how to record your first plant. Start it whenever you like from Settings, under Help."
+        },
+        {
+          "title": "A clearer Schedule",
+          "body": "Overdue and Today are separate cards, and each activity says once how late or how soon it is."
+        },
+        {
+          "title": "One icon for each action",
+          "body": "The Journal, the Almanac and the Schedule show the same icon for the same action. Planned and cancelled work has a dashed outline."
+        }
+      ]
+    },
+    {
       "version": "0.1.0-beta.17",
       "date": "2026-12-25",
       "highlights": [

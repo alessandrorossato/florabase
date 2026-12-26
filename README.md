@@ -54,15 +54,15 @@ plants you own, and preserves where each of them came from.
 
 - **Botanical identities**: profiles you can leave incomplete, names in several languages, synonyms
   and accepted-name history; an **About** tab keeps the species' Wikipedia article on your server,
-  beside your own notes
+  in the languages you choose, beside your own notes
 - **Enrichment**: fills only empty fields from local World Flora Online (WFO) and Kew WCVP reference
   data; GBIF, Wikidata, Wikipedia and Wikimedia Commons are optional and off by default
 - **Taxonomy and Lineage**: a classification tree, and the ancestry from seed or cutting to plant
 - **Media**: a shared photo library with captions, covers and guarded deletion
   ([guide](docs/features/explore/media-library.md))
 - **Geography**: three maps in one page layout, with a switch between them: collection origins, native
-  ranges by country, and species distribution (a GBIF density grid saved on your server and refreshed
-  only when you ask)
+  ranges by country, and species distribution (GBIF density areas saved on your server and refreshed
+  only when you ask), on a plain, relief or optional satellite background
 
 **Sourcing and your data**
 
