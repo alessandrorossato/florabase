@@ -11,7 +11,14 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from beta_release import inputs, manifest, run, run_artifact_smoke, scan_images
+from beta_release import (
+    inputs,
+    manifest,
+    native_platform,
+    run,
+    run_artifact_smoke,
+    scan_images,
+)
 from workflow_resources import Disposable, Owner
 
 
@@ -22,6 +29,7 @@ def main() -> None:
     args = parser.parse_args()
     root = Path.cwd().resolve()
     locked = inputs(root)
+    platform = native_platform()
     owner = Owner.disposable("verification-build", root)
     refs = {}
     build_metadata: dict[str, Any] = {}
@@ -35,7 +43,7 @@ def main() -> None:
                 "docker",
                 "build",
                 "--platform",
-                "linux/amd64",
+                platform,
                 "--metadata-file",
                 str(Path(metadata_dir) / (service + ".json")),
                 "--target",
@@ -59,7 +67,7 @@ def main() -> None:
         # Local and non-authoritative: the pinned registry identity is only proven by
         # `beta_release.py postgres-identity --check` and by the protected publisher.
         postgres_tag = owner.project + "-postgres"
-        command = ["docker", "build", "--platform", "linux/amd64", "--tag", postgres_tag]
+        command = ["docker", "build", "--platform", platform, "--tag", postgres_tag]
         for key, value in owner.labels().items():
             command.extend(["--label", key + "=" + value])
         subprocess.run([*command, str(root / "postgres")], check=True)

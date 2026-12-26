@@ -9,6 +9,9 @@ to know.
 
 ### Added
 
+- **ARM computers (`MULTIARCH-002`):** the images now also run on 64-bit ARM, such as a Raspberry Pi 4 or 5 with
+  a 64-bit system and at least 4 GB of memory. The `compose.yaml` and the steps are the same. ARM is new:
+  tested with every release, not yet proven on a real installation. Existing installations change nothing.
 - **Your collection without a connection (`OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`):** the Android app now
   keeps your whole collection on the phone, with small photos, and updates it by itself. Without a
   connection you can open any plant, write journal entries, log care for plants or a whole place, and

@@ -481,7 +481,7 @@ On `fix/deps-2026-12d` from `origin/main` `874a2f26` (no product change, no migr
 
 - **Server and client versions:** Production (`postgres/Dockerfile`), DEV/tests (`compose.dev.yaml`),
   and the backend client (`postgresql19-client` in `backend/Dockerfile`) moved to PostgreSQL 19.0 on
-  Alpine 3.25 (`postgres:19.0-alpine3.25`, `19.0-alpine3.25-florabase.1`). Beta.18, `1.0.0-rc.1`,
+  Alpine 3.25 (`postgres:19.0-alpine3.25`, `19.0-alpine3.25-florabase.1`, then `.2` for amd64 and arm64). Beta.18, `1.0.0-rc.1`,
   and `1.0` ship on PostgreSQL 19.0; 19.1+ arrives later as a routine minor update.
 - **Dependabot policy:** `.github/dependabot.yml` now allows PostgreSQL 19.x updates and defers
   `library/postgres` `>=20, <21` (so PostgreSQL 21 is proposed again when ready), enforced by

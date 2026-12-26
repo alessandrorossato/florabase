@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Protected CI publication only. Candidates are scanned and pulled before version promotion."""
+"""Protected CI publication only. Candidates are scanned and pulled before version promotion.
+
+Each platform is built, scanned and smoked natively by `build_candidate`, which hands over its
+registry store. `run_join` checks every handoff, joins the platforms in a loopback registry and
+only then copies the finished indexes to the destination and promotes them.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +17,7 @@ import re
 import shutil
 import socket
 import subprocess
+import tarfile
 import tempfile
 import time
 import urllib.error
@@ -28,18 +34,22 @@ from beta_release import (
     POSTGRES_CONVERTER_FROM_MAJOR,
     POSTGRES_LATEST_MAJOR,
     POSTGRES_REPOSITORY,
-    POSTGRES_SBOM,
     REGISTRY_IMAGE,
     SOURCE,
+    SUPPORTED_PLATFORMS,
+    architecture,
     build_application_image,
+    check_postgres_record,
     inputs,
     local_postgres_identity,
     locate_draft_release,
     manifest,
+    native_platform,
+    postgres_sbom,
     prepare_release_assets,
     promote_image,
     read,
-    registry_record,
+    registry_index,
     release_asset_inventory,
     release_attestation_inputs,
     release_finalization_inputs,
@@ -66,6 +76,10 @@ MANIFEST_MEDIA_TYPES = (
     "application/vnd.oci.image.manifest.v1+json",
     "application/vnd.docker.distribution.manifest.v2+json",
 )
+HANDOFF = "handoff.json"
+REGISTRY_STORE = "registry-store.tar"
+CANDIDATE_MANIFEST = "candidate-manifest.json"
+SERVICES = ("postgresql", "backend", "frontend")
 ABSENT_CODES = {"MANIFEST_UNKNOWN", "NAME_UNKNOWN"}
 
 
@@ -238,7 +252,7 @@ class Publication:
 
 
 @contextmanager
-def disposable_registry(root: Path) -> Iterator[tuple[str, int]]:
+def disposable_registry(root: Path) -> Iterator[tuple[str, int, str]]:
     """Start a uniquely owned registry, published only on this daemon's loopback."""
     owner = Owner.disposable("workflow-smoke", root)
     with socket.socket() as listener:
@@ -265,7 +279,7 @@ def disposable_registry(root: Path) -> Iterator[tuple[str, int]]:
                 if time.monotonic() >= deadline:
                     raise
                 time.sleep(0.25)
-        yield host, port
+        yield host, port, owner.project + "-registry"
 
 
 @contextmanager
@@ -313,8 +327,7 @@ def check_toolchain() -> None:
         != "unix:///var/run/docker.sock"
     ):
         raise ValueError("release requires the default local Docker socket and no builder override")
-    if run("docker", "version", "--format", "{{.Server.Os}}/{{.Server.Arch}}") != "linux/amd64":
-        raise ValueError("release requires native linux/amd64 Docker")
+    native_platform()
 
 
 def inspect_versions(lookup: RegistryLookup, version: str, pg: dict[str, Any]) -> bool:
@@ -388,12 +401,7 @@ def copy_published_postgres(
             f"copied PostgreSQL index digest {copied.get('digest')} != pinned {pg['index_digest']}"
         )
     dest_repo = destination.rsplit(":", 1)[0]
-    record = registry_record(
-        f"{dest_repo}@{pg['index_digest']}", "linux/amd64", registry_host=registry_host
-    )
-    for field in ("index_digest", "platform_digest"):
-        if record[field] != pg[field]:
-            raise ValueError(f"published PostgreSQL {field} {record[field]} != pinned {pg[field]}")
+    check_postgres_record(registry_index(f"{dest_repo}@{pg['index_digest']}", registry_host), pg)
 
 
 def copy_smoke_artifact(root: Path, artifact: Path, manifest_path: Path) -> None:
@@ -414,7 +422,8 @@ def copy_smoke_artifact(root: Path, artifact: Path, manifest_path: Path) -> None
         "workflow_resources.py",
     ):
         shutil.copyfile(root / "scripts" / name, artifact / name)
-    shutil.copyfile(manifest_path, artifact / manifest_path.name)
+    # The smoke command always reads this name, whatever the build calls its candidate.
+    shutil.copyfile(manifest_path, artifact / "release-manifest.json")
 
 
 def run_portable_smoke(
@@ -439,8 +448,13 @@ def run_portable_smoke(
         )
 
 
-def run_postgres_conversion_smoke(root: Path, refs: dict[str, str], log_path: Path) -> None:
-    """Prove published beta.17 (PG 18) converts cleanly to the candidate PG 19 images."""
+def run_postgres_conversion_smoke(
+    root: Path, refs: dict[str, str], log_path: Path, platform: str
+) -> None:
+    """Prove PG 18 converts cleanly to the candidate PG 19 images.
+
+    linux/amd64 starts from the published beta.17 images, which do not exist for linux/arm64.
+    """
     with log_path.open("w") as log:
         run_smoke_process(
             [
@@ -448,6 +462,8 @@ def run_postgres_conversion_smoke(root: Path, refs: dict[str, str], log_path: Pa
                 str(root / "scripts/smoke-postgres-18-to-19.py"),
                 "--mode",
                 "smoke",
+                "--origin",
+                "beta17" if platform == "linux/amd64" else "official",
                 "--postgres-image",
                 refs["postgresql"],
                 "--backend-image",
@@ -481,106 +497,148 @@ def release_create_command(request: dict[str, Any], assets: Path) -> list[str]:
     ]
 
 
-def run_pipeline(
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def prepare(root: Path, publication: Publication, protected: bool) -> tuple[dict[str, Any], str]:
+    """The checks both halves of the pipeline start with, on a clean and exact checkout."""
+    locked = inputs(root, publication=True)
+    require_upgrade_from(root, locked["version"])
+    sha = run("git", "rev-parse", "HEAD")
+    if run("git", "status", "--porcelain"):
+        raise ValueError("release preparation requires a clean source tree")
+    require_postgres_latest_promotion_allowed(
+        locked["postgresql"],
+        conversion_smoke_passed=False,
+        latest_major=POSTGRES_LATEST_MAJOR,
+        require_smoke=False,
+    )
+    publication.state.update(
+        source_sha=sha,
+        version=locked["version"],
+        mode="protected" if protected else "local",
+    )
+    if protected:
+        publication.state.update(
+            run_id=os.environ["GITHUB_RUN_ID"], run_attempt=os.environ["GITHUB_RUN_ATTEMPT"]
+        )
+    check_toolchain()
+    return locked, sha
+
+
+def write_handoff(directory: Path, value: dict[str, Any]) -> str:
+    """Describe every file beside it; the returned digest travels outside this directory."""
+    files = {path.name: file_sha256(path) for path in sorted(directory.iterdir())}
+    path = directory / HANDOFF
+    path.write_text(json.dumps({**value, "files": files}, indent=2) + "\n")
+    return file_sha256(path)
+
+
+def read_handoff(
+    directory: Path, digest: str, platform: str, expected: dict[str, Any]
+) -> dict[str, Any]:
+    """Accept only what the job for this platform produced from this commit and these inputs."""
+    path = directory / HANDOFF
+    if not re.fullmatch(r"[0-9a-f]{64}", digest) or file_sha256(path) != digest:
+        raise ValueError(f"{platform} handoff differs from the one its build job reported")
+    value = read(path)
+    names = {REGISTRY_STORE, CANDIDATE_MANIFEST, postgres_sbom(platform)}
+    if {entry.name for entry in directory.iterdir()} != names | {HANDOFF} or set(
+        value["files"]
+    ) != names:
+        raise ValueError(f"{platform} handoff has missing or unexpected files")
+    for name in sorted(names):
+        if (directory / name).is_symlink() or file_sha256(directory / name) != value["files"][name]:
+            raise ValueError(f"{platform} handoff file changed after the build: {name}")
+    if value["platform"] != platform or any(
+        value.get(key) != item for key, item in expected.items()
+    ):
+        raise ValueError(f"{platform} handoff belongs to another platform, commit or run")
+    if set(value["images"]) != set(SERVICES):
+        raise ValueError(f"{platform} handoff does not name every image")
+    if not value["scanned"] or not value["smoked"]:
+        raise ValueError(f"{platform} handoff was not scanned and smoked")
+    return value
+
+
+def handoff_identity(locked: dict[str, Any], sha: str) -> dict[str, Any]:
+    """Equal in the build jobs and the join; a rerun keeps the run id and changes the attempt."""
+    return {
+        "schema": 1,
+        "version": locked["version"],
+        "source_sha": sha,
+        "build_inputs": locked,
+        "run_id": os.environ.get("GITHUB_RUN_ID"),
+    }
+
+
+def build_candidate(
     root: Path,
     output: Path,
-    remote_lookup: RegistryLookup | None = None,
-    remote_gate: Callable[[], None] | None = None,
-    upstream_postgres_lookup: RegistryLookup | None = None,
-) -> Publication:
-    """Share the full pre-promotion path. Without protected callbacks, all writes are local."""
+    platform: str | None = None,
+    upstream_lookup: RegistryLookup | None = None,
+    require_new_version: bool = False,
+) -> str:
+    """Build, scan and smoke one native platform. Every write stays in a loopback registry.
+
+    Returns the SHA-256 of the handoff, which the join must receive by another way than the files.
+    """
     publication = Publication(output)
     diagnostics = publication.path.parent
-    assets = output / "assets"
     state = publication.state
+    handoff = output / "handoff"
     with ExitStack() as resources:
         with publication.stage("PREPARE"):
-            locked = inputs(root, publication=True)
-            require_upgrade_from(root, locked["version"])
-            sha = run("git", "rev-parse", "HEAD")
-            if run("git", "status", "--porcelain"):
-                raise ValueError("release preparation requires a clean source tree")
+            locked, sha = prepare(root, publication, protected=False)
             version, pg = locked["version"], locked["postgresql"]
-            require_postgres_latest_promotion_allowed(
-                pg,
-                conversion_smoke_passed=False,
-                latest_major=POSTGRES_LATEST_MAJOR,
-                require_smoke=False,
-            )
-            state.update(
-                source_sha=sha,
-                version=version,
-                mode="protected" if remote_lookup else "local",
-            )
-            if remote_lookup is not None:
-                state.update(
-                    run_id=os.environ["GITHUB_RUN_ID"],
-                    run_attempt=os.environ["GITHUB_RUN_ATTEMPT"],
-                )
-            assets.mkdir()
-            check_toolchain()
-        rehearsal_postgres_published = False
+            native = native_platform()
+            if platform not in {None, native}:
+                raise ValueError(f"{platform} must be built on a native runner, not on {native}")
+            platform = native
+            if platform not in locked["platforms"]:
+                raise ValueError(f"{platform} is not a platform of this release")
+            state["platform"] = platform
+            handoff.mkdir()
+
         with publication.stage("VALIDATE"):
-            if remote_lookup is None:
-                host, _ = resources.enter_context(disposable_registry(root))
-
-                def local_lookup(repository: str, tag: str) -> str | None:
-                    return lookup_manifest("http://" + host, repository, tag)
-
-                lookup: RegistryLookup = local_lookup
-                pg_lookup = upstream_postgres_lookup or (
-                    lambda repository, ref: published_digest(repository, ref, actions="pull")
-                )
-            else:
-                host = REGISTRY
-                lookup = remote_lookup
-                pg_lookup = None
-            if remote_gate is not None:
-                remote_gate()
-            postgres_published = inspect_versions(lookup, version, pg)
-            if remote_lookup is None and postgres_published:
-                raise ValueError("disposable registry must start without a PostgreSQL version tag")
-            if remote_lookup is None and pg_lookup is not None:
-                rehearsal_postgres_published = published_postgres_status(pg_lookup, pg)
-            state.update(
-                registry=host,
-                postgres_preexisting=postgres_published,
-                postgres_published_upstream=rehearsal_postgres_published
-                if remote_lookup is None
-                else postgres_published,
+            pg_lookup = upstream_lookup or (
+                lambda repository, ref: published_digest(repository, ref, actions="pull")
             )
+            if require_new_version:
+                # Fail before the long build; the join checks again with its own credentials.
+                inspect_versions(pg_lookup, version, pg)
+            published = published_postgres_status(pg_lookup, pg)
+            state["postgres_published"] = published
 
         with publication.stage("CANDIDATES"):
+            host, _, registry = resources.enter_context(disposable_registry(root))
             builder = resources.enter_context(pinned_builder(locked["buildkit"], host))
             pg_repository = host + "/" + pg["repository"].removeprefix(REGISTRY + "/")
-            if remote_lookup is None and rehearsal_postgres_published:
-                # Rehearsal of an already-published PostgreSQL version copies the exact
-                # published index by digest into the disposable registry and verifies both
-                # pinned digests without rebuilding.
+            candidate = pg_repository + ":candidate-" + builder
+            if published:
+                # An already-published version is never rebuilt: copy the exact index by digest.
                 copy_published_postgres(
-                    f"{pg['repository']}@{pg['index_digest']}",
-                    pg_repository + ":candidate-" + builder,
-                    pg,
-                    host,
+                    f"{pg['repository']}@{pg['index_digest']}", candidate, pg, host
                 )
-            elif not postgres_published:
-                # Unpublished PostgreSQL version: build into a separate scratch registry, prove
-                # the pin, then copy the exact index to a candidate tag in the destination.
-                with disposable_registry(root) as (_, port):
-                    local_postgres_identity(
+                pg_digest = pg["index_digest"]
+            else:
+                # Build in a separate scratch registry, prove this platform's pin, then copy.
+                with disposable_registry(root) as (_, port, _):
+                    pg_digest = local_postgres_identity(
                         root,
                         port=port,
-                        destination=pg_repository + ":candidate-" + builder,
+                        destination=candidate,
                         manage_registry=False,
                         evidence_dir=diagnostics / "postgres-reproducibility",
-                    )
-            pg_ref = pg_repository + "@" + pg["index_digest"]
-            refs = {"postgresql": pg_ref}
+                        platform=platform,
+                    )["index_digest"]
+            refs = {"postgresql": pg_repository + "@" + pg_digest}
             state["images"] = refs
             publication.save()
-            app_refs: dict[str, str] = {}
             for service in ("backend", "frontend"):
-                app_refs[service] = build_application_image(
+                refs[service] = build_application_image(
                     root,
                     builder,
                     service,
@@ -590,35 +648,37 @@ def run_pipeline(
                     int(run("git", "show", "-s", "--format=%ct", "HEAD")),
                     locked["sbom_generator"],
                     diagnostics / (service + "-build.json"),
+                    platform,
                 )
-                refs[service] = app_refs[service]
                 publication.save()
             value = manifest(
                 root,
-                app_refs,
+                {service: refs[service] for service in ("backend", "frontend")},
                 local=False,
                 registry_host=host,
-                postgres_reference=pg_ref,
+                postgres_reference=refs["postgresql"],
+                candidate_platform=platform,
             )
-            manifest_path = assets / "release-manifest.json"
-            manifest_path.write_text(json.dumps(value, indent=2) + "\n")
+            candidate_path = handoff / CANDIDATE_MANIFEST
+            candidate_path.write_text(json.dumps(value, indent=2) + "\n")
 
         with publication.stage("SCAN/SMOKE"):
             for ref in refs.values():
-                subprocess.run(["docker", "pull", "--platform", "linux/amd64", ref], check=True)
+                subprocess.run(["docker", "pull", "--platform", platform, ref], check=True)
             scan_images(refs, diagnostics / "scans", locked["scanner"])
-            software_bill_of_materials(pg_ref, assets / POSTGRES_SBOM, locked["scanner"])
+            software_bill_of_materials(
+                refs["postgresql"], handoff / postgres_sbom(platform), locked["scanner"]
+            )
             artifact = diagnostics / "smoke-artifact"
-            copy_smoke_artifact(root, artifact, manifest_path)
+            copy_smoke_artifact(root, artifact, candidate_path)
             with (diagnostics / "image-smoke.log").open("w") as log:
                 run_artifact_smoke(
                     artifact,
                     local=False,
                     log=log,
-                    postgres_image=pg_ref,
+                    postgres_image=refs["postgresql"],
                     registry_host=host,
                 )
-
             run_portable_smoke(
                 root,
                 root / INSTALL_COMPOSE,
@@ -628,19 +688,246 @@ def run_pipeline(
             )
             if POSTGRES_LATEST_MAJOR != POSTGRES_CONVERTER_FROM_MAJOR:
                 run_postgres_conversion_smoke(
-                    root,
-                    refs,
-                    diagnostics / "pg18-to-19-smoke.log",
+                    root, refs, diagnostics / "pg18-to-19-smoke.log", platform
                 )
                 state["conversion_smoke_passed"] = True
                 publication.save()
 
+        with publication.stage("HANDOFF"):
+            store = output / "registry"
+            store.mkdir()
+            subprocess.run(
+                ["docker", "cp", f"{registry}:/var/lib/registry/.", str(store)], check=True
+            )
+            with tarfile.open(handoff / REGISTRY_STORE, "w") as archive:
+                archive.add(store, arcname=".")
+            shutil.rmtree(store)
+            digest = write_handoff(
+                handoff,
+                {
+                    **handoff_identity(locked, sha),
+                    "platform": platform,
+                    "images": {
+                        service: {
+                            key: item
+                            for key, item in registry_index(refs[service], host).items()
+                            if key != "reference"
+                        }
+                        for service in SERVICES
+                    },
+                    "postgres_published": published,
+                    "scanned": True,
+                    "smoked": True,
+                    "conversion_smoke_passed": bool(state.get("conversion_smoke_passed")),
+                },
+            )
+            state["handoff_sha256"] = digest
+    print(f"HANDOFF {platform} sha256={digest}", flush=True)
+    return digest
+
+
+def raw_index(reference: str) -> dict[str, Any]:
+    value: dict[str, Any] = json.loads(
+        run(
+            "docker", "buildx", "imagetools", "inspect", reference, "--format", "{{json .Manifest}}"
+        )
+    )
+    return value
+
+
+def copy_index(source: str, destination: str) -> str:
+    """Copy one index byte for byte under a tag and return its immutable reference."""
+    subprocess.run(
+        [
+            "docker",
+            "buildx",
+            "imagetools",
+            "create",
+            "--prefer-index=false",
+            "--tag",
+            destination,
+            source,
+        ],
+        check=True,
+    )
+    digest = source.split("@")[1]
+    if raw_index(destination).get("digest") != digest:
+        raise ValueError("copying an image index changed its digest")
+    return destination.rsplit(":", 1)[0] + "@" + digest
+
+
+def join_images(
+    staging: str,
+    handoffs: dict[str, dict[str, Any]],
+    pg: dict[str, Any],
+    partial: bool = False,
+) -> dict[str, str]:
+    """Join the native images of each service into one index inside the staging registry.
+
+    The joined index must keep each platform manifest, and each BuildKit attestation, unchanged.
+    """
+    refs = {}
+    for service in SERVICES:
+        suffix = "postgres" if service == "postgresql" else service
+        repository = f"{staging}/{REPOSITORY}-{suffix}"
+        parts = [handoff["images"][service] for handoff in handoffs.values()]
+        sources = [f"{repository}@{part['index_digest']}" for part in parts]
+        if len(set(sources)) == 1:
+            # One platform, or a published PostgreSQL index that already holds all of them.
+            refs[service] = sources[0]
+            continue
+        if service == "postgresql":
+            # The pinned index holds only the platform manifests, in canonical order.
+            sources = [
+                f"{repository}@{handoff['images'][service]['platform_digests'][platform]}"
+                for platform, handoff in handoffs.items()
+            ]
+        before = [item for part in sources for item in raw_index(part).get("manifests", [])]
+        subprocess.run(
+            [
+                "docker",
+                "buildx",
+                "imagetools",
+                "create",
+                "--tag",
+                repository + ":joined",
+                *sources,
+            ],
+            check=True,
+        )
+        joined = raw_index(repository + ":joined")
+        kept = {item["digest"] for item in joined.get("manifests", [])}
+        if service != "postgresql" and kept != {item["digest"] for item in before}:
+            raise ValueError(f"joining {service} lost or added a manifest")
+        refs[service] = f"{repository}@{joined['digest']}"
+    for service, reference in refs.items():
+        record = registry_index(reference, staging)
+        if service == "postgresql":
+            check_postgres_record(record, pg, next(iter(handoffs)) if partial else None)
+        elif record["platform_digests"] != {
+            platform: handoff["images"][service]["platform_digests"][platform]
+            for platform, handoff in handoffs.items()
+        }:
+            raise ValueError(f"joined {service} index differs from the tested platform images")
+    return refs
+
+
+def load_registry_stores(
+    registry: str, candidates: dict[str, tuple[Path, str]], work: Path
+) -> None:
+    """Add every platform's content-addressed store to the staging registry."""
+    for platform, (directory, _) in candidates.items():
+        store = work / architecture(platform)
+        store.mkdir()
+        with tarfile.open(directory / REGISTRY_STORE) as archive:
+            archive.extractall(store, filter="data")
+        subprocess.run(["docker", "cp", f"{store}/.", f"{registry}:/var/lib/registry"], check=True)
+
+
+def run_join(
+    root: Path,
+    output: Path,
+    candidates: dict[str, tuple[Path, str]],
+    remote_lookup: RegistryLookup | None = None,
+    remote_gate: Callable[[], None] | None = None,
+    partial: bool = False,
+) -> Publication:
+    """Join tested platforms, then validate and promote. Without callbacks, all writes are local.
+
+    `candidates` maps each platform to its handoff directory and the digest its job reported.
+    `partial` lets one computer rehearse with only its own platform; publication never may.
+    """
+    if partial and remote_lookup is not None:
+        raise ValueError("a partial join is only a local rehearsal")
+    publication = Publication(output)
+    assets = output / "assets"
+    state = publication.state
+    with ExitStack() as resources:
+        with publication.stage("PREPARE"):
+            locked, sha = prepare(root, publication, protected=remote_lookup is not None)
+            version, pg = locked["version"], locked["postgresql"]
+            assets.mkdir()
+
+        with publication.stage("HANDOFFS"):
+            platforms = [p for p in locked["platforms"] if p in candidates]
+            if set(candidates) != set(platforms) or (
+                platforms != locked["platforms"] and not (partial and len(platforms) == 1)
+            ):
+                raise ValueError("the join needs one handoff for exactly every release platform")
+            candidates = {platform: candidates[platform] for platform in platforms}
+            handoffs = {
+                platform: read_handoff(directory, digest, platform, handoff_identity(locked, sha))
+                for platform, (directory, digest) in candidates.items()
+            }
+            partial = platforms != locked["platforms"]
+            state["platforms"] = platforms
+            state["conversion_smoke_passed"] = all(
+                handoff["conversion_smoke_passed"] for handoff in handoffs.values()
+            )
+            if (
+                POSTGRES_LATEST_MAJOR != POSTGRES_CONVERTER_FROM_MAJOR
+                and not state["conversion_smoke_passed"]
+            ):
+                raise ValueError("a platform was built without the PostgreSQL conversion smoke")
+
+        with publication.stage("VALIDATE"):
+            if remote_lookup is None:
+                host, _, _ = resources.enter_context(disposable_registry(root))
+
+                def local_lookup(repository: str, tag: str) -> str | None:
+                    return lookup_manifest("http://" + host, repository, tag)
+
+                lookup: RegistryLookup = local_lookup
+            else:
+                host = REGISTRY
+                lookup = remote_lookup
+            if remote_gate is not None:
+                remote_gate()
+            postgres_published = inspect_versions(lookup, version, pg)
+            if remote_lookup is None and postgres_published:
+                raise ValueError("disposable registry must start without a PostgreSQL version tag")
+            state.update(registry=host, postgres_preexisting=postgres_published)
+
+        with publication.stage("JOIN"):
+            staging, _, registry = resources.enter_context(disposable_registry(root))
+            with tempfile.TemporaryDirectory(prefix="beta-join-") as work:
+                load_registry_stores(registry, candidates, Path(work))
+            joined = join_images(staging, handoffs, pg, partial)
+            # Everything above is local: only finished and checked indexes reach the destination.
+            candidate = "candidate-" + uuid.uuid4().hex
+            refs: dict[str, str] = {}
+            state["images"] = refs
+            for service, source in joined.items():
+                repository = host + source.split("@")[0].removeprefix(staging)
+                if service == "postgresql" and postgres_published:
+                    refs[service] = repository + "@" + pg["index_digest"]
+                else:
+                    refs[service] = copy_index(source, f"{repository}:{candidate}")
+                publication.save()
+            value = manifest(
+                root,
+                {service: refs[service] for service in ("backend", "frontend")},
+                local=False,
+                registry_host=host,
+                postgres_reference=refs["postgresql"],
+                candidate_platform=platforms[0] if partial else None,
+            )
+            manifest_path = assets / "release-manifest.json"
+            manifest_path.write_text(json.dumps(value, indent=2) + "\n")
+            for platform, (directory, _) in candidates.items():
+                shutil.copyfile(
+                    directory / postgres_sbom(platform), assets / postgres_sbom(platform)
+                )
+
         with publication.stage("VALIDATE ASSETS"):
             inventory = prepare_release_assets(root, assets, version, sha)
             if read(manifest_path) != value:
-                raise ValueError("release manifest changed after the artifact smoke")
+                raise ValueError("release manifest changed after the join")
             request = release_finalization_inputs(value, sha, inventory)
-            print(f"RELEASE IDENTITY: {version} -> {request['tag']} (linux/amd64)", flush=True)
+            print(
+                f"RELEASE IDENTITY: {version} -> {request['tag']} ({', '.join(platforms)})",
+                flush=True,
+            )
             attestation = release_attestation_inputs(
                 value,
                 refs,
@@ -649,6 +936,7 @@ def run_pipeline(
                 WORKFLOW,
                 {},
                 host,
+                refs["postgresql"].split("@")[1] if partial else None,
             )
             if attestation["release_manifest_sha256"] != inventory[manifest_path.name][1]:
                 raise ValueError("attestation manifest bytes differ from the release inventory")
@@ -688,8 +976,8 @@ def run_pipeline(
                 state["promoted"][service] = promote_image(refs[service], tag, host)
                 del state["promotion_in_progress"]
                 publication.save()
-            pg_repo_path = pg_repository.split("/", 1)[1]
-            if lookup(pg_repo_path, pg["version"]) != pg["index_digest"]:
+            pg_repo_path, pg_digest = refs["postgresql"].split("/", 1)[1].split("@")
+            if lookup(pg_repo_path, pg["version"]) != pg_digest:
                 raise ValueError("promoted PostgreSQL tag does not match the pinned index")
             for service in ("backend", "frontend"):
                 state["promotion_in_progress"] = f"{service}:latest"
@@ -703,7 +991,7 @@ def run_pipeline(
                 latest_major=POSTGRES_LATEST_MAJOR,
                 require_smoke=True,
             )
-            if lookup(pg_repo_path, "latest") != pg["index_digest"]:
+            if lookup(pg_repo_path, "latest") != pg_digest:
                 state["promotion_in_progress"] = "postgresql:latest"
                 publication.save()
                 state["promoted_latest"]["postgresql"] = promote_image(
@@ -712,9 +1000,9 @@ def run_pipeline(
                 del state["promotion_in_progress"]
                 publication.save()
             else:
-                state["promoted_latest"]["postgresql"] = pg["index_digest"]
+                state["promoted_latest"]["postgresql"] = pg_digest
                 publication.save()
-            if lookup(pg_repo_path, "latest") != pg["index_digest"]:
+            if lookup(pg_repo_path, "latest") != pg_digest:
                 raise ValueError("promoted PostgreSQL :latest tag does not match the pinned index")
     return publication
 
@@ -799,17 +1087,47 @@ def finalize_release(output: Path) -> None:
         )
 
 
+def parse_candidates(values: list[str]) -> dict[str, tuple[Path, str]]:
+    result = {}
+    for value in values:
+        platform, directory, digest = value.split("=")
+        if platform not in SUPPORTED_PLATFORMS or platform in result:
+            raise ValueError(f"unexpected or repeated candidate platform: {platform}")
+        result[platform] = (Path(directory).resolve(), digest)
+    return result
+
+
+def report_handoff(platform: str, digest: str) -> None:
+    """Matrix jobs share one set of outputs, so each architecture has its own name."""
+    if "GITHUB_OUTPUT" in os.environ:
+        with Path(os.environ["GITHUB_OUTPUT"]).open("a") as outputs:
+            outputs.write(f"handoff_{architecture(platform)}={digest}\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     action = parser.add_mutually_exclusive_group()
+    action.add_argument("--platform", choices=SUPPORTED_PLATFORMS, help="build one candidate")
     action.add_argument("--finalize", action="store_true")
     action.add_argument("--attestation-outcome", choices=("prepare", "passed", "failed"))
+    parser.add_argument(
+        "--candidate",
+        action="append",
+        default=[],
+        help="platform=directory=handoff-sha256, once per release platform",
+    )
     args = parser.parse_args()
     root = Path.cwd()
     output = args.output.resolve()
     if output.is_relative_to(root):
         raise ValueError("release output must be outside the source checkout")
+    if args.platform:
+        # Native build job: no approval, secret or write permission, so it can publish nothing.
+        report_handoff(
+            args.platform, build_candidate(root, output, args.platform, require_new_version=True)
+        )
+        return
     if args.finalize:
         finalize_release(output)
         return
@@ -833,7 +1151,7 @@ def main() -> None:
         check=True,
     )
     try:
-        publication = run_pipeline(root, output, lookup, gate)
+        publication = run_join(root, output, parse_candidates(args.candidate), lookup, gate)
         with Path(os.environ["GITHUB_OUTPUT"]).open("a") as outputs:
             for service, subject in publication.state["attestation"]["subjects"].items():
                 outputs.write(

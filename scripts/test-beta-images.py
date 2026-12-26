@@ -13,6 +13,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -23,7 +24,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.response
-from contextlib import nullcontext
+from collections.abc import Iterator
+from contextlib import ExitStack, nullcontext
 from http.client import HTTPMessage
 from pathlib import Path
 from typing import Any, ClassVar
@@ -637,7 +639,8 @@ class PortableSmokeOptimization(unittest.TestCase):
 
 def policy() -> dict[str, Any]:
     return {
-        "candidate_platform": "linux/amd64",
+        "schema": 2,
+        "candidate_platforms": ["linux/amd64", "linux/arm64"],
         "publication": {"host_approval_required": False},
         "deployment_acceptance": {"status": "pending"},
     }
@@ -649,11 +652,13 @@ def candidate() -> dict[str, Any]:
     image = {
         "reference": ref,
         "index_digest": "sha256:" + "a" * 64,
-        "platform_digest": "sha256:" + "b" * 64,
-        "platform": "linux/amd64",
+        "platform_digests": {
+            "linux/amd64": "sha256:" + "b" * 64,
+            "linux/arm64": "sha256:" + "1" * 64,
+        },
     }
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "distribution": "registry-candidate",
         "version": locked["version"],
         "source": {
@@ -661,7 +666,7 @@ def candidate() -> dict[str, Any]:
             "revision": "c" * 40,
             "dirty": False,
         },
-        "platforms": ["linux/amd64"],
+        "platforms": list(locked["platforms"]),
         "alembic_head": "20261013_0042",
         "images": {
             "backend": image,
@@ -669,7 +674,10 @@ def candidate() -> dict[str, Any]:
                 **image,
                 "reference": ref.replace("backend", "frontend").replace("a" * 64, "d" * 64),
                 "index_digest": "sha256:" + "d" * 64,
-                "platform_digest": "sha256:" + "e" * 64,
+                "platform_digests": {
+                    "linux/amd64": "sha256:" + "e" * 64,
+                    "linux/arm64": "sha256:" + "2" * 64,
+                },
             },
         },
         "postgresql": locked["postgresql"],
@@ -712,7 +720,7 @@ class ReleaseTests(unittest.TestCase):
                 names = (
                     "RELEASE.md",
                     "release-manifest.json",
-                    beta_release.POSTGRES_SBOM,
+                    *map(beta_release.postgres_sbom, value["platforms"]),
                     f"florabase-{version}-source.tar.gz",
                 )
                 inventory = {name: (42, "sha256:" + "a" * 64) for name in names}
@@ -825,12 +833,14 @@ class ReleaseTests(unittest.TestCase):
                     1762387200,
                     "scanner@sha256:" + "b" * 64,
                     metadata,
+                    "linux/arm64",
                 )
         self.assertEqual(
             reference,
             "127.0.0.1:5055/alessandrorossato/florabase-backend@" + digest,
         )
         command = invocation.call_args.args[0]
+        self.assertEqual(command[command.index("--platform") + 1], "linux/arm64")
         self.assertIn("--provenance=mode=max", command)
         self.assertIn("--target", command)
         self.assertEqual(command[command.index("--target") + 1], "runtime")
@@ -896,7 +906,7 @@ class ReleaseTests(unittest.TestCase):
         names = (
             "RELEASE.md",
             "release-manifest.json",
-            beta_release.POSTGRES_SBOM,
+            *map(beta_release.postgres_sbom, value["platforms"]),
             f"florabase-{value['version']}-source.tar.gz",
         )
         assets = {name: (21, "sha256:" + "a" * 64) for name in names}
@@ -952,13 +962,13 @@ class ReleaseTests(unittest.TestCase):
         accepted["deployment_acceptance"]["evidence"] = [{"host": "h", "reference": "r"}]
         check_platform(accepted)
         invalid = []
-        for key in ("candidate_platform", "publication", "deployment_acceptance"):
+        for key in ("schema", "candidate_platforms", "publication", "deployment_acceptance"):
             value = policy()
             del value[key]
             invalid.append(value)
-        for platform in ("linux/arm64", "windows/amd64", None):
+        for platforms in (["linux/amd64"], ["linux/arm64", "linux/amd64"], "linux/amd64", None):
             value = policy()
-            value["candidate_platform"] = platform
+            value["candidate_platforms"] = platforms
             invalid.append(value)
         for required in (True, None, "false"):
             value = policy()
@@ -1014,7 +1024,9 @@ class ReleaseTests(unittest.TestCase):
         validate_manifest(valid)
         mutations = [
             ("platforms", ["linux/arm64"]),
-            ("schema_version", 1),
+            ("platforms", ["linux/amd64"]),
+            ("platforms", ["linux/arm64", "linux/amd64"]),
+            ("schema_version", 3),
             ("version", "latest"),
             ("distribution", "local-candidate"),
         ]
@@ -1026,8 +1038,15 @@ class ReleaseTests(unittest.TestCase):
         for field, invalid in (
             ("reference", "ghcr.io/example/backend:latest"),
             ("index_digest", "sha256:" + "f" * 64),
-            ("platform_digest", "bad"),
-            ("platform", "linux/arm64"),
+            ("platform_digests", {"linux/amd64": "sha256:" + "b" * 64}),
+            (
+                "platform_digests",
+                {"linux/amd64": "bad", "linux/arm64": "sha256:" + "1" * 64},
+            ),
+            (
+                "platform_digests",
+                {"linux/amd64": "sha256:" + "e" * 64, "linux/arm64": "sha256:" + "1" * 64},
+            ),
         ):
             changed = copy.deepcopy(valid)
             changed["images"]["backend"][field] = invalid
@@ -1037,8 +1056,8 @@ class ReleaseTests(unittest.TestCase):
             ("reference", "postgres:19.0-alpine3.25"),
             ("repository", "docker.io/library/postgres"),
             ("version", "19.0-alpine3.25"),
-            ("platform_digest", "bad"),
-            ("platform", "linux/arm64"),
+            ("platform_digests", {"linux/arm64": "sha256:" + "1" * 64}),
+            ("platform_digests", {}),
             ("source_date_epoch", "1762387200"),
         ):
             changed = copy.deepcopy(valid)
@@ -1049,7 +1068,7 @@ class ReleaseTests(unittest.TestCase):
         for field, invalid in (
             ("repository", "ghcr.io/example/postgres"),
             ("index_digest", "sha256:" + "f" * 64),
-            ("platform", "linux/arm64"),
+            ("platform_digests", {"linux/amd64": "sha256:" + "1" * 64}),
         ):
             changed = copy.deepcopy(valid)
             changed["postgresql"]["upstream"][field] = invalid
@@ -1087,9 +1106,11 @@ class ReleaseTests(unittest.TestCase):
         value = candidate()
         value["distribution"] = "local-candidate"
         value["images"] = {
-            name: {"reference": "sha256:" + "f" * 64, "platform": "linux/amd64"}
-            for name in ("backend", "frontend")
+            name: {"reference": "sha256:" + "f" * 64} for name in ("backend", "frontend")
         }
+        with self.assertRaises(ValueError):
+            validate_manifest(value, local=True)  # One computer builds one platform.
+        value["platforms"] = ["linux/arm64"]
         validate_manifest(value, local=True)
         with self.assertRaises(ValueError):
             validate_manifest(value)
@@ -1289,13 +1310,18 @@ class ReleaseTests(unittest.TestCase):
                 target = Path(temporary) / "output"
                 with (
                     patch.dict(os.environ, environment, clear=True),
-                    patch.object(sys, "argv", ["publish", "--output", str(target)]),
+                    patch.object(
+                        sys,
+                        "argv",
+                        ["publish", "--platform", "linux/amd64", "--output", str(target)],
+                    ),
+                    patch.object(publisher, "native_platform", return_value="linux/amd64"),
                     patch.object(publisher, "check_toolchain"),
                     patch.object(publisher, "require_upgrade_from") as upgrade_guard,
                     patch.object(
                         publisher,
                         "disposable_registry",
-                        return_value=nullcontext(("127.0.0.1:5055", 5055)),
+                        side_effect=lambda _root: nullcontext(("127.0.0.1:5055", 5055, "registry")),
                     ),
                     patch.object(publisher, "run", side_effect=output),
                     patch.object(publisher, "manifest", return_value=candidate()),
@@ -1307,8 +1333,8 @@ class ReleaseTests(unittest.TestCase):
                         publisher,
                         "local_postgres_identity",
                         return_value={
-                            field: inputs(ROOT)["postgresql"][field]
-                            for field in ("index_digest", "platform_digest")
+                            "index_digest": "sha256:" + "9" * 64,
+                            "platform_digest": "sha256:" + "8" * 64,
                         },
                     ),
                     patch.object(
@@ -1327,7 +1353,8 @@ class ReleaseTests(unittest.TestCase):
                         ],
                         "failed",
                     )
-                    self.assertFalse((target / "RELEASE.md").exists())
+                    # Without a handoff there is nothing the join could accept.
+                    self.assertFalse((target / "handoff" / publisher.HANDOFF).exists())
                     self.assertFalse(
                         any(
                             call.args[0][:4] == ["docker", "buildx", "imagetools", "create"]
@@ -1447,18 +1474,13 @@ class ReleaseTests(unittest.TestCase):
                 (root / "postgres/Dockerfile").write_text(drift)
                 with self.assertRaisesRegex(ValueError, "PostgreSQL Dockerfile|base image"):
                     inputs(root)
-        beta_release.require_pinned_postgres(
-            {"index_digest": pinned["index_digest"], "platform_digest": pinned["platform_digest"]},
-            pinned,
-        )
-        with self.assertRaisesRegex(ValueError, "not reproducible"):
-            beta_release.require_pinned_postgres(
-                {
-                    "index_digest": "sha256:" + "f" * 64,
-                    "platform_digest": pinned["platform_digest"],
-                },
-                pinned,
-            )
+        for platform, digest in pinned["platform_digests"].items():
+            built = {"index_digest": "sha256:" + "f" * 64, "platform_digest": digest}
+            # A native build has its own single-platform index: only its image can match a pin.
+            beta_release.require_pinned_postgres(built, pinned, platform)
+            other = next(p for p in pinned["platform_digests"] if p != platform)
+            with self.assertRaisesRegex(ValueError, "differs from pinned"):
+                beta_release.require_pinned_postgres(built, pinned, other)
 
     def test_postgres_entrypoint_refuses_root_and_guards_data_directory(self) -> None:
         guard = ROOT / "postgres/florabase-postgres-entrypoint.sh"
@@ -1673,7 +1695,7 @@ class ReleaseTests(unittest.TestCase):
         # The rebuild check must not gate every release: the publisher runs it only for an
         # unpublished identity, so a superseded Alpine pin never blocks application releases.
         self.assertNotIn("postgres-identity --check", workflow)
-        self.assertEqual(workflow.count("version: v0.38.1"), 1)
+        self.assertEqual(workflow.count("version: v0.38.1"), 2)
         self.assertIn("version: " + publisher.BUILDX_VERSION, workflow)
         # Registry manifest lookups distinguish absence from outages and authorization failures.
         self.assertNotIn("/packages", source)
@@ -2014,32 +2036,49 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(descriptors["configuration_digest"], config)
         self.assertEqual(descriptors["raw_index_document"], native)
 
-    def test_registry_descriptor_requires_distinct_native_identity(self) -> None:
+    def test_registry_descriptor_requires_exactly_the_expected_platforms(self) -> None:
         digest = "sha256:" + "a" * 64
-        native = {
-            "digest": "sha256:" + "b" * 64,
-            "platform": {"os": "linux", "architecture": "amd64"},
+        amd64, arm64 = "sha256:" + "b" * 64, "sha256:" + "c" * 64
+        native = {"digest": amd64, "platform": {"os": "linux", "architecture": "amd64"}}
+        arm = {
+            "digest": arm64,
+            "platform": {"os": "linux", "architecture": "arm64", "variant": "v8"},
         }
-        valid = {"digest": digest, "manifests": [native]}
+
+        def attestation(image: str) -> dict[str, Any]:
+            return {
+                "digest": "sha256:" + "d" * 64,
+                "platform": {"os": "unknown", "architecture": "unknown"},
+                "annotations": {"vnd.docker.reference.digest": image},
+            }
+
         reference = "ghcr.io/owner/image@" + digest
-        with patch("beta_release.run", return_value=json.dumps(valid)):
-            self.assertEqual(
-                registry_record(reference, "linux/amd64")["platform_digest"], native["digest"]
-            )
-        for manifests in (
-            [],
-            [native, native],
-            [{**native, "digest": digest}],
-            [native, {**native, "platform": {"os": "linux", "architecture": "arm64"}}],
+        both = ["linux/amd64", "linux/arm64"]
+
+        def record(manifests: list[Any], platforms: list[str]) -> Any:
+            value = {"digest": digest, "manifests": manifests}
+            with patch("beta_release.run", return_value=json.dumps(value)):
+                return registry_record(reference, platforms)["platform_digests"]
+
+        self.assertEqual(record([native], ["linux/amd64"]), {"linux/amd64": amd64})
+        # The order of the index does not matter; the record is always in canonical order.
+        self.assertEqual(
+            list(record([arm, attestation(arm64), native, attestation(amd64)], both).items()),
+            [("linux/amd64", amd64), ("linux/arm64", arm64)],
+        )
+        for manifests, platforms in (
+            ([], ["linux/amd64"]),
+            ([native, native], ["linux/amd64"]),
+            ([{**native, "digest": digest}], ["linux/amd64"]),
+            ([native, arm], ["linux/amd64"]),
+            ([native], both),
+            ([arm], ["linux/amd64"]),
+            ([native, {**arm, "platform": {"os": "linux", "architecture": "s390x"}}], both),
+            # An attestation left over from another image.
+            ([native, attestation("sha256:" + "e" * 64)], ["linux/amd64"]),
         ):
-            with (
-                self.subTest(manifests=manifests),
-                patch(
-                    "beta_release.run", return_value=json.dumps({**valid, "manifests": manifests})
-                ),
-                self.assertRaises(ValueError),
-            ):
-                registry_record(reference, "linux/amd64")
+            with self.subTest(manifests=manifests), self.assertRaises(ValueError):
+                record(manifests, platforms)
 
     def test_disposable_registry_manifest_uses_the_same_release_schema(self) -> None:
         value = candidate()
@@ -2054,9 +2093,12 @@ class ReleaseTests(unittest.TestCase):
                     "digest": value["images"]["backend"]["index_digest"],
                     "manifests": [
                         {
-                            "digest": value["images"]["backend"]["platform_digest"],
-                            "platform": {"os": "linux", "architecture": "amd64"},
+                            "digest": digest,
+                            "platform": {"os": "linux", "architecture": platform[6:]},
                         }
+                        for platform, digest in value["images"]["backend"][
+                            "platform_digests"
+                        ].items()
                     ],
                 }
             ),
@@ -2064,7 +2106,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(
                 registry_record(
                     value["images"]["backend"]["reference"],
-                    "linux/amd64",
+                    value["platforms"],
                     registry_host=host,
                 )["index_digest"],
                 value["images"]["backend"]["index_digest"],
@@ -2075,14 +2117,14 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("runs-on: ubuntu-24.04", workflow)
         self.assertIn("version: v0.38.1", workflow)
         self.assertIn("packages: read", workflow)
-        self.assertIn('| tee "$log"', workflow)
         self.assertIn("if: always()", workflow)
         self.assertNotIn("packages: write", workflow)
         self.assertNotIn("actions/attest-build-provenance@", workflow)
         self.assertIn("--hosted", workflow)
         self.assertIn("push:", workflow)
         source = (ROOT / "scripts/rehearse-beta-release.py").read_text()
-        self.assertIn("_publisher.run_pipeline(root, output)", source)
+        self.assertIn("_publisher.build_candidate(root, output, args.platform)", source)
+        self.assertIn("_publisher.run_join(root, output, candidates)", source)
         self.assertNotIn('"docker", "login", "ghcr.io"', source)
 
     def test_interrupted_artifact_parent_allows_child_cleanup(self) -> None:
@@ -2130,7 +2172,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertTrue((artifact / "cleaned").is_file())
 
     def test_distinct_digests_and_trusted_build_inputs(self) -> None:
-        for field in ("index_digest", "platform_digest"):
+        for field in ("index_digest", "platform_digests"):
             value = candidate()
             value["images"]["frontend"][field] = value["images"]["backend"][field]
             if field == "index_digest":
@@ -2507,27 +2549,37 @@ class RegistryPreflightTests(unittest.TestCase):
             return answer
 
         def execute(command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
-            if command[:3] == ["docker", "buildx", "build"]:
-                raise ValueError("stop at build")
             return subprocess.CompletedProcess(command, 0)
 
         with (
             patch.dict(os.environ, environment, clear=True),
-            patch.object(sys, "argv", ["publish", "--output", str(target)]),
+            patch.object(
+                sys,
+                "argv",
+                [
+                    "publish",
+                    *("--candidate", f"linux/amd64=amd64={'1' * 64}"),
+                    *("--candidate", f"linux/arm64=arm64={'2' * 64}"),
+                    "--output",
+                    str(target),
+                ],
+            ),
+            patch.object(publisher, "read_handoff", return_value={"conversion_smoke_passed": True}),
+            patch.object(publisher, "load_registry_stores"),
             patch.object(publisher, "check_toolchain"),
             patch.object(publisher, "require_upgrade_from") as upgrade_guard,
             patch.object(
                 publisher,
                 "disposable_registry",
-                return_value=nullcontext(("127.0.0.1:5055", 5055)),
+                side_effect=lambda _root: nullcontext(("127.0.0.1:5055", 5055, "registry")),
             ),
             patch.object(publisher, "run", side_effect=output),
             patch.object(publisher, "published_digest", side_effect=lookup),
             patch.object(
                 publisher,
-                "local_postgres_identity",
-                side_effect=ValueError("stop after preflight"),
-            ) as rebuild,
+                "join_images",
+                side_effect=ValueError("stop at join"),
+            ) as join,
             patch.object(
                 publisher.subprocess,
                 "run",
@@ -2538,7 +2590,7 @@ class RegistryPreflightTests(unittest.TestCase):
             publisher.main()
         upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
         self.raised = str(raised.exception)
-        return commands, rebuild, target
+        return commands, join, target
 
     @staticmethod
     def ran(commands: Any, prefix: list[str]) -> bool:
@@ -2556,57 +2608,46 @@ class RegistryPreflightTests(unittest.TestCase):
     def test_existing_application_version_blocks_and_cleans_up(self) -> None:
         for service in ("backend", "frontend"):
             with self.subTest(service=service):
-                commands, rebuild, target = self.publish(
+                commands, join, target = self.publish(
                     self.lookups(**{service: "sha256:" + "e" * 64})
                 )
                 self.assertIn("already exists", self.raised)
-                rebuild.assert_not_called()
+                join.assert_not_called()
                 self.assertEqual(
                     json.loads((target / "diagnostics/publication-state.json").read_text())[
                         "stages"
                     ]["VALIDATE"]["status"],
                     "failed",
                 )
-                # Cleanup after an early error: no builder existed, so none is removed; the
-                # registry login is always revoked.
-                self.assertFalse(self.ran(commands, ["docker", "buildx", "create"]))
-                self.assertFalse(self.ran(commands, ["docker", "buildx", "rm"]))
+                # The registry login is always revoked.
                 self.assertTrue(self.ran(commands, ["docker", "logout", "ghcr.io"]))
 
     def test_registry_failure_blocks_publication_and_cleans_up(self) -> None:
         failure = ValueError("cannot determine whether fixture exists (HTTP 401)")
         for service in ("backend", "frontend", "postgres"):
             with self.subTest(service=service):
-                commands, rebuild, _ = self.publish(self.lookups(**{service: failure}))
+                commands, join, _ = self.publish(self.lookups(**{service: failure}))
                 self.assertIn("cannot determine", self.raised)
-                rebuild.assert_not_called()
-                self.assertFalse(self.ran(commands, ["docker", "buildx", "create"]))
-                self.assertFalse(self.ran(commands, ["docker", "buildx", "rm"]))
+                join.assert_not_called()
                 self.assertTrue(self.ran(commands, ["docker", "logout", "ghcr.io"]))
 
     def test_existing_postgres_tag_with_pinned_digest_is_reused(self) -> None:
         pinned = inputs(ROOT)["postgresql"]["index_digest"]
-        commands, rebuild, _ = self.publish(self.lookups(postgres=pinned))
-        self.assertEqual(self.raised, "stop at build")
-        # The published identity is reused: no rebuild into the registry.
-        rebuild.assert_not_called()
-        self.assertTrue(self.ran(commands, ["docker", "buildx", "create"]))
-        # The builder was created, so cleanup removes it.
-        self.assertTrue(self.ran(commands, ["docker", "buildx", "rm"]))
+        commands, join, _ = self.publish(self.lookups(postgres=pinned))
+        self.assertEqual(self.raised, "stop at join")
+        join.assert_called_once()
         self.assertTrue(self.ran(commands, ["docker", "logout", "ghcr.io"]))
 
     def test_existing_postgres_tag_with_other_digest_blocks(self) -> None:
-        commands, rebuild, _ = self.publish(self.lookups(postgres="sha256:" + "f" * 64))
+        commands, join, _ = self.publish(self.lookups(postgres="sha256:" + "f" * 64))
         self.assertIn("differs from the pinned identity", self.raised)
-        rebuild.assert_not_called()
-        self.assertFalse(self.ran(commands, ["docker", "buildx", "create"]))
+        join.assert_not_called()
         self.assertTrue(self.ran(commands, ["docker", "logout", "ghcr.io"]))
 
     def test_absent_postgres_tag_builds_the_pinned_identity(self) -> None:
-        commands, rebuild, _ = self.publish(self.lookups())
-        self.assertEqual(self.raised, "stop after preflight")
-        rebuild.assert_called_once()
-        self.assertTrue(self.ran(commands, ["docker", "buildx", "rm"]))
+        commands, join, _ = self.publish(self.lookups())
+        self.assertEqual(self.raised, "stop at join")
+        join.assert_called_once()
 
 
 class SharedPublicationTests(unittest.TestCase):
@@ -2638,50 +2679,159 @@ class SharedPublicationTests(unittest.TestCase):
                 without_converter, conversion_smoke_passed=True
             )
 
-    def test_shared_pipeline_validates_complete_output_before_any_version_write(
-        self,
-    ) -> None:
-        for fault in (None, "inventory", "extra", "smoke", "portable", "tag appeared", "promotion"):
-            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as temporary:
-                self.exercise_pipeline(Path(temporary) / "output", fault)
+    HOST = "127.0.0.1:5055"
+    PLATFORMS = ("linux/amd64", "linux/arm64")
 
-    def exercise_pipeline(self, output: Path, fault: str | None) -> None:
-        host = "127.0.0.1:5055"
-        value = candidate()
-        sha = subprocess.check_output(
+    @staticmethod
+    def fake_digest(*parts: str) -> str:
+        return "sha256:" + hashlib.sha256("|".join(parts).encode()).hexdigest()
+
+    @staticmethod
+    def head() -> str:
+        return subprocess.check_output(
             ["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True
         ).strip()
-        value["source"]["revision"] = sha
-        for image in value["images"].values():
-            image["reference"] = image["reference"].replace("ghcr.io", host)
-        images = value["images"]
-        tagged: dict[tuple[str, str], str] = {}
 
-        def postgres(*args: Any, evidence_dir: Path, **kwargs: Any) -> None:
+    def release(self, platforms: tuple[str, ...]) -> dict[str, Any]:
+        """The manifest of a finished release of these platforms at this commit."""
+        value = candidate()
+        value["build_inputs"] = {**value["build_inputs"], "platforms": list(platforms)}
+        value["platforms"] = list(platforms)
+        value["source"]["revision"] = self.head()
+        for image in value["images"].values():
+            image["reference"] = image["reference"].replace("ghcr.io", self.HOST)
+            image["platform_digests"] = {p: image["platform_digests"][p] for p in platforms}
+        return value
+
+    def common(self, locked: dict[str, Any], run_id: str) -> Iterator[Any]:
+        sha = self.head()
+
+        def cli(*args: str) -> str:
+            return {"rev-parse": sha, "status": "", "show": "1762387200"}[args[1]]
+
+        def docker(command: list[str], **kwargs: Any) -> Any:
+            if command[0] != "docker":
+                small = ["docs/decisions"] if "archive" in command else []
+                return self.real_run([*command, *small], **kwargs)
+            self.assertIn(command[1], {"pull", "cp"})
+            if command[1] == "cp" and not command[3].startswith("registry:"):
+                (Path(command[3]) / "blob").write_text("layer")
+            return None
+
+        yield patch.dict(os.environ, {"GITHUB_RUN_ID": run_id, "GITHUB_RUN_ATTEMPT": "1"})
+        yield patch.object(publisher, "inputs", return_value=locked)
+        yield patch.object(publisher, "run", side_effect=cli)
+        yield patch.object(publisher, "check_toolchain")
+        yield patch.object(publisher, "require_upgrade_from")
+        yield patch.object(
+            publisher,
+            "disposable_registry",
+            side_effect=lambda _root: nullcontext((self.HOST, 5055, "registry")),
+        )
+        yield patch.object(publisher.subprocess, "run", side_effect=docker)
+
+    real_run = staticmethod(subprocess.run)
+
+    def build(
+        self,
+        output: Path,
+        platform: str,
+        fault: str | None = None,
+        locked: dict[str, Any] | None = None,
+        run_id: str = "7",
+    ) -> tuple[Path, str]:
+        """One native job, with Docker replaced; returns its handoff as the join receives it."""
+
+        def postgres(*_: Any, evidence_dir: Path, **kwargs: Any) -> dict[str, str]:
+            self.assertEqual(kwargs["platform"], platform)
             evidence_dir.mkdir()
             (evidence_dir / "postgres-oci-evidence.json").write_text("{}")
-            if fault == "inventory":
-                (output / "assets/postgres-reproducibility").mkdir()
-            if fault == "extra":
-                (output / "assets/extra.json").write_text("{}")
+            return {"index_digest": self.fake_digest("postgresql", platform)}
 
-        def smoke(*args: Any, **kwargs: Any) -> None:
-            if fault == "smoke":
-                raise ValueError("injected smoke failure")
-            if fault == "tag appeared":
-                tagged[("alessandrorossato/florabase-frontend", value["version"])] = "unexpected"
+        def record(reference: str, _host: str) -> dict[str, Any]:
+            digest = reference.split("@")[1]
+            image = {platform: self.fake_digest(digest, "image")}
+            return {"reference": reference, "index_digest": digest, "platform_digests": image}
 
-        def portable_smoke(
-            _root: Path, compose: Path, refs: dict[str, str], head: str, _log_path: Path
-        ) -> None:
-            self.assertEqual(head, value["alembic_head"])
+        def portable(_root: Path, compose: Path, refs: dict[str, str], *_: Any) -> None:
             self.assertEqual(set(refs), {"backend", "frontend", "postgresql"})
             self.assertEqual(compose, ROOT / beta_release.INSTALL_COMPOSE)
             if fault == "portable":
                 raise ValueError("injected portable smoke failure")
 
+        def conversion(_root: Path, _refs: Any, log_path: Path, on: str) -> None:
+            self.assertEqual(on, platform)
+            log_path.write_text("ok\n")
+
+        with ExitStack() as patches:
+            for item in self.common(locked or inputs(ROOT), run_id):
+                patches.enter_context(item)
+            replaced: dict[str, dict[str, Any]] = {
+                "native_platform": {"return_value": platform},
+                "pinned_builder": {"side_effect": lambda *_: nullcontext("fixture")},
+                "local_postgres_identity": {"side_effect": postgres},
+                "build_application_image": {
+                    "side_effect": lambda _root, _builder, service, *_: (
+                        f"{self.HOST}/{service}@{self.fake_digest(service, platform)}"
+                    )
+                },
+                "manifest": {"return_value": {"alembic_head": "head"}},
+                "registry_index": {"side_effect": record},
+                "scan_images": {
+                    "side_effect": ValueError("injected scan failure") if fault == "scan" else None
+                },
+                "software_bill_of_materials": {
+                    "side_effect": lambda _ref, path, _scanner: path.write_text("{}")
+                },
+                "run_artifact_smoke": {
+                    "side_effect": ValueError("injected smoke") if fault == "smoke" else None
+                },
+                "run_portable_smoke": {"side_effect": portable},
+                "run_postgres_conversion_smoke": {"side_effect": conversion},
+            }
+            for name, options in replaced.items():
+                patches.enter_context(patch.object(publisher, name, **options))
+            digest = publisher.build_candidate(
+                ROOT, output, platform, upstream_lookup=lambda _r, _t: None
+            )
+        evidence = output / "diagnostics/postgres-reproducibility/postgres-oci-evidence.json"
+        self.assertTrue(evidence.is_file())
+        return output / "handoff", digest
+
+    def join(
+        self,
+        output: Path,
+        candidates: dict[str, tuple[Path, str]],
+        fault: str | None = None,
+        platforms: tuple[str, ...] = PLATFORMS,
+        run_id: str = "7",
+        **options: Any,
+    ) -> tuple[dict[tuple[str, str], str], Any]:
+        value = self.release(platforms)
+        partial = bool(options.get("partial"))
+        locked = value["build_inputs"]
+        if partial:
+            locked = {**locked, "platforms": list(self.PLATFORMS)}
+            value.update(distribution="platform-candidate", build_inputs=locked)
+        refs = {name: image["reference"] for name, image in value["images"].items()}
+        refs["postgresql"] = (
+            f"{self.HOST}/alessandrorossato/florabase-postgres"
+            f"@{'sha256:' + '7' * 64 if partial else value['postgresql']['index_digest']}"
+        )
+        tagged: dict[tuple[str, str], str] = {}
+
+        def joined(_staging: str, handoffs: dict[str, Any], *_: Any) -> dict[str, str]:
+            self.assertEqual(list(handoffs), [p for p in platforms if p in candidates])
+            if fault == "inventory":
+                (output / "assets/postgres-reproducibility").mkdir()
+            if fault == "extra":
+                (output / "assets/extra.json").write_text("{}")
+            if fault == "tag appeared":
+                tagged[("alessandrorossato/florabase-frontend", value["version"])] = "unexpected"
+            return refs
+
         def promote(reference: str, tag: str, registry: str) -> str:
-            self.assertEqual(registry, host)
+            self.assertEqual(registry, self.HOST)
             repository, digest = reference.split("@")
             if fault == "promotion" and repository.endswith("-frontend"):
                 raise ValueError("injected partial promotion")
@@ -2689,100 +2839,582 @@ class SharedPublicationTests(unittest.TestCase):
             tagged[(repository.split("/", 1)[1], tag)] = digest
             return digest
 
-        def cli(*args: str) -> str:
-            return {"rev-parse": sha, "status": "", "show": "1762387200"}[args[1]]
-
-        real_run = subprocess.run
-        with (
-            patch.object(publisher, "run", side_effect=cli),
-            patch.object(publisher, "check_toolchain"),
-            patch.object(publisher, "require_upgrade_from") as upgrade_guard,
-            patch.object(publisher, "disposable_registry", return_value=nullcontext((host, 5055))),
-            patch.object(publisher, "pinned_builder", return_value=nullcontext("fixture")),
-            patch.object(
-                publisher,
-                "lookup_manifest",
-                side_effect=lambda origin, repo, tag: tagged.get((repo, tag)),
-            ),
-            patch.object(publisher, "local_postgres_identity", side_effect=postgres),
-            patch.object(
-                publisher,
-                "build_application_image",
-                side_effect=lambda root, builder, service, *args: images[service]["reference"],
-            ),
-            patch.object(publisher, "manifest", return_value=value),
-            patch.object(publisher.subprocess, "run", wraps=subprocess.run) as commands,
-            patch.object(publisher, "scan_images"),
-            patch.object(
-                publisher,
-                "software_bill_of_materials",
-                side_effect=lambda ref, path, scanner: path.write_text("{}"),
-            ),
-            patch.object(publisher, "run_artifact_smoke", side_effect=smoke),
-            patch.object(publisher, "run_portable_smoke", side_effect=portable_smoke),
-            patch.object(
-                publisher,
-                "run_postgres_conversion_smoke",
-                side_effect=lambda root, refs, log_path: log_path.write_text("ok\n"),
-            ) as conversion_smoke,
-            patch.object(publisher, "promote_image", side_effect=promote) as promotion,
-        ):
-
-            def docker_only(command: list[str], **kwargs: Any) -> Any:
-                if command[0] == "docker":
-                    self.assertEqual(command[1], "pull")
-                    return None
-                if fault is not None and "archive" in command:
-                    return real_run([*command, "docs/decisions"], **kwargs)
-                return real_run(command, **kwargs)
-
-            commands.side_effect = docker_only
-            if fault is None:
-                publisher.run_pipeline(ROOT, output, upstream_postgres_lookup=lambda _r, _t: None)
-                self.assertEqual(promotion.call_count, 6)
-                conversion_smoke.assert_called_once()
-            else:
-                with self.assertRaises(ValueError):
-                    publisher.run_pipeline(
-                        ROOT, output, upstream_postgres_lookup=lambda _r, _t: None
-                    )
-                self.assertEqual(promotion.call_count, 2 if fault == "promotion" else 0)
-            upgrade_guard.assert_called_once_with(ROOT, value["version"])
-
-        state = read(output / "diagnostics/publication-state.json")
-        self.assertTrue(
-            (output / "diagnostics/postgres-reproducibility/postgres-oci-evidence.json").is_file()
-        )
-        stages = state["stages"]
-        if fault is None:
-            self.assertTrue(all(stage["status"] == "passed" for stage in stages.values()))
-            assets = state["release"]["assets"]
-            # RELEASE.md, manifest, PostgreSQL SBOM and source archive.
-            self.assertEqual(len(assets), 4)
-            self.assertEqual(
-                {name: (item["size"], item["sha256"]) for name, item in assets.items()},
-                beta_release.release_asset_inventory(output / "assets"),
-            )
-            self.assertEqual(set(state["promoted_latest"]), {"backend", "frontend", "postgresql"})
-            for service in ("backend", "frontend"):
-                self.assertEqual(
-                    tagged[(f"alessandrorossato/florabase-{service}", "latest")],
-                    images[service]["index_digest"],
+        with ExitStack() as patches:
+            for item in self.common(locked, run_id):
+                patches.enter_context(item)
+            patches.enter_context(
+                patch.object(
+                    publisher,
+                    "lookup_manifest",
+                    side_effect=lambda _origin, repo, tag: tagged.get((repo, tag)),
                 )
+            )
+            patches.enter_context(patch.object(publisher, "join_images", side_effect=joined))
+            patches.enter_context(
+                patch.object(publisher, "copy_index", side_effect=lambda source, _tag: source)
+            )
+            patches.enter_context(patch.object(publisher, "manifest", return_value=value))
+            promotion = patches.enter_context(
+                patch.object(publisher, "promote_image", side_effect=promote)
+            )
+            try:
+                publisher.run_join(ROOT, output, candidates, **options)
+            finally:
+                self.promotions = promotion.call_count
+        return tagged, value
+
+    def test_failed_platform_hands_over_nothing(self) -> None:
+        for fault in ("scan", "smoke", "portable"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as temporary:
+                output = Path(temporary) / "arm64"
+                with self.assertRaisesRegex(ValueError, "injected"):
+                    self.build(output, "linux/arm64", fault)
+                state = read(output / "diagnostics/publication-state.json")
+                self.assertEqual(state["stages"]["SCAN/SMOKE"]["status"], "failed")
+                self.assertNotIn("HANDOFF", state["stages"])
+                self.assertFalse((output / "handoff" / publisher.HANDOFF).exists())
+
+    def test_build_refuses_emulation_and_platforms_outside_the_release(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            locked = {**inputs(ROOT), "platforms": ["linux/amd64"]}
+            with self.assertRaisesRegex(ValueError, "not a platform of this release"):
+                self.build(Path(temporary) / "a", "linux/arm64", locked=locked)
+            with (
+                patch.object(publisher, "prepare", return_value=(locked, "c" * 40)),
+                patch.object(publisher, "native_platform", return_value="linux/amd64"),
+                self.assertRaisesRegex(ValueError, "native runner"),
+            ):
+                publisher.build_candidate(ROOT, Path(temporary) / "b", "linux/arm64")
+
+    def test_join_validates_complete_output_before_any_version_write(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            candidates = {
+                platform: self.build(root / platform[6:], platform) for platform in self.PLATFORMS
+            }
+            for fault in (None, "inventory", "extra", "tag appeared", "promotion"):
+                output = root / f"join-{fault}"
+                with self.subTest(fault=fault):
+                    if fault is None:
+                        tagged, value = self.join(output, candidates)
+                        self.check_published(output, tagged, value)
+                        continue
+                    with self.assertRaises(ValueError):
+                        self.join(output, candidates, fault)
+                    self.assertEqual(self.promotions, 2 if fault == "promotion" else 0)
+                    state = read(output / "diagnostics/publication-state.json")
+                    failed = "PROMOTE" if fault == "promotion" else "VALIDATE ASSETS"
+                    self.assertEqual(state["stages"][failed]["status"], "failed")
+                    if fault == "promotion":
+                        self.assertEqual(set(state["promoted"]), {"backend"})
+                        self.assertEqual(state["promotion_in_progress"], "frontend")
+                    else:
+                        self.assertNotIn("PROMOTE", state["stages"])
+
+    def check_published(self, output: Path, tagged: Any, value: dict[str, Any]) -> None:
+        state = read(output / "diagnostics/publication-state.json")
+        self.assertTrue(all(stage["status"] == "passed" for stage in state["stages"].values()))
+        self.assertEqual(self.promotions, 6)
+        assets = state["release"]["assets"]
+        # RELEASE.md, manifest, source archive and one PostgreSQL SBOM per platform.
+        self.assertEqual(len(assets), 3 + len(value["platforms"]))
+        self.assertEqual(
+            {name: (item["size"], item["sha256"]) for name, item in assets.items()},
+            beta_release.release_asset_inventory(output / "assets"),
+        )
+        self.assertEqual(set(state["promoted_latest"]), {"backend", "frontend", "postgresql"})
+        for service in ("backend", "frontend"):
             self.assertEqual(
-                tagged[("alessandrorossato/florabase-postgres", "latest")],
-                value["postgresql"]["index_digest"],
+                tagged[(f"alessandrorossato/florabase-{service}", "latest")],
+                value["images"][service]["index_digest"],
             )
-        else:
-            failed = {"smoke": "SCAN/SMOKE", "portable": "SCAN/SMOKE", "promotion": "PROMOTE"}.get(
-                fault, "VALIDATE ASSETS"
+        self.assertEqual(
+            tagged[("alessandrorossato/florabase-postgres", "latest")],
+            value["postgresql"]["index_digest"],
+        )
+
+    def test_amd64_only_release_is_complete_and_ignores_no_platform(self) -> None:
+        amd64 = ("linux/amd64",)
+        locked = {**inputs(ROOT), "platforms": list(amd64)}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            built = self.build(root / "amd64", "linux/amd64", locked=locked)
+            tagged, value = self.join(root / "join", {"linux/amd64": built}, platforms=amd64)
+            self.check_published(root / "join", tagged, value)
+            with self.assertRaisesRegex(ValueError, "exactly every release platform"):
+                self.join(
+                    root / "extra",
+                    {"linux/amd64": built, "linux/arm64": built},
+                    platforms=amd64,
+                )
+
+    def test_join_refuses_missing_altered_or_foreign_handoffs(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            amd64 = self.build(root / "amd64", "linux/amd64")
+            arm64 = self.build(root / "arm64", "linux/arm64")
+            other_run = self.build(root / "other", "linux/arm64", run_id="8")
+
+            def refused(name: str, message: str, **candidates: tuple[Path, str]) -> None:
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, message):
+                    self.join(
+                        root / f"join-{name}", {f"linux/{k}": v for k, v in candidates.items()}
+                    )
+                state = read(root / f"join-{name}" / "diagnostics/publication-state.json")
+                self.assertEqual(state["stages"]["HANDOFFS"]["status"], "failed")
+                self.assertEqual(self.promotions, 0)
+
+            def altered(name: str, change: Any) -> tuple[Path, str]:
+                copied = root / f"altered-{name}"
+                shutil.copytree(arm64[0], copied)
+                change(copied)
+                return copied, arm64[1]
+
+            refused("missing", "exactly every release platform", amd64=amd64)
+            refused("no-digest", "its build job reported", amd64=amd64, arm64=(arm64[0], ""))
+            refused("swapped", "missing or unexpected files", amd64=arm64, arm64=amd64)
+            refused("other-run", "another platform, commit or run", amd64=amd64, arm64=other_run)
+            for name, message, change in (
+                (
+                    "store",
+                    "changed after the build",
+                    lambda path: (path / publisher.REGISTRY_STORE).write_text("other"),
+                ),
+                (
+                    "description",
+                    "its build job reported",
+                    lambda path: (path / publisher.HANDOFF).write_text("{}"),
+                ),
+                (
+                    "file",
+                    "missing or unexpected files",
+                    lambda path: (path / "extra").write_text("x"),
+                ),
+            ):
+                refused(name, message, amd64=amd64, arm64=altered(name, change))
+            # A rerun of one failed platform keeps the run id: its new handoff joins the old one.
+            again = self.build(root / "arm64-again", "linux/arm64")
+            self.join(root / "join-rerun", {"linux/amd64": amd64, "linux/arm64": again})
+            self.assertEqual(self.promotions, 6)
+
+    def test_local_rehearsal_finishes_with_one_platform_and_an_unpublished_postgres(self) -> None:
+        for platform in self.PLATFORMS:
+            with self.subTest(platform=platform), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                built = self.build(root / "build", platform)
+                self.join(root / "join", {platform: built}, platforms=(platform,), partial=True)
+                state = read(root / "join/diagnostics/publication-state.json")
+                self.assertTrue(all(s["status"] == "passed" for s in state["stages"].values()))
+                self.assertEqual(self.promotions, 6)
+
+    def test_release_attests_only_the_pinned_postgres_index(self) -> None:
+        with self.assertRaisesRegex(ValueError, "only the pinned PostgreSQL index"):
+            beta_release.release_attestation_inputs(
+                candidate(),
+                {},
+                Path("unused"),
+                "c" * 40,
+                ".github/workflows/beta-images.yml",
+                {},
+                postgres_index="sha256:" + "7" * 64,
             )
-            self.assertEqual(stages[failed]["status"], "failed")
-            if fault == "promotion":
-                self.assertEqual(set(state["promoted"]), {"backend"})
-                self.assertEqual(state["promotion_in_progress"], "frontend")
-            else:
-                self.assertNotIn("PROMOTE", stages)
+
+    def test_handoff_content_is_checked_even_when_its_digest_matches(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            built = self.build(root / "arm64", "linux/arm64")[0]
+            original = read(built / publisher.HANDOFF)
+            expected = {"schema": 1}
+            accepted = publisher.read_handoff(
+                built, publisher.file_sha256(built / publisher.HANDOFF), "linux/arm64", expected
+            )
+            self.assertTrue(accepted["conversion_smoke_passed"])
+            for change, message in (
+                ({"scanned": False}, "not scanned"),
+                ({"smoked": False}, "not scanned"),
+                ({"images": {"backend": {}, "frontend": {}}}, "every image"),
+                ({"schema": 2}, "another platform, commit or run"),
+            ):
+                digest = self.rewrite(built, {**original, **change})
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, message):
+                    publisher.read_handoff(built, digest, "linux/arm64", expected)
+            digest = self.rewrite(built, original)
+            store = built / publisher.REGISTRY_STORE
+            store.rename(root / "store")
+            store.symlink_to(root / "store")
+            with self.assertRaisesRegex(ValueError, "changed after the build"):
+                publisher.read_handoff(built, digest, "linux/arm64", expected)
+
+    @staticmethod
+    def rewrite(directory: Path, value: dict[str, Any]) -> str:
+        path = directory / publisher.HANDOFF
+        path.write_text(json.dumps(value))
+        digest: str = publisher.file_sha256(path)
+        return digest
+
+    def test_join_refuses_a_platform_without_the_conversion_smoke(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            built = {p: self.build(root / p[6:], p) for p in self.PLATFORMS}
+            directory = built["linux/arm64"][0]
+            value = read(directory / publisher.HANDOFF)
+            digest = self.rewrite(directory, {**value, "conversion_smoke_passed": False})
+            with self.assertRaisesRegex(ValueError, "without the PostgreSQL conversion smoke"):
+                self.join(root / "join", {**built, "linux/arm64": (directory, digest)})
+            self.assertEqual(self.promotions, 0)
+
+    def test_smoke_artifact_holds_the_manifest_that_the_smoke_reads(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(beta_release, "run_smoke_process") as process,
+        ):
+            source = Path(temporary) / publisher.CANDIDATE_MANIFEST
+            source.write_text("{}")
+            artifact = Path(temporary) / "artifact"
+            publisher.copy_smoke_artifact(ROOT, artifact, source)
+            publisher.run_artifact_smoke(
+                artifact, local=False, log=Mock(), postgres_image="image", registry_host="host"
+            )
+            command = process.call_args.args[0]
+            self.assertTrue((artifact / command[1]).is_file())
+            self.assertTrue((artifact / command[command.index("--manifest") + 1]).is_file())
+
+    def test_conversion_smoke_starts_from_beta17_wherever_it_exists(self) -> None:
+        refs = dict.fromkeys(publisher.SERVICES, "image")
+        for platform, origin in (("linux/amd64", "beta17"), ("linux/arm64", "official")):
+            with (
+                self.subTest(platform=platform),
+                tempfile.TemporaryDirectory() as temporary,
+                patch.object(publisher, "run_smoke_process") as process,
+            ):
+                publisher.run_postgres_conversion_smoke(
+                    ROOT, refs, Path(temporary) / "log", platform
+                )
+                command = process.call_args.args[0]
+                self.assertEqual(command[command.index("--origin") + 1], origin)
+
+    def test_publication_build_refuses_a_published_version_before_building(self) -> None:
+        def published(repository: str, _tag: str) -> str | None:
+            return "sha256:" + "e" * 64 if repository.endswith("-frontend") else None
+
+        for strict in (True, False):
+            with (
+                self.subTest(strict=strict),
+                tempfile.TemporaryDirectory() as temporary,
+                ExitStack() as patches,
+            ):
+                for item in self.common(inputs(ROOT), "7"):
+                    patches.enter_context(item)
+                patches.enter_context(
+                    patch.object(publisher, "native_platform", return_value="linux/amd64")
+                )
+                patches.enter_context(
+                    patch.object(
+                        publisher, "pinned_builder", side_effect=RuntimeError("build started")
+                    )
+                )
+                expected: tuple[type[Exception], str] = (
+                    (ValueError, "already exists") if strict else (RuntimeError, "build started")
+                )
+                with self.assertRaisesRegex(*expected):
+                    publisher.build_candidate(
+                        ROOT,
+                        Path(temporary) / "output",
+                        "linux/amd64",
+                        upstream_lookup=published,
+                        require_new_version=strict,
+                    )
+        source = (ROOT / "scripts/publish-beta-images.py").read_text()
+        self.assertIn("args.platform, require_new_version=True)", source)
+
+    def test_protected_join_rechecks_the_approval_before_promotion(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            built = {p: self.build(root / p[6:], p) for p in self.PLATFORMS}
+            gate = Mock(side_effect=[None, ValueError("approval withdrawn")])
+            with (
+                patch.object(publisher, "REGISTRY", self.HOST),
+                self.assertRaisesRegex(ValueError, "approval withdrawn"),
+            ):
+                self.join(root / "join", built, remote_lookup=lambda _r, _t: None, remote_gate=gate)
+            self.assertEqual(gate.call_count, 2)
+            self.assertEqual(self.promotions, 0)
+
+    def test_copied_index_must_keep_its_digest(self) -> None:
+        source = f"{self.HOST}/a@sha256:" + "a" * 64
+        for digest, accepted in (("a", True), ("b", False)):
+            with (
+                self.subTest(digest=digest),
+                patch.object(publisher.subprocess, "run"),
+                patch.object(
+                    publisher, "raw_index", return_value={"digest": "sha256:" + digest * 64}
+                ),
+            ):
+                if accepted:
+                    self.assertEqual(
+                        publisher.copy_index(source, "ghcr.io/a:tag"),
+                        "ghcr.io/a@sha256:" + "a" * 64,
+                    )
+                else:
+                    with self.assertRaisesRegex(ValueError, "changed its digest"):
+                        publisher.copy_index(source, "ghcr.io/a:tag")
+
+    def test_join_refuses_images_other_than_the_tested_ones(self) -> None:
+        store, handoffs, pg = self.fake_registry()
+        handoffs["linux/arm64"]["images"]["frontend"]["platform_digests"] = {
+            "linux/arm64": "sha256:" + "0" * 64
+        }
+        with self.assertRaisesRegex(ValueError, "differs from the tested platform images"):
+            self.run_join_images(store, handoffs, pg)
+
+    def test_index_refuses_a_foreign_platform(self) -> None:
+        def item(digest: str, architecture: str) -> dict[str, Any]:
+            return {
+                "digest": "sha256:" + digest * 64,
+                "platform": {"os": "linux", "architecture": architecture},
+            }
+
+        with self.assertRaisesRegex(ValueError, "unsupported platform"):
+            beta_release.index_platform_digests(
+                {"manifests": [item("a", "amd64"), item("b", "s390x")]}
+            )
+
+    def test_postgres_pin_must_cover_every_release_platform(self) -> None:
+        locked = copy.deepcopy(inputs(ROOT))
+        pg = locked["postgresql"]
+        for image in (pg, pg["upstream"], pg["converter"]):
+            del image["platform_digests"]["linux/arm64"]
+
+        def load(path: Path) -> Any:
+            return locked if path.name == "inputs.json" else read(path)
+
+        with patch("beta_release.read", side_effect=load):
+            with self.assertRaisesRegex(ValueError, "does not cover every release platform"):
+                inputs(ROOT)
+            # A release for amd64 alone may pin a PostgreSQL version of its own.
+            locked["platforms"] = ["linux/amd64"]
+            self.assertEqual(inputs(ROOT)["platforms"], ["linux/amd64"])
+
+    def test_one_platform_postgres_index_is_never_a_release(self) -> None:
+        pg = inputs(ROOT)["postgresql"]
+        amd64 = "linux/amd64"
+        record = {
+            "index_digest": "sha256:" + "7" * 64,
+            "platform_digests": {amd64: pg["platform_digests"][amd64]},
+        }
+        beta_release.check_postgres_record(record, pg, amd64)
+        with self.assertRaisesRegex(ValueError, "differs from the pinned identity"):
+            beta_release.check_postgres_record(record, pg)
+        smoke = load_tool("smoke-beta-images")
+        value = candidate()
+        value["platforms"] = [amd64]
+        with (
+            patch.object(smoke, "validate_manifest"),
+            patch.object(smoke, "native_platform", return_value="linux/arm64"),
+            patch.object(smoke.subprocess, "run") as commands,
+            self.assertRaises(ValueError),
+        ):
+            smoke.smoke(value, False)
+        commands.assert_not_called()
+
+    def test_partial_join_is_only_a_local_rehearsal(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            built = self.build(root / "amd64", "linux/amd64")
+            with self.assertRaisesRegex(ValueError, "only a local rehearsal"):
+                publisher.run_join(
+                    ROOT, root / "p", {"linux/amd64": built}, lambda _r, _t: None, partial=True
+                )
+            self.assertFalse((root / "p").exists())
+
+    def fake_registry(self) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
+        """Handoffs of two platforms and the indexes their registry stores hold."""
+        pg = inputs(ROOT)["postgresql"]
+        store: dict[str, dict[str, Any]] = {}
+        handoffs: dict[str, Any] = {}
+        for platform in self.PLATFORMS:
+            images = {}
+            for service in publisher.SERVICES:
+                name = "postgres" if service == "postgresql" else service
+                image = self.fake_digest(service, platform, "image")
+                if service == "postgresql":
+                    image = pg["platform_digests"][platform]
+                manifests: list[dict[str, Any]] = [
+                    {"digest": image, "platform": {"os": "linux", "architecture": platform[6:]}}
+                ]
+                if service != "postgresql":
+                    manifests.append(
+                        {
+                            "digest": self.fake_digest(service, platform, "attestation"),
+                            "platform": {"os": "unknown", "architecture": "unknown"},
+                            "annotations": {"vnd.docker.reference.digest": image},
+                        }
+                    )
+                digest = self.fake_digest(service, platform, "index")
+                repository = f"{self.HOST}/alessandrorossato/florabase-{name}"
+                store[f"{repository}@{digest}"] = {"digest": digest, "manifests": manifests}
+                store[f"{repository}@{image}"] = {"digest": image, "manifests": manifests}
+                images[service] = {
+                    "index_digest": digest,
+                    "platform_digests": {platform: image},
+                }
+            handoffs[platform] = {"images": images}
+        return store, handoffs, pg
+
+    def run_join_images(
+        self, store: Any, handoffs: Any, pg: Any, lose: str = "", partial: bool = False
+    ) -> Any:
+        def create(command: list[str], **_: Any) -> None:
+            tag, sources = command[command.index("--tag") + 1], command[6:]
+            manifests = [item for source in sources for item in store[source]["manifests"]]
+            if lose and lose in tag:
+                manifests = manifests[:-1]
+            digest = pg["index_digest"] if "postgres" in tag else self.fake_digest(tag)
+            index = {"digest": digest, "manifests": manifests}
+            store[tag] = store[f"{tag.rsplit(':', 1)[0]}@{digest}"] = index
+
+        with (
+            patch.object(publisher.subprocess, "run", side_effect=create) as commands,
+            patch.object(publisher, "raw_index", side_effect=lambda ref: store[ref]),
+            patch("beta_release.run", side_effect=lambda *args: json.dumps(store[args[4]])),
+        ):
+            refs = publisher.join_images(self.HOST, handoffs, pg, partial)
+        return refs, commands.call_count
+
+    def test_join_keeps_every_image_and_attestation_of_both_platforms(self) -> None:
+        store, handoffs, pg = self.fake_registry()
+        refs, _ = self.run_join_images(store, handoffs, pg)
+        for service in ("backend", "frontend"):
+            kinds = [item["platform"]["architecture"] for item in store[refs[service]]["manifests"]]
+            self.assertEqual(kinds, ["amd64", "unknown", "arm64", "unknown"])
+        self.assertTrue(refs["postgresql"].endswith("@" + pg["index_digest"]))
+
+    def test_join_refuses_lost_manifests_and_another_postgres_index(self) -> None:
+        store, handoffs, pg = self.fake_registry()
+        with self.assertRaisesRegex(ValueError, "lost or added a manifest"):
+            self.run_join_images(store, handoffs, pg, lose="backend")
+        store, handoffs, pg = self.fake_registry()
+        with self.assertRaisesRegex(ValueError, "pinned platform images"):
+            self.run_join_images(store, handoffs, pg, lose="postgres")
+        store, handoffs, pg = self.fake_registry()
+        other = {**pg, "platform_digests": {**pg["platform_digests"], "linux/arm64": "other"}}
+        with self.assertRaisesRegex(ValueError, "pinned platform images"):
+            self.run_join_images(store, handoffs, other)
+
+    def test_join_reuses_a_published_postgres_index_unchanged(self) -> None:
+        store, handoffs, pg = self.fake_registry()
+        repository = f"{self.HOST}/alessandrorossato/florabase-postgres"
+        store[f"{repository}@{pg['index_digest']}"] = {
+            "digest": pg["index_digest"],
+            "manifests": [
+                {"digest": digest, "platform": {"os": "linux", "architecture": platform[6:]}}
+                for platform, digest in pg["platform_digests"].items()
+            ],
+        }
+        for handoff in handoffs.values():
+            handoff["images"]["postgresql"] = {
+                "index_digest": pg["index_digest"],
+                "platform_digests": pg["platform_digests"],
+            }
+        refs, created = self.run_join_images(store, handoffs, pg)
+        self.assertEqual(refs["postgresql"], f"{repository}@{pg['index_digest']}")
+        self.assertEqual(created, 2)
+
+    def test_join_of_one_platform_keeps_its_tested_indexes(self) -> None:
+        store, handoffs, pg = self.fake_registry()
+        only = {"linux/amd64": handoffs["linux/amd64"]}
+        refs, created = self.run_join_images(store, only, pg, partial=True)
+        self.assertEqual(created, 0)
+        for service, reference in refs.items():
+            self.assertTrue(
+                reference.endswith(only["linux/amd64"]["images"][service]["index_digest"])
+            )
+        # Publication never accepts a PostgreSQL index other than the pinned one.
+        with self.assertRaisesRegex(ValueError, "differs from the pinned identity"):
+            self.run_join_images(store, only, pg)
+
+    def test_release_jobs_cannot_be_skipped_or_publish_early(self) -> None:
+        workflows = ROOT / ".github/workflows"
+        rehearsal = (workflows / "beta-release-rehearsal.yml").read_text()
+        publication = (workflows / "beta-images.yml").read_text()
+        # `rehearse` is the required check: a skipped job would count as passed.
+        required = rehearsal.split("\n  rehearse:\n", 1)[1]
+        self.assertIn("    needs: [scope, build]\n    if: ${{ always() }}\n", required)
+        gate = required.split("        run: |\n", 1)[1].split("      - uses:", 1)[0]
+        script = "\n".join(line.removeprefix("          ") for line in gate.splitlines())
+        for scope, skip, build, accepted in (
+            ("success", "false", "success", True),
+            ("success", "true", "skipped", True),  # Documentation-only change.
+            ("success", "false", "failure", False),
+            ("success", "false", "cancelled", False),
+            ("success", "false", "skipped", False),
+            ("success", "", "success", True),
+            ("success", "", "skipped", False),
+            ("failure", "", "skipped", False),
+            ("cancelled", "", "skipped", False),
+        ):
+            with self.subTest(scope=scope, skip=skip, build=build):
+                result = subprocess.run(
+                    ["bash", "-c", script],
+                    env={
+                        "PATH": os.environ["PATH"],
+                        "SCOPE_RESULT": scope,
+                        "SKIP": skip,
+                        "BUILD_RESULT": build,
+                    },
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode == 0, accepted)
+        for workflow in (rehearsal, publication):
+            builds = workflow.split("\n  build:\n", 1)[1].split("\n  publish:\n")[0]
+            builds = builds.split("\n  rehearse:\n")[0]
+            self.assertIn("runner: ubuntu-24.04-arm", builds)
+            for forbidden in (": write", "secrets.", "environment:", "qemu"):
+                self.assertNotIn(forbidden, builds)
+            self.assertIn("handoff_amd64: ${{ steps.build.outputs.handoff_amd64 }}", builds)
+            self.assertIn("handoff_arm64: ${{ steps.build.outputs.handoff_arm64 }}", builds)
+            self.assertIn("retention-days: 7", builds)
+        publish = publication.split("\n  publish:\n", 1)[1]
+        self.assertIn("needs: [verify, build]", publish)
+        self.assertIn("environment: beta-release", publish)
+        self.assertEqual(
+            [line for line in publish.splitlines() if line.startswith("    if:")],
+            ["    if: github.ref == 'refs/heads/main'"],
+        )
+        # Every selected handoff is downloaded by name into the directory the join reads.
+        for workflow, prefix, source in (
+            (publication, "platform-candidate", "verify"),
+            (rehearsal, "rehearsal-candidate", "scope"),
+        ):
+            self.assertNotIn("pattern:", workflow)
+            self.assertIn(f"name: {prefix}-${{{{ matrix.architecture }}}}", workflow)
+            for arch in ("amd64", "arm64"):
+                self.assertIn(
+                    f"contains(format(' {{0}} ', needs.{source}.outputs.platforms),"
+                    f" ' linux/{arch} ')\n"
+                    "        with:\n"
+                    f"          name: {prefix}-{arch}\n"
+                    f"          path: ${{{{ runner.temp }}}}/candidates/{prefix}-{arch}\n",
+                    workflow,
+                )
+            self.assertIn(
+                f"$platform=$RUNNER_TEMP/candidates/{prefix}-${{platform#linux/}}=$digest",
+                workflow,
+            )
+
+    def test_handoff_outputs_have_one_name_per_architecture(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "output"
+            with patch.dict(os.environ, {"GITHUB_OUTPUT": str(path)}):
+                for platform in self.PLATFORMS:
+                    publisher.report_handoff(platform, platform[6:])
+            self.assertEqual(path.read_text(), "handoff_amd64=amd64\nhandoff_arm64=arm64\n")
+        parsed = publisher.parse_candidates(["linux/amd64=a=1", "linux/arm64=b=2"])
+        self.assertEqual(parsed["linux/arm64"], (Path("b").resolve(), "2"))
+        for bad in (["linux/amd64=a=1", "linux/amd64=a=1"], ["linux/s390x=a=1"], ["linux/amd64"]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                publisher.parse_candidates(bad)
 
     def test_actual_finalizer_refuses_draft_digest_mismatch_and_refuses_resume(
         self,
@@ -2796,7 +3428,7 @@ class SharedPublicationTests(unittest.TestCase):
             assets.mkdir()
             for name in (
                 "RELEASE.md",
-                beta_release.POSTGRES_SBOM,
+                *map(beta_release.postgres_sbom, value["platforms"]),
                 f"florabase-{value['version']}-source.tar.gz",
             ):
                 (assets / name).write_text("fixture")
@@ -2864,11 +3496,11 @@ class SharedPublicationTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as temporary,
             patch.object(publisher, "POSTGRES_LATEST_MAJOR", "17"),
         ):
-            output = Path(temporary) / "output"
+            output = Path(temporary) / "amd64"
             with self.assertRaisesRegex(
                 ValueError, "refuse to move florabase-postgres:latest across PostgreSQL major"
             ):
-                self.exercise_pipeline(output, None)
+                self.build(output, "linux/amd64")
             state = read(output / "diagnostics/publication-state.json")
             self.assertEqual(state["stages"]["PREPARE"]["status"], "failed")
             self.assertNotIn("PROMOTE", state["stages"])
@@ -2914,7 +3546,11 @@ class SharedPublicationTests(unittest.TestCase):
             output = Path(temporary) / "output"
             with (
                 patch.object(publisher, "copy_published_postgres") as copy_pg,
-                patch.object(publisher, "local_postgres_identity") as build_pg,
+                patch.object(
+                    publisher,
+                    "local_postgres_identity",
+                    return_value={"index_digest": "sha256:" + "9" * 64},
+                ) as build_pg,
             ):
                 # Rehearsal mode (remote_lookup=None) with published GHCR digest
                 # uses copy_published_postgres and never rebuilds.
@@ -2928,28 +3564,30 @@ class SharedPublicationTests(unittest.TestCase):
 
                 with (
                     patch.object(publisher, "check_toolchain"),
+                    patch.object(publisher, "native_platform", return_value="linux/amd64"),
                     patch.object(publisher, "require_upgrade_from") as upgrade_guard,
                     patch.object(publisher, "run", side_effect=cli),
                     patch.object(publisher, "disposable_registry") as disp_reg,
                     patch.object(publisher, "pinned_builder") as pin_b,
-                    patch.object(publisher, "lookup_manifest", return_value=None),
                     patch.object(
                         publisher,
                         "build_application_image",
                         side_effect=RuntimeError("stop-after-pg"),
                     ),
                 ):
-                    disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000)
+                    disp_reg.return_value.__enter__.return_value = (
+                        "127.0.0.1:5000",
+                        5000,
+                        "registry",
+                    )
                     pin_b.return_value.__enter__.return_value = "beta-test"
                     with self.assertRaisesRegex(RuntimeError, "stop-after-pg"):
-                        publisher.run_pipeline(
-                            ROOT, output, upstream_postgres_lookup=upstream_lookup
-                        )
+                        publisher.build_candidate(ROOT, output, upstream_lookup=upstream_lookup)
                     upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
                 copy_pg.assert_called_once()
                 build_pg.assert_not_called()
                 state = read(output / "diagnostics/publication-state.json")
-                self.assertTrue(state["postgres_published_upstream"])
+                self.assertTrue(state["postgres_published"])
 
     def test_rehearsal_absent_postgres_rebuilds_and_compares(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -2960,30 +3598,32 @@ class SharedPublicationTests(unittest.TestCase):
 
             with (
                 patch.object(publisher, "copy_published_postgres") as copy_pg,
-                patch.object(publisher, "local_postgres_identity") as build_pg,
+                patch.object(
+                    publisher,
+                    "local_postgres_identity",
+                    return_value={"index_digest": "sha256:" + "9" * 64},
+                ) as build_pg,
                 patch.object(publisher, "check_toolchain"),
+                patch.object(publisher, "native_platform", return_value="linux/amd64"),
                 patch.object(publisher, "require_upgrade_from") as upgrade_guard,
                 patch.object(publisher, "run", side_effect=cli),
                 patch.object(publisher, "disposable_registry") as disp_reg,
                 patch.object(publisher, "pinned_builder") as pin_b,
-                patch.object(publisher, "lookup_manifest", return_value=None),
                 patch.object(
                     publisher,
                     "build_application_image",
                     side_effect=RuntimeError("stop-after-pg"),
                 ),
             ):
-                disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000)
+                disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000, "registry")
                 pin_b.return_value.__enter__.return_value = "beta-test"
                 with self.assertRaisesRegex(RuntimeError, "stop-after-pg"):
-                    publisher.run_pipeline(
-                        ROOT, output, upstream_postgres_lookup=lambda _r, _t: None
-                    )
+                    publisher.build_candidate(ROOT, output, upstream_lookup=lambda _r, _t: None)
             upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
             build_pg.assert_called_once()
             copy_pg.assert_not_called()
             state = read(output / "diagnostics/publication-state.json")
-            self.assertFalse(state["postgres_published_upstream"])
+            self.assertFalse(state["postgres_published"])
 
     def test_rehearsal_ghcr_error_fails_closed_without_rebuild(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -2997,16 +3637,20 @@ class SharedPublicationTests(unittest.TestCase):
 
             with (
                 patch.object(publisher, "copy_published_postgres") as copy_pg,
-                patch.object(publisher, "local_postgres_identity") as build_pg,
+                patch.object(
+                    publisher,
+                    "local_postgres_identity",
+                    return_value={"index_digest": "sha256:" + "9" * 64},
+                ) as build_pg,
                 patch.object(publisher, "check_toolchain"),
+                patch.object(publisher, "native_platform", return_value="linux/amd64"),
                 patch.object(publisher, "require_upgrade_from") as upgrade_guard,
                 patch.object(publisher, "run", side_effect=cli),
                 patch.object(publisher, "disposable_registry") as disp_reg,
-                patch.object(publisher, "lookup_manifest", return_value=None),
             ):
-                disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000)
+                disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000, "registry")
                 with self.assertRaisesRegex(ValueError, "HTTP 503"):
-                    publisher.run_pipeline(ROOT, output, upstream_postgres_lookup=broken_ghcr)
+                    publisher.build_candidate(ROOT, output, upstream_lookup=broken_ghcr)
             upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
             build_pg.assert_not_called()
             copy_pg.assert_not_called()
@@ -3030,15 +3674,14 @@ class SharedPublicationTests(unittest.TestCase):
             patch.object(publisher, "run", return_value=json.dumps({"digest": pg["index_digest"]})),
             patch.object(
                 publisher,
-                "registry_record",
+                "registry_index",
                 return_value={
                     "reference": f"127.0.0.1:5000/repo@{pg['index_digest']}",
                     "index_digest": pg["index_digest"],
-                    "platform_digest": wrong,
-                    "platform": "linux/amd64",
+                    "platform_digests": {**pg["platform_digests"], "linux/arm64": wrong},
                 },
             ),
-            self.assertRaisesRegex(ValueError, "platform_digest"),
+            self.assertRaisesRegex(ValueError, "pinned platform images"),
         ):
             publisher.copy_published_postgres(
                 f"{pg['repository']}@{pg['index_digest']}",
@@ -3129,7 +3772,10 @@ class SharedPublicationTests(unittest.TestCase):
         def inspect(reference: str) -> dict[str, Any]:
             for source in (pg["upstream"], pg["converter"]):
                 if reference == source["reference"]:
-                    return index(source["platform_digest"], arm, source["index_digest"])
+                    pinned = source["platform_digests"]
+                    return index(
+                        pinned["linux/amd64"], pinned["linux/arm64"], source["index_digest"]
+                    )
             return inspected
 
         recipe = postgres_capture.recipe(inputs(ROOT), "tree")
@@ -3158,8 +3804,8 @@ class SharedPublicationTests(unittest.TestCase):
         self.assertEqual(fragment["index_digest"], joined)
         self.assertEqual(fragment["platform_digests"], {"linux/amd64": amd, "linux/arm64": arm})
         self.assertTrue(fragment["reference"].endswith(f":{pg['version']}@{joined}"))
-        self.assertEqual(fragment["converter"]["platform_digests"]["linux/arm64"], arm)
-        self.assertNotIn("platform_digest", fragment["upstream"])
+        for source in ("upstream", "converter"):
+            self.assertEqual(fragment[source]["platform_digests"], pg[source]["platform_digests"])
 
     def test_postgres_capture_refuses_emulation(self) -> None:
         with (
@@ -3310,7 +3956,14 @@ class UpgradeFromGuardTests(unittest.TestCase):
         ):
             self.assertIn("fetch-tags: true", (ROOT / path).read_text(), path)
 
-    def test_run_pipeline_blocks_in_prepare_when_upgrade_from_guard_fails(self) -> None:
+    def test_both_halves_block_in_prepare_when_upgrade_from_guard_fails(self) -> None:
+        for half in (
+            publisher.build_candidate,
+            lambda root, out: publisher.run_join(root, out, {}),
+        ):
+            self.blocked_in_prepare(half)
+
+    def blocked_in_prepare(self, half: Any) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "output"
             with (
@@ -3325,7 +3978,7 @@ class UpgradeFromGuardTests(unittest.TestCase):
                 patch.object(publisher, "promote_image") as promote,
                 self.assertRaisesRegex(ValueError, "stale upgrade-from"),
             ):
-                publisher.run_pipeline(ROOT, output)
+                half(ROOT, output)
             upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
             disp_reg.assert_not_called()
             build_pg.assert_not_called()
@@ -3395,7 +4048,7 @@ class ReleaseSemverAndSetVersionTests(unittest.TestCase):
                 names = (
                     "RELEASE.md",
                     "release-manifest.json",
-                    beta_release.POSTGRES_SBOM,
+                    *map(beta_release.postgres_sbom, value["platforms"]),
                     f"florabase-{version}-source.tar.gz",
                 )
                 inventory = {name: (42, "sha256:" + "a" * 64) for name in names}
@@ -3593,22 +4246,32 @@ class LocalBuildxTests(unittest.TestCase):
             return io.BytesIO(payload)
 
         patches = (
-            patch.object(tool, "SHA256", hashlib.sha256(b"pinned-buildx").hexdigest()),
-            patch.object(tool, "SIZE", len(b"pinned-buildx")),
+            patch.dict(
+                tool.PINS,
+                {
+                    "amd64": (
+                        hashlib.sha256(b"pinned-buildx").hexdigest(),
+                        len(b"pinned-buildx"),
+                    )
+                },
+            ),
         )
         return fetch, calls, patches
 
     def test_pins_match_publisher_and_workflows(self) -> None:
         self.assertEqual(local_buildx.VERSION, publisher.BUILDX_VERSION)
-        self.assertEqual(local_buildx.ASSET, f"buildx-{publisher.BUILDX_VERSION}.linux-amd64")
         self.assertEqual(
-            local_buildx.URL,
-            "https://github.com/docker/buildx/releases/download/"
-            + publisher.BUILDX_VERSION
-            + "/"
-            + local_buildx.ASSET,
+            [f"linux/{arch}" for arch in local_buildx.PINS],
+            list(beta_release.SUPPORTED_PLATFORMS),
         )
-        self.assertRegex(local_buildx.SHA256, r"^[0-9a-f]{64}$")
+        for arch, (sha256, size) in local_buildx.PINS.items():
+            self.assertEqual(
+                local_buildx.asset_url(arch),
+                "https://github.com/docker/buildx/releases/download/"
+                f"{publisher.BUILDX_VERSION}/buildx-{publisher.BUILDX_VERSION}.linux-{arch}",
+            )
+            self.assertRegex(sha256, r"^[0-9a-f]{64}$")
+            self.assertGreater(size, 0)
         for name in (
             "beta-images.yml",
             "beta-release-rehearsal.yml",
@@ -3638,14 +4301,14 @@ class LocalBuildxTests(unittest.TestCase):
 
     def test_download_is_verified_private_and_reused(self) -> None:
         fetch, calls, patches = self.fake(b"pinned-buildx")
-        with tempfile.TemporaryDirectory() as temporary, patches[0], patches[1]:
+        with tempfile.TemporaryDirectory() as temporary, patches[0]:
             cache = Path(temporary) / "cache"
             binary = local_buildx.provision(cache, {}, fetch)
             self.assertEqual(binary.read_bytes(), b"pinned-buildx")
             self.assertEqual(binary.stat().st_mode & 0o777, 0o700)
             self.assertEqual(cache.stat().st_mode & 0o777, 0o700)
             self.assertEqual(local_buildx.provision(cache, {}, fetch), binary)
-            self.assertEqual(calls, [local_buildx.URL])
+            self.assertEqual(calls, [local_buildx.asset_url("amd64")])
             self.assertEqual(sorted(p.name for p in cache.iterdir()), ["docker-buildx", "lock"])
 
     def test_mismatching_download_leaves_nothing(self) -> None:
@@ -3653,13 +4316,13 @@ class LocalBuildxTests(unittest.TestCase):
             fetch, _, patches = self.fake(payload)
             with self.subTest(payload=payload), tempfile.TemporaryDirectory() as temporary:
                 cache = Path(temporary) / "cache"
-                with patches[0], patches[1], self.assertRaisesRegex(ValueError, "pinned"):
+                with patches[0], self.assertRaisesRegex(ValueError, "pinned"):
                     local_buildx.provision(cache, {}, fetch)
                 self.assertEqual([p.name for p in cache.iterdir()], ["lock"])
 
     def test_tampered_cache_and_offline_absence_refuse(self) -> None:
         fetch, calls, patches = self.fake(b"pinned-buildx")
-        with tempfile.TemporaryDirectory() as temporary, patches[0], patches[1]:
+        with tempfile.TemporaryDirectory() as temporary, patches[0]:
             cache = Path(temporary) / "cache"
             with self.assertRaisesRegex(ValueError, "offline"):
                 local_buildx.provision(cache, {"FLORABASE_RELEASE_OFFLINE": "1"}, fetch)
@@ -3707,7 +4370,7 @@ class LocalBuildxTests(unittest.TestCase):
 
         with (
             tempfile.TemporaryDirectory() as temporary,
-            patch.object(local_buildx, "check_platform"),
+            patch.object(local_buildx, "native_arch", return_value="amd64"),
             patch.object(local_buildx, "provision", return_value=Path(temporary) / "bin"),
             patch.object(local_buildx.subprocess, "check_output", side_effect=check_output),
             patch.object(local_buildx.subprocess, "run", side_effect=run),
@@ -3726,7 +4389,7 @@ class LocalBuildxTests(unittest.TestCase):
     def test_wrapper_refuses_when_another_buildx_is_selected(self) -> None:
         with (
             tempfile.TemporaryDirectory() as temporary,
-            patch.object(local_buildx, "check_platform"),
+            patch.object(local_buildx, "native_arch", return_value="amd64"),
             patch.object(local_buildx, "provision", return_value=Path(temporary) / "bin"),
             patch.object(
                 local_buildx.subprocess,

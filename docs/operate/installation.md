@@ -24,12 +24,13 @@ the documentation at the `v0.1.0-beta.6` tag for that release's manual procedure
 
 ## What you install
 
-`compose.yaml` references three linux/amd64 `:latest` images (`ghcr.io/alessandrorossato/florabase-*`)
-and defines three non-root services. No container runs as root:
+`compose.yaml` references three `:latest` images (`ghcr.io/alessandrorossato/florabase-*`), each published
+for linux/amd64 and linux/arm64; Docker picks the one for your host. It
+defines three non-root services. No container runs as root:
 
 | Service | Container | Role |
 | --- | --- | --- |
-| `db` | `florabase-db` (`70:70`) | PostgreSQL 19 (`florabase-postgres:latest`, currently `19.0-alpine3.25-florabase.1`). Refuses the `change-me` placeholder password, validates folder owners, modes, empty-folder rules, marker and cluster identity before PostgreSQL starts; pins session `timezone` to `UTC`. |
+| `db` | `florabase-db` (`70:70`) | PostgreSQL 19 (`florabase-postgres:latest`, currently `19.0-alpine3.25-florabase.2`). Refuses the `change-me` placeholder password, validates folder owners, modes, empty-folder rules, marker and cluster identity before PostgreSQL starts; pins session `timezone` to `UTC`. |
 | `backend` | `florabase-backend` (`10001:10001`) | Runs `florabase-start`: refuses `change-me`, waits for `db`, runs the guarded deploy step (mount separation via `stat` and `/proc/self/mountinfo`, backup checks, advisory lock, init/keep/verified pre-upgrade dump and upgrade, atomic marker, one-time first owner), scrubs owner variables, then `exec`s the exact-head API server (`release_schema serve`). |
 | `frontend` | `florabase-frontend` (`101:101`) | The web app and the only published port, bound to `127.0.0.1:8080`. |
 
@@ -41,7 +42,8 @@ capabilities can layer the optional
 
 ## Prerequisites
 
-- A linux/amd64 Docker host with Engine 24+ and Compose 2.20+. Other architectures are not built.
+- A linux/amd64 or linux/arm64 Docker host with Engine 24+ and Compose 2.20+. Other architectures,
+  32-bit ARM included, are not built. See [ARM hosts](#arm-hosts-linuxarm64) before you install on ARM.
 - A Compose manager such as Dockhand or Synology Container Manager, or the Docker CLI on the host.
 - Local storage for a data folder and a separate backup folder.
 - A hostname dedicated to Florabase and an HTTPS reverse proxy on the Docker host with a
@@ -189,6 +191,26 @@ curl --fail --show-error https://florabase.example.org/api/v1/ready
 Once Florabase answers on its HTTPS origin, browsers can install it as an app: it stays a client for
 your server, while pages already opened stay readable and field captures can be queued from an open
 window if the connection drops. See [Install Florabase as an app](pwa.md).
+
+## ARM hosts (linux/arm64)
+
+A Raspberry Pi 4 or 5, or another 64-bit ARM computer, uses the same `compose.yaml` and the same steps.
+
+- The operating system must be 64-bit: `uname -m` prints `aarch64` and
+  `docker version --format '{{.Server.Arch}}'` prints `arm64`. 32-bit systems are not supported.
+- Plan for at least 4 GB of memory. 2 GB has not been measured.
+- Keep the database on an SSD rather than an SD card.
+
+Every release builds these images on native ARM computers, scans them, starts them from `compose.yaml` and
+backs up and restores a small collection. They have not yet been used for a real installation over time, so
+treat ARM as new in the betas and keep [paired backups](#paired-backup) off the host.
+
+Raspberry Pi OS on a Raspberry Pi 5 uses 16 KB memory pages (`getconf PAGESIZE` prints `16384`), which has not
+been tested. If a container does not start there, `kernel=kernel8.img` in `/boot/firmware/config.txt` and a
+restart select the 4 KB kernel.
+
+A paired backup should also restore on a host of the other architecture, but this has not been tested. Do not copy the PostgreSQL data folder
+between architectures: use a backup.
 
 ## Synology NAS
 
@@ -586,7 +608,7 @@ folder stay as they are. Delete them only after verifying an off-host backup.
 
 ## Known limitations of this beta
 
-- linux/amd64 only.
+- linux/arm64 images are new and not yet proven on a real installation ([ARM hosts](#arm-hosts-linuxarm64)).
 - Upgrades go from the exact previous release; skipping a release requires installing each one in
   turn or restoring a backup.
 - The first owner password stays in the stack environment (and `florabase-backend`'s container

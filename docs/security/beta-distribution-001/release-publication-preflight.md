@@ -24,10 +24,10 @@ As a release-prep step:
    or more than 6 highlights. If a patch release has no user-facing entry in `releases.json`,
    `WHATS-NEW-001` advances `lastSeenVersion` silently without popping up.
 
-Use the default local Docker socket on native Linux/amd64 with Compose. The publisher requires
+Use the default local Docker socket on native Linux (amd64 or arm64) with Compose. The publisher requires
 exactly Buildx **v0.38.1**, the version every release workflow pins in `docker/setup-buildx-action`.
 `make release-preflight-local` does not depend on the host's Buildx plugin: `scripts/local-buildx.py`
-downloads the official `buildx-v0.38.1.linux-amd64` release binary once into
+downloads the official Buildx release binary for this computer once into
 `${XDG_CACHE_HOME:-~/.cache}/florabase/buildx/v0.38.1/`, verifies its size and the SHA-256 pinned
 in that script, and runs the preflight with a temporary private `DOCKER_CONFIG` that contains only
 `cli-plugins/docker-buildx`. The global Docker configuration, contexts and builders are neither read
@@ -47,11 +47,11 @@ The local preflight and hosted rehearsal call the same publisher function as pro
 Each uses a fresh, uniquely owned loopback registry and explicitly selected builder. When the pinned
 PostgreSQL version is **already published** in GHCR (checked anonymously, read-only, by tag and
 pinned `index_digest`), rehearsal copies that published image by its pinned `index_digest` into the
-disposable registry, verifies both `index_digest` and `platform_digest` against
+disposable registry, verifies both `index_digest` and `platform_digests` against
 `release/inputs.json`, and runs the Trivy scan, SBOM and smoke gates on those exact bytes without
 rebuilding. When the pinned PostgreSQL version is **not yet published** (a new `.N`), rehearsal
-rebuilds PostgreSQL in a scratch registry, requires exact reproducibility against both pins, and
-copies the verified index to a candidate tag. If GHCR is unreachable, or the pinned digest is absent
+rebuilds PostgreSQL natively in a scratch registry and requires exact reproducibility against the pinned
+digest of that platform; the join then has to produce the pinned index. If GHCR is unreachable, or the pinned digest is absent
 while the version tag is published, rehearsal fails closed and never falls back to a rebuild.
 Informational drift checks (`beta_release.py postgres-identity --report-drift`) run in the separate
 non-required workflow `.github/workflows/postgres-reproducibility.yml` (weekly on `schedule` and on
@@ -65,8 +65,48 @@ index in a loopback registry and prints the `postgresql` block for `release/inpu
 version from `postgres/Dockerfile`, so a new `.N` is committed there first. Nothing is published. Run
 the workflow twice on the same commit: both blocks must be equal, and any later change under
 `postgres/` needs a new capture. A block for the version already pinned is a trial only: that version is
-never pinned again. The manifest and its checks still expect one amd64 digest, so a block with both
-platforms goes in together with the change that teaches them the second one.
+never pinned again.
+
+## Two platforms, one release
+
+`platforms` in `release/inputs.json` lists what a release holds. Nothing is built under emulation.
+
+1. **Build**, once per platform on a native runner (`ubuntu-24.04`, `ubuntu-24.04-arm`), without secrets or
+   write access: build, scan, SBOM and every smoke test, in a loopback registry. Its result is a *handoff*:
+   the registry content, a manifest of that platform, the PostgreSQL SBOM and `handoff.json`, which names the
+   commit, the workflow run and the SHA-256 of each file. The job reports the SHA-256 of
+   `handoff.json` as an output, separately from the uploaded files. Handoffs are kept for 7 days,
+   but the scan is as old as the build: approve `publish` within a day, or start a new run.
+2. **Join**, in the protected `publish` job (in `rehearse` for the rehearsal): requires one handoff for
+   exactly every listed platform, from the same commit and run, unchanged. It loads them in a loopback
+   registry and creates one index per image there. Every image and BuildKit attestation must still be there,
+   and each attestation must describe an image of the same index. The PostgreSQL index must equal the pinned one. Only then are
+   the indexes copied to GHCR and promoted.
+
+`rehearse` is a required check. It always runs and fails when a platform failed, was cancelled or was skipped;
+for a documentation-only change it passes without building. After a failed platform, *Re-run failed jobs* is
+enough: the finished handoff of the other platform is reused within the same run.
+
+A local preflight builds and joins the platform of this computer only and never counts as publication evidence.
+
+**What arm64 does not prove.** There is no published arm64 beta before this one, so its PostgreSQL 18 to 19
+conversion test starts from a cluster made with the official 18.7 image and the beta.17 start scripts, not from
+a beta.17 installation. No real arm64 host has run Florabase over time.
+
+**Release for amd64 only.** When arm64 blocks an urgent release, for example because Alpine has a security
+package for one architecture only, set `platforms` to `["linux/amd64"]` in `release/inputs.json`: both workflows
+then build and join amd64 alone. A PostgreSQL version already published for both
+platforms is reused as it is. A version not yet published must be pinned for amd64 alone, under its own `.N`:
+the join refuses an index without a platform that its pin names. The capture workflow needs both platforms, so
+take that pin by hand, on native amd64:
+
+1. Change `postgres/`, and in `release/inputs.json` the `version` and the same version inside `reference`. Commit.
+2. Run this twice, with the pinned Buildx that also writes the published index, and require equal digests:
+   `python3 scripts/local-buildx.py -- python3 scripts/release-tools.py scripts/beta_release.py postgres-identity`.
+3. Write the index digest to `index_digest` and to the end of `reference`, and the platform digest to
+   `platform_digests`. Leave only `linux/amd64` in the `platform_digests` of `postgresql`, `upstream` and `converter`.
+
+Hosts on arm64 cannot update to such a release: say so in the release notes.
 
 ## Text of the release page
 
@@ -81,15 +121,18 @@ another version, then add the technical details of the build below it (`RELEASE.
 | --- | --- |
 | PREPARE | Version, platform and tool pins, `backend/alembic/release-upgrade-from.json` match against the newest published `v0.1.0-beta.N` Git tag below `release/inputs.json` (`python3 scripts/beta_release.py upgrade-from`), exact clean checkout and native local daemon |
 | VALIDATE | Definite application-tag absence and pinned or absent PostgreSQL tag. Protected runs also recheck the selected Git tag and GitHub Release absence |
-| CANDIDATES | Digest references, BuildKit metadata and first-time PostgreSQL raw OCI evidence under `diagnostics/postgres-reproducibility/` |
-| SCAN/SMOKE | Pinned Trivy vulnerability and secret verdicts, configuration and layer identities, BuildKit SBOMs and PostgreSQL CycloneDX, artifact-only migration, owner login and media smoke |
-| VALIDATE ASSETS | Exact seven-file inventory with sizes and SHA-256 digests, manifest-bound installation bundle, exact attestation subjects, draft request and upload verification, and a fresh version-absence check |
+| CANDIDATES (build) | Digest references, BuildKit metadata and first-time PostgreSQL raw OCI evidence under `diagnostics/postgres-reproducibility/` |
+| SCAN/SMOKE (build) | Pinned Trivy vulnerability and secret verdicts, configuration and layer identities, BuildKit SBOMs and PostgreSQL CycloneDX, artifact-only migration, owner login and media smoke |
+| HANDOFF (build), HANDOFFS (join) | Files and SHA-256 of one platform; the join refuses a missing, altered or foreign handoff |
+| JOIN | One index per image with every platform image and attestation; the PostgreSQL index equals its pin |
+| VALIDATE ASSETS | Exact inventory of the release files (one PostgreSQL SBOM per platform) with sizes and SHA-256 digests, exact attestation subjects, draft request and upload verification, and a fresh version-absence check |
 | PROMOTE | Verify each newly written version tag by digest and record each successful write. A running or failed write may have reached the registry |
 | ATTEST | Protected Actions issues provenance for the tested image indexes, manifest and bundle files. The runner records the action outcomes |
 | RELEASE | Create a private draft using the exact validated file list, verify its identity and uploaded asset digests, then mark it public as a prerelease |
 
-`output/assets/` is the only distribution directory. It holds the manifest, three installation
-files, source archive, release notes and PostgreSQL SBOM. Internal diagnostics and stage state are
+`output/assets/` is the only distribution directory (`output/join/assets/` in a local preflight, whose build
+writes to `output/candidate/`). It holds the manifest, source
+archive, release notes and one PostgreSQL SBOM per platform (`postgresql-sbom-<arch>.cdx.json`). Internal diagnostics and stage state are
 retained separately, including incomplete output on failure. `output/diagnostics/publication-state.json`
 records stage outcomes, validated subjects and asset digests. The workflow uploads both directories
 for investigation. The release request uploads the exact validated filenames.

@@ -15,13 +15,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  rehearse:
+  scope:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
-      packages: read
+    outputs:
+      skip: ${{ steps.scope.outputs.skip }}
+      platforms: ${{ steps.platforms.outputs.platforms }}
     env:
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -39,28 +41,156 @@ jobs:
             echo "Rehearsal scope fallback: running full rehearsal (scope command failed)"
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Read the release platforms
+        id: platforms
+        run: |
+          set -euo pipefail
+          python3 -c 'import json; print("platforms=" + " ".join(json.load(open("release/inputs.json"))["platforms"]))' \
+            >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build (${{ matrix.architecture }})
+    needs: scope
+    if: needs.scope.outputs.skip != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Fixed here: only fixed runners may build. SELECTED skips a platform the release leaves out.
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      handoff_amd64: ${{ steps.build.outputs.handoff_amd64 }}
+      handoff_arm64: ${{ steps.build.outputs.handoff_arm64 }}
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      SELECTED: ${{ contains(format(' {0} ', needs.scope.outputs.platforms), format(' linux/{0} ', matrix.architecture)) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
       # Match the protected publication runner's CLI and default-builder setup.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: steps.scope.outputs.skip != 'true'
         with:
           version: v0.38.1
           driver: docker
           use: false
-      - name: Rehearse release pipeline in an owned local registry
-        if: steps.scope.outputs.skip != 'true'
+      - name: Build, scan and smoke this platform
+        id: build
+        if: env.SELECTED == 'true'
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           GITHUB_ACTOR: ${{ github.actor }}
+          PLATFORM: linux/${{ matrix.architecture }}
           # Pull requests compare with their base, pushes with the previous main; manual runs stay strict.
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: |
           set -euo pipefail
-          log="$RUNNER_TEMP/beta-release-rehearsal.log"
-          output="$RUNNER_TEMP/beta-release-rehearsal"
           python3 scripts/release-tools.py scripts/rehearse-beta-release.py \
-            --hosted --base "$BASE_SHA" --output "$output" 2>&1 | tee "$log"
+            --hosted --base "$BASE_SHA" --platform "$PLATFORM" --output "$RUNNER_TEMP/candidate" \
+            2>&1 | tee "$RUNNER_TEMP/candidate.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
+        if: env.SELECTED == 'true'
+        with:
+          name: rehearsal-candidate-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/candidate/handoff/
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && env.SELECTED == 'true'
+        with:
+          name: rehearsal-diagnostics-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/candidate/diagnostics/
+            ${{ runner.temp }}/candidate.log
+          if-no-files-found: ignore
+          retention-days: 90
+
+  # Required check on main. It must report a result in every case: GitHub accepts a skipped job as
+  # a passed one, so a failed platform or a cancelled run has to fail here.
+  rehearse:
+    needs: [scope, build]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      SKIP: ${{ needs.scope.outputs.skip }}
+    steps:
+      - name: Require every platform, or an explicit decision to skip
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          set -euo pipefail
+          test "$SCOPE_RESULT" = success
+          if [ "$SKIP" = true ]; then
+            test "$BUILD_RESULT" = skipped
+            echo "Rehearsal not needed for this change"
+          else
+            test "$BUILD_RESULT" = success
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.SKIP != 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: env.SKIP != 'true'
+        with:
+          version: v0.38.1
+          driver: docker
+          use: false
+      # By name: a pattern with a single match would leave out the directory of the artifact.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.SKIP != 'true' && contains(format(' {0} ', needs.scope.outputs.platforms), ' linux/amd64 ')
+        with:
+          name: rehearsal-candidate-amd64
+          path: ${{ runner.temp }}/candidates/rehearsal-candidate-amd64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.SKIP != 'true' && contains(format(' {0} ', needs.scope.outputs.platforms), ' linux/arm64 ')
+        with:
+          name: rehearsal-candidate-arm64
+          path: ${{ runner.temp }}/candidates/rehearsal-candidate-arm64
+      - name: Join the platforms and rehearse promotion in owned local registries
+        if: env.SKIP != 'true'
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          PLATFORMS: ${{ needs.scope.outputs.platforms }}
+          HANDOFF_AMD64: ${{ needs.build.outputs.handoff_amd64 }}
+          HANDOFF_ARM64: ${{ needs.build.outputs.handoff_arm64 }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+        run: |
+          set -euo pipefail
+          candidates=()
+          for platform in $PLATFORMS; do
+            case "$platform" in
+              linux/amd64) digest="$HANDOFF_AMD64" ;;
+              linux/arm64) digest="$HANDOFF_ARM64" ;;
+              *) echo "unknown platform $platform" >&2; exit 1 ;;
+            esac
+            candidates+=(--candidate "$platform=$RUNNER_TEMP/candidates/rehearsal-candidate-${platform#linux/}=$digest")
+          done
+          python3 scripts/release-tools.py scripts/rehearse-beta-release.py \
+            --hosted --base "$BASE_SHA" "${candidates[@]}" --output "$RUNNER_TEMP/beta-release-rehearsal" \
+            2>&1 | tee "$RUNNER_TEMP/beta-release-rehearsal.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && env.SKIP != 'true'
         with:
           name: beta-release-rehearsal-${{ github.run_id }}-${{ github.run_attempt }}
           path: |

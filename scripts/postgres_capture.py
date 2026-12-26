@@ -20,6 +20,7 @@ from beta_release import (
     DIGEST,
     REGISTRY_IMAGE,
     check_postgres_dockerfile,
+    index_platform_digests,
     inputs,
     local_postgres_identity,
     read,
@@ -115,38 +116,27 @@ def checked_captures(captures: list[Path], expected: dict[str, Any]) -> dict[str
     return {platform: found[platform] for platform in PLATFORMS}
 
 
-def index_platforms(index: dict[str, Any]) -> dict[str, str]:
-    """Digest of each supported platform in an index, refusing a missing or repeated one."""
-    result = {}
-    for platform in PLATFORMS:
-        digests = [
-            item["digest"]
-            for item in index.get("manifests", [])
-            if same_platform(item.get("platform"), platform)
-        ]
-        if len(digests) != 1:
-            raise ValueError(f"image index must hold exactly one {platform} manifest")
-        result[platform] = digests[0]
-    return result
-
-
 def inspect(reference: str) -> dict[str, Any]:
     command = ("docker", "buildx", "imagetools", "inspect", reference)
     value: dict[str, Any] = json.loads(run(*command, "--format", "{{json .Manifest}}"))
     return value
 
 
-def with_platforms(source: dict[str, Any], digests: dict[str, str]) -> dict[str, Any]:
-    """The same block with one digest per platform in place of the single amd64 digest."""
-    kept = {k: v for k, v in source.items() if k not in {"platform", "platform_digest"}}
-    return {**kept, "platform_digests": digests}
-
-
 def base_platforms(source: dict[str, Any]) -> dict[str, Any]:
-    digests = index_platforms(inspect(source["reference"]))
-    if digests["linux/amd64"] != source["platform_digest"]:
-        raise ValueError(f"{source['reference']} does not hold its pinned amd64 manifest")
-    return with_platforms(source, digests)
+    """The pinned base with a digest for every platform; the ones already pinned must not change."""
+    index = inspect(source["reference"])
+    digests = {
+        platform: item["digest"]
+        for platform in PLATFORMS
+        for item in index.get("manifests", [])
+        if same_platform(item.get("platform"), platform)
+    }
+    if (
+        list(digests) != list(PLATFORMS)
+        or not source["platform_digests"].items() <= digests.items()
+    ):
+        raise ValueError(f"{source['reference']} does not hold its pinned platform manifests")
+    return {**source, "platform_digests": digests}
 
 
 def join(root: Path, captures: list[Path]) -> dict[str, Any]:
@@ -176,11 +166,11 @@ def join(root: Path, captures: list[Path]) -> dict[str, Any]:
         index = inspect(tag)
     if [item.get("digest") for item in index.get("manifests", [])] != list(digests.values()):
         raise ValueError("the joined index must hold the captured manifests in canonical order")
-    if index_platforms(index) != digests:
+    if index_platform_digests(index) != digests:
         raise ValueError("the joined index names another platform for a captured manifest")
     if not DIGEST.fullmatch(str(index.get("digest"))):
         raise ValueError("the joined index has no valid digest")
-    fragment = with_platforms(pg, digests)
+    fragment = {**pg, "platform_digests": digests}
     fragment["index_digest"] = index["digest"]
     fragment["reference"] = f"{pg['repository']}:{pg['version']}@{index['digest']}"
     fragment["upstream"] = base_platforms(pg["upstream"])
@@ -190,9 +180,10 @@ def join(root: Path, captures: list[Path]) -> dict[str, Any]:
 
 def report(root: Path, identity: dict[str, Any]) -> None:
     pg = read(root / "release/inputs.json")["postgresql"]
-    if identity["recipe"]["version"] != pg["version"] or identity["platform"] != pg["platform"]:
+    pinned = pg["platform_digests"].get(identity["platform"])
+    if identity["recipe"]["version"] != pg["version"] or pinned is None:
         print("POSTGRES_CAPTURED: no pin to compare with yet")
-    elif identity["platform_digest"] == pg["platform_digest"]:
+    elif identity["platform_digest"] == pinned:
         print("POSTGRES_IDENTITY_REPRODUCED")
     else:
         print("POSTGRES_IDENTITY_DRIFT (informational; published image is unchanged)")
