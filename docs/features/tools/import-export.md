@@ -114,7 +114,7 @@ WFO reference is ready and matches `scientific_name` (otherwise a non-blocking w
 | `name`                 | Required name, up to 255 characters; names are not unique                   | `ABC Seeds`           |
 | `kind`                 | Required: `seller`, `nursery`, `supermarket`, `person`, `exchange`, `other` | `seller`              |
 | `website`              | Optional HTTP(S) URL, up to 2048 characters                                 | `https://example.org` |
-| `email`                | Optional email, up to 320 characters                                        | `seeds@example.org`   |
+| `email`                | Optional email, up to 320 characters                                        | your contact there    |
 | `phone`                | Optional contact number, up to 120 characters                               | `+39 055 123 4567`    |
 | `geographic_place_ref` | Optional GeographicPlace UUID or exact full path                            | `Europe → Italy`      |
 | `notes`                | Optional text, up to 20,000 characters; quoted newlines accepted            | empty                 |
