@@ -2,6 +2,21 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), and milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Batch `beta19-c`: the collection and the journal without a connection
+
+- Third beta.19 batch, two sources: `feat/offline-stage-1` (`OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`) and
+  `feat/reviewed-release-notes`, which contains `ci/arm64-capture`. One Alembic migration: `0067`.
+- The release page starts from a reviewed `release/notes/<version>.md`; publication refuses a missing one.
+- The PostgreSQL capture for `linux/amd64` and `linux/arm64` ran twice on GitHub's native runners with equal
+  digests, on commit `e78932d5`. It was a trial: nothing was pinned or published, releases stay
+  `linux/amd64` for now, and a new pin needs a new capture.
+- Open for the release preparation: revision `0067` is accepted by the PostgreSQL 18 to 19 conversion in
+  the image source, but the published `19.0-alpine3.25-florabase.1` accepts `0066` only. Pin a new
+  packaging revision before beta.19, or record why `.1` stays.
+- After the offline review: space between a notice and the entries in Waiting to send, the usual buttons in
+  its edit dialog, and no second announcement of the offline notice when the connection comes back.
+- `OFFLINE-PACK-001` and `OFFLINE-ACTIONS-001` are `best-effort`; for operator review.
+
 ## 2026-12-26 — `OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`: offline use, first stage
 
 - Server: `offline_details` (one compact answer for all record pages) and `offline_actions` (ledger,
