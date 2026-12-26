@@ -2,6 +2,35 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — PostgreSQL 19.0 with automatic 18-to-19 conversion (`POSTGRES-19-001`)
+
+- Moved Florabase to PostgreSQL 19.0 (`19.0-alpine3.25-florabase.1`, reproducible index digest
+  `sha256:eb10d824ea196683c17b6c6771d1a270ca57183d2ec8d905c41f01515a8a1b1f`, platform digest
+  `sha256:173e8e2398c4c2416902f6ca498766f14245d79063787d61312f7d0c30aebda6`) with embedded
+  PostgreSQL 18.7 converter binaries (`postgres:18.7-alpine3.25` under `/opt/postgresql-18/`) and
+  automatic, non-destructive 18-to-19 dump-and-restore conversion inside `db`
+  (`postgres/florabase-postgres-upgrade-18-to-19.sh`, `HEALTHCHECK --start-period=15m`), leaving
+  `compose.yaml` unchanged and `postgres/18/docker` untouched; backend moved to
+  `postgresql19-client` and atomically transitions `state/installation.env` (saving
+  `installation.env.pg18`) only when `florabase.converted_from` matches `18:<old_system_id>`.
+- Moved `compose.dev.yaml` to `postgres:19.0-alpine3.25`, added `make dev-postgres-upgrade`
+  (`scripts/dev-postgres-upgrade.py`, reusing the conversion script with explicit system ID after a
+  verified backup) and `dev-up` PG 18 volume refusal, updated Dependabot to allow 19.x and defer
+  `>=20, <21`, and wired `scripts/smoke-postgres-18-to-19.py --mode smoke` (from published
+  `v0.1.0-beta.17` images by digest) into `SCAN/SMOKE` plus `scripts/test-postgres-upgrade-revisions.py`
+  into `make workflow-check`. Added [ADR 0028](decisions/0028-postgresql-19-automatic-conversion.md),
+  updated installation, backup/restore, demo, and dependency baseline docs, `docs/features.json`,
+  `docs/release/scope-v1.json`, `docs/release/scope-v1.md`, and `CHANGELOG.md`. No Alembic migration.
+- Checks: `make check` pass; `make workflow-check` pass (107+4 beta image tests, 23 beta runtime
+  tests, 14 arm64 tests, 3 PG version tests, 2 upgrade-revision tests, Dependabot policy, ruff/mypy);
+  `make test-integration` on PG 19.0 pass (`1118 passed, 0 failed, 72 skipped`);
+  `make smoke-beta-images` pass; `make smoke-restore` pass (`RESTORE_SMOKE_PASSED`, 2026-12-25);
+  `make smoke-dev-upgrade` pass (including disposable PG 18→19 DEV volume upgrade);
+  `make release-preflight-local` pass (`BETA_RELEASE_REHEARSAL_PASSED`, Trivy 0 CRITICAL/HIGH/MEDIUM/LOW/SECRETS
+  across all 3 images, `SCAN/SMOKE` conversion smoke passed in 166.3s, plus red proof on skipped
+  table data); beta.17 isolated restore on PG 19 and all three rollback paths verified; PG 18.7 vs
+  19.0 API performance comparison across 48 endpoints showed 45 faster and 0 regressions.
+
 ## 2026-12-25 — Batch `beta18-d2`: guided tour, clearer Schedule and Journal, no bands in GBIF areas
 
 - Sources, on main after PR #331: `fix/gbif-area-bands`, `feat/tour-001-final` (`feat/tour-001-review` and its

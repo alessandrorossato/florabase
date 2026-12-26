@@ -43,7 +43,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
 # fixes are already carried by the Alpine 3.25.1 base. Exact versions fail the build once Alpine
 # supersedes them; drop them when the base carries them.
 # pg_dump and pg_restore back up before every compose.yaml upgrade (ADR 0008).
-RUN apk add --no-cache busybox=1.38.0-r13 busybox-binsh=1.38.0-r13 ssl_client=1.38.0-r13 sqlite-libs=3.54.1-r1 postgresql18-client=18.7-r1 \
+RUN apk add --no-cache busybox=1.38.0-r13 busybox-binsh=1.38.0-r13 ssl_client=1.38.0-r13 sqlite-libs=3.54.1-r1 postgresql19-client=19.0-r1 \
     && addgroup -S -g 10001 florabase \
     && adduser -S -D -H -u 10001 -G florabase -h /app florabase \
     && install --directory --owner=10001 --group=10001 --mode=0700 /var/lib/florabase/attachments

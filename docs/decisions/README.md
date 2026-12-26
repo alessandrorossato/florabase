@@ -29,3 +29,4 @@
 - [ADR 0025: Stored regional species distribution density grid](0025-species-distribution-density-grid.md)
 - [ADR 0026: Botanical identity usage inspection and safe permanent delete](0026-botanical-identity-usage-and-delete.md)
 - [ADR 0027: Species articles kept apart from the profile](0027-species-articles.md)
+- [ADR 0028: PostgreSQL 19 with automatic 18-to-19 conversion](0028-postgresql-19-automatic-conversion.md)

@@ -1,5 +1,41 @@
 # Florabase PostgreSQL image (`florabase-postgres`)
 
+## `19.0-alpine3.25-florabase.1` (2026-12-25, beta.18 phase 1)
+
+`19.0-alpine3.25-florabase.1` moves the server from PostgreSQL 18.7 on Alpine 3.24 to PostgreSQL
+19.0 on Alpine 3.25, and copies the PostgreSQL 18.7 server binaries (`postgres`, `pg_ctl`,
+`pg_controldata`, `lib/postgresql` without `bitcode`/`pgxs`/`llvmjit*`, and `share/postgresql`) from
+`docker.io/library/postgres:18.7-alpine3.25` into `/opt/postgresql-18` so existing PostgreSQL 18
+installations convert automatically via dump and restore at first start. Both stages use Alpine
+3.25.1 so they share the exact same ICU, OpenSSL, and `libxml2` ABIs.
+
+| Package | 19.0 base (Alpine 3.25.1) | Alpine 3.25 now | Pin (`.1`) |
+| --- | --- | --- | --- |
+| `zlib` | 1.4-r0 | 1.4-r0 | 1.4-r0 |
+| `krb5-libs` | 1.22.4-r0 | 1.22.5-r0 | 1.22.5-r0 |
+| `libxslt` | 1.1.43-r4 | 1.1.43-r4 | 1.1.43-r4 |
+| `libxml2` | 2.13.9-r5 | 2.13.9-r5 | 2.13.9-r5 |
+| `libssl3`, `libcrypto3` | 3.5.10-r0 | 3.5.10-r0 | 3.5.10-r0 |
+| `busybox`, `busybox-binsh`, `ssl_client` | 1.38.0-r9 | 1.38.0-r13 | 1.38.0-r13 |
+
+- Upstream server base `docker.io/library/postgres:19.0-alpine3.25`:
+  - index digest: `sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8`
+  - linux/amd64 digest: `sha256:89b4108c50afe016d8515d3476fe68f73c8b2a316d445b08498e14e74451448e`
+- Upstream converter stage `docker.io/library/postgres:18.7-alpine3.25` (copied into
+  `/opt/postgresql-18`, recorded in `io.florabase.postgres.converter.*` labels and
+  `release/inputs.json`):
+  - index digest: `sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5`
+  - linux/amd64 digest: `sha256:e36f9d7e8a6e720033ec2c0e2592d0bcbdd805a9dc76f03345ff107388c4af79`
+- **Scanner visibility note:** Trivy scans Alpine APK metadata and does **not** see the binaries
+  copied into `/opt/postgresql-18`. Because those binaries remain in the image throughout 1.x for
+  late updaters, the `pg18` stage in `postgres/Dockerfile` **must follow PostgreSQL 18.x security
+  releases** (and stay on the same Alpine release as the 19.x base).
+- `gosu` removal, `USER 70:70`, entrypoint root refusal, `/etc/shadow` day normalisation (`20398`),
+  and `source_date_epoch` are preserved. `HEALTHCHECK --start-period` is raised to `15m` so a slow
+  conversion does not fail health before PostgreSQL 19 starts. Reproducible identity and Trivy scan
+  counts are recorded in phase 2 when `scripts/beta_release.py` and `release/inputs.json` move to
+  PostgreSQL 19.
+
 ## `18.7-alpine3.24-florabase.10` (2026-12-23, beta.16)
 
 `18.7-alpine3.24-florabase.10` moves the server from PostgreSQL 18.6 to 18.7, the minor release of

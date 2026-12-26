@@ -440,7 +440,7 @@ class StackContract(unittest.TestCase):
             self.assertIn(required, pg_entrypoint)
         pg_dockerfile = (ROOT / "postgres/Dockerfile").read_text()
         for required in (
-            "PGDATA=/var/lib/postgresql/postgres/18/docker",
+            "PGDATA=/var/lib/postgresql/postgres/19/docker",
             "POSTGRES_DB=florabase",
             "POSTGRES_USER=florabase",
             "HEALTHCHECK",
