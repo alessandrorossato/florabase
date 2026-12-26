@@ -1082,7 +1082,9 @@
         "backend/tests/integration/field_captures/"
       ],
       "frontend_dirs": [
-        "frontend/src/field-capture/"
+        "frontend/src/field-capture/",
+        "frontend/src/offline-actions/",
+        "frontend/src/offline-pack/"
       ],
       "backend": [
         "backend/tests/test_field_captures.py",
@@ -1810,6 +1812,16 @@
     },
     {
       "prefix": "frontend/src/field-capture/",
+      "scope": "field-captures",
+      "layer": "frontend"
+    },
+    {
+      "prefix": "frontend/src/offline-actions/",
+      "scope": "field-captures",
+      "layer": "frontend"
+    },
+    {
+      "prefix": "frontend/src/offline-pack/",
       "scope": "field-captures",
       "layer": "frontend"
     },
