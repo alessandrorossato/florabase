@@ -99,8 +99,10 @@ source off for the whole collection.
 
 The **About** tab of a botanical identity is there to read. It shows the Wikipedia article of the
 species in your first configured language that has one, arranged by topic. **On this page** jumps to
-a section, and sections Florabase does not recognise are under **More from the article**. For a
-cultivar, the tab shows the article about its species and says so.
+a section, and sections Florabase does not recognise are under **More from the article**. Sections
+are arranged by topic in English, Italian, French, German and Spanish; articles in other languages
+are complete but mostly under **More from the article**. For a cultivar, the tab shows the article
+about its species and says so.
 
 The article needs [online enrichment](#online-sources). Florabase saves it once on your server;
 after that the tab makes no request, and the app can show it offline. **Check for a newer version**

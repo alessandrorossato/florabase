@@ -25,7 +25,7 @@ from florabase.species_articles.model import (
     IdentityNotes,
     SpeciesArticle,
 )
-from florabase.species_articles.parser import ArticleSection, group_sections
+from florabase.species_articles.parser import ArticleSection, clean_text, group_sections
 from florabase.species_articles.schemas import (
     ArticleGroupResponse,
     ArticleSectionResponse,
@@ -288,7 +288,11 @@ def _delete_unread(database: Session) -> None:
 
 def _stored_sections(article: SpeciesArticle) -> list[ArticleSection]:
     return [
-        ArticleSection(str(item["heading"]), int(str(item["level"])), str(item["text"]))
+        ArticleSection(
+            str(item["heading"]),
+            int(str(item["level"])),
+            clean_text(str(item["text"])),
+        )
         for item in article.sections
     ]
 
@@ -329,7 +333,7 @@ def _article_response(article: SpeciesArticle, chosen: bool) -> SpeciesArticleRe
         licence_url=article.licence_url,
         revision_at=article.revision_at,
         retrieved_at=article.retrieved_at,
-        introduction=article.lead,
+        introduction=clean_text(article.lead),
         groups=[
             ArticleGroupResponse(
                 key=group.key,
@@ -341,7 +345,7 @@ def _article_response(article: SpeciesArticle, chosen: bool) -> SpeciesArticleRe
                     for section in group.sections
                 ],
             )
-            for group in group_sections(_stored_sections(article))
+            for group in group_sections(_stored_sections(article), language=article.language)
         ],
     )
 

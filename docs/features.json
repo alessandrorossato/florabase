@@ -2190,6 +2190,23 @@
       "status": "implemented"
     },
     {
+      "id": "ENRICHMENT-012",
+      "category": "enrichment",
+      "description": "Language-specific Wikipedia section grouping, dropped headings, health-caution detection, plain-heading hiding, and editorial-mark cleaning for French, German, and Spanish articles on the About tab",
+      "acceptance_criteria": [
+        "group_sections() and its helpers choose per-language rules from the article's own language: French, German, and Spanish each have their own group patterns, dropped headings, health-caution words, and plain headings, while English and Italian keep identical behaviour and other languages keep the shared fallback grouping and dropped-heading rules",
+        "Health-caution detection covers medicinal, food, poison, and confusion headings at every section level in French, German, and Spanish, and checks all five languages' caution words for any language outside the five",
+        "French, German, and Spanish matching ignores case, accents, and typographic apostrophes while preserving original heading spelling, handles compound words and context-sensitive headings (such as Culture vs Dans la culture, Literatur vs In der Literatur, Kultur und Verwendung vs Kulturgeschichte, Referencias vs Referencias bíblicas, Cultivo vs Cultura, and scientific names like Taraxacum officinale), and hides only true plain-heading equivalents",
+        "French and Spanish Wikipedia editorial marks ([réf. nécessaire], [référence nécessaire], [références souhaitées], [citation nécessaire], [Selon qui ?], [cita requerida], [¿quién?], with normal or non-breaking spaces) are cleaned on fetch and on read for already-saved articles without removing other square brackets such as […] or phonetic transcriptions",
+        "Unit tests cover every entry of headings-fr-de-es.json, context-sensitive non-matches, cross-language differences, unchanged EN/IT and fallback behaviour, health caution, editorial marks on read, and three shortened real articles (fr/de/es), and an integration test verifies a saved German article via GET /api/v1/botanical-identities/{id}/about"
+      ],
+      "dependencies": [
+        "ENRICHMENT-010"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",
