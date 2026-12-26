@@ -12,5 +12,20 @@
   "rowActions.actionsFor": "Quick actions for {label}",
   "rowActions.logCare": "Log care",
   "rowActions.move": "Move",
-  "rowActions.complete": "Complete"
+  "rowActions.complete": "Complete",
+  "offlinePack.title": "Offline copy",
+  "offlinePack.keep": "Keep the collection on this phone",
+  "offlinePack.keepHelp": "You can then read all your records without a connection. Florabase does not encrypt the copy: your phone's screen lock protects it. Signing out deletes it.",
+  "offlinePack.updating": "Updating",
+  "offlinePack.updated": "Last updated {when}.",
+  "offlinePack.notYet": "Nothing is saved yet.",
+  "offlinePack.updateNow": "Update now",
+  "offlinePack.mobilePhotos": "Also save photos on mobile data",
+  "offlinePack.mobilePhotosHelp": "Small versions of your photos are saved too. When this is off, they are downloaded only on Wi-Fi. Records are always updated.",
+  "offlinePack.photosKept": "{count, plural, one {{count} photo saved} other {{count} photos saved}} ({size} MB).",
+  "offlinePack.photosKeptOf": "{count} of {total} photos saved ({size} MB).",
+  "offlinePack.photosWaitForWifi": "The others wait for Wi-Fi.",
+  "offlinePack.problemStorage": "The phone is full, so the copy was not updated. Free some space and try again.",
+  "offlinePack.problemConnection": "The connection was lost, so the copy was not updated. Florabase will try again.",
+  "offlinePack.problemServer": "The server could not answer, so the copy was not updated. Florabase will try again."
 }

@@ -46,6 +46,7 @@ import {
 import { OUTBOX_RESUME_EVENT } from "../field-capture/outbox/context";
 import { resolveCurrentServerUrl } from "../field-capture/outbox/types";
 import {
+  AbsentError,
   cachedRead,
   clearReadCache,
   isOfflineReadable,
@@ -53,6 +54,8 @@ import {
   OfflineError,
   offlineRead,
 } from "../cache/readCache";
+import { readOfflinePhoto } from "../offline-pack/offlinePhoto";
+import { nothingBeingSaved, writeEnded, writeStarted } from "./writes";
 import { clearDetailCountCaches } from "../cache/detailCountCaches";
 import { clearDashboardCache } from "../collection/dashboardCache";
 import { clearWorkspaceExtrasCache } from "../workspaces/extrasCache";
@@ -218,6 +221,8 @@ interface AuthProviderGateController {
 export interface ProtectedRequestInit extends RequestInit {
   capability: ProtectedRequestCapability;
   onResponseHeaders?: (headers: Headers) => void;
+  /** For the phone's copy of the collection: no saved answer, and not while something is saved. */
+  fromServerOnly?: boolean;
 }
 
 export interface ProtectedBlobResult {
@@ -792,6 +797,8 @@ async function executeProtectedFetch<T>(
     epoch: originatingEpoch,
   });
 
+  const writes = (requestInit.method ?? "GET").toUpperCase() !== "GET";
+  if (writes) writeStarted();
   try {
     const headers = new Headers(requestInit.headers);
     if (!headers.has("Accept")) {
@@ -843,7 +850,7 @@ async function executeProtectedFetch<T>(
     const parsed = await parseSuccess(response);
     if (!isCurrentContext()) throw new StaleAuthEpochError();
     // READ-CACHE-001 & KPI-NO-REMOUNT-001: a successful write makes cached reads and overviews stale.
-    if ((requestInit.method ?? "GET").toUpperCase() !== "GET") {
+    if (writes) {
       markReadCacheOutdated();
       clearDashboardCache();
       clearWorkspaceExtrasCache();
@@ -861,9 +868,19 @@ async function executeProtectedFetch<T>(
     }
     throw error;
   } finally {
+    if (writes) writeEnded();
     inFlightProtectedControllers.delete(epochController);
     externalSignal?.removeEventListener("abort", onExternalAbort);
   }
+}
+
+/** What the server would have answered: pages tell "there is none" from "could not be read". */
+function asServerAnswer(error: unknown): never {
+  if (error instanceof AbsentError)
+    throw new ApiError(404, null, {
+      detail: { code: error.code },
+    });
+  throw error;
 }
 
 async function readOffline<T>(
@@ -882,14 +899,14 @@ async function readOffline<T>(
       signal?.throwIfAborted();
       requireOfflineReader(ownerId);
     },
-  )) as T;
+  ).catch(asServerAnswer)) as T;
 }
 
 export function requestJson<T>(
   path: string,
   init: ProtectedRequestInit,
 ): Promise<T> {
-  const { onResponseHeaders, ...requestInit } = init;
+  const { onResponseHeaders, fromServerOnly, ...requestInit } = init;
   const offlineOwner = offlineCapabilityOwners.get(requestInit.capability);
   if (
     offlineOwner !== undefined &&
@@ -907,6 +924,7 @@ export function requestJson<T>(
         return (await response.json()) as T;
       },
     );
+  if (fromServerOnly) return nothingBeingSaved().then(load);
   if (
     gate.demoReadOnly ||
     onResponseHeaders ||
@@ -918,10 +936,40 @@ export function requestJson<T>(
   if (!owner) return load();
   return cachedRead(`${resolveCurrentServerUrl()}|${owner}`, path, load, () => {
     validateCapability(requestInit.capability);
-  });
+  }).catch(asServerAnswer);
 }
 
-export function requestProtectedBlob(
+/** Without a connection a small picture comes from the phone's copy, when it is there. */
+export async function requestProtectedBlob(
+  path: string,
+  init: ProtectedRequestInit,
+): Promise<ProtectedBlobResult> {
+  try {
+    return await loadProtectedBlob(path, init);
+  } catch (error: unknown) {
+    const { capability, signal } = init;
+    const offlineOwner = offlineCapabilityOwners.get(capability);
+    const owner = offlineOwner ?? capabilityRecords.get(capability)?.ownerId;
+    if (!(error instanceof TypeError) || !owner || gate.demoReadOnly)
+      throw error;
+    const blob = await readOfflinePhoto(
+      `${resolveCurrentServerUrl()}|${owner}`,
+      path,
+    );
+    signal?.throwIfAborted();
+    if (offlineOwner === undefined) validateCapability(capability);
+    else requireOfflineReader(offlineOwner);
+    if (!blob) throw error;
+    return {
+      status: 200,
+      blob,
+      contentType: blob.type,
+      contentDisposition: null,
+    };
+  }
+}
+
+function loadProtectedBlob(
   path: string,
   init: ProtectedRequestInit,
 ): Promise<ProtectedBlobResult> {

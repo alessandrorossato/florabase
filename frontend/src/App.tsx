@@ -55,6 +55,7 @@ import { useUnsavedChangesGuard } from "./components/useUnsavedChangesGuard";
 import { WorkspaceBoundary } from "./components/WorkspaceBoundary";
 import { loadWorkspaceChunk } from "./components/workspaceChunk";
 import { FieldOutboxProvider } from "./field-capture/outbox/OutboxProvider";
+import { OfflinePackKeeper } from "./offline-pack/OfflinePackKeeper";
 import { useOptionalFieldOutbox } from "./field-capture/outbox/context";
 import { fieldCaptureCatalog } from "./i18n/catalogs/fieldCapture";
 import { WorkbenchShell } from "./shell/WorkbenchShell";
@@ -1533,6 +1534,7 @@ export function App({
       <AuthProvider>
         <FieldOutboxProvider>
           <AuthenticatedApplication />
+          {isNativeShell() && <OfflinePackKeeper />}
           {nativeChildren}
         </FieldOutboxProvider>
       </AuthProvider>
