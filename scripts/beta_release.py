@@ -388,6 +388,28 @@ def check_platform(policy: dict[str, Any]) -> None:
         )
 
 
+def check_postgres_dockerfile(root: Path, pg: dict[str, Any]) -> None:
+    postgres_dockerfile = (root / "postgres/Dockerfile").read_text()
+    upstream = pg["upstream"]
+    converter = pg["converter"]
+    if (
+        postgres_dockerfile.count("\nFROM ") != 2
+        or f"\nFROM {converter['reference']} AS pg18\n" not in postgres_dockerfile
+        or f"\nFROM {upstream['reference']}\n" not in postgres_dockerfile
+        or f'org.opencontainers.image.base.digest="{upstream["index_digest"]}"'
+        not in postgres_dockerfile
+        or f'org.opencontainers.image.version="{pg["version"]}"' not in postgres_dockerfile
+        or f'io.florabase.postgres.converter.name="{converter["repository"]}:{converter["version"]}"'
+        not in postgres_dockerfile
+        or f'io.florabase.postgres.converter.digest="{converter["index_digest"]}"'
+        not in postgres_dockerfile
+        or "ARG " in postgres_dockerfile
+        # Users added by package scripts get the SOURCE_DATE_EPOCH day, not the build day.
+        or f"-v fixed={pg['source_date_epoch'] // 86400} " not in postgres_dockerfile
+    ):
+        raise ValueError("PostgreSQL Dockerfile differs from the pinned derived identity")
+
+
 def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
     value = read(root / "release/inputs.json")
     version = value["version"]
@@ -438,25 +460,7 @@ def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
     if not DIGEST.fullmatch(value["scanner"].split("@")[-1]):
         raise ValueError("invalid pinned release input")
     validate_postgres_identity(pg)
-    postgres_dockerfile = (root / "postgres/Dockerfile").read_text()
-    upstream = pg["upstream"]
-    converter = pg["converter"]
-    if (
-        postgres_dockerfile.count("\nFROM ") != 2
-        or f"\nFROM {converter['reference']} AS pg18\n" not in postgres_dockerfile
-        or f"\nFROM {upstream['reference']}\n" not in postgres_dockerfile
-        or f'org.opencontainers.image.base.digest="{upstream["index_digest"]}"'
-        not in postgres_dockerfile
-        or f'org.opencontainers.image.version="{pg["version"]}"' not in postgres_dockerfile
-        or f'io.florabase.postgres.converter.name="{converter["repository"]}:{converter["version"]}"'
-        not in postgres_dockerfile
-        or f'io.florabase.postgres.converter.digest="{converter["index_digest"]}"'
-        not in postgres_dockerfile
-        or "ARG " in postgres_dockerfile
-        # Users added by package scripts get the SOURCE_DATE_EPOCH day, not the build day.
-        or f"-v fixed={pg['source_date_epoch'] // 86400} " not in postgres_dockerfile
-    ):
-        raise ValueError("PostgreSQL Dockerfile differs from the pinned derived identity")
+    check_postgres_dockerfile(root, pg)
     if publication:
         check_platform(read(root / "release/platform.json"))
         reviewed_release_text(root, version)
@@ -551,8 +555,28 @@ def normalized_postgres_context(root: Path) -> Iterator[None]:
         license_path.chmod(original_mode)
 
 
+def same_platform(described: Any, platform: str) -> bool:
+    """Compare os and architecture; official images also name the arm64 variant, `v8`."""
+    if not isinstance(described, dict):
+        return False
+    os_name, architecture = platform.split("/")
+    variants = {None, "v8"} if architecture == "arm64" else {None}
+    return (
+        set(described) <= {"os", "architecture", "variant"}
+        and described.get("os") == os_name
+        and described.get("architecture") == architecture
+        and described.get("variant") in variants
+    )
+
+
 def build_postgres_image(
-    root: Path, builder: str, repository: str, tag: str, epoch: int, insecure: bool = False
+    root: Path,
+    builder: str,
+    repository: str,
+    tag: str,
+    epoch: int,
+    insecure: bool = False,
+    platform: str = "linux/amd64",
 ) -> dict[str, str]:
     """Deterministic derived PostgreSQL build: one platform manifest wrapped in a bare index.
 
@@ -576,7 +600,7 @@ def build_postgres_image(
                     "--builder",
                     builder,
                     "--platform",
-                    "linux/amd64",
+                    platform,
                     "--provenance=false",
                     "--sbom=false",
                     "--no-cache",
@@ -618,7 +642,8 @@ def build_postgres_image(
     )
     platforms = [m.get("platform") for m in index.get("manifests", [])]
     if (
-        platforms != [{"architecture": "amd64", "os": "linux"}]
+        len(platforms) != 1
+        or not same_platform(platforms[0], platform)
         or index["manifests"][0]["digest"] != platform_digest
     ):
         raise ValueError("PostgreSQL index must hold exactly the built native manifest")
@@ -718,7 +743,9 @@ def require_pinned_postgres(built: dict[str, str], pg: dict[str, Any]) -> None:
             )
 
 
-def save_postgres_oci_evidence(repository_tag: str, port: int, destination: Path) -> None:
+def save_postgres_oci_evidence(
+    repository_tag: str, port: int, destination: Path, platform_name: str = "linux/amd64"
+) -> None:
     """Retain hash-checked raw OCI index, platform manifest and config descriptors."""
     index_bytes = subprocess.check_output(
         ["docker", "buildx", "imagetools", "inspect", repository_tag, "--raw"]
@@ -750,10 +777,10 @@ def save_postgres_oci_evidence(repository_tag: str, port: int, destination: Path
     native = [
         item
         for item in index.get("manifests", [])
-        if item.get("platform") == {"architecture": "amd64", "os": "linux"}
+        if same_platform(item.get("platform"), platform_name)
     ]
     if len(native) != 1:
-        raise ValueError("PostgreSQL index must contain exactly one amd64 manifest")
+        raise ValueError(f"PostgreSQL index must contain exactly one {platform_name} manifest")
     platform_digest = native[0]["digest"]
     repository = repository_tag.rsplit(":", 1)[0]
     platform_bytes = subprocess.check_output(
@@ -847,13 +874,17 @@ def local_postgres_identity(
     evidence_dir: Path | None = None,
     buildkit_image: str | None = None,
     report_drift: bool = False,
+    locked: dict[str, Any] | None = None,
+    platform: str = "linux/amd64",
+    registry_store: Path | None = None,
 ) -> dict[str, str]:
     """Rebuild the derived image with the pinned BuildKit into a disposable loopback registry.
 
     With a destination tag, the loopback index is copied byte-for-byte (`--prefer-index=false`)
     only after it reproduced the pins, so nothing unverified ever reaches the destination.
+    `locked`, `platform` and `registry_store` serve the capture of new pins (postgres_capture.py).
     """
-    locked = inputs(root)
+    locked = locked or inputs(root)
     pg = locked["postgresql"]
     owner = Owner.disposable("verification-build", root)
     registry = owner.project + "-registry"
@@ -890,7 +921,13 @@ def local_postgres_identity(
         )
         try:
             built = build_postgres_image(
-                root, builder, repository, pg["version"], pg["source_date_epoch"], insecure=True
+                root,
+                builder,
+                repository,
+                pg["version"],
+                pg["source_date_epoch"],
+                insecure=True,
+                platform=platform,
             )
         finally:
             subprocess.run(["docker", "buildx", "rm", builder], check=False)
@@ -899,7 +936,13 @@ def local_postgres_identity(
             (evidence_dir / "postgres-build-identity.json").write_text(
                 json.dumps(built, indent=2) + "\n"
             )
-            save_postgres_oci_evidence(repository + ":" + pg["version"], port, evidence_dir)
+            save_postgres_oci_evidence(
+                repository + ":" + pg["version"], port, evidence_dir, platform
+            )
+        if registry_store is not None:
+            subprocess.run(
+                ["docker", "cp", f"{registry}:/var/lib/registry/.", str(registry_store)], check=True
+            )
         if destination is not None:
             require_pinned_postgres(built, pg)
             subprocess.run(

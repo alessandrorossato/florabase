@@ -415,7 +415,9 @@ Florabase now owns a third published image. The owner of the release process mus
      `19.0-alpine3.25-florabase.N` (never reuse a tag; the counter `N` continues across PostgreSQL
      minor releases);
    - run `python3 scripts/release-tools.py scripts/beta_release.py postgres-identity`, record the
-     printed digests as the new pins, and confirm with `--check` from a second fresh run;
+     printed digests as the new pins, and confirm with `--check` from a second fresh run (digests for
+     both architectures: see the
+     [capture workflow](release-publication-preflight.md));
    - rerun the scans, `make test-beta-images`, `make test-beta-runtime` and the release
      `compose.yaml` smoke (`scripts/smoke-portable-compose.py`);
    - treat it as PostgreSQL maintenance under the BETA-RUNTIME-001 rule: a new PostgreSQL identity

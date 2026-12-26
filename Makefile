@@ -418,6 +418,7 @@ WORKFLOW_RUFF_FILES := \
 	/workflow/test-uat-fixture.py \
 	/workflow/test-review-fixture.py \
 	/workflow/beta_release.py \
+	/workflow/postgres_capture.py \
 	/workflow/beta-release-checks.py \
 	/workflow/publish-beta-images.py \
 	/workflow/smoke-beta-images.py \
@@ -472,6 +473,7 @@ WORKFLOW_MYPY_STRICT_FILES := \
 	/workflow/smoke-uat-instance.py \
 	/workflow/smoke-uat-preview.py \
 	/workflow/beta_release.py \
+	/workflow/postgres_capture.py \
 	/workflow/beta-release-checks.py \
 	/workflow/publish-beta-images.py \
 	/workflow/smoke-beta-images.py \
