@@ -78,7 +78,8 @@ without a worker thread or a connection. Authentication and the endpoint are sep
 steps and the connection is kept between them, so without this limit a burst (about 50 simultaneous
 requests) left every worker thread waiting for a connection and every connection waiting for a
 thread, and requests failed with 500 after the 30-second pool timeout. The limit stays below the
-pool size, so exports, the online enrichment worker and reference jobs keep connections of their own.
+pool size, so exports, the online enrichment worker, reference jobs and the short
+second connection that records an API token's last use never wait for the requests that queue.
 
 Session lifetime rules for future endpoints:
 

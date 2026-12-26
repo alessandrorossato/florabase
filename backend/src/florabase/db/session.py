@@ -23,9 +23,10 @@ READINESS_SUCCESS_CACHE_SECONDS = 1.0
 
 POOL_SIZE = 5
 POOL_MAX_OVERFLOW = 10
-# Connections left for work outside the request session: export snapshots, the online enrichment
-# worker and reference data jobs.
-RESERVED_CONNECTIONS = 3
+# Connections left for work outside the request session: two export snapshots, the online
+# enrichment worker and the automatic taxonomy refresh. The fifth lets requests that briefly need a
+# second connection (API token last use) take turns even while all the others are busy.
+RESERVED_CONNECTIONS = 5
 MAX_REQUEST_SESSIONS = POOL_SIZE + POOL_MAX_OVERFLOW - RESERVED_CONNECTIONS
 _request_sessions = CapacityLimiter(MAX_REQUEST_SESSIONS)
 
@@ -96,7 +97,7 @@ async def reserve_request_session() -> AsyncIterator[None]:
     by the first is kept until the second ends. Unlimited, a burst fills every worker thread with
     requests waiting for a connection, while those holding all the connections wait for a thread:
     nothing moves until the pool timeout, and requests fail with 500. Admitting fewer requests
-    than the pool has connections means a worker thread never waits for another request.
+    than the pool has connections means those holding one can always finish.
     """
     async with _request_sessions:
         yield

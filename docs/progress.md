@@ -10,8 +10,9 @@
   connection. Nothing moved until the 30-second pool timeout, then requests failed with 500 and the next ones
   repeated it. Production runs the same code and could do the same; it recovered alone only once requests stopped.
 - Not the cause: requests abandoned by the client, checked with 150 of them, leave no connection behind.
-- Fix: at most 12 requests own a database session at once; the others wait without a thread or a connection. Three
-  connections stay free for exports, online enrichment and reference jobs.
+- Fix: at most 10 requests own a database session at once; the others wait without a thread or a connection. Five
+  connections stay free for exports, online enrichment, reference jobs and the use date of API tokens (the
+  independent review found three were not enough when all of them run together).
 - Evidence, one CPU, eight simulated pages of 15 requests: before, 68 of 120 failed after 60 s; after, none of 240
   failed and all ended in 4.6 s; twenty pages (600 requests) in 14.4 s. The new test fails without the limit.
 - FastAPI now refuses a request-scoped Session when the route is created, so that guard test asserts the refusal.
