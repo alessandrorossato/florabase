@@ -266,7 +266,15 @@ export function BotanicalNativeRangeManager({
       setFocusPlaceId(null);
       setLoad((current) =>
         current.status === "ready"
-          ? { ...current, ranges: sortedRanges([...current.ranges, ...added]) }
+          ? {
+              ...current,
+              ranges: sortedRanges([
+                ...current.ranges.filter(
+                  (range) => !ids.includes(range.geographic_place_id),
+                ),
+                ...added,
+              ]),
+            }
           : current,
       );
       setSelectedPlaceId((current) => (ids.includes(current) ? "" : current));
