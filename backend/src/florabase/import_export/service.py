@@ -851,7 +851,10 @@ def parse_csv(data: bytes, kind: str) -> list[tuple[int, dict[str, str]]]:
                 raise CsvFormatError(
                     f"CSV record {record_number} has {len(cells)} fields; expected {len(header)}"
                 )
-            source = dict(zip(header, cells, strict=True))
+            source = {
+                col: unprotect_cell(val, text_field=col in IMPORT_TEXT_COLUMNS)
+                for col, val in zip(header, cells, strict=True)
+            }
             for col in COLUMNS[kind]:
                 source.setdefault(col, "")
             rows.append((record_number, source))
@@ -1785,12 +1788,12 @@ def _build_row(kind: str, source: dict[str, str], row: PreviewRow, refs: Referen
             label = location_path(candidate, refs.locations)
             differences = [
                 {
-                    "field": scope,
-                    "before": str(getattr(candidate, f"supports_{scope}")),
-                    "after": str(scope in scopes),
+                    "field": scope.value,
+                    "before": str(getattr(candidate, f"supports_{scope.value}")),
+                    "after": str(scope.value in scopes),
                 }
-                for scope in ("plants", "sowings", "seed_lots")
-                if getattr(candidate, f"supports_{scope}") != (scope in scopes)
+                for scope in LocationUsageScope
+                if getattr(candidate, f"supports_{scope.value}") != (scope.value in scopes)
             ]
             row.options.append(
                 DecisionOption(
@@ -2264,13 +2267,69 @@ def apply(
     return len(ready) - updated, len(rows) - len(ready), updated
 
 
+_FORMULA_TRIGGER_PREFIXES: tuple[str, ...] = ("=", "+", "-", "@")
+
+TEXT_COLUMNS: frozenset[str] = frozenset(
+    {
+        "scientific_name",
+        "cultivar_name",
+        "common_name",
+        "common_names",
+        "authorship",
+        "synonyms",
+        "trade_name",
+        "cultivar_group",
+        "name",
+        "website",
+        "email",
+        "phone",
+        "notes",
+        "label",
+        "source_detail",
+        "direct_origin_detail",
+        "order_reference",
+        "accession_number",
+        "collector",
+        "collector_number",
+        "permit_reference",
+    }
+)
+
+LABEL_REF_COLUMNS: frozenset[str] = frozenset(
+    {
+        "identity_ref",
+        "supplier_ref",
+        "geographic_place_ref",
+        "provenance_site_ref",
+        "location_ref",
+        "parent_ref",
+        "order_ref",
+    }
+)
+
+IMPORT_TEXT_COLUMNS: frozenset[str] = TEXT_COLUMNS | LABEL_REF_COLUMNS
+
+
+def _needs_formula_guard(text: str) -> bool:
+    """True when text starts with zero or more apostrophes, optional spaces, then =, +, -, or @."""
+    return text.lstrip("'").lstrip().startswith(_FORMULA_TRIGGER_PREFIXES)
+
+
 def safe_cell(value: object, *, text_field: bool = False) -> str:
+    """Protect text cells that could start a spreadsheet formula (or already look protected)."""
     if value is None:
         return ""
     result = str(value)
-    if text_field and result.lstrip().startswith(("=", "+", "-", "@")):
+    if text_field and _needs_formula_guard(result):
         return "'" + result
     return result
+
+
+def unprotect_cell(value: str, *, text_field: bool = False) -> str:
+    """Inverse of safe_cell: remove one leading apostrophe when the remainder is formula-guarded."""
+    if text_field and value.startswith("'") and _needs_formula_guard(value[1:]):
+        return value[1:]
+    return value
 
 
 def date_cell(item: Any, prefix: str) -> str:
@@ -2472,31 +2531,7 @@ def export_csv(database: Session, kind: str) -> str:
             {
                 key: safe_cell(
                     values.get(key),
-                    text_field=key
-                    in {
-                        "scientific_name",
-                        "cultivar_name",
-                        "common_name",
-                        "common_names",
-                        "authorship",
-                        "synonyms",
-                        "trade_name",
-                        "cultivar_group",
-                        "name",
-                        "website",
-                        "email",
-                        "phone",
-                        "notes",
-                        "label",
-                        "source_detail",
-                        "direct_origin_detail",
-                        "order_reference",
-                        "accession_number",
-                        "collector",
-                        "collector_number",
-                        "permit_reference",
-                        *EXPORT_EXTRA_COLUMNS[kind],
-                    },
+                    text_field=key in TEXT_COLUMNS or key in EXPORT_EXTRA_COLUMNS[kind],
                 )
                 for key in export_columns
             }

@@ -79,6 +79,33 @@
   table data); beta.17 isolated restore on PG 19 and all three rollback paths verified; PG 18.7 vs
   19.0 API performance comparison across 48 endpoints showed 45 faster and 0 regressions.
 
+## 2026-12-26 — Invertible CSV formula protection and 1.0 CSV contract alignment (`fix/csv-contract-1-0`)
+
+- Made CSV formula-injection protection strictly invertible for text columns before the 1.0 freeze
+  (ADR 0020): `safe_cell` and `unprotect_cell` now sit side by side in
+  `backend/src/florabase/import_export/service.py`. Export prefixes one `'` when text begins with
+  zero or more apostrophes, optional spaces, and `=`, `+`, `-`, or `@` (so real `'=x` exports as
+  `''=x`, while `'Borlotto'` is untouched); import removes exactly one `'` under the same pattern
+  for text and label-reference columns only (never numbers, dates, UUIDs, or controlled values).
+- Applied `unprotect_cell` once at the raw-input boundary in `parse_csv` (per-type CSV) and in
+  `import_wizard/service.py` (spreadsheet wizard, including unmapped columns appended to notes),
+  leaving `build_rows` untouched so cells are never unprotected twice. `data_export/service.py`
+  inherits the updated `safe_cell` rule for free text and label columns. Fixed Location preview
+  scope diffs to compare all `LocationUsageScope` values instead of only the original three.
+- Updated `docs/features/tools/import-export.md` to cover all eight CSV kinds (adding tables for
+  `provenance-sites` and `orders`, splitting `plants` and `plant-groups`, adding `IMPORT-003`
+  columns, adding `shipping_cost` under Compatibility from 1.0, removing the stale
+  `harvest_inventory` omission note, and stating explicitly what round-trips and what does not).
+- Added `check_csv_contract` to `scripts/check-doc-links.py` (with regression tests in
+  `scripts/test-doc-links.py`) to fail whenever any column in `COLUMNS`/`REQUIRED_FIELDS` drifts
+  from the guide's per-type tables or Compatibility from 1.0 list.
+- Checks: `make doc-links`, `python3 ./scripts/test-doc-links.py`, focused backend unit tests
+  (`test_import_export.py`, `test_import_export_compat.py`, `test_import_export_api.py`,
+  `test_import_wizard.py`, `test_data_export.py`, `test_data_export_stream.py`), PostgreSQL
+  integration tests (`test_import_export_v2.py` including full 8-kind formula-protected round-trip,
+  `test_import_export_api.py`, `test_import_wizard_api.py`, `test_data_export.py`), `ruff format`,
+  `ruff check`, and `mypy`. Canonical FULL left to independent review and batch integration.
+
 ## 2026-12-25 — Batch `beta18-d2`: guided tour, clearer Schedule and Journal, no bands in GBIF areas
 
 - Sources, on main after PR #331: `fix/gbif-area-bands`, `feat/tour-001-final` (`feat/tour-001-review` and its
