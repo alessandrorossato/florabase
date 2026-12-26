@@ -457,6 +457,13 @@ class IdentityReconciliationResponse(BaseModel):
     reconciliations: list[IdentityReconciliationEventResponse]
 
 
+class KewSynonymMatchResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    identity_id: UUID
+    matched_name: str
+
+
 class AcceptedNameCorrectionWrite(BotanicalIdentityCreate):
     model_config = ConfigDict(extra="forbid")
 

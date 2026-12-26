@@ -84,6 +84,8 @@
     --native-count-low: #b5cdc0;
     --native-count-mid: #729f86;
     --native-count-high: #2f684f;
+    --introduced-range: #c97a33;
+    --introduced-range-stripe: #f5dfc6;
     /* The bundled relief's average land, for zooms where the relief gives way. */
     --map-land: #e3e6df;
     /* MAPS-STYLES-001: high-contrast labels, halos and borders over satellite imagery. */
@@ -408,6 +410,8 @@
     --native-count-low: #547764;
     --native-count-mid: #77a58a;
     --native-count-high: #8dc5a3;
+    --introduced-range: #d99b56;
+    --introduced-range-stripe: #7a4e21;
     --map-land: #434540;
     --map-satellite-label: #eef2ef;
     --map-satellite-halo: #0a100d;

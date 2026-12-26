@@ -448,3 +448,424 @@ def test_round_trip_export_import_export_for_all_kinds(database_session: Session
     assert database_session.scalar(select(Order.order_reference)) == "ORD-42"
     assert database_session.scalar(select(SeedLot.label)) == "Seed Packet 1"
     assert database_session.scalar(select(Supplier.name)) == "Alpine Seeds"
+
+
+def _protected_csv_bytes(headers: list[str], rows: list[list[str]]) -> bytes:
+    """Encode literal DB values into a CSV using safe_cell on text/label-ref columns."""
+    protected_rows = [
+        [
+            service.safe_cell(val, text_field=col in service.IMPORT_TEXT_COLUMNS)
+            for col, val in zip(headers, row, strict=True)
+        ]
+        for row in rows
+    ]
+    return _csv_bytes(headers, protected_rows)
+
+
+def test_round_trip_preserves_formula_protected_and_tricky_text_for_all_kinds(
+    database_session: Session,
+) -> None:
+    places = list_geographic_places(database_session)
+    country = next(p for p in places if p.name == "Italy")
+    italy_path = place_display_path(country, places)
+
+    service.apply(
+        database_session,
+        "botanical-identities",
+        _protected_csv_bytes(
+            [
+                "scientific_name",
+                "cultivar_name",
+                "authorship",
+                "synonyms",
+                "common_names",
+                "trade_name",
+                "cultivar_group",
+            ],
+            [
+                [
+                    "=Hybridus",
+                    "+Red",
+                    "=1+1",
+                    "+Syn1|'=Syn2",
+                    "+39 Bean|en:'Borlotto'|it:Fagiolò",
+                    "@x",
+                    "''+1",
+                ],
+                [
+                    "Phaseolus vulgaris",
+                    "'=x",
+                    "",
+                    "",
+                    "-",
+                    "'Borlotto'",
+                    '"Quoted", comma',
+                ],
+                [
+                    "  +Spaced",
+                    "",
+                    "",
+                    "",
+                    "  =1+1",
+                    "",
+                    "",
+                ],
+            ],
+        ),
+    )
+    service.apply(
+        database_session,
+        "suppliers",
+        _protected_csv_bytes(
+            ["name", "kind", "website", "email", "phone", "geographic_place_ref", "notes"],
+            [
+                [
+                    "+39 Cercatoridisemì",
+                    "nursery",
+                    "https://example.org/?a=1&b=2",
+                    "seeds" + "@example.org",
+                    "+39 055 123 4567",
+                    italy_path,
+                    "- line 1\n  indented =line 2\n'Borlotto', \"quoted\"",
+                ],
+                [
+                    "'=x",
+                    "exchange",
+                    "",
+                    "",
+                    "''+1",
+                    "",
+                    "@x",
+                ],
+            ],
+        ),
+    )
+    service.apply(
+        database_session,
+        "locations",
+        _protected_csv_bytes(
+            ["import_key", "name", "parent_ref", "usage_scopes"],
+            [
+                [
+                    "root",
+                    "+Greenhouse",
+                    "",
+                    "plants|seed_lots|harvest_inventory|vegetative_lots|propagation_attempts",
+                ],
+                ["child", "'=Bench, 1", "@root", "plants|seed_lots"],
+            ],
+        ),
+    )
+    service.apply(
+        database_session,
+        "provenance-sites",
+        _protected_csv_bytes(
+            [
+                "name",
+                "geographic_place_ref",
+                "latitude",
+                "longitude",
+                "coordinate_accuracy_m",
+                "notes",
+            ],
+            [
+                [
+                    "-Monte Baldo",
+                    italy_path,
+                    "-45.730000",
+                    "-10.840000",
+                    "25.000",
+                    "'=x\n''+1\n'Borlotto'",
+                ]
+            ],
+        ),
+    )
+    service.apply(
+        database_session,
+        "orders",
+        _protected_csv_bytes(
+            [
+                "supplier_ref",
+                "ordered_on",
+                "order_reference",
+                "total_price",
+                "shipping_cost",
+                "currency",
+                "notes",
+            ],
+            [
+                [
+                    "+39 Cercatoridisemì",
+                    "2024-04",
+                    "=ORD-42",
+                    "18.50",
+                    "4.50",
+                    "EUR",
+                    '=1+1\n"quoted", comma',
+                ],
+                ["'=x", "", "-", "", "", "", "@x"],
+            ],
+        ),
+    )
+    service.apply(
+        database_session,
+        "seed-lots",
+        _protected_csv_bytes(
+            [
+                "identity_ref",
+                "label",
+                "source_kind",
+                "source_detail",
+                "supplier_ref",
+                "order_ref",
+                "geographic_place_ref",
+                "provenance_site_ref",
+                "acquisition_date",
+                "harvest_date",
+                "quantity_kind",
+                "quantity_value",
+                "quantity_unit",
+                "quantity_certainty",
+                "expected_viability_until",
+                "location_ref",
+                "lifecycle",
+                "notes",
+                "accession_number",
+                "provenance_type",
+                "received_on",
+                "collector",
+                "collector_number",
+                "permit_reference",
+            ],
+            [
+                [
+                    "=Hybridus|+Red",
+                    "'=x",
+                    "purchased",
+                    "",
+                    "+39 Cercatoridisemì",
+                    "=ORD-42",
+                    italy_path,
+                    "-Monte Baldo",
+                    "2024-05",
+                    "2024-04-12",
+                    "weight",
+                    "1.25",
+                    "g",
+                    "approximate",
+                    "2027",
+                    "+Greenhouse → '=Bench, 1",
+                    "active",
+                    "''+1\n  leading spaces\n'Borlotto'",
+                    "+ACC-1",
+                    "W",
+                    "2024-05-01",
+                    "@x",
+                    "-",
+                    "=1+1",
+                ],
+                [
+                    "Phaseolus vulgaris|'=x",
+                    "-",
+                    "other",
+                    "'=x",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "unknown",
+                    "",
+                    "",
+                    "active",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "",
+                ],
+            ],
+        ),
+    )
+    service.apply(
+        database_session,
+        "plants",
+        _protected_csv_bytes(
+            [
+                "identity_ref",
+                "label",
+                "direct_origin_kind",
+                "direct_origin_detail",
+                "supplier_ref",
+                "geographic_place_ref",
+                "provenance_site_ref",
+                "collection_entry_date",
+                "location_ref",
+                "lifecycle",
+                "notes",
+                "accession_number",
+                "provenance_type",
+                "received_on",
+                "collector",
+                "collector_number",
+                "permit_reference",
+            ],
+            [
+                [
+                    "=Hybridus|+Red",
+                    "@x",
+                    "other",
+                    '+39 detail, "quoted"',
+                    "+39 Cercatoridisemì",
+                    italy_path,
+                    "-Monte Baldo",
+                    "2024",
+                    "+Greenhouse → '=Bench, 1",
+                    "active",
+                    "=1+1\n'Borlotto'",
+                    "'=ACC-P1",
+                    "G",
+                    "2024-05-02",
+                    "''+1",
+                    "-",
+                    "Cercatoridisemì",
+                ]
+            ],
+        ),
+    )
+    service.apply(
+        database_session,
+        "plant-groups",
+        _protected_csv_bytes(
+            [
+                "identity_ref",
+                "label",
+                "direct_origin_kind",
+                "direct_origin_detail",
+                "supplier_ref",
+                "geographic_place_ref",
+                "provenance_site_ref",
+                "collection_entry_date",
+                "location_ref",
+                "quantity_value",
+                "quantity_certainty",
+                "lifecycle",
+                "notes",
+                "accession_number",
+                "provenance_type",
+                "received_on",
+                "collector",
+                "collector_number",
+                "permit_reference",
+            ],
+            [
+                [
+                    "Phaseolus vulgaris|'=x",
+                    "''+1",
+                    "other",
+                    "=1+1",
+                    "'=x",
+                    italy_path,
+                    "-Monte Baldo",
+                    "2024-05",
+                    "+Greenhouse → '=Bench, 1",
+                    "8",
+                    "exact",
+                    "active",
+                    '- line 1\n  line 2, "quoted"',
+                    "-ACC-PG1",
+                    "Z",
+                    "2024-05-03",
+                    "'Borlotto'",
+                    "@x",
+                    "+39-PERMIT",
+                ]
+            ],
+        ),
+    )
+
+    kinds = [
+        "botanical-identities",
+        "suppliers",
+        "locations",
+        "provenance-sites",
+        "orders",
+        "seed-lots",
+        "plants",
+        "plant-groups",
+    ]
+    first_exports = {kind: service.export_csv(database_session, kind) for kind in kinds}
+
+    # Confirm export actually protected formula-like and apostrophe-guarded text, and not numbers.
+    sup_exported = list(csv.DictReader(io.StringIO(first_exports["suppliers"])))
+    by_sup = {row["name"]: row for row in sup_exported}
+    assert "'+39 Cercatoridisemì" in by_sup
+    assert by_sup["'+39 Cercatoridisemì"]["phone"] == "'+39 055 123 4567"
+    assert "''=x" in by_sup
+    assert by_sup["''=x"]["phone"] == "'''+1"
+    site_exported = list(csv.DictReader(io.StringIO(first_exports["provenance-sites"])))
+    assert site_exported[0]["name"] == "'-Monte Baldo"
+    assert site_exported[0]["latitude"] == "-45.730000"
+    assert site_exported[0]["longitude"] == "-10.840000"
+
+    # Clear all imported domain tables to re-import into an empty collection.
+    for table in (
+        "identifications",
+        "seed_lots",
+        "plants",
+        "plant_groups",
+        "acquisitions",
+        "orders",
+        "provenance_sites",
+        "locations",
+        "suppliers",
+        "botanical_identity_common_names",
+        "botanical_identity_names",
+        "botanical_identities",
+    ):
+        database_session.execute(text(f"DELETE FROM {table}"))
+    database_session.flush()
+
+    for kind in kinds:
+        reimport_bytes = _strip_uuids_for_reimport(kind, first_exports[kind])
+        if kind == "locations":
+            parsed = list(csv.DictReader(io.StringIO(reimport_bytes.decode("utf-8"))))
+            parsed.sort(key=lambda r: r["parent_ref"].count("→") + (1 if r["parent_ref"] else 0))
+            for loc_row in parsed:
+                single = _csv_bytes(
+                    list(IMPORT_COLUMNS["locations"]),
+                    [[loc_row[c] for c in IMPORT_COLUMNS["locations"]]],
+                )
+                service.apply(database_session, "locations", single)
+        else:
+            service.apply(database_session, kind, reimport_bytes)
+
+    second_exports = {kind: service.export_csv(database_session, kind) for kind in kinds}
+
+    for kind in kinds:
+        assert _normalize_export_for_compare(
+            kind, second_exports[kind]
+        ) == _normalize_export_for_compare(kind, first_exports[kind]), (
+            f"Formula-protected round-trip mismatch for {kind}"
+        )
+
+    # Confirm the database holds the original unescaped text values after re-import.
+    sup = database_session.scalar(select(Supplier).where(Supplier.name == "+39 Cercatoridisemì"))
+    assert sup is not None
+    assert sup.phone == "+39 055 123 4567"
+    assert sup.notes == "- line 1\n  indented =line 2\n'Borlotto', \"quoted\""
+    sup2 = database_session.scalar(select(Supplier).where(Supplier.name == "'=x"))
+    assert sup2 is not None
+    assert sup2.phone == "''+1"
+    lot = database_session.scalar(select(SeedLot).where(SeedLot.label == "'=x"))
+    assert lot is not None
+    assert lot.notes == "''+1\n  leading spaces\n'Borlotto'"
+    order = database_session.scalar(select(Order).where(Order.order_reference == "=ORD-42"))
+    assert order is not None
+    assert str(order.shipping_cost) == "4.50"

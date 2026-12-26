@@ -196,6 +196,10 @@ at 390×844).
 
 ## Proposed changes awaiting approval
 
+The operator approved R12 to R15 and R17 to R23, and dispositioned U04, on 2026-12-26
+([scope-change record](scope-v1.md#scope-change-record)). The rows below keep the text on which that
+ruling was made, so "in force" and "wording on approval" describe the time before it.
+
 ### Rows resting only on later delivered features
 
 R12–R15 were first marked confirmed. Independent review on 2026-11-16 found that their only trace is
@@ -356,7 +360,7 @@ these is discarded.
 | CV2-03 | handoff:172, :209-210; `progress.md` §"2026-10-17 — COLLECTION-VISUAL-002 implementation and visual-review handoff" | True browser zoom was never exercised; viewport proxies only | Open | G-UX at 200 % zoom |
 | CV2-04 | handoff:72-74, :80-81 | Harvest Details does not fit one viewport (criterion 3 says "one-page") | Open as a recorded limit; current geometry unmeasured since the shared detail pages replaced the layout | G-UX measurement, then an operator ruling if it still scrolls |
 | CV2-05 | handoff:210-211 | Possible stale dirty draft in an old Review tab | Superseded: that Review was removed on 2026-10-19 (`progress.md` §"2026-10-19 — MAPS-FOUNDATION-001 authenticated operator review") | Closed |
-| CV2-06 | handoff:148-165 | Directory filters deferred because the APIs lacked them (Seeds, Sowings, Plants) | Partly fixed: identity filter added in `5778da7` (#121). Location, Supplier/Source/Order, source Seed lot/germination and origin filters remain absent | Operator records the remainder as out of scope, or new work |
+| CV2-06 | handoff:148-165 | Directory filters deferred because the APIs lacked them (Seeds, Sowings, Plants) | Partly fixed: identity filter added in `5778da7` (#121). Location, Supplier/Source/Order, source Seed lot/germination and origin filters remain absent | Out of scope for 1.0 (operator, 2026-12-26) |
 | CV2-07 | `progress.md` §"2026-10-17 — COLLECTION-VISUAL-002 implementation and visual-review handoff"; handoff:31 | Independent review and canonical verification outstanding at handoff | Partly resolved: only the PR #113 body states a local canonical pass; no committed review or record. handoff:31 still says "Candidate remains unstaged and uncommitted" | Covered by the candidate gate; correct handoff:31 as a historical note |
 | CV2-08 | `docs/review/collection-visual-002/second-pass/README.md` | Seed-conversion captures predate the final fieldset border change | Undetermined | G-UX (conversion dialog) |
 
@@ -385,6 +389,8 @@ History of this row:
 - Still to verify: a G-UX check that no persistent tab strip is visible.
 
 **U04 — UI-REDESIGN-EXPLORATION-001 #6, #7, #8.**
+- **Disposition 2026-12-26:** the operator adopted the Workbench shell and granted an exception for
+  #6, #7 and #8, subject to G-UX on the candidate. The notes below are the state before it.
 - Original criteria are in force; no restatement is proposed.
 - PR #147 (merge commit `fec0398`, 2026-11-06; the operator enabled auto-merge at
   2026-11-06T18:40:28Z) integrated the shell. Integration is not proof of formal adoption.
@@ -420,16 +426,16 @@ missing**.
 | --- | --- | --- | --- |
 | R01 | UX-DATE-001 #3 | Yes (D1) | No: FN-05 delivered in #192; candidate gate and G-CORE step 5 remain |
 | R02–R11, R25 | Preview and inspector clauses (DP) | Yes (DP) | No: G-UX entries |
-| R12, R13, R15 | Increment boundaries (DL) | Proposed | No: per-criterion mapping |
-| R14 | UX-006 #3 | Proposed | No: G-UX |
+| R12, R13, R15 | Increment boundaries (DL) | Yes (2026-12-26) | No: per-criterion mapping |
+| R14 | UX-006 #3 | Yes (2026-12-26) | No: G-UX |
 | R16 | UI-SYSTEM-001 #3, Dashboard clause | Yes (DT) | No: G-UX Today |
-| R17, R18 | WCVP-VERSION-001 #1, #4 | Proposed | No |
-| R19 | HARVEST-001 #4 | Proposed | No: awaiting approval; owner labelling tested (CERT-03, #193) |
-| R20 | BOTANICAL-IDENTITIES-VISUAL-001 #6 | Proposed, with an accessibility condition | No |
-| R21 | CONTROLS-001 #3, Workbench clause | Depends on U04 | No |
-| R22 | PORTABLE-COMPOSE-001 #1 | Proposed | No: RC not published |
-| R23 | COLLECTION-VISUAL-002 #8 | Proposed | No |
+| R17, R18 | WCVP-VERSION-001 #1, #4 | Yes (2026-12-26) | No |
+| R19 | HARVEST-001 #4 | Yes (2026-12-26) | No: owner labelling tested (CERT-03, #193) |
+| R20 | BOTANICAL-IDENTITIES-VISUAL-001 #6 | Yes (2026-12-26), with an accessibility condition | No |
+| R21 | CONTROLS-001 #3, Workbench clause | Yes, with U04 (2026-12-26) | No |
+| R22 | PORTABLE-COMPOSE-001 #1 | Yes (2026-12-26) | No: RC not published |
+| R23 | COLLECTION-VISUAL-002 #8 | Yes (2026-12-26) | No |
 | R24 (was U01) | UI-SYSTEM-001 #4 | Yes (operator decision 2026-11-16, scope-change record) | No: selection, Plant links, fallback, responsive (G-UX Today) |
 | R26 | PORTABLE-COMPOSE-001 description, #2, #3, upgrade part of #4 | Yes (ADR 0008, 2026-11-21) | No: INSTALL-001 delivery and real-host gates |
 | U02, U03 | UI-SYSTEM-001 #9; GEOGRAPHY-VISUAL-001 #4 | Not applicable | No |
-| U04 | UI-REDESIGN-EXPLORATION-001 #6–8 | No | No |
+| U04 | UI-REDESIGN-EXPLORATION-001 #6–8 | Exception granted (2026-12-26) | Not applicable |

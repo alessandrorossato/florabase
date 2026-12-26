@@ -553,6 +553,12 @@ def search(
         add(SearchKind.MEDIA_ASSET, statement)
 
     if not filters.collection_only():
+        from florabase.native_range_enrichment.kew_data import active_wcvp_synonym_sql_clause
+
+        active_name_visibility = or_(
+            BotanicalIdentityName.status_kind != "source_synonym",
+            active_wcvp_synonym_sql_clause(),
+        )
         former_context = (
             select(
                 case(
@@ -567,6 +573,7 @@ def search(
             )
             .where(
                 BotanicalIdentityName.botanical_identity_id == BotanicalIdentity.id,
+                active_name_visibility,
                 _matches(
                     query,
                     BotanicalIdentityName.scientific_name,
@@ -575,6 +582,7 @@ def search(
                 ),
             )
             .order_by(
+                case((BotanicalIdentityName.status_kind == "source_synonym", 1), else_=0).asc(),
                 BotanicalIdentityName.effective_from.asc(),
                 BotanicalIdentityName.id.asc(),
             )
@@ -619,6 +627,7 @@ def search(
                     select(BotanicalIdentityName.id)
                     .where(
                         BotanicalIdentityName.botanical_identity_id == BotanicalIdentity.id,
+                        active_name_visibility,
                         _matches(
                             query,
                             BotanicalIdentityName.scientific_name,

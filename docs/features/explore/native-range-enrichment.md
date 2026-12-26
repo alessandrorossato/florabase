@@ -352,3 +352,32 @@ For the original ENRICHMENT-001 synthetic UAT, the existing source bind contains
 archive remains outside the repository. The [handoff](../../archive/ENRICHMENT-001/enrichment-001-handoff.md) records validation
 and operator scenarios. ENRICHMENT-002 automatic refresh remains planned; BOTANY-003 text enrichment
 and the deferred broad product/visual review retain their independent ownership.
+
+## Kew synonyms and introduced countries (`ENRICHMENT-011`)
+
+For every botanical identity with a current, non-stale Kew WCVP link, Florabase also derives two
+local, read-only views from the installed WCVP snapshot (no online requests, no Alembic migration,
+and no index rebuild):
+
+- **Synonyms (`botanical_identity_names`):** replaced atomically on every WCVP link write or refresh
+  (`WcvpLocalSource.run`, `PUT /native-range-enrichment/link`, `taxonomy/recheck.py`, and
+  `reference_catalog/bulk.py`, using a single bulk scan for multi-identity runs) using only
+  `status = 'Synonym'` rows (misapplied, illegitimate, invalid, orthographic, and unplaced names are
+  excluded). Owner synonyms always win in both orders, CSV exports keep owner synonyms only, and
+  duplicate-identity merges never copy Kew rows as `merged_duplicate`.
+- **Introduced countries (`enrichment_source_states.details["introduced_ranges"]`):** stored
+  alongside `accepted_areas` with WCVP version, taxon, placed countries (whole or part-of-country
+  with area names), and unplaced areas. Extinct and doubtful rows are excluded, and introduced
+  countries are never written into `botanical_profile_native_ranges`. A country may appear under
+  both native and introduced when Kew marks different parts differently.
+- **Read guard and endpoints:** `GET /api/v1/botanical-identities/{id}/native-range-enrichment/kew-data`
+  returns source attribution, taxon name, species-first sorted synonyms, introduced countries, and
+  unplaced areas (offline-readable in IndexedDB). `GET /api/v1/botanical-identities/kew-synonym-matches?q=`
+  supports directory Kew-synonym search without enlarging `GET /api/v1/botanical-identities`. A
+  single shared read guard (with Python/SQL parity tests) hides Kew data across `kew-data`,
+  `kew-synonym-matches`, global search, and Enrichment search whenever WCVP is disabled, excluded,
+  unlinked, stale after rename, or from another release.
+- **Full data export:** `source_synonym` rows and `details["introduced_ranges"]` are omitted from
+  full data export ZIPs (provider IDs only, documented in the export `README.txt`).
+- **Explore > Geography:** remains native-only; patterned introduced coverage appears only on the
+  identity page's native-range section and map.

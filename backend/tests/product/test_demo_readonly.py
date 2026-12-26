@@ -401,6 +401,7 @@ DEMO_GET_ROUTE_CLASSIFICATIONS: dict[str, str] = {
     "/api/v1/auth/tokens": "demo_empty",
     "/api/v1/botanical-identities": "public_read",
     "/api/v1/botanical-identities/common-names/unlabelled": "public_read",
+    "/api/v1/botanical-identities/kew-synonym-matches": "public_read",
     "/api/v1/botanical-identities/{botanical_identity_id}": "public_read",
     "/api/v1/botanical-identities/{botanical_identity_id}/collection": "public_read",
     "/api/v1/botanical-identities/{botanical_identity_id}/cover-image": "public_read",
@@ -418,6 +419,7 @@ DEMO_GET_ROUTE_CLASSIFICATIONS: dict[str, str] = {
     "/api/v1/botanical-identities/{identity_id}/enrichment-sources": "public_read",
     "/api/v1/botanical-identities/{identity_id}/enrichment-sources/diagnostics": "demo_blocked",
     "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/areas": "public_read",
+    "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/kew-data": "public_read",
     "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/proposals": "public_read",
     (
         "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/proposals/{proposal_id}"

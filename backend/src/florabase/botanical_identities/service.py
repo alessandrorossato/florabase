@@ -26,6 +26,7 @@ from florabase.botanical_identities.schemas import (
     IdentityUsageBlocker,
     IdentityUsageGroup,
     IdentityUsageItem,
+    KewSynonymMatchResponse,
     OperatorSynonymCreate,
     OperatorSynonymUpdate,
     UnlabelledCommonNamesPreview,
@@ -1169,7 +1170,10 @@ def list_identity_synonyms(
         raise BotanicalIdentityNotFoundError
     statement = (
         select(BotanicalIdentityName)
-        .where(BotanicalIdentityName.botanical_identity_id == identity_id)
+        .where(
+            BotanicalIdentityName.botanical_identity_id == identity_id,
+            BotanicalIdentityName.status_kind != "source_synonym",
+        )
         .order_by(
             BotanicalIdentityName.effective_from.asc(),
             BotanicalIdentityName.id.asc(),
@@ -1178,6 +1182,48 @@ def list_identity_synonyms(
     if status_kind is not None:
         statement = statement.where(BotanicalIdentityName.status_kind == status_kind)
     return list(database.scalars(statement))
+
+
+def search_kew_synonym_matches(
+    database: Session,
+    query: str,
+) -> list[KewSynonymMatchResponse]:
+    """Return active identities matched by a Kew WCVP synonym (one matched name per identity)."""
+    from florabase.native_range_enrichment.kew_data import (
+        active_wcvp_synonym_sql_clause,
+        is_infraspecific_name,
+    )
+
+    term = query.strip()
+    if len(term) < 2:
+        return []
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    pattern = f"%{escaped}%"
+    rows = database.execute(
+        select(BotanicalIdentity.id, BotanicalIdentityName.scientific_name)
+        .join(
+            BotanicalIdentityName,
+            BotanicalIdentityName.botanical_identity_id == BotanicalIdentity.id,
+        )
+        .where(
+            BotanicalIdentity.merged_into_id.is_(None),
+            active_wcvp_synonym_sql_clause(),
+            BotanicalIdentityName.scientific_name.ilike(pattern, escape="\\"),
+        )
+        .order_by(BotanicalIdentity.id.asc(), BotanicalIdentityName.scientific_name.asc())
+    ).all()
+    best_by_identity: dict[UUID, str] = {}
+    for ident_id, matched_name in rows:
+        current = best_by_identity.get(ident_id)
+        if current is None or (
+            is_infraspecific_name(matched_name),
+            matched_name.casefold(),
+        ) < (is_infraspecific_name(current), current.casefold()):
+            best_by_identity[ident_id] = matched_name
+    return [
+        KewSynonymMatchResponse(identity_id=ident_id, matched_name=name)
+        for ident_id, name in best_by_identity.items()
+    ]
 
 
 def _lock_active_identity(database: Session, identity_id: UUID) -> BotanicalIdentity:
@@ -1231,6 +1277,7 @@ def _validate_operator_synonym_target(
     )
     filters = [
         BotanicalIdentityName.botanical_identity_id == identity.id,
+        BotanicalIdentityName.status_kind != "source_synonym",
         func.lower(BotanicalIdentityName.scientific_name) == scientific_name.lower(),
         cultivar_filter,
     ]

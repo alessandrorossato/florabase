@@ -122,9 +122,10 @@ def test_values_are_formatted_and_free_text_is_protected() -> None:
     assert format_value(datetime(2026, 1, 1, tzinfo=UTC)) == "2026-01-01T00:00:00+00:00"
     assert format_value(UUID(int=1)) == "00000000-0000-0000-0000-000000000001"
     assert format_value({"b": 1, "a": "x"}) == '{"a":"x","b":1}'
-    for dangerous in ("=HYPERLINK(1)", "+1", "-2", "@SUM(A1)", "  =1"):
+    for dangerous in ("=HYPERLINK(1)", "+1", "-2", "@SUM(A1)", "  =1", "'=x", "''+1", "' +1"):
         assert format_value(dangerous) == "'" + dangerous
     assert format_value("Aloe vera") == "Aloe vera"
+    assert format_value("'Borlotto'") == "'Borlotto'"
 
 
 def test_readme_says_it_is_not_a_backup() -> None:

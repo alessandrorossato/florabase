@@ -297,6 +297,7 @@ def test_run_bulk_enrichment_handles_skips_isolation_and_online(
 
     monkeypatch.setattr(service, "run_sources", fake_run_sources)
     monkeypatch.setattr(service, "schedule_online_sources", fake_schedule)
+    monkeypatch.setattr(service, "preload_synonyms_for_identities", lambda *_a: {})
 
     result = service.run_bulk_enrichment(
         _context(database),

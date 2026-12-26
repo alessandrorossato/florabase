@@ -15,6 +15,12 @@ import { getT } from "../i18n";
 import { nativeRangesCatalog } from "../i18n/catalogs/nativeRanges";
 const t = getT(nativeRangesCatalog);
 
+export type InspectedTerritory = Territory & {
+  identity_ids?: string[];
+  /** Shown instead of the number of identities, such as "Introduced (Kew WCVP)". */
+  coverage_label?: string;
+};
+
 export function TerritoryInspector({
   territories,
   codes,
@@ -32,7 +38,7 @@ export function TerritoryInspector({
   species?: ReactNode;
   unavailableCodes?: string[];
   scopeLabel?: string;
-  territories: (Territory & { identity_ids?: string[] })[];
+  territories: InspectedTerritory[];
   codes: string[];
   toggle: (code: string) => void;
   clear: () => void;
@@ -176,9 +182,10 @@ export function TerritoryInspector({
                 >
                   <span className="map-panel-row__name">{unit.name}</span>
                   <span className="map-panel-row__meta">
-                    {t("territoryInspector.identities", {
-                      count: unit.identity_count,
-                    })}
+                    {unit.coverage_label ??
+                      t("territoryInspector.identities", {
+                        count: unit.identity_count,
+                      })}
                   </span>
                   {unavailableCodes.includes(unit.source_code) && (
                     <span className="map-panel-row__detail">

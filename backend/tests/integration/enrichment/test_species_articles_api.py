@@ -553,6 +553,36 @@ def test_enrichment_010_removed_language_hidden_unless_only_or_picked_and_return
         assert about["article"]["chosen"] is True
 
 
+def test_enrichment_012_saved_german_article_is_grouped_with_health_caution(
+    database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
+) -> None:
+    wikipedia.sitelinks = {"de": "Fächer-Ahorn"}
+    wikipedia.pages = {("de", "Fächer-Ahorn"): 80}
+    wikipedia.text = (
+        "Der Fächer-Ahorn ist ein Baum.\n\n"
+        "== Beschreibung ==\nEin Laubbaum.\n\n"
+        "== Giftigkeit ==\nEnthält geringe Mengen.\n\n"
+        "== Verbreitung ==\nOstasien.\n\n"
+        "== Literatur ==\nEin Buch.\n"
+    )
+    with _online(database_connection, tmp_path, wikipedia):
+        browser.call(
+            "PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en", "de"]}
+        )
+        identity = browser.create("Acer palmatum")
+        about = browser.about(identity)
+        (article,) = about["other_articles"]
+        assert article["language"] == "de"
+        assert [(group["key"], group["health_caution"]) for group in article["groups"]] == [
+            ("features", True),
+            ("description", False),
+            ("distribution", False),
+        ]
+        assert article["groups"][0]["sections"][0]["heading"] == "Giftigkeit"
+        assert article["groups"][1]["sections"][0]["heading"] is None
+        assert article["groups"][2]["sections"][0]["heading"] is None
+
+
 def test_an_excluded_source_asks_nothing_for_a_choice(
     database_connection: Connection, browser: _Browser, wikipedia: _Wikipedia, tmp_path: Path
 ) -> None:

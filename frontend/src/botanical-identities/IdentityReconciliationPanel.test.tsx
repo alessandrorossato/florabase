@@ -127,30 +127,9 @@ test("displays distinct badges for accepted, original, historical, source, and o
     effective_from: "2026-10-05T00:00:00Z",
     superseded_at: null,
   };
-  const sourceSyn: IdentityHistoricalNameResponse = {
-    id: "syn-src-1",
-    scientific_name: "Trichocereus lagenaeformis",
-    cultivar_name: null,
-    common_name: null,
-    display_label: "Trichocereus lagenaeformis",
-    authorship: "hort.",
-    status_kind: "source_synonym",
-    source_provider: "wcvp",
-    source_version: "15",
-    source_taxon_id: "powo-123",
-    accepted_source_taxon_id: "powo-456",
-    origin_identity_id: null,
-    effective_from: "2026-10-04T00:00:00Z",
-    superseded_at: null,
-  };
-
   vi.mocked(getBotanicalIdentityReconciliation).mockResolvedValue(
     reconciliationFixture({
-      former_names: [
-        ...reconciliationFixture().former_names,
-        operatorSyn,
-        sourceSyn,
-      ],
+      former_names: [...reconciliationFixture().former_names, operatorSyn],
       source_assessments: [
         {
           source_provider: "wfo",
@@ -187,7 +166,6 @@ test("displays distinct badges for accepted, original, historical, source, and o
   ).toBeGreaterThanOrEqual(1);
   expect(screen.getByText("Former accepted")).toBeVisible();
   expect(screen.getByText("Operator synonym")).toBeVisible();
-  expect(screen.getByText("Source synonym")).toBeVisible();
   expect(screen.getByText("Source reference")).toBeVisible();
 
   const historicalSection = screen.getByRole("region", {

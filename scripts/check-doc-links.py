@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 import sys
@@ -226,6 +227,238 @@ def check_structure(root: Path, documents: tuple[str, ...]) -> tuple[list[str], 
     return errors, warnings
 
 
+CSV_GUIDE_PATH = "docs/features/tools/import-export.md"
+CSV_SERVICE_PATH = "backend/src/florabase/import_export/service.py"
+CSV_KIND_HEADINGS: dict[str, str] = {
+    "botanical-identities": "Botanical identities",
+    "suppliers": "Suppliers",
+    "locations": "Locations",
+    "provenance-sites": "Provenance sites",
+    "orders": "Orders",
+    "seed-lots": "Seed lots",
+    "plants": "Plants",
+    "plant-groups": "Plant groups",
+}
+
+
+def _eval_str_sequence(node: ast.AST, env: dict[str, tuple[str, ...]]) -> tuple[str, ...]:
+    if not isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        raise ValueError(f"Expected sequence literal, got {type(node).__name__}")
+    items: list[str] = []
+    for element in node.elts:
+        if isinstance(element, ast.Starred):
+            if not isinstance(element.value, ast.Name) or element.value.id not in env:
+                raise ValueError("Unsupported starred expression in CSV column definition")
+            items.extend(env[element.value.id])
+        elif isinstance(element, ast.Constant) and isinstance(element.value, str):
+            items.append(element.value)
+        else:
+            raise ValueError(f"Unsupported element in CSV column definition: {type(element).__name__}")
+    return tuple(items)
+
+
+def _load_csv_contract_from_code(
+    service_path: Path,
+) -> tuple[dict[str, tuple[str, ...]], dict[str, set[str]]]:
+    tree = ast.parse(service_path.read_text(encoding="utf-8"), filename=str(service_path))
+    env: dict[str, tuple[str, ...]] = {}
+    columns: dict[str, tuple[str, ...]] | None = None
+    required: dict[str, set[str]] | None = None
+    for node in tree.body:
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value:
+            name = node.target.id
+            val = node.value
+        elif (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+        ):
+            name = node.targets[0].id
+            val = node.value
+        else:
+            continue
+        if name == "ACQUISITION_COLUMNS":
+            env[name] = _eval_str_sequence(val, env)
+        elif name == "COLUMNS" and isinstance(val, ast.Dict):
+            columns = {}
+            for key_node, value_node in zip(val.keys, val.values, strict=True):
+                if not isinstance(key_node, ast.Constant) or not isinstance(key_node.value, str):
+                    raise ValueError("Non-string key in COLUMNS")
+                columns[key_node.value] = tuple(
+                    col for col in _eval_str_sequence(value_node, env) if col != "record_ref"
+                )
+        elif name == "REQUIRED_FIELDS" and isinstance(val, ast.Dict):
+            required = {}
+            for key_node, value_node in zip(val.keys, val.values, strict=True):
+                if not isinstance(key_node, ast.Constant) or not isinstance(key_node.value, str):
+                    raise ValueError("Non-string key in REQUIRED_FIELDS")
+                required[key_node.value] = set(_eval_str_sequence(value_node, env))
+    if columns is None or required is None:
+        raise ValueError(f"Could not find COLUMNS and REQUIRED_FIELDS in {service_path}")
+    return columns, required
+
+
+def _split_h2_sections(text: str) -> dict[str, str]:
+    sections: dict[str, str] = {}
+    current: str | None = None
+    buf: list[str] = []
+    for line in text.splitlines():
+        if line.startswith("## "):
+            if current is not None:
+                sections[current] = "\n".join(buf)
+            current = line[3:].strip()
+            buf = []
+        elif current is not None:
+            buf.append(line)
+    if current is not None:
+        sections[current] = "\n".join(buf)
+    return sections
+
+
+def _parse_first_table_columns(section_body: str) -> list[str]:
+    in_table = False
+    cols: list[str] = []
+    for line in section_body.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("|") and stripped.endswith("|"):
+            cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+            if not in_table:
+                in_table = True
+                continue
+            if all(set(cell) <= {"-", ":"} and cell for cell in cells):
+                continue
+            match = re.fullmatch(r"`([a-z0-9_]+)`", cells[0])
+            if match:
+                cols.append(match.group(1))
+        elif in_table:
+            break
+    return cols
+
+
+def _parse_compatibility_list(section_body: str) -> dict[str, tuple[list[str], list[str]]]:
+    entries: dict[str, tuple[list[str], list[str]]] = {}
+    current_kind: str | None = None
+    current_lines: list[str] = []
+
+    def flush() -> None:
+        nonlocal current_kind, current_lines
+        if current_kind is None:
+            return
+        joined = " ".join(part.strip() for part in current_lines)
+        match = re.search(r"required\s+(.*?);\s*optional\s+(.*)", joined)
+        if match:
+            req = re.findall(r"`([a-z0-9_]+)`", match.group(1))
+            opt = re.findall(r"`([a-z0-9_]+)`", match.group(2))
+            entries[current_kind] = (req, opt)
+        else:
+            entries[current_kind] = ([], [])
+        current_kind = None
+        current_lines = []
+
+    for line in section_body.splitlines():
+        bullet = re.match(r"^\s*-\s+`([a-z-]+)`:\s*(.*)$", line)
+        if bullet:
+            flush()
+            current_kind = bullet.group(1)
+            current_lines = [bullet.group(2)]
+        elif current_kind is not None:
+            if line.startswith("    ") and not line.lstrip().startswith("- "):
+                current_lines.append(line)
+            else:
+                flush()
+    flush()
+    return entries
+
+
+def check_csv_contract(root: Path) -> list[str]:
+    guide_path = root / CSV_GUIDE_PATH
+    service_path = root / CSV_SERVICE_PATH
+    errors: list[str] = []
+    if not guide_path.is_file():
+        return [f"{CSV_GUIDE_PATH}: missing CSV contract guide"]
+    if not service_path.is_file():
+        return [f"{CSV_SERVICE_PATH}: missing CSV contract service"]
+
+    import_columns, required_fields = _load_csv_contract_from_code(service_path)
+    sections = _split_h2_sections(guide_path.read_text(encoding="utf-8"))
+
+    # 1. Per-type column tables
+    for kind, code_cols in import_columns.items():
+        heading = CSV_KIND_HEADINGS.get(kind)
+        if heading is None:
+            errors.append(f"{CSV_GUIDE_PATH}: no table heading mapped for CSV kind '{kind}'")
+            continue
+        if heading not in sections:
+            errors.append(f"{CSV_GUIDE_PATH}: missing '## {heading}' section for CSV kind '{kind}'")
+            continue
+        doc_cols = _parse_first_table_columns(sections[heading])
+        if len(doc_cols) != len(set(doc_cols)):
+            errors.append(f"{CSV_GUIDE_PATH}: duplicate column(s) in '## {heading}' table")
+        missing = sorted(set(code_cols) - set(doc_cols))
+        extra = sorted(set(doc_cols) - set(code_cols))
+        if missing:
+            errors.append(
+                f"{CSV_GUIDE_PATH}: '## {heading}' table missing column(s) from code: "
+                f"{', '.join(missing)}"
+            )
+        if extra:
+            errors.append(
+                f"{CSV_GUIDE_PATH}: '## {heading}' table has unknown column(s) not in code: "
+                f"{', '.join(extra)}"
+            )
+
+    # 2. Compatibility from 1.0 list
+    compat_body = sections.get("Compatibility from 1.0")
+    if compat_body is None:
+        errors.append(f"{CSV_GUIDE_PATH}: missing '## Compatibility from 1.0' section")
+        return errors
+
+    compat_entries = _parse_compatibility_list(compat_body)
+    missing_kinds = sorted(set(import_columns) - set(compat_entries))
+    extra_kinds = sorted(set(compat_entries) - set(import_columns))
+    if missing_kinds:
+        errors.append(
+            f"{CSV_GUIDE_PATH}: Compatibility list missing kind(s): {', '.join(missing_kinds)}"
+        )
+    if extra_kinds:
+        errors.append(
+            f"{CSV_GUIDE_PATH}: Compatibility list has unknown kind(s): {', '.join(extra_kinds)}"
+        )
+
+    for kind, code_cols in import_columns.items():
+        if kind not in compat_entries:
+            continue
+        doc_req, doc_opt = compat_entries[kind]
+        code_req = required_fields[kind]
+        code_opt = set(code_cols) - code_req
+        missing_req = sorted(code_req - set(doc_req))
+        extra_req = sorted(set(doc_req) - code_req)
+        missing_opt = sorted(code_opt - set(doc_opt))
+        extra_opt = sorted(set(doc_opt) - code_opt)
+        if missing_req:
+            errors.append(
+                f"{CSV_GUIDE_PATH}: Compatibility list for '{kind}' missing required column(s): "
+                f"{', '.join(missing_req)}"
+            )
+        if extra_req:
+            errors.append(
+                f"{CSV_GUIDE_PATH}: Compatibility list for '{kind}' has extra required column(s): "
+                f"{', '.join(extra_req)}"
+            )
+        if missing_opt:
+            errors.append(
+                f"{CSV_GUIDE_PATH}: Compatibility list for '{kind}' missing optional column(s): "
+                f"{', '.join(missing_opt)}"
+            )
+        if extra_opt:
+            errors.append(
+                f"{CSV_GUIDE_PATH}: Compatibility list for '{kind}' has extra optional column(s): "
+                f"{', '.join(extra_opt)}"
+            )
+
+    return errors
+
+
 def main() -> int:
     paths = (
         subprocess.check_output(
@@ -238,7 +471,8 @@ def main() -> int:
     documents = tuple(sorted({path for path in paths if path and (ROOT / path).is_file()}))
     errors = check(ROOT, documents)
     struct_errors, warnings = check_structure(ROOT, documents)
-    all_errors = errors + struct_errors
+    csv_errors = check_csv_contract(ROOT)
+    all_errors = errors + struct_errors + csv_errors
     for warning in sorted(warnings):
         print(f"WARNING: {warning}")
     print(

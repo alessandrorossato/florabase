@@ -2,6 +2,141 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), and milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Invertible CSV formula protection and 1.0 CSV contract alignment (`fix/csv-contract-1-0`)
+
+- Made CSV formula-injection protection strictly invertible for text columns before the 1.0 freeze
+  (ADR 0020): `safe_cell` and `unprotect_cell` now sit side by side in
+  `backend/src/florabase/import_export/service.py`. Export prefixes one `'` when text begins with
+  zero or more apostrophes, optional spaces, and `=`, `+`, `-`, or `@` (so real `'=x` exports as
+  `''=x`, while `'Borlotto'` is untouched); import removes exactly one `'` under the same pattern
+  for text and label-reference columns only (never numbers, dates, UUIDs, or controlled values).
+- Applied `unprotect_cell` once at the raw-input boundary in `parse_csv` (per-type CSV) and in
+  `import_wizard/service.py` (spreadsheet wizard, including unmapped columns appended to notes),
+  leaving `build_rows` untouched so cells are never unprotected twice. `data_export/service.py`
+  inherits the updated `safe_cell` rule for free text and label columns. Fixed Location preview
+  scope diffs to compare all `LocationUsageScope` values instead of only the original three.
+- Updated `docs/features/tools/import-export.md` to cover all eight CSV kinds (adding tables for
+  `provenance-sites` and `orders`, splitting `plants` and `plant-groups`, adding `IMPORT-003`
+  columns, adding `shipping_cost` under Compatibility from 1.0, removing the stale
+  `harvest_inventory` omission note, and stating explicitly what round-trips and what does not).
+- Added `check_csv_contract` to `scripts/check-doc-links.py` (with regression tests in
+  `scripts/test-doc-links.py`) to fail whenever any column in `COLUMNS`/`REQUIRED_FIELDS` drifts
+  from the guide's per-type tables or Compatibility from 1.0 list.
+- Checks: `make doc-links`, `python3 ./scripts/test-doc-links.py`, focused backend unit tests
+  (`test_import_export.py`, `test_import_export_compat.py`, `test_import_export_api.py`,
+  `test_import_wizard.py`, `test_data_export.py`, `test_data_export_stream.py`), PostgreSQL
+  integration tests (`test_import_export_v2.py` including full 8-kind formula-protected round-trip,
+  `test_import_export_api.py`, `test_import_wizard_api.py`, `test_data_export.py`), `ruff format`,
+  `ruff check`, and `mypy`. Canonical FULL left to independent review and batch integration.
+
+## 2026-12-26 — Align v1.0.0 release documents and proposals (`docs/scope-1-0-alignment`)
+
+- Documentation only (no product code, no Alembic migration, no feature status or scope-manifest
+  promotion).
+- Evaluated all six beta-era `release-work` blockers (`RELEASE-001`, `BETA-IMAGE-001`,
+  `beta-postgres-repro-001`, `BETA-SECURITY-001`, `BETA-DATA-001`, `BETA-ACCEPTANCE-001`) criterion
+  by criterion in [`docs/release/evidence/beta-entries-disposition-v1.md`](release/evidence/beta-entries-disposition-v1.md),
+  recording proposed dispositions (`Proposed (awaiting operator confirmation)`) and open findings
+  (expired 2026-11-03 VEX drafts superseded by rc.1 `G-SEC` scans, private onboarding in
+  `BETA-DATA-001` #1/#4, and durable-host reboot persistence & private RPO/RTO in
+  `BETA-ACCEPTANCE-001` #1/#2/#5).
+- Updated [`docs/release/scope-v1.md`](release/scope-v1.md) and
+  [`docs/operate/versioning.md`](operate/versioning.md): recorded the five owner decisions of
+  24–26 December 2026 (PostgreSQL 19.0 / rc.1 before 11 Feb 2027, full offline use before 1.0,
+  migration squash before rc.1, Kew synonyms & introduced countries before 1.0, public demo with
+  1.0), aligned offline/architecture statements with what is on `main`, kept the 1.x forward
+  upgrade promise, added PostgreSQL 18→19 conversion to `G-UPGRADE`, and proposed G-CORE steps
+  13–15 (PAT/stable API, Android app QR + offline read + outbox send, online enrichment + About
+  tab) plus Step 1 guided tour verification.
+- Created [`docs/release/page-inventory-v2.md`](release/page-inventory-v2.md) from
+  `frontend/src/shell/navigation.ts`, `frontend/src/geography/routes.ts` and `frontend/src/App.tsx`
+  (keeping `page-inventory-v1.md` untouched as history), and pointed `scope-v1.md`,
+  `acceptance-v1.md`, `g-ux-template.md` and `g-core-template.md` to v2 and the proposed steps.
+- Audited all 40 `docs/release/evidence/certify/` maps (broken file/test/page/doc refs and rc.1
+  gate coverage vs remaining gaps) and catalogued all 37 `TODO(DOC-04 ...)` markers in
+  `docs/user-guide/` (9 `verify`, 28 `screenshot`) without editing `docs/user-guide/`.
+- The operator then approved all proposals (2026-12-26): three beta entries are `implemented`, three
+  are class `record`, and the rulings are in the scope-change record. Only `DOC-04` now blocks
+  `--release-candidate`. No `certify` entry was promoted.
+- Checks before that approval: `make doc-links`, `python3 scripts/check-features.py`,
+  `python3 scripts/check-features.py --release-candidate` (still reports the 7 blockers until
+  operator confirms the 6 beta dispositions; after confirmation only `DOC-04` blocks).
+
+## 2026-12-26 — Kew WCVP synonyms and introduced countries (`ENRICHMENT-011`, `feat/enrichment-011`)
+
+- Implemented local Kew WCVP synonyms (`status = 'Synonym'` only) and introduced countries on
+  botanical identities without an Alembic migration or WCVP index rebuild.
+- Backend: added `WcvpSource.synonyms_by_accepted_ids` (single scan per batch), shared Python and
+  SQL active-link read guard (`native_range_enrichment/kew_data.py`), atomic replacement of
+  `source_synonym` rows and `enrichment_source_states.details["introduced_ranges"]` across
+  `WcvpLocalSource.run`, `PUT /link`, taxonomy recheck (single and bulk), and catalog bulk add
+  (with one-scan preload, release-match guard, and preservation across `record_state`,
+  `set_accepted_areas`, and scheduled markers). Added read-only
+  `GET /api/v1/botanical-identities/{id}/native-range-enrichment/kew-data` (species names before
+  infraspecific ranks, identity's own name and owner names excluded) and
+  `GET /api/v1/botanical-identities/kew-synonym-matches?q=` (`%`/`_` escaped). Kept unfiltered
+  `GET /botanical-identities`, `GET /synonyms`, `inspect_reconciliation`, CSV export, full data
+  export, and `merge_duplicate_identity` free of `source_synonym` rows; owner's synonyms win in
+  both orders; global search and Enrichment search gate Kew synonyms by the active-link SQL guard.
+- Frontend: added collapsible read-only "From Kew (WCVP)" list on Overview, debounced directory
+  search unioning client filter with `kew-synonym-matches` ("Kew synonym: ..."), separate
+  "Introduced in" list in native-range views, and diagonal-stripe patterned introduced and
+  native+introduced fills + legend on the identity map (Explore > Geography remains native-only).
+  Removed the unused `source_synonym` block, its test, and its unused i18n key from
+  `IdentityReconciliationPanel`. Added `kew-data` to offline read cache (`OFFLINE_ONLY`).
+- Docs & backlog: registered `ENRICHMENT-011` (`best-effort`, `implemented`) in `docs/features.json`
+  next to `ENRICHMENT-010`, `docs/release/scope-v1.json`, and `docs/release/scope-v1.md`; updated
+  `docs/features/explore/native-range-enrichment.md`, `docs/user-guide/reference-data.md`, and
+  `CHANGELOG.md`.
+- Checks: `ruff check src tests` pass; `ruff format --check src tests` pass; `mypy src` pass (311
+  files); focused backend unit tests pass (38 passed); PostgreSQL integration tests pass
+  (`test_kew_synonyms_and_introduced.py` 2 passed; `test_data_export.py`, `test_search.py`,
+  `test_golden_dataset.py` 54 passed); `make api-check` and `make doc-links` pass; frontend
+  `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, and 7 focused Vitest suites (65 tests) pass.
+  Browser QA on a per-worktree UAT instance with real WCVP v16 data verified *Solanum lycopersicum*
+  (62 synonyms, 78 introduced countries, 12 unplaced; directory search for `Lycopersicon esculentum`)
+  and *Rosa canina* (1,050 synonyms, 9 introduced countries including Russia native+introduced overlap)
+  at 390, 1024, and 1440 px in light and dark themes; UAT instance retired cleanly.
+- Independent review (`fix/enrichment-011-review`): the source switch is now read inside the SQL guard, so
+  global search runs no extra query (two query-count tests had failed); both new GET routes are classified for
+  the public demo; a WCVP file installed again from the same release still counts as the same release; a new
+  link scans the WCVP file once, not twice; an identity refresh locks its row; the map tooltip and territory
+  list name introduced coverage instead of "0 identities"; a species with only unplaced introduced areas shows
+  them. Unit tests with mocked links were adapted.
+- Not run here: full canonical `make feature-verify` / FULL gate (reserved for Claude's independent
+  review and batch run); cold-page-cache save measurement (dropping host page cache would affect
+  other running instances; warm UAT saves measured 404.7 ms for tomato and 569.9 ms for *Rosa canina*).
+
+## 2026-12-26 — About tab groups French, German and Spanish articles (`ENRICHMENT-012`, `feat/enrichment-012`)
+
+- Added per-language heading rules in `backend/src/florabase/species_articles/rules.py` and wired
+  `article.language` through `parser.py` and `service.py` on read. French (`fr`), German (`de`) and
+  Spanish (`es`) each have their own group patterns, dropped headings, health-caution words and
+  plain headings, matched ignoring case, accents and typographic apostrophes while keeping original
+  heading spelling. English and Italian keep identical behaviour from the shared rules; languages
+  outside the five keep the shared fallback grouping and dropped headings and check all five
+  languages' health-caution words.
+- Extended `_REFERENCE_MARK_RE` for French and Spanish Wikipedia editorial marks (normal or
+  non-breaking spaces) without touching other brackets such as `[…]` or phonetic transcriptions, and
+  cleaned introduction and section text on read for already-saved articles.
+- Added `headings-fr-de-es.json` (508 real headings) and three shortened CC BY-SA 4.0 article
+  fixtures (*Trachycarpus fortunei* `fr`, *Weißbeerige Mistel* `de`, *Agave americana* `es`).
+  Updated ADR 0027, `docs/features/explore/species-about.md`, `docs/user-guide/reference-data.md`,
+  `docs/features.json` (`ENRICHMENT-012`, `implemented`), and `docs/release/scope-v1.json`
+  (`best-effort`). Left `CHANGELOG.md` untouched for beta.19.
+- Checks: `pytest --no-cov tests/enrichment/test_species_articles.py` (136 passed),
+  `./scripts/test-integration.sh backend/tests/integration/enrichment/test_species_articles_api.py`
+  (29 passed), `make test-backend` (2114 passed, 5 skipped, 90.23% coverage), `ruff check .` (0
+  issues), `ruff format --check .` (654 files formatted), `mypy` (0 issues in 577 files),
+  `make api-check` (no drift), `make doc-links` (515 documents passed). Canonical FULL gate not run
+  per task instructions.
+- Independent review on `feat/enrichment-012-2`: all rules were run on the headings of about 118 plant
+  articles per language, most of them not in the fixture. English and Italian give the same result as
+  before. Sections under "More from the article" go from 67% to 9% in French, 94% to 10% in German and
+  68% to 6% in Spanish. The review added health words that were missing ("Doses toxiques",
+  "Wirkungen", "Efectos en animales") and corrected a few groups ("Zitronen in Kunst und Kultur",
+  "Forstwirtschaftliche Schädlinge").
+
 ## 2026-12-26 — v0.1.0-beta.18 publication record
 
 - On `docs/beta-18-publication` from `origin/main` `667c7410` (writer `claude-pub18`; docs only).

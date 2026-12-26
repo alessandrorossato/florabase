@@ -28,7 +28,8 @@ collection.
 collection: one CSV file per record type, a `README.txt` explaining the columns, and a
 `manifest.json`. Tick **Include photos and files** to add your photos in a `files/` folder; the
 card shows about how big that download will be. The CSV files open in any spreadsheet and stay
-readable without Florabase. **This is not a backup**: it cannot be imported back (see section 4).
+readable without Florabase. Kew's synonyms and introduced countries are left out, because Florabase
+reads them again from the installed Kew list; your own synonyms are included. **This is not a backup**: it cannot be imported back (see section 4).
 
 ## 2. Import your own spreadsheet
 

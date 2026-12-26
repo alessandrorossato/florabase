@@ -7,6 +7,34 @@ to know.
 
 ## Unreleased
 
+### Added
+
+- **Kew WCVP synonyms and introduced countries (`ENRICHMENT-011`):** identities linked to Kew WCVP
+  now show Kew's read-only synonyms under **Synonyms & former names** (species names first,
+  collapsed with **Show all**) and can be found by searching for any Kew synonym in global search,
+  the Identities directory, or Enrichment. The identity's native-range section and map also show a
+  separate **Introduced in** list and a patterned second colour on the map (with **Explore →
+  Geography** kept native-only). Everything runs locally from the installed WCVP index; identities
+  already linked to the installed Kew release pick up the new data at the next WCVP refresh
+  (**Refresh all sources**); links confirmed on an older Kew release need to be confirmed again.
+
+### Changed
+
+- **About arranges French, German and Spanish articles too (`ENRICHMENT-012`):** sections of Wikipedia
+  articles in these languages are now sorted by topic, as in English and Italian, and lists of links are
+  left out. The line "Not medical or food advice" now also appears on their medicinal, food and poison
+  sections. Saved articles improve without a new download.
+
+### Fixed
+
+- **CSV export and import round-trip:** text starting with `=`, `+`, `-`, or `@` (such as phone
+  numbers like `+39 ...`) is still protected with a leading apostrophe for spreadsheet safety on
+  export, and importing through either per-type CSV or the spreadsheet wizard now reverses that
+  protection once on text and label-reference columns so exported text comes back unchanged
+  (including values that already begin with an apostrophe before one of those signs, while ordinary
+  leading apostrophes like `'Borlotto'` stay untouched). The CSV format guide now documents all
+  eight kinds, `shipping_cost`, `IMPORT-003` columns, and all six Location usage scopes.
+
 ## v0.1.0-beta.18 — 2026-12-26
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.17`. **The database server moves from

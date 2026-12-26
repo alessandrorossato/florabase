@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from florabase.auth.dependencies import require_authenticated_actor, require_csrf
 from florabase.db.session import get_database_session
 from florabase.main import app
+from florabase.native_range_enrichment import kew_data
 from florabase.native_range_enrichment import service as enrichment_service
 from florabase.native_range_enrichment.source import WcvpSource
 from florabase.taxonomy import api as taxonomy_api
@@ -852,6 +853,7 @@ def test_preview_and_apply_recheck_unit_paths(tmp_path: Path) -> None:
     )
     with (
         patch.object(enrichment_service, "confirm_link") as mock_wcvp_confirm,
+        patch.object(kew_data, "sync_wcvp_kew_data") as mock_kew_sync,
         patch.object(enrichment_service, "current_ids", return_value=[]),
         patch.object(enrichment_service, "propose", return_value=fake_proposal),
         patch.object(
@@ -874,6 +876,7 @@ def test_preview_and_apply_recheck_unit_paths(tmp_path: Path) -> None:
         assert wcvp_resp.applied == 1
         assert wcvp_resp.results[0].native_range_applied == 1
         assert mock_wcvp_confirm.call_count == 1
+        assert mock_kew_sync.call_count == 1
 
 
 def test_evaluate_existing_wfo_link_name_differs_requires_review() -> None:
@@ -1078,6 +1081,7 @@ def test_wcvp_apply_unexpected_native_range_error_still_reports_applied(tmp_path
     )
     with (
         patch.object(enrichment_service, "confirm_link"),
+        patch.object(kew_data, "sync_wcvp_kew_data"),
         patch.object(enrichment_service, "current_ids", return_value=[]),
         patch.object(enrichment_service, "propose", return_value=fake_proposal),
         patch.object(enrichment_service, "apply", side_effect=RuntimeError("unexpected db error")),
@@ -1481,6 +1485,7 @@ def test_apply_recheck_edge_and_skip_branches(tmp_path: Path) -> None:
 
     with (
         patch.object(enrichment_service, "confirm_link"),
+        patch.object(kew_data, "sync_wcvp_kew_data"),
         patch.object(enrichment_service, "current_ids", return_value=[]),
         patch.object(enrichment_service, "propose", return_value=fake_proposal),
         patch.object(
