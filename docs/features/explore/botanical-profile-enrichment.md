@@ -68,5 +68,5 @@ profile text fields (`description`, `origin_distribution`, `cultivation`, `uses`
      attribution notices accompany exported profile text.
 
 Cultivation, uses, and warnings remain manual (`BOTANY-004`), online sources remain separate
-(`ENRICHMENT-004`), and automatic refresh/bulk collection enrichment remain deferred
-(`ENRICHMENT-002`, `ENRICHMENT-003`).
+(`ENRICHMENT-004`), and bulk collection enrichment remains deferred
+(`ENRICHMENT-003`). `ENRICHMENT-002` refreshes Wikipedia articles only, never profile fields.

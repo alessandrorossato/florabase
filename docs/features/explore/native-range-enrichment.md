@@ -350,7 +350,7 @@ For the original ENRICHMENT-001 synthetic UAT, the existing source bind contains
 `backend/src/.source-cache/wcvp-v15.sqlite`; `compose.uat.yaml` selects that optional path.
 `.gitignore` and the backend Docker exclusion keep it out of Git and images. The official audit
 archive remains outside the repository. The [handoff](../../archive/ENRICHMENT-001/enrichment-001-handoff.md) records validation
-and operator scenarios. ENRICHMENT-002 automatic refresh remains planned; BOTANY-003 text enrichment
+and operator scenarios. ENRICHMENT-002 refreshes Wikipedia articles only, not native ranges; BOTANY-003 text enrichment
 and the deferred broad product/visual review retain their independent ownership.
 
 ## Kew synonyms and introduced countries (`ENRICHMENT-011`)

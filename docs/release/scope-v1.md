@@ -170,7 +170,7 @@ FN-02, FN-04 and DOC-06, and on ENG-04, ENG-06 and FN-07 (2026-12-26).
   release safeguards do not yet justify removing the duplicate jobs.
 - **Product themes:** recurring care plans; plant health workflow; contextual entity timelines;
   receiving and order lines; calendar export; user-provided phylogeny.
-- **Feature entries:** PHYLOGENY-001 (source-blocked), BOTANY-004, ENRICHMENT-002,
+- **Feature entries:** PHYLOGENY-001 (source-blocked), BOTANY-004,
   EVENT-003, TUBER-001, WEATHER-001, REMINDER-001, ANALYSIS-001, TRANSFER-001, INTEGRATION-001,
   SECURITY-003, DASHBOARD-CUSTOMIZATION-001 and **GOLDEN-REFERENCE-001**.
 - **Platform:** an HTTP API compatibility promise beyond the stable subset declared by API-001;

@@ -70,6 +70,8 @@ class RunContext:
     article_max_age: timedelta | None = None
     # The age counts from this moment, so what a job saves stays new enough for its own reruns.
     asked_at: datetime | None = None
+    # Refresh saved articles without filling a profile description the owner may have cleared.
+    articles_only: bool = False
     preloaded_wcvp_synonyms: Mapping[str, Sequence[WcvpSynonym]] | None = None
     _http_client: OnlineHttpClient | None = field(default=None, init=False, repr=False)
 

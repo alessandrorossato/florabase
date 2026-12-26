@@ -1,0 +1,193 @@
+"""Slowly get missing Wikipedia articles and newer versions without being asked (ENRICHMENT-002).
+
+One species at a time goes through the serial online worker, so its pauses between requests and
+every Retry-After hold, and whatever the owner asks for only waits for one species.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy.orm import Session
+
+from florabase.botanical_identities.model import BotanicalIdentity
+from florabase.enrichment_sources import service
+from florabase.enrichment_sources.model import EnrichmentSourceState
+from florabase.enrichment_sources.online_client import cooldown_seconds
+from florabase.enrichment_sources.state import (
+    current_wikidata_item,
+    disabled_keys,
+    online_enrichment_enabled,
+    online_enrichment_languages,
+)
+from florabase.native_range_enrichment.source import WcvpSource
+from florabase.species_articles.model import IdentityArticle, SpeciesArticle
+from florabase.taxonomy.source import WfoSource
+
+logger = logging.getLogger(__name__)
+
+SPECIES_PER_DAY = 50
+CHECK_AGAIN_AFTER = timedelta(days=90)
+RETRY_AFTER = timedelta(days=7)
+
+START_DELAY_SECONDS = 300.0
+PAUSE_SECONDS = 60.0
+# When nothing is due, the day's share is used up, or a service cannot be reached.
+IDLE_SECONDS = 3600.0
+
+
+@dataclass(frozen=True)
+class DueSpecies:
+    identity_id: UUID
+    keys: tuple[str, ...]
+    has_article: bool
+
+
+def next_due(database: Session, *, now: datetime) -> DueSpecies | None:
+    """The next species to look up, or None when there is nothing to do for now."""
+    if not online_enrichment_enabled(database) or "wikipedia" in disabled_keys(database):
+        return None
+    state = EnrichmentSourceState
+    # Lookups the owner asked for count too: the limit is about what Wikipedia receives.
+    checked_today = database.scalar(
+        select(func.count())
+        .select_from(state)
+        .where(state.source_key == "wikipedia", state.checked_at > now - timedelta(days=1))
+    )
+    if (checked_today or 0) >= SPECIES_PER_DAY:
+        return None
+
+    saved = (
+        select(
+            IdentityArticle.botanical_identity_id.label("identity_id"),
+            IdentityArticle.scientific_name.label("scientific_name"),
+            func.min(SpeciesArticle.retrieved_at).label("oldest"),
+        )
+        .join(SpeciesArticle, SpeciesArticle.id == IdentityArticle.article_id)
+        .where(IdentityArticle.language.in_(online_enrichment_languages(database)))
+        .group_by(IdentityArticle.botanical_identity_id, IdentityArticle.scientific_name)
+        .subquery()
+    )
+    row = database.execute(
+        select(BotanicalIdentity, saved.c.oldest)
+        .outerjoin(
+            state, and_(state.identity_id == BotanicalIdentity.id, state.source_key == "wikipedia")
+        )
+        .outerjoin(
+            saved,
+            and_(
+                saved.c.identity_id == BotanicalIdentity.id,
+                saved.c.scientific_name == BotanicalIdentity.scientific_name,
+            ),
+        )
+        .where(
+            BotanicalIdentity.merged_into_id.is_(None),
+            or_(state.excluded.is_(None), state.excluded.is_(False)),
+            or_(saved.c.oldest.is_(None), saved.c.oldest <= now - CHECK_AGAIN_AFTER),
+            # A species without an article today rarely has one next week; a failure can pass.
+            or_(
+                state.checked_at.is_(None),
+                state.checked_at
+                <= case(
+                    (state.status == "not_found", now - CHECK_AGAIN_AFTER),
+                    else_=now - RETRY_AFTER,
+                ),
+            ),
+        )
+        .order_by(
+            saved.c.oldest.asc().nulls_first(),
+            state.checked_at.asc().nulls_first(),
+            BotanicalIdentity.id,
+        )
+        .limit(1)
+    ).first()
+    if row is None:
+        return None
+    identity, oldest = row
+    runnable = service.runnable_online_source_keys(database, identity.id)
+    # Wikipedia starts from the Wikidata item of the present name.
+    wanted = (
+        {"wikipedia"}
+        if current_wikidata_item(database, identity) is not None
+        else {"wikidata", "wikipedia"}
+    )
+    return DueSpecies(
+        identity.id, tuple(key for key in runnable if key in wanted), oldest is not None
+    )
+
+
+class ArticleRound:
+    """The background thread that feeds the serial online worker, one species at a time."""
+
+    def __init__(
+        self,
+        session_factory: service.SessionFactory,
+        sources: Callable[[], tuple[WfoSource, WcvpSource]],
+    ) -> None:
+        self._session_factory = session_factory
+        self._sources = sources
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        self._thread = threading.Thread(target=self._run, name="article-round", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        """Ask the thread to end; it never holds the shutdown back."""
+        self._stop.set()
+
+    def _run(self) -> None:
+        wait = START_DELAY_SECONDS
+        while not self._stop.wait(wait):
+            try:
+                wait = self.step()
+            except Exception:
+                logger.exception("The automatic article lookup failed")
+                wait = IDLE_SECONDS
+
+    def step(self) -> float:
+        """Look up at most one species; returns how many seconds to wait before the next one."""
+        if (cooldown := cooldown_seconds()) > 0:
+            return max(cooldown, PAUSE_SECONDS)
+        started = datetime.now(UTC)
+        with self._session_factory() as database:
+            due = next_due(database, now=started)
+        if due is None or self._stop.is_set():
+            return IDLE_SECONDS
+        wfo, wcvp = self._sources()
+        job = service.submit_online_sources_background(
+            due.identity_id,
+            None,
+            wfo,
+            wcvp,
+            session_factory=self._session_factory,
+            scheduled_keys=due.keys,
+            only_keys=due.keys,
+            article_max_age=CHECK_AGAIN_AFTER,
+            articles_only=due.has_article,
+        )
+        if job is None:
+            return PAUSE_SECONDS
+        while not job.done():
+            if self._stop.wait(1.0):
+                return IDLE_SECONDS
+        with self._session_factory() as database:
+            answered = set(
+                database.scalars(
+                    select(EnrichmentSourceState.source_key).where(
+                        EnrichmentSourceState.identity_id == due.identity_id,
+                        EnrichmentSourceState.checked_at >= started,
+                        EnrichmentSourceState.status.not_in(("unavailable", "failed")),
+                    )
+                )
+            )
+        # Without a connection every species would fail in turn and wait a week for nothing. One
+        # without any outcome would come up again at once.
+        return PAUSE_SECONDS if answered.issuperset(due.keys) else IDLE_SECONDS

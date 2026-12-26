@@ -383,6 +383,7 @@ def run_online_sources_background(
     scheduled_keys: tuple[str, ...] = (),
     only_keys: tuple[str, ...] | None = None,
     article_max_age: timedelta | None = None,
+    articles_only: bool = False,
     asked_at: datetime | None = None,
 ) -> dict[str, SourceResult]:
     """Execute online enrichment in a background task with its own independent DB session."""
@@ -407,6 +408,7 @@ def run_online_sources_background(
                     request_delay_seconds=request_delay_seconds,
                     article_max_age=article_max_age,
                     asked_at=asked_at,
+                    articles_only=articles_only,
                 )
                 if only_keys is not None:
                     outcomes = run_sources(
@@ -512,6 +514,7 @@ def _run_serialized_online_job(
     scheduled_keys: tuple[str, ...] = (),
     only_keys: tuple[str, ...] | None = None,
     article_max_age: timedelta | None = None,
+    articles_only: bool = False,
 ) -> None:
     """Run one identity; when a service asks to wait, wait and try that source again.
 
@@ -529,6 +532,7 @@ def _run_serialized_online_job(
             keys = None if keys is None else _in_order({*keys, *asked.keys})
             scheduled = _in_order({*scheduled, *asked.keys})
             max_age = _strictest(max_age, asked.max_age)
+            articles_only = False
             asked_at = asked_at if asked.max_age is None else datetime.now(UTC)
         while True:
             outcomes = run_online_sources_background(
@@ -544,6 +548,7 @@ def _run_serialized_online_job(
                 only_keys=keys,
                 article_max_age=max_age,
                 asked_at=asked_at,
+                articles_only=articles_only,
             )
             limited = tuple(
                 key
@@ -560,6 +565,7 @@ def _run_serialized_online_job(
             if asked := _take_asked(worker, identity_id, done=not due):
                 due.update(asked.keys)
                 max_age = _strictest(max_age, asked.max_age)
+                articles_only = False
                 asked_at = asked_at if asked.max_age is None else datetime.now(UTC)
             if not due:
                 break
@@ -584,6 +590,7 @@ def submit_online_sources_background(
     scheduled_keys: tuple[str, ...] = (),
     only_keys: tuple[str, ...] | None = None,
     article_max_age: timedelta | None = None,
+    articles_only: bool = False,
 ) -> Future[None] | None:
     """Submit one online enrichment run to the process-wide serial worker."""
     with _ONLINE_QUEUE_LOCK:
@@ -610,6 +617,7 @@ def submit_online_sources_background(
                 scheduled_keys=scheduled_keys,
                 only_keys=only_keys,
                 article_max_age=article_max_age,
+                articles_only=articles_only,
             )
         except Exception:
             _PENDING_ONLINE_IDS.discard(identity_id)

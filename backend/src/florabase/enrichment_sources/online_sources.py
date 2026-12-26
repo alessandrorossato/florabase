@@ -549,7 +549,7 @@ class WikipediaOnlineSource:
 
         languages = online_enrichment_languages(database)
         first = next((language for language in languages if language in titles), None)
-        if first is not None and qid is not None:
+        if first is not None and qid is not None and not context.articles_only:
             described = self._describe(context, identity_id, first, titles[first], qid)
         else:
             described = SourceResult("linked")

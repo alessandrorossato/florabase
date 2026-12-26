@@ -170,7 +170,7 @@ operator can close them with a one-line acceptance record.
 | WCVP-VERSION-001 | `implemented` | PRE-1.0 certify | progress.md:335 · `wcvp-version-001.md` | "Operator acceptance remains pending". |
 | WCVP-DEFAULT-001 | `implemented` | PRE-1.0 certify | progress.md:35 · b94757e#174 | Delivered in #174; FULL and independent QA said to run on the rebased commit, result not recorded in the log. |
 | WGSRPD-CROSSWALK-V2 | `implemented` | PRE-1.0 certify | progress.md:8657 | Delivered in #175; verification recorded only in the worktree receipt. |
-| ENRICHMENT-002 | `planned` | POST-1.0 | progress.md mentions only (6) | Deferred in the roadmap. |
+| ENRICHMENT-002 | `implemented` | Best-effort | progress.md 2026-12-26 | Wikipedia articles only, by owner decision (2026-12-26). |
 | ENRICHMENT-005 | `implemented` | Best-effort | progress.md 2026-12-12 | Automatic local enrichment on identity save ([ADR 0022](../decisions/0022-automatic-enrichment-sources.md)). |
 | ENRICHMENT-006 | `implemented` | Best-effort | progress.md 2026-12-13 | Online enrichment sources (GBIF, Wikidata, Wikipedia, Commons) behind one off-by-default owner switch ([ADR 0024](../decisions/0024-online-enrichment-sources.md)). |
 | ENRICHMENT-007 | `implemented` | Best-effort | progress.md 2026-12-13 | Cross-identity Enrichment page under Explore with chunked bulk run and To review queue. |
