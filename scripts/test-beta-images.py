@@ -30,6 +30,7 @@ from typing import Any, ClassVar
 from unittest.mock import Mock, patch
 
 import beta_release
+import postgres_capture
 from beta_release import (
     build_application_image,
     check_platform,
@@ -3005,6 +3006,118 @@ class SharedPublicationTests(unittest.TestCase):
         self.assertNotIn("push:", workflow)
         self.assertNotIn("continue-on-error", workflow)
         self.assertIn("--report-drift", workflow)
+        for forbidden in ("secrets.", "packages:", "id-token", "docker login", "login-action"):
+            self.assertNotIn(forbidden, workflow)
+        # Runners come from a fixed table, never from an input file.
+        self.assertIn("runner: ubuntu-24.04\n", workflow)
+        self.assertIn("runner: ubuntu-24.04-arm\n", workflow)
+        self.assertIn("needs: capture", workflow)
+
+    def test_same_platform_accepts_only_the_arm64_variant_v8(self) -> None:
+        amd = {"os": "linux", "architecture": "amd64"}
+        arm = {"os": "linux", "architecture": "arm64"}
+        for described, platform, expected in (
+            (amd, "linux/amd64", True),
+            (arm, "linux/arm64", True),
+            ({**arm, "variant": "v8"}, "linux/arm64", True),
+            ({**arm, "variant": "v9"}, "linux/arm64", False),
+            ({**amd, "variant": "v2"}, "linux/amd64", False),
+            ({**amd, "os.version": "1"}, "linux/amd64", False),
+            (arm, "linux/amd64", False),
+            (None, "linux/amd64", False),
+        ):
+            with self.subTest(described=described, platform=platform):
+                self.assertIs(beta_release.same_platform(described, platform), expected)
+
+    def capture(self, root: Path, platform: str, **changes: str) -> Path:
+        directory = root / platform.replace("/", "-")
+        directory.mkdir(exist_ok=True)
+        identity = {
+            "platform": platform,
+            "version": "19.0-alpine3.25-florabase.2",
+            "context_tree": "tree",
+            "platform_digest": "sha256:" + ("a" if platform == "linux/amd64" else "b") * 64,
+            **changes,
+        }
+        (directory / "capture.json").write_text(json.dumps(identity))
+        return directory
+
+    def test_postgres_captures_must_cover_both_platforms_of_one_context(self) -> None:
+        version = "19.0-alpine3.25-florabase.2"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            arm = self.capture(root, "linux/arm64")
+            amd = self.capture(root, "linux/amd64")
+            checked = postgres_capture.checked_captures([arm, amd], version, "tree")
+            self.assertEqual(list(checked), ["linux/amd64", "linux/arm64"])
+            for captures, message in (
+                ([amd], "every platform"),
+                ([amd, amd], "repeated"),
+            ):
+                with self.assertRaisesRegex(ValueError, message):
+                    postgres_capture.checked_captures(captures, version, "tree")
+            with self.assertRaisesRegex(ValueError, "build context"):
+                postgres_capture.checked_captures([amd, arm], version, "other")
+            self.capture(root, "linux/arm64", platform_digest="latest")
+            with self.assertRaisesRegex(ValueError, "no valid digest"):
+                postgres_capture.checked_captures([amd, arm], version, "tree")
+
+    def test_postgres_join_prints_a_pin_block_in_canonical_order(self) -> None:
+        pg = json.loads((ROOT / "release/inputs.json").read_text())["postgresql"]
+        amd, arm, joined = ("sha256:" + letter * 64 for letter in "abc")
+
+        def index(first: str, second: str, digest: str) -> dict[str, Any]:
+            return {
+                "digest": digest,
+                "manifests": [
+                    {"digest": first, "platform": {"os": "linux", "architecture": "amd64"}},
+                    {
+                        "digest": second,
+                        "platform": {"os": "linux", "architecture": "arm64", "variant": "v8"},
+                    },
+                ],
+            }
+
+        def inspect(reference: str) -> dict[str, Any]:
+            for source in (pg["upstream"], pg["converter"]):
+                if reference == source["reference"]:
+                    return index(source["platform_digest"], arm, source["index_digest"])
+            return inspected
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            captures = [
+                self.capture(root, "linux/arm64", version=pg["version"]),
+                self.capture(root, "linux/amd64", version=pg["version"]),
+            ]
+            with (
+                patch.object(postgres_capture, "context_tree", return_value="tree"),
+                patch.object(postgres_capture, "Disposable"),
+                patch.object(postgres_capture, "inspect", side_effect=inspect),
+                patch("postgres_capture.subprocess.run") as commands,
+            ):
+                inspected = index(amd, arm, joined)
+                fragment = postgres_capture.join(ROOT, captures)
+                inspected = {**inspected, "manifests": inspected["manifests"][::-1]}
+                with self.assertRaisesRegex(ValueError, "canonical order"):
+                    postgres_capture.join(ROOT, captures)
+        create = next(
+            call.args[0] for call in commands.call_args_list if "imagetools" in call.args[0]
+        )
+        self.assertTrue(create[-2].endswith("@" + amd) and create[-1].endswith("@" + arm))
+        self.assertTrue(all(value.startswith("127.0.0.1:") for value in create[-3:]))
+        self.assertEqual(fragment["index_digest"], joined)
+        self.assertEqual(fragment["platform_digests"], {"linux/amd64": amd, "linux/arm64": arm})
+        self.assertTrue(fragment["reference"].endswith(f":{pg['version']}@{joined}"))
+        self.assertEqual(fragment["converter"]["platform_digests"]["linux/arm64"], arm)
+        self.assertNotIn("platform_digest", fragment["upstream"])
+
+    def test_postgres_capture_refuses_emulation(self) -> None:
+        with (
+            patch("platform.machine", return_value="x86_64"),
+            self.assertRaisesRegex(ValueError, "native runner"),
+        ):
+            postgres_capture.build(ROOT, "linux/arm64", Path("unused"))
 
 
 class UpgradeFromGuardTests(unittest.TestCase):

@@ -59,6 +59,13 @@ non-required workflow `.github/workflows/postgres-reproducibility.yml` (weekly o
 an already-published version, take no action (create a new `.N` only when a security fix requires
 new packages).
 
+The same workflow captures the digests a new PostgreSQL pin needs on both architectures. Two native
+jobs run `scripts/postgres_capture.py build`, and a last job joins their platform manifests under one
+index in a loopback registry and prints the `postgresql` block for `release/inputs.json`. It reads the
+version from `postgres/Dockerfile`, so a new `.N` is committed there first. Nothing is published. Run
+the workflow twice on the same commit: both blocks must be equal, and any later change under
+`postgres/` needs a new capture. The published pin stays amd64 only until such a block is committed.
+
 ## Output and checkpoints
 
 | Stage | Evidence and refusal behavior |
