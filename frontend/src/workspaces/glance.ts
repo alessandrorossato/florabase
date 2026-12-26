@@ -23,6 +23,9 @@ export interface GlanceKpi {
   pending?: true;
 }
 
+/** The pages with indicators: the workspace pages and Spending (SHELL-NAV-001). */
+export type GlancePage = WorkspaceHomeId | "sourcing";
+
 export type GlanceSource = "summary" | keyof GlanceExtras;
 
 /** One place in the strip: the read it depends on and what that read says. */
@@ -90,7 +93,7 @@ function germinationRecorded({
     : null;
 }
 
-const slots: Record<WorkspaceHomeId, readonly GlanceSlot[]> = {
+const slots: Record<GlancePage, readonly GlanceSlot[]> = {
   collection: [
     summarySlot(
       ({ overview }) => ({
@@ -294,7 +297,7 @@ const slots: Record<WorkspaceHomeId, readonly GlanceSlot[]> = {
  * rather than shown as 0%.
  */
 export function glanceKpis(
-  id: WorkspaceHomeId,
+  id: GlancePage,
   value: DashboardResponse | null,
   extras: GlanceExtras,
   pending: ReadonlySet<GlanceSource> = new Set(),

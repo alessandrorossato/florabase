@@ -64,7 +64,7 @@ plants you own, and preserves where each of them came from.
   ranges by country, and species distribution (a GBIF density grid saved on your server and refreshed
   only when you ask)
 
-**Sourcing and your data**
+**Suppliers and your data**
 
 - **Suppliers, Orders and Acquisitions**: purchases, spending and provenance linked to the material
   received; a provenance site can be placed by tapping a map, with an offline list of towns

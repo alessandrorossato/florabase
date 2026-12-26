@@ -61,7 +61,7 @@ const categories: { title: string; kinds: SearchKind[] }[] = [
     kinds: ["botanical_identity", "botanical_profile"],
   },
   {
-    title: t("dashboardSearch.sourcing"),
+    title: t("dashboardSearch.suppliersAndOrders"),
     kinds: ["supplier", "order", "acquisition"],
   },
   {

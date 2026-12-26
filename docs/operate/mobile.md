@@ -328,15 +328,20 @@ The app reconnects by itself: at once when the phone's connection comes back (th
 app, and otherwise every 30 seconds while it is on screen, for example after a server restart. An
 open form keeps its text. Captures waiting to be sent leave at the same moment.
 
-## Phone navigation, Back and system bars (`MOBILE-UX-001`)
+## Phone navigation, Back and system bars (`MOBILE-UX-001`, `SHELL-NAV-001`)
 
 At phone width (the Android app and the PWA alike) the bottom bar has five slots: **Today**,
-**Collection**, a centre **Record** button (it opens the Record sheet), **Activity** and **More**.
-More is a bottom sheet with your account, Appearance, Reminders (Android app), every Explore,
-Sourcing and Settings page, and Sign out. The compact header shows where you are plus **Search**
-and **Scan** (the native scanner in the app, the Record sheet scanner on the web). Directory
+**Collection**, a centre **Record** button (it opens the Record page), **Activity** and **Explore**.
+The compact header shows where you are plus **Search**, **Scan** (the native scanner in the app, the
+Record page scanner on the web) and the person button. That button opens **You and this app**
+(`#/you`): connection, entries waiting to be sent, Appearance, Reminders (Android app), All settings,
+Help and Sign out. It carries the number of waiting entries, or an offline sign, and the page
+opens without the server too: at any time in the Android app, and in a browser while Florabase is open. The Collection, Activity and Explore pages list their links first and
+their totals below; without a connection, links to pages this device does not keep say **Needs
+connection** (`shell/offlinePages.ts` is the list). Directory
 toolbars are one row: search and **Filter & sort**, which opens a bottom sheet with view, sort
 and filters. Saved views are a row above the list that scrolls sideways. Desktop layouts are unchanged.
+Between 48.01 and 75rem the side panel starts closed, with its own stored choice.
 
 - **Android Back** closes an open menu first, then the topmost sheet or dialog (unsaved-change
   guards still ask), then goes back; after a deep link it goes to Today, and on Today a second

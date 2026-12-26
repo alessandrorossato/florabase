@@ -151,24 +151,24 @@ test("Today shows the numbers of an earlier visit while it asks again", async ()
   expect(screen.queryByText(/^Loading/)).toBeNull();
 });
 
-test("a workspace home keeps its sections and the counts that arrived when another part fails", async () => {
-  mount(<WorkspaceHome id="sourcing" />);
-  const list = screen.getByRole("list", { name: "Sourcing sections" });
+test("a workspace home keeps its links and the counts that arrived when another part fails", async () => {
+  mount(<WorkspaceHome id="explore" />);
+  const list = screen.getByRole("list", { name: "Explore sections" });
   expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(1);
   // No count is invented while the counts are on their way.
   expect(within(list).queryByText(/^\d/)).toBeNull();
-  (await asked("/suppliers")).answer({}, 500);
+  (await asked("/native-ranges")).answer({}, 500);
+  (await asked("/provenance-sites/map")).answer({}, 500);
   (await asked("/dashboard")).answer(today(17));
-  (await asked("/orders")).answer({ items: [], total: 6, offset: 0, limit: 1 });
   await waitFor(() => {
-    expect(within(list).getByText("6")).toBeInTheDocument();
+    expect(within(list).getByText(/with a confirmed WFO link/)).toBeVisible();
   });
   expect(
     await screen.findByText(
       "Some counts could not be loaded; the others are up to date.",
     ),
   ).toBeInTheDocument();
-  expect(screen.getByRole("list", { name: "Sourcing sections" })).toBe(list);
+  expect(screen.getByRole("list", { name: "Explore sections" })).toBe(list);
   expect(screen.getByRole("button", { name: "Retry counts" })).toBeEnabled();
 });
 

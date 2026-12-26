@@ -1,4 +1,6 @@
-import { ConnectionStatus, type Connection } from "./ConnectionStatus";
+import { ConnectionStatus } from "./ConnectionStatus";
+import { PersonButton } from "./PersonButton";
+import type { Connection } from "./useConnectionState";
 import { isLeavingPage } from "./shownPage";
 import {
   Fragment,
@@ -14,10 +16,11 @@ import {
 } from "react";
 
 import { useAppearance } from "../appearance/theme";
-import { BottomSheet } from "../components/BottomSheet";
 import { Icon } from "../components/Icon";
 import { isFreshDirectoryNavigation } from "../components/recordNavigation";
 import { ThemeControl } from "../components/ThemeControl";
+import { useMediaQuery } from "../components/useMediaQuery";
+import { TABLET_QUERY } from "../components/usePhoneWidth";
 import { CommandPalette } from "./CommandPalette";
 import { installBackButton } from "../mobile/backButton";
 import { lightHaptic } from "../mobile/haptics";
@@ -29,6 +32,7 @@ import {
   currentLink,
   destinationOfHash,
   isRecordSection,
+  isWorkspaceHome,
   phoneBarWorkspaces,
   workspaceHref,
   workspaceOf,
@@ -61,6 +65,9 @@ const NativeShareLayer = lazy(() =>
 );
 
 const panelPreferenceKey = "florabase.workbench.panel-collapsed.v1";
+// SHELL-NAV-001: a tablet starts with the panel closed and keeps its own choice, because the key
+// above already says "open" on every installation.
+const tabletPanelKey = "florabase.workbench.tablet-panel-open.v1";
 
 // Record pages (a specimen sheet) start with the panel collapsed so the record has the
 // width (M8 R1); Today (TODAY-PANEL-001) and "+ Record" have no section list to show. None of
@@ -71,11 +78,19 @@ const recordPagePattern =
 const isPlaced = (section: Section) =>
   !isRecordSection(section) && section !== "not-found";
 
-function readCollapsed() {
+function readPreference(key: string) {
   try {
-    return window.localStorage.getItem(panelPreferenceKey) === "true";
+    return window.localStorage.getItem(key) === "true";
   } catch {
     return false;
+  }
+}
+
+function storePreference(key: string, value: boolean) {
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch {
+    // The panel still works when browser preference storage is unavailable.
   }
 }
 
@@ -114,16 +129,13 @@ function WorkspaceLinks({
   section,
   hash,
   follow,
-  sheet = false,
 }: {
   workspace: Workspace;
   section: Section;
   hash: string;
   follow: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
-  /** The More sheet: one flat list, where the Settings overview reads "All settings". */
-  sheet?: boolean;
 }) {
-  const groups = sheet ? [] : (workspace.groups ?? []);
+  const groups = workspace.groups ?? [];
   const grouped = new Set(groups.flatMap((group) => group.destinations));
   const link = (item: Destination) => {
     const current = currentLink(item, section, hash);
@@ -139,11 +151,7 @@ function WorkspaceLinks({
           }}
         >
           <Icon name={item.icon} shell />
-          <span>
-            {sheet && item.section === "settings-overview"
-              ? t("workbenchShell.allSettings")
-              : item.label}
-          </span>
+          <span>{item.label}</span>
         </a>
         {item.children && (
           <ul className="wb-sublinks">
@@ -185,7 +193,7 @@ function WorkspaceLinks({
   );
 }
 
-/** A labelled list of plain links (Recent) inside the panel or a sheet. */
+/** A labelled list of plain links (Recent) inside the panel. */
 function LinkGroup({
   label,
   items,
@@ -280,12 +288,20 @@ export function WorkbenchShell({
   children: ReactNode;
 }) {
   const routeWorkspace = workspaceOf(section);
-  const [storedCollapsed, setCollapsed] = useState(readCollapsed);
-  const collapsed =
-    storedCollapsed ||
+  const [storedCollapsed, setCollapsed] = useState(() =>
+    readPreference(panelPreferenceKey),
+  );
+  const tablet = useMediaQuery(TABLET_QUERY);
+  const [tabletOpen, setTabletOpen] = useState(() =>
+    readPreference(tabletPanelKey),
+  );
+  const hasPanel = !(
     page.section === "dashboard" ||
     isRecordSection(page.section) ||
-    recordPagePattern.test(page.hash);
+    recordPagePattern.test(page.hash)
+  );
+  const pageHash = page.hash;
+  const collapsed = !hasPanel || (tablet ? !tabletOpen : storedCollapsed);
   const savedViews = useSavedViewLinks();
   // Recently opened section-level destinations in this session (never records,
   // never stored). Updated while rendering when the route changes.
@@ -311,8 +327,6 @@ export function WorkbenchShell({
     .slice(0, 4)
     .map((item) => ({ key: item.href, href: item.href, name: item.label }));
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [sheet, setSheet] = useState<"more" | null>(null);
-  const moreTrigger = useRef<HTMLButtonElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const railSearch = useRef<HTMLButtonElement>(null);
   const mobileSearch = useRef<HTMLButtonElement>(null);
@@ -402,6 +416,8 @@ export function WorkbenchShell({
   }, []);
 
   // MOBILE-UX-001: the phone section strip scrolls the current page's pill into view.
+  // Coming from a workspace home the strip is hidden until the new page is drawn, so the
+  // drawn page counts as well as the address.
   useLayoutEffect(() => {
     const container = strip.current;
     const current = container
@@ -418,9 +434,8 @@ export function WorkbenchShell({
     const pill = current.getBoundingClientRect();
     container.scrollLeft +=
       pill.left + pill.width / 2 - (box.left + box.width / 2);
-  }, [hash]);
+  }, [hash, pageHash]);
 
-  const pageHash = page.hash;
   // MOBILE-UX-001 scroll restoration: Back returns to where the page was left. Positions are
   // kept for this session only; forward navigation still starts at the top (App).
   const scrollPositions = useRef(new Map<string, number>());
@@ -482,12 +497,11 @@ export function WorkbenchShell({
   }, [pageHash]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(panelPreferenceKey, String(storedCollapsed));
-    } catch {
-      // The panel still works when browser preference storage is unavailable.
-    }
+    storePreference(panelPreferenceKey, storedCollapsed);
   }, [storedCollapsed]);
+  useEffect(() => {
+    storePreference(tabletPanelKey, tabletOpen);
+  }, [tabletOpen]);
 
   useEffect(() => {
     const open = (event: globalThis.KeyboardEvent) => {
@@ -509,7 +523,6 @@ export function WorkbenchShell({
       const recordKey =
         !demoReadOnly &&
         !paletteOpen &&
-        sheet === null &&
         event.key.toLowerCase() === "n" &&
         !event.metaKey &&
         !event.ctrlKey &&
@@ -532,7 +545,7 @@ export function WorkbenchShell({
     return () => {
       document.removeEventListener("keydown", open);
     };
-  }, [demoReadOnly, onNavigate, paletteOpen, sheet]);
+  }, [demoReadOnly, onNavigate, paletteOpen]);
 
   function openPalette(trigger: HTMLElement | null) {
     paletteReturn.current = trigger;
@@ -540,15 +553,31 @@ export function WorkbenchShell({
   }
 
   function openRecord() {
-    setSheet(null);
     onNavigate("#/record");
   }
 
   function follow(event: MouseEvent<HTMLAnchorElement>, href: string) {
     if (!plainClick(event)) return;
     event.preventDefault();
-    setSheet(null);
     onNavigate(href);
+  }
+
+  function hidePanel() {
+    if (tablet) setTabletOpen(false);
+    else setCollapsed(true);
+    window.setTimeout(() => railLinks.current[panel.id]?.focus(), 0);
+  }
+
+  /** The button that opened the panel goes away, so the panel's current link takes the focus. */
+  function showPanel() {
+    setTabletOpen(true);
+    window.setTimeout(() => {
+      const links = strip.current;
+      (
+        links?.querySelector<HTMLElement>('[aria-current="page"]') ??
+        links?.querySelector<HTMLElement>("a")
+      )?.focus();
+    }, 0);
   }
 
   const isRecordRoute = isRecordSection(section);
@@ -570,17 +599,19 @@ export function WorkbenchShell({
   const accountLabel = demoReadOnly
     ? `${signedInAs} (read-only)`
     : t("workbenchShell.signedInAs", { signedInAs });
-  // MOBILE-UX-001 phone bar: Today, Collection, Record, Activity and More (everything else).
+  // Phone bar: Today, Collection, Record, Activity and Explore; Settings is behind the person button.
   const barWorkspaces = workspaces.filter((workspace) =>
     phoneBarWorkspaces.includes(workspace.id),
   );
-  const moreWorkspaces = workspaces
-    .filter((workspace) => !phoneBarWorkspaces.includes(workspace.id))
-    .map((workspace) => visibleWorkspace(workspace, demoReadOnly));
-  const inMore = placed && !phoneBarWorkspaces.includes(routeWorkspace.id);
-  // Today, Record, and detail pages have no section strip on a phone (their header says where you are).
+  const personCurrent =
+    section === "you" ? ("page" as const) : currentOf("settings") && true;
+  // Today, Record, and detail pages have no section strip on a phone (their header says where you
+  // are); a workspace's own page and the Settings overview are the list themselves.
   const noStrip =
     page.section === "dashboard" ||
+    page.section === "settings-overview" ||
+    page.section === "you" ||
+    isWorkspaceHome(page.section) ||
     !isPlaced(page.section) ||
     recordPagePattern.test(pageHash);
   const canScan = isNativeShell() || !demoReadOnly;
@@ -666,8 +697,10 @@ export function WorkbenchShell({
                   className={`wb-tab${current ? " wb-tab--here" : ""}${workspace.id === "settings" ? " wb-tab--utility" : ""}`}
                   onClick={(event) => {
                     if (!plainClick(event)) return;
-                    // Today never shows the panel, so it leaves the preference alone.
-                    if (workspace.id !== "today") setCollapsed(false);
+                    // Today never shows the panel, so it leaves the preference alone; on a
+                    // tablet only "Show panel" opens it.
+                    if (workspace.id !== "today" && !tablet)
+                      setCollapsed(false);
                     follow(event, href);
                   }}
                 >
@@ -689,6 +722,18 @@ export function WorkbenchShell({
           >
             <Icon name="search" shell />
           </button>
+          {tablet && hasPanel && collapsed && (
+            <button
+              type="button"
+              className="wb-rail__show"
+              aria-controls="wb-panel"
+              aria-expanded={false}
+              onClick={showPanel}
+            >
+              <Icon name="menu" shell />
+              {t("workbenchShell.showPanel")}
+            </button>
+          )}
           {connection && (
             <ConnectionStatus connection={connection} follow={follow} />
           )}
@@ -712,15 +757,17 @@ export function WorkbenchShell({
                 onClick={() => {
                   // The Android app scans natively; the web opens the label-scan flow in #/record.
                   if (isNativeShell()) requestNativeScan();
-                  else {
-                    setSheet(null);
-                    onNavigate("#/record?flow=scan-label");
-                  }
+                  else onNavigate("#/record?flow=scan-label");
                 }}
               >
                 <Icon name="scan" shell />
               </button>
             )}
+            <PersonButton
+              connection={connection}
+              current={personCurrent}
+              follow={follow}
+            />
           </div>
         </div>
 
@@ -769,13 +816,7 @@ export function WorkbenchShell({
               <button
                 type="button"
                 className="button--quiet wb-collapse"
-                onClick={() => {
-                  setCollapsed(true);
-                  window.setTimeout(
-                    () => railLinks.current[panel.id]?.focus(),
-                    0,
-                  );
-                }}
+                onClick={hidePanel}
               >
                 {t("workbenchShell.hidePanel")}
               </button>
@@ -837,84 +878,7 @@ export function WorkbenchShell({
             </Fragment>
           );
         })}
-        <button
-          type="button"
-          ref={moreTrigger}
-          aria-current={inMore ? "page" : undefined}
-          aria-haspopup="dialog"
-          aria-expanded={sheet === "more"}
-          onClick={() => {
-            setSheet("more");
-          }}
-        >
-          <Icon name="more" shell />
-          {t("workbenchShell.more")}
-        </button>
       </nav>
-
-      {sheet === "more" && (
-        <BottomSheet
-          title={t("workbenchShell.more")}
-          className="wb-more"
-          returnFocusTo={moreTrigger}
-          onClose={() => {
-            setSheet(null);
-          }}
-          dismissOnRouteChange
-          footer={
-            !demoReadOnly && (
-              <button
-                type="button"
-                className="button--secondary wb-sign-out"
-                disabled={signingOut || signOutDisabled}
-                onClick={onSignOut}
-              >
-                {signingOut
-                  ? t("workbenchShell.signingOut")
-                  : t("workbenchShell.signOut")}
-              </button>
-            )
-          }
-        >
-          <p className="wb-account">{accountLabel}</p>
-          <div className="wb-more__quick">
-            <section
-              className="wb-more__tile wb-more__tile--appearance"
-              aria-label={t("workbenchShell.appearance")}
-            >
-              <ThemeControl />
-            </section>
-            {isNativeShell() && !demoReadOnly && (
-              <a
-                className="wb-more__tile"
-                href="#/account"
-                onClick={(event) => {
-                  follow(event, "#/account");
-                }}
-              >
-                <Icon name="calendar" />
-                {t("workbenchShell.reminders")}
-              </a>
-            )}
-          </div>
-          {moreWorkspaces.map((workspace) => (
-            <nav
-              key={workspace.id}
-              className="wb-more__group"
-              aria-label={workspace.label}
-            >
-              <h3 className="wb-more__title">{workspace.label}</h3>
-              <WorkspaceLinks
-                workspace={workspace}
-                section={section}
-                hash={hash}
-                follow={follow}
-                sheet
-              />
-            </nav>
-          ))}
-        </BottomSheet>
-      )}
 
       {exitHint && (
         <p className="wb-exit-hint" role="status">

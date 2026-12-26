@@ -2,6 +2,26 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Every screen without the More list (`SHELL-NAV-001`, `feat/shell-nav-001`)
+
+- The phone bar is Today, Collection, Record, Activity, Explore. Sourcing is no longer a workspace: Suppliers,
+  Orders, Acquisitions and Spending (`#/sourcing`, renamed) are Collection pages, and Collection has three groups.
+- New page `#/you` (You and this app), opened by the person button in the phone header; its badge replaces the
+  connection pill there. It reads nothing from the server and opens on an offline cold start, as does `#/explore`.
+- Up to 75rem the Collection, Activity and Explore pages show links before totals. From 48.01 to 75rem the side
+  panel starts closed, with its own stored choice and a Show panel button in the rail.
+- Built on `fix/phone-buttons`. No migration, API or dependency change, and no address changed.
+- The app asks the server again when a page falls back to saved copies and when `#/you` opens: before, a server
+  that stopped without a network event was still shown as connected.
+- Checks: whole frontend suite, lint, types, formatting, build and documentation links. In Chromium with showcase
+  data at 320, 360, 390, 820 and 1440 px, light and dark: no sideways overflow, Collection's links end above the
+  bar at 390 by 844, offline states, and both tours to the end at 360, 390, 820 and 1440 px. Not checked on a
+  phone.
+- Independent review: `#/you` came in a separate download, so a browser that had lost its server showed an empty
+  page; it is now part of the shell, and a style sheet that cannot be loaded shows the usual notice. On a phone
+  held sideways Show panel covered Explore; below 36rem of height (40rem with the connection indicator) the rail
+  scrolls instead.
+
 ## 2026-12-26 — Buttons on phones (`fix/phone-buttons`)
 
 - The System / Light / Dark control wrapped its words in the app's More sheet, where it shares a 360 px row

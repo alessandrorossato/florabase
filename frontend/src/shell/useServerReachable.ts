@@ -7,10 +7,13 @@ const RECHECK_MS = 30_000;
 
 /**
  * Whether the Florabase server answers. Asked when the app opens, when the device reports that its
- * network came or went, and every 30 s while there is no answer. The browser's own "offline" state
+ * network came or went, when `occasion` changes, and every 30 s while there is no answer. The browser's own "offline" state
  * is only a reason to ask: a server on the same machine or home network may still be reachable.
  */
-export function useServerReachable(enabled: boolean): {
+export function useServerReachable(
+  enabled: boolean,
+  occasion = "",
+): {
   reachable: boolean;
   checking: boolean;
   check: () => void;
@@ -45,7 +48,7 @@ export function useServerReachable(enabled: boolean): {
     return () => {
       controller.abort();
     };
-  }, [enabled, attempt]);
+  }, [enabled, attempt, occasion]);
 
   useEffect(() => {
     if (!enabled) return;

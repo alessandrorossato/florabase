@@ -15,7 +15,7 @@ const appearanceIcons: Record<Appearance, IconName> = {
  * One System / Light / Dark control for Settings and the workbench rail: a radio group
  * drawn as a segmented control (arrow keys, Home and End move and select, one tab stop).
  *
- * `compact` shows only the icons, for the rail and the phone's More sheet, where three words
+ * `compact` shows only the icons, for the side panel, where three words
  * do not fit; each button keeps its name for assistive technology and in a tooltip. Name the
  * group with `label`, or with `labelledBy` pointing at a visible heading or legend (a
  * surrounding fieldset legend does not name a nested radiogroup).

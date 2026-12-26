@@ -101,6 +101,7 @@
   }
 
   .wb-shell .wb-rail__search,
+  .wb-shell .wb-rail__show,
   .wb-shell .wb-tab,
   .wb-shell .wb-icon-button {
     position: relative;
@@ -137,16 +138,65 @@
     .wb-shell .wb-rail {
       position: relative;
     }
-    .wb-shell--collapsed .wb-rail__search {
+    .wb-shell--collapsed .wb-rail:not(:has(.wb-connection)) .wb-rail__search {
       position: absolute;
       inset-inline: var(--space-2);
       inset-block-end: calc(var(--space-3) + 3.5rem + var(--space-1));
     }
-    .wb-shell--collapsed .wb-rail:has(.wb-connection) .wb-rail__search {
-      inset-block-end: calc(var(--space-3) + 7rem + 2 * var(--space-1));
+    /* "Show panel" floats above Search in the same free space. */
+    .wb-shell .wb-rail:not(:has(.wb-connection)) .wb-rail__show {
+      position: absolute;
+      inset-inline: var(--space-2);
+      inset-block-end: calc(
+        var(--space-3) + 3.5rem + var(--control-height-touch) + 2 *
+          var(--space-1)
+      );
     }
     .wb-shell .wb-tab--utility {
       block-size: 3.5rem;
+    }
+  }
+  /* With the connection indicator under Settings the same space starts at a taller window. */
+  @media (min-width: 48.0625rem) and (min-height: 40rem) {
+    .wb-shell--collapsed .wb-rail:has(.wb-connection) .wb-rail__search {
+      position: absolute;
+      inset-inline: var(--space-2);
+      inset-block-end: calc(var(--space-3) + 7rem + 2 * var(--space-1));
+    }
+    .wb-shell .wb-rail:has(.wb-connection) .wb-rail__show {
+      position: absolute;
+      inset-inline: var(--space-2);
+      inset-block-end: calc(
+        var(--space-3) + 7rem + var(--control-height-touch) + 3 * var(--space-1)
+      );
+    }
+  }
+  /* A shorter window, such as a phone held sideways: the rail scrolls, nothing overlaps. */
+  @media (min-width: 48.0625rem) and (max-height: 39.99rem) {
+    .wb-shell .wb-rail {
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .wb-shell .wb-rail > * {
+      flex: none;
+    }
+    .wb-shell .wb-rail > .wb-rail__tabs {
+      flex: 1 0 auto;
+    }
+    /* Out of the scrolling rail, which would cut it off. */
+    .wb-shell .wb-connection .wb-connection__panel {
+      position: fixed;
+      inset-block-end: var(--space-3);
+      inset-inline-start: calc(var(--wb-rail) + var(--space-3));
+    }
+  }
+  /* Tablet only (SHELL-NAV-001): opens the panel that starts closed there. */
+  .wb-shell .wb-rail__show {
+    white-space: normal;
+  }
+  @media (max-width: 48rem) {
+    .wb-shell .wb-rail__show {
+      display: none;
     }
   }
   /* ASYNC-STATE-001: the one connection indicator, under Settings; nothing while all is well. */
@@ -192,6 +242,7 @@
   }
 
   .wb-shell .wb-rail__search:hover,
+  .wb-shell .wb-rail__show:hover,
   .wb-shell .wb-tab:hover,
   .wb-shell .wb-connection__button:hover,
   .wb-shell .wb-icon-button:hover {
@@ -342,26 +393,21 @@
     font: var(--type-small);
   }
   .wb-shell .wb-links,
-  .wb-sheet .wb-links,
-  .wb-shell .wb-sublinks,
-  .wb-sheet .wb-sublinks {
+  .wb-shell .wb-sublinks {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .wb-shell .wb-links,
-  .wb-sheet .wb-links {
+  .wb-shell .wb-links {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
     min-inline-size: 0;
   }
-  .wb-shell .wb-links > li,
-  .wb-sheet .wb-links > li {
+  .wb-shell .wb-links > li {
     min-inline-size: 0;
   }
-  .wb-shell .wb-link,
-  .wb-sheet .wb-link {
+  .wb-shell .wb-link {
     display: flex;
     align-items: center;
     gap: var(--space-3);
@@ -374,18 +420,15 @@
     font: var(--type-strong);
     text-decoration: none;
   }
-  .wb-shell .wb-link .control-icon,
-  .wb-sheet .wb-link .control-icon {
+  .wb-shell .wb-link .control-icon {
     color: var(--text-muted);
   }
-  .wb-shell .wb-sublinks,
-  .wb-sheet .wb-sublinks {
+  .wb-shell .wb-sublinks {
     margin: 2px 0 var(--space-1);
     padding-inline-start: 2.25rem;
     min-inline-size: 0;
   }
-  .wb-shell .wb-sublink,
-  .wb-sheet .wb-sublink {
+  .wb-shell .wb-sublink {
     display: flex;
     align-items: center;
     min-block-size: var(--control-height-compact);
@@ -395,22 +438,18 @@
     font: var(--type-small);
     text-decoration: none;
   }
-  .wb-shell :is(.wb-link, .wb-sublink):hover,
-  .wb-sheet :is(.wb-link, .wb-sublink):hover {
+  .wb-shell :is(.wb-link, .wb-sublink):hover {
     color: var(--text);
     background: var(--surface-hover);
   }
-  .wb-shell :is(.wb-link, .wb-sublink)[aria-current="page"],
-  .wb-sheet :is(.wb-link, .wb-sublink)[aria-current="page"] {
+  .wb-shell :is(.wb-link, .wb-sublink)[aria-current="page"] {
     color: var(--primary);
     background: var(--primary-subtle);
   }
-  .wb-shell .wb-link[aria-current="page"] .control-icon,
-  .wb-sheet .wb-link[aria-current="page"] .control-icon {
+  .wb-shell .wb-link[aria-current="page"] .control-icon {
     color: var(--primary);
   }
-  .wb-shell .wb-sublink[aria-current="page"],
-  .wb-sheet .wb-sublink[aria-current="page"] {
+  .wb-shell .wb-sublink[aria-current="page"] {
     font-weight: 600;
   }
   /* Recent: a quieter link group below the sections. */
@@ -426,7 +465,7 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-  /* Settings shows its pages by group; the phone strip keeps one line of links. */
+  /* Collection and Settings show their pages by group; the phone strip keeps one line of links. */
   .wb-link-group {
     margin-block-start: var(--space-3);
   }
@@ -506,13 +545,8 @@
   .wb-shell .wb-collapse {
     margin-inline-start: auto;
   }
-  .wb-shell .wb-sign-out,
-  .wb-sheet .wb-sign-out {
+  .wb-shell .wb-sign-out {
     inline-size: 100%;
-  }
-  .wb-sheet .wb-sign-out {
-    inline-size: auto;
-    margin-inline-start: auto;
   }
 
   /* Create menu popover (portalled to body, so not under .wb-shell). */
@@ -676,7 +710,8 @@
       block-size: auto;
       grid-template-columns: none;
     }
-    /* MOBILE-UX-001: a compact 52 px header: mark, where you are, Search and Scan. */
+    /* A compact 52 px header: where you are, Search, Scan and the person button. The plant mark
+       leaves it (SHELL-NAV-001): Today in the bar does the same and the title needs the room. */
     .wb-shell .wb-rail {
       flex-direction: row;
       align-items: center;
@@ -691,12 +726,7 @@
       margin: 0;
     }
     .wb-shell .wb-brand a {
-      justify-content: flex-start;
-      min-block-size: var(--control-height-touch);
-    }
-    .wb-shell .wb-brand__mark {
-      inline-size: 2rem;
-      block-size: 2rem;
+      display: none;
     }
     .wb-shell .wb-mobile-title {
       display: block;
@@ -720,30 +750,48 @@
     }
     .wb-shell .wb-mobilebar {
       display: flex;
+      flex: none;
       gap: var(--space-1);
       margin-inline-start: auto;
     }
+    /* The person button says it on a phone; the indicator stays mounted for its announcements. */
     .wb-shell .wb-connection {
-      margin-inline-start: auto;
-    }
-    .wb-shell .wb-connection + .wb-mobilebar {
-      margin-inline-start: 0;
-    }
-    .wb-shell .wb-connection__button {
-      flex-direction: row;
-      min-block-size: var(--control-height-touch);
-      padding-inline: var(--space-2);
-      border-color: transparent;
-    }
-    .wb-shell .wb-connection__panel {
-      position: fixed;
-      inset-block: calc(var(--wb-obscured-top) + var(--space-1)) auto;
-      inset-inline: var(--space-3);
-      inline-size: auto;
+      display: none;
     }
     .wb-shell .wb-icon-button {
       min-block-size: var(--control-height-touch);
       min-inline-size: var(--control-height-touch);
+    }
+    .wb-shell .wb-person[aria-current] {
+      color: var(--rail-text);
+      background: var(--rail-active-subtle);
+    }
+    .wb-shell .wb-person[aria-current] > .control-icon {
+      color: var(--rail-active);
+    }
+    .wb-shell .wb-person__badge {
+      position: absolute;
+      inset-block-start: 1px;
+      inset-inline-end: 1px;
+      display: grid;
+      place-items: center;
+      min-inline-size: 1.125rem;
+      block-size: 1.125rem;
+      padding-inline: 0.1875rem;
+      color: var(--on-primary);
+      background: var(--primary);
+      border-radius: 999px;
+      font: 700 0.6875rem/1 var(--font-ui);
+      font-variant-numeric: tabular-nums;
+    }
+    .wb-shell .wb-person__badge--offline {
+      padding: 0;
+      color: var(--rail-background);
+      background: var(--rail-text);
+    }
+    .wb-shell .wb-person__badge--offline .control-icon {
+      inline-size: 0.8125rem;
+      block-size: 0.8125rem;
     }
     .wb-shell .wb-panel,
     .wb-shell--collapsed .wb-panel {
@@ -1062,75 +1110,6 @@
   .wb-palette .wb-palette__context {
     font-family: var(--font-botanical);
     font-size: 0.9375rem;
-  }
-
-  /* MOBILE-UX-001 More sheet: account, quick Appearance and Reminders, everything off the bar. */
-  .wb-more .wb-account {
-    margin: 0 0 var(--space-3);
-    color: var(--text-muted);
-  }
-  .wb-more .wb-more__quick {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-    gap: var(--space-2);
-  }
-  .wb-more .wb-more__tile {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-block-size: var(--control-height-touch);
-    padding: var(--space-2) var(--space-3);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-normal);
-    font: var(--type-strong);
-    text-decoration: none;
-  }
-  /* Three 44px icons fit beside Reminders on a 360px phone. */
-  .wb-more .wb-more__tile--appearance {
-    justify-content: center;
-    padding-inline: 0;
-  }
-  .wb-more .wb-more__tile--appearance .segmented-control {
-    gap: 0;
-  }
-  .wb-more .wb-more__group {
-    margin-block-start: var(--space-4);
-  }
-  .wb-more .wb-more__title {
-    margin: 0 0 var(--space-1);
-    color: var(--text-muted);
-    font: var(--type-label);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .wb-more .wb-links,
-  .wb-more .wb-sublinks {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .wb-more .wb-link,
-  .wb-more .wb-sublink {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    min-block-size: var(--control-height-touch);
-    padding-inline: var(--space-2);
-    color: var(--text);
-    border-radius: var(--radius-small);
-    text-decoration: none;
-  }
-  .wb-more .wb-sublink {
-    padding-inline-start: calc(var(--space-2) + 1.5rem + var(--space-3));
-    color: var(--text-muted);
-  }
-  .wb-more :is(.wb-link, .wb-sublink)[aria-current="page"] {
-    color: var(--primary);
-    background: var(--primary-subtle);
-  }
-  .wb-more .wb-sign-out {
-    inline-size: 100%;
   }
 
   /* ASYNC-STATE-001: another page is on its way while this one stays; not for quick changes. */

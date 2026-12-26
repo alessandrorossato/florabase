@@ -285,6 +285,7 @@
     "MOBILE-004": "best-effort",
     "MOBILE-005": "best-effort",
     "MOBILE-006": "best-effort",
-    "POSTGRES-19-001": "release-work"
+    "POSTGRES-19-001": "release-work",
+    "SHELL-NAV-001": "best-effort"
   }
 }

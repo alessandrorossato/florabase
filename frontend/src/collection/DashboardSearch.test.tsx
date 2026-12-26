@@ -717,7 +717,7 @@ test("a Media search hit opens its exact asset and browser history restores sear
   ).toBeInTheDocument();
 });
 
-test("Orders and Suppliers share Sourcing search with exact Order deep links", async () => {
+test("Orders and Suppliers share one search group with exact Order deep links", async () => {
   setup((path) => {
     if (path.startsWith("/api/v1/search?"))
       return json({
@@ -751,7 +751,7 @@ test("Orders and Suppliers share Sourcing search with exact Order deep links", a
   const result = await screen.findByRole("link", { name: /PO-1/ });
   expect(result).toHaveAttribute("href", `#/orders/${id}`);
   expect(
-    screen.getByRole("heading", { name: "Sourcing", level: 3 }),
+    screen.getByRole("heading", { name: "Suppliers and orders", level: 3 }),
   ).toBeVisible();
   expect(result).toHaveTextContent("2026-10 · Nursery · EUR 42.50");
 });

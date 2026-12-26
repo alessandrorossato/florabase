@@ -104,7 +104,7 @@ type OrderRecord = Order | OrderDetail;
 type OrderTab = "overview" | "seed-lots" | "cuttings";
 
 const orderPage = {
-  eyebrow: t("orderScreen.sourcing"),
+  eyebrow: t("orderScreen.collection"),
   title: t("orderScreen.orders"),
   directory: true,
   titleId: "orders-title",
@@ -484,7 +484,7 @@ function OrderDetailView({
     >
       <RecordFrame
         breadcrumbs={[
-          { label: t("orderScreen.sourcing"), href: "#/dashboard" },
+          { label: t("orderScreen.collection"), href: "#/collection" },
           { label: t("orderScreen.orders"), href: "#/orders" },
           { label: orderTitle(order) },
         ]}
@@ -1413,7 +1413,7 @@ export function OrderScreen({
               eyebrow={t("orderScreen.purchaseOrder")}
               label={t("orderScreen.loadingOrder")}
               parents={[
-                { label: t("orderScreen.sourcing"), href: "#/dashboard" },
+                { label: t("orderScreen.collection"), href: "#/collection" },
                 { label: t("orderScreen.orders"), href: "#/orders" },
               ]}
               className="order-detail"

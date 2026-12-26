@@ -356,9 +356,13 @@ Every page of the Settings workspace is built from the parts in `frontend/src/se
   contextual `Create or record` overflow; `LifecycleStatus` owns compact textual chips; no idle
   Quick Preview column.
 - **Navigation and appearance**: primary workspaces are Today (Overview), Collection, Activity,
-  Explore, Sourcing, and Settings. The rail/More sheet and Settings → Appearance share one System / Light
-  / Dark segmented control and independent Botanical / Herbarium / Mineral palette radios. The rail and
-  More sheet show only its icons, each with an accessible name and tooltip; Settings adds the words.
+  Explore, and Settings; Collection's pages come in three groups (What you have, Where it is, Where it
+  came from). The phone bar holds the first four with Record in the centre, and the header's person
+  button opens `#/you` (You and this app). `WorkspaceHome` puts links before totals up to 75rem and
+  totals first above it, in DOM order. The side panel starts closed from 48.01 to 75rem. The side
+  panel, `#/you` and Settings → Appearance share one System / Light / Dark segmented control; Settings
+  adds the independent Botanical / Herbarium / Mineral palette radios. The side panel shows only the
+  control's icons, each with an accessible name and tooltip; the two pages add the words.
 - **Links and labels drawn as buttons** use `button-link button--primary|secondary|quiet`; `button` is
   not a class and leaves plain underlined text.
 - **Scaffolding**: `make ui-page NAME=<PascalCase> ARCHETYPE=directory|activity|record` runs
