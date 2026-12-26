@@ -34,10 +34,11 @@ under **Explore**:
   directly from the local index without copying them into your profile text.
 - **GBIF** online lookup: lets you explicitly search and confirm a GBIF reference link on a
   **Botanical identity** and save a regional occurrence density grid for one species at a time in
-  **Explore** → **Geography** → **Species distribution**. **Load from GBIF** (or **Refresh**) makes
-  at most six requests; afterwards the map opens from the saved grid without contacting GBIF. Five
-  colour classes show how many occurrence records fall in each cell (about 55 km wide at mid
-  latitudes); record density is not plant abundance and blank cells do not prove absence. Grids
+  **Explore** → **Geography** → **Species distribution**. **Load from GBIF** (or **Refresh**) sends
+  GBIF a series of small requests, more for a widespread species, and stops after about 25 seconds;
+  afterwards the map opens from the saved grid without contacting GBIF. Five colour classes, drawn as
+  smooth areas, show how many occurrence records fall in each cell (about 28 km wide at mid latitudes,
+  or 55 km in grids saved before `v0.1.0-beta.18`); record density is not plant abundance and blank cells do not prove absence. Grids
   older than 30 days are marked as possibly outdated, but are never refreshed automatically. With
   **Online sources** off the saved grid stays visible and **Refresh** is disabled. **Clear** removes
   the saved grid.
@@ -99,8 +100,10 @@ source off for the whole collection.
 
 The **About** tab of a botanical identity is there to read. It shows the Wikipedia article of the
 species in your first configured language that has one, arranged by topic. **On this page** jumps to
-a section, and sections Florabase does not recognise are under **More from the article**. For a
-cultivar, the tab shows the article about its species and says so.
+a section, and sections Florabase does not recognise are under **More from the article**. Sections
+are arranged by topic in English, Italian, French, German and Spanish; articles in other languages
+are complete but mostly under **More from the article**. For a cultivar, the tab shows the article
+about its species and says so.
 
 The article needs [online enrichment](#online-sources). Florabase saves it once on your server;
 after that the tab makes no request, and the app can show it offline. **Check for a newer version**
@@ -200,6 +203,15 @@ so existing confirmed WCVP links and applied native ranges stay valid without re
 
 To see the reference sources Florabase supports, what each one is used for, how it is reached, and
 its licence, open **Settings** → **Data sources** in the left rail.
+
+When a botanical identity is linked to Kew WCVP, Florabase also shows Kew's read-only synonyms on
+**Overview** under **Synonyms & former names** (collapsed to the first five, with **Show all**) and
+the countries where Kew lists the species as introduced in a separate **Introduced in** list and
+patterned layer on the identity's native-range map. Searching for any Kew synonym (such as
+*Lycopersicon esculentum* for tomato) finds the identity in global search, the Identities directory,
+and Enrichment. Everything comes from the local WCVP snapshot; identities linked earlier pick up
+the data at the next WCVP refresh (**Refresh all sources**). A link confirmed on an older Kew release
+stays as it is and shows none of this until you confirm it again on the installed release.
 
 <!-- TODO(DOC-04 screenshot): Settings Data sources screen showing the Sources in use table -->
 

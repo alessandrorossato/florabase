@@ -1,7 +1,7 @@
 # Guided CSV import and operator export
 
-> Summary: Guided CSV/XLSX import wizard, per-type CSV import, operator export (IMPORT-001/002), and
-> the full data export ZIP (DATA-EXPORT-001).
+> Summary: Guided CSV/XLSX import wizard, per-type CSV import, operator export (IMPORT-001/002/003),
+> and the full data export ZIP (DATA-EXPORT-001).
 
 Import one file and one record type at a time in **Tools → Import / Export**. The workspace provides a
 blank template, a valid example, and a field guide for each type. Fill the template with UTF-8 CSV,
@@ -23,9 +23,10 @@ saved records before retrying a batch.
 
 ## CSV conventions and bounds
 
-- All six formats use the blank-template headers; column order may change. Header capitalization and
-  surrounding whitespace are normalized. Duplicate, missing, and unknown headers are errors.
-  UTF-8 BOM and LF or CRLF are accepted.
+- All eight formats use the blank-template headers; column order may change. Required headers must
+  be present, while missing optional headers are treated as blank for every row. Header
+  capitalization and surrounding whitespace are normalized. Duplicate and unknown headers are
+  errors. UTF-8 BOM and LF or CRLF are accepted.
   Standard quoted commas and newlines work. Fully blank records are ignored; record numbers count
   CSV records beginning at 2, including blank records. Rows with missing/extra cells are errors.
 - The server reads at most **2 MiB** and accepts at most **2,000 nonblank data rows** per file.
@@ -57,36 +58,66 @@ saved records before retrying a batch.
   duplicates, but never for the same BotanicalIdentity name/cultivar tuple. Botanical identities
   allow Use existing only; collection records are create-only. The file, choices, and candidate
   state are bound to a 15-minute session confirmation. A changed candidate requires a new Preview.
-- Text on export that could begin a spreadsheet formula after leading whitespace (`=`, `+`, `-`,
-  `@`) receives a leading apostrophe. This protects spreadsheet opening while keeping the visible
-  text as faithful as practical. The protection is part of the exported cell; do not treat exports
-  as lossless re-import packages. Numeric, date, UUID, enum, and quantity cells are not altered.
+- On export, text columns (and export-only label columns) whose value begins with zero or more
+  apostrophes, optional spaces, and `=`, `+`, `-`, or `@` receive one leading apostrophe (`'`).
+  This protects spreadsheet opening while keeping the transformation invertible. On import (both
+  per-type CSV and the spreadsheet wizard), text and label-reference cells that start with `'`
+  followed by zero or more apostrophes, optional spaces, and `=`, `+`, `-`, or `@` have exactly one
+  leading apostrophe removed; any ordinary leading apostrophe (such as `'Borlotto'`) is left
+  untouched. Numeric, date, UUID, and controlled-value cells are never altered on export or import.
+- **What comes back on a CSV round trip and what does not:** exporting and re-importing into an
+  empty collection preserves the documented import columns of all eight kinds (including
+  formula-like text, accents, quotes, commas, and newlines), with the exceptions below. An export is
+  not ready to import as it is: references hold UUIDs of the old database, so first copy each
+  readable companion column into its reference column (for example `identity_label` into
+  `identity_ref`), then delete `record_ref` and the companion columns. What does **not** come back
+  as-is: `producer_plant_ref` and `producer_plant_group_ref` on seed lots (they accept only a UUID,
+  so leave them blank and set the producer again in the application), a `wfo_id` when the local WFO
+  reference is not ready or does not match, a parent Location whose name starts with `@` (it reads
+  as an `@import_key`; use its UUID), `record_ref` (exports emit the current UUID for identification, while re-importing into an
+  empty collection creates new UUIDs and re-importing an existing `record_ref` on create-only kinds
+  reports a conflict), file-local `import_key` on Locations (exported blank; re-import parent
+  Locations before children or assign local `@import_key` values), export-only companion columns
+  (`parent_path`, `identity_label`, `supplier_name`, `geographic_place_path`,
+  `provenance_site_name`, `location_path`, `order_reference` on seed lots, `producer_plant_label`,
+  and `producer_plant_group_label`, which are rejected as unknown headers if kept in an import CSV),
+  and data outside the CSV contract (photos, Events, Sowings, Harvests, Cuttings, operation
+  receipts, lineage, and users/sessions).
 - Blank templates contain only exact headers. Downloadable examples use those same headers and are
   validated through the ordinary parser and Preview in the documented import order. Quote fields
   with commas or newlines normally.
 
 ## Botanical identities
 
-| Column            | Requirement and accepted value                       | Example              |
-| ----------------- | ---------------------------------------------------- | -------------------- |
-| `scientific_name` | Required normalized taxon name, up to 255 characters | `Phaseolus vulgaris` |
-| `cultivar_name`   | Optional unquoted cultivar, up to 120 characters     | `Borlotto`           |
-| `common_name`     | Optional common name, up to 160 characters           | `Bean`               |
+| Column            | Requirement and accepted value                                                                      | Example                          |
+| ----------------- | --------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `scientific_name` | Required normalized taxon name, up to 255 characters                                                | `Phaseolus vulgaris`             |
+| `cultivar_name`   | Optional unquoted cultivar, up to 120 characters                                                    | `Borlotto`                       |
+| `common_name`     | Optional common name, up to 160 characters                                                          | `Bean`                           |
+| `authorship`      | Optional botanical taxon authorship, up to 255 characters                                           | `L.`                             |
+| `wfo_id`          | Optional World Flora Online taxon identifier (`wfo-` followed by 10 digits)                         | `wfo-0000192576`                 |
+| `synonyms`        | Optional operator-managed botanical synonyms separated by `\|`, each up to 255 characters           | `Phaseolus nanus`                |
+| `common_names`    | Optional multilingual common names separated by `\|`, optional `lang:` prefix (2-3 letter BCP 47)   | `it:Fagiolo\|en:Bean\|Common bean` |
+| `trade_name`      | Optional commercial or trade designation, up to 120 characters                                      | `Sweet Heart`                    |
+| `cultivar_group`  | Optional ICNCP cultivar group, up to 120 characters                                                 | `Capitata Group`                 |
 
 The scientific name **plus cultivar** is the case-insensitive domain identity. An exact existing
-tuple is shown directly in Preview. Use existing leaves any differing common name unchanged and
-shows that difference. A separate duplicate is prohibited. No taxonomy merge or correction occurs.
+tuple is shown directly in Preview. Use existing leaves any differing `common_name` unchanged and
+shows that difference, while missing `common_names` and `synonyms` may be added. A separate
+duplicate is prohibited. No taxonomy merge or correction occurs; `wfo_id` links only when the local
+WFO reference is ready and matches `scientific_name` (otherwise a non-blocking warning is shown).
 
 ## Suppliers
 
-| Column    | Requirement and accepted value                                              | Example               |
-| --------- | --------------------------------------------------------------------------- | --------------------- |
-| `name`    | Required name, up to 255 characters; names are not unique                   | `ABC Seeds`           |
-| `kind`    | Required: `seller`, `nursery`, `supermarket`, `person`, `exchange`, `other` | `seller`              |
-| `website` | Optional HTTP(S) URL, up to 2048 characters                                 | `https://example.org` |
-| `email`   | Optional email, up to 320 characters                                        | `seeds@example.org`   |
-| `phone`   | Optional contact number, up to 120 characters                               | empty                 |
-| `notes`   | Optional text, up to 20,000 characters; quoted newlines accepted            | empty                 |
+| Column                 | Requirement and accepted value                                              | Example               |
+| ---------------------- | --------------------------------------------------------------------------- | --------------------- |
+| `name`                 | Required name, up to 255 characters; names are not unique                   | `ABC Seeds`           |
+| `kind`                 | Required: `seller`, `nursery`, `supermarket`, `person`, `exchange`, `other` | `seller`              |
+| `website`              | Optional HTTP(S) URL, up to 2048 characters                                 | `https://example.org` |
+| `email`                | Optional email, up to 320 characters                                        | `seeds@example.org`   |
+| `phone`                | Optional contact number, up to 120 characters                               | `+39 055 123 4567`    |
+| `geographic_place_ref` | Optional GeographicPlace UUID or exact full path                            | `Europe → Italy`      |
+| `notes`                | Optional text, up to 20,000 characters; quoted newlines accepted            | empty                 |
 
 An exact existing Supplier name opens human-readable candidate choices with kind, contact details,
 and current/retired status. Use existing keeps all current values. Update existing uses the normal
@@ -96,22 +127,49 @@ the operator chooses the intended candidate; no first-match rule applies.
 
 ## Locations
 
-| Column         | Requirement and accepted value                                                           | Example             |
-| -------------- | ---------------------------------------------------------------------------------------- | ------------------- |
-| `import_key`   | Optional unique key within this file; required if another row uses it as parent          | `cabinet`           |
-| `name`         | Required physical Location name, up to 255 characters                                    | `Seed cabinet`      |
-| `parent_ref`   | Optional existing Location UUID/full exact path or `@import_key` in this file            | `@cabinet`          |
-| `usage_scopes` | Required: `plants`, `sowings`, `seed_lots`, or `harvest_inventory`, separated by a vertical bar; at least one | `seed_lots\|plants` |
+| Column         | Requirement and accepted value                                                                                                                 | Example             |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `import_key`   | Optional unique key within this file (`1-64` letters, digits, dots, underscores or hyphens); required if another row uses it as parent         | `cabinet`           |
+| `name`         | Required physical Location name, up to 255 characters                                                                                          | `Seed cabinet`      |
+| `parent_ref`   | Optional existing Location UUID/full exact path or `@import_key` in this file                                                                  | `@cabinet`          |
+| `usage_scopes` | Required: `plants`, `sowings`, `seed_lots`, `harvest_inventory`, `vegetative_lots`, or `propagation_attempts`, separated by `\|`; at least one | `seed_lots\|plants` |
 
 A child may precede its parent in the file. Preview detects missing or duplicate parent keys,
 cycles, and invalid scopes. Scopes do not inherit from parents. For example, a `cabinet` row can
 have an empty parent; a `drawer3` row can use `@cabinet`. Existing Location names need not be unique;
 an exact full path resolves one; repeated paths require a Preview choice. For a root or an existing
 parent, an exact same-name child offers Use existing or Create separate. UUID is an advanced fallback.
+All six `usage_scopes` (including `harvest_inventory`, `vegetative_lots`, and `propagation_attempts`)
+are supported by the in-app field guide, CSV import, and CSV export.
 
-Use `harvest_inventory` for stored harvested material. The in-app field guide
-and Location CSV export currently omit this scope. Verify it in Location details
-after Apply.
+## Provenance sites
+
+| Column                  | Requirement and accepted value                                                   | Example              |
+| ----------------------- | -------------------------------------------------------------------------------- | -------------------- |
+| `name`                  | Required Provenance site name, up to 255 characters                              | `Monte Baldo meadow` |
+| `geographic_place_ref`  | Optional GeographicPlace UUID or exact full path                                 | `Europe → Italy`     |
+| `latitude`              | Optional decimal WGS84 latitude between `-90` and `90`; requires `longitude`     | `45.730000`          |
+| `longitude`             | Optional decimal WGS84 longitude between `-180` and `180`; requires `latitude`   | `10.840000`          |
+| `coordinate_accuracy_m` | Optional non-negative accuracy radius in meters; requires `latitude`/`longitude` | `50`                 |
+| `notes`                 | Optional text, up to 20,000 characters; quoted newlines accepted                 | empty                |
+
+An exact existing Provenance site name opens candidate choices to Use existing (leaving current
+values unchanged) or Create separate.
+
+## Orders
+
+| Column            | Requirement and accepted value                                                | Example         |
+| ----------------- | ----------------------------------------------------------------------------- | --------------- |
+| `supplier_ref`    | Required existing Supplier UUID or exact name                                 | `ABC Seeds`     |
+| `ordered_on`      | Optional partial date (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`)                    | `2024-03-10`    |
+| `order_reference` | Optional supplier order number or reference, up to 255 characters             | `ORD-2024-01`   |
+| `total_price`     | Optional non-negative goods total (excluding shipping); requires `currency`   | `18.50`         |
+| `shipping_cost`   | Optional non-negative order-level shipping cost; requires `currency`          | `4.50`          |
+| `currency`        | Optional 3-letter ISO 4217 currency code; requires `total_price`/`shipping_cost` | `EUR`        |
+| `notes`           | Optional text, up to 20,000 characters; quoted newlines accepted              | empty           |
+
+Orders are create-only: an existing `record_ref` reports a conflict. `order_reference` is matched by
+`seed-lots` `order_ref` within the same Supplier.
 
 ## Seed lots
 
@@ -124,6 +182,7 @@ after Apply.
 | `producer_plant_ref`       | Optional existing Plant UUID, only for `collection_produced`; mutually exclusive with group producer                              | empty                          |
 | `producer_plant_group_ref` | Optional existing PlantGroup UUID, only for `collection_produced`                                                                 | empty                          |
 | `supplier_ref`             | Optional Supplier UUID or exact name; repeated names require a Preview choice                                                     | `ABC Seeds`                    |
+| `order_ref`                | Optional Order UUID or exact `order_reference` within the Supplier; ambiguous references open a Preview choice                    | `ORD-2024-01`                  |
 | `geographic_place_ref`     | Optional GeographicPlace UUID or exact full path                                                                                  | empty                          |
 | `provenance_site_ref`      | Optional ProvenanceSite UUID or exact unique name                                                                                 | empty                          |
 | `acquisition_date`         | Optional partial date                                                                                                             | `2024-05`                      |
@@ -136,18 +195,25 @@ after Apply.
 | `location_ref`             | Optional Location UUID or full exact path with `seed_lots` scope                                                                  | empty                          |
 | `lifecycle`                | `active`, `exhausted`, `discarded`, `lost`; empty means active                                                                    | `active`                       |
 | `notes`                    | Optional text up to 20,000 characters                                                                                             | empty                          |
+| `accession_number`         | Optional unique ITF2 accession number, up to 64 characters; explicit values never consume sequences                               | `2024-0001`                    |
+| `provenance_type`          | Optional ITF2 provenance type: `W`, `Z`, `G`, or `U` (defaults to `U` when other acquisition fields are filled)                   | `W`                            |
+| `received_on`              | Optional partial date when the acquisition was received                                                                           | `2024-03-15`                   |
+| `collector`                | Optional collector name, up to 200 characters                                                                                     | `A. Rossi`                     |
+| `collector_number`         | Optional collector's field number, up to 64 characters                                                                            | `AR-14`                        |
+| `permit_reference`         | Optional collection or import permit reference, up to 255 characters                                                              | `IT-2024-09`                   |
 
 Exact zero is valid only for exhausted lots. Quantity and dates retain their precision/certainty.
-Collection-produced producers must already exist and pass current lineage checks. Sowing import is
-excluded because the current Sowing and propagation operations have distinct accounting and
-receipt semantics; no historical operation receipt is fabricated here.
+Collection-produced producers must already exist and pass current lineage checks. Acquisition fields
+(`accession_number` through `permit_reference`) are refused on `collection_produced` or
+producer-linked lots. Sowing import is excluded because the current Sowing and propagation
+operations have distinct accounting and receipt semantics; no historical operation receipt is
+fabricated here.
 
-## Plants and Plant groups
+## Plants
 
-Both formats admit **direct-origin** legacy records only. No originating Sowing, extracted
-PlantGroup lineage, propagation accounting, or operation receipts are imported. The existing create
-services enforce normal domain validation. A Plant represents one individual and has no quantity.
-A PlantGroup is a managed group and may have exact, approximate, or unknown count.
+Direct-origin legacy records only. No originating Sowing, extracted PlantGroup lineage, propagation
+accounting, or operation receipts are imported. A Plant represents one individual and has no
+quantity.
 
 | Column                  | Requirement and accepted value                                                                                  | Example              |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------- |
@@ -160,14 +226,49 @@ A PlantGroup is a managed group and may have exact, approximate, or unknown coun
 | `provenance_site_ref`   | Optional ProvenanceSite UUID or exact unique name                                                               | empty                |
 | `collection_entry_date` | Optional partial date                                                                                           | `2023`               |
 | `location_ref`          | Optional Location UUID or exact full path with `plants` scope                                                   | empty                |
-| `quantity_value`        | PlantGroup only: nonnegative whole count, empty for unknown                                                     | `8`                  |
-| `quantity_certainty`    | PlantGroup only: `exact`, `approximate`, or `unknown`/empty                                                     | `approximate`        |
-| `lifecycle`             | Plant: `active`, `transferred`, `dead`, `lost`, `discarded`. Group additionally `completed`; empty means active | `active`             |
+| `lifecycle`             | `active`, `transferred`, `dead`, `lost`, `discarded`; empty means active                                        | `active`             |
 | `notes`                 | Optional text up to 20,000 characters                                                                           | empty                |
+| `accession_number`      | Optional unique ITF2 accession number, up to 64 characters; explicit values never consume sequences             | `2024-0001`          |
+| `provenance_type`       | Optional ITF2 provenance type: `W`, `Z`, `G`, or `U` (defaults to `U` when other acquisition fields are filled) | `W`                  |
+| `received_on`           | Optional partial date when the acquisition was received                                                         | `2024-03-15`         |
+| `collector`             | Optional collector name, up to 200 characters                                                                   | `A. Rossi`           |
+| `collector_number`      | Optional collector's field number, up to 64 characters                                                          | `AR-14`              |
+| `permit_reference`      | Optional collection or import permit reference, up to 255 characters                                            | `IT-2024-09`         |
 
-`reversed` and Plant `reintegrated` lifecycle values are assigned only by their owning operations.
-PlantGroup exact zero follows the current lifecycle rule. A `source_kind` or `direct_origin_kind`
-of `collection_produced` states the known direct origin kind; it does not invent parent lineage.
+`reversed` and `reintegrated` lifecycle values are assigned only by their owning operations.
+Acquisition fields are refused when `direct_origin_kind` is `collection_produced`.
+
+## Plant groups
+
+Direct-origin legacy records only. A PlantGroup is a managed group and may have an exact,
+approximate, or unknown count.
+
+| Column                  | Requirement and accepted value                                                                                  | Example              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `identity_ref`          | Required existing BotanicalIdentity UUID or exact tuple label                                                   | `Phaseolus vulgaris` |
+| `label`                 | Optional record label, up to 255 characters                                                                     | `South bed`          |
+| `direct_origin_kind`    | `purchased`, `gift_exchange`, `collection_produced`, `other`, `unknown`; empty means unknown                    | `unknown`            |
+| `direct_origin_detail`  | Optional up to 255 characters, only with `other`                                                                | empty                |
+| `supplier_ref`          | Optional Supplier UUID or exact name; repeated names require a Preview choice                                   | empty                |
+| `geographic_place_ref`  | Optional GeographicPlace UUID or exact full path                                                                | empty                |
+| `provenance_site_ref`   | Optional ProvenanceSite UUID or exact unique name                                                               | empty                |
+| `collection_entry_date` | Optional partial date                                                                                           | `2023`               |
+| `location_ref`          | Optional Location UUID or exact full path with `plants` scope                                                   | empty                |
+| `quantity_value`        | Optional nonnegative whole count, empty for unknown                                                             | `8`                  |
+| `quantity_certainty`    | `exact`, `approximate`, or `unknown`/empty                                                                      | `approximate`        |
+| `lifecycle`             | `active`, `transferred`, `dead`, `lost`, `discarded`, `completed`; empty means active                           | `active`             |
+| `notes`                 | Optional text up to 20,000 characters                                                                           | empty                |
+| `accession_number`      | Optional unique ITF2 accession number, up to 64 characters; explicit values never consume sequences             | `2024-0001`          |
+| `provenance_type`       | Optional ITF2 provenance type: `W`, `Z`, `G`, or `U` (defaults to `U` when other acquisition fields are filled) | `W`                  |
+| `received_on`           | Optional partial date when the acquisition was received                                                         | `2024-03-15`         |
+| `collector`             | Optional collector name, up to 200 characters                                                                   | `A. Rossi`           |
+| `collector_number`      | Optional collector's field number, up to 64 characters                                                          | `AR-14`              |
+| `permit_reference`      | Optional collection or import permit reference, up to 255 characters                                            | `IT-2024-09`         |
+
+`reversed` is assigned only by its owning operation. PlantGroup exact zero follows the current
+lifecycle rule. A `source_kind` or `direct_origin_kind` of `collection_produced` states the known
+direct origin kind; it does not invent parent lineage. Acquisition fields are refused when
+`direct_origin_kind` is `collection_produced`.
 
 ## Downloadable examples
 
@@ -175,13 +276,16 @@ The workspace provides one valid example CSV for every supported type. These fil
 from the same column list as the blank template and are exercised by the import Preview in tests.
 Import them in this order when using an empty collection:
 
-1. Botanical identities: `Acmella oleracea` with common name `Paracress`, and `Allium fistulosum`.
+1. Botanical identities: `Acmella oleracea` with common names `en:Paracress|it:Acmella`, and
+   `Allium fistulosum`.
 2. Suppliers: Unicode name `Cercatoridisemì`, canonical kind `nursery`.
 3. Locations: `Seed cabinet`, then `Drawer 3` using the local `@cabinet` parent key.
-4. Seed lots: a month-precision, approximate Paracress count using exact human-readable identity,
+4. Provenance sites: `Monte Baldo meadow` with WGS84 coordinates and accuracy.
+5. Orders: `ORD-2024-01` for `Cercatoridisemì` with goods total, shipping cost, and currency.
+6. Seed lots: a month-precision, approximate Paracress count using exact human-readable identity,
    Supplier, and Location references; a second lot with unknown quantity.
-5. Plants: one direct-origin Paracress specimen with a year-precision entry date.
-6. Plant groups: a direct-origin clump with a month-precision entry date and approximate count.
+7. Plants: one direct-origin Paracress specimen with a year-precision entry date.
+8. Plant groups: a direct-origin clump with a month-precision entry date and approximate count.
 
 The example records are illustrative collection data. Download a **blank template** for your own
 records; do not import examples into a live collection unless you want those sample records.
@@ -198,9 +302,11 @@ A concurrent edit invalidates the signed choice and requires a new Preview.
 
 Export routes require authentication and return deterministic UUID-sorted, UTF-8 CSV with a BOM for
 spreadsheet compatibility. Separate files preserve partial dates, quantity certainty, lifecycle,
-UUID relationships, and record type. Export adds `parent_path` for Locations, plus readable
+UUID relationships, and record type. Export adds `geographic_place_path` for Suppliers and
+Provenance sites, `parent_path` for Locations, `supplier_name` for Orders, plus readable
 `identity_label`, `supplier_name`, `geographic_place_path`, `provenance_site_name`, and
-`location_path` companion columns for collection records. SeedLot export also adds producer labels.
+`location_path` companion columns for collection records. SeedLot export also adds `order_reference`
+and `producer_plant_label` / `producer_plant_group_label`.
 The companion columns are export-only presentation; UUIDs remain authoritative and the export
 headers are intentionally different from import templates. Export does not include attachment
 binaries or secret material.
@@ -248,7 +354,7 @@ be imported back** (re-import is the planned `TRANSFER-001`; recovery uses
 
 ## Spreadsheet wizard (single-sheet CSV and XLSX)
 
-In addition to the six per-type CSV workflows above (which remain unchanged as the canonical
+In addition to the eight per-type CSV workflows above (which remain unchanged as the canonical
 round-trip import contract), Florabase provides a single-sheet spreadsheet import wizard for
 creating one collection record type per sheet (**Plants**, **Plant groups**, or **Seed lots**):
 
@@ -323,7 +429,7 @@ per-type CSV contract is additive-friendly from Florabase 1.0 onward:
   - `provenance-sites`: required `name`; optional `geographic_place_ref`, `latitude`, `longitude`,
     `coordinate_accuracy_m`, `notes`.
   - `orders`: required `supplier_ref`; optional `ordered_on`, `order_reference`, `total_price`,
-    `currency`, `notes`.
+    `shipping_cost`, `currency`, `notes`.
   - `seed-lots`: required `identity_ref`; optional `label`, `source_kind`, `source_detail`,
     `producer_plant_ref`, `producer_plant_group_ref`, `supplier_ref`, `order_ref`,
     `geographic_place_ref`, `provenance_site_ref`, `acquisition_date`, `harvest_date`,

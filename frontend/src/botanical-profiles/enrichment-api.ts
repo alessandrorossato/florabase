@@ -12,6 +12,13 @@ export type SourceStatus = components["schemas"]["SourceStatus"];
 export type WcvpTaxon = components["schemas"]["Taxon"];
 export type RangeArea = components["schemas"]["RangeArea"];
 export type RangeProposal = components["schemas"]["ProposalResponse"];
+export type KewIdentityDataResponse =
+  components["schemas"]["KewIdentityDataResponse"];
+export type KewSynonymResponse = components["schemas"]["KewSynonymResponse"];
+export type IntroducedCountryResponse =
+  components["schemas"]["IntroducedCountryResponse"];
+export type IntroducedUnplacedAreaResponse =
+  components["schemas"]["IntroducedUnplacedAreaResponse"];
 
 function path(identity: string) {
   return `/api/v1/botanical-identities/${encodeURIComponent(identity)}/native-range-enrichment`;
@@ -36,6 +43,16 @@ export function listRangeAreas(
   signal?: AbortSignal,
 ) {
   return requestJson<RangeArea[]>(`${path(identity)}/areas`, {
+    capability,
+    signal,
+  });
+}
+export function getWcvpKewData(
+  identity: string,
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+) {
+  return requestJson<KewIdentityDataResponse>(`${path(identity)}/kew-data`, {
     capability,
     signal,
   });

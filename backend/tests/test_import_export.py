@@ -25,6 +25,7 @@ from florabase.import_export.service import (
     quantity,
     safe_cell,
     template_csv,
+    unprotect_cell,
 )
 from florabase.locations.model import Location
 from florabase.plants.model import Plant, PlantGroup
@@ -257,10 +258,89 @@ def test_partial_dates_and_quantity_certainty() -> None:
 
 
 def test_formula_protection_only_touches_authored_text() -> None:
-    for text in ("=1+1", "+SUM(A1)", " -2+3", "@command"):
-        assert safe_cell(text, text_field=True) == "'" + text
+    for text in (
+        "=1+1",
+        "+SUM(A1)",
+        "+39 055 123 4567",
+        "-",
+        " -2+3",
+        "@command",
+        "'=x",
+        "''+1",
+        "' +1",
+        "'''@x",
+    ):
+        protected = safe_cell(text, text_field=True)
+        assert protected == "'" + text
+        assert unprotect_cell(protected, text_field=True) == text
+    for untouched in (
+        "'Borlotto'",
+        "'Borlotto",
+        "''abc",
+        "'",
+        "'''",
+        " '=x",
+        "Cercatoridisemì",
+        '"Quoted", comma\nline2',
+        "",
+    ):
+        assert safe_cell(untouched, text_field=True) == untouched
+        assert unprotect_cell(untouched, text_field=True) == untouched
     assert safe_cell("-2") == "-2"
     assert safe_cell("2024-05") == "2024-05"
+    assert safe_cell("'=x") == "'=x"
+    assert unprotect_cell("'-2") == "'-2"
+    assert unprotect_cell("'+1") == "'+1"
+    assert unprotect_cell("'2024-05") == "'2024-05"
+
+
+def test_parse_csv_unprotects_text_and_label_refs_once_and_ignores_typed_columns() -> None:
+    suppliers_csv = _data(
+        "suppliers",
+        [
+            {
+                "name": "'+39 Seeds",
+                "kind": "nursery",
+                "phone": "'+39 055 123 4567",
+                "notes": "''=x",
+                "geographic_place_ref": "'+Europe → Italy",
+            }
+        ],
+    )
+    rows = parse_csv(suppliers_csv, "suppliers")
+    assert rows[0][1]["name"] == "+39 Seeds"
+    assert rows[0][1]["phone"] == "+39 055 123 4567"
+    assert rows[0][1]["notes"] == "'=x"
+    assert rows[0][1]["geographic_place_ref"] == "+Europe → Italy"
+
+    # Typed columns (numbers, dates, UUIDs, controlled enums) are never unprotected.
+    sites_csv = _data(
+        "provenance-sites",
+        [{"name": "'@Site", "latitude": "'-12.5", "longitude": "'10.5"}],
+    )
+    site_rows = parse_csv(sites_csv, "provenance-sites")
+    assert site_rows[0][1]["name"] == "@Site"
+    assert site_rows[0][1]["latitude"] == "'-12.5"
+    assert site_rows[0][1]["longitude"] == "'10.5"
+
+    orders_csv = _data(
+        "orders",
+        [
+            {
+                "supplier_ref": "'+39 Seeds",
+                "ordered_on": "'2024-05",
+                "order_reference": "''+1",
+                "total_price": "'+10.00",
+                "currency": "'EUR",
+            }
+        ],
+    )
+    order_rows = parse_csv(orders_csv, "orders")
+    assert order_rows[0][1]["supplier_ref"] == "+39 Seeds"
+    assert order_rows[0][1]["order_reference"] == "'+1"
+    assert order_rows[0][1]["ordered_on"] == "'2024-05"
+    assert order_rows[0][1]["total_price"] == "'+10.00"
+    assert order_rows[0][1]["currency"] == "'EUR"
 
 
 def _data(kind: str, rows: list[dict[str, str]], *, include_record_ref: bool = False) -> bytes:

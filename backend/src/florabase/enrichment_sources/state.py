@@ -19,6 +19,9 @@ DEFAULT_ONLINE_LANGUAGES: tuple[str, ...] = ("en",)
 SCHEDULED_AT_KEY = "scheduled_at"
 # Owner decisions about WCVP areas; they live beside the outcome and outlast every new one.
 ACCEPTED_AREAS_KEY = "accepted_areas"
+# Kew WCVP introduced countries & unplaced areas; lives beside accepted_areas and outlasts
+# status/schedule updates.
+INTRODUCED_RANGES_KEY = "introduced_ranges"
 SCHEDULED_PENDING_TTL_SECONDS = 300
 WIKIDATA_ITEM_RE = re.compile(r"^Q[1-9][0-9]*$")
 
@@ -172,10 +175,40 @@ def set_accepted_areas(database: Session, identity_id: UUID, areas: dict[str, ob
     )
 
 
+def introduced_ranges(database: Session, identity_id: UUID) -> dict[str, object] | None:
+    """Stored Kew WCVP introduced-range snapshot for an identity, or None."""
+    found = _wcvp_details(database, identity_id).get(INTRODUCED_RANGES_KEY)
+    return dict(found) if isinstance(found, dict) else None
+
+
+def set_introduced_ranges(
+    database: Session, identity_id: UUID, payload: dict[str, object] | None
+) -> None:
+    details = _wcvp_details(database, identity_id)
+    details.pop(INTRODUCED_RANGES_KEY, None)
+    if payload is not None:
+        details[INTRODUCED_RANGES_KEY] = payload
+    values = {"details": details or None}
+    database.execute(
+        insert(EnrichmentSourceState)
+        .values(identity_id=identity_id, source_key="wcvp", **values)
+        .on_conflict_do_update(
+            index_elements=[EnrichmentSourceState.identity_id, EnrichmentSourceState.source_key],
+            set_=values,
+        )
+    )
+
+
 def record_state(database: Session, identity_id: UUID, key: str, result: SourceResult) -> None:
-    details = result.details
-    if key == "wcvp" and (accepted := accepted_areas(database, identity_id)):
-        details = (details or {}) | {ACCEPTED_AREAS_KEY: accepted}
+    details = dict(result.details) if result.details is not None else None
+    if key == "wcvp":
+        existing = _wcvp_details(database, identity_id)
+        if isinstance(existing.get(ACCEPTED_AREAS_KEY), dict) and existing[ACCEPTED_AREAS_KEY]:
+            details = (details or {}) | {ACCEPTED_AREAS_KEY: existing[ACCEPTED_AREAS_KEY]}
+        if (details is None or INTRODUCED_RANGES_KEY not in details) and isinstance(
+            existing.get(INTRODUCED_RANGES_KEY), dict
+        ):
+            details = (details or {}) | {INTRODUCED_RANGES_KEY: existing[INTRODUCED_RANGES_KEY]}
     values: dict[str, object] = {
         "status": result.status,
         "reason_code": normalize_reason_code(result.reason_code),

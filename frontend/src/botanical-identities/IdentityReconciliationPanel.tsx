@@ -887,12 +887,6 @@ export function IdentityReconciliationPanel({
           (item) => item.status_kind === "operator_synonym",
         )
       : [];
-  const sourceSynonyms =
-    state.status === "ready"
-      ? state.data.former_names.filter(
-          (item) => item.status_kind === "source_synonym",
-        )
-      : [];
   const historicalNames =
     state.status === "ready"
       ? state.data.former_names.filter(
@@ -1332,8 +1326,7 @@ export function IdentityReconciliationPanel({
             </div>
           )}
 
-          {(state.data.source_assessments.length > 0 ||
-            sourceSynonyms.length > 0) && (
+          {state.data.source_assessments.length > 0 && (
             <section
               aria-label={t(
                 "identityReconciliationPanel.sourceProvidedNamesAndAssessments",
@@ -1408,29 +1401,6 @@ export function IdentityReconciliationPanel({
                     </li>
                   );
                 })}
-                {sourceSynonyms.map((item) => (
-                  <li key={item.id} className="synonym-ledger-item">
-                    <div className="synonym-item-main">
-                      <span className={BADGE_LABELS.source_synonym.className}>
-                        {BADGE_LABELS.source_synonym.label}
-                      </span>{" "}
-                      <BotanicalName
-                        label={item.display_label}
-                        scientificName={item.scientific_name}
-                      />
-                      {t(
-                        "identityReconciliationPanel.valueWithSourceProvider",
-                        {
-                          value: item.authorship ? ` ${item.authorship}` : "",
-                          source_provider: item.source_provider,
-                          value2: item.source_version
-                            ? ` (${item.source_version})`
-                            : "",
-                        },
-                      )}
-                    </div>
-                  </li>
-                ))}
               </ul>
             </section>
           )}

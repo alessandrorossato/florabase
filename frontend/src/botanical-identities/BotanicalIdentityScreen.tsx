@@ -95,6 +95,10 @@ import {
   type BotanicalProfileResponse,
 } from "../botanical-profiles/api";
 import {
+  getWcvpKewData,
+  type KewIdentityDataResponse,
+} from "../botanical-profiles/enrichment-api";
+import {
   getIdentityCollection,
   type BotanicalIdentityCollectionResponse,
 } from "../collection/api";
@@ -126,6 +130,7 @@ import {
   identityErrorSpec,
   listBotanicalIdentities,
   listBotanicalIdentitySynonyms,
+  searchKewSynonymMatches,
   validationMessages,
   type BotanicalIdentityCreate,
   type BotanicalIdentityResponse,
@@ -248,6 +253,11 @@ function IdentityDetails({
   const [synonymRows, setSynonymRows] = useState<
     IdentityHistoricalNameResponse[]
   >([]);
+  const [kewData, setKewData] = useState<KewIdentityDataResponse | null>(null);
+  const [kewSynonymsExpandedId, setKewSynonymsExpandedId] = useState<
+    string | null
+  >(null);
+  const kewSynonymsExpanded = kewSynonymsExpandedId === identity.id;
   const [addingSynonym, setAddingSynonym] = useState(false);
   const [newSynonymName, setNewSynonymName] = useState("");
   const [synonymBusy, setSynonymBusy] = useState(false);
@@ -407,6 +417,21 @@ function IdentityDetails({
     };
   }, [identity.id, identity.updated_at, capability]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    void getWcvpKewData(identity.id, capability, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setKewData(data);
+      })
+      .catch(() => {
+        // Failure here never hides the owner's synonyms or native range.
+        if (!controller.signal.aborted) setKewData(null);
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [identity.id, identity.updated_at, capability, taxonomyAttempt]);
+
   async function saveQuickSynonym(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = newSynonymName.trim();
@@ -530,8 +555,21 @@ function IdentityDetails({
       counts.plant_groups.length +
       counts.harvests.length
     : undefined;
-  const hasSynonyms =
+  const kewSynonyms = kewData?.available ? (kewData.synonyms ?? []) : [];
+  const hasOwnerSynonyms =
     synonymRows.length > 0 || (identity.synonyms ?? []).length > 0;
+  const hasSynonyms = hasOwnerSynonyms || kewSynonyms.length > 0;
+  const kewSpeciesCaption =
+    kewData?.available &&
+    kewData.taxon_name &&
+    (Boolean(identity.cultivar_name) ||
+      kewData.taxon_name.trim().toLocaleLowerCase() !==
+        identity.scientific_name.trim().toLocaleLowerCase())
+      ? kewData.taxon_name
+      : null;
+  const visibleKewSynonyms = kewSynonymsExpanded
+    ? kewSynonyms
+    : kewSynonyms.slice(0, 5);
   const taxonomyLink = overviewMeta?.taxonomy?.link ?? null;
   const acceptedTaxon = taxonomyLink?.evidence.classification.at(-1);
   const nativeRanges = overviewMeta?.nativeRanges ?? null;
@@ -1057,7 +1095,8 @@ function IdentityDetails({
                                     </span>
                                   ))}
                                 </span>
-                              ) : addingSynonym ? null : (
+                              ) : addingSynonym ||
+                                kewSynonyms.length > 0 ? null : (
                                 <NotRecordedInline
                                   onAction={() => {
                                     setAddingSynonym(true);
@@ -1074,6 +1113,54 @@ function IdentityDetails({
                                 >
                                   {t("names.addSynonym")}
                                 </button>
+                              )}
+                              {kewSynonyms.length > 0 && (
+                                <div className="identity-kew-synonyms">
+                                  <p className="identity-kew-synonyms__heading">
+                                    {kewSpeciesCaption
+                                      ? t("names.fromKewSpecies", {
+                                          taxon: kewSpeciesCaption,
+                                        })
+                                      : t("names.fromKew")}
+                                  </p>
+                                  <ul className="identity-synonym-chips identity-synonym-chips--kew">
+                                    {visibleKewSynonyms.map((syn) => (
+                                      <li
+                                        key={syn.name}
+                                        className="identity-synonym-chip identity-synonym-chip--readonly"
+                                      >
+                                        <em>{syn.name}</em>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                  {kewSynonyms.length > 5 && (
+                                    <button
+                                      type="button"
+                                      className="ghost small"
+                                      aria-expanded={kewSynonymsExpanded}
+                                      onClick={() => {
+                                        setKewSynonymsExpandedId((prev) =>
+                                          prev === identity.id
+                                            ? null
+                                            : identity.id,
+                                        );
+                                      }}
+                                    >
+                                      {kewSynonymsExpanded
+                                        ? t("names.showFewerSynonyms")
+                                        : t("names.showAllSynonyms", {
+                                            count: kewSynonyms.length,
+                                          })}
+                                    </button>
+                                  )}
+                                  {kewData?.source?.version && (
+                                    <p className="identity-kew-synonyms__attribution">
+                                      {t("names.kewAttribution", {
+                                        version: kewData.source.version,
+                                      })}
+                                    </p>
+                                  )}
+                                </div>
                               )}
                               {addingSynonym && (
                                 <form
@@ -1939,12 +2026,63 @@ export function BotanicalIdentityScreen({
     loadAttempt,
   ]);
 
-  const filteredIdentities = useMemo(() => {
-    if (directory.status !== "ready") return [];
+  const [kewSynonymSearch, setKewSynonymSearch] = useState<{
+    query: string;
+    matches: Map<string, string>;
+  }>(() => ({ query: "", matches: new Map() }));
+
+  useEffect(() => {
+    const trimmed = filter.trim();
+    if (!authorized || trimmed.length < 2) {
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void searchKewSynonymMatches(trimmed, capability, controller.signal)
+        .then((rows) => {
+          if (!controller.signal.aborted) {
+            setKewSynonymSearch({
+              query: trimmed,
+              matches: new Map(
+                rows.map((row) => [row.identity_id, row.matched_name]),
+              ),
+            });
+          }
+        })
+        .catch(() => {
+          // Offline or failed lookup falls back cleanly to the client-side filter.
+          if (!controller.signal.aborted) {
+            setKewSynonymSearch({ query: trimmed, matches: new Map() });
+          }
+        });
+    }, 200);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [authorized, capability, filter]);
+
+  const kewSynonymMatches = useMemo(() => {
+    const trimmed = filter.trim();
+    return trimmed.length >= 2 && kewSynonymSearch.query === trimmed
+      ? kewSynonymSearch.matches
+      : new Map<string, string>();
+  }, [filter, kewSynonymSearch]);
+
+  const { filteredIdentities, localMatchIds } = useMemo(() => {
+    if (directory.status !== "ready") {
+      return { filteredIdentities: [], localMatchIds: new Set<string>() };
+    }
     const query = filter.trim().toLocaleLowerCase();
-    if (!query) return directory.identities;
-    return directory.identities.filter((identity) =>
-      [
+    if (!query) {
+      return {
+        filteredIdentities: directory.identities,
+        localMatchIds: new Set(directory.identities.map((item) => item.id)),
+      };
+    }
+    const localIds = new Set<string>();
+    for (const identity of directory.identities) {
+      const matched = [
         identity.display_label,
         identity.scientific_name,
         identity.cultivar_name,
@@ -1953,9 +2091,17 @@ export function BotanicalIdentityScreen({
         identity.common_name,
         ...(identity.common_names?.map((entry) => entry.name) ?? []),
         ...(identity.synonyms ?? []),
-      ].some((value) => value?.toLocaleLowerCase().includes(query)),
-    );
-  }, [directory, filter]);
+      ].some((value) => value?.toLocaleLowerCase().includes(query));
+      if (matched) localIds.add(identity.id);
+    }
+    return {
+      filteredIdentities: directory.identities.filter(
+        (identity) =>
+          localIds.has(identity.id) || kewSynonymMatches.has(identity.id),
+      ),
+      localMatchIds: localIds,
+    };
+  }, [directory, filter, kewSynonymMatches]);
   const orderedIdentities = sortDirectory(
     filteredIdentities,
     view.state.sort,
@@ -2401,6 +2547,13 @@ export function BotanicalIdentityScreen({
                           [
                             preferredCommonName(identity, activeLocale()),
                             identity.trade_name,
+                            !localMatchIds.has(identity.id) &&
+                            kewSynonymMatches.has(identity.id)
+                              ? t("names.kewSynonymMatch", {
+                                  name:
+                                    kewSynonymMatches.get(identity.id) ?? "",
+                                })
+                              : null,
                           ]
                             .filter(Boolean)
                             .join(" · ") || null

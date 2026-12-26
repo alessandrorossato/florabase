@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import io
 import zipfile
@@ -1398,3 +1399,118 @@ def test_values_named_by_the_wizard_help_are_accepted(
         ),
     )
     assert [(row.outcome, row.messages) for row in plan.rows] == [("ready", [])] * len(values)
+
+
+def test_wizard_unprotects_text_cells_once_and_never_typed_columns() -> None:
+    existing_identity = BotanicalIdentity(
+        id=uuid4(), scientific_name="=Hybridus", cultivar_name="+Red"
+    )
+    existing_location = Location(
+        id=uuid4(),
+        name="+Greenhouse",
+        parent_id=None,
+        supports_plants=True,
+        supports_sowings=True,
+        supports_seed_lots=True,
+    )
+    existing_supplier = Supplier(
+        id=uuid4(),
+        name="+39 Seeds",
+        kind=SupplierKind.NURSERY.value,
+    )
+    db = _FakeDatabase(
+        identities=[existing_identity],
+        locations=[existing_location],
+        suppliers=[existing_supplier],
+    )
+    buf = io.StringIO(newline="")
+    writer = csv.writer(buf, lineterminator="\r\n")
+    writer.writerow(
+        [
+            "Scientific name",
+            "Cultivar",
+            "Label",
+            "Location",
+            "Supplier",
+            "Notes",
+            "Collector",
+            "Extra phone",
+            "Entry date",
+            "Lifecycle",
+        ]
+    )
+    writer.writerow(
+        [
+            "'=Hybridus",
+            "'+Red",
+            "''=x",
+            "'+Greenhouse",
+            "'+39 Seeds",
+            "'- bullet\n'Borlotto'",
+            "'''+1",
+            "'+39 055 123 4567",
+            "2024-05",
+            "active",
+        ]
+    )
+    data = buf.getvalue().encode("utf-8")
+    plan = build_preview_plan(
+        _session(db),
+        data,
+        SheetImportOptions(
+            record_type="plants",
+            mapping=SheetImportMapping(
+                columns={
+                    "col_0": SheetImportField.SCIENTIFIC_NAME,
+                    "col_1": SheetImportField.CULTIVAR_NAME,
+                    "col_2": SheetImportField.LABEL,
+                    "col_3": SheetImportField.LOCATION,
+                    "col_4": SheetImportField.SUPPLIER,
+                    "col_5": SheetImportField.NOTES,
+                    "col_6": SheetImportField.COLLECTOR,
+                    "col_7": None,
+                    "col_8": SheetImportField.COLLECTION_ENTRY_DATE,
+                    "col_9": SheetImportField.LIFECYCLE,
+                },
+                append_unmapped_to_notes=True,
+            ),
+        ),
+        filename="exported.csv",
+    )
+    assert plan.can_apply is True
+    assert plan.identities[0].status == "matched"
+    assert plan.identities[0].matched_id == existing_identity.id
+    assert plan.locations[0].status == "matched"
+    assert plan.locations[0].matched_id == existing_location.id
+    assert plan.suppliers[0].status == "matched"
+    assert plan.suppliers[0].matched_id == existing_supplier.id
+    payload = plan.rows[0].payload
+    assert payload is not None
+    # Unprotected ONCE, not twice: "''=x" -> "'=x", "'''+1" -> "''+1".
+    assert payload["label"] == "'=x"
+    assert payload["notes"] == "- bullet\n'Borlotto'\nExtra phone: +39 055 123 4567"
+    assert payload["acquisition"]["collector"] == "''+1"
+
+    # Typed columns (dates, numbers, controlled values) must never be unprotected.
+    bad_buf = io.StringIO(newline="")
+    bad_writer = csv.writer(bad_buf, lineterminator="\r\n")
+    bad_writer.writerow(["Scientific name", "Quantity", "Entry date", "Lifecycle"])
+    bad_writer.writerow(["Aloe vera", "'-5", "'2024-05", "'active"])
+    bad_plan = build_preview_plan(
+        _session(_FakeDatabase()),
+        bad_buf.getvalue().encode("utf-8"),
+        SheetImportOptions(
+            record_type="plant-groups",
+            mapping=SheetImportMapping(
+                columns={
+                    "col_0": SheetImportField.SCIENTIFIC_NAME,
+                    "col_1": SheetImportField.QUANTITY_VALUE,
+                    "col_2": SheetImportField.COLLECTION_ENTRY_DATE,
+                    "col_3": SheetImportField.LIFECYCLE,
+                }
+            ),
+        ),
+        filename="bad.csv",
+    )
+    assert bad_plan.can_apply is False
+    assert bad_plan.rows[0].outcome == "invalid"

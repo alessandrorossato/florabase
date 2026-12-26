@@ -47,6 +47,8 @@ export type OperatorSynonymUpdate =
   components["schemas"]["OperatorSynonymUpdate"];
 export type IdentityHistoricalNameResponse =
   components["schemas"]["IdentityHistoricalNameResponse"];
+export type KewSynonymMatchResponse =
+  components["schemas"]["KewSynonymMatchResponse"];
 export type BotanicalIdentityUsageResponse =
   components["schemas"]["BotanicalIdentityUsageResponse"];
 export type IdentityUsageGroup = components["schemas"]["IdentityUsageGroup"];
@@ -142,6 +144,17 @@ export function listBotanicalIdentities(
   signal?: AbortSignal,
 ): Promise<BotanicalIdentityResponse[]> {
   return requestJson("/api/v1/botanical-identities", { capability, signal });
+}
+
+export function searchKewSynonymMatches(
+  q: string,
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+): Promise<KewSynonymMatchResponse[]> {
+  return requestJson(
+    `/api/v1/botanical-identities/kew-synonym-matches?q=${encodeURIComponent(q)}`,
+    { capability, signal },
+  );
 }
 
 export function getBotanicalIdentity(
