@@ -98,10 +98,14 @@ package for one architecture only, set `platforms` to `["linux/amd64"]` in `rele
 then build and join amd64 alone. A PostgreSQL version already published for both
 platforms is reused as it is. A version not yet published must be pinned for amd64 alone, under its own `.N`:
 the join refuses an index without a platform that its pin names. The capture workflow needs both platforms, so
-take that pin by hand, on native amd64, with `postgres/` and the new version in `release/inputs.json` committed: run
-`python3 scripts/beta_release.py postgres-identity` twice, require equal digests, and write them to
-`postgresql` in `release/inputs.json`, leaving only `linux/amd64` in the `platform_digests` of `postgresql`,
-`upstream` and `converter`.
+take that pin by hand, on native amd64:
+
+1. Change `postgres/`, and in `release/inputs.json` the `version` and the same version inside `reference`. Commit.
+2. Run this twice, with the pinned Buildx that also writes the published index, and require equal digests:
+   `python3 scripts/local-buildx.py -- python3 scripts/release-tools.py scripts/beta_release.py postgres-identity`.
+3. Write the index digest to `index_digest` and to the end of `reference`, and the platform digest to
+   `platform_digests`. Leave only `linux/amd64` in the `platform_digests` of `postgresql`, `upstream` and `converter`.
+
 Hosts on arm64 cannot update to such a release: say so in the release notes.
 
 ## Text of the release page
@@ -121,7 +125,7 @@ another version, then add the technical details of the build below it (`RELEASE.
 | SCAN/SMOKE (build) | Pinned Trivy vulnerability and secret verdicts, configuration and layer identities, BuildKit SBOMs and PostgreSQL CycloneDX, artifact-only migration, owner login and media smoke |
 | HANDOFF (build), HANDOFFS (join) | Files and SHA-256 of one platform; the join refuses a missing, altered or foreign handoff |
 | JOIN | One index per image with every platform image and attestation; the PostgreSQL index equals its pin |
-| VALIDATE ASSETS | Exact inventory of five files with sizes and SHA-256 digests, exact attestation subjects, draft request and upload verification, and a fresh version-absence check |
+| VALIDATE ASSETS | Exact inventory of the release files (one PostgreSQL SBOM per platform) with sizes and SHA-256 digests, exact attestation subjects, draft request and upload verification, and a fresh version-absence check |
 | PROMOTE | Verify each newly written version tag by digest and record each successful write. A running or failed write may have reached the registry |
 | ATTEST | Protected Actions issues provenance for the tested image indexes, manifest and bundle files. The runner records the action outcomes |
 | RELEASE | Create a private draft using the exact validated file list, verify its identity and uploaded asset digests, then mark it public as a prerelease |

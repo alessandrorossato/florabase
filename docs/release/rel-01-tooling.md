@@ -36,9 +36,7 @@ and `linux/arm64`). PostgreSQL retains its independent version and its pinned in
    `make release-preflight-local`. The command prints the directory holding the log, release
    assets, image smoke output, security reports and proposed publication request. It uses only
    disposable local registries to write and test images. It builds the platform of this computer only; the
-   hosted `rehearse` job builds and joins every platform. The generated Compose file refers to that
-   run's local registry. The protected workflow renders the public asset from the same template
-   with GHCR digest references.
+   hosted `rehearse` job builds and joins every platform.
 5. Compare `output/join/assets/release-manifest.json`,
    `output/candidate/diagnostics/image-smoke.log` and `output/join/diagnostics/publication-state.json`.
    The package, module, label and manifest versions should agree. Python package
