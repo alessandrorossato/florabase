@@ -2,6 +2,20 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — A burst of requests no longer locks the backend up (`fix/database-connection-wait`)
+
+- Cause, reproduced on a throwaway instance: authentication and the endpoint run as two worker-thread steps, and
+  the connection taken by the first is kept until the second ends. With about 50 or more simultaneous requests the
+  15 pooled connections were held by requests waiting for a thread, and the 40 threads by requests waiting for a
+  connection. Nothing moved until the 30-second pool timeout, then requests failed with 500 and the next ones
+  repeated it. Production runs the same code and could do the same; it recovered alone only once requests stopped.
+- Not the cause: requests abandoned by the client, checked with 150 of them, leave no connection behind.
+- Fix: at most 12 requests own a database session at once; the others wait without a thread or a connection. Three
+  connections stay free for exports, online enrichment and reference jobs.
+- Evidence, one CPU, eight simulated pages of 15 requests: before, 68 of 120 failed after 60 s; after, none of 240
+  failed and all ended in 4.6 s; twenty pages (600 requests) in 14.4 s. The new test fails without the limit.
+- FastAPI now refuses a request-scoped Session when the route is created, so that guard test asserts the refusal.
+
 ## 2026-12-26 — Batch `beta18-e`: PostgreSQL 19 with automatic conversion from 18
 
 - Source, on main after PR #333: `feat/postgres-19-final` (`feat/postgres-19` and the corrections from its review).
