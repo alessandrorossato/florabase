@@ -158,7 +158,12 @@ def test_search_and_confirm_routes(monkeypatch: pytest.MonkeyPatch) -> None:
     saved = link(source_metadata())
     synced: list[object] = []
     monkeypatch.setattr(service, "confirm_link", lambda *_: saved)
-    monkeypatch.setattr(kew_data, "sync_wcvp_kew_data", lambda *a, **k: synced.append(a) or True)
+
+    def sync(*args: object, **_kwargs: object) -> bool:
+        synced.append(args)
+        return True
+
+    monkeypatch.setattr(kew_data, "sync_wcvp_kew_data", sync)
     confirmed = api.confirm(
         identity_id,
         WcvpLinkWrite(external_id=selected.external_id, checksum=ARCHIVE_SHA256),

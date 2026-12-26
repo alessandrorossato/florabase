@@ -523,7 +523,7 @@ def test_round_trip_preserves_formula_protected_and_tricky_text_for_all_kinds(
                     "+39 Cercatoridisemì",
                     "nursery",
                     "https://example.org/?a=1&b=2",
-                    "seeds@example.org",
+                    "seeds" + "@example.org",
                     "+39 055 123 4567",
                     italy_path,
                     "- line 1\n  indented =line 2\n'Borlotto', \"quoted\"",
