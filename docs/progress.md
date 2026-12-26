@@ -10,7 +10,41 @@
   suppliers only. This default is a recommendation awaiting the owner's confirmation.
 - `GET /media-assets` gains `visibility` (default `all`) and `hidden_total`; Media saved views gain
   `visibility` (default `shown`).
+- An identity cover from an address is saved together with its image or not at all (`save_local_copy`):
+  a dead link used to leave a cover and an asset without a picture.
 - New identifier, proposed release class `best-effort`; for operator review.
+
+## 2026-12-26 — Batch `beta19-c`: the collection and the journal without a connection
+
+- Third beta.19 batch, two sources: `feat/offline-stage-1` (`OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`) and
+  `feat/reviewed-release-notes`, which contains `ci/arm64-capture`. One Alembic migration: `0067`.
+- The release page starts from a reviewed `release/notes/<version>.md`; publication refuses a missing one.
+- The PostgreSQL capture for `linux/amd64` and `linux/arm64` ran twice on GitHub's native runners with equal
+  digests, on commit `e78932d5`. It was a trial: nothing was pinned or published, releases stay
+  `linux/amd64` for now, and a new pin needs a new capture.
+- The conversion check from PostgreSQL 18 compared the two databases after the backend had applied its
+  migrations, so the first new migration made it fail. It now compares them before the backend starts.
+- Open for the release preparation: revision `0067` is accepted by the PostgreSQL 18 to 19 conversion in
+  the image source, but the published `19.0-alpine3.25-florabase.1` accepts `0066` only. Pin a new
+  packaging revision before beta.19, or record why `.1` stays.
+- After the offline review: space between a notice and the entries in Waiting to send, the usual buttons in
+  its edit dialog, and no second announcement of the offline notice when the connection comes back.
+- `OFFLINE-PACK-001` and `OFFLINE-ACTIONS-001` are `best-effort`; for operator review.
+
+## 2026-12-26 — `OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`: offline use, first stage
+
+- Server: `offline_details` (one compact answer for all record pages) and `offline_actions` (ledger,
+  migration `0067`), behind the `offline-details` and `offline-actions` capabilities.
+- App: `offline-pack/` (whole copy, photos, settings), `offline-actions/` and version 2 of the outbox;
+  Journal, Log care and Complete use it connected or not ([ADR 0029](decisions/0029-offline-copy-and-actions.md)).
+- Checked on an Android emulator in airplane mode against a UAT instance: cold start, a journal entry, a
+  completed activity and care for a place; each arrived once after reconnecting. The first two had also
+  survived closing the app.
+- Independent review: an entry edited or discarded while the queue was sending another one was still sent
+  as it was, and an edit left open could add it twice. Rows are now claimed and withdrawn in one step that
+  looks at what is stored. Also corrected: a sign-in that ends during a save, saving again after a lost
+  answer, a tab with the earlier app, a clock set back, and a refusal that may pass.
+- Open: photos on offline journal entries; a real phone with the owner's collection.
 
 ## 2026-12-26 — Batch `beta19-b`: new navigation, and plant articles that fill themselves
 

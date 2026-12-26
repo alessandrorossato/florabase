@@ -1,5 +1,6 @@
 """One Move for every material record: single record, bulk selection and QR scan (MOVE-001)."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -397,6 +398,13 @@ def recorded_since(database: Session) -> datetime | None:
 def history(database: Session, kind: MoveKind, record_id: UUID) -> MoveHistoryResponse:
     if database.get(MODELS[kind], record_id) is None:
         raise MoveNotFoundError(f"{kind}_not_found", f"{NOUNS[kind]} not found")
+    return histories(database, kind, [record_id])[record_id]
+
+
+def histories(
+    database: Session, kind: MoveKind, record_ids: Sequence[UUID]
+) -> dict[UUID, MoveHistoryResponse]:
+    """The movement history of several records of one kind."""
     locations = list_locations(database)
     paths = {row.id: display_path(row, locations) for row in locations}
 
@@ -405,52 +413,55 @@ def history(database: Session, kind: MoveKind, record_id: UUID) -> MoveHistoryRe
             return None
         return LocationSummary(id=location_id, display_path=paths.get(location_id, ""))
 
-    items: list[MoveHistoryEntry] = []
+    items: dict[UUID, list[MoveHistoryEntry]] = {record_id: [] for record_id in record_ids}
     if kind in {"plant", "plant_group"}:
         column = Event.plant_id if kind == "plant" else Event.plant_group_id
-        events = list(
-            database.scalars(
-                select(Event)
-                .where(column == record_id, Event.kind == EventKind.MOVEMENT.value)
-                .order_by(*_ordering(Event))
-            )
-        )
-        for index, event in enumerate(events):
-            destination = event.destination_location_id
-            assert destination is not None
-            # Derived for display: the previous (older) movement's destination.
-            older = events[index + 1].destination_location_id if index + 1 < len(events) else None
-            to_location = summary(destination)
-            assert to_location is not None
-            items.append(
-                MoveHistoryEntry(
-                    id=event.id,
-                    source="event",
-                    occurred_on=_partial(
-                        event.occurred_on_precision,
-                        event.occurred_on_year,
-                        event.occurred_on_month,
-                        event.occurred_on_day,
-                    ),
-                    from_location=summary(older),
-                    to_location=to_location,
-                    reason=event.notes,
-                    created_at=event.created_at,
-                    created_by=None,
+        events: dict[UUID, list[Event]] = {}
+        for event in database.scalars(
+            select(Event)
+            .where(column.in_(record_ids), Event.kind == EventKind.MOVEMENT.value)
+            .order_by(*_ordering(Event))
+        ):
+            target_id = event.plant_id if kind == "plant" else event.plant_group_id
+            assert target_id is not None
+            events.setdefault(target_id, []).append(event)
+        for target_id, moved in events.items():
+            for index, event in enumerate(moved):
+                destination = event.destination_location_id
+                assert destination is not None
+                # Derived for display: the previous (older) movement's destination.
+                older = moved[index + 1].destination_location_id if index + 1 < len(moved) else None
+                to_location = summary(destination)
+                assert to_location is not None
+                items[target_id].append(
+                    MoveHistoryEntry(
+                        id=event.id,
+                        source="event",
+                        occurred_on=_partial(
+                            event.occurred_on_precision,
+                            event.occurred_on_year,
+                            event.occurred_on_month,
+                            event.occurred_on_day,
+                        ),
+                        from_location=summary(older),
+                        to_location=to_location,
+                        reason=event.notes,
+                        created_at=event.created_at,
+                        created_by=None,
+                    )
                 )
-            )
     else:
         column = MATERIAL_COLUMNS[kind]
         rows = database.execute(
-            select(MaterialMovement, User.display_name, User.login_name)
+            select(MaterialMovement, column, User.display_name, User.login_name)
             .outerjoin(User, User.id == MaterialMovement.created_by_user_id)
-            .where(column == record_id)
+            .where(column.in_(record_ids))
             .order_by(*_ordering(MaterialMovement))
         ).all()
-        for row, display_name, login_name in rows:
+        for row, target_id, display_name, login_name in rows:
             to_location = summary(row.to_location_id)
             assert to_location is not None
-            items.append(
+            items[target_id].append(
                 MoveHistoryEntry(
                     id=row.id,
                     source="movement",
@@ -469,4 +480,7 @@ def history(database: Session, kind: MoveKind, record_id: UUID) -> MoveHistoryRe
             )
     # Plant and PlantGroup history is their movement Events, which predate MOVE-001.
     since = None if kind in {"plant", "plant_group"} else recorded_since(database)
-    return MoveHistoryResponse(items=items, recorded_since=since)
+    return {
+        record_id: MoveHistoryResponse(items=found, recorded_since=since)
+        for record_id, found in items.items()
+    }

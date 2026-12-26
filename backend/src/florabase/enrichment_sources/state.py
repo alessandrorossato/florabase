@@ -58,7 +58,13 @@ def current_wikidata_item(
 
     An item found for an earlier name, or before the name was recorded, counts as missing.
     """
-    row = database.get(EnrichmentSourceState, (identity.id, "wikidata"))
+    return wikidata_item(database.get(EnrichmentSourceState, (identity.id, "wikidata")), identity)
+
+
+def wikidata_item(
+    row: EnrichmentSourceState | None, identity: BotanicalIdentity
+) -> dict[str, object] | None:
+    """``current_wikidata_item`` from the source's stored outcome."""
     if row is None or not isinstance(row.details, dict):
         return None
     if row.details.get("scientific_name") != identity.scientific_name:

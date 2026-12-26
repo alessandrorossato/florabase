@@ -54,7 +54,9 @@ import { DirectorySearch } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { BulkCareDialog, BulkCareSuccessNotice } from "../bulk/BulkCare";
-import type { BulkCareApplyResponse } from "../bulk/careApi";
+import type { CareResult } from "../bulk/careApi";
+import { useLookOnly } from "../components/lookOnly";
+import { useActionSaver } from "../offline-actions/useActions";
 import {
   createLocation,
   deleteLocation,
@@ -516,10 +518,12 @@ export function LocationScreen({
     Boolean(initialId) &&
       (initialEdit || isLocationEditHash(window.location.hash)),
   );
+  const lookOnly = useLookOnly();
+  const canQueue = useActionSaver() !== null;
   const [careDialogForId, setCareDialogForId] = useState<string | null>(null);
   const [careResult, setCareResult] = useState<{
     locationId: string;
-    response: BulkCareApplyResponse;
+    response: CareResult;
   } | null>(null);
   const readLocationTab = (): "overview" | "contents" =>
     new URLSearchParams(window.location.hash.split("?", 2)[1] ?? "").get(
@@ -1271,6 +1275,18 @@ export function LocationScreen({
                   <p className="record-empty">
                     {t("locationScreen.retiredLocationRemainsAvailableFor")}
                   </p>
+                )}
+                {lookOnly && canQueue && !selected.retired_at && (
+                  <button
+                    type="button"
+                    className="button--secondary"
+                    onClick={() => {
+                      setCareResult(null);
+                      setCareDialogForId(selected.id);
+                    }}
+                  >
+                    {t("locationScreen.logCareForEverythingHere")}
+                  </button>
                 )}
                 {careResult?.locationId === selected.id && (
                   <BulkCareSuccessNotice

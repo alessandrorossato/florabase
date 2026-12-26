@@ -1,7 +1,7 @@
 """Let a photo be left out of the Media gallery (MEDIA-HIDE-001).
 
 Revision ID: 20261226_0068
-Revises: 20261224_0066
+Revises: 20261226_0067
 """
 
 from collections.abc import Sequence
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "20261226_0068"
-down_revision: str | None = "20261224_0066"
+down_revision: str | None = "20261226_0067"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

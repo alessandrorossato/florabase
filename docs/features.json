@@ -3282,6 +3282,41 @@
       "status": "implemented"
     },
     {
+      "id": "OFFLINE-PACK-001",
+      "category": "ui",
+      "description": "The Android app keeps the whole collection on the phone, with small photos, so every item can be read without a connection",
+      "acceptance_criteria": [
+        "GET /api/v1/offline/details returns what the record pages need for every record in one answer; the app keeps it with the lists in IndexedDB per server and user and builds the ordinary read answers from it",
+        "A contract test on golden data compares every answer built from the copy with the server's for every record; what the copy does not have is reported as missing, never guessed",
+        "An update is written beside the copy in use and replaces it only when complete; it runs when the copy is 6 hours old or 15 minutes after a change; photos stay within 300 MB and use Wi-Fi only unless allowed",
+        "The copy is deleted at sign-out, on a server change, when the session has ended and when switched off, and is not used after 30 days without the server; You and this app shows its age, updates it and switches it off",
+        "The browser and the read-only demo keep no such copy; a server without the offline-details capability leaves OFFLINE-READ-001 as it was"
+      ],
+      "dependencies": [
+        "OFFLINE-READ-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "OFFLINE-ACTIONS-001",
+      "category": "collection",
+      "description": "Journal entries, care and completed activities can be recorded without a connection and reach the server exactly once",
+      "acceptance_criteria": [
+        "POST /api/v1/offline-actions applies one action under its Idempotency-Key through the existing services; the key, the change and the stored answer commit together, a repeated request returns the first answer, and a key reused for something else is refused",
+        "The forms write the action to the outbox before sending it, connected or not, so a connection lost before, during or after the save leaves exactly one entry; an action that may have been sent is not edited before the server answers and is discarded only after a warning; an edit or discard while the queue is sending never lets the old entry through",
+        "An activity already completed stays as it is and its notes can become a journal entry; care skips and names plants that are gone or inactive; other changes met on the server move the entry to Waiting to send with what can be done",
+        "Waiting entries show on the plant's Journal, Today and Schedule and are never drawn twice; existing waiting captures survive the outbox upgrade",
+        "Migration 0067 adds the offline_actions ledger with a safe downgrade; the read-only demo refuses the endpoint and older servers and apps keep working"
+      ],
+      "dependencies": [
+        "FIELD-OUTBOX-001",
+        "OFFLINE-PACK-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "KPI-NO-REMOUNT-001",
       "category": "ui",
       "description": "Counts that do not flash and overview follow-ups: keep per-key detail count caches, render KPI counts in fixed-width tabular-nums slots, remove remount keys on Plant, Sowing, SeedLot and same-section App navigation with explicit state resets, clear overview caches on write/sign-out/expiry, and clear stale day-scoped Today lists after midnight failures",

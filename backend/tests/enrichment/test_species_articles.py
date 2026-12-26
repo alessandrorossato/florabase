@@ -616,8 +616,17 @@ def _database(
         return identity if model is BotanicalIdentity else None
 
     database.get.side_effect = get
-    database.execute.return_value = [(article, "Q1") for article in articles or []]
+    database.execute.return_value = _read(*((article, "Q1") for article in articles or []))
+
+    def scalars(statement: Any) -> list[Any]:
+        return list((notes or {}).values()) if "identity_notes" in str(statement) else []
+
+    database.scalars.side_effect = scalars
     return database
+
+
+def _read(*articles: tuple[SpeciesArticle, str | None]) -> list[tuple[Any, ...]]:
+    return [(article, IDENTITY_ID, "Acer palmatum", item) for article, item in articles]
 
 
 def test_about_prefers_the_first_configured_language_and_names_the_species_article() -> None:
@@ -645,7 +654,7 @@ def test_about_prefers_the_first_configured_language_and_names_the_species_artic
     assert with_removed_auto.other_articles == []
 
     db_with_picked = _database()
-    db_with_picked.execute.return_value = [(_article("it"), "Q1"), (_article("fr"), None)]
+    db_with_picked.execute.return_value = _read((_article("it"), "Q1"), (_article("fr"), None))
     with_removed_picked = get_identity_about(db_with_picked, IDENTITY_ID)
     assert with_removed_picked.article is not None
     assert with_removed_picked.article.language == "fr"

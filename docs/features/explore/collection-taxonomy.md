@@ -203,5 +203,5 @@ other domain state. Downgrade takes an exclusive writer lock and refuses if conf
 preventing loss of operator review evidence. No migration occurs at app startup.
 
 [Implementation and UAT evidence](../../archive/TAXONOMY-003/taxonomy-003-handoff.md). Broad cross-application product/visual
-review remains a future operator checkpoint. TAXONOMY-001/002, PHYLOGENY-001, BOTANY-003/004 and
-ENRICHMENT-002 keep their separate planned ownership.
+review remains a future operator checkpoint. TAXONOMY-001/002, PHYLOGENY-001 and BOTANY-003/004
+keep their separate planned ownership.

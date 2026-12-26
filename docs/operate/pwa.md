@@ -69,7 +69,8 @@ device with a screen lock and sign out on a shared one.
 | What | Where | Contents | Removed |
 | --- | --- | --- | --- |
 | **Read copy** (`READ-CACHE-001`, `OFFLINE-READ-001`) | IndexedDB | Responses of recent Today, directory and record reads with their journal and reference lists, up to about 40 million characters in total, oldest removed first. Image files are not included. | At sign-out, when the app changes server and whenever the app finds that the session has ended. A successful save marks them outdated. |
-| **Waiting to send** (`FIELD-OUTBOX-001`) | IndexedDB | Field captures and **Save for later** drafts with their photo, position and date. | Unsent entries stay until they are sent or you discard them, **also after sign-out**, which warns you first. Sent entries are pruned within about a day of use, or at sign-out. |
+| **Offline copy** (`OFFLINE-PACK-001`), Android app only | IndexedDB | The whole collection as text, and up to 300 MB of small photos. | At sign-out, when the app changes server, whenever the app finds that the session has ended, and when you switch it off. Not used after 30 days without the server. |
+| **Waiting to send** (`FIELD-OUTBOX-001`, `OFFLINE-ACTIONS-001`) | IndexedDB | Field captures and **Save for later** drafts with their photo, position and date; journal entries, care and completed activities. | Unsent entries stay until they are sent or you discard them, **also after sign-out**, which warns you first. Sent entries are pruned within about a day of use, or at sign-out. |
 | **Field capture lists** (`FIELD-OUTBOX-001`) | IndexedDB | Botanical identities and locations to choose from without a connection. | At sign-out. |
 | **Unfinished Field capture form** | `sessionStorage` | The text and position entered so far, not the photo. | When the capture is saved, or when the tab closes. |
 

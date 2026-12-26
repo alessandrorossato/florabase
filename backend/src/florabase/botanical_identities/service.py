@@ -1168,20 +1168,33 @@ def list_identity_synonyms(
     identity = database.get(BotanicalIdentity, identity_id)
     if identity is None:
         raise BotanicalIdentityNotFoundError
-    statement = (
+    return [
+        name
+        for name in recorded_names(database, [identity_id])[identity_id]
+        if status_kind is None or name.status_kind == status_kind
+    ]
+
+
+def recorded_names(
+    database: Session, identity_ids: Sequence[UUID]
+) -> dict[UUID, list[BotanicalIdentityName]]:
+    """The recorded names of several identities, oldest first, without those Kew lists."""
+    found: dict[UUID, list[BotanicalIdentityName]] = {
+        identity_id: [] for identity_id in identity_ids
+    }
+    for name in database.scalars(
         select(BotanicalIdentityName)
         .where(
-            BotanicalIdentityName.botanical_identity_id == identity_id,
+            BotanicalIdentityName.botanical_identity_id.in_(identity_ids),
             BotanicalIdentityName.status_kind != "source_synonym",
         )
         .order_by(
             BotanicalIdentityName.effective_from.asc(),
             BotanicalIdentityName.id.asc(),
         )
-    )
-    if status_kind is not None:
-        statement = statement.where(BotanicalIdentityName.status_kind == status_kind)
-    return list(database.scalars(statement))
+    ):
+        found[name.botanical_identity_id].append(name)
+    return found
 
 
 def search_kew_synonym_matches(

@@ -52,6 +52,7 @@ from florabase.native_range_enrichment.model import (
     NativeRangeRevision,
     WcvpLink,
 )
+from florabase.offline_actions.model import OfflineAction
 from florabase.orders.model import Order
 from florabase.plants.model import Plant, PlantGroup
 from florabase.provenance_sites.model import ProvenanceSite
@@ -109,6 +110,7 @@ assert MaterialMovement.__table__.metadata is target_metadata
 assert Acquisition.__table__.metadata is target_metadata
 assert AccessionSequence.__table__.metadata is target_metadata
 assert FieldCaptureIdempotency.__table__.metadata is target_metadata
+assert OfflineAction.__table__.metadata is target_metadata
 assert Cross.__table__.metadata is target_metadata
 assert ExternalParent.__table__.metadata is target_metadata
 assert ExternalTaxonLink.__table__.metadata is target_metadata

@@ -338,20 +338,20 @@ def test_cutting_directory_and_detail_routes_preserve_observations_and_unknown_c
     receipt_id = uuid7()
     records = {(VegetativeLot, lot.id): lot, (PropagationAttempt, attempt.id): attempt}
     database.get.side_effect = lambda model, key, **_: records.get((model, key))
-    database.scalars.side_effect = [[lot], [attempt], [observation]]
+    database.scalars.side_effect = [[lot], [attempt], [lot], [observation]]
     identity = BotanicalIdentity(id=identity_id, scientific_name="Salvia rosmarinus")
 
     def _execute_side_effect(stmt: object, *_args: object, **_kwargs: object) -> object:
         if "identifications" in str(stmt) or "acquisition" in str(stmt):
             mock_result = MagicMock()
             mock_result.all.return_value = []
+            mock_result.__iter__.return_value = iter([])
             return mock_result
+        if "operation_receipts" in str(stmt):
+            return [(attempt.id, receipt_id)]
         return [(attempt, identity)]
 
     database.execute.side_effect = _execute_side_effect
-    database.scalar.side_effect = lambda stmt, *_, **__: (
-        None if "identifications" in str(stmt) else receipt_id
-    )
     result = api.list_lots(
         reader,
         database,
@@ -370,18 +370,29 @@ def test_cutting_directory_and_detail_routes_preserve_observations_and_unknown_c
     assert detail.observations[0].rooted_count == 0
     assert detail.operation_receipt_id == receipt_id
 
-    plants = [Plant(id=uuid7(), lifecycle="active"), Plant(id=uuid7(), lifecycle="reversed")]
+    origin = {"originating_propagation_attempt_id": attempt.id}
+    plants = [
+        Plant(id=uuid7(), lifecycle="active", **origin),
+        Plant(id=uuid7(), lifecycle="reversed", **origin),
+    ]
     groups = [
-        PlantGroup(id=uuid7(), lifecycle="active", quantity_value=2, quantity_is_approximate=False),
-        PlantGroup(id=uuid7(), lifecycle="active", quantity_value=4, quantity_is_approximate=True),
-        PlantGroup(id=uuid7(), lifecycle="active"),
+        PlantGroup(
+            id=uuid7(),
+            lifecycle="active",
+            quantity_value=2,
+            quantity_is_approximate=False,
+            **origin,
+        ),
+        PlantGroup(
+            id=uuid7(), lifecycle="active", quantity_value=4, quantity_is_approximate=True, **origin
+        ),
+        PlantGroup(id=uuid7(), lifecycle="active", **origin),
     ]
     database.execute.side_effect = [
         [(plant, receipt_id) for plant in plants],
         [(group, None) for group in groups],
+        [(groups[0].id, 1)],  # An extracted individual from a rooted group.
     ]
-    database.scalar.side_effect = None
-    database.scalar.return_value = 1  # An extracted individual from a rooted group.
     summary = api.propagation_summary(attempt.id, reader, database)
     assert len(summary.offspring) == 5
     assert summary.exact_descendant_count == 4

@@ -3,6 +3,10 @@ import type { LocationResponse } from "../../locations/api";
 import type { SupportedImageMimeType } from "../../photos/imageValidation";
 import { getConfiguredServerUrl } from "../../auth/transport";
 import type {
+  OfflineActionRequest,
+  OfflineActionResult,
+} from "../../offline-actions/api";
+import type {
   FieldCaptureDraftCreate,
   FieldCaptureMaterial,
   FieldCaptureRequest,
@@ -13,7 +17,7 @@ export interface OutboxScope {
   readonly userId: string;
 }
 
-export type OutboxEntryKind = "capture" | "draft";
+export type OutboxEntryKind = "capture" | "draft" | "action";
 
 export type OutboxEntryStatus =
   "pending" | "sending" | "photo_pending" | "sent" | "needs_attention";
@@ -73,7 +77,38 @@ export interface DraftOutboxEntry extends OutboxEntryBase {
   readonly payload: FieldCaptureDraftCreate;
 }
 
-export type OutboxEntry = CaptureOutboxEntry | DraftOutboxEntry;
+/** Something done to existing records (OFFLINE-ACTIONS-001). Its id is its idempotency key. */
+export interface ActionOutboxEntry extends OutboxEntryBase {
+  readonly kind: "action";
+  readonly payloadVersion: 1;
+  readonly payload: OfflineActionRequest;
+  /** What it is about, for the list: the record, the place or the activity. */
+  readonly label: string;
+  /** It may have reached the server, so its content must not change under the same key. */
+  readonly attempted: boolean;
+  /** A form is waiting for the answer until then (ms): nobody else sends it or shows it. */
+  readonly heldUntil: number | null;
+  /** The form got its answer, so the list has nothing to report. */
+  readonly savedDirectly: boolean;
+  readonly result?: OfflineActionResult;
+}
+
+export type OutboxEntry =
+  CaptureOutboxEntry | DraftOutboxEntry | ActionOutboxEntry;
+
+/** Longer than a request may take: past this the form is gone and the queue takes over. */
+export const HELD_MS = 20_000;
+
+export function isHeld(entry: OutboxEntry, now = Date.now()): boolean {
+  return (
+    entry.kind === "action" &&
+    entry.status === "sending" &&
+    entry.heldUntil !== null &&
+    entry.heldUntil > now &&
+    // A clock set back must not hold an entry for longer than any form takes.
+    entry.heldUntil - now <= HELD_MS + 5_000
+  );
+}
 
 export type CachedReferenceIdentity = Pick<
   BotanicalIdentityResponse,

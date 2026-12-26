@@ -2816,6 +2816,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/offline-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit */
+        post: operations["submitOfflineAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offline-actions/by-key/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** By Key */
+        get: operations["getOfflineActionByKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offline/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Details
+         * @description The parts of each record's page that the collection lists do not carry, by record id.
+         */
+        get: operations["listOfflineDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/openapi-public.json": {
         parameters: {
             query?: never;
@@ -4821,6 +4875,20 @@ export interface components {
              */
             updated_at: string;
         };
+        /** AcquisitionDetails */
+        AcquisitionDetails: {
+            detail: components["schemas"]["AcquisitionDetail"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "acquisition";
+        };
         /** AcquisitionList */
         AcquisitionList: {
             /** Items */
@@ -6149,6 +6217,27 @@ export interface components {
              */
             kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot";
         };
+        /**
+         * CareAction
+         * @description Care for the records the phone showed, never for whatever is in a place by now.
+         */
+        CareAction: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "watering" | "feeding" | "treatment" | "repotting" | "pruning" | "observation" | "other";
+            /** Notes */
+            notes?: string | null;
+            occurred_on?: components["schemas"]["PartialDate"] | null;
+            /** Records */
+            records: components["schemas"]["BulkCareRecordReference"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "care";
+        };
         /** CascadeConflictDetail */
         CascadeConflictDetail: {
             /**
@@ -7224,6 +7313,21 @@ export interface components {
             /** Resulting Plant Id */
             resulting_plant_id?: string | null;
         };
+        /** EventDetails */
+        EventDetails: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "event";
+            /** Photos */
+            photos: (components["schemas"]["LocalPhotoResponse"] | components["schemas"]["ExternalImageResponse"])[];
+        };
         /**
          * EventKind
          * @enum {string}
@@ -8056,6 +8160,22 @@ export interface components {
              */
             status: "applied" | "reversed";
         };
+        /** HarvestDetails */
+        HarvestDetails: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "harvest";
+            /** Photos */
+            photos: (components["schemas"]["LocalPhotoResponse"] | components["schemas"]["ExternalImageResponse"])[];
+            primary_photo: components["schemas"]["PrimaryPhotoResponse"] | null;
+        };
         /** HarvestItemResponse */
         HarvestItemResponse: {
             /** Description */
@@ -8468,6 +8588,30 @@ export interface components {
              * @default 0
              */
             vegetative_lots: number;
+        };
+        /** IdentityDetails */
+        IdentityDetails: {
+            about: components["schemas"]["IdentityAboutResponse"];
+            /** Cover */
+            cover: (components["schemas"]["LocalCoverResponse"] | components["schemas"]["ExternalCoverResponse"]) | null;
+            /** Cover Hash */
+            cover_hash: string | null;
+            external_taxon_link: components["schemas"]["ExternalTaxonLinkResponse"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "botanical_identity";
+            /** Names */
+            names: components["schemas"]["IdentityHistoricalNameResponse"][];
+            /** Native Ranges */
+            native_ranges: components["schemas"]["BotanicalNativeRangeResponse"][];
+            profile: components["schemas"]["BotanicalProfileResponse"] | null;
         };
         /** IdentityEnrichmentDiagnosticsResponse */
         IdentityEnrichmentDiagnosticsResponse: {
@@ -9019,6 +9163,25 @@ export interface components {
              */
             state: "active" | "depleted";
         };
+        /** JournalEntryAction */
+        JournalEntryAction: {
+            event: components["schemas"]["EventCreate"];
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /**
+             * Target Kind
+             * @enum {string}
+             */
+            target_kind: "plant" | "plant_group";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "journal_entry";
+        };
         /** JournalRootingObservation */
         JournalRootingObservation: {
             /** Attempt Label */
@@ -9522,6 +9685,24 @@ export interface components {
         MaterialDeleteConflictResponse: {
             detail: components["schemas"]["MaterialDeleteConflictDetail"];
         };
+        /** MaterialDetails */
+        MaterialDetails: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            identifications: components["schemas"]["IdentificationHistoryResponse"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "plant" | "plant_group" | "seed_lot";
+            moves: components["schemas"]["MoveHistoryResponse"];
+            /** Photos */
+            photos: (components["schemas"]["LocalPhotoResponse"] | components["schemas"]["ExternalImageResponse"])[];
+            primary_photo: components["schemas"]["PrimaryPhotoResponse"] | null;
+        };
         /**
          * MaterialKind
          * @enum {string}
@@ -9867,6 +10048,84 @@ export interface components {
             /** Occurrence Status */
             occurrence_status: string;
         };
+        /** OfflineActionRequest */
+        OfflineActionRequest: {
+            /** Action */
+            action: components["schemas"]["JournalEntryAction"] | components["schemas"]["CareAction"] | components["schemas"]["ScheduleCompleteAction"];
+            /**
+             * Recorded At
+             * Format: date-time
+             * @description When the person saved the action, by the clock of the device.
+             */
+            recorded_at: string;
+        };
+        /** OfflineActionResponse */
+        OfflineActionResponse: {
+            /**
+             * Batch Id
+             * @description Undo handle of a care action.
+             */
+            batch_id?: string | null;
+            /**
+             * Entry Not Saved
+             * @description True when the activity was already completed elsewhere and the journal entry sent with this action was therefore not added.
+             * @default false
+             */
+            entry_not_saved: boolean;
+            /**
+             * Event Ids
+             * @description Journal entries this action added.
+             */
+            event_ids: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "applied" | "partly_applied" | "already_done";
+            /**
+             * Replayed
+             * @description True when this key was already accepted earlier.
+             * @default false
+             */
+            replayed: boolean;
+            /**
+             * Skipped
+             * @default []
+             */
+            skipped: components["schemas"]["SkippedRecord"][];
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "journal_entry" | "care" | "schedule_complete";
+        };
+        /** OfflineDetailsPage */
+        OfflineDetailsPage: {
+            /** Items */
+            items: (components["schemas"]["MaterialDetails"] | components["schemas"]["SowingDetails-Output"] | components["schemas"]["VegetativeLotDetails"] | components["schemas"]["PropagationAttemptDetails"] | components["schemas"]["HarvestDetails"] | components["schemas"]["SupplierDetails"] | components["schemas"]["OrderDetails"] | components["schemas"]["AcquisitionDetails"] | components["schemas"]["EventDetails"] | components["schemas"]["IdentityDetails"])[];
+            /** Next After */
+            next_after: string | null;
+        };
+        /** OfflineScheduleEvent */
+        OfflineScheduleEvent: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "observation" | "repotting" | "other";
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+        };
         /** OnlineEnrichmentPromptWrite */
         OnlineEnrichmentPromptWrite: {
             /** Enabled */
@@ -9983,6 +10242,20 @@ export interface components {
             vegetative_lots_offset: number;
             /** Vegetative Lots Total */
             vegetative_lots_total: number;
+        };
+        /** OrderDetails */
+        OrderDetails: {
+            detail: components["schemas"]["OrderDetailResponse"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "order";
         };
         /** OrderPage */
         OrderPage: {
@@ -11029,6 +11302,24 @@ export interface components {
              * Format: uuid
              */
             vegetative_lot_id: string;
+        };
+        /** PropagationAttemptDetails */
+        PropagationAttemptDetails: {
+            detail: components["schemas"]["PropagationAttemptDetail"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "propagation_attempt";
+            /** Photos */
+            photos: (components["schemas"]["LocalPhotoResponse"] | components["schemas"]["ExternalImageResponse"])[];
+            primary_photo: components["schemas"]["PrimaryPhotoResponse"] | null;
+            propagation: components["schemas"]["CuttingPropagationSummary"];
         };
         /** PropagationAttemptLineageNode */
         PropagationAttemptLineageNode: {
@@ -12203,6 +12494,21 @@ export interface components {
             /** Expected Version */
             expected_version: number;
         };
+        /** ScheduleCompleteAction */
+        ScheduleCompleteAction: {
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            event?: components["schemas"]["OfflineScheduleEvent"] | null;
+            seen_target: components["schemas"]["ScheduleTarget"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "schedule_complete";
+        };
         /** ScheduleEvent */
         ScheduleEvent: {
             /** Destination Location Id */
@@ -12581,7 +12887,7 @@ export interface components {
         SeedLotSowingTransitionCreate: {
             /** Source Adjustment */
             source_adjustment: components["schemas"]["NoSourceAdjustment"] | components["schemas"]["PartialSourceAdjustment"] | components["schemas"]["UseAllSourceAdjustment"];
-            sowing: components["schemas"]["SowingDetails"];
+            sowing: components["schemas"]["SowingDetails-Input"];
         };
         /** SeedLotSowingTransitionResponse */
         SeedLotSowingTransitionResponse: {
@@ -12948,6 +13254,26 @@ export interface components {
              */
             status: "matched" | "new" | "ambiguous" | "skipped" | "invalid";
         };
+        /** SkippedRecord */
+        SkippedRecord: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plant" | "plant_group";
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "missing" | "inactive";
+        };
         /** SourceAdjustment */
         SourceAdjustment: {
             /**
@@ -13291,7 +13617,7 @@ export interface components {
             sowing: components["schemas"]["SowingResponse"];
         };
         /** SowingDetails */
-        SowingDetails: {
+        "SowingDetails-Input": {
             /** Environment */
             environment?: string | null;
             /** Germinated Count */
@@ -13316,6 +13642,24 @@ export interface components {
             temperature_max_c?: number | string | null;
             /** Temperature Min C */
             temperature_min_c?: number | string | null;
+        };
+        /** SowingDetails */
+        "SowingDetails-Output": {
+            germination: components["schemas"]["SowingGerminationDetail"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "sowing";
+            moves: components["schemas"]["MoveHistoryResponse"];
+            /** Photos */
+            photos: (components["schemas"]["LocalPhotoResponse"] | components["schemas"]["ExternalImageResponse"])[];
+            propagation: components["schemas"]["SowingPropagationSummary"];
         };
         /** SowingGerminationDetail */
         SowingGerminationDetail: {
@@ -13663,6 +14007,22 @@ export interface components {
             /** Website */
             website: string | null;
         };
+        /** SupplierDetails */
+        SupplierDetails: {
+            detail: components["schemas"]["SupplierDetailResponse"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "supplier";
+            /** Photos */
+            photos: (components["schemas"]["LocalPhotoResponse"] | components["schemas"]["ExternalImageResponse"])[];
+        };
         /**
          * SupplierKind
          * @enum {string}
@@ -13848,7 +14208,7 @@ export interface components {
             /** Api Version */
             api_version: number;
             /** Capabilities */
-            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "demo-readonly")[];
+            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "offline-actions" | "offline-details" | "demo-readonly")[];
             /** Min Client Version */
             min_client_version: string;
             runtime_config: components["schemas"]["RuntimeConfigResponse"];
@@ -14496,6 +14856,25 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** VegetativeLotDetails */
+        VegetativeLotDetails: {
+            detail: components["schemas"]["VegetativeLotDetail"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            identifications: components["schemas"]["IdentificationHistoryResponse"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "vegetative_lot";
+            moves: components["schemas"]["MoveHistoryResponse"];
+            /** Photos */
+            photos: (components["schemas"]["LocalPhotoResponse"] | components["schemas"]["ExternalImageResponse"])[];
+            primary_photo: components["schemas"]["PrimaryPhotoResponse"] | null;
         };
         /** VegetativeLotLineageNode */
         VegetativeLotLineageNode: {
@@ -24919,6 +25298,161 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkLocationPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    submitOfflineAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfflineActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineActionResponse"];
+                };
+            };
+            /** @description Key used with another action, or the action no longer applies */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The record or planned activity was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description Another change was in the way; send the same key again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getOfflineActionByKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineActionResponse"];
+                };
+            };
+            /** @description No action was accepted with this key */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    listOfflineDetails: {
+        parameters: {
+            query: {
+                kind: "plant" | "plant_group" | "seed_lot" | "sowing" | "vegetative_lot" | "propagation_attempt" | "harvest" | "supplier" | "order" | "acquisition" | "event" | "botanical_identity";
+                after?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineDetailsPage"];
                 };
             };
             /** @description Validation Error */

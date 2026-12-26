@@ -313,14 +313,28 @@ pasted label links, USB scanners).
   record photo uploads and **Share to Florabase**, and falls back to the original file if the
   WebView cannot decode or encode the photo. A photo that already fits is uploaded unchanged.
 
-## Reading offline (`OFFLINE-READ-001`)
+## Reading and recording offline (`OFFLINE-READ-001`, `OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`)
 
-Without its server the app still opens Today, the workspace homes, the lists and the pages already
-opened on this device, from the copies it keeps in IndexedDB (`florabase-read-cache`; what is kept
+Without its server the app still opens Today, the workspace homes, the lists and every item of your
+collection, from the copies it keeps in IndexedDB (`florabase-read-cache` and
+`florabase-offline-pack`; what is kept
 and when it is removed is in [pwa.md](pwa.md#collection-data-kept-on-the-device)). A notice above
-the page gives the time of the oldest copy and offers **Try again**. Nothing can be changed in this
-state: a save fails as it does with an unreachable server and is not queued; only **Field capture**
-records offline. Photos are not kept, so placeholders are shown. With a very weak signal the app
+the page gives the time of the oldest copy and offers **Try again**. You can add journal
+entries, log care, complete activities and use **Field capture**; they wait under **Waiting to send**
+([ADR 0029](../decisions/0029-offline-copy-and-actions.md)). Nothing else can be changed in this state.
+
+The app updates its copy by itself: when you open it and the copy is more than 6 hours old, and 15 minutes
+after a change. **You and this app → Offline copy** shows when it was last updated, updates it at once and
+switches it off. Small photos are included, up to 300 MB, and download only on Wi-Fi unless you allow
+mobile data. The copy needs a server of `v0.1.0-beta.19` or later; with an older one only the pages you
+opened stay readable.
+
+**If you lose the phone,** revoke it in **Settings → Account → Connected devices**. The copy is deleted
+when the app next reaches the server. If it never does, the app stops showing the copy 30 days after its
+last contact, but the data is still on the phone, protected only by its screen lock. Entries not yet sent
+are lost with it.
+
+With a very weak signal the app
 waits at most 10 seconds for the server when it starts, then opens the copies.
 
 The app reconnects by itself: at once when the phone's connection comes back (this needs the

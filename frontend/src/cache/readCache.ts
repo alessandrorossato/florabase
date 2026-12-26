@@ -1,5 +1,22 @@
 import { adaptToDay, dayOfPath, sameQuestionAnyDay } from "./offlineDay";
+import {
+  countWrite,
+  EPOCH_KEY,
+  marks,
+  startNewEpoch,
+  WRITES_KEY,
+  type Marks,
+} from "./epoch";
+import { answer, done } from "./indexedDb";
 import { notesForThisPage, type PageNotes } from "./offlineCopies";
+import { isKnownAbsent } from "../offline-pack/absent";
+import {
+  packReader,
+  readablePack,
+  removeEveryPack,
+} from "../offline-pack/store";
+
+export { EPOCH_KEY, WRITES_KEY };
 
 /**
  * On-device read cache (READ-CACHE-001, OFFLINE-READ-001).
@@ -16,16 +33,10 @@ import { notesForThisPage, type PageNotes } from "./offlineCopies";
  * Two sets of reads are kept. Collection lists and records also answer on slow signal; the reads
  * around them (journal, photos list, reference data the lists need) answer only when the server
  * cannot be reached.
- *
- * Two small marks live in localStorage because they must take effect at once, while IndexedDB
- * works in the background: the epoch, replaced when the copies are deleted (a copy of another
- * epoch is never served, even before its deletion ends), and the number of writes so far (a copy
- * read before the last write is outdated).
+ * The marks that delete or outdate the copies at once are in epoch.ts.
  */
 
 const LEGACY_PREFIX = "florabase.readCache.v1:";
-export const EPOCH_KEY = "florabase.readCache.epoch";
-export const WRITES_KEY = "florabase.readCache.writes";
 const DB_NAME = "florabase-read-cache";
 export const GRACE_MS = 400;
 /** A few hundred records list in under 1 M characters; the budget holds a large collection. */
@@ -83,58 +94,8 @@ interface Copy {
   writes: number;
 }
 
-interface Marks {
-  epoch: string;
-  writes: number;
-}
-
-/** Stands in for the stored epoch when localStorage refused the new one. */
-let unsavedEpoch: string | null = null;
-
-/** Null where nothing is saved: without IndexedDB there are no copies to mark. */
-function marks(): Marks | null {
-  if (typeof indexedDB === "undefined") return null;
-  try {
-    const store = window.localStorage;
-    let epoch = unsavedEpoch ?? store.getItem(EPOCH_KEY);
-    if (!epoch) {
-      epoch = newEpoch();
-      store.setItem(EPOCH_KEY, epoch);
-    }
-    return { epoch, writes: Number(store.getItem(WRITES_KEY) ?? 0) };
-  } catch {
-    return null;
-  }
-}
-
-function newEpoch(): string {
-  return `${String(Date.now())}-${Math.random().toString(36).slice(2)}`;
-}
-
 function key(scope: string, path: string): string {
   return `${scope}\u0000${path}`;
-}
-
-function done(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => {
-      resolve();
-    };
-    transaction.onabort = transaction.onerror = () => {
-      reject(transaction.error ?? new Error("read cache"));
-    };
-  });
-}
-
-function answer<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => {
-      resolve(request.result);
-    };
-    request.onerror = () => {
-      reject(request.error ?? new Error("read cache"));
-    };
-  });
 }
 
 let opened: Promise<IDBDatabase | null> | null = null;
@@ -186,8 +147,6 @@ async function write(name: string, body: unknown, at: Marks): Promise<void> {
   const value = JSON.stringify(body);
   const transaction = db.transaction(["copies", "bodies"], "readwrite");
   const finished = done(transaction);
-  // Awaited below; a failure in between must not count as unhandled.
-  finished.catch(() => undefined);
   const copies = transaction.objectStore("copies");
   const bodies = transaction.objectStore("bodies");
   const remove = (old: string) => {
@@ -352,31 +311,62 @@ export async function readCached(
 /** After a write: the copies may miss that change, so only an unreachable server still uses them. */
 export function markReadCacheOutdated(): void {
   if (typeof indexedDB === "undefined") return;
-  try {
-    const store = window.localStorage;
-    store.setItem(
-      WRITES_KEY,
-      String(Number(store.getItem(WRITES_KEY) ?? 0) + 1),
-    );
-  } catch {
-    // Without the mark a slow read could hide the change: no copy is better than that.
-    void clearReadCache();
+  // Without the mark a slow read could hide the change: no copy is better than that.
+  if (!countWrite()) void clearReadCache();
+}
+
+/** The server would say that there is nothing: known from the phone's copy of the collection. */
+export class AbsentError extends Error {
+  constructor(readonly code: string) {
+    super(code);
   }
 }
 
-/** The copy for a server that cannot be reached; the page is told how old it is. */
+/** Checks against sources and family trees are worked out by the server, never kept. */
+const NEEDS_SERVER =
+  /\/(lineage|pedigree|usage|enrichment-sources|reconciliation|taxonomy|media-links|kew-data|wcvp)(\/|\?|$)|^\/api\/v1\/(explore|lineage)\//;
+
+/** The answer from the phone's copy of the whole collection (OFFLINE-PACK-001). */
+async function packedCopy(
+  scope: string,
+  path: string,
+): Promise<SavedCopy | null> {
+  const pack = await readablePack(scope);
+  if (!pack) return null;
+  const { resolveFromPack } = await import("../offline-pack/resolve");
+  const body = await resolveFromPack(packReader(pack), path).catch(
+    () => undefined,
+  );
+  // It may have been deleted while it was being read.
+  return body === undefined || pack.epoch !== marks()?.epoch
+    ? null
+    : { body, storedAt: pack.readAt, outdated: true };
+}
+
+/**
+ * The copy for a server that cannot be reached: of the answer saved when the page was last open
+ * and the copy of the whole collection, the newer one. The page is told how old it is.
+ */
 async function offlineCopy(
   scope: string,
   path: string,
   stillAllowed: () => void,
   notes: PageNotes,
 ): Promise<SavedCopy | null> {
-  const copy =
+  const saved =
     (await savedCopy(scope, path)) ??
     (await sowingsOfLot(scope, path)) ??
     (await earlierDayCopy(scope, path));
+  const packed = await packedCopy(scope, path);
   stillAllowed();
+  const copy =
+    saved && packed
+      ? saved.storedAt >= packed.storedAt
+        ? saved
+        : packed
+      : (saved ?? packed);
   if (copy) notes.served(copy.storedAt);
+  if (isKnownAbsent(copy?.body)) throw new AbsentError(copy.body.absent);
   return copy;
 }
 
@@ -389,7 +379,10 @@ export async function offlineRead(
   const notes = notesForThisPage();
   const copy = await offlineCopy(scope, path, stillAllowed, notes);
   if (!copy) {
-    notes.missing();
+    // With the whole collection here, only what the server works out is missing: its own part of
+    // the page says so, and the rest of the page is complete.
+    if (!NEEDS_SERVER.test(path) || !(await readablePack(scope)))
+      notes.missing();
     throw new OfflineError(path);
   }
   return copy.body;
@@ -401,14 +394,8 @@ export async function offlineRead(
  */
 export async function clearReadCache(): Promise<void> {
   if (typeof indexedDB === "undefined") return;
-  const epoch = newEpoch();
-  try {
-    window.localStorage.setItem(EPOCH_KEY, epoch);
-    unsavedEpoch = null;
-  } catch {
-    // Until this app closes the epoch lives here; then the emptied storage below has to do.
-    unsavedEpoch = epoch;
-  }
+  startNewEpoch();
+  const packRemoved = removeEveryPack().catch(() => undefined);
   try {
     const db = await database();
     if (!db) return;
@@ -419,6 +406,8 @@ export async function clearReadCache(): Promise<void> {
     await finished;
   } catch {
     // The next copy that is saved removes what is left of an earlier epoch.
+  } finally {
+    await packRemoved;
   }
 }
 

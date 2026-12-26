@@ -37,7 +37,7 @@ Completion can omit an Event or explicitly link one atomically; a calendar remai
 
 Desktop macro-groups use accessible disclosures. All start expanded; a browser-only localStorage
 presentation preference remembers collapsed groups. Route activation expands the active group.
-This preference never enters PostgreSQL or Saved Views; mobile keeps its existing More navigation.
+This preference never enters PostgreSQL or Saved Views; phones reach the same pages from Collection, Activity and Explore.
 The Journal name changes only the global UI vocabulary, preserving Event/API/route/surface identities.
 
 BotanicalIdentity is a botanical/reference and collection hub with Overview, Reference, Seeds,
