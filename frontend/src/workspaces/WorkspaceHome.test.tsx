@@ -66,13 +66,28 @@ const summary: DashboardResponse = {
     next_seven_days: 4,
   },
 };
-function show(id: Parameters<typeof WorkspaceHome>[0]["id"]) {
+function show(
+  id: Parameters<typeof WorkspaceHome>[0]["id"],
+  noConnection = false,
+) {
   return render(
     <AuthContext.Provider value={auth}>
-      <WorkspaceHome id={id} />
+      <WorkspaceHome id={id} noConnection={noConnection} />
     </AuthContext.Provider>,
   );
 }
+/** Phone or tablet: every layout query up to 75rem matches. */
+function compactWidth() {
+  window.matchMedia = vi.fn(
+    (query: string) =>
+      ({ matches: query === "(max-width: 75rem)" }) as MediaQueryList,
+  );
+}
+/** True when `first` comes before `second` in reading order. */
+const before = (first: Element, second: Element) =>
+  Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
 const tile = (name: string) =>
   screen.getByRole("link", { name }).closest("li") as HTMLElement;
 
@@ -83,20 +98,33 @@ test("Collection lists every sub-section once with grounded counts, views and fi
     screen.getByRole("heading", { level: 1, name: "Collection" }),
   ).toBeVisible();
   expectHeadingOrder();
-  const list = screen.getByRole("list", { name: "Collection sections" });
-  expect(
+  const groups = screen.getAllByRole("list").map((list) => [
+    document.getElementById(list.getAttribute("aria-labelledby") ?? "")
+      ?.textContent,
     within(list)
-      .getAllByRole("heading", { level: 2 })
+      .getAllByRole("heading", { level: 3 })
       .map((heading) => heading.textContent),
-  ).toEqual([
-    "Seeds",
-    "Sowings",
-    "Cuttings",
-    "Plants",
-    "Harvests",
-    "Locations",
-    "Print labels",
   ]);
+  expect(groups).toEqual([
+    ["What you have", ["Seeds", "Sowings", "Cuttings", "Plants", "Harvests"]],
+    ["Where it is", ["Locations", "Print labels"]],
+    ["Where it came from", ["Suppliers", "Orders", "Acquisitions", "Spending"]],
+  ]);
+  expect(screen.getByRole("link", { name: "Spending" })).toHaveAttribute(
+    "href",
+    "#/sourcing",
+  );
+  expect(screen.getByRole("link", { name: "New order" })).toHaveAttribute(
+    "href",
+    "#/orders?action=create",
+  );
+  // On a computer the indicators stay above the tiles.
+  expect(
+    before(
+      screen.getByRole("region", { name: "Across Collection" }),
+      screen.getAllByRole("list")[0],
+    ),
+  ).toBe(true);
   expect(await screen.findByText("40")).toBeVisible();
   expect(within(tile("Seeds")).getByText(/active seed lots/)).toBeVisible();
   // A zero derived count is not shown as a warning line.
@@ -199,7 +227,9 @@ test("each home leads with indicators that combine its sections", async () => {
   });
   view.unmount();
   show("sourcing");
-  region = await glance("Sourcing");
+  region = await screen.findByRole("region", {
+    name: "Suppliers and orders",
+  });
   expect(await within(region).findByText("7")).toBeVisible();
   await waitFor(() => {
     expect(region).toHaveTextContent("Suppliers2");
@@ -210,7 +240,7 @@ test("each home leads with indicators that combine its sections", async () => {
 test("a failed summary keeps every section usable and can be retried", async () => {
   get.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(summary);
   const user = userEvent.setup();
-  show("sourcing");
+  show("collection");
   expect(await screen.findByText(/Counts could not be loaded/)).toBeVisible();
   expect(screen.getByRole("link", { name: "Suppliers" })).toBeVisible();
   expect(screen.getByRole("link", { name: "New order" })).toHaveAttribute(
@@ -250,7 +280,7 @@ test("another session never sees the previous session's counts", async () => {
   expect(screen.getByRole("status")).toHaveTextContent("Loading counts…");
 });
 
-test("only Sourcing reads spending, and its failure leaves the page usable", async () => {
+test("only Spending reads what was spent, and its failure leaves the page usable", async () => {
   get.mockResolvedValue(summary);
   show("explore");
   expect(await screen.findByText("WFO confirmed")).toBeVisible();
@@ -258,11 +288,120 @@ test("only Sourcing reads spending, and its failure leaves the page usable", asy
   cleanup();
 
   show("sourcing");
-  expect(screen.getByRole("region", { name: "Spending" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "Totals" })).toBeVisible();
   await waitFor(() => {
-    expect(screen.queryByRole("region", { name: "Spending" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Totals" })).toBeNull();
   });
   expect(spending).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("list", { name: "Sourcing sections" })).toBeVisible();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Spending" }),
+  ).toBeVisible();
+  // Its former tiles are pages of Collection now.
+  expect(screen.queryByRole("list")).toBeNull();
   expect(await screen.findByText("Lots without an order")).toBeVisible();
 });
+
+test("on a phone or tablet the links come first, by group, with one short count and nothing else", async () => {
+  compactWidth();
+  get.mockResolvedValue(summary);
+  show("collection");
+  expectHeadingOrder();
+  const links = screen
+    .getAllByRole("list")
+    .flatMap((list) => within(list).getAllByRole("link"));
+  expect(links.map((link) => link.getAttribute("href"))).toEqual([
+    "#/seeds",
+    "#/sowings",
+    "#/cuttings",
+    "#/plants",
+    "#/harvests",
+    "#/locations",
+    "#/labels",
+    "#/suppliers",
+    "#/orders",
+    "#/acquisitions",
+    "#/sourcing",
+  ]);
+  expect(
+    await screen.findByRole("link", { name: "Seeds 40 active" }),
+  ).toBeVisible();
+  // A page whose count was not read says nothing about it.
+  expect(screen.getByRole("link", { name: "Cuttings" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "New seed lot" })).toBeNull();
+  expect(
+    screen.getAllByRole("list").map((list) => list.getAttribute("aria-label")),
+  ).toEqual([null, null, null]);
+  expect(
+    screen.getByRole("list", { name: "Where it came from" }),
+  ).toBeVisible();
+  expect(
+    before(
+      links[links.length - 1],
+      screen.getByRole("region", { name: "Across Collection" }),
+    ),
+  ).toBe(true);
+});
+
+test("Explore names its maps on a phone or tablet", async () => {
+  compactWidth();
+  get.mockResolvedValue(summary);
+  show("explore");
+  expect(
+    await screen.findByRole("link", { name: "Botanical identities 8 held" }),
+  ).toBeVisible();
+  const names = (list: string) =>
+    within(screen.getByRole("list", { name: list }))
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+  expect(names("Species")).toEqual([
+    "#/identities",
+    "#/taxonomy",
+    "#/lineage",
+    "#/enrichment",
+  ]);
+  expect(names("Maps")).toEqual([
+    "#/geography",
+    "#/map",
+    "#/species-distribution",
+    "#/native-ranges",
+  ]);
+  expect(names("Pictures")).toEqual(["#/media"]);
+});
+
+test("a failed count hides no link on a phone, and its notice follows them", async () => {
+  compactWidth();
+  get.mockRejectedValue(new Error("offline"));
+  show("activity");
+  const notice = await screen.findByText(/Counts could not be loaded/);
+  const schedule = screen.getByRole("link", { name: "Schedule" });
+  expect(before(schedule, notice)).toBe(true);
+});
+
+test.each([
+  ["phone", true],
+  ["computer", false],
+])(
+  "without a connection, on a %s, pages this device cannot open say so and stay links",
+  async (_width, compact) => {
+    if (compact) compactWidth();
+    get.mockRejectedValue(new Error("offline"));
+    show("collection", true);
+    await waitFor(() => {
+      expect(screen.queryByText("Loading counts…")).toBeNull();
+    });
+    // Same list as offlinePages.ts: the directories open, labels and spending do not.
+    for (const name of ["Seeds", "Orders", "Acquisitions"])
+      expect(tile(name)).not.toHaveTextContent("Needs connection");
+    const marked = screen
+      .getAllByRole("listitem")
+      .filter((item) => item.textContent.includes("Needs connection"));
+    expect(
+      marked.map((item) =>
+        within(item).getAllByRole("link")[0].getAttribute("href"),
+      ),
+    ).toEqual(["#/labels", "#/sourcing"]);
+    // Counts that cannot be read are left out, without an error.
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+    expect(screen.queryByText("Count unavailable")).toBeNull();
+  },
+);

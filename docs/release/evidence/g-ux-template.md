@@ -40,7 +40,7 @@ cell counts only for the rows that cite it.
 | Entry | Route | S | K | D | C | Z | Empty | Supplies certification rows |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Today | `#/dashboard` | | | | | | | UX-TODAY-001; UI-SYSTEM-001 #3 (R16), #4 (R24: four photos, Plant links, labelled fallback, layout); UX-006 #3 (R14); THEMES-001; BRAND-01 #2 (mark in the shell) |
-| Workspace overviews | `#/collection`, `#/activity`, `#/explore`, `#/sourcing`, `#/settings-overview` | | | | | | | — |
+| Workspace overviews, Spending, You and this app | `#/collection`, `#/activity`, `#/explore`, `#/settings-overview`, `#/sourcing`, `#/you` | | | | | | | — |
 | Seeds and seed lot | `#/seeds`, `#/seeds/<id>` | | | | | | | UX-003; UI-SYSTEM-001; CONTROLS-001; UI-POLISH-001 #4 |
 | Sowings and germination tab | `#/sowings`, `#/sowings/<id>` | | | | | | | GERMINATION-001; UX-003; UI-POLISH-001 #4 |
 | Cuttings, lot and attempt | `#/cuttings`, `#/cuttings?record_type=attempts`, `#/cuttings/lots/<id>`, `#/cuttings/attempts/<id>` | | | | | | | CUTTING-001 (writer's handoff); FABLE-FIX-CUTTINGS |

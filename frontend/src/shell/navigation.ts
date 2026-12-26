@@ -22,6 +22,8 @@ export type Section =
   | "suppliers"
   | "orders"
   | "acquisitions"
+  /** Spending; the address keeps the name it had as a workspace (SHELL-NAV-001). */
+  | "sourcing"
   | "locations"
   | "geography"
   | "import-export"
@@ -40,20 +42,20 @@ export type Section =
   | "quick-add"
   | "field-capture"
   | "reference-catalog"
+  /** "You and this app": connection, appearance, settings and sign out (SHELL-NAV-001). */
+  | "you"
   /** An address no route owns (SHELL-A11Y-001 UX-31). */
   | "not-found";
 
 export type WorkspaceId =
-  "today" | "collection" | "activity" | "explore" | "sourcing" | "settings";
+  "today" | "collection" | "activity" | "explore" | "settings";
 
 /** Workspaces with their own home page (#/collection …); Today is its own page. */
-export type WorkspaceHomeId =
-  "collection" | "activity" | "explore" | "sourcing";
+export type WorkspaceHomeId = "collection" | "activity" | "explore";
 export const workspaceHomes: readonly WorkspaceHomeId[] = [
   "collection",
   "activity",
   "explore",
-  "sourcing",
 ];
 export function isWorkspaceHome(section: string): section is WorkspaceHomeId {
   return (workspaceHomes as readonly string[]).includes(section);
@@ -91,7 +93,7 @@ export interface Workspace {
   icon: IconName;
   summary: string;
   destinations: Destination[];
-  /** Settings only: its destinations except the overview, by group. */
+  /** Collection and Settings: their destinations except the overview, by group. */
   groups?: DestinationGroup[];
 }
 
@@ -121,6 +123,41 @@ const destination = (
   children,
   pages,
 });
+
+/** What Collection holds, by group, on its page and in the side panel (SHELL-NAV-001). */
+const collectionGroups: DestinationGroup[] = [
+  {
+    id: "what-you-have",
+    label: t("collectionGroups.whatYouHave"),
+    destinations: [
+      destination("seeds", t("navigation.seeds")),
+      destination("sowings", t("navigation.sowings")),
+      destination("cuttings", t("navigation.cuttings")),
+      // Plant groups and Stored material are views of these pages (type filter, peer tab),
+      // not separate destinations; the menu lists only the pages themselves.
+      destination("plants", t("navigation.plants")),
+      destination("harvests", t("navigation.harvests")),
+    ],
+  },
+  {
+    id: "where-it-is",
+    label: t("collectionGroups.whereItIs"),
+    destinations: [
+      destination("locations", t("navigation.locations")),
+      destination("labels", t("navigation.printLabels")),
+    ],
+  },
+  {
+    id: "where-it-came-from",
+    label: t("collectionGroups.whereItCameFrom"),
+    destinations: [
+      destination("suppliers", t("navigation.suppliers")),
+      destination("orders", t("navigation.orders")),
+      destination("acquisitions", t("navigation.acquisitions")),
+      destination("sourcing", t("navigation.spending")),
+    ],
+  },
+];
 
 /** The Settings pages by group, on the overview and in the side panel (SETTINGS-UX-001). */
 const settingsGroups: DestinationGroup[] = [
@@ -166,8 +203,8 @@ const settingsGroups: DestinationGroup[] = [
 ];
 
 /**
- * Workbench information architecture: five workspaces from the frozen v0.1 IA
- * (Overview is presented as Today) plus Settings. Every page appears exactly once.
+ * Workbench information architecture: Today, Collection, Activity and Explore, plus Settings.
+ * Every page appears exactly once.
  */
 export const workspaces: Workspace[] = [
   {
@@ -181,19 +218,12 @@ export const workspaces: Workspace[] = [
     id: "collection",
     label: t("navigation.collection"),
     icon: "plant",
-    summary: t("navigation.physicalMaterialYouHoldAnd"),
+    summary: t("navigation.collectionSummary"),
     destinations: [
       overview("collection"),
-      destination("seeds", t("navigation.seeds")),
-      destination("sowings", t("navigation.sowings")),
-      destination("cuttings", t("navigation.cuttings")),
-      // Plant groups and Stored material are views of these pages (type filter, peer tab),
-      // not separate destinations; the menu lists only the pages themselves.
-      destination("plants", t("navigation.plants")),
-      destination("harvests", t("navigation.harvests")),
-      destination("locations", t("navigation.locations")),
-      destination("labels", t("navigation.printLabels")),
+      ...collectionGroups.flatMap((group) => group.destinations),
     ],
+    groups: collectionGroups,
   },
   {
     id: "activity",
@@ -253,18 +283,6 @@ export const workspaces: Workspace[] = [
     ],
   },
   {
-    id: "sourcing",
-    label: t("navigation.sourcing"),
-    icon: "store",
-    summary: t("navigation.suppliersAndTheOrdersMaterial"),
-    destinations: [
-      overview("sourcing"),
-      destination("suppliers", t("navigation.suppliers")),
-      destination("orders", t("navigation.orders")),
-      destination("acquisitions", t("navigation.acquisitions")),
-    ],
-  },
-  {
     id: "settings",
     label: t("navigation.settings"),
     icon: "gear",
@@ -280,6 +298,16 @@ export const workspaces: Workspace[] = [
     groups: settingsGroups,
   },
 ];
+
+/**
+ * "You and this app": the person button of the phone header opens it. It belongs to Settings but
+ * is not one of its pages, so no menu lists it; the command palette and Recent do.
+ */
+export const youPage = {
+  label: t("navigation.youAndThisApp"),
+  href: "#/you",
+  icon: navigationIcons.account,
+} as const;
 
 /** Where each rail item leads: Today and Settings have their own pages, the rest their homes. */
 export function workspaceHref(id: WorkspaceId): string {
@@ -324,17 +352,19 @@ export const primaryWorkspaces = workspaces.filter(
   (workspace) => workspace.id !== "settings",
 );
 
-/** MOBILE-UX-001 phone bottom bar: these sit in the bar, the rest behind More. */
+/** The phone bottom bar; Settings is behind the header's person button (SHELL-NAV-001). */
 export const phoneBarWorkspaces: readonly WorkspaceId[] = [
   "today",
   "collection",
   "activity",
+  "explore",
 ];
 
 /** Pages reached from a task entry rather than a menu, with their owning workspace. */
 const workspaceOfTask: Partial<Record<Section, WorkspaceId>> = {
   "reference-catalog": "explore",
   "field-capture": "collection",
+  you: "settings",
 };
 
 /** Sections owned by the "+ Record" action rather than a workspace tab (ENTRY-FLOW-001 R8). */
@@ -365,7 +395,7 @@ function destinationName(workspace: Workspace, item: Destination): string {
 
 /** Flattened destinations, used by the command palette. */
 export function allDestinations(demoReadOnly = false) {
-  return workspaces.flatMap((workspace) =>
+  const pages = workspaces.flatMap((workspace) =>
     visibleWorkspace(workspace, demoReadOnly).destinations.flatMap((item) => [
       {
         label: destinationName(workspace, item),
@@ -381,6 +411,7 @@ export function allDestinations(demoReadOnly = false) {
       })),
     ]),
   );
+  return [...pages, { ...youPage, workspace: workspaceOf("you").label }];
 }
 
 /** Which link in a destination is the current page, honouring sub-destinations. */
@@ -418,6 +449,7 @@ export function workspaceOfHash(hash: string): Workspace | undefined {
 export function destinationOfHash(
   hash: string,
 ): { label: string; href: string; icon: IconName } | undefined {
+  if (hash.split("?", 1)[0] === youPage.href) return youPage;
   for (const workspace of workspaces)
     for (const item of workspace.destinations) {
       const child = [...(item.children ?? []), ...(item.pages ?? [])].find(

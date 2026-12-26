@@ -3,6 +3,8 @@
 This is version 2 of the page inventory that gate G-UX of the [v1.0.0 release scope](scope-v1.md)
 evaluates. It is derived from `main` at `d4528a3457f988a83439e22610b58720d340a156` (26 December
 2026), adopted by the operator on 26 December 2026, and frozen when `1.0.0-rc.1` is cut.
+Updated the same day for `SHELL-NAV-001` (beta.19): Sourcing pages under Collection, and
+"You and this app".
 [Version 1](page-inventory-v1.md) is kept untouched as history.
 
 This inventory will be compared again at `1.0.0-rc.1`, when the offline pages (beta.19 and
@@ -41,6 +43,10 @@ The inventory is derived from the frontend router and navigation definitions:
 | Collection | Harvests | `#/harvests` | Peer tab: Stored material `#/harvests?tab=stored-material` |
 | Collection | Locations | `#/locations` | — |
 | Collection | Print labels | `#/labels` | QR destination dialog trigger `#/labels?qr=edit` (compatible redirect from `#/settings?tab=general`) |
+| Collection | Suppliers | `#/suppliers` | — |
+| Collection | Orders | `#/orders` | — |
+| Collection | Acquisitions | `#/acquisitions` | — |
+| Collection | Spending | `#/sourcing` | Sourcing overview until 26 December 2026; same address |
 | Activity | Overview | `#/activity` | — |
 | Activity | Journal | `#/events` | Legacy alias `#/history` renders Journal |
 | Activity | Schedule | `#/schedule` | Menu subdestination: Calendar `#/schedule?view=calendar` |
@@ -51,10 +57,7 @@ The inventory is derived from the frontend router and navigation definitions:
 | Explore | Lineage | `#/lineage` | — |
 | Explore | Media | `#/media` | — |
 | Explore | Geography | `#/geography` | Overview `#/geography/overview`; in-page views: Collection origins `#/map` (`#/geography/origins`), Species distribution `#/species-distribution` (`#/geography/species-distribution`), Native ranges `#/native-ranges` (`#/geography/native-ranges`), Places `#/geography/places`, Provenance sites `#/geography/sites` |
-| Sourcing | Overview | `#/sourcing` | — |
-| Sourcing | Suppliers | `#/suppliers` | — |
-| Sourcing | Orders | `#/orders` | — |
-| Sourcing | Acquisitions | `#/acquisitions` | — |
+| Settings | You and this app | `#/you` | Opened by the person button of the phone header, not listed in a menu |
 | Settings | Overview | `#/settings-overview` | Six grouped sections below |
 | Settings (Account) | Account | `#/account` | Hidden in public read-only demo |
 | Settings (Appearance) | Appearance | `#/settings` | — |
@@ -66,7 +69,7 @@ The inventory is derived from the frontend router and navigation definitions:
 | Settings (Sources and help) | Help | `#/help` | Includes **Start guided tour** |
 | Settings (Sources and help) | About | `#/about` | — |
 
-That is 33 navigation destinations (including 5 workspace overviews) across 6 workspaces, 1 menu
+That is 34 navigation destinations (including 4 workspace overviews) across 5 workspaces, 1 menu
 subdestination (`Calendar`), and 5 Geography in-page views (3 listed in `navigation.ts` `pages`
 plus `Places` and `Provenance sites`).
 
@@ -113,8 +116,9 @@ G-UX must evaluate these surfaces even though they do not own a standalone route
 - **Sign-in and re-authentication:** `LoginForm` and the session-expired sign-in dialog over an
   open form.
 - **Navigation chrome:** Command palette (`Ctrl+K` / `⌘K`), `+ Record` button and mobile record
-  sheet, phone bottom bar (`Today`, `Collection`, `Activity`, `More`) and mobile workspace/account
-  sheets, collapsible side panel (closed by default on Today, persisted elsewhere).
+  sheet, phone bottom bar (`Today`, `Collection`, `Record`, `Activity`, `Explore`) and the person button
+  of the phone header, collapsible side panel (closed by default on Today and on tablets, persisted
+  elsewhere).
 - **Guided tour:** `GuidedTour` (first sign-in journey and public demo journey), spotlight ring,
   progress indicator, Back / Next / Skip controls, Escape dismissal and focus return.
 - **Map style control:** Plain / Relief / Satellite basemap selector on Geography maps.

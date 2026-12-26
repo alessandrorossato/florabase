@@ -176,7 +176,7 @@ export function FieldOutboxScreen() {
                   : t("fieldCaptureOutbox.sendNow")}
               </button>
             )}
-            <a href="#/field-capture" className="button button--secondary">
+            <a href="#/field-capture" className="button-link button--secondary">
               {t("fieldCaptureOutbox.backToCapture")}
             </a>
           </div>
@@ -231,7 +231,7 @@ export function FieldOutboxScreen() {
         <section className="field-capture-card">
           <p>{t("fieldCaptureOutbox.empty")}</p>
           <div className="field-capture-card__actions">
-            <a href="#/field-capture" className="button button--primary">
+            <a href="#/field-capture" className="button-link button--primary">
               {t("fieldCaptureOutbox.backToCapture")}
             </a>
           </div>
@@ -305,7 +305,7 @@ export function FieldOutboxScreen() {
                     entry.remoteRecordKind &&
                     entry.remoteRecordId && (
                       <a
-                        className="button button--secondary"
+                        className="button-link button--secondary"
                         href={fieldCaptureRecordHref({
                           record_kind: entry.remoteRecordKind,
                           record_id: entry.remoteRecordId,
@@ -316,7 +316,7 @@ export function FieldOutboxScreen() {
                     )}
                   {entry.status === "sent" && entry.kind === "draft" && (
                     <a
-                      className="button button--secondary"
+                      className="button-link button--secondary"
                       href="#/field-capture/drafts"
                     >
                       {t("fieldCaptureOutbox.openToComplete")}
@@ -338,7 +338,7 @@ export function FieldOutboxScreen() {
                   )}
                   {showEdit && (
                     <a
-                      className="button button--primary"
+                      className="button-link button--primary"
                       href={`#/field-capture?outbox=${encodeURIComponent(entry.id)}`}
                     >
                       {t("fieldCaptureOutbox.edit")}

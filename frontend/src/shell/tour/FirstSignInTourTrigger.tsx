@@ -15,6 +15,7 @@ import { localDay } from "../../schedule/state";
 import {
   ONLINE_ENRICHMENT_PROMPT_BLOCKER,
   useWhatsNewDeferredExcept,
+  WHATS_NEW_BLOCKER,
 } from "../../whats-new/deferral";
 import {
   createFirstSignInTourStore,
@@ -69,11 +70,12 @@ export function FirstSignInTourTrigger({
     auth.state.session.owner &&
     !auth.state.session.demo_readonly;
 
-  // The enrichment question steps back for the hold, so it must not cancel it: when a session
-  // came back on Today, the two would switch each other on and off without end.
+  // The enrichment question steps back for the hold, and What's New for the question, so neither
+  // may cancel the hold: they would switch each other on and off without end, which stops the app.
   const otherLayerOpen = useWhatsNewDeferredExcept(
     "guided-tour",
     ONLINE_ENRICHMENT_PROMPT_BLOCKER,
+    WHATS_NEW_BLOCKER,
   );
   const hold =
     tourOpen ||

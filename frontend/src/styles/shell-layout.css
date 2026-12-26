@@ -539,6 +539,12 @@
     background: var(--primary-subtle);
     border-color: var(--border);
   }
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .location-tree-toggle,
+    .location-tree-spacer {
+      width: var(--control-height-touch);
+    }
+  }
   .location-scope-list {
     display: flex;
     flex-wrap: wrap;

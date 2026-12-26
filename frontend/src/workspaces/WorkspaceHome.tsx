@@ -1,6 +1,6 @@
 import { useCanWrite } from "../auth/useCanWrite";
 import { PageFrame } from "../components/PageFrame";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 import type { ProtectedRequestCapability } from "../auth/api";
 import {
@@ -20,21 +20,30 @@ import {
 import { StaleNotice } from "../components/async/StaleNotice";
 import { useAsyncResource } from "../components/async/useAsyncResource";
 import { useFailingRefresh } from "../components/async/useFailingRefresh";
-import { Icon } from "../components/Icon";
+import { Icon, type IconName } from "../components/Icon";
+import { useMediaQuery } from "../components/useMediaQuery";
+import { COMPACT_QUERY } from "../components/usePhoneWidth";
 
 import {
   workspaces,
   type Destination,
   type Section,
-  type WorkspaceHomeId,
+  type Workspace,
 } from "../shell/navigation";
+import { opensOffline } from "../shell/offlinePages";
 import { sectionDescriptions } from "../shell/sectionDescriptions";
 import { getNativeOverview } from "../native-ranges/api";
 import { getCollectionProvenanceMap } from "../provenance-map/api";
 import { listSuppliers } from "../suppliers/api";
 import { listOrders } from "../orders/api";
 import { SpendingBlock } from "./SpendingBlock";
-import { glanceKpis, type GlanceExtras, type GlanceSource } from "./glance";
+import {
+  glanceKpis,
+  type GlanceExtras,
+  type GlanceKpi,
+  type GlancePage,
+  type GlanceSource,
+} from "./glance";
 import "./workspace-home.css";
 import { getT } from "../i18n";
 import { workspacesCatalog } from "../i18n/catalogs/workspaces";
@@ -52,12 +61,15 @@ interface Tile {
   /** The read behind `extraCount`; its line keeps its place until that read answers. */
   extraSource?: keyof GlanceExtras;
   detail?: (value: DashboardResponse) => string | null;
+  /** The count in a phone or tablet tile: one short line under the name. */
+  short?: (count: number) => string;
   links?: TileLink[];
   action?: TileLink;
 }
 
 const tiles: Partial<Record<Section, Tile>> = {
   seeds: {
+    short: (count) => t("workspaceHome.compactActive", { count }),
     count: (value) => ({
       value: value.counts.active_seed_lots,
       unit: t("workspaceHome.unitActiveSeedLots", {
@@ -78,6 +90,7 @@ const tiles: Partial<Record<Section, Tile>> = {
     },
   },
   sowings: {
+    short: (count) => t("workspaceHome.compactActive", { count }),
     count: (value) => ({
       value: value.counts.active_sowings,
       unit: t("workspaceHome.unitActiveSowings", {
@@ -99,6 +112,7 @@ const tiles: Partial<Record<Section, Tile>> = {
   },
   cuttings: {},
   plants: {
+    short: (count) => t("workspaceHome.compactActive", { count }),
     count: (value) => ({
       value: value.counts.active_plants,
       unit: t("workspaceHome.unitActivePlants", {
@@ -136,6 +150,7 @@ const tiles: Partial<Record<Section, Tile>> = {
     },
   },
   events: {
+    short: (count) => t("workspaceHome.compactEntries", { count }),
     count: (value) => ({
       value: value.counts.events,
       unit: t("workspaceHome.unitRecordedEntries", {
@@ -144,6 +159,7 @@ const tiles: Partial<Record<Section, Tile>> = {
     }),
   },
   schedule: {
+    short: (count) => t("workspaceHome.compactDueToday", { count }),
     count: (value) => ({
       value: value.overview.due_today,
       unit: t("workspaceHome.unitDueToday"),
@@ -162,6 +178,7 @@ const tiles: Partial<Record<Section, Tile>> = {
     },
   },
   identities: {
+    short: (count) => t("workspaceHome.compactHeld", { count }),
     count: (value) => ({
       value: value.overview.current_identities,
       unit: t("workspaceHome.unitInCurrentMaterial"),
@@ -180,6 +197,7 @@ const tiles: Partial<Record<Section, Tile>> = {
   lineage: {},
   media: {},
   geography: {
+    short: (count) => t("workspaceHome.compactSites", { count }),
     extraSource: "origins",
     extraCount: (extras) =>
       extras.origins && extras.origins.total_provenance_sites > 0
@@ -200,28 +218,12 @@ const tiles: Partial<Record<Section, Tile>> = {
     ],
   },
   suppliers: {
-    extraSource: "suppliers",
-    extraCount: (extras) =>
-      extras.suppliers === undefined
-        ? null
-        : {
-            value: extras.suppliers,
-            unit: t("workspaceHome.unitSuppliers", { count: extras.suppliers }),
-          },
     action: {
       label: t("workspaceHome.newSupplier"),
       href: "#/suppliers?action=create",
     },
   },
   orders: {
-    extraSource: "orders",
-    extraCount: (extras) =>
-      extras.orders === undefined
-        ? null
-        : {
-            value: extras.orders,
-            unit: t("workspaceHome.unitOrders", { count: extras.orders }),
-          },
     action: {
       label: t("workspaceHome.newOrder"),
       href: "#/orders?action=create",
@@ -246,10 +248,10 @@ function useTodaySummary() {
   });
 }
 
-/** One optional read behind an Explore or Sourcing indicator; it settles on its own. */
+/** One optional read behind an Explore or Spending indicator; it settles on its own. */
 function useExtra<K extends keyof GlanceExtras>(
-  home: WorkspaceHomeId,
-  current: WorkspaceHomeId,
+  home: GlancePage,
+  current: GlancePage,
   key: K,
   load: (
     capability: ProtectedRequestCapability,
@@ -270,7 +272,7 @@ function useExtra<K extends keyof GlanceExtras>(
 }
 
 /** Nothing extra is read for Collection or Activity. */
-function useGlanceExtras(id: WorkspaceHomeId) {
+function useGlanceExtras(id: GlancePage) {
   const reads = {
     native: useExtra("explore", id, "native", (owner, signal) =>
       getNativeOverview(
@@ -319,46 +321,116 @@ function useGlanceExtras(id: WorkspaceHomeId) {
   };
 }
 
+/** One link of a phone or tablet page. */
+interface CompactTile {
+  section: Section;
+  href: string;
+  label: string;
+  icon: IconName;
+}
+
+interface TileGroup<T> {
+  id: string;
+  label: string | null;
+  items: T[];
+}
+
+const compactTile = (item: Destination): CompactTile => ({
+  section: item.section,
+  href: `#/${item.section}`,
+  label: item.label,
+  icon: item.icon,
+});
+
+const mapIcons: Record<string, IconName> = {
+  "#/map": "pin",
+  "#/species-distribution": "layers",
+  "#/native-ranges": "plant",
+};
+
 /**
- * A workspace's home: one tile per sub-section with what it holds, a count where the Today
- * summary already has one, direct links to its views and its usual first action.
+ * A workspace's links on a phone or tablet: its own groups; Explore, whose side panel is one
+ * list, sorts its pages here and names Geography's maps beside it.
  */
-export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
+function compactGroups(workspace: Workspace): TileGroup<CompactTile>[] {
+  if (workspace.groups)
+    return workspace.groups.map((group) => ({
+      id: group.id,
+      label: group.label,
+      items: group.destinations.map(compactTile),
+    }));
+  const pages = workspace.destinations.filter(
+    (item) => item.section !== workspace.id,
+  );
+  if (workspace.id !== "explore")
+    return [{ id: "pages", label: null, items: pages.map(compactTile) }];
+  const maps = pages.filter((item) => item.section === "geography");
+  const pictures = pages.filter((item) => item.section === "media");
+  const order: Section[] = ["identities", "taxonomy", "lineage", "enrichment"];
+  const species = pages
+    .filter((item) => !maps.includes(item) && !pictures.includes(item))
+    .sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section));
+  return [
+    {
+      id: "species",
+      label: t("workspaceHome.species"),
+      items: species.map(compactTile),
+    },
+    {
+      id: "maps",
+      label: t("workspaceHome.maps"),
+      items: maps.flatMap((item) => [
+        compactTile(item),
+        ...(item.pages ?? []).map((page) => ({
+          section: item.section,
+          href: page.href,
+          label: page.label,
+          icon: mapIcons[page.href] ?? item.icon,
+        })),
+      ]),
+    },
+    {
+      id: "pictures",
+      label: t("workspaceHome.pictures"),
+      items: pictures.map(compactTile),
+    },
+  ];
+}
+
+/**
+ * A workspace's page. On a computer: its indicators, then one tile per page with what it holds,
+ * its count, direct links to its views and its usual first action. On a phone or tablet its
+ * links come first, as compact tiles by group, and the indicators follow (SHELL-NAV-001).
+ * `sourcing` is Spending: the indicators and totals, without tiles.
+ */
+export function WorkspaceHome({
+  id,
+  noConnection = false,
+}: {
+  id: GlancePage;
+  /** The server does not answer: pages that need it say so, and missing counts are left out. */
+  noConnection?: boolean;
+}) {
   const titleId = useId();
+  const compact = useMediaQuery(COMPACT_QUERY);
   const workspace = workspaces.find((item) => item.id === id);
+  const spending = id === "sourcing";
   const { state: summary, reload } = useTodaySummary();
   const staleSummary = useFailingRefresh(summary);
   const more = useGlanceExtras(id);
-  const glanceId = useId();
-  if (!workspace) return null;
   const counts = summary.status === "ready" ? summary.value : null;
   const pending = new Set<GlanceSource>(more.pending);
   if (summary.status === "loading") pending.add("summary");
-  const kpis = glanceKpis(id, counts, more.extras, pending);
-  const sections = workspace.destinations.filter((item) => item.section !== id);
-  return (
-    <section
-      aria-labelledby={titleId}
-      className="workspace ui-page workspace-home"
-    >
-      <PageFrame
-        title={workspace.label}
-        titleId={titleId}
-        eyebrow={t("workspaceHome.overview")}
-        description={workspace.summary}
-      />
-      {pending.size > 0 && (
-        <p className="sr-only" role="status">
-          {t("workspaceHome.loadingCounts")}
-        </p>
-      )}
+  const failed = summary.status === "error" || more.failed.length > 0;
+  const notices = (
+    <>
       {staleSummary && (
         <StaleNotice
           onRetry={reload}
           pending={summary.status === "ready" && summary.refresh === "pending"}
         />
       )}
-      {(summary.status === "error" || more.failed.length > 0) && (
+      {failed && !noConnection && (
         <p className="notice workspace-home__notice" role="status">
           {summary.status === "error"
             ? t("workspaceHome.countsCouldNotBeLoaded")
@@ -375,124 +447,289 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
           </button>
         </p>
       )}
-      {kpis.length > 0 && (
-        <section className="workspace-home__glance" aria-labelledby={glanceId}>
-          <h2 id={glanceId}>
-            {t("workspaceHome.across", { label: workspace.label })}
-          </h2>
-          <dl>
-            {kpis.map((kpi, index) => (
-              <div
-                key={kpi.label || index}
-                aria-hidden={!kpi.label || undefined}
-              >
-                <dt>
-                  {kpi.label && kpi.href ? (
-                    <a href={kpi.href}>{kpi.label}</a>
-                  ) : kpi.label === "" ? (
-                    <Skeleton>
-                      <SkeletonText />
-                    </Skeleton>
-                  ) : (
-                    kpi.label
-                  )}
-                </dt>
-                <dd>
-                  <strong>{kpi.pending ? <SkeletonValue /> : kpi.value}</strong>
-                  {kpi.pending ? (
-                    <Skeleton className="workspace-home__hint">
-                      <SkeletonText />
-                    </Skeleton>
-                  ) : (
-                    kpi.hint && <span>{kpi.hint}</span>
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
-      {id === "sourcing" && <SpendingBlock />}
-      <SectionTiles
-        label={workspace.label}
-        sections={sections}
-        counts={counts}
-        extras={more.extras}
-        pending={pending}
+    </>
+  );
+  const glance = (
+    <Glance
+      label={
+        spending
+          ? t("workspaceHome.suppliersAndOrders")
+          : t("workspaceHome.across", { label: workspace?.label ?? "" })
+      }
+      kpis={glanceKpis(id, counts, more.extras, pending)}
+    />
+  );
+  const shared = { counts, extras: more.extras, pending, noConnection };
+  return (
+    <section
+      aria-labelledby={titleId}
+      className={`workspace ui-page workspace-home${compact ? " workspace-home--compact" : ""}`}
+    >
+      <PageFrame
+        title={spending ? t("workspaceHome.spending") : workspace?.label}
+        titleId={titleId}
+        eyebrow={
+          spending ? t("workspaceHome.collection") : t("workspaceHome.overview")
+        }
+        description={
+          spending ? sectionDescriptions.sourcing : workspace?.summary
+        }
       />
+      {pending.size > 0 && (
+        <p className="sr-only" role="status">
+          {t("workspaceHome.loadingCounts")}
+        </p>
+      )}
+      {workspace && compact ? (
+        <>
+          <CompactTiles
+            label={workspace.label}
+            groups={compactGroups(workspace)}
+            {...shared}
+          />
+          {notices}
+          {glance}
+        </>
+      ) : (
+        <>
+          {notices}
+          {glance}
+          {spending && <SpendingBlock />}
+          {workspace && <SectionTiles workspace={workspace} {...shared} />}
+        </>
+      )}
     </section>
   );
 }
 
-const nothingPending: ReadonlySet<GlanceSource> = new Set();
-
-/** One tile per section: name, count where already fetched, description, links and first action. */
-function SectionTiles({
+/** The indicators that combine a workspace's pages. */
+function Glance({
   label,
-  sections,
-  counts = null,
-  extras = {},
-  pending = nothingPending,
+  kpis,
 }: {
   label: string;
-  sections: readonly Destination[];
-  counts?: DashboardResponse | null;
-  extras?: GlanceExtras;
-  pending?: ReadonlySet<GlanceSource>;
+  kpis: readonly GlanceKpi[];
 }) {
-  const canWrite = useCanWrite();
+  const glanceId = useId();
+  if (kpis.length === 0) return null;
   return (
-    <ul
-      className="workspace-home__tiles"
-      aria-label={t("workspaceHome.sections", { label })}
+    <section className="workspace-home__glance" aria-labelledby={glanceId}>
+      <h2 id={glanceId}>{label}</h2>
+      <dl>
+        {kpis.map((kpi, index) => (
+          <div key={kpi.label || index} aria-hidden={!kpi.label || undefined}>
+            <dt>
+              {kpi.label && kpi.href ? (
+                <a href={kpi.href}>{kpi.label}</a>
+              ) : kpi.label === "" ? (
+                <Skeleton>
+                  <SkeletonText />
+                </Skeleton>
+              ) : (
+                kpi.label
+              )}
+            </dt>
+            <dd>
+              <strong>{kpi.pending ? <SkeletonValue /> : kpi.value}</strong>
+              {kpi.pending ? (
+                <Skeleton className="workspace-home__hint">
+                  <SkeletonText />
+                </Skeleton>
+              ) : (
+                kpi.hint && <span>{kpi.hint}</span>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+interface TileReads {
+  counts: DashboardResponse | null;
+  extras: GlanceExtras;
+  pending: ReadonlySet<GlanceSource>;
+  noConnection: boolean;
+}
+
+/** What a tile's count is now: its value, still being read, or nothing to say. */
+function tileCount(tile: Tile, { counts, extras, pending }: TileReads) {
+  if (tile.count)
+    return {
+      waiting: pending.has("summary"),
+      value: counts ? tile.count(counts) : null,
+    };
+  return {
+    waiting: tile.extraSource !== undefined && pending.has(tile.extraSource),
+    value: tile.extraCount?.(extras) ?? null,
+  };
+}
+
+/** One list per group, under the group's name; a single unnamed group is named by the page. */
+function TileGroups<T>({
+  label,
+  className,
+  groups,
+  children,
+}: {
+  label: string;
+  className: string;
+  groups: readonly TileGroup<T>[];
+  children: (item: T) => ReactNode;
+}) {
+  const baseId = useId();
+  return groups.map((group) => {
+    const headingId = `${baseId}-${group.id}`;
+    return (
+      <div key={group.id} className="workspace-home__group">
+        {group.label !== null && <h2 id={headingId}>{group.label}</h2>}
+        <ul
+          className={className}
+          aria-labelledby={group.label === null ? undefined : headingId}
+          aria-label={
+            group.label === null
+              ? t("workspaceHome.sections", { label })
+              : undefined
+          }
+        >
+          {group.items.map(children)}
+        </ul>
+      </div>
+    );
+  });
+}
+
+/** Phone and tablet: icon, name and one short line; the whole tile is the link. */
+function CompactTiles({
+  label,
+  groups,
+  ...reads
+}: TileReads & {
+  label: string;
+  groups: readonly TileGroup<CompactTile>[];
+}) {
+  return (
+    <TileGroups
+      label={label}
+      className="workspace-home__compact"
+      groups={groups}
     >
-      {sections.map((item) => {
+      {(item) => {
+        // A view shares its section's reads but not its count, except where the count is its own.
+        const tile =
+          item.href === `#/${item.section}` ? tiles[item.section] : undefined;
+        const { waiting, value } = tileCount(tile ?? {}, reads);
+        const away = reads.noConnection && !opensOffline(item.section);
+        return (
+          <li key={item.href}>
+            <a
+              href={item.href}
+              className={away ? "workspace-home__away" : undefined}
+            >
+              <Icon name={item.icon} />
+              <span>
+                <span className="workspace-home__name">{item.label}</span>{" "}
+                {away ? (
+                  <span className="workspace-home__short">
+                    {t("workspaceHome.needsConnection")}
+                  </span>
+                ) : waiting ? (
+                  <span className="workspace-home__short" aria-hidden="true">
+                    <SkeletonValue />
+                  </span>
+                ) : (
+                  value &&
+                  tile?.short && (
+                    <span className="workspace-home__short">
+                      {tile.short(value.value)}
+                    </span>
+                  )
+                )}
+              </span>
+            </a>
+          </li>
+        );
+      }}
+    </TileGroups>
+  );
+}
+
+/** Computer: name, count where already fetched, description, links and first action. */
+function SectionTiles({
+  workspace,
+  ...reads
+}: TileReads & { workspace: Workspace }) {
+  const canWrite = useCanWrite();
+  const { counts, pending, noConnection } = reads;
+  const groups: TileGroup<Destination>[] = workspace.groups
+    ? workspace.groups.map((group) => ({
+        id: group.id,
+        label: group.label,
+        items: group.destinations,
+      }))
+    : [
+        {
+          id: "pages",
+          label: null,
+          items: workspace.destinations.filter(
+            (item) => item.section !== workspace.id,
+          ),
+        },
+      ];
+  const TileHeading = workspace.groups ? "h3" : "h2";
+  return (
+    <TileGroups
+      label={workspace.label}
+      className="workspace-home__tiles"
+      groups={groups}
+    >
+      {(item) => {
         const tile = tiles[item.section] ?? {};
         const action = canWrite ? tile.action : undefined;
-        const waiting = pending.has("summary");
-        const count = counts && tile.count ? tile.count(counts) : null;
-        const extraCount = tile.extraCount ? tile.extraCount(extras) : null;
-        const extraWaiting =
-          tile.extraSource !== undefined && pending.has(tile.extraSource);
+        const { waiting, value } = tileCount(tile, reads);
         const detail = counts && tile.detail ? tile.detail(counts) : null;
+        const away = noConnection && !opensOffline(item.section);
         return (
-          <li key={item.section} className="workspace-home__tile">
-            <h2>
+          <li
+            key={item.section}
+            className={`workspace-home__tile${away ? " workspace-home__away" : ""}`}
+          >
+            <TileHeading>
               <a href={`#/${item.section}`}>
                 <Icon name={item.icon} />
                 <span>{item.label}</span>
               </a>
-            </h2>
-            {(tile.count ? waiting : extraWaiting) && (
+            </TileHeading>
+            {away && (
+              <p className="workspace-home__count">
+                {t("workspaceHome.needsConnection")}
+              </p>
+            )}
+            {!away && waiting && (
               <p className="workspace-home__count" aria-hidden="true">
                 <strong>
                   <SkeletonValue />
                 </strong>
               </p>
             )}
-            {tile.count && !waiting && (
+            {!away && !waiting && value && (
               <p className="workspace-home__count">
-                {count ? (
-                  <>
-                    <strong>{count.value}</strong> {count.unit}
-                  </>
-                ) : (
-                  <span className="workspace-home__placeholder">
-                    {t("workspaceHome.countUnavailable")}
-                  </span>
-                )}
+                <strong>{value.value}</strong> {value.unit}
               </p>
             )}
-            {!tile.count && extraCount && (
+            {!away && !waiting && !value && tile.count && !noConnection && (
               <p className="workspace-home__count">
-                <strong>{extraCount.value}</strong> {extraCount.unit}
+                <span className="workspace-home__placeholder">
+                  {t("workspaceHome.countUnavailable")}
+                </span>
               </p>
             )}
             <p className="workspace-home__description">
               {sectionDescriptions[item.section]}
             </p>
             {detail && <p className="workspace-home__detail">{detail}</p>}
-            {tile.detail && waiting && (
+            {tile.detail && pending.has("summary") && (
               <Skeleton className="workspace-home__detail">
                 <SkeletonText />
               </Skeleton>
@@ -513,7 +750,7 @@ function SectionTiles({
             )}
           </li>
         );
-      })}
-    </ul>
+      }}
+    </TileGroups>
   );
 }

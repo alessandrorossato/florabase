@@ -175,6 +175,10 @@ merge SHA and both exact parents, then recomputes the complete-tree impact plan:
   remote checks (`make check`, `make test-integration`, both builds, full `rehearse`, and
   `release-migration` on `main`).
 
+`restore-smoke` is a separate job: it runs `make smoke-restore` on every push to `main` and on pull
+requests that touch restore, backup, Compose or the images, and ends early with green status on the
+others. A release needs it green on its exact commit.
+
 Missing/invalid platform SHA or a checkout at another SHA refuses before `quality`/`integration`/
 `build` checks (and falls back to running full `rehearse` in `rehearse-scope`, catching any error
 including import errors). Once checkout identity is proven, missing/inconsistent impact event

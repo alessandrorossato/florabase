@@ -20,6 +20,10 @@ to know.
 
 ### Changed
 
+- **Every screen without the More list (`SHELL-NAV-001`):** the phone bar is now **Today**, **Collection**,
+  **Record**, **Activity** and **Explore**. **Suppliers**, **Orders**, **Acquisitions** and **Spending** are
+  in **Collection**. The person button at the top right opens connection, light or dark, settings, help and
+  sign out. On tablets the side panel starts closed.
 - **About arranges French, German and Spanish articles too (`ENRICHMENT-012`):** sections of Wikipedia
   articles in these languages are now sorted by topic, as in English and Italian, and lists of links are
   left out. The line "Not medical or food advice" now also appears on their medicinal, food and poison
@@ -34,6 +38,23 @@ to know.
   (including values that already begin with an apostrophe before one of those signs, while ordinary
   leading apostrophes like `'Borlotto'` stay untouched). The CSV format guide now documents all
   eight kinds, `shipping_cost`, `IMPORT-003` columns, and all six Location usage scopes.
+- **Buttons on phones:** the light or dark choice uses icons and no longer wraps, **Field capture** links
+  look like buttons again, and small touch targets are larger.
+- **Today no longer goes blank after an update:** on a device where What's New, the guided tour and the
+  question about online sources were all still due, the three kept replacing each other and the app stopped.
+  They now follow one another.
+- **Many requests at once no longer block the server:** when about 50 or more requests arrived together, such
+  as from several open pages, the server could stop answering for 30 seconds and show errors. They now wait
+  their turn.
+- **Stable API description (`/api/v1/openapi-public.json`):** removed the browser-only
+  `X-CSRF-Token` header parameter from the 7 stable write operations in the public slice (tokens do
+  not need CSRF headers; the running API is unchanged), gave `ImportApplyEnvelope` a named schema,
+  and declared `text/csv` as an accepted request body for `applyCsvImport`.
+- **Manual paired backup check in the installation guide:** the copy-paste paired backup block in
+  [docs/operate/installation.md](docs/operate/installation.md#paired-backup) now verifies the dump
+  (`pg_restore --list`) and media archive (`attachment_artifacts.py validate-archive`) before
+  writing `SHA256SUMS`, stopping with a clear message if a check fails. The stack is started
+  again in both cases.
 
 ## v0.1.0-beta.18 — 2026-12-26
 

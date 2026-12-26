@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -15,7 +16,19 @@ import { acquireTestAuth } from "../test/auth";
 import { WorkbenchShell } from "./WorkbenchShell";
 import { PageFrame } from "../components/PageFrame";
 import { TaskDialog } from "../components/TaskDialog";
-import { allDestinations, workspaces } from "./navigation";
+import {
+  allDestinations,
+  phoneBarWorkspaces,
+  workspaceOf,
+  workspaceOfHash,
+  workspaces,
+} from "./navigation";
+import { opensOffline } from "./offlinePages";
+import type { Connection } from "./useConnectionState";
+import {
+  FieldOutboxContext,
+  type OutboxContextValue,
+} from "../field-capture/outbox/context";
 
 let auth: AuthContextValue;
 beforeEach(async () => {
@@ -25,6 +38,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   localStorage.removeItem("florabase.workbench.panel-collapsed.v1");
+  localStorage.removeItem("florabase.workbench.tablet-panel-open.v1");
 });
 
 function searchResponse(q: string) {
@@ -142,6 +156,49 @@ test("the navigation model lists every page exactly once", () => {
   // Views of Plants and Harvests are reached from those pages, not from the menu.
   expect(hrefs).not.toContain("#/plants?type=group");
   expect(hrefs).not.toContain("#/harvests?tab=stored-material");
+  expect(hrefs).toContain("#/you");
+  const names = allDestinations().map((item) => item.label);
+  expect(new Set(names).size).toBe(names.length);
+});
+
+test("Collection holds the former Sourcing pages, by group (SHELL-NAV-001)", () => {
+  expect(workspaces.map((workspace) => workspace.label)).toEqual([
+    "Today",
+    "Collection",
+    "Activity",
+    "Explore",
+    "Settings",
+  ]);
+  const collection = workspaces.find((item) => item.id === "collection");
+  expect(
+    collection?.groups?.map((group) => [
+      group.label,
+      group.destinations.map((item) => item.label),
+    ]),
+  ).toEqual([
+    ["What you have", ["Seeds", "Sowings", "Cuttings", "Plants", "Harvests"]],
+    ["Where it is", ["Locations", "Print labels"]],
+    ["Where it came from", ["Suppliers", "Orders", "Acquisitions", "Spending"]],
+  ]);
+  for (const section of [
+    "suppliers",
+    "orders",
+    "acquisitions",
+    "sourcing",
+  ] as const) {
+    expect(workspaceOf(section).id).toBe("collection");
+    expect(workspaceOfHash(`#/${section}`)?.id).toBe("collection");
+  }
+  expect(workspaceOf("you").id).toBe("settings");
+  expect(phoneBarWorkspaces).toEqual([
+    "today",
+    "collection",
+    "activity",
+    "explore",
+  ]);
+  // Explore opens without the server so its readable page can be reached; Spending does not.
+  expect(opensOffline("explore")).toBe(true);
+  expect(opensOffline("sourcing")).toBe(false);
 });
 
 test("section links navigate through the guard; modified clicks keep native behaviour", async () => {
@@ -404,66 +461,131 @@ test("slash does not open the palette while typing in a field", async () => {
   ).not.toBeInTheDocument();
 });
 
-test("phone bar: Today, Collection, Record, Activity and More; More holds the rest, theme and sign out", async () => {
+const phoneBar = () =>
+  screen.getByRole("navigation", { name: "Mobile primary navigation" });
+
+test("phone bar: Today, Collection, Record, Activity and Explore; the demo has no Record", async () => {
   const user = userEvent.setup();
-  const { onNavigate, onSignOut } = renderShell({
+  const { onNavigate, unmount } = renderShell({
     section: "orders",
     hash: "#/orders",
   });
-  const mobile = screen.getByRole("navigation", {
-    name: "Mobile primary navigation",
-  });
-  // Workspaces are links (they navigate); Record and More are actions.
-  expect(
-    [...mobile.querySelectorAll("a, button")].map(
+  const items = () =>
+    [...phoneBar().querySelectorAll("a, button")].map(
       (control) => `${control.tagName.toLowerCase()}:${control.textContent}`,
-    ),
-  ).toEqual([
+    );
+  // Workspaces are links (they navigate); Record is an action.
+  expect(items()).toEqual([
     "a:Today",
     "a:Collection",
     "button:Record",
     "a:Activity",
-    "button:More",
+    "a:Explore",
   ]);
-  // Sourcing lives behind More, so More marks where you are.
-  expect(within(mobile).getByRole("button", { name: "More" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
   expect(
-    within(mobile).getByRole("link", { name: "Collection" }),
-  ).not.toHaveAttribute("aria-haspopup");
-  await user.click(within(mobile).getByRole("link", { name: "Collection" }));
-  expect(onNavigate).toHaveBeenCalledWith("#/collection");
+    within(phoneBar()).getByRole("link", { name: "Collection" }),
+  ).toHaveAttribute("aria-current", "true");
+  await user.click(within(phoneBar()).getByRole("link", { name: "Explore" }));
+  expect(onNavigate).toHaveBeenCalledWith("#/explore");
+  expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+  unmount();
 
-  await user.click(within(mobile).getByRole("button", { name: "More" }));
-  const more = screen.getByRole("dialog", { name: "More" });
+  renderShell({ demoReadOnly: true });
+  expect(items()).toEqual([
+    "a:Today",
+    "a:Collection",
+    "a:Activity",
+    "a:Explore",
+  ]);
+  expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+});
+
+const connected: Connection = {
+  problem: null,
+  checking: false,
+  onRetry: vi.fn(),
+};
+const away: Connection = { ...connected, problem: "server" };
+
+function personButton(
+  connection: Connection,
+  waitingCount = 0,
+  at: { section: "plants" | "you" | "help"; hash: string } = {
+    section: "plants",
+    hash: "#/plants",
+  },
+) {
+  const onNavigate = vi.fn();
+  render(
+    <AuthContext.Provider value={auth}>
+      <FieldOutboxContext.Provider
+        value={
+          {
+            waitingCount,
+            flushing: false,
+            pausedForAuth: false,
+          } as OutboxContextValue
+        }
+      >
+        <WorkbenchShell
+          {...at}
+          signedInAs="Test Owner"
+          signingOut={false}
+          onSignOut={vi.fn()}
+          onNavigate={onNavigate}
+          connection={connection}
+        >
+          <main />
+        </WorkbenchShell>
+      </FieldOutboxContext.Provider>
+    </AuthContext.Provider>,
+  );
+  return {
+    onNavigate,
+    button: screen.getByRole("link", { name: /^You and this app/ }),
+  };
+}
+
+test.each([
+  ["connected", connected, 0, "You and this app", "", false],
+  ["offline", away, 0, "You and this app, offline", "", true],
+  ["waiting", connected, 3, "You and this app, 3 waiting to send", "3", false],
+  [
+    "offline and waiting",
+    away,
+    120,
+    "You and this app, offline, 120 waiting to send",
+    "99+",
+    false,
+  ],
+] as const)(
+  "the person button says it when the app is %s",
+  (_state, connection, waiting, name, badge, offlineIcon) => {
+    const { button } = personButton(connection, waiting);
+    expect(button).toHaveAccessibleName(name);
+    expect(button).toHaveTextContent(
+      new RegExp(`^${badge.replace("+", "\\+")}$`),
+    );
+    expect(button.querySelector(".wb-person__badge--offline") !== null).toBe(
+      offlineIcon,
+    );
+    expect(button).not.toHaveAttribute("aria-current");
+  },
+);
+
+test("the person button opens #/you through the guard and marks it and the Settings pages", async () => {
+  const user = userEvent.setup();
+  const { button, onNavigate } = personButton(connected);
+  await user.click(button);
+  expect(onNavigate).toHaveBeenCalledWith("#/you");
+  cleanup();
   expect(
-    within(more).getByRole("heading", { level: 2, name: "More" }),
-  ).toBeInTheDocument();
-  expect(more).toHaveTextContent("Signed in as Test Owner");
-  expect(
-    within(more).getByRole("radiogroup", { name: "Appearance" }),
-  ).toBeInTheDocument();
-  for (const group of ["Explore", "Sourcing", "Settings"])
-    expect(
-      within(more).getByRole("navigation", { name: group }),
-    ).toBeInTheDocument();
-  expect(
-    within(
-      within(more).getByRole("navigation", { name: "Sourcing" }),
-    ).getByRole("link", { name: "Orders" }),
+    personButton(connected, 0, { section: "you", hash: "#/you" }).button,
   ).toHaveAttribute("aria-current", "page");
-  const settings = within(more).getByRole("navigation", { name: "Settings" });
+  cleanup();
   expect(
-    within(settings).getByRole("link", { name: "All settings" }),
-  ).toHaveAttribute("href", "#/settings-overview");
-  expect(within(settings).getAllByRole("list")).toHaveLength(1);
-  await user.click(within(more).getByRole("button", { name: "Sign out" }));
-  expect(onSignOut).toHaveBeenCalledTimes(1);
-  await user.click(within(more).getByRole("link", { name: "Import / Export" }));
-  expect(onNavigate).toHaveBeenCalledWith("#/import-export");
-  expect(screen.queryByRole("dialog", { name: "More" })).toBeNull();
+    personButton(connected, 0, { section: "help", hash: "#/help" }).button,
+  ).toHaveAttribute("aria-current", "true");
 });
 
 test("the phone header has Search and Scan; on the web Scan opens #/record?flow=scan-label (R6)", async () => {
@@ -527,10 +649,27 @@ test("Today and record pages drop the phone section strip; directories keep it",
     "wb-shell--no-strip",
   );
   record.unmount();
-  const directory = renderShell({ section: "plants", hash: "#/plants" });
-  expect(directory.container.querySelector(".wb-shell")).not.toHaveClass(
-    "wb-shell--no-strip",
-  );
+  for (const section of ["plants", "orders", "sourcing", "about"] as const) {
+    const page = renderShell({ section, hash: `#/${section}` });
+    expect(page.container.querySelector(".wb-shell")).not.toHaveClass(
+      "wb-shell--no-strip",
+    );
+    page.unmount();
+  }
+  // These pages are the list themselves (SHELL-NAV-001).
+  for (const section of [
+    "collection",
+    "activity",
+    "explore",
+    "settings-overview",
+    "you",
+  ] as const) {
+    const page = renderShell({ section, hash: `#/${section}` });
+    expect(page.container.querySelector(".wb-shell")).toHaveClass(
+      "wb-shell--no-strip",
+    );
+    page.unmount();
+  }
 });
 
 test("Back in history restores the scroll position the page was left at", () => {
@@ -630,10 +769,10 @@ test("Saved Views stay out of the menu and open from the palette as ordinary dir
   await user.click(
     within(screen.getByRole("navigation", { name: "Workspaces" })).getByRole(
       "link",
-      { name: "Sourcing" },
+      { name: "Collection" },
     ),
   );
-  expect(onNavigate).toHaveBeenLastCalledWith("#/sourcing");
+  expect(onNavigate).toHaveBeenLastCalledWith("#/collection");
   await user.keyboard("{Control>}k{/Control}");
   const palette = screen.getByRole("dialog", { name: "Search and commands" });
   const option = await within(palette).findByRole("option", {
@@ -1078,6 +1217,9 @@ test.each([
   ["label-settings", "#/label-settings", "Settings", "true"],
   ["recording-defaults", "#/recording-defaults", "Settings", "true"],
   ["labels", "#/labels", "Collection", "true"],
+  ["orders", "#/orders", "Collection", "true"],
+  ["sourcing", "#/sourcing", "Collection", "true"],
+  ["you", "#/you", "Settings", "true"],
 ] as const)(
   "the rail is a navigation of links: on %s exactly one item is current",
   (section, hash, current, value) => {
@@ -1102,7 +1244,6 @@ test("every rail item navigates to its workspace page; Settings opens the Settin
     Collection: "#/collection",
     Activity: "#/activity",
     Explore: "#/explore",
-    Sourcing: "#/sourcing",
     Settings: "#/settings-overview",
   };
   for (const [name, href] of Object.entries(expected)) {
@@ -1156,6 +1297,8 @@ test.each([
     "#/collection",
   ],
   ["Activity", "schedule", "#/schedule?view=calendar", "#/activity"],
+  ["Explore", "geography", "#/map", "#/explore"],
+  ["Collection", "orders", "#/orders", "#/collection"],
 ] as const)(
   "tapping %s in the mobile bottom bar from a deep route navigates straight to its overview",
   async (workspaceLabel, section, hash, expectedOverview) => {
@@ -1172,27 +1315,146 @@ test.each([
   },
 );
 
+/** The width of the window, as the layout queries see it. */
+function setWidth(width: number) {
+  window.matchMedia = vi.fn((query: string) => {
+    const min = /min-width: ([\d.]+)rem/.exec(query);
+    const max = /max-width: ([\d.]+)rem/.exec(query);
+    return {
+      matches:
+        (min !== null || max !== null) &&
+        width >= Number(min?.[1] ?? 0) * 16 &&
+        width <= Number(max?.[1] ?? Infinity) * 16,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    } as unknown as MediaQueryList;
+  });
+  act(() => {
+    window.dispatchEvent(new Event("resize"));
+  });
+}
+
+test("on a tablet the panel starts closed, whatever the computer's preference says, and only Show panel opens it", async () => {
+  localStorage.setItem("florabase.workbench.panel-collapsed.v1", "false");
+  vi.stubGlobal("fetch", savedViewsFetch([]));
+  setWidth(820);
+  const user = userEvent.setup();
+  const { container, onNavigate } = renderShell({
+    section: "seeds",
+    hash: "#/seeds",
+  });
+  const shell = container.querySelector(".wb-shell");
+  expect(shell).toHaveClass("wb-shell--collapsed");
+  const collection = within(rail()).getByRole("link", { name: "Collection" });
+  await user.click(collection);
+  expect(onNavigate).toHaveBeenCalledWith("#/collection");
+  expect(shell).toHaveClass("wb-shell--collapsed");
+
+  await user.click(screen.getByRole("button", { name: "Show panel" }));
+  expect(shell).not.toHaveClass("wb-shell--collapsed");
+  expect(screen.queryByRole("button", { name: "Show panel" })).toBeNull();
+  await waitFor(() => {
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "Primary navigation" }),
+      ).getByRole("link", { name: "Seeds" }),
+    ).toHaveFocus();
+  });
+  await user.click(screen.getByRole("button", { name: "Hide panel" }));
+  expect(shell).toHaveClass("wb-shell--collapsed");
+  await waitFor(() => {
+    expect(collection).toHaveFocus();
+  });
+  // The computer's own preference is untouched.
+  expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
+    "false",
+  );
+});
+
+test("each width keeps its own panel preference, and what was typed stays", async () => {
+  vi.stubGlobal("fetch", savedViewsFetch([]));
+  setWidth(1440);
+  const user = userEvent.setup();
+  const { container } = render(
+    <AuthContext.Provider value={auth}>
+      <WorkbenchShell
+        section="seeds"
+        hash="#/seeds"
+        signedInAs="Test Owner"
+        signingOut={false}
+        onSignOut={vi.fn()}
+        onNavigate={vi.fn()}
+      >
+        <label>
+          Notes <input />
+        </label>
+      </WorkbenchShell>
+    </AuthContext.Provider>,
+  );
+  const shell = container.querySelector(".wb-shell");
+  await user.type(screen.getByLabelText("Notes"), "half a sentence");
+  expect(shell).not.toHaveClass("wb-shell--collapsed");
+  expect(screen.queryByRole("button", { name: "Show panel" })).toBeNull();
+  setWidth(1000);
+  expect(shell).toHaveClass("wb-shell--collapsed");
+  await user.click(screen.getByRole("button", { name: "Show panel" }));
+  setWidth(1440);
+  await user.click(screen.getByRole("button", { name: "Hide panel" }));
+  expect(shell).toHaveClass("wb-shell--collapsed");
+  setWidth(820);
+  expect(shell).not.toHaveClass("wb-shell--collapsed");
+  expect(screen.getByLabelText("Notes")).toHaveValue("half a sentence");
+});
+
 test.each([
-  ["Explore", "geography", "#/map", "#/explore"],
-  ["Sourcing", "orders", "#/orders", "#/sourcing"],
+  ["dashboard", "#/dashboard"],
+  ["record", "#/record"],
+  ["plants", "#/plants/0190d2a8-0000-7000-8000-000000000002"],
 ] as const)(
-  "from a deep %s route, More marks where you are and its Overview link opens the workspace home",
-  async (workspaceLabel, section, hash, expectedOverview) => {
-    const user = userEvent.setup();
-    const { onNavigate } = renderShell({ section, hash });
-    const mobile = screen.getByRole("navigation", {
-      name: "Mobile primary navigation",
-    });
-    const more = within(mobile).getByRole("button", { name: "More" });
-    expect(more).toHaveAttribute("aria-current", "page");
-    await user.click(more);
-    const group = within(
-      screen.getByRole("dialog", { name: "More" }),
-    ).getByRole("navigation", { name: workspaceLabel });
-    await user.click(within(group).getByRole("link", { name: "Overview" }));
-    expect(onNavigate).toHaveBeenCalledWith(expectedOverview);
+  "a tablet page without a panel (%s) offers none",
+  (section, hash) => {
+    vi.stubGlobal("fetch", savedViewsFetch([]));
+    setWidth(820);
+    renderShell({ section, hash });
+    expect(screen.queryByRole("button", { name: "Show panel" })).toBeNull();
   },
 );
+
+test("the strip shows the current page's link once the new page is drawn", () => {
+  const drawn = { section: "collection" as const, hash: "#/collection" };
+  const shell = (page: { section: "collection" | "plants"; hash: string }) => (
+    <AuthContext.Provider value={auth}>
+      <WorkbenchShell
+        section="plants"
+        hash="#/plants"
+        page={page}
+        signedInAs="Test Owner"
+        signingOut={false}
+        onSignOut={vi.fn()}
+        onNavigate={vi.fn()}
+      >
+        <p>Page</p>
+      </WorkbenchShell>
+    </AuthContext.Provider>
+  );
+  const { container, rerender } = render(shell(drawn));
+  const strip = container.querySelector<HTMLElement>(".wb-sections");
+  const pill = strip?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!strip || !pill) throw new Error("expected the strip and its link");
+  expect(pill).toHaveTextContent("Plants");
+  // Hidden until now, so it had no size and could not scroll.
+  expect(strip.scrollLeft).toBe(0);
+  Object.defineProperty(strip, "scrollWidth", { value: 1200 });
+  Object.defineProperty(strip, "clientWidth", { value: 360 });
+  vi.spyOn(strip, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, 360, 60),
+  );
+  vi.spyOn(pill, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(400, 8, 100, 44),
+  );
+  rerender(shell({ section: "plants", hash: "#/plants" }));
+  expect(strip.scrollLeft).toBe(270);
+});
 
 test("phone section strip links keep their label width instead of shrinking", () => {
   const css = readFileSync("src/shell/workbench.css", "utf8");
@@ -1261,4 +1523,15 @@ test("UI-FOUNDATIONS-001: phone app bar title matches clipped PageFrame h1 inclu
   expect(mobileTitle()).toBe(
     screen.getByRole("heading", { level: 1 }).textContent.trim(),
   );
+});
+
+test("the guided tour finds Record and the workspaces in the rail and in the phone bar", () => {
+  const { container } = renderShell();
+  for (const target of ["record-button", "workspace-nav"])
+    for (const bar of [".wb-rail", ".wb-bottombar"]) {
+      const found = container.querySelectorAll(
+        `${bar} [data-tour-target="${target}"], ${bar}[data-tour-target="${target}"]`,
+      );
+      expect(found, `${target} in ${bar}`).toHaveLength(1);
+    }
 });

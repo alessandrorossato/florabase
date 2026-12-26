@@ -69,15 +69,15 @@ history stays preserved as an audit trail.
 
 ## Suppliers and Orders
 
-Under **Sourcing**, you can record who provided your material and how it arrived:
+Under **Collection**, you can record who provided your material and how it arrived:
 
-- **Suppliers** (`Sourcing` → `Suppliers`): nurseries, seed companies, exchanges, markets, or
+- **Suppliers** (`Collection` → `Suppliers`): nurseries, seed companies, exchanges, markets, or
   people (`Seller`, `Nursery`, `Supermarket`, `Person`, `Exchange`, `Other`).
-- **Orders** (`Sourcing` → `Orders`): a specific purchase or shipment from a supplier, with an optional
+- **Orders** (`Collection` → `Orders`): a specific purchase or shipment from a supplier, with an optional
   **Order date**, **Order reference**, **Goods total**, **Shipping** and **Currency**. Linking a
   **Seed lot** to an **Order** lets you reuse the supplier and order date with one click.
 
-The **Sourcing** page adds up what you spent, for all time or one year. Each currency has its own
+The **Spending** page (`Collection` → `Spending`) adds up what you spent, for all time or one year. Each currency has its own
 total, because Florabase never converts money. It also counts what came free, what you collected in the
 wild and what you bought without recording an order. To have the currency of new orders filled in for
 you, choose a **Default currency** in **Settings** → **Recording defaults**.

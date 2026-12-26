@@ -17,7 +17,7 @@ taxonomic, semantic, or AI interpretation.
 
 Groups remain distinct: Collection includes SeedLot, Sowing, Plant, PlantGroup, Harvest, and Event; Media includes MediaAsset; Botany
 includes BotanicalIdentity and operator-authored BotanicalProfile reference knowledge; Reference
-includes Location, GeographicPlace, and ProvenanceSite; Sourcing includes Supplier and Order. Profile matches open the identity's
+includes Location, GeographicPlace, and ProvenanceSite; Suppliers and orders includes Supplier and Order. Profile matches open the identity's
 Reference tab. Event matches open the target's Events tab. No notes or contact details are copied
 into snippets. The group count is exact; each response contains at most 20 items per kind by default
 (`limit` up to 50). `offset` pages every kind consistently. The UI shows each group's loaded count
@@ -32,7 +32,7 @@ SeedLot. No lineage, native-range, occurrence, or descendant-provenance inferenc
 
 `kind` accepts repeated record kinds. `identity_id`, `location_id`, `supplier_id`,
 `provenance_place_id`, and `provenance_site_id` constrain applicable collection records; the
-collection-only filters exclude Botany, Reference and Sourcing matches. Location selection includes the exact
+collection-only filters exclude Botany, Reference and Suppliers and orders matches. Location selection includes the exact
 node and descendants through persisted parent links, based on each record's own current Location.
 The provenance filters match only a directly recorded place or site on a SeedLot or directly entered
 Plant/PlantGroup; they do not propagate to Sowings or Events. Supplier also matches a Sowing through
@@ -94,7 +94,7 @@ See [Saved Views contracts](saved-views.md).
 ## Purchase Orders (ORDER-001)
 
 `kind=order` adds direct transaction reference/Supplier/notes matching and exact Order detail links.
-Supplier and Order results are presented together as Sourcing. Case-insensitive literal substring
+Supplier and Order results are presented together as Suppliers and orders. Case-insensitive literal substring
 matching escapes `%` and `_`; no linked-lot joins or botanical matching multiply results. Context
 retains only known date precision, Supplier and optional exact total/currency. Collection-specific
 structured filters keep their existing meaning and exclude Orders. Count/page queries remain two
