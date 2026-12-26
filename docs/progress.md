@@ -2,128 +2,6 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), and milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
-## 2026-12-26 — v0.1.0-beta.18 publication record
-
-- On `docs/beta-18-publication` from `origin/main` `667c7410` (writer `claude-pub18`; docs only).
-  [evidence/beta-18-publication.md](release/evidence/beta-18-publication.md) records the tag, run
-  `51938059513`, the Release assets, GHCR digests, attestations, APK run `51941257542` and the conversion of a
-  disposable beta.17 installation with the published images.
-  `release/scope-v1.md` names `v0.1.0-beta.18` as the current baseline.
-
-## 2026-12-26 — v0.1.0-beta.18 release preparation
-
-- On `docs/beta-18-prep` from `origin/main` `4dfb2541` (writer `claude-beta18-prep`; no migration).
-  `make release-set-version VERSION=0.1.0-beta.18 WRITE_UPGRADE_FROM=1` moves every version surface and the
-  public API snapshot to `0.1.0-beta.18`, and the upgrade source to `0.1.0-beta.17` at Alembic
-  `20261224_0066`; `make api-generate` refreshed `openapi.json`.
-- `CHANGELOG.md`: the Unreleased entries become `v0.1.0-beta.18 — 2026-12-26`, with the PostgreSQL 19 upgrade
-  steps first. What's new has six highlights, and the README names the article languages and map backgrounds.
-- Release drills with production images of this preparation and the published older ones: `v0.1.0-beta.17` with a
-  copy of the DEV data converted to PostgreSQL 19 in 17 seconds with identical table contents and photos, then
-  went back to beta.17 with the saved marker, again identical; `v0.1.0-beta.16` was refused with the message to
-  install beta.17, still started on beta.16, and reached beta.18 through beta.17; the beta.17 paired backup
-  restored into an empty beta.18 installation with identical contents. DEV itself was converted after a trial
-  on a copy. Not covered: a real NAS and a real phone.
-- Progress rotation: milestones before the `v0.1.0-beta.17` release preparation moved verbatim to
-  [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md).
-- ARM images are planned for beta.19 (operator decision, 2026-12-26).
-- Not published: the tag, the image workflow and the publication record follow the merge.
-
-## 2026-12-26 — Kew WCVP synonyms and introduced countries (`ENRICHMENT-011`, `feat/enrichment-011`)
-
-- Implemented local Kew WCVP synonyms (`status = 'Synonym'` only) and introduced countries on
-  botanical identities without an Alembic migration or WCVP index rebuild.
-- Backend: added `WcvpSource.synonyms_by_accepted_ids` (single scan per batch), shared Python and
-  SQL active-link read guard (`native_range_enrichment/kew_data.py`), atomic replacement of
-  `source_synonym` rows and `enrichment_source_states.details["introduced_ranges"]` across
-  `WcvpLocalSource.run`, `PUT /link`, taxonomy recheck (single and bulk), and catalog bulk add
-  (with one-scan preload, release-match guard, and preservation across `record_state`,
-  `set_accepted_areas`, and scheduled markers). Added read-only
-  `GET /api/v1/botanical-identities/{id}/native-range-enrichment/kew-data` (species names before
-  infraspecific ranks, identity's own name and owner names excluded) and
-  `GET /api/v1/botanical-identities/kew-synonym-matches?q=` (`%`/`_` escaped). Kept unfiltered
-  `GET /botanical-identities`, `GET /synonyms`, `inspect_reconciliation`, CSV export, full data
-  export, and `merge_duplicate_identity` free of `source_synonym` rows; owner's synonyms win in
-  both orders; global search and Enrichment search gate Kew synonyms by the active-link SQL guard.
-- Frontend: added collapsible read-only "From Kew (WCVP)" list on Overview, debounced directory
-  search unioning client filter with `kew-synonym-matches` ("Kew synonym: ..."), separate
-  "Introduced in" list in native-range views, and diagonal-stripe patterned introduced and
-  native+introduced fills + legend on the identity map (Explore > Geography remains native-only).
-  Removed the unused `source_synonym` block, its test, and its unused i18n key from
-  `IdentityReconciliationPanel`. Added `kew-data` to offline read cache (`OFFLINE_ONLY`).
-- Docs & backlog: registered `ENRICHMENT-011` (`best-effort`, `implemented`) in `docs/features.json`
-  next to `ENRICHMENT-010`, `docs/release/scope-v1.json`, and `docs/release/scope-v1.md`; updated
-  `docs/features/explore/native-range-enrichment.md`, `docs/user-guide/reference-data.md`, and
-  `CHANGELOG.md`.
-- Checks: `ruff check src tests` pass; `ruff format --check src tests` pass; `mypy src` pass (311
-  files); focused backend unit tests pass (38 passed); PostgreSQL integration tests pass
-  (`test_kew_synonyms_and_introduced.py` 2 passed; `test_data_export.py`, `test_search.py`,
-  `test_golden_dataset.py` 54 passed); `make api-check` and `make doc-links` pass; frontend
-  `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, and 7 focused Vitest suites (65 tests) pass.
-  Browser QA on a per-worktree UAT instance with real WCVP v16 data verified *Solanum lycopersicum*
-  (62 synonyms, 78 introduced countries, 12 unplaced; directory search for `Lycopersicon esculentum`)
-  and *Rosa canina* (1,050 synonyms, 9 introduced countries including Russia native+introduced overlap)
-  at 390, 1024, and 1440 px in light and dark themes; UAT instance retired cleanly.
-- Independent review (`fix/enrichment-011-review`): the source switch is now read inside the SQL guard, so
-  global search runs no extra query (two query-count tests had failed); both new GET routes are classified for
-  the public demo; a WCVP file installed again from the same release still counts as the same release; a new
-  link scans the WCVP file once, not twice; an identity refresh locks its row; the map tooltip and territory
-  list name introduced coverage instead of "0 identities"; a species with only unplaced introduced areas shows
-  them. Unit tests with mocked links were adapted.
-- Not run here: full canonical `make feature-verify` / FULL gate (reserved for Claude's independent
-  review and batch run); cold-page-cache save measurement (dropping host page cache would affect
-  other running instances; warm UAT saves measured 404.7 ms for tomato and 569.9 ms for *Rosa canina*).
-
-## 2026-12-26 — Batch `beta18-e`: PostgreSQL 19 with automatic conversion from 18
-
-- Source, on main after PR #333: `feat/postgres-19-final` (`feat/postgres-19` and the corrections from its review).
-  No Alembic migration. DEV keeps its PostgreSQL 18 volume until the operator runs `make dev-postgres-upgrade`.
-- Review: the source was read again and its main proofs repeated by someone other than its author; see the
-  milestone below.
-
-## 2026-12-26 — Independent review of PostgreSQL 19 (`POSTGRES-19-001`, `feat/postgres-19-final`)
-
-- Reviewed `feat/postgres-19` at `38f0f6ad` on images built from it, with disposable data only. Repeated and
-  passed: a row written on 18 after a conversion and then killed is converted again; a failing dump or restore
-  stops 18 cleanly and leaves one work dump after three attempts; `docker stop` during a slow restore and at
-  four moments of 18's crash recovery ends in under a second with 18 "shut down"; the password never appears in
-  a process argument. The image identity was reproduced.
-- The release gate, called through the function that publication uses, passes on the candidate (171 s) and fails
-  when one value of one row is changed after the restore ("table public.plants content MD5 changed").
-- Corrected here: `make dev-postgres-upgrade` wrote its backups readable by other local users, now `0600` and
-  asserted by `make smoke-dev-upgrade`; documentation that still named PostgreSQL 18 as the current version.
-- Also corrected: the feature entry depended on an identifier that does not exist, and the environment workflow
-  tests asked Docker about the real DEV volume. They no longer do, and the new DEV volume guard has its own test.
-
-## 2026-12-26 — PostgreSQL 19.0 with automatic 18-to-19 conversion (`POSTGRES-19-001`)
-
-- Moved Florabase to PostgreSQL 19.0 (`19.0-alpine3.25-florabase.1`, reproducible index digest
-  `sha256:eb10d824ea196683c17b6c6771d1a270ca57183d2ec8d905c41f01515a8a1b1f`, platform digest
-  `sha256:173e8e2398c4c2416902f6ca498766f14245d79063787d61312f7d0c30aebda6`) with embedded
-  PostgreSQL 18.7 converter binaries (`postgres:18.7-alpine3.25` under `/opt/postgresql-18/`) and
-  automatic, non-destructive 18-to-19 dump-and-restore conversion inside `db`
-  (`postgres/florabase-postgres-upgrade-18-to-19.sh`, `HEALTHCHECK --start-period=15m`), leaving
-  `compose.yaml` unchanged and `postgres/18/docker` untouched; backend moved to
-  `postgresql19-client` and atomically transitions `state/installation.env` (saving
-  `installation.env.pg18`) only when `florabase.converted_from` matches `18:<old_system_id>`.
-- Moved `compose.dev.yaml` to `postgres:19.0-alpine3.25`, added `make dev-postgres-upgrade`
-  (`scripts/dev-postgres-upgrade.py`, reusing the conversion script with explicit system ID after a
-  verified backup) and `dev-up` PG 18 volume refusal, updated Dependabot to allow 19.x and defer
-  `>=20, <21`, and wired `scripts/smoke-postgres-18-to-19.py --mode smoke` (from published
-  `v0.1.0-beta.17` images by digest) into `SCAN/SMOKE` plus `scripts/test-postgres-upgrade-revisions.py`
-  into `make workflow-check`. Added [ADR 0028](decisions/0028-postgresql-19-automatic-conversion.md),
-  updated installation, backup/restore, demo, and dependency baseline docs, `docs/features.json`,
-  `docs/release/scope-v1.json`, `docs/release/scope-v1.md`, and `CHANGELOG.md`. No Alembic migration.
-- Checks: `make check` pass; `make workflow-check` pass (107+4 beta image tests, 23 beta runtime
-  tests, 14 arm64 tests, 3 PG version tests, 2 upgrade-revision tests, Dependabot policy, ruff/mypy);
-  `make test-integration` on PG 19.0 pass (`1118 passed, 0 failed, 72 skipped`);
-  `make smoke-beta-images` pass; `make smoke-restore` pass (`RESTORE_SMOKE_PASSED`, 2026-12-25);
-  `make smoke-dev-upgrade` pass (including disposable PG 18→19 DEV volume upgrade);
-  `make release-preflight-local` pass (`BETA_RELEASE_REHEARSAL_PASSED`, Trivy 0 CRITICAL/HIGH/MEDIUM/LOW/SECRETS
-  across all 3 images, `SCAN/SMOKE` conversion smoke passed in 166.3s, plus red proof on skipped
-  table data); beta.17 isolated restore on PG 19 and all three rollback paths verified; PG 18.7 vs
-  19.0 API performance comparison across 48 endpoints showed 45 faster and 0 regressions.
-
 ## 2026-12-26 — Invertible CSV formula protection and 1.0 CSV contract alignment (`fix/csv-contract-1-0`)
 
 - Made CSV formula-injection protection strictly invertible for text columns before the 1.0 freeze
@@ -184,6 +62,51 @@
   `python3 scripts/check-features.py --release-candidate` (still reports the 7 blockers until
   operator confirms the 6 beta dispositions; after confirmation only `DOC-04` blocks).
 
+## 2026-12-26 — Kew WCVP synonyms and introduced countries (`ENRICHMENT-011`, `feat/enrichment-011`)
+
+- Implemented local Kew WCVP synonyms (`status = 'Synonym'` only) and introduced countries on
+  botanical identities without an Alembic migration or WCVP index rebuild.
+- Backend: added `WcvpSource.synonyms_by_accepted_ids` (single scan per batch), shared Python and
+  SQL active-link read guard (`native_range_enrichment/kew_data.py`), atomic replacement of
+  `source_synonym` rows and `enrichment_source_states.details["introduced_ranges"]` across
+  `WcvpLocalSource.run`, `PUT /link`, taxonomy recheck (single and bulk), and catalog bulk add
+  (with one-scan preload, release-match guard, and preservation across `record_state`,
+  `set_accepted_areas`, and scheduled markers). Added read-only
+  `GET /api/v1/botanical-identities/{id}/native-range-enrichment/kew-data` (species names before
+  infraspecific ranks, identity's own name and owner names excluded) and
+  `GET /api/v1/botanical-identities/kew-synonym-matches?q=` (`%`/`_` escaped). Kept unfiltered
+  `GET /botanical-identities`, `GET /synonyms`, `inspect_reconciliation`, CSV export, full data
+  export, and `merge_duplicate_identity` free of `source_synonym` rows; owner's synonyms win in
+  both orders; global search and Enrichment search gate Kew synonyms by the active-link SQL guard.
+- Frontend: added collapsible read-only "From Kew (WCVP)" list on Overview, debounced directory
+  search unioning client filter with `kew-synonym-matches` ("Kew synonym: ..."), separate
+  "Introduced in" list in native-range views, and diagonal-stripe patterned introduced and
+  native+introduced fills + legend on the identity map (Explore > Geography remains native-only).
+  Removed the unused `source_synonym` block, its test, and its unused i18n key from
+  `IdentityReconciliationPanel`. Added `kew-data` to offline read cache (`OFFLINE_ONLY`).
+- Docs & backlog: registered `ENRICHMENT-011` (`best-effort`, `implemented`) in `docs/features.json`
+  next to `ENRICHMENT-010`, `docs/release/scope-v1.json`, and `docs/release/scope-v1.md`; updated
+  `docs/features/explore/native-range-enrichment.md`, `docs/user-guide/reference-data.md`, and
+  `CHANGELOG.md`.
+- Checks: `ruff check src tests` pass; `ruff format --check src tests` pass; `mypy src` pass (311
+  files); focused backend unit tests pass (38 passed); PostgreSQL integration tests pass
+  (`test_kew_synonyms_and_introduced.py` 2 passed; `test_data_export.py`, `test_search.py`,
+  `test_golden_dataset.py` 54 passed); `make api-check` and `make doc-links` pass; frontend
+  `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, and 7 focused Vitest suites (65 tests) pass.
+  Browser QA on a per-worktree UAT instance with real WCVP v16 data verified *Solanum lycopersicum*
+  (62 synonyms, 78 introduced countries, 12 unplaced; directory search for `Lycopersicon esculentum`)
+  and *Rosa canina* (1,050 synonyms, 9 introduced countries including Russia native+introduced overlap)
+  at 390, 1024, and 1440 px in light and dark themes; UAT instance retired cleanly.
+- Independent review (`fix/enrichment-011-review`): the source switch is now read inside the SQL guard, so
+  global search runs no extra query (two query-count tests had failed); both new GET routes are classified for
+  the public demo; a WCVP file installed again from the same release still counts as the same release; a new
+  link scans the WCVP file once, not twice; an identity refresh locks its row; the map tooltip and territory
+  list name introduced coverage instead of "0 identities"; a species with only unplaced introduced areas shows
+  them. Unit tests with mocked links were adapted.
+- Not run here: full canonical `make feature-verify` / FULL gate (reserved for Claude's independent
+  review and batch run); cold-page-cache save measurement (dropping host page cache would affect
+  other running instances; warm UAT saves measured 404.7 ms for tomato and 569.9 ms for *Rosa canina*).
+
 ## 2026-12-26 — About tab groups French, German and Spanish articles (`ENRICHMENT-012`, `feat/enrichment-012`)
 
 - Added per-language heading rules in `backend/src/florabase/species_articles/rules.py` and wired
@@ -213,6 +136,83 @@
   68% to 6% in Spanish. The review added health words that were missing ("Doses toxiques",
   "Wirkungen", "Efectos en animales") and corrected a few groups ("Zitronen in Kunst und Kultur",
   "Forstwirtschaftliche Schädlinge").
+
+## 2026-12-26 — v0.1.0-beta.18 publication record
+
+- On `docs/beta-18-publication` from `origin/main` `667c7410` (writer `claude-pub18`; docs only).
+  [evidence/beta-18-publication.md](release/evidence/beta-18-publication.md) records the tag, run
+  `51938059513`, the Release assets, GHCR digests, attestations, APK run `51941257542` and the conversion of a
+  disposable beta.17 installation with the published images.
+  `release/scope-v1.md` names `v0.1.0-beta.18` as the current baseline.
+
+## 2026-12-26 — v0.1.0-beta.18 release preparation
+
+- On `docs/beta-18-prep` from `origin/main` `4dfb2541` (writer `claude-beta18-prep`; no migration).
+  `make release-set-version VERSION=0.1.0-beta.18 WRITE_UPGRADE_FROM=1` moves every version surface and the
+  public API snapshot to `0.1.0-beta.18`, and the upgrade source to `0.1.0-beta.17` at Alembic
+  `20261224_0066`; `make api-generate` refreshed `openapi.json`.
+- `CHANGELOG.md`: the Unreleased entries become `v0.1.0-beta.18 — 2026-12-26`, with the PostgreSQL 19 upgrade
+  steps first. What's new has six highlights, and the README names the article languages and map backgrounds.
+- Release drills with production images of this preparation and the published older ones: `v0.1.0-beta.17` with a
+  copy of the DEV data converted to PostgreSQL 19 in 17 seconds with identical table contents and photos, then
+  went back to beta.17 with the saved marker, again identical; `v0.1.0-beta.16` was refused with the message to
+  install beta.17, still started on beta.16, and reached beta.18 through beta.17; the beta.17 paired backup
+  restored into an empty beta.18 installation with identical contents. DEV itself was converted after a trial
+  on a copy. Not covered: a real NAS and a real phone.
+- Progress rotation: milestones before the `v0.1.0-beta.17` release preparation moved verbatim to
+  [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md).
+- ARM images are planned for beta.19 (operator decision, 2026-12-26).
+- Not published: the tag, the image workflow and the publication record follow the merge.
+
+## 2026-12-26 — Batch `beta18-e`: PostgreSQL 19 with automatic conversion from 18
+
+- Source, on main after PR #333: `feat/postgres-19-final` (`feat/postgres-19` and the corrections from its review).
+  No Alembic migration. DEV keeps its PostgreSQL 18 volume until the operator runs `make dev-postgres-upgrade`.
+- Review: the source was read again and its main proofs repeated by someone other than its author; see the
+  milestone below.
+
+## 2026-12-26 — Independent review of PostgreSQL 19 (`POSTGRES-19-001`, `feat/postgres-19-final`)
+
+- Reviewed `feat/postgres-19` at `38f0f6ad` on images built from it, with disposable data only. Repeated and
+  passed: a row written on 18 after a conversion and then killed is converted again; a failing dump or restore
+  stops 18 cleanly and leaves one work dump after three attempts; `docker stop` during a slow restore and at
+  four moments of 18's crash recovery ends in under a second with 18 "shut down"; the password never appears in
+  a process argument. The image identity was reproduced.
+- The release gate, called through the function that publication uses, passes on the candidate (171 s) and fails
+  when one value of one row is changed after the restore ("table public.plants content MD5 changed").
+- Corrected here: `make dev-postgres-upgrade` wrote its backups readable by other local users, now `0600` and
+  asserted by `make smoke-dev-upgrade`; documentation that still named PostgreSQL 18 as the current version.
+- Also corrected: the feature entry depended on an identifier that does not exist, and the environment workflow
+  tests asked Docker about the real DEV volume. They no longer do, and the new DEV volume guard has its own test.
+
+## 2026-12-26 — PostgreSQL 19.0 with automatic 18-to-19 conversion (`POSTGRES-19-001`)
+
+- Moved Florabase to PostgreSQL 19.0 (`19.0-alpine3.25-florabase.1`, reproducible index digest
+  `sha256:eb10d824ea196683c17b6c6771d1a270ca57183d2ec8d905c41f01515a8a1b1f`, platform digest
+  `sha256:173e8e2398c4c2416902f6ca498766f14245d79063787d61312f7d0c30aebda6`) with embedded
+  PostgreSQL 18.7 converter binaries (`postgres:18.7-alpine3.25` under `/opt/postgresql-18/`) and
+  automatic, non-destructive 18-to-19 dump-and-restore conversion inside `db`
+  (`postgres/florabase-postgres-upgrade-18-to-19.sh`, `HEALTHCHECK --start-period=15m`), leaving
+  `compose.yaml` unchanged and `postgres/18/docker` untouched; backend moved to
+  `postgresql19-client` and atomically transitions `state/installation.env` (saving
+  `installation.env.pg18`) only when `florabase.converted_from` matches `18:<old_system_id>`.
+- Moved `compose.dev.yaml` to `postgres:19.0-alpine3.25`, added `make dev-postgres-upgrade`
+  (`scripts/dev-postgres-upgrade.py`, reusing the conversion script with explicit system ID after a
+  verified backup) and `dev-up` PG 18 volume refusal, updated Dependabot to allow 19.x and defer
+  `>=20, <21`, and wired `scripts/smoke-postgres-18-to-19.py --mode smoke` (from published
+  `v0.1.0-beta.17` images by digest) into `SCAN/SMOKE` plus `scripts/test-postgres-upgrade-revisions.py`
+  into `make workflow-check`. Added [ADR 0028](decisions/0028-postgresql-19-automatic-conversion.md),
+  updated installation, backup/restore, demo, and dependency baseline docs, `docs/features.json`,
+  `docs/release/scope-v1.json`, `docs/release/scope-v1.md`, and `CHANGELOG.md`. No Alembic migration.
+- Checks: `make check` pass; `make workflow-check` pass (107+4 beta image tests, 23 beta runtime
+  tests, 14 arm64 tests, 3 PG version tests, 2 upgrade-revision tests, Dependabot policy, ruff/mypy);
+  `make test-integration` on PG 19.0 pass (`1118 passed, 0 failed, 72 skipped`);
+  `make smoke-beta-images` pass; `make smoke-restore` pass (`RESTORE_SMOKE_PASSED`, 2026-12-25);
+  `make smoke-dev-upgrade` pass (including disposable PG 18→19 DEV volume upgrade);
+  `make release-preflight-local` pass (`BETA_RELEASE_REHEARSAL_PASSED`, Trivy 0 CRITICAL/HIGH/MEDIUM/LOW/SECRETS
+  across all 3 images, `SCAN/SMOKE` conversion smoke passed in 166.3s, plus red proof on skipped
+  table data); beta.17 isolated restore on PG 19 and all three rollback paths verified; PG 18.7 vs
+  19.0 API performance comparison across 48 endpoints showed 45 faster and 0 regressions.
 
 ## 2026-12-25 — Batch `beta18-d2`: guided tour, clearer Schedule and Journal, no bands in GBIF areas
 

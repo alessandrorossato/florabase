@@ -34,10 +34,11 @@ under **Explore**:
   directly from the local index without copying them into your profile text.
 - **GBIF** online lookup: lets you explicitly search and confirm a GBIF reference link on a
   **Botanical identity** and save a regional occurrence density grid for one species at a time in
-  **Explore** → **Geography** → **Species distribution**. **Load from GBIF** (or **Refresh**) makes
-  at most six requests; afterwards the map opens from the saved grid without contacting GBIF. Five
-  colour classes show how many occurrence records fall in each cell (about 55 km wide at mid
-  latitudes); record density is not plant abundance and blank cells do not prove absence. Grids
+  **Explore** → **Geography** → **Species distribution**. **Load from GBIF** (or **Refresh**) sends
+  GBIF a series of small requests, more for a widespread species, and stops after about 25 seconds;
+  afterwards the map opens from the saved grid without contacting GBIF. Five colour classes, drawn as
+  smooth areas, show how many occurrence records fall in each cell (about 28 km wide at mid latitudes,
+  or 55 km in grids saved before `v0.1.0-beta.18`); record density is not plant abundance and blank cells do not prove absence. Grids
   older than 30 days are marked as possibly outdated, but are never refreshed automatically. With
   **Online sources** off the saved grid stays visible and **Refresh** is disabled. **Clear** removes
   the saved grid.
