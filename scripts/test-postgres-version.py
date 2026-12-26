@@ -39,7 +39,10 @@ EXCLUDED_TEST_VALUES: dict[str, frozenset[str]] = {
     "release/inputs.json": frozenset({"postgres:18.7-alpine3.25"}),
     "release/manifest.schema.json": frozenset({"postgres:18"}),
     "scripts/smoke-postgres-18-to-19.py": frozenset(
-        {"florabase-postgres:18.7-alpine3.24-florabase.10"}
+        {
+            "florabase-postgres:18.7-alpine3.24-florabase.10",
+            "/var/lib/postgresql/postgres/18/docker",
+        }
     ),
     "scripts/test-beta-images.py": frozenset({"florabase-postgres:18.6-alpine-florabase.1"}),
 }
@@ -172,6 +175,8 @@ def check_repository(root: Path) -> list[str]:
                     )
 
             for match in PGDATA_MAJOR_RE.finditer(line):
+                if match.group(0) in allowed_values:
+                    continue
                 if is_consumer:
                     errors.append(
                         f"{relpath}:{lineno}: derived consumer must not hardcode PGDATA "

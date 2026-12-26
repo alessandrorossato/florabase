@@ -93,8 +93,8 @@ conversion test starts from a cluster made with the official 18.7 image and the 
 a beta.17 installation. No real arm64 host has run Florabase over time.
 
 **Release for amd64 only.** When arm64 blocks an urgent release, for example because Alpine has a security
-package for one architecture only, set `platforms` to `["linux/amd64"]` in `release/inputs.json` and list only
-`linux/amd64` in the build matrix of both workflows. A PostgreSQL version already published for both
+package for one architecture only, set `platforms` to `["linux/amd64"]` in `release/inputs.json`: both workflows
+then build and join amd64 alone. A PostgreSQL version already published for both
 platforms is reused as it is. A version not yet published must be pinned for amd64 alone, under its own `.N`:
 the join refuses an index without a platform that its pin names.
 Hosts on arm64 cannot update to such a release: say so in the release notes.

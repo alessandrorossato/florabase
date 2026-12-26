@@ -1239,10 +1239,20 @@ class SelectionTests(unittest.TestCase):
             workflow,
         )
         self.assertIn("python3 scripts/ci-verify.py rehearse-scope", workflow)
-        self.assertIn("if: steps.scope.outputs.skip != 'true'", workflow)
-        # Job-level if: must not exist on rehearse (would leave required check pending/skipped).
-        job_block = workflow.split("\n  rehearse:\n", 1)[1].split("\n    steps:\n", 1)[0]
-        self.assertNotIn("\n    if:", job_block)
+        build = workflow.split("\n  build:\n", 1)[1].split("\n  rehearse:\n", 1)[0]
+        self.assertIn("\n    if: needs.scope.outputs.skip != 'true'\n", build)
+        # The required job always reports: a skipped job would count as a passed check. Its first
+        # step, tested in test-beta-images.py, refuses a failed or cancelled platform.
+        job, steps = workflow.split("\n  rehearse:\n", 1)[1].split("\n    steps:\n", 1)
+        self.assertEqual(
+            [line.strip() for line in job.splitlines() if line.startswith("    if:")],
+            ["if: ${{ always() }}"],
+        )
+        self.assertTrue(
+            steps.startswith(
+                "      - name: Require every platform, or an explicit decision to skip"
+            )
+        )
 
 
 class RemoteHistoryTests(unittest.TestCase):
