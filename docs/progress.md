@@ -65,6 +65,21 @@
 - No migration, API or dependency change. Repeat the measurement of the More sheet and header after the
   navigation work.
 
+## 2026-12-26 — A burst of requests no longer locks the backend up (`fix/database-connection-wait`)
+
+- Cause, reproduced on a throwaway instance: authentication and the endpoint run as two worker-thread steps, and
+  the connection taken by the first is kept until the second ends. With about 50 or more simultaneous requests the
+  15 pooled connections were held by requests waiting for a thread, and the 40 threads by requests waiting for a
+  connection. Nothing moved until the 30-second pool timeout, then requests failed with 500 and the next ones
+  repeated it. Production runs the same code and could do the same; it recovered alone only once requests stopped.
+- Not the cause: requests abandoned by the client, checked with 150 of them, leave no connection behind.
+- Fix: at most 10 requests own a database session at once; the others wait without a thread or a connection. Five
+  connections stay free for exports, online enrichment, reference jobs and the use date of API tokens (the
+  independent review found three were not enough when all of them run together).
+- Evidence, one CPU, eight simulated pages of 15 requests: before, 68 of 120 failed after 60 s; after, none of 240
+  failed and all ended in 4.6 s; twenty pages (600 requests) in 14.4 s. The new test fails without the limit.
+- FastAPI now refuses a request-scoped Session when the route is created, so that guard test asserts the refusal.
+
 ## 2026-12-26 — Batch `beta18-e`: PostgreSQL 19 with automatic conversion from 18
 
 - Source, on main after PR #333: `feat/postgres-19-final` (`feat/postgres-19` and the corrections from its review).
