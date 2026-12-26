@@ -28,7 +28,7 @@ from florabase.botanical_profiles.schemas import (
 )
 from florabase.geographic_places.model import GeographicPlace
 from florabase.geographic_places.service import display_path, list_geographic_places
-from florabase.native_range_enrichment.service import source_areas
+from florabase.native_range_enrichment.service import source_areas_of
 
 
 class BotanicalIdentityNotFoundError(Exception):
@@ -83,32 +83,40 @@ def get_botanical_profile(
 def get_profile_attributions(
     database: Session, botanical_identity_id: UUID
 ) -> dict[ProfileFieldName, ProfileFieldAttributionResponse]:
+    return profile_attributions(database, [botanical_identity_id]).get(botanical_identity_id, {})
+
+
+def profile_attributions(
+    database: Session, identity_ids: Sequence[UUID]
+) -> dict[UUID, dict[ProfileFieldName, ProfileFieldAttributionResponse]]:
     rows = database.execute(
         select(BotanicalProfileFieldAttribution, BotanicalProfileFieldApplication)
         .join(
             BotanicalProfileFieldApplication,
             BotanicalProfileFieldApplication.id == BotanicalProfileFieldAttribution.application_id,
         )
-        .where(BotanicalProfileFieldAttribution.botanical_identity_id == botanical_identity_id)
+        .where(BotanicalProfileFieldAttribution.botanical_identity_id.in_(identity_ids))
         .order_by(BotanicalProfileFieldAttribution.field)
     ).all()
-    attributions: dict[ProfileFieldName, ProfileFieldAttributionResponse] = {}
+    attributions: dict[UUID, dict[ProfileFieldName, ProfileFieldAttributionResponse]] = {}
     for attr, app in rows:
         field_name = cast(ProfileFieldName, attr.field)
-        attributions[field_name] = ProfileFieldAttributionResponse(
-            field=field_name,
-            application_id=attr.application_id,
-            provider=cast(ProfileFieldProvider, app.provider),
-            source_record_id=app.source_record_id,
-            source_version=app.source_version,
-            source_checksum=app.source_checksum,
-            licence_label=app.licence_label,
-            licence_url=app.licence_url,
-            attribution_text=app.attribution_text,
-            source_url=app.source_url,
-            language=app.language,
-            applied_at=app.applied_at,
-            modified=attr.modified,
+        attributions.setdefault(attr.botanical_identity_id, {})[field_name] = (
+            ProfileFieldAttributionResponse(
+                field=field_name,
+                application_id=attr.application_id,
+                provider=cast(ProfileFieldProvider, app.provider),
+                source_record_id=app.source_record_id,
+                source_version=app.source_version,
+                source_checksum=app.source_checksum,
+                licence_label=app.licence_label,
+                licence_url=app.licence_url,
+                attribution_text=app.attribution_text,
+                source_url=app.source_url,
+                language=app.language,
+                applied_at=app.applied_at,
+                modified=attr.modified,
+            )
         )
     return attributions
 
@@ -120,6 +128,22 @@ def build_profile_response(
         profile,
         attributions=get_profile_attributions(database, profile.botanical_identity_id),
     )
+
+
+def profile_responses(
+    database: Session, identity_ids: Sequence[UUID]
+) -> dict[UUID, BotanicalProfileResponse]:
+    """The profiles of several identities; an identity without one is left out."""
+    profiles = database.scalars(
+        select(BotanicalProfile).where(BotanicalProfile.botanical_identity_id.in_(identity_ids))
+    ).all()
+    attributions = profile_attributions(database, identity_ids)
+    return {
+        profile.botanical_identity_id: BotanicalProfileResponse.from_model(
+            profile, attributions=attributions.get(profile.botanical_identity_id, {})
+        )
+        for profile in profiles
+    }
 
 
 def botanical_identity_exists(database: Session, botanical_identity_id: UUID) -> bool:
@@ -291,20 +315,20 @@ def list_botanical_native_ranges(
 ) -> list[BotanicalNativeRangeResponse]:
     if not botanical_identity_exists(database, botanical_identity_id):
         raise BotanicalIdentityNotFoundError
+    return native_ranges_of(database, [botanical_identity_id])[botanical_identity_id]
+
+
+def native_ranges_of(
+    database: Session, identity_ids: Sequence[UUID]
+) -> dict[UUID, list[BotanicalNativeRangeResponse]]:
+    """The native ranges of several identities."""
     places = list_geographic_places(database)
     by_id = {place.id: place for place in places}
-    native_ranges = list(
-        database.scalars(
-            select(BotanicalProfileNativeRange).where(
-                BotanicalProfileNativeRange.botanical_profile_id == botanical_identity_id
-            )
-        )
-    )
-    evidence = source_areas(database, botanical_identity_id)
+    evidence = source_areas_of(database, identity_ids)
 
     def response(native_range: BotanicalProfileNativeRange) -> BotanicalNativeRangeResponse:
         place = by_id[native_range.geographic_place_id]
-        applied = evidence.get(place.id)
+        applied = evidence.get(native_range.botanical_profile_id, {}).get(place.id)
         # A range recorded again by hand after the application is no longer WCVP's.
         choice = applied[1] if applied and native_range.created_at <= applied[0] else None
         return BotanicalNativeRangeResponse.from_models(
@@ -315,11 +339,20 @@ def list_botanical_native_ranges(
             source_areas=choice.areas if choice else None,
         )
 
-    responses = [response(native_range) for native_range in native_ranges]
-    return sorted(
-        responses,
-        key=lambda item: (item.geographic_place_path.casefold(), item.geographic_place_id),
-    )
+    found: dict[UUID, list[BotanicalNativeRangeResponse]] = {
+        identity_id: [] for identity_id in identity_ids
+    }
+    for native_range in database.scalars(
+        select(BotanicalProfileNativeRange).where(
+            BotanicalProfileNativeRange.botanical_profile_id.in_(identity_ids)
+        )
+    ):
+        found[native_range.botanical_profile_id].append(response(native_range))
+    for items in found.values():
+        items.sort(
+            key=lambda item: (item.geographic_place_path.casefold(), item.geographic_place_id)
+        )
+    return found
 
 
 def add_botanical_native_range(

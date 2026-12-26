@@ -14,7 +14,8 @@ import {
   OUTBOX_DB_NAME,
   resetOutboxDbConnectionForTests,
 } from "./db";
-import { flushFieldOutbox, TAXONOMY_UNAVAILABLE_ESCALATION_MS } from "./sender";
+import { TAXONOMY_UNAVAILABLE_ESCALATION_MS } from "./failures";
+import { flushFieldOutbox } from "./sender";
 import type { CaptureOutboxEntry, DraftOutboxEntry } from "./types";
 
 vi.mock("../api", async (importOriginal) => {

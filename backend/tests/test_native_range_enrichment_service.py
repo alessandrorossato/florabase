@@ -644,7 +644,7 @@ def test_source_areas_give_the_newest_evidence_of_places_wcvp_added() -> None:
     database = RangeDatabase(record)
     database.rows = [(item, proposal.evidence) for proposal, item in (new, old)]
 
-    found = service.source_areas(as_session(database), record.id)
+    found = service.source_areas_of(as_session(database), [record.id])[record.id]
 
     # Greece was the owner's own and Malta has no evidence.
     assert list(found) == [italy.place_id]

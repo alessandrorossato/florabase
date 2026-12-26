@@ -84,7 +84,7 @@ class ScheduleError(Exception):
     status: int = 409
 
 
-def _target_ref(activity: ScheduledActivity) -> ScheduleTarget | None:
+def target_reference(activity: ScheduledActivity) -> ScheduleTarget | None:
     for kind in TARGETS:
         identifier = getattr(activity, f"{kind}_id")
         if identifier is not None:
@@ -147,7 +147,7 @@ def responses(
                 targets[kind, target.id] = _target_response(kind, target)
     result = []
     for activity in activities:
-        ref = _target_ref(activity)
+        ref = target_reference(activity)
         result.append(
             ScheduleResponse(
                 id=activity.id,
@@ -193,7 +193,10 @@ def _assign(database: Session, activity: ScheduledActivity, payload: ScheduleWri
     if payload.target:
         record = require_target(database, payload.target, lock=True)
         # Retained historical targets remain understandable and may be rescheduled or closed.
-        if payload.target != _target_ref(activity) and _lifecycle(record) not in {None, "active"}:
+        if payload.target != target_reference(activity) and _lifecycle(record) not in {
+            None,
+            "active",
+        }:
             raise ScheduleError(
                 "schedule_target_inactive",
                 "Choose a current collection record for new planned work",
@@ -261,7 +264,7 @@ def complete(database: Session, identifier: UUID, payload: ScheduleComplete) -> 
         return activity
     _planned(activity, payload.expected_version)
     if payload.event:
-        ref = _target_ref(activity)
+        ref = target_reference(activity)
         if (
             ref is None
             or ref.kind not in {"plant", "plant_group"}

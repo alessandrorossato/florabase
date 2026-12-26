@@ -14,6 +14,8 @@ export type BulkCareApplyRequest =
   components["schemas"]["BulkCareApplyRequest"];
 export type BulkCareApplyResponse =
   components["schemas"]["BulkCareApplyResponse"];
+/** What the server logged, or "waiting" when it is on this device until it can be sent. */
+export type CareResult = BulkCareApplyResponse | "waiting";
 export type BulkCareUndoResponse =
   components["schemas"]["BulkCareUndoResponse"];
 export type BulkCareRow = components["schemas"]["BulkCareRow"];

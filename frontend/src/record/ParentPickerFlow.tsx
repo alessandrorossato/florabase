@@ -4,10 +4,7 @@ import { RecordTabs } from "../components/detail";
 import { ApiError, isExpectedAuthCancellation, requestJson } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { BulkCareDialog, BulkCareSuccessNotice } from "../bulk/BulkCare";
-import type {
-  BulkCareApplyResponse,
-  BulkCareRecordReference,
-} from "../bulk/careApi";
+import type { CareResult, BulkCareRecordReference } from "../bulk/careApi";
 import {
   EmptyState,
   ErrorState,
@@ -93,8 +90,7 @@ export function ParentPickerFlow({
     label: string;
   } | null>(null);
   const [bulkCareOpen, setBulkCareOpen] = useState(false);
-  const [bulkCareResult, setBulkCareResult] =
-    useState<BulkCareApplyResponse | null>(null);
+  const [bulkCareResult, setBulkCareResult] = useState<CareResult | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveDone, setMoveDone] = useState(false);
 

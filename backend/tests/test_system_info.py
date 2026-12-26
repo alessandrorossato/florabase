@@ -37,7 +37,13 @@ def test_system_info_returns_compatibility_contract_without_secrets() -> None:
         "api_version": 1,
         # Raised only as docs/operate/versioning.md ("Android app and server") allows.
         "min_client_version": "0.1.0-beta.8",
-        "capabilities": ["device-auth", "field-capture", "field-capture-drafts"],
+        "capabilities": [
+            "device-auth",
+            "field-capture",
+            "field-capture-drafts",
+            "offline-actions",
+            "offline-details",
+        ],
         "runtime_config": {
             "map_online_enabled": False,
             "map_satellite_enabled": True,

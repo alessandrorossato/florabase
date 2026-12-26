@@ -22,7 +22,8 @@ import {
 const t = getT(identityAboutCatalog);
 
 const POLL_INTERVAL_MS = 1500;
-const MAX_POLLS = 20;
+/** One minute: several languages of Wikipedia take turns, two seconds apart. */
+const MAX_POLLS = 40;
 
 interface Outcome {
   text: string;

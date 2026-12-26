@@ -79,7 +79,7 @@ import {
   createTimeoutSignal,
   isNetworkOrTimeoutFailure,
   PHOTO_TIMEOUT_MS,
-} from "./outbox/sender";
+} from "./outbox/failures";
 import {
   makeScopeKey,
   resolveCurrentServerUrl,
@@ -711,6 +711,11 @@ export function FieldCaptureScreen({
           return;
         }
         const { entry, photoBlob } = found;
+        // Something done to an existing record is changed in the waiting list, not here.
+        if (entry.kind === "action") {
+          setReferences({ status: "outbox_unavailable" });
+          return;
+        }
         setEditingOutbox(entry);
         setOutboxPhotoRemoved(false);
         setCapturedOn(entry.payload.captured_on);
@@ -1129,13 +1134,14 @@ export function FieldCaptureScreen({
 
     if (editingOutbox && outbox) {
       try {
-        await outbox.updateEntryForRetry(editingOutbox.id, {
+        const changed = await outbox.updateEntryForRetry(editingOutbox.id, {
           payload: built,
           displaySpeciesName: name.trim(),
           newPhotoFile: photoFile,
           removePhoto: outboxPhotoRemoved,
           rotateKey: true,
         });
+        if (!changed) throw new Error("The entry changed meanwhile.");
         window.location.hash = "#/field-capture/outbox";
       } catch (failure: unknown) {
         handleOutboxWriteFailure(failure);
@@ -1307,12 +1313,13 @@ export function FieldCaptureScreen({
 
     if (editingOutbox?.kind === "draft" && outbox) {
       try {
-        await outbox.updateEntryForRetry(editingOutbox.id, {
+        const changed = await outbox.updateEntryForRetry(editingOutbox.id, {
           payload: draftPayload,
           newPhotoFile: photoFile,
           removePhoto: outboxPhotoRemoved,
           rotateKey: true,
         });
+        if (!changed) throw new Error("The entry changed meanwhile.");
         window.location.hash = "#/field-capture/outbox";
       } catch (failure: unknown) {
         handleOutboxWriteFailure(failure);

@@ -3,7 +3,7 @@ import { useLookOnly } from "../components/lookOnly";
 import { SwipeActions } from "../components/SwipeActions";
 import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { PageFrame } from "../components/PageFrame";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   activeCsrfToken,
@@ -36,6 +36,13 @@ import { RecordChoiceGrid } from "../record/RecordChoiceGrid";
 import { currentRecordScope, recordChoiceUsage } from "../record/storage";
 import { SavedViews } from "../saved-views/SavedViews";
 import { transitionActivity, type Activity } from "../schedule/api";
+import { completeActivity } from "../schedule/completeActivity";
+import { newIdempotencyKey } from "../field-capture/api";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
+import {
+  useActionSaver,
+  useCompletionsToDraw,
+} from "../offline-actions/useActions";
 import { ScheduleTargetLabel } from "../schedule/ScheduleTargetLabel";
 import {
   activityAge,
@@ -59,6 +66,7 @@ import { collectionCatalog } from "../i18n/catalogs/collection";
 import { dateTimeFormat } from "../i18n/format";
 const t = getT(collectionCatalog);
 const tNative = getT(mobileNativeCatalog);
+const tOffline = getT(offlineActionsCatalog);
 
 /** The operator's local calendar day, written out; it is never a stored fact. */
 function dayLabel(day: string) {
@@ -146,6 +154,17 @@ export function DashboardOverview() {
   const csrfToken = activeCsrfToken(auth.state);
   const canWrite = useCanWrite();
   const lookOnly = useLookOnly();
+  const saveAction = useActionSaver();
+  const completions = useCompletionsToDraw();
+  const canComplete = !demoReadOnly || (lookOnly && saveAction !== null);
+  const [waitingNotice, setWaitingNotice] = useState<string | null>(null);
+  const [completionKey, setCompletionKey] = useState("");
+  const askToComplete = (item: Activity) => {
+    setCompletionKey(newIdempotencyKey());
+    setCompleteError(null);
+    setWaitingNotice(null);
+    setConfirmComplete(item);
+  };
   const phone = usePhoneWidth();
   const storageScope = currentRecordScope(auth.state);
   const [confirmComplete, setConfirmComplete] = useState<Activity | null>(null);
@@ -169,6 +188,13 @@ export function DashboardOverview() {
       return next;
     },
   });
+  // The queue can deliver a completed activity after this page was loaded: count it again.
+  const delivered = [...completions.values()].filter(
+    (status) => status === "sent",
+  ).length;
+  useEffect(() => {
+    if (delivered > 0) reload();
+  }, [delivered, reload]);
   const staleRefresh = useFailingRefresh(state);
   const value = state.status === "ready" ? state.value : null;
   const counts = value?.counts;
@@ -194,16 +220,30 @@ export function DashboardOverview() {
     },
   ];
   async function handleConfirmComplete() {
-    if (!confirmComplete || !csrfToken || completing) return;
+    if (!confirmComplete || completing || (!csrfToken && !saveAction)) return;
     setCompleting(true);
     setCompleteError(null);
     try {
-      await transitionActivity(
-        confirmComplete,
-        "complete",
-        csrfToken,
-        capability,
-      );
+      if (saveAction) {
+        const { status } = await completeActivity(
+          saveAction,
+          completionKey,
+          confirmComplete,
+          null,
+        );
+        if (status === "waiting") {
+          lightHaptic();
+          setConfirmComplete(null);
+          setWaitingNotice(tOffline("queue.waiting"));
+          return;
+        }
+      } else
+        await transitionActivity(
+          confirmComplete,
+          "complete",
+          csrfToken,
+          capability,
+        );
       lightHaptic();
       setConfirmComplete(null);
       reload();
@@ -214,7 +254,11 @@ export function DashboardOverview() {
         return;
       }
       setConfirmComplete(null);
-      setCompleteError(t("dashboardScreen.completeFailed"));
+      setCompleteError(
+        lookOnly
+          ? tOffline("queue.saveFailed")
+          : t("dashboardScreen.completeFailed"),
+      );
     } finally {
       setCompleting(false);
     }
@@ -247,6 +291,7 @@ export function DashboardOverview() {
       <p className="today-provenance">
         {t("dashboardScreen.plannedInSchedule")}
       </p>
+      {waitingNotice && <p role="status">{waitingNotice}</p>}
       {completeError && (
         <p className="notice notice--error" role="alert">
           {completeError}
@@ -340,7 +385,8 @@ export function DashboardOverview() {
                         </p>
                       </div>
                       {phone &&
-                        !demoReadOnly &&
+                        canComplete &&
+                        !completions.has(item.id) &&
                         item.status === "planned" &&
                         (key === "overdue" || key === "today") && (
                           <SwipeActions
@@ -350,8 +396,7 @@ export function DashboardOverview() {
                                 label: tNative("rowActions.complete"),
                                 icon: "check",
                                 onSelect: () => {
-                                  setCompleteError(null);
-                                  setConfirmComplete(item);
+                                  askToComplete(item);
                                 },
                               },
                             ]}
@@ -359,12 +404,23 @@ export function DashboardOverview() {
                         )}
                       <div className="today-work-row__end">
                         {item.status === "planned" && (
-                          <StatusBadge attention={item.overdue}>
-                            {relativeAge(item, data.today)}
+                          <StatusBadge
+                            attention={
+                              item.overdue && !completions.has(item.id)
+                            }
+                          >
+                            {completions.has(item.id)
+                              ? tOffline(
+                                  completions.get(item.id) === "sent"
+                                    ? "waiting.doneSent"
+                                    : "waiting.done",
+                                )
+                              : relativeAge(item, data.today)}
                           </StatusBadge>
                         )}
                         {phone &&
-                          !demoReadOnly &&
+                          canComplete &&
+                          !completions.has(item.id) &&
                           item.status === "planned" &&
                           (key === "overdue" || key === "today") && (
                             <button
@@ -375,8 +431,7 @@ export function DashboardOverview() {
                                 { title: item.title },
                               )}
                               onClick={() => {
-                                setCompleteError(null);
-                                setConfirmComplete(item);
+                                askToComplete(item);
                               }}
                             >
                               {t("dashboardScreen.complete")}

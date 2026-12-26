@@ -42,6 +42,12 @@ import { PhotosSection } from "../photos/PhotosSection";
 import { EventTargetPhoto } from "./EventTargetPhoto";
 import { ActionIcon } from "../components/ActionIcon";
 import { eventIcons } from "./eventIcons";
+import { eventKindLabels } from "./eventKindLabels";
+import { newIdempotencyKey } from "../field-capture/api";
+import { isJournalEntryKind } from "../offline-actions/api";
+import { useActionSaver } from "../offline-actions/useActions";
+import { WaitingJournalEntries } from "../offline-actions/WaitingJournalEntries";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import { HeightHistory } from "./HeightHistory";
 import { PhenologyHistory } from "./PhenologyHistory";
 import type { PartialDate } from "../seed-lots/api";
@@ -59,6 +65,7 @@ import { precisionGroups } from "../timeline/almanac";
 import { getT } from "../i18n";
 import { eventsCatalog } from "../i18n/catalogs/events";
 const t = getT(eventsCatalog);
+const tOffline = getT(offlineActionsCatalog);
 
 type TimelineState =
   | { status: "loading" }
@@ -86,6 +93,8 @@ interface EventFormState {
   measurementApproximate: boolean;
   phenophase: Phenophase | "";
   phenologyApproximate: boolean;
+  /** One for each opened form: pressing Save twice, or sending it later, adds one entry. */
+  entryKey: string;
 }
 
 type StagedKind = keyof typeof phenophaseKinds;
@@ -95,27 +104,6 @@ const kindOfPhase = (phase: Phenophase) =>
   (Object.keys(phenophaseKinds) as StagedKind[]).find((kind) =>
     phenophaseKinds[kind].includes(phase),
   ) ?? "observation";
-
-const eventKindLabels: Record<EventKind, string> = {
-  observation: t("eventJournal.observation"),
-  watering: t("eventJournal.watering"),
-  feeding: t("eventJournal.feeding"),
-  movement: t("eventJournal.movement"),
-  repotting: t("eventJournal.repotting"),
-  flowering: t("eventJournal.flowering"),
-  fruiting: t("eventJournal.fruiting"),
-  pruning: t("eventJournal.pruning"),
-  treatment: t("eventJournal.treatment"),
-  harvest: t("eventJournal.harvest"),
-  extraction: t("eventJournal.extraction"),
-  reintegration: t("eventJournal.reintegration"),
-  transfer: t("eventJournal.transfer"),
-  death: t("eventJournal.death"),
-  loss: t("eventJournal.loss"),
-  discarded: t("eventJournal.discarded"),
-  measurement: t("eventJournal.measurement"),
-  other: t("eventJournal.other"),
-};
 
 const filterKinds: Record<Exclude<EventFilter, "all">, EventKind[]> = {
   care: ["watering", "feeding"],
@@ -180,6 +168,7 @@ function blankForm(dateChoice: DateChoice = "today"): EventFormState {
     measurementApproximate: false,
     phenophase: "",
     phenologyApproximate: false,
+    entryKey: newIdempotencyKey(),
   };
 }
 
@@ -196,6 +185,7 @@ function formFrom(event: EventResponse): EventFormState {
     measurementApproximate: event.measurement?.is_approximate ?? false,
     phenophase: event.phenology?.phase ?? "",
     phenologyApproximate: event.phenology?.date_is_approximate ?? false,
+    entryKey: "",
   };
 }
 
@@ -262,6 +252,9 @@ export function EventJournal({
   const auth = useAuth();
   const lookOnly = useLookOnly();
   const canWrite = useCanWrite() && !lookOnly;
+  const saveAction = useActionSaver();
+  // Without a connection new entries are still taken; everything else waits for the server.
+  const canAdd = canWrite || (lookOnly && saveAction !== null);
   const { capability, sessionExpired } = auth;
   const journal = useJournalReader();
   const entryForm = useRef<HTMLFormElement>(null);
@@ -272,7 +265,7 @@ export function EventJournal({
   const [filter, setFilter] = useState<EventFilter>("all");
   // "?entry=new" (Record sheet, palette) or UX-10 one-click CTA opens this form once.
   const [editor, setEditor] = useState<EventResponse | "create" | null>(() =>
-    canWrite && (hasEntryRequest() || openCreateRequest > 0) ? "create" : null,
+    canAdd && (hasEntryRequest() || openCreateRequest > 0) ? "create" : null,
   );
   const lastCreateRequest = useRef(openCreateRequest);
   useEffect(() => {
@@ -395,7 +388,9 @@ export function EventJournal({
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editor || pending || !csrfToken) return;
+    const save =
+      editor === "create" && isJournalEntryKind(form.kind) ? saveAction : null;
+    if (!editor || pending || (!csrfToken && !save)) return;
     if (form.kind === "movement" && !form.destinationLocationId) {
       setMutation({
         status: "error",
@@ -472,7 +467,24 @@ export function EventJournal({
     setMutation({ status: "pending" });
     try {
       const creating = editor === "create";
-      if (creating)
+      if (save) {
+        const saved = await save({
+          key: form.entryKey,
+          label: targetLabel,
+          action: {
+            type: "journal_entry",
+            target_kind: targetKind === "plant" ? "plant" : "plant_group",
+            target_id: targetId,
+            event: payload,
+          },
+        });
+        if (saved.status === "waiting") {
+          setEditor(null);
+          setMutation({ status: "idle" });
+          setNotice({ tone: "success", message: tOffline("queue.waiting") });
+          return;
+        }
+      } else if (creating)
         await createEvent(targetKind, targetId, payload, csrfToken, capability);
       else await updateEvent(editor.id, payload, csrfToken, capability);
       setEditor(null);
@@ -518,7 +530,9 @@ export function EventJournal({
         message:
           error instanceof ApiError && error.status === 422
             ? t("eventJournal.checkTheEntryDetailsAnd")
-            : t("eventJournal.florabaseCouldNotSaveOr"),
+            : lookOnly
+              ? tOffline("queue.saveFailed")
+              : t("eventJournal.florabaseCouldNotSaveOr"),
       });
     }
   }
@@ -597,7 +611,7 @@ export function EventJournal({
           <p className="eyebrow">{t("eventJournal.journal")}</p>
           <h4 id={`events-${targetId}`}>{t("eventJournal.journalEntries")}</h4>
         </div>
-        {canWrite && (
+        {canAdd && (
           <button
             className="button--primary"
             type="button"
@@ -624,6 +638,17 @@ export function EventJournal({
           {notice.message}
         </div>
       )}
+      <WaitingJournalEntries
+        kind={targetKind === "plant" ? "plant" : "plant_group"}
+        id={targetId}
+        shownIds={
+          new Set(
+            timeline.status === "ready"
+              ? timeline.events.map((event) => event.id)
+              : [],
+          )
+        }
+      />
       {timeline.status === "loading" ? (
         <p role="status">{t("eventJournal.loadingJournalEntries")}</p>
       ) : timeline.status === "error" ? (
@@ -644,7 +669,7 @@ export function EventJournal({
         <div className="event-empty">
           <h5>{t("eventJournal.noJournalEntriesYet")}</h5>
           <p>{t("eventJournal.entriesRecordObservationsCultivationWork")}</p>
-          {canWrite && (
+          {canAdd && (
             <button
               className="button--primary"
               type="button"
@@ -655,7 +680,7 @@ export function EventJournal({
               {t("eventJournal.addTheFirstEntry")}
             </button>
           )}
-          {canWrite && (
+          {canAdd && (
             <button
               type="button"
               className="button--secondary"
@@ -1029,13 +1054,15 @@ export function EventJournal({
                         {eventKindLabels[kind]}
                       </option>
                     ))}
-                  <optgroup label={t("eventJournal.statusChange")}>
-                    {createStatusKinds.map((kind) => (
-                      <option value={kind} key={kind}>
-                        {eventKindLabels[kind]}
-                      </option>
-                    ))}
-                  </optgroup>
+                  {!lookOnly && (
+                    <optgroup label={t("eventJournal.statusChange")}>
+                      {createStatusKinds.map((kind) => (
+                        <option value={kind} key={kind}>
+                          {eventKindLabels[kind]}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                   {editor !== "create" && legacyOnlyKinds.has(editor.kind) && (
                     <option value={editor.kind} key={editor.kind}>
                       {eventKindLabels[editor.kind]}
@@ -1046,6 +1073,7 @@ export function EventJournal({
                   {t("eventJournal.chooseObservationOrOtherFor")}
                 </FieldHelp>
                 {editor === "create" &&
+                  !lookOnly &&
                   Boolean(onMove ?? harvestHref ?? onTransfer) && (
                     <p className="field-help event-workflow-links">
                       {t("eventJournal.dedicatedWorkflowsPrompt")}{" "}

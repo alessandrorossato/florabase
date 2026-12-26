@@ -102,6 +102,15 @@ Stable Preview, integration tests or additional Compose stacks), configure Docke
 subnets in `/etc/docker/daemon.json`) if the default `172.17`–`172.31` bridge subnet pool fills up.
 Repository scripts never modify host daemon configuration.
 
+### Offline copy contract
+
+`frontend/src/offline-pack/resolve.contract.test.ts` compares every answer of the phone's offline copy
+with a running server. Without a server it is skipped, so run it by hand after a change to
+`offline-pack/`, `offline_details/` or a read endpoint that a record page uses. Start the worktree's UAT
+instance with the golden data, then run Vitest in its frontend container with
+`OFFLINE_CONTRACT_URL=http://backend:8000`, `OFFLINE_CONTRACT_ORIGIN` set to the instance's address, and
+`OFFLINE_CONTRACT_LOGIN` and `OFFLINE_CONTRACT_PASSWORD` set to its disposable owner. It reads only.
+
 ## Optional host tools
 
 Containers are preferred. For focused host work, the declared ranges are Python 3.12–3.14 and Node

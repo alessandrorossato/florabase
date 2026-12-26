@@ -1,4 +1,5 @@
 import {
+  isHeld,
   isWaitingStatus,
   makeScopeKey,
   normalizeServerUrl,
@@ -11,7 +12,8 @@ import {
 } from "./types";
 
 export const OUTBOX_DB_NAME = "florabase-field-outbox";
-export const OUTBOX_DB_VERSION = 1;
+/** 2 added the rows of kind "action": a tab still running the earlier app cannot read them. */
+export const OUTBOX_DB_VERSION = 2;
 
 export const ENTRIES_STORE = "entries";
 export const PHOTOS_STORE = "photos";
@@ -20,6 +22,10 @@ export const META_STORE = "meta";
 
 export const SENT_RETENTION_MS = 24 * 60 * 60 * 1000;
 export const SENT_MAX_PER_SCOPE = 20;
+/** Actions draw themselves on pages opened before they were sent, so more of them are kept. */
+export const SENT_ACTIONS_MAX_PER_SCOPE = 500;
+/** How long an earlier app in another tab may hold the storage before this one says so. */
+export const BLOCKED_WAIT_MS = 3_000;
 
 export class OutboxUnavailableError extends Error {
   constructor(message = "Offline storage is unavailable in this browser.") {
@@ -55,6 +61,8 @@ interface OfflineSessionMetaRecord {
 }
 
 let cachedDbPromise: Promise<IDBDatabase> | null = null;
+/** Rejects while an earlier app holds the storage; the opening itself goes on and may still work. */
+let blockedPromise: Promise<never> | null = null;
 let persistRequested = false;
 
 export function isQuotaError(error: unknown): boolean {
@@ -98,6 +106,7 @@ export function resetOutboxDbConnectionForTests(): void {
       .catch(() => undefined);
     cachedDbPromise = null;
   }
+  blockedPromise = null;
   persistRequested = false;
 }
 
@@ -110,7 +119,9 @@ function getIndexedDbFactory(): IDBFactory {
 
 export function openOutboxDb(): Promise<IDBDatabase> {
   if (cachedDbPromise !== null) {
-    return cachedDbPromise;
+    return blockedPromise === null
+      ? cachedDbPromise
+      : Promise.race([cachedDbPromise, blockedPromise]);
   }
   let factory: IDBFactory;
   try {
@@ -121,6 +132,11 @@ export function openOutboxDb(): Promise<IDBDatabase> {
     );
   }
 
+  let blocked: (reason: Error) => void = () => undefined;
+  const whileBlocked = new Promise<never>((_resolve, reject) => {
+    blocked = reject;
+  });
+  whileBlocked.catch(() => undefined);
   const promise = new Promise<IDBDatabase>((resolve, reject) => {
     let request: IDBOpenDBRequest;
     try {
@@ -183,17 +199,20 @@ export function openOutboxDb(): Promise<IDBDatabase> {
     };
 
     request.onblocked = () => {
-      reject(new OutboxUnavailableError("Offline storage is blocked."));
+      setTimeout(() => {
+        blocked(new OutboxUnavailableError("Offline storage is blocked."));
+      }, BLOCKED_WAIT_MS);
     };
   });
 
-  cachedDbPromise = promise.catch((error: unknown) => {
+  cachedDbPromise = promise;
+  blockedPromise = whileBlocked;
+  promise.catch(() => {
     if (cachedDbPromise === promise) {
       cachedDbPromise = null;
     }
-    throw error;
   });
-  return cachedDbPromise;
+  return Promise.race([promise, whileBlocked]);
 }
 
 function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
@@ -352,10 +371,18 @@ export async function countWaitingOutboxEntriesForServer(
   ).length;
 }
 
+/**
+ * Changes a row that is still there, in one step with looking at it: an entry that was discarded or
+ * replaced meanwhile never comes back. Says whether it was changed.
+ */
 export async function updateOutboxEntry(
   entry: OutboxEntry,
-  options: { deletePhoto?: boolean; replacePhoto?: Blob } = {},
-): Promise<void> {
+  options: {
+    deletePhoto?: boolean;
+    replacePhoto?: Blob;
+    onlyIf?: (stored: OutboxEntry) => boolean;
+  } = {},
+): Promise<boolean> {
   const photoRecord: PhotoRecord | undefined =
     options.replacePhoto !== undefined
       ? {
@@ -370,7 +397,14 @@ export async function updateOutboxEntry(
     touchPhotos ? [ENTRIES_STORE, PHOTOS_STORE] : [ENTRIES_STORE],
     "readwrite",
   );
-  tx.objectStore(ENTRIES_STORE).put({
+  const entries = tx.objectStore(ENTRIES_STORE);
+  const stored = (await requestToPromise(entries.get(entry.id))) as
+    OutboxEntry | undefined;
+  if (!stored || options.onlyIf?.(stored) === false) {
+    await transactionDone(tx);
+    return false;
+  }
+  entries.put({
     ...entry,
     serverUrl: normalizeServerUrl(entry.serverUrl),
   });
@@ -380,6 +414,55 @@ export async function updateOutboxEntry(
     tx.objectStore(PHOTOS_STORE).delete(entry.id);
   }
   await transactionDone(tx);
+  return true;
+}
+
+/**
+ * A pass of the queue read its rows some requests ago. An entry that was discarded or changed since then is
+ * left alone, and one that is marked as being sent cannot be changed any more.
+ */
+export function claimOutboxEntry(
+  seen: OutboxEntry,
+  sending: OutboxEntry,
+): Promise<boolean> {
+  return updateOutboxEntry(sending, {
+    onlyIf: (stored) =>
+      stored.status === seen.status &&
+      stored.idempotencyKey === seen.idempotencyKey,
+  });
+}
+
+/** Whether nobody touched the row since it was read: no attempt, no answer, no other change. */
+function isUnchanged(stored: OutboxEntry, seen: OutboxEntry): boolean {
+  return (
+    stored.status === seen.status &&
+    stored.updatedAt === seen.updatedAt &&
+    stored.attempts === seen.attempts &&
+    stored.idempotencyKey === seen.idempotencyKey
+  );
+}
+
+/**
+ * Takes an entry out of the queue, and puts another in its place, only if it is still as it was
+ * seen. One step: the queue either sends the old entry or never does. Says whether it was done.
+ */
+export async function withdrawOutboxEntry(
+  seen: OutboxEntry,
+  replacement?: OutboxEntry,
+): Promise<boolean> {
+  const db = await openOutboxDb();
+  const tx = db.transaction([ENTRIES_STORE, PHOTOS_STORE], "readwrite");
+  const store = tx.objectStore(ENTRIES_STORE);
+  const stored = (await requestToPromise(store.get(seen.id))) as
+    OutboxEntry | undefined;
+  const withdrawn = stored !== undefined && isUnchanged(stored, seen);
+  if (withdrawn) {
+    if (replacement) store.put(replacement);
+    store.delete(seen.id);
+    tx.objectStore(PHOTOS_STORE).delete(seen.id);
+  }
+  await transactionDone(tx);
+  return withdrawn;
 }
 
 export async function deleteOutboxEntry(entryId: string): Promise<void> {
@@ -409,7 +492,8 @@ export async function recoverStuckSendingEntries(
     ),
   )) as OutboxEntry[];
 
-  for (const entry of stuck) {
+  const recovered = stuck.filter((entry) => !isHeld(entry, Date.parse(nowIso)));
+  for (const entry of recovered) {
     const nextStatus = entry.remoteId ? "photo_pending" : "pending";
     store.put({
       ...entry,
@@ -418,7 +502,7 @@ export async function recoverStuckSendingEntries(
     });
   }
   await transactionDone(tx);
-  return stuck.length;
+  return recovered.length;
 }
 
 /**
@@ -455,14 +539,21 @@ export async function pruneSentEntriesForScope(
   sent.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   let removed = 0;
-  for (let i = 0; i < sent.length; i += 1) {
-    const item = sent[i];
+  const kept = { action: 0, capture: 0 };
+  for (const item of sent) {
+    const kind = item.kind === "action" ? "action" : "capture";
+    const limit =
+      kind === "action"
+        ? (options.maxCount ?? SENT_ACTIONS_MAX_PER_SCOPE)
+        : maxCount;
     const updatedMs = Date.parse(item.updatedAt);
     const expired = Number.isNaN(updatedMs) || nowMs - updatedMs > maxAgeMs;
-    if (options.removeAll === true || expired || i >= maxCount) {
+    if (options.removeAll === true || expired || kept[kind] >= limit) {
       entriesStore.delete(item.id);
       photosStore.delete(item.id);
       removed += 1;
+    } else {
+      kept[kind] += 1;
     }
   }
   await transactionDone(tx);

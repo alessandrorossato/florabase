@@ -632,6 +632,30 @@
         "title": "AcquisitionDetail",
         "type": "object"
       },
+      "AcquisitionDetails": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/AcquisitionDetail"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "acquisition",
+            "default": "acquisition",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "detail"
+        ],
+        "title": "AcquisitionDetails",
+        "type": "object"
+      },
       "AcquisitionList": {
         "properties": {
           "items": {
@@ -4685,6 +4709,68 @@
         "title": "BulkReference",
         "type": "object"
       },
+      "CareAction": {
+        "additionalProperties": false,
+        "description": "Care for the records the phone showed, never for whatever is in a place by now.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "watering",
+              "feeding",
+              "treatment",
+              "repotting",
+              "pruning",
+              "observation",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "occurred_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/BulkCareRecordReference"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Records",
+            "type": "array"
+          },
+          "type": {
+            "const": "care",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "records",
+          "type",
+          "kind"
+        ],
+        "title": "CareAction",
+        "type": "object"
+      },
       "CascadeConflictDetail": {
         "properties": {
           "code": {
@@ -8006,6 +8092,48 @@
         "title": "EventCreate",
         "type": "object"
       },
+      "EventDetails": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "event",
+            "default": "event",
+            "title": "Kind",
+            "type": "string"
+          },
+          "photos": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "external": "#/components/schemas/ExternalImageResponse",
+                  "local": "#/components/schemas/LocalPhotoResponse"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LocalPhotoResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/ExternalImageResponse"
+                }
+              ]
+            },
+            "title": "Photos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "photos"
+        ],
+        "title": "EventDetails",
+        "type": "object"
+      },
       "EventKind": {
         "enum": [
           "observation",
@@ -10605,6 +10733,59 @@
         "title": "HarvestConversionEvidence",
         "type": "object"
       },
+      "HarvestDetails": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "harvest",
+            "default": "harvest",
+            "title": "Kind",
+            "type": "string"
+          },
+          "photos": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "external": "#/components/schemas/ExternalImageResponse",
+                  "local": "#/components/schemas/LocalPhotoResponse"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LocalPhotoResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/ExternalImageResponse"
+                }
+              ]
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "primary_photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrimaryPhotoResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "photos",
+          "primary_photo"
+        ],
+        "title": "HarvestDetails",
+        "type": "object"
+      },
       "HarvestItemResponse": {
         "properties": {
           "description": {
@@ -11936,6 +12117,106 @@
           "plant_groups"
         ],
         "title": "IdentityCollectionCounts",
+        "type": "object"
+      },
+      "IdentityDetails": {
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/IdentityAboutResponse"
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "external": "#/components/schemas/ExternalCoverResponse",
+                    "local": "#/components/schemas/LocalCoverResponse"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/LocalCoverResponse"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExternalCoverResponse"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover"
+          },
+          "cover_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Hash"
+          },
+          "external_taxon_link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalTaxonLinkResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "botanical_identity",
+            "default": "botanical_identity",
+            "title": "Kind",
+            "type": "string"
+          },
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityHistoricalNameResponse"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "native_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/BotanicalNativeRangeResponse"
+            },
+            "title": "Native Ranges",
+            "type": "array"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BotanicalProfileResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "names",
+          "profile",
+          "native_ranges",
+          "about",
+          "external_taxon_link",
+          "cover",
+          "cover_hash"
+        ],
+        "title": "IdentityDetails",
         "type": "object"
       },
       "IdentityEnrichmentDiagnosticsResponse": {
@@ -13582,6 +13863,40 @@
         "title": "InventoryWrite",
         "type": "object"
       },
+      "JournalEntryAction": {
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/EventCreate"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "enum": [
+              "plant",
+              "plant_group"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          },
+          "type": {
+            "const": "journal_entry",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "target_kind",
+          "target_id",
+          "event"
+        ],
+        "title": "JournalEntryAction",
+        "type": "object"
+      },
       "JournalRootingObservation": {
         "additionalProperties": false,
         "properties": {
@@ -14906,6 +15221,71 @@
         "title": "MaterialDeleteConflictResponse",
         "type": "object"
       },
+      "MaterialDetails": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "identifications": {
+            "$ref": "#/components/schemas/IdentificationHistoryResponse"
+          },
+          "kind": {
+            "enum": [
+              "plant",
+              "plant_group",
+              "seed_lot"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "moves": {
+            "$ref": "#/components/schemas/MoveHistoryResponse"
+          },
+          "photos": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "external": "#/components/schemas/ExternalImageResponse",
+                  "local": "#/components/schemas/LocalPhotoResponse"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LocalPhotoResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/ExternalImageResponse"
+                }
+              ]
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "primary_photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrimaryPhotoResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "photos",
+          "kind",
+          "primary_photo",
+          "moves",
+          "identifications"
+        ],
+        "title": "MaterialDetails",
+        "type": "object"
+      },
       "MaterialKind": {
         "enum": [
           "fruit",
@@ -15880,6 +16260,236 @@
         "title": "OccurrenceQualityPolicy",
         "type": "object"
       },
+      "OfflineActionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "discriminator": {
+              "mapping": {
+                "care": "#/components/schemas/CareAction",
+                "journal_entry": "#/components/schemas/JournalEntryAction",
+                "schedule_complete": "#/components/schemas/ScheduleCompleteAction"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JournalEntryAction"
+              },
+              {
+                "$ref": "#/components/schemas/CareAction"
+              },
+              {
+                "$ref": "#/components/schemas/ScheduleCompleteAction"
+              }
+            ],
+            "title": "Action"
+          },
+          "recorded_at": {
+            "description": "When the person saved the action, by the clock of the device.",
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recorded_at",
+          "action"
+        ],
+        "title": "OfflineActionRequest",
+        "type": "object"
+      },
+      "OfflineActionResponse": {
+        "properties": {
+          "batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Undo handle of a care action.",
+            "title": "Batch Id"
+          },
+          "entry_not_saved": {
+            "default": false,
+            "description": "True when the activity was already completed elsewhere and the journal entry sent with this action was therefore not added.",
+            "title": "Entry Not Saved",
+            "type": "boolean"
+          },
+          "event_ids": {
+            "description": "Journal entries this action added.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Event Ids",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "applied",
+              "partly_applied",
+              "already_done"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "replayed": {
+            "default": false,
+            "description": "True when this key was already accepted earlier.",
+            "title": "Replayed",
+            "type": "boolean"
+          },
+          "skipped": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SkippedRecord"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "journal_entry",
+              "care",
+              "schedule_complete"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "outcome",
+          "event_ids"
+        ],
+        "title": "OfflineActionResponse",
+        "type": "object"
+      },
+      "OfflineDetailsPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "acquisition": "#/components/schemas/AcquisitionDetails",
+                  "botanical_identity": "#/components/schemas/IdentityDetails",
+                  "event": "#/components/schemas/EventDetails",
+                  "harvest": "#/components/schemas/HarvestDetails",
+                  "order": "#/components/schemas/OrderDetails",
+                  "plant": "#/components/schemas/MaterialDetails",
+                  "plant_group": "#/components/schemas/MaterialDetails",
+                  "propagation_attempt": "#/components/schemas/PropagationAttemptDetails",
+                  "seed_lot": "#/components/schemas/MaterialDetails",
+                  "sowing": "#/components/schemas/SowingDetails-Output",
+                  "supplier": "#/components/schemas/SupplierDetails",
+                  "vegetative_lot": "#/components/schemas/VegetativeLotDetails"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/MaterialDetails"
+                },
+                {
+                  "$ref": "#/components/schemas/SowingDetails-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/VegetativeLotDetails"
+                },
+                {
+                  "$ref": "#/components/schemas/PropagationAttemptDetails"
+                },
+                {
+                  "$ref": "#/components/schemas/HarvestDetails"
+                },
+                {
+                  "$ref": "#/components/schemas/SupplierDetails"
+                },
+                {
+                  "$ref": "#/components/schemas/OrderDetails"
+                },
+                {
+                  "$ref": "#/components/schemas/AcquisitionDetails"
+                },
+                {
+                  "$ref": "#/components/schemas/EventDetails"
+                },
+                {
+                  "$ref": "#/components/schemas/IdentityDetails"
+                }
+              ]
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          }
+        },
+        "required": [
+          "items",
+          "next_after"
+        ],
+        "title": "OfflineDetailsPage",
+        "type": "object"
+      },
+      "OfflineScheduleEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "observation",
+              "repotting",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "occurred_on"
+        ],
+        "title": "OfflineScheduleEvent",
+        "type": "object"
+      },
       "OnlineEnrichmentPromptWrite": {
         "additionalProperties": false,
         "properties": {
@@ -16367,6 +16977,30 @@
           "vegetative_lots_limit"
         ],
         "title": "OrderDetailResponse",
+        "type": "object"
+      },
+      "OrderDetails": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/OrderDetailResponse"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "order",
+            "default": "order",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "detail"
+        ],
+        "title": "OrderDetails",
         "type": "object"
       },
       "OrderPage": {
@@ -20082,6 +20716,67 @@
         "title": "PropagationAttemptDetail",
         "type": "object"
       },
+      "PropagationAttemptDetails": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/PropagationAttemptDetail"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "propagation_attempt",
+            "default": "propagation_attempt",
+            "title": "Kind",
+            "type": "string"
+          },
+          "photos": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "external": "#/components/schemas/ExternalImageResponse",
+                  "local": "#/components/schemas/LocalPhotoResponse"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LocalPhotoResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/ExternalImageResponse"
+                }
+              ]
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "primary_photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrimaryPhotoResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "propagation": {
+            "$ref": "#/components/schemas/CuttingPropagationSummary"
+          }
+        },
+        "required": [
+          "id",
+          "photos",
+          "primary_photo",
+          "detail",
+          "propagation"
+        ],
+        "title": "PropagationAttemptDetails",
+        "type": "object"
+      },
       "PropagationAttemptLineageNode": {
         "properties": {
           "id": {
@@ -23618,6 +24313,48 @@
         "title": "ScheduleComplete",
         "type": "object"
       },
+      "ScheduleCompleteAction": {
+        "additionalProperties": false,
+        "properties": {
+          "activity_id": {
+            "format": "uuid",
+            "title": "Activity Id",
+            "type": "string"
+          },
+          "event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfflineScheduleEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seen_target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "const": "schedule_complete",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "activity_id",
+          "seen_target"
+        ],
+        "title": "ScheduleCompleteAction",
+        "type": "object"
+      },
       "ScheduleEvent": {
         "additionalProperties": false,
         "properties": {
@@ -24977,7 +25714,7 @@
             "title": "Source Adjustment"
           },
           "sowing": {
-            "$ref": "#/components/schemas/SowingDetails"
+            "$ref": "#/components/schemas/SowingDetails-Input"
           }
         },
         "required": [
@@ -26148,6 +26885,44 @@
         "title": "SheetImportSupplierGroup",
         "type": "object"
       },
+      "SkippedRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "plant",
+              "plant_group"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "missing",
+              "inactive"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "label",
+          "reason"
+        ],
+        "title": "SkippedRecord",
+        "type": "object"
+      },
       "SourceAdjustment": {
         "additionalProperties": false,
         "properties": {
@@ -27146,7 +27921,7 @@
         "title": "SowingCreationReversalResponse",
         "type": "object"
       },
-      "SowingDetails": {
+      "SowingDetails-Input": {
         "additionalProperties": false,
         "properties": {
           "environment": {
@@ -27298,6 +28073,60 @@
             "title": "Temperature Min C"
           }
         },
+        "title": "SowingDetails",
+        "type": "object"
+      },
+      "SowingDetails-Output": {
+        "properties": {
+          "germination": {
+            "$ref": "#/components/schemas/SowingGerminationDetail"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "sowing",
+            "default": "sowing",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moves": {
+            "$ref": "#/components/schemas/MoveHistoryResponse"
+          },
+          "photos": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "external": "#/components/schemas/ExternalImageResponse",
+                  "local": "#/components/schemas/LocalPhotoResponse"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LocalPhotoResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/ExternalImageResponse"
+                }
+              ]
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "propagation": {
+            "$ref": "#/components/schemas/SowingPropagationSummary"
+          }
+        },
+        "required": [
+          "id",
+          "photos",
+          "moves",
+          "germination",
+          "propagation"
+        ],
         "title": "SowingDetails",
         "type": "object"
       },
@@ -28491,6 +29320,52 @@
         "title": "SupplierDetailResponse",
         "type": "object"
       },
+      "SupplierDetails": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/SupplierDetailResponse"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "supplier",
+            "default": "supplier",
+            "title": "Kind",
+            "type": "string"
+          },
+          "photos": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "external": "#/components/schemas/ExternalImageResponse",
+                  "local": "#/components/schemas/LocalPhotoResponse"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LocalPhotoResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/ExternalImageResponse"
+                }
+              ]
+            },
+            "title": "Photos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "photos",
+          "detail"
+        ],
+        "title": "SupplierDetails",
+        "type": "object"
+      },
       "SupplierKind": {
         "enum": [
           "seller",
@@ -29107,6 +29982,8 @@
                 "device-auth",
                 "field-capture",
                 "field-capture-drafts",
+                "offline-actions",
+                "offline-details",
                 "demo-readonly"
               ],
               "type": "string"
@@ -31158,6 +32035,71 @@
           "attempts"
         ],
         "title": "VegetativeLotDetail",
+        "type": "object"
+      },
+      "VegetativeLotDetails": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/VegetativeLotDetail"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "identifications": {
+            "$ref": "#/components/schemas/IdentificationHistoryResponse"
+          },
+          "kind": {
+            "const": "vegetative_lot",
+            "default": "vegetative_lot",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moves": {
+            "$ref": "#/components/schemas/MoveHistoryResponse"
+          },
+          "photos": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "external": "#/components/schemas/ExternalImageResponse",
+                  "local": "#/components/schemas/LocalPhotoResponse"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LocalPhotoResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/ExternalImageResponse"
+                }
+              ]
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "primary_photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrimaryPhotoResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "photos",
+          "primary_photo",
+          "moves",
+          "identifications",
+          "detail"
+        ],
+        "title": "VegetativeLotDetails",
         "type": "object"
       },
       "VegetativeLotLineageNode": {
@@ -48359,6 +49301,254 @@
           "moves"
         ],
         "x-florabase-stability": "stable"
+      }
+    },
+    "/api/v1/offline-actions": {
+      "post": {
+        "operationId": "submitOfflineAction",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfflineActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfflineActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Key used with another action, or the action no longer applies"
+          },
+          "410": {
+            "description": "The record or planned activity was deleted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "description": "Another change was in the way; send the same key again"
+          }
+        },
+        "summary": "Submit",
+        "tags": [
+          "offline actions"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/offline-actions/by-key/{key}": {
+      "get": {
+        "operationId": "getOfflineActionByKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfflineActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No action was accepted with this key"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "By Key",
+        "tags": [
+          "offline actions"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/offline/details": {
+      "get": {
+        "description": "The parts of each record's page that the collection lists do not carry, by record id.",
+        "operationId": "listOfflineDetails",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "plant",
+                "plant_group",
+                "seed_lot",
+                "sowing",
+                "vegetative_lot",
+                "propagation_attempt",
+                "harvest",
+                "supplier",
+                "order",
+                "acquisition",
+                "event",
+                "botanical_identity"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfflineDetailsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Details",
+        "tags": [
+          "offline copy"
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/openapi-public.json": {

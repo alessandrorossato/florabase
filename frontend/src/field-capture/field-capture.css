@@ -210,6 +210,11 @@
     font-size: 0.9rem;
   }
 
+  .field-capture-notice
+    + :is(.field-capture-notice, .field-capture-drafts-list) {
+    margin-top: 1rem;
+  }
+
   .field-capture-notice--warning {
     background: var(--warning-subtle);
     border-color: var(--warning-border);

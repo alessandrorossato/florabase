@@ -21,6 +21,8 @@ export const SERVER_CAPABILITIES = [
   "device-auth",
   "field-capture",
   "field-capture-drafts",
+  "offline-actions",
+  "offline-details",
 ] as const satisfies readonly OpenApiServerCapability[];
 
 export type ServerCapabilityName = (typeof SERVER_CAPABILITIES)[number];

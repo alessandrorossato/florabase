@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -137,7 +138,24 @@ def germination_detail(database: Session, sowing_id: UUID) -> SowingGerminationD
     sowing = database.get(Sowing, sowing_id)
     if sowing is None:
         return None
-    observations = _observations(database, sowing_id)
+    return _detail(sowing, _observations(database, sowing_id))
+
+
+def germination_details(
+    database: Session, sowings: Sequence[Sowing]
+) -> dict[UUID, SowingGerminationDetail]:
+    """The germination of several sowings."""
+    observations: dict[UUID, list[GerminationObservation]] = {sowing.id: [] for sowing in sowings}
+    for observation in database.scalars(
+        select(GerminationObservation)
+        .where(GerminationObservation.sowing_id.in_(observations))
+        .order_by(GerminationObservation.observed_on, GerminationObservation.id)
+    ):
+        observations[observation.sowing_id].append(observation)
+    return {sowing.id: _detail(sowing, observations[sowing.id]) for sowing in sowings}
+
+
+def _detail(sowing: Sowing, observations: list[GerminationObservation]) -> SowingGerminationDetail:
     sown_on = exact_sowing_date(sowing)
     seed_count = exact_seed_count(sowing)
     cumulative = 0

@@ -269,14 +269,14 @@ def preview_bulk_care(
     return _resolve_preview(database, payload, lock=False)
 
 
-def apply_bulk_care(database: Session, payload: BulkCareApplyRequest) -> BulkCareApplyResponse:
-    preview = _resolve_preview(database, payload, lock=True)
-    if not hmac.compare_digest(preview.target_signature, payload.target_signature):
-        raise BulkCareError(
-            "stale_preview",
-            "No care entries logged. Records or locations changed since preview; preview again.",
-            tuple(preview.rows),
-        )
+@dataclass(frozen=True)
+class LoggedCare:
+    batch_id: UUID
+    event_ids: list[UUID]
+    rows: list[BulkCareRow]
+
+
+def _log_rows(database: Session, preview: BulkCarePreviewResponse) -> LoggedCare:
     if preview.log_count == 0:
         raise BulkCareError(
             "nothing_to_log",
@@ -285,17 +285,35 @@ def apply_bulk_care(database: Session, payload: BulkCareApplyRequest) -> BulkCar
         )
     batch_id = uuid7()
     event_payload = EventCreate(
-        kind=EventKind(payload.kind),
-        occurred_on=payload.occurred_on,
-        notes=payload.notes,
+        kind=EventKind(preview.kind),
+        occurred_on=preview.occurred_on,
+        notes=preview.notes,
     )
-    for row in preview.rows:
-        if row.status != "log":
-            continue
-        create_event(database, row.kind, row.id, event_payload, batch_id=batch_id)
+    event_ids = [
+        create_event(database, row.kind, row.id, event_payload, batch_id=batch_id).id
+        for row in preview.rows
+        if row.status == "log"
+    ]
     database.flush()
+    return LoggedCare(batch_id=batch_id, event_ids=event_ids, rows=preview.rows)
+
+
+def log_care_for_records(database: Session, payload: BulkCarePreviewRequest) -> LoggedCare:
+    """Log care without a preview, for a device that chose the records while it was offline."""
+    return _log_rows(database, _resolve_preview(database, payload, lock=True))
+
+
+def apply_bulk_care(database: Session, payload: BulkCareApplyRequest) -> BulkCareApplyResponse:
+    preview = _resolve_preview(database, payload, lock=True)
+    if not hmac.compare_digest(preview.target_signature, payload.target_signature):
+        raise BulkCareError(
+            "stale_preview",
+            "No care entries logged. Records or locations changed since preview; preview again.",
+            tuple(preview.rows),
+        )
+    logged = _log_rows(database, preview)
     return BulkCareApplyResponse(
-        batch_id=batch_id,
+        batch_id=logged.batch_id,
         kind=payload.kind,
         logged_count=preview.log_count,
         plant_count=preview.plant_count,

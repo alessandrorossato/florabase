@@ -12,13 +12,14 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity
+from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.state import (
-    current_wikidata_item,
     item_articles,
     online_enrichment_languages,
+    wikidata_item,
 )
 from florabase.species_articles.fetch import FetchedArticle
-from florabase.species_articles.lineage import lineage_with_summaries
+from florabase.species_articles.lineage import LineageSummary, lineages_with_summaries
 from florabase.species_articles.model import (
     MAX_NOTES_LENGTH,
     IdentityArticle,
@@ -313,29 +314,33 @@ def _stored_sections(article: SpeciesArticle) -> list[ArticleSection]:
 
 
 def _articles_for(
-    database: Session, identity: BotanicalIdentity, languages: Sequence[str]
-) -> list[tuple[SpeciesArticle, bool]]:
-    """This species' articles and whether the owner picked them: picked ones first, then in the
+    database: Session, identities: Sequence[BotanicalIdentity], languages: Sequence[str]
+) -> dict[UUID, list[tuple[SpeciesArticle, bool]]]:
+    """Each species' articles and whether the owner picked them: picked ones first, then in the
     order of the configured languages. Automatic articles of languages taken out of the setting
     are hidden while another article remains to show."""
     order = {language: index for index, language in enumerate(languages)}
-    rows = [
-        (article, item is None)
-        for article, item in database.execute(
-            select(SpeciesArticle, IdentityArticle.wikidata_item)
-            .join(IdentityArticle, IdentityArticle.article_id == SpeciesArticle.id)
-            .where(
-                IdentityArticle.botanical_identity_id == identity.id,
-                IdentityArticle.scientific_name == identity.scientific_name,
-            )
+    names = {identity.id: identity.scientific_name for identity in identities}
+    rows: dict[UUID, list[tuple[SpeciesArticle, bool]]] = {identity_id: [] for identity_id in names}
+    for article, identity_id, name, item in database.execute(
+        select(
+            SpeciesArticle,
+            IdentityArticle.botanical_identity_id,
+            IdentityArticle.scientific_name,
+            IdentityArticle.wikidata_item,
         )
-    ]
-    visible = [row for row in rows if row[1] or row[0].language in order]
-    selected = visible or rows
-    return sorted(
-        selected,
-        key=lambda row: (not row[1], order.get(row[0].language, len(order)), row[0].language),
-    )
+        .join(IdentityArticle, IdentityArticle.article_id == SpeciesArticle.id)
+        .where(IdentityArticle.botanical_identity_id.in_(list(names)))
+    ):
+        if name == names[identity_id]:
+            rows[identity_id].append((article, item is None))
+    return {
+        identity_id: sorted(
+            [row for row in found if row[1] or row[0].language in order] or found,
+            key=lambda row: (not row[1], order.get(row[0].language, len(order)), row[0].language),
+        )
+        for identity_id, found in rows.items()
+    }
 
 
 def _article_response(article: SpeciesArticle, chosen: bool) -> SpeciesArticleResponse:
@@ -375,17 +380,59 @@ def get_identity_about(database: Session, identity_id: UUID) -> IdentityAboutRes
     identity = database.get(BotanicalIdentity, identity_id)
     if identity is None:
         raise IdentityNotFoundError
+    return identity_abouts(database, [identity])[identity_id]
+
+
+def identity_abouts(
+    database: Session, identities: Sequence[BotanicalIdentity]
+) -> dict[UUID, IdentityAboutResponse]:
+    """The About tab of several identities."""
+    identity_ids = [identity.id for identity in identities]
     languages = online_enrichment_languages(database)
-    articles = [
-        _article_response(article, chosen)
-        for article, chosen in _articles_for(database, identity, languages)
-    ]
-    # An identity merged into another one is only read.
-    titles = (
-        item_articles(current_wikidata_item(database, identity))
-        if identity.merged_into_id is None
-        else {}
-    )
+    articles = _articles_for(database, identities, languages)
+    lineages = lineages_with_summaries(database, identities, languages)
+    items = {
+        row.identity_id: row
+        for row in database.scalars(
+            select(EnrichmentSourceState).where(
+                EnrichmentSourceState.identity_id.in_(identity_ids),
+                EnrichmentSourceState.source_key == "wikidata",
+            )
+        )
+    }
+    notes = {
+        row.botanical_identity_id: row
+        for row in database.scalars(
+            select(IdentityNotes).where(IdentityNotes.botanical_identity_id.in_(identity_ids))
+        )
+    }
+    return {
+        identity.id: _about(
+            identity,
+            languages=languages,
+            articles=[
+                _article_response(article, chosen) for article, chosen in articles[identity.id]
+            ],
+            # An identity merged into another one is only read.
+            titles=item_articles(wikidata_item(items.get(identity.id), identity))
+            if identity.merged_into_id is None
+            else {},
+            lineage=lineages[identity.id],
+            notes=notes.get(identity.id),
+        )
+        for identity in identities
+    }
+
+
+def _about(
+    identity: BotanicalIdentity,
+    *,
+    languages: list[str],
+    articles: list[SpeciesArticleResponse],
+    titles: dict[str, str],
+    lineage: Sequence[LineageSummary],
+    notes: IdentityNotes | None,
+) -> IdentityAboutResponse:
     saved = {article.language for article in articles}
     return IdentityAboutResponse(
         article=articles[0] if articles else None,
@@ -412,12 +459,10 @@ def get_identity_about(database: Session, identity_id: UUID) -> IdentityAboutRes
                     if row.title and row.text and row.source_url
                 ],
             )
-            for rank, name, asked, summaries in lineage_with_summaries(
-                database, identity, languages
-            )
+            for rank, name, asked, summaries in lineage
         ],
         species_level=identity.cultivar_name is not None,
-        notes=_notes_response(database.get(IdentityNotes, identity_id)),
+        notes=_notes_response(notes),
     )
 
 
