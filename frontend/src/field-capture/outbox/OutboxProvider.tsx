@@ -9,7 +9,7 @@ import {
 import { activeCsrfToken, ApiError } from "../../auth/api";
 import { useAuth } from "../../auth/context";
 import { useServerCapability } from "../../mobile/capabilities";
-import { answered } from "../../offline-actions/answers";
+import { answered, isFinalRefusal } from "../../offline-actions/answers";
 import {
   readOfflineActionByKey,
   type OfflineAction,
@@ -31,6 +31,7 @@ import {
   OUTBOX_RESUME_EVENT,
   type EnqueueCaptureInput,
   type EnqueueDraftInput,
+  type ActionOutcome,
   type OutboxContextValue,
   type UpdateOutboxEntryInput,
 } from "./context";
@@ -47,7 +48,7 @@ import {
   updateOutboxEntry,
   withdrawOutboxEntry,
 } from "./db";
-import { extractApiDetail } from "./failures";
+import { extractApiDetail, nextAttemptMs } from "./failures";
 import { notifyOutboxChanged, subscribeOutboxChanges } from "./lock";
 import { flushFieldOutbox } from "./sender";
 import {
@@ -357,10 +358,10 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
         (entry.status === "pending" || entry.status === "photo_pending") &&
         entry.nextAttemptAt !== null
       ) {
-        const ts = Date.parse(entry.nextAttemptAt);
-        if (!Number.isNaN(ts) && (earliestMs === null || ts < earliestMs)) {
-          earliestMs = ts;
-        }
+        earliestMs = Math.min(
+          earliestMs ?? Infinity,
+          nextAttemptMs(entry.nextAttemptAt),
+        );
       }
     }
     if (earliestMs === null) return;
@@ -478,7 +479,10 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       if (
         existing?.serverUrl !== active.serverUrl ||
         existing.userId !== active.userId ||
-        existing.kind === "action"
+        existing.kind === "action" ||
+        // Tried again in another tab while the form was open.
+        existing.status === "sending" ||
+        existing.status === "sent"
       ) {
         return null;
       }
@@ -596,16 +600,16 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       entryId: string,
     ): Promise<
       | { state: "sent" }
+      | { state: "gone" }
       | { state: "not-sent" | "unknown"; entry: ActionOutboxEntry }
     > => {
       const entry = await ownAction(entryId);
-      if (!entry || entry.status === "sent") return { state: "sent" };
+      if (!entry) return { state: "gone" };
+      if (entry.status === "sent") return { state: "sent" };
       if (entry.status === "sending") return { state: "unknown", entry };
-      // A refusal is an answer: nothing was added with this key, unless it says the key was used.
       if (
         !entry.attempted ||
-        (entry.status === "needs_attention" &&
-          entry.lastError?.code !== "idempotency_key_conflict")
+        (entry.status === "needs_attention" && isFinalRefusal(entry.lastError))
       )
         return { state: "not-sent", entry };
       if (!authRef.current.authorized) return { state: "unknown", entry };
@@ -647,9 +651,10 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       entryId: string,
       mayBeSent: boolean,
       replacement?: (entry: ActionOutboxEntry) => ActionOutboxEntry,
-    ): Promise<"done" | "sent" | "unknown"> => {
+    ): Promise<ActionOutcome> => {
       const settled = await settle(entryId);
-      if (settled.state === "sent") return "sent";
+      if (settled.state === "sent" || settled.state === "gone")
+        return settled.state;
       const { entry } = settled;
       if (
         entry.status === "sending" ||

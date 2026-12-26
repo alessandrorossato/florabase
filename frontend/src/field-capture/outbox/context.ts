@@ -33,6 +33,9 @@ export interface UpdateOutboxEntryInput {
   rotateKey?: boolean;
 }
 
+/** `gone`: it is no longer on this device, for example discarded in another tab. */
+export type ActionOutcome = "done" | "sent" | "gone" | "unknown";
+
 export interface OutboxContextValue {
   readonly scope: OutboxScope | null;
   readonly entries: readonly OutboxEntry[];
@@ -57,17 +60,19 @@ export interface OutboxContextValue {
   replaceAction: (
     entryId: string,
     action: OfflineAction,
-  ) => Promise<"done" | "sent" | "unknown">;
+  ) => Promise<ActionOutcome>;
   /** Throws a waiting action away; one that may have been sent only when the person knows that. */
   discardAction: (
     entryId: string,
     mayBeSent: boolean,
-  ) => Promise<"done" | "sent" | "unknown">;
+  ) => Promise<ActionOutcome>;
   /**
    * Whether a waiting action never reached the server. Asked before it is changed or thrown away:
    * a request that got no answer may still have been carried out.
    */
-  settleAction: (entryId: string) => Promise<"not-sent" | "sent" | "unknown">;
+  settleAction: (
+    entryId: string,
+  ) => Promise<"not-sent" | "sent" | "gone" | "unknown">;
   discardEntry: (entryId: string) => Promise<void>;
   sendNow: () => Promise<void>;
   retryEntry: (entryId: string) => Promise<void>;

@@ -19,6 +19,7 @@ import {
   openOutboxDb,
   withdrawOutboxEntry,
 } from "../field-capture/outbox/db";
+import { nextAttemptMs } from "../field-capture/outbox/failures";
 import { FieldOutboxProvider } from "../field-capture/outbox/OutboxProvider";
 import { flushFieldOutbox } from "../field-capture/outbox/sender";
 import { HELD_MS } from "../field-capture/outbox/types";
@@ -247,6 +248,56 @@ it("an edit replaces an entry the server does not have", async () => {
   await waitFor(() => {
     expect(notes()).toEqual(["new"]);
   });
+});
+
+it.each([
+  [403, "Forbidden"],
+  [404, "Not Found"],
+])(
+  "an entry the server has is not added again after a gateway answers %i",
+  async (status, body) => {
+    const { accept, notes } = server();
+    const { outbox, settled } = await provider();
+    api.submit.mockImplementationOnce(
+      async (payload: OfflineActionRequest, key: string) => {
+        await accept(payload, key);
+        throw lost;
+      },
+    );
+    api.submit.mockRejectedValue(new ApiError(status, null, body));
+    await act(async () => {
+      await outbox().saveAction({ key: "k", action: note("old"), label: "x" });
+    });
+    await settled();
+    await act(async () => {
+      await outbox().sendNow();
+    });
+    await settled();
+    expect(await getOutboxEntry("k")).toMatchObject({
+      status: "needs_attention",
+    });
+    api.byKey.mockResolvedValue({
+      id: "id-k",
+      type: "journal_entry",
+      outcome: "applied",
+      event_ids: ["event-k"],
+      skipped: [],
+      entry_not_saved: false,
+      replayed: true,
+    });
+    await act(async () => {
+      expect(await outbox().replaceAction("k", note("new"))).toBe("sent");
+      expect(await outbox().discardAction("missing", false)).toBe("gone");
+    });
+    expect(notes()).toEqual(["old"]);
+  },
+);
+
+it("a wait set by a wrong clock is over", () => {
+  const now = Date.parse("2026-12-26T12:00:00Z");
+  expect(nextAttemptMs("2026-12-26T12:30:00Z", now)).toBe(now + 1_800_000);
+  expect(nextAttemptMs("2027-02-26T12:00:00Z", now)).toBe(now);
+  expect(nextAttemptMs(null, now)).toBe(now);
 });
 
 it("a 404 that is not Florabase's does not count as not sent", async () => {

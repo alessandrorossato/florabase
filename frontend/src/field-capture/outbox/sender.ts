@@ -31,6 +31,7 @@ import {
   computeBackoffMs,
   createTimeoutSignal,
   extractApiDetail,
+  nextAttemptMs,
 } from "./failures";
 import { sendQueuedAction } from "../../offline-actions/send";
 import { notifyOutboxChanged, withOutboxSenderLock } from "./lock";
@@ -367,8 +368,7 @@ export async function flushFieldOutbox(
         const nowMs = now();
         if (
           !options.ignoreBackoff &&
-          initialEntry.nextAttemptAt !== null &&
-          Date.parse(initialEntry.nextAttemptAt) > nowMs
+          nextAttemptMs(initialEntry.nextAttemptAt, nowMs) > nowMs
         ) {
           continue;
         }

@@ -16,6 +16,7 @@ import { newIdempotencyKey } from "../field-capture/api";
 import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import { useActionSaver } from "../offline-actions/useActions";
 import { careRecordsOf } from "../offline-actions/careRecords";
+import { extractApiDetail } from "../field-capture/outbox/failures";
 import { isUndecided } from "../offline-actions/answers";
 import "./bulk-phone.css";
 import { localDay } from "../schedule/calendar";
@@ -232,7 +233,12 @@ export function BulkCareDialog({
       if (lookOnly) setError(tOffline("queue.saveFailed"));
       else {
         // Refused, so what is sent next is another action. Without an answer it stays the same one.
-        if (!isUndecided(failure, false)) setActionKey(newIdempotencyKey());
+        // A used key keeps refusing: a new one would log the same care a second time.
+        if (
+          !isUndecided(failure, false) &&
+          extractApiDetail(failure).code !== "idempotency_key_conflict"
+        )
+          setActionKey(newIdempotencyKey());
         handleFailure(failure);
       }
     } finally {

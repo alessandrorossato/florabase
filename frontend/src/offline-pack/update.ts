@@ -151,6 +151,8 @@ function isDue(pack: Pack | null): boolean {
   if (!pack) return true;
   const age = Date.now() - pack.readAt;
   return (
+    // Read in the future: the clock was set back.
+    age < 0 ||
     age >= UPDATE_AFTER_MS ||
     (age >= UPDATE_AFTER_CHANGES_MS && pack.writes !== marks()?.writes)
   );

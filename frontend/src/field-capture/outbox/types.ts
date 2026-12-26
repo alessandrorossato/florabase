@@ -106,7 +106,7 @@ export function isHeld(entry: OutboxEntry, now = Date.now()): boolean {
     entry.heldUntil !== null &&
     entry.heldUntil > now &&
     // A clock set back must not hold an entry for longer than any form takes.
-    entry.heldUntil - now <= HELD_MS
+    entry.heldUntil - now <= HELD_MS + 5_000
   );
 }
 

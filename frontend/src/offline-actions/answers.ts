@@ -85,6 +85,17 @@ export function refusal(error: unknown): OutboxLastError | null {
   }
 }
 
+/**
+ * Florabase itself said no, so nothing was added with this key. A gateway may refuse a second try of
+ * something the server already has, and a used key says just that.
+ */
+export function isFinalRefusal(error: OutboxLastError | null): boolean {
+  if (!error || error.code === "idempotency_key_conflict") return false;
+  return (
+    error.status === 422 || (error.code !== null && error.code in REFUSALS)
+  );
+}
+
 /** Refused by something that may pass, such as a gateway or a sign-in in another tab. */
 export function mayTryAgain(error: OutboxLastError | null): boolean {
   return (

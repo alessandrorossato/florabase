@@ -69,6 +69,18 @@ export function computeBackoffMs(
   return Math.round(raw * jitter);
 }
 
+/** Longest wait a try can have asked for, with some room. */
+const LONGEST_WAIT_MS = 2 * MAX_BACKOFF_MS;
+
+/** Later than any try can have asked for: the clock was set back, and the wait is over. */
+export function nextAttemptMs(
+  nextAttemptAt: string | null,
+  now = Date.now(),
+): number {
+  const at = nextAttemptAt === null ? Number.NaN : Date.parse(nextAttemptAt);
+  return Number.isNaN(at) || at - now > LONGEST_WAIT_MS ? now : at;
+}
+
 export function extractApiDetail(failure: unknown): {
   code: string | null;
   message: string | null;

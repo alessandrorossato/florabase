@@ -88,7 +88,15 @@ function EditDialog({
         return;
       }
       // What was typed stays here to be copied.
-      setError(t(outcome === "sent" ? "card.editSent" : "card.unknown"));
+      setError(
+        t(
+          outcome === "sent"
+            ? "card.editSent"
+            : outcome === "gone"
+              ? "card.gone"
+              : "card.unknown",
+        ),
+      );
       setSaving(false);
     } catch {
       setError(t("queue.saveFailed"));
@@ -175,6 +183,7 @@ export function ActionEntryCard({
     try {
       const state = await outbox.settleAction(entry.id);
       if (state === "sent") announce(t("card.sentBefore"));
+      else if (state === "gone") announce(t("card.gone"));
       else if (state === "unknown" && next === "edit")
         setMessage(t("card.unknown"));
       else {
@@ -192,6 +201,7 @@ export function ActionEntryCard({
     try {
       const outcome = await outbox.replaceAction(entry.id, next);
       if (outcome === "sent") announce(t("card.sentBefore"));
+      else if (outcome === "gone") announce(t("card.gone"));
       else if (outcome === "unknown") setMessage(t("card.unknown"));
     } catch {
       setMessage(t("queue.saveFailed"));

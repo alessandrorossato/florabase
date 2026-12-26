@@ -22,6 +22,7 @@
   "card.records": "{count, plural, one {{count} plant} other {{count} plants}}",
   "card.sentBefore": "It was already sent.",
   "card.editSent": "It was already sent, so this change was not saved. Correct the entry in the journal instead.",
+  "card.gone": "This entry is no longer waiting on this device.",
   "card.skipped": "Not logged for {label}: {reason}.",
   "card.skippedMissing": "it was deleted",
   "card.skippedInactive": "it is no longer active",
