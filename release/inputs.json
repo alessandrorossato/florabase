@@ -1,31 +1,38 @@
 {
   "version": "0.1.0-beta.18",
   "platforms": [
-    "linux/amd64"
+    "linux/amd64",
+    "linux/arm64"
   ],
   "postgresql": {
     "repository": "ghcr.io/alessandrorossato/florabase-postgres",
-    "version": "19.0-alpine3.25-florabase.1",
-    "reference": "ghcr.io/alessandrorossato/florabase-postgres:19.0-alpine3.25-florabase.1@sha256:eb10d824ea196683c17b6c6771d1a270ca57183d2ec8d905c41f01515a8a1b1f",
-    "index_digest": "sha256:eb10d824ea196683c17b6c6771d1a270ca57183d2ec8d905c41f01515a8a1b1f",
-    "platform_digest": "sha256:173e8e2398c4c2416902f6ca498766f14245d79063787d61312f7d0c30aebda6",
-    "platform": "linux/amd64",
+    "version": "19.0-alpine3.25-florabase.2",
+    "reference": "ghcr.io/alessandrorossato/florabase-postgres:19.0-alpine3.25-florabase.2@sha256:00832e60dbfb132f98db3e325cc13e0d87f3b34ab16f46f47b0c5e6ff13e795e",
+    "index_digest": "sha256:00832e60dbfb132f98db3e325cc13e0d87f3b34ab16f46f47b0c5e6ff13e795e",
+    "platform_digests": {
+      "linux/amd64": "sha256:d6183893b9b4f857b6f24ef71fc9117961ec9424782a9e0a63e3ce16d6c0db8a",
+      "linux/arm64": "sha256:dab40f91cd3e983253bc7cc14b362a2b25bca5dcb06fd68e2a0f5e09476fb028"
+    },
     "source_date_epoch": 1762387200,
     "upstream": {
       "repository": "docker.io/library/postgres",
       "version": "19.0-alpine3.25",
       "reference": "docker.io/library/postgres:19.0-alpine3.25@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8",
       "index_digest": "sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8",
-      "platform": "linux/amd64",
-      "platform_digest": "sha256:89b4108c50afe016d8515d3476fe68f73c8b2a316d445b08498e14e74451448e"
+      "platform_digests": {
+        "linux/amd64": "sha256:89b4108c50afe016d8515d3476fe68f73c8b2a316d445b08498e14e74451448e",
+        "linux/arm64": "sha256:0a6a3fe9e27c605e85f49b658b856f706475584e952a82c9bed449220966b537"
+      }
     },
     "converter": {
       "repository": "docker.io/library/postgres",
       "version": "18.7-alpine3.25",
       "reference": "docker.io/library/postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5",
       "index_digest": "sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5",
-      "platform": "linux/amd64",
-      "platform_digest": "sha256:e36f9d7e8a6e720033ec2c0e2592d0bcbdd805a9dc76f03345ff107388c4af79"
+      "platform_digests": {
+        "linux/amd64": "sha256:e36f9d7e8a6e720033ec2c0e2592d0bcbdd805a9dc76f03345ff107388c4af79",
+        "linux/arm64": "sha256:b9b4c4309aca6f72bd8a820ebfd61a03fe45a1362d54c79e79aa11145ecf1fd1"
+      }
     }
   },
   "scanner": "aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c",

@@ -43,7 +43,9 @@ POSTGRES_ENTRYPOINT = "florabase-postgres-entrypoint"
 INSTALL_COMPOSE = "compose.yaml"
 POSTGRES_LATEST_MAJOR = "19"
 POSTGRES_CONVERTER_FROM_MAJOR = "18"
-POSTGRES_SBOM = "postgresql-sbom.cdx.json"
+# Canonical order of every joined image index. linux/amd64 is always published; a release can leave
+# linux/arm64 out through `platforms` in release/inputs.json, never by loosening a pin.
+SUPPORTED_PLATFORMS = ("linux/amd64", "linux/arm64")
 REGISTRY_IMAGE = (
     "registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373"
 )
@@ -365,8 +367,38 @@ def _structured_evidence(deployment: dict[str, Any]) -> bool:
     )
 
 
+def architecture(platform: str) -> str:
+    return platform.split("/")[1]
+
+
+def postgres_sbom(platform: str) -> str:
+    return f"postgresql-sbom-{architecture(platform)}.cdx.json"
+
+
+def valid_platforms(value: Any) -> bool:
+    """linux/amd64 alone, or followed by linux/arm64: one spelling for each release shape."""
+    return value in ([SUPPORTED_PLATFORMS[0]], list(SUPPORTED_PLATFORMS))
+
+
+def native_platform() -> str:
+    """The platform of the local Docker server; emulation is never acceptance."""
+    platform = run("docker", "version", "--format", "{{.Server.Os}}/{{.Server.Arch}}")
+    if platform not in SUPPORTED_PLATFORMS:
+        raise ValueError(f"unsupported native Docker platform: {platform}")
+    return platform
+
+
+def valid_platform_digests(value: Any, platforms: list[str]) -> bool:
+    return (
+        isinstance(value, dict)
+        and list(value) == platforms
+        and all(isinstance(d, str) and DIGEST.fullmatch(d) for d in value.values())
+        and len(set(value.values())) == len(value)
+    )
+
+
 def check_platform(policy: dict[str, Any]) -> None:
-    """Publication needs the supported native platform, not approval of any particular host.
+    """Publication needs the supported native platforms, not approval of any particular host.
 
     Host resource, Docker/Compose, HTTPS, persistence and recovery acceptance are separate
     deployment gates (BETA-RUNTIME-001) recorded under ``deployment_acceptance``; ``pending`` is
@@ -375,7 +407,8 @@ def check_platform(policy: dict[str, Any]) -> None:
     publication = policy.get("publication")
     deployment = policy.get("deployment_acceptance")
     if (
-        policy.get("candidate_platform") != "linux/amd64"
+        policy.get("schema") != 2
+        or policy.get("candidate_platforms") != list(SUPPORTED_PLATFORMS)
         or not isinstance(publication, dict)
         or publication.get("host_approval_required") is not False
         or not isinstance(deployment, dict)
@@ -383,8 +416,8 @@ def check_platform(policy: dict[str, Any]) -> None:
         or (deployment["status"] == "accepted" and not _structured_evidence(deployment))
     ):
         raise ValueError(
-            "PUBLICATION BLOCKED: release/platform.json must name the supported linux/amd64 "
-            "platform and keep deployment acceptance separate from publication"
+            "PUBLICATION BLOCKED: release/platform.json must name the supported platforms "
+            "and keep deployment acceptance separate from publication"
         )
 
 
@@ -415,8 +448,8 @@ def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
     version = value["version"]
     if not isinstance(version, str) or not RELEASE_VERSION.fullmatch(version):
         raise ValueError("invalid release version")
-    if value["platforms"] != ["linux/amd64"]:
-        raise ValueError("only the native amd64 candidate is supported by this workflow")
+    if not valid_platforms(value["platforms"]):
+        raise ValueError("platforms must be linux/amd64, optionally followed by linux/arm64")
     if read(root / "frontend/package.json")["version"] != version:
         raise ValueError("frontend version mismatch")
     if read(root / "mobile/package.json")["version"] != version:
@@ -460,6 +493,8 @@ def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
     if not DIGEST.fullmatch(value["scanner"].split("@")[-1]):
         raise ValueError("invalid pinned release input")
     validate_postgres_identity(pg)
+    if not set(value["platforms"]) <= set(pg["platform_digests"]):
+        raise ValueError("the pinned PostgreSQL image does not cover every release platform")
     check_postgres_dockerfile(root, pg)
     if publication:
         check_platform(read(root / "release/platform.json"))
@@ -468,49 +503,37 @@ def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
 
 
 def validate_postgres_identity(pg: dict[str, Any], repository: str = POSTGRES_REPOSITORY) -> None:
-    """The derived image is pinned by content; its upstream base and converter are pinned too."""
+    """The derived image is pinned by content; its upstream base and converter are pinned too.
+
+    All three name the same platforms. They may cover more than one release publishes, because a
+    PostgreSQL version keeps its index while `platforms` changes.
+    """
     upstream = pg.get("upstream") or {}
     converter = pg.get("converter") or {}
+    pinned = {"repository", "version", "reference", "index_digest", "platform_digests"}
+    digests = pg.get("platform_digests")
+    platforms = list(digests) if isinstance(digests, dict) else []
     if (
-        set(pg)
-        != {
-            "repository",
-            "version",
-            "reference",
-            "index_digest",
-            "platform_digest",
-            "platform",
-            "source_date_epoch",
-            "upstream",
-            "converter",
-        }
+        set(pg) != pinned | {"source_date_epoch", "upstream", "converter"}
+        or set(upstream) != pinned
+        or set(converter) != pinned
+        or not valid_platforms(platforms)
         or pg["repository"] != repository
         or not re.fullmatch(r"19\.0-alpine3\.25-florabase\.[1-9][0-9]*", pg["version"])
-        or pg["platform"] != "linux/amd64"
-        or not DIGEST.fullmatch(pg["index_digest"])
-        or not DIGEST.fullmatch(pg["platform_digest"])
-        or pg["index_digest"] == pg["platform_digest"]
-        or pg["reference"] != f"{pg['repository']}:{pg['version']}@{pg['index_digest']}"
         or type(pg["source_date_epoch"]) is not int
         or pg["source_date_epoch"] <= 0
-        or set(upstream)
-        != {"repository", "version", "reference", "index_digest", "platform_digest", "platform"}
         or upstream["repository"] != UPSTREAM_POSTGRES
-        or upstream["platform"] != "linux/amd64"
-        or not DIGEST.fullmatch(upstream["index_digest"])
-        or not DIGEST.fullmatch(upstream["platform_digest"])
-        or upstream["reference"]
-        != f"{upstream['repository']}:{upstream['version']}@{upstream['index_digest']}"
         or not pg["version"].startswith(upstream["version"] + "-florabase.")
-        or set(converter)
-        != {"repository", "version", "reference", "index_digest", "platform_digest", "platform"}
         or converter["repository"] != UPSTREAM_POSTGRES
-        or converter["platform"] != "linux/amd64"
         or not re.fullmatch(r"18\.7-alpine3\.25", converter["version"])
-        or not DIGEST.fullmatch(converter["index_digest"])
-        or not DIGEST.fullmatch(converter["platform_digest"])
-        or converter["reference"]
-        != f"{converter['repository']}:{converter['version']}@{converter['index_digest']}"
+        or any(
+            not DIGEST.fullmatch(image["index_digest"])
+            or not valid_platform_digests(image["platform_digests"], platforms)
+            or image["index_digest"] in image["platform_digests"].values()
+            or image["reference"]
+            != f"{image['repository']}:{image['version']}@{image['index_digest']}"
+            for image in (pg, upstream, converter)
+        )
     ):
         raise ValueError("invalid PostgreSQL identity")
 
@@ -660,6 +683,7 @@ def build_application_image(
     epoch: int,
     sbom_generator: str,
     metadata: Path,
+    platform: str,
 ) -> str:
     """Run the exact protected production build arguments and return its immutable index ref."""
     if service not in {"backend", "frontend"}:
@@ -672,7 +696,7 @@ def build_application_image(
             "--builder",
             builder,
             "--platform",
-            "linux/amd64",
+            platform,
             "--target",
             "runtime",
             "--push",
@@ -735,12 +759,13 @@ def promote_image(reference: str, tag: str, registry_host: str = "ghcr.io") -> s
     return digest
 
 
-def require_pinned_postgres(built: dict[str, str], pg: dict[str, Any]) -> None:
-    for field in ("index_digest", "platform_digest"):
-        if built[field] != pg[field]:
-            raise ValueError(
-                f"PostgreSQL build is not reproducible: {field} {built[field]} != pinned {pg[field]}"
-            )
+def require_pinned_postgres(built: dict[str, str], pg: dict[str, Any], platform: str) -> None:
+    """One native build proves its own platform; only the join can prove the index."""
+    pinned = pg["platform_digests"][platform]
+    if built["platform_digest"] != pinned:
+        raise ValueError(
+            f"PostgreSQL {platform} digest {built['platform_digest']} differs from pinned {pinned}"
+        )
 
 
 def save_postgres_oci_evidence(
@@ -944,7 +969,7 @@ def local_postgres_identity(
                 ["docker", "cp", f"{registry}:/var/lib/registry/.", str(registry_store)], check=True
             )
         if destination is not None:
-            require_pinned_postgres(built, pg)
+            require_pinned_postgres(built, pg, platform)
             subprocess.run(
                 [
                     "docker",
@@ -969,24 +994,15 @@ def local_postgres_identity(
                     "{{json .Manifest}}",
                 )
             )
-            if copied["digest"] != pg["index_digest"]:
+            if copied["digest"] != built["index_digest"]:
                 raise ValueError("copying the verified PostgreSQL index changed its identity")
-        if report_drift and (
-            built["index_digest"] != pg["index_digest"]
-            or built["platform_digest"] != pg["platform_digest"]
-        ):
+        if report_drift and built["platform_digest"] != pg["platform_digests"][platform]:
             print(
                 "POSTGRES_IDENTITY_DRIFT (informational; published image is unchanged)",
                 flush=True,
             )
-            print(
-                f"  pinned index={pg['index_digest']} platform={pg['platform_digest']}",
-                flush=True,
-            )
-            print(
-                f"  rebuilt index={built['index_digest']} platform={built['platform_digest']}",
-                flush=True,
-            )
+            print(f"  pinned {platform}={pg['platform_digests'][platform]}", flush=True)
+            print(f"  rebuilt {platform}={built['platform_digest']}", flush=True)
             report_postgres_apk_checksums(
                 f"{repository}@{built['index_digest']}", root / "postgres/Dockerfile"
             )
@@ -999,9 +1015,32 @@ def compose_template(root: Path) -> dict[str, str]:
     return {INSTALL_COMPOSE: "sha256:" + digest}
 
 
-def registry_record(
-    reference: str, platform: str, registry_host: str = "ghcr.io"
-) -> dict[str, str]:
+def index_platform_digests(index: dict[str, Any]) -> dict[str, str]:
+    """Image manifest of each platform in an index, refusing foreign or repeated platforms.
+
+    BuildKit attestation manifests (`unknown/unknown`) must describe an image of the same index.
+    """
+    found: dict[str, str] = {}
+    described = []
+    for item in index.get("manifests", []):
+        platform = next(
+            (p for p in SUPPORTED_PLATFORMS if same_platform(item.get("platform"), p)), None
+        )
+        if platform is None:
+            if item.get("platform") != {"os": "unknown", "architecture": "unknown"}:
+                raise ValueError("image index holds an unsupported platform")
+            described.append((item.get("annotations") or {}).get("vnd.docker.reference.digest"))
+        elif platform in found or not DIGEST.fullmatch(str(item.get("digest"))):
+            raise ValueError(f"image index must hold one valid {platform} manifest")
+        else:
+            found[platform] = item["digest"]
+    if not found or not set(described) <= set(found.values()):
+        raise ValueError("image index attestations do not describe its own images")
+    return {p: found[p] for p in SUPPORTED_PLATFORMS if p in found}
+
+
+def registry_index(reference: str, registry_host: str = "ghcr.io") -> dict[str, Any]:
+    """Digest and platform manifests of one immutable index in the selected registry."""
     if not re.fullmatch(
         re.escape(registry_host) + r"/[a-z0-9_./-]+@sha256:[a-f0-9]{64}", reference
     ):
@@ -1012,31 +1051,21 @@ def registry_record(
         )
     )
     digest = reference.split("@")[1]
-    if platform != "linux/amd64" or descriptor["digest"] != digest:
+    if descriptor["digest"] != digest:
         raise ValueError("registry digest mismatch")
-    native = [
-        m
-        for m in descriptor["manifests"]
-        if m.get("platform", {}).get("os") == "linux"
-        and m.get("platform", {}).get("architecture") == "amd64"
-    ]
-    if (
-        len(native) != 1
-        or not DIGEST.fullmatch(native[0]["digest"])
-        or native[0]["digest"] == digest
-        or any(
-            m.get("platform", {}).get("architecture") not in {"amd64", "unknown"}
-            or m.get("platform", {}).get("os") not in {"linux", "unknown"}
-            for m in descriptor["manifests"]
-        )
-    ):
-        raise ValueError("expected one native platform descriptor")
-    return {
-        "reference": reference,
-        "index_digest": digest,
-        "platform_digest": native[0]["digest"],
-        "platform": platform,
-    }
+    platforms = index_platform_digests(descriptor)
+    if digest in platforms.values():
+        raise ValueError("expected an image index, not a platform manifest")
+    return {"reference": reference, "index_digest": digest, "platform_digests": platforms}
+
+
+def registry_record(
+    reference: str, platforms: list[str], registry_host: str = "ghcr.io"
+) -> dict[str, Any]:
+    record = registry_index(reference, registry_host)
+    if list(record["platform_digests"]) != platforms:
+        raise ValueError("registry index does not hold exactly the expected platforms")
+    return record
 
 
 def validate_manifest(
@@ -1067,6 +1096,11 @@ def validate_manifest(
                     schema["properties"]["workflow"] = {
                         "const": {"run_id": None, "run_attempt": None}
                     }
+            if value.get("distribution") == "platform-candidate":
+                schema["properties"]["distribution"] = {"const": "platform-candidate"}
+                schema["properties"]["platforms"] = {
+                    "enum": [[platform] for platform in SUPPORTED_PLATFORMS]
+                }
             validator.Draft202012Validator(schema).validate(value)
         except validator.ValidationError as error:
             raise ValueError(
@@ -1075,34 +1109,44 @@ def validate_manifest(
         if value["images"]["backend"]["reference"] == value["images"]["frontend"]["reference"]:
             raise ValueError("release pair must have distinct references")
     if not local:
-        for field in ("index_digest", "platform_digest"):
-            if value["images"]["backend"][field] == value["images"]["frontend"][field]:
-                raise ValueError("release images must have distinct " + field)
+        digests = [
+            digest
+            for image in value["images"].values()
+            for digest in (image["index_digest"], *image["platform_digests"].values())
+        ]
+        if len(set(digests)) != len(digests):
+            raise ValueError("release images must have distinct digests")
         trusted_path = Path(__file__).with_name("inputs.json")
         if not trusted_path.exists():
             trusted_path = Path(__file__).resolve().parents[1] / "release/inputs.json"
         if value["build_inputs"] != read(trusted_path):
             raise ValueError("manifest build inputs differ from trusted release inputs")
+    # A platform candidate is what one native runner hands to the join; it is never published.
+    single = value["distribution"] in {"local-candidate", "platform-candidate"}
     if (
-        value["schema_version"] != 3
-        or value["platforms"] != ["linux/amd64"]
+        value["schema_version"] != 4
+        or (
+            value["platforms"] not in [[platform] for platform in SUPPORTED_PLATFORMS]
+            if single
+            else value["platforms"] != value["build_inputs"]["platforms"]
+        )
+        or not valid_platforms(value["build_inputs"]["platforms"])
         or not RELEASE_VERSION.fullmatch(value["version"])
         or not SHA.fullmatch(value["source"]["revision"])
         or value["source"]["url"] != SOURCE
         or not re.fullmatch(r"[A-Za-z0-9_]+", value["alembic_head"])
-        or value["distribution"] != ("local-candidate" if local else "registry-candidate")
+        or (value["distribution"] == "local-candidate") is not local
+        or value["distribution"]
+        not in {"local-candidate", "platform-candidate", "registry-candidate"}
         or set(value["images"]) != {"backend", "frontend"}
         or (not local and value["source"].get("dirty") is not False)
         or value["build_inputs"]["postgresql"] != value["postgresql"]
         or value["build_inputs"]["version"] != value["version"]
-        or value["build_inputs"]["platforms"] != value["platforms"]
     ):
         raise ValueError("invalid release manifest identity")
     for image in value["images"].values():
-        if image["platform"] != "linux/amd64":
-            raise ValueError("inconsistent image platform")
         if local:
-            if not DIGEST.fullmatch(image["reference"]):
+            if set(image) != {"reference"} or not DIGEST.fullmatch(image["reference"]):
                 raise ValueError("local candidates must select exact image IDs")
         elif (
             not re.fullmatch(
@@ -1110,7 +1154,7 @@ def validate_manifest(
                 image["reference"],
             )
             or image["reference"].split("@")[1] != image["index_digest"]
-            or not DIGEST.fullmatch(image["platform_digest"])
+            or not valid_platform_digests(image["platform_digests"], value["platforms"])
         ):
             raise ValueError("invalid immutable image identity")
     validate_postgres_identity(value["postgresql"])
@@ -1123,43 +1167,58 @@ def validate_manifest(
         raise ValueError("release manifest must bind the compose.yaml template by SHA-256")
 
 
+def check_postgres_record(
+    record: dict[str, Any], pg: dict[str, Any], candidate_platform: str | None = None
+) -> None:
+    """The pinned index, or before the join an index with just the pinned native image."""
+    if record["index_digest"] == pg["index_digest"]:
+        expected = pg["platform_digests"]
+    elif candidate_platform:
+        expected = {candidate_platform: pg["platform_digests"][candidate_platform]}
+    else:
+        raise ValueError("PostgreSQL index differs from the pinned identity")
+    if record["platform_digests"] != expected:
+        raise ValueError("PostgreSQL index does not hold the pinned platform images")
+
+
 def manifest(
     root: Path,
     refs: dict[str, str],
     local: bool,
     registry_host: str = "ghcr.io",
     postgres_reference: str | None = None,
+    candidate_platform: str | None = None,
 ) -> dict[str, Any]:
+    """`candidate_platform` describes one native build, before the platforms are joined."""
     locked = inputs(root, publication=not local)
+    platforms = [candidate_platform] if candidate_platform else locked["platforms"]
     revision = run("git", "-C", str(root), "rev-parse", "HEAD")
     if not SHA.fullmatch(revision):
         raise ValueError("invalid source revision")
     images: dict[str, Any] = {}
     if not local:
         pg = locked["postgresql"]
-        record = registry_record(
-            postgres_reference or f"{pg['repository']}@{pg['index_digest']}",
-            "linux/amd64",
-            registry_host=registry_host,
+        record = registry_index(
+            postgres_reference or f"{pg['repository']}@{pg['index_digest']}", registry_host
         )
-        if record["platform_digest"] != pg["platform_digest"]:
-            raise ValueError("published PostgreSQL index does not hold the pinned platform image")
+        check_postgres_record(record, pg, candidate_platform)
     for service, reference in refs.items():
         if local:
             image = json.loads(run("docker", "image", "inspect", reference))[0]
-            images[service] = {"reference": image["Id"], "platform": "linux/amd64"}
+            images[service] = {"reference": image["Id"]}
         else:
-            images[service] = registry_record(reference, "linux/amd64", registry_host)
+            images[service] = registry_record(reference, platforms, registry_host)
+    distribution = "platform-candidate" if candidate_platform else "registry-candidate"
     result = {
-        "schema_version": 3,
-        "distribution": "local-candidate" if local else "registry-candidate",
+        "schema_version": 4,
+        "distribution": "local-candidate" if local else distribution,
         "version": locked["version"],
         "source": {
             "url": SOURCE,
             "revision": revision,
             "dirty": bool(run("git", "-C", str(root), "status", "--porcelain")),
         },
-        "platforms": locked["platforms"],
+        "platforms": [native_platform()] if local else platforms,
         "alembic_head": source_migration_head(root),
         "postgresql": locked["postgresql"],
         "images": images,
@@ -1221,7 +1280,10 @@ def run_smoke_process(command: list[str], cwd: Path, log: IO[str] | None) -> Non
 
 
 def saved_descriptors(
-    saved: tarfile.TarFile, configuration_digest: str, reference: str | None = None
+    saved: tarfile.TarFile,
+    configuration_digest: str,
+    reference: str | None = None,
+    platform_name: str = SUPPORTED_PLATFORMS[0],
 ) -> dict[str, Any]:
     """Retain hash-checked OCI descriptors binding the exported bytes to native/config IDs."""
 
@@ -1284,11 +1346,7 @@ def saved_descriptors(
             # root through the same descriptor view used by manifest construction, while
             # retaining the raw response for diagnosis. registry_record enforces the exact
             # index/native pair.
-            record = registry_record(
-                reference,
-                "linux/amd64",
-                registry_host=reference.split("/", maxsplit=1)[0],
-            )
+            record = registry_index(reference, registry_host=reference.split("/", maxsplit=1)[0])
             if record["index_digest"] != index_digest:
                 raise ValueError("registry root descriptor differs from selected image digest")
             index = json.loads(
@@ -1329,11 +1387,7 @@ def saved_descriptors(
 
             registry_repository = repository
 
-    native = [
-        m
-        for m in index["manifests"]
-        if m.get("platform") == {"os": "linux", "architecture": "amd64"}
-    ]
+    native = [m for m in index["manifests"] if same_platform(m.get("platform"), platform_name)]
     if len(native) != 1:
         raise ValueError("expected one exported native platform")
     platform_digest = native[0]["digest"]
@@ -1590,14 +1644,14 @@ def release_notes(root: Path, locked: dict[str, Any], sha: str) -> str:
 | | |
 | --- | --- |
 | Source | [`{sha[:7]}`]({SOURCE}/commit/{sha}) |
-| Platform | `{", ".join(locked["platforms"])}` |
+| Platforms | {", ".join(f"`{platform}`" for platform in locked["platforms"])} |
 | Backend | `{images}backend:{version}` |
 | Frontend | `{images}frontend:{version}` |
 | PostgreSQL | `{pg["repository"]}:{pg["version"]}` |
 | Database revision | `{source_migration_head(root)}` |
 
-`release-manifest.json` lists the exact image digests. The images passed a start-up test after being \
-pulled from the registry, {conversion}and a Trivy scan for high and critical vulnerabilities and for secrets. One \
+`release-manifest.json` lists the exact image digests. On each platform the images passed a \
+start-up test after being pulled from a registry, {conversion}and a Trivy scan for high and critical vulnerabilities and for secrets. One \
 scanner does not find everything: known findings are in the [PostgreSQL image notes]\
 ({docs}/security/beta-distribution-001/postgresql-image.md). To check where the files come from, see \
 [Verify the release provenance]\
@@ -1710,7 +1764,7 @@ def release_finalization_inputs(
     if set(assets) != {
         "RELEASE.md",
         "release-manifest.json",
-        POSTGRES_SBOM,
+        *(postgres_sbom(platform) for platform in manifest["platforms"]),
         f"florabase-{version}-source.tar.gz",
     } or any(
         not re.fullmatch(r"[A-Za-z0-9._-]+", name)
@@ -1827,7 +1881,12 @@ def scan_images(refs: dict[str, str], output: Path, scanner: str) -> None:
                 identity["configuration_digest"] = (
                     "sha256:" + hashlib.sha256(config_member.read()).hexdigest()
                 )
-                descriptors = saved_descriptors(saved, identity["configuration_digest"], ref)
+                descriptors = saved_descriptors(
+                    saved,
+                    identity["configuration_digest"],
+                    ref,
+                    f"{inspected['Os']}/{inspected['Architecture']}",
+                )
                 inspected_digest = (inspected.get("Descriptor") or {}).get("digest")
                 if inspected_digest and inspected_digest != descriptors["index_digest"]:
                     raise ValueError("exported image index differs from inspected identity")
@@ -1950,17 +2009,17 @@ def main() -> None:
     if args.command == "check" and args.publication:
         require_upgrade_from(args.root, locked["version"])
     if args.command == "postgres-identity":
-        built = local_postgres_identity(args.root, report_drift=args.report_drift)
+        platform = native_platform()
+        built = local_postgres_identity(
+            args.root, report_drift=args.report_drift, platform=platform
+        )
         print(json.dumps(built, indent=2))
         if args.check:
-            require_pinned_postgres(built, inputs(args.root)["postgresql"])
+            require_pinned_postgres(built, inputs(args.root)["postgresql"], platform)
             print("POSTGRES_IDENTITY_REPRODUCED")
         elif args.report_drift:
             pg = inputs(args.root)["postgresql"]
-            if (
-                built["index_digest"] == pg["index_digest"]
-                and built["platform_digest"] == pg["platform_digest"]
-            ):
+            if built["platform_digest"] == pg["platform_digests"][platform]:
                 print("POSTGRES_IDENTITY_REPRODUCED")
         return
     if args.command == "manifest":

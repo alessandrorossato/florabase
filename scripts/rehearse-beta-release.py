@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Exercise protected release stages against an owned local OCI registry only."""
+"""Exercise protected release stages against owned local OCI registries only.
+
+Hosted runs build each platform on its native runner (`--platform`) and join them (`--candidate`).
+On one computer the whole path runs for its own platform; only a hosted run proves the real join.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +16,12 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from beta_release import inputs, require_release_scope, require_upgrade_from
+from beta_release import (
+    inputs,
+    native_platform,
+    require_release_scope,
+    require_upgrade_from,
+)
 
 _publisher_spec = importlib.util.spec_from_file_location(
     "publisher", Path(__file__).with_name("publish-beta-images.py")
@@ -98,7 +107,17 @@ def main() -> None:
     parser.add_argument(
         "--base", default="", help="base commit; an unchanged published version is not a candidate"
     )
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--platform", help="hosted: build, scan and smoke this native platform")
+    action.add_argument(
+        "--candidate",
+        action="append",
+        default=[],
+        help="hosted: platform=directory=handoff-sha256, once per release platform",
+    )
     args = parser.parse_args()
+    if args.hosted != bool(args.platform or args.candidate):
+        parser.error("--hosted needs --platform or --candidate, and they need --hosted")
     root = Path.cwd()
     output = args.output.resolve()
     if output.is_relative_to(root):
@@ -118,7 +137,19 @@ def main() -> None:
         observation = verify_ghcr_read_only(locked, candidate)
         print("GHCR READ ONLY: PASS", flush=True)
         print(json.dumps(observation), flush=True)
-    _publisher.run_pipeline(root, output)
+    if args.platform:
+        digest = _publisher.build_candidate(root, output, args.platform)
+        _publisher.report_handoff(args.platform, digest)
+        return
+    if args.candidate:
+        candidates = _publisher.parse_candidates(args.candidate)
+        _publisher.run_join(root, output, candidates)
+    else:
+        native = native_platform()
+        digest = _publisher.build_candidate(root, output / "candidate")
+        candidates = {native: (output / "candidate/handoff", digest)}
+        print(f"LOCAL REHEARSAL: {native} only; hosted runs join every platform", flush=True)
+        _publisher.run_join(root, output / "join", candidates, partial=True)
     print(
         "ATTEST: inputs validated; GitHub issuance requires protected publication",
         flush=True,

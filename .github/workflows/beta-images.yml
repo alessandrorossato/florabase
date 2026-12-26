@@ -21,6 +21,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      platforms: ${{ steps.platforms.outputs.platforms }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,9 +40,80 @@ jobs:
           version=$(python3 -c 'import json; print(json.load(open("release/inputs.json"))["version"])')
           test "$(git rev-parse "refs/tags/v${version}^{commit}")" = "$GITHUB_SHA"
           python3 scripts/beta-release-checks.py
+      - name: Read the release platforms
+        id: platforms
+        run: |
+          set -euo pipefail
+          python3 -c 'import json; print("platforms=" + " ".join(json.load(open("release/inputs.json"))["platforms"]))' \
+            >> "$GITHUB_OUTPUT"
+
+  # Native builds hold no secret and no write permission: they cannot publish anything.
+  build:
+    name: build (${{ matrix.architecture }})
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Fixed here, never read from release/inputs.json. A release without arm64 still builds it.
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    outputs:
+      handoff_amd64: ${{ steps.build.outputs.handoff_amd64 }}
+      handoff_arm64: ${{ steps.build.outputs.handoff_arm64 }}
+    env:
+      SELECTED: ${{ contains(format(' {0} ', needs.verify.outputs.platforms), format(' linux/{0} ', matrix.architecture)) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          version: v0.38.1
+          driver: docker
+          use: false
+      - name: Build, scan and smoke this platform
+        id: build
+        if: env.SELECTED == 'true'
+        env:
+          PLATFORM: linux/${{ matrix.architecture }}
+          SELECTED_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$SELECTED_SHA" = "$GITHUB_SHA"
+          python3 scripts/release-tools.py scripts/publish-beta-images.py \
+            --platform "$PLATFORM" --output "$RUNNER_TEMP/candidate" 2>&1 | tee "$RUNNER_TEMP/candidate.log"
+      # Kept long enough for the approval of the publish job, which comes after the builds.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: env.SELECTED == 'true'
+        with:
+          name: platform-candidate-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/candidate/handoff/
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && env.SELECTED == 'true'
+        with:
+          name: platform-diagnostics-${{ matrix.architecture }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/candidate/diagnostics/
+            ${{ runner.temp }}/candidate.log
+          if-no-files-found: ignore
+          retention-days: 90
 
   publish:
-    needs: verify
+    needs: [verify, build]
     if: github.ref == 'refs/heads/main'
     environment: beta-release
     runs-on: ubuntu-24.04
@@ -74,15 +147,32 @@ jobs:
           test "$SELECTED_SHA" = "$GITHUB_SHA"
           python3 scripts/beta_release.py check --publication
           python3 scripts/beta-release-checks.py --identity-only
-      - name: Build, scan and smoke immutable candidates; promote only the tested images
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: platform-candidate-*
+          path: ${{ runner.temp }}/candidates
+      - name: Join the tested platforms; promote only the tested images
         id: pair
         env:
+          PLATFORMS: ${{ needs.verify.outputs.platforms }}
+          HANDOFF_AMD64: ${{ needs.build.outputs.handoff_amd64 }}
+          HANDOFF_ARM64: ${{ needs.build.outputs.handoff_arm64 }}
           GH_TOKEN: ${{ github.token }}
           REGISTRY_TOKEN: ${{ github.token }}
           APPROVED_SHA: ${{ secrets.RELEASE_APPROVED_SHA }}
         run: |
           set -euo pipefail
-          python3 scripts/release-tools.py scripts/publish-beta-images.py --output "$RUNNER_TEMP/beta-release" \
+          candidates=()
+          for platform in $PLATFORMS; do
+            case "$platform" in
+              linux/amd64) digest="$HANDOFF_AMD64" ;;
+              linux/arm64) digest="$HANDOFF_ARM64" ;;
+              *) echo "unknown platform $platform" >&2; exit 1 ;;
+            esac
+            candidates+=(--candidate "$platform=$RUNNER_TEMP/candidates/platform-candidate-${platform#linux/}=$digest")
+          done
+          python3 scripts/release-tools.py scripts/publish-beta-images.py \
+            "${candidates[@]}" --output "$RUNNER_TEMP/beta-release" \
             2>&1 | tee "$RUNNER_TEMP/beta-publication.log"
       - name: "ATTEST / Recheck the validated release assets"
         id: attest_prepare

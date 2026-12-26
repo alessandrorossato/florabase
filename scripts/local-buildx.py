@@ -29,11 +29,12 @@ from typing import IO
 from workflow_resources import FileLock
 
 VERSION = "v0.38.1"
-ASSET = f"buildx-{VERSION}.linux-amd64"
-URL = f"https://github.com/docker/buildx/releases/download/{VERSION}/{ASSET}"
-# From the release's checksums.txt, cross-checked against the GitHub Release API asset digest.
-SHA256 = "e25d5cd675092bb5d1d03632fdc46cdf3fede7b514dc5f023a105e00d3ce5ad4"
-SIZE = 68366498
+MACHINES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
+# SHA-256 and size from the release's checksums.txt, cross-checked against the GitHub Release API.
+PINS = {
+    "amd64": ("e25d5cd675092bb5d1d03632fdc46cdf3fede7b514dc5f023a105e00d3ce5ad4", 68366498),
+    "arm64": ("3b83b3731916ba433feccaaa689fe5bcdc81c641d92c8e6c2ea865dfa141c97a", 63766690),
+}
 CHUNK = 1 << 20
 
 Fetch = Callable[[str], IO[bytes]]
@@ -42,6 +43,17 @@ Fetch = Callable[[str], IO[bytes]]
 def _open_url(url: str) -> IO[bytes]:
     response: IO[bytes] = urllib.request.urlopen(url, timeout=60)
     return response
+
+
+def native_arch() -> str:
+    arch = MACHINES.get(platform.machine())
+    if sys.platform != "linux" or arch is None:
+        raise ValueError("local release preflight requires native linux/amd64 or linux/arm64")
+    return arch
+
+
+def asset_url(arch: str) -> str:
+    return f"https://github.com/docker/buildx/releases/download/{VERSION}/buildx-{VERSION}.linux-{arch}"
 
 
 def cache_directory(env: Mapping[str, str]) -> Path:
@@ -75,12 +87,15 @@ def _chunks(source: IO[bytes]) -> Iterator[bytes]:
         yield chunk
 
 
-def provision(cache: Path, env: Mapping[str, str], fetch: Fetch = _open_url) -> Path:
+def provision(
+    cache: Path, env: Mapping[str, str], fetch: Fetch = _open_url, arch: str = "amd64"
+) -> Path:
     """Return the verified cached binary, downloading it once if absent.
 
     A cached file that no longer matches the pin is refused rather than replaced, because it can
     only mean local tampering or corruption that the operator should see.
     """
+    expected_sha, expected_size = PINS[arch]
     private_directory(cache)
     binary = cache / "docker-buildx"
     with FileLock(cache / "lock", "Buildx preparation"):
@@ -90,7 +105,7 @@ def provision(cache: Path, env: Mapping[str, str], fetch: Fetch = _open_url) -> 
             info = binary.stat()
             if info.st_uid != os.getuid() or info.st_mode & 0o022:
                 raise ValueError(f"unsafe cached Buildx permissions: {binary}")
-            if info.st_size != SIZE or digest(binary) != SHA256:
+            if info.st_size != expected_size or digest(binary) != expected_sha:
                 raise ValueError(
                     f"cached Buildx {VERSION} does not match the pinned SHA-256; "
                     f"inspect and delete {binary}, then retry"
@@ -103,14 +118,14 @@ def provision(cache: Path, env: Mapping[str, str], fetch: Fetch = _open_url) -> 
         try:
             sha = hashlib.sha256()
             size = 0
-            with os.fdopen(handle, "wb") as target, fetch(URL) as source:
+            with os.fdopen(handle, "wb") as target, fetch(asset_url(arch)) as source:
                 for chunk in _chunks(source):
                     size += len(chunk)
-                    if size > SIZE:
+                    if size > expected_size:
                         raise ValueError(f"Buildx {VERSION} download exceeds the pinned size")
                     sha.update(chunk)
                     target.write(chunk)
-            if size != SIZE or sha.hexdigest() != SHA256:
+            if size != expected_size or sha.hexdigest() != expected_sha:
                 raise ValueError(f"Buildx {VERSION} download does not match the pinned SHA-256")
             partial.chmod(0o700)
             os.replace(partial, binary)
@@ -126,17 +141,12 @@ def plugin_config(config: Path, binary: Path) -> None:
     (plugins / "docker-buildx").symlink_to(binary)
 
 
-def check_platform() -> None:
-    if sys.platform != "linux" or platform.machine() not in {"x86_64", "amd64"}:
-        raise ValueError("local release preflight requires native linux/amd64")
-
-
 def main(argv: list[str]) -> int:
     if not argv or argv[0] != "--" or len(argv) < 2:
         raise SystemExit("usage: local-buildx.py -- <command> [args...]")
-    check_platform()
+    arch = native_arch()
     os.umask(0o077)
-    binary = provision(cache_directory(os.environ), os.environ)
+    binary = provision(cache_directory(os.environ), os.environ, arch=arch)
     with tempfile.TemporaryDirectory(prefix="florabase-buildx-config-") as temporary:
         config = Path(temporary)
         plugin_config(config, binary)

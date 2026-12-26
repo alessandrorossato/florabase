@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/alessandrorossato/florabase/release/manifest.schema.json",
-  "title": "Florabase image release manifest v2",
+  "title": "Florabase image release manifest v4",
   "type": "object",
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": 3
+      "const": 4
     },
     "distribution": {
       "const": "registry-candidate"
@@ -37,8 +37,14 @@
       ]
     },
     "platforms": {
-      "const": [
-        "linux/amd64"
+      "enum": [
+        [
+          "linux/amd64"
+        ],
+        [
+          "linux/amd64",
+          "linux/arm64"
+        ]
       ]
     },
     "alembic_head": {
@@ -65,13 +71,6 @@
           "type": "string",
           "pattern": "^sha256:[a-f0-9]{64}$"
         },
-        "platform_digest": {
-          "type": "string",
-          "pattern": "^sha256:[a-f0-9]{64}$"
-        },
-        "platform": {
-          "const": "linux/amd64"
-        },
         "source_date_epoch": {
           "type": "integer",
           "minimum": 1
@@ -94,12 +93,21 @@
               "type": "string",
               "pattern": "^sha256:[a-f0-9]{64}$"
             },
-            "platform_digest": {
-              "type": "string",
-              "pattern": "^sha256:[a-f0-9]{64}$"
-            },
-            "platform": {
-              "const": "linux/amd64"
+            "platform_digests": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "linux/amd64": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                },
+                "linux/arm64": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                }
+              },
+              "required": [],
+              "minProperties": 1
             }
           },
           "required": [
@@ -107,8 +115,7 @@
             "version",
             "reference",
             "index_digest",
-            "platform_digest",
-            "platform"
+            "platform_digests"
           ]
         },
         "converter": {
@@ -130,12 +137,21 @@
               "type": "string",
               "pattern": "^sha256:[a-f0-9]{64}$"
             },
-            "platform_digest": {
-              "type": "string",
-              "pattern": "^sha256:[a-f0-9]{64}$"
-            },
-            "platform": {
-              "const": "linux/amd64"
+            "platform_digests": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "linux/amd64": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                },
+                "linux/arm64": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                }
+              },
+              "required": [],
+              "minProperties": 1
             }
           },
           "required": [
@@ -143,9 +159,24 @@
             "version",
             "reference",
             "index_digest",
-            "platform_digest",
-            "platform"
+            "platform_digests"
           ]
+        },
+        "platform_digests": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "linux/amd64": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "linux/arm64": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            }
+          },
+          "required": [],
+          "minProperties": 1
         }
       },
       "required": [
@@ -153,11 +184,10 @@
         "version",
         "reference",
         "index_digest",
-        "platform_digest",
-        "platform",
         "source_date_epoch",
         "upstream",
-        "converter"
+        "converter",
+        "platform_digests"
       ]
     },
     "images": {
@@ -176,19 +206,27 @@
               "type": "string",
               "pattern": "^sha256:[a-f0-9]{64}$"
             },
-            "platform_digest": {
-              "type": "string",
-              "pattern": "^sha256:[a-f0-9]{64}$"
-            },
-            "platform": {
-              "const": "linux/amd64"
+            "platform_digests": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "linux/amd64": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                },
+                "linux/arm64": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                }
+              },
+              "required": [],
+              "minProperties": 1
             }
           },
           "required": [
             "reference",
             "index_digest",
-            "platform_digest",
-            "platform"
+            "platform_digests"
           ]
         },
         "frontend": {
@@ -203,19 +241,27 @@
               "type": "string",
               "pattern": "^sha256:[a-f0-9]{64}$"
             },
-            "platform_digest": {
-              "type": "string",
-              "pattern": "^sha256:[a-f0-9]{64}$"
-            },
-            "platform": {
-              "const": "linux/amd64"
+            "platform_digests": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "linux/amd64": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                },
+                "linux/arm64": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                }
+              },
+              "required": [],
+              "minProperties": 1
             }
           },
           "required": [
             "reference",
             "index_digest",
-            "platform_digest",
-            "platform"
+            "platform_digests"
           ]
         }
       },

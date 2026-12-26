@@ -20,7 +20,10 @@ from typing import Any
 
 from beta_release import (
     POSTGRES_ENTRYPOINT,
+    check_postgres_record,
+    native_platform,
     read,
+    registry_index,
     registry_record,
     run,
     validate_manifest,
@@ -89,9 +92,9 @@ def smoke(
     validate_manifest(manifest, local, registry_host)
     if local and not postgres_image:
         raise ValueError("a locally built PostgreSQL image is required for --local")
-    native = run("docker", "version", "--format", "{{.Server.Os}}/{{.Server.Arch}}")
-    if native != "linux/amd64":
-        raise ValueError("native linux/amd64 Docker required; emulation is not acceptance")
+    native = native_platform()
+    if native not in manifest["platforms"]:
+        raise ValueError(f"the candidate has no {native} image; emulation is not acceptance")
     images = {name: image["reference"] for name, image in manifest["images"].items()}
     images["db"] = postgres_image or manifest["postgresql"]["reference"]
     for service, reference in images.items():
@@ -105,17 +108,17 @@ def smoke(
             if not local:
                 # The pulled index must be exactly the pinned, reproducible identity.
                 pg_reference = postgres_image or f"{pg['repository']}@{pg['index_digest']}"
-                record = registry_record(pg_reference, native, registry_host)
-                if (record["index_digest"], record["platform_digest"]) != (
-                    pg["index_digest"],
-                    pg["platform_digest"],
-                ):
-                    raise ValueError("PostgreSQL index/platform identity mismatch")
+                check_postgres_record(
+                    registry_index(pg_reference, registry_host),
+                    pg,
+                    native if manifest["distribution"] == "platform-candidate" else None,
+                )
             check_postgres_image(reference, pg)
             continue
         if (
             not local
-            and registry_record(reference, native, registry_host) != manifest["images"][service]
+            and registry_record(reference, manifest["platforms"], registry_host)
+            != manifest["images"][service]
         ):
             raise ValueError("application platform/index identity mismatch")
         labels = image["Config"]["Labels"]

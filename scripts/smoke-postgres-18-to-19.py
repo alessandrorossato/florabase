@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Unattended PostgreSQL 18 -> 19 automatic conversion smoke and Phase 1 verification harness.
 
-Starts from the published v0.1.0-beta.17 images by exact digest, never from a simulated PG 18.
+Starts from the published v0.1.0-beta.17 images by exact digest. Those exist for linux/amd64 only, so
+linux/arm64 uses `--origin official`: the official PostgreSQL 18.7 image with the beta.17 start scripts,
+filled by the candidate backend. That proves the conversion on arm64, not an upgrade from beta.17.
 Loads the golden comprehensive dataset, photos and collation test names, and compares full table
 content (MD5 of ordered rows), columns, normalized constraints, functions, triggers, indexes,
 encoding, collation and extensions before any post-conversion sign-in.
@@ -44,6 +46,9 @@ BETA17_FRONTEND = (
     "ghcr.io/alessandrorossato/florabase-frontend:0.1.0-beta.17"
     "@sha256:fb3d7d433165bc2a8b91bd56a43af71834f29b8684b4e34e4550cb0279a1e102"
 )
+
+BETA17_TAG = "v0.1.0-beta.17"
+ORIGIN_IMAGES: set[str] = set()
 
 FOLDER_SETUP = (
     "mkdir -p /bind/data/postgres /bind/data/media /bind/data/state /bind/backup/pre-upgrade && "
@@ -113,9 +118,43 @@ def pull_required(image: str) -> None:
     run(["docker", "pull", image], check=True, timeout=300)
 
 
+def build_official_origin() -> str:
+    """PostgreSQL 18.7 for the native platform with the unchanged beta.17 start scripts.
+
+    The base is the pinned converter source. The beta.17 image itself also removes gosu and updates
+    Alpine packages; neither changes the data folder this smoke converts.
+    """
+    pinned = json.loads((ROOT / "release/inputs.json").read_text())["postgresql"]["converter"]
+    tag = "florabase-pg18-origin:" + secrets.token_hex(4)
+    scripts = ("florabase-postgres-entrypoint", "florabase-postgres-refuse-root")
+    with tempfile.TemporaryDirectory(prefix="florabase-pg18-origin-") as temporary:
+        context = Path(temporary)
+        for script in scripts:
+            content = run(
+                ["git", "-C", str(ROOT), "show", f"{BETA17_TAG}:postgres/{script}.sh"]
+            ).stdout
+            (context / script).write_text(content, encoding="utf-8")
+        (context / "Dockerfile").write_text(
+            f"FROM {pinned['reference']}\n"
+            + "".join(f"COPY --chmod=0755 {name} /usr/local/bin/{name}\n" for name in scripts)
+            + "ENV PGDATA=/var/lib/postgresql/postgres/18/docker "
+            "POSTGRES_DB=florabase POSTGRES_USER=florabase\n"
+            "HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --start-interval=1s "
+            '--retries=4 CMD pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"\n'
+            "USER 70:70\n"
+            'ENTRYPOINT ["florabase-postgres-entrypoint"]\n'
+            'CMD ["postgres", "-c", "timezone=UTC"]\n',
+            encoding="utf-8",
+        )
+        run(["docker", "build", "--tag", tag, str(context)], timeout=600)
+    return tag
+
+
 def normalize_constraint_def(definition: str) -> str:
     """Normalize PG 18 vs PG 19 constraint deparsing (redundant parens and text/varchar casts)."""
-    text = definition.replace("::character varying", "").replace("::text[]", "").replace("::text", "")
+    text = (
+        definition.replace("::character varying", "").replace("::text[]", "").replace("::text", "")
+    )
     text = text.replace("(", "").replace(")", "")
     return re.sub(r"\s+", " ", text).strip()
 
@@ -201,7 +240,11 @@ class DisposableStack:
 
     def controldata(self, image: str, cluster_rel: str) -> dict[str, str]:
         """Run pg_controldata on a cluster inside data/ using the given postgres image."""
-        bin_path = "/opt/postgresql-18/bin/pg_controldata" if cluster_rel.startswith("postgres/18") and "18.7-alpine3.24" not in image else "pg_controldata"
+        bin_path = (
+            "/opt/postgresql-18/bin/pg_controldata"
+            if cluster_rel.startswith("postgres/18") and image not in ORIGIN_IMAGES
+            else "pg_controldata"
+        )
         res = run(
             [
                 "docker",
@@ -602,8 +645,14 @@ def compare_snapshots(before: dict[str, Any], after: dict[str, Any]) -> None:
     """Compare full database content and schema strictly (captured before any post-conversion sign-in)."""
     require(before["major"] == 18, f"expected before major 18, got {before['major']}")
     require(after["major"] == 19, f"expected after major 19, got {after['major']}")
-    require(before["db_meta"] == after["db_meta"], f"encoding/collation changed: {before['db_meta']} -> {after['db_meta']}")
-    require(before["extensions"] == after["extensions"], f"extensions changed: {before['extensions']} -> {after['extensions']}")
+    require(
+        before["db_meta"] == after["db_meta"],
+        f"encoding/collation changed: {before['db_meta']} -> {after['db_meta']}",
+    )
+    require(
+        before["extensions"] == after["extensions"],
+        f"extensions changed: {before['extensions']} -> {after['extensions']}",
+    )
 
     for key in ("indexes", "constraints", "functions", "triggers", "columns"):
         if before[key] != after[key]:
@@ -694,10 +743,7 @@ def make_slow_wrapper(
             f'echo "1; ok"; echo "2; ok"; exit 0; fi; done\n'
         )
     wrapper.write_text(
-        "#!/bin/sh\n"
-        f"{skip_clause}"
-        f"touch /tmp/probe/{ready_name}\n"
-        f"exec sleep {sleep_seconds}\n",
+        f"#!/bin/sh\n{skip_clause}touch /tmp/probe/{ready_name}\nexec sleep {sleep_seconds}\n",
         encoding="utf-8",
     )
     wrapper.chmod(0o755)
@@ -720,20 +766,36 @@ def main() -> int:
     parser.add_argument("--frontend-image", default=BETA17_FRONTEND)
     parser.add_argument("--mode", choices=("smoke", "phase1"), default="smoke")
     parser.add_argument(
+        "--origin",
+        choices=("beta17", "official"),
+        default="beta17",
+        help="official: PostgreSQL 18.7 without the amd64-only beta.17 images (smoke mode only)",
+    )
+    parser.add_argument(
         "--only-cases",
         default="",
         help="Optional comma-separated case numbers to run (e.g. 1,4,8).",
     )
     args = parser.parse_args()
+    if args.origin == "official" and args.mode != "smoke":
+        parser.error("--origin official supports only --mode smoke")
     only_cases = {c.strip() for c in args.only_cases.split(",") if c.strip()}
 
     def want(case_num: str) -> bool:
         return not only_cases or case_num in only_cases
 
     started = time.monotonic()
-    print(f"== PG 18 -> 19 conversion harness (mode={args.mode}) ==", flush=True)
-    for image in (BETA17_POSTGRES, BETA17_BACKEND, BETA17_FRONTEND):
-        pull_required(image)
+    print(
+        f"== PG 18 -> 19 conversion harness (mode={args.mode}, origin={args.origin}) ==", flush=True
+    )
+    if args.origin == "official":
+        origin_postgres = build_official_origin()
+        origin_backend = args.backend_image
+    else:
+        origin_postgres, origin_backend = BETA17_POSTGRES, BETA17_BACKEND
+        for image in (BETA17_POSTGRES, BETA17_BACKEND, BETA17_FRONTEND):
+            pull_required(image)
+    ORIGIN_IMAGES.add(origin_postgres)
 
     password = f"pg19-smoke-{secrets.token_hex(12)}"
     stacks: list[DisposableStack] = []
@@ -741,8 +803,8 @@ def main() -> int:
     def new_stack(
         name: str,
         *,
-        db_image: str = BETA17_POSTGRES,
-        backend_image: str = BETA17_BACKEND,
+        db_image: str = origin_postgres,
+        backend_image: str = origin_backend,
         frontend_image: str = args.frontend_image,
         db_password: str = password,
     ) -> DisposableStack:
@@ -752,7 +814,7 @@ def main() -> int:
             backend_image=backend_image,
             frontend_image=frontend_image,
             db_password=db_password,
-            helper_image=BETA17_BACKEND,
+            helper_image=origin_backend,
         )
         stacks.append(st)
         return st
@@ -773,7 +835,7 @@ def main() -> int:
         require(marker18.get("FLORABASE_PG_MAJOR") == "18", f"unexpected beta17 marker: {marker18}")
         base.down()
         print(
-            f"PASS baseline beta.17 golden comprehensive seeded "
+            f"PASS baseline {args.origin} golden comprehensive seeded "
             f"({populated_tables}/{len(snap18['row_counts'])} tables populated, {time.monotonic() - t0:.1f}s)",
             flush=True,
         )
@@ -790,17 +852,23 @@ def main() -> int:
             marker19 = read_marker(c1)
             marker18_bak = read_marker(c1, "installation.env.pg18")
             require(
-                marker19.get("FLORABASE_INSTALLATION_ID") == marker18.get("FLORABASE_INSTALLATION_ID"),
+                marker19.get("FLORABASE_INSTALLATION_ID")
+                == marker18.get("FLORABASE_INSTALLATION_ID"),
                 f"installation id changed: {marker18} -> {marker19}",
             )
-            require(marker19.get("FLORABASE_PG_MAJOR") == "19", f"marker not updated to 19: {marker19}")
+            require(
+                marker19.get("FLORABASE_PG_MAJOR") == "19", f"marker not updated to 19: {marker19}"
+            )
             require(marker18_bak == marker18, f"installation.env.pg18 mismatch: {marker18_bak}")
             compare_snapshots(snap18, snap19)
             api_order_after = verify_api_after(c1, seeded)
 
             # Case 9: Collation / sort order check (report differences if any without adjusting test!)
             if snap18["ordered_names"] != snap19["ordered_names"]:
-                print("COLLATION ORDER DIFFERENCE DETECTED (SQL ORDER BY scientific_name):", flush=True)
+                print(
+                    "COLLATION ORDER DIFFERENCE DETECTED (SQL ORDER BY scientific_name):",
+                    flush=True,
+                )
                 print("  PG 18.7 (Alpine 3.24):", snap18["ordered_names"], flush=True)
                 print("  PG 19.0 (Alpine 3.25):", snap19["ordered_names"], flush=True)
                 raise RuntimeError("Collation order changed between PG 18.7 and PG 19.0")
@@ -810,7 +878,7 @@ def main() -> int:
                 print("  PG 19.0:", api_order_after, flush=True)
                 raise RuntimeError("API order changed between PG 18.7 and PG 19.0")
             print(
-                f"PASS case 1 & case 9: beta.17 golden -> PG 19 (all {len(snap18['row_counts'])} tables MD5 + schema + photos + collation, {time.monotonic() - t1:.1f}s)",
+                f"PASS case 1 & case 9: {args.origin} golden -> PG 19 (all {len(snap18['row_counts'])} tables MD5 + schema + photos + collation, {time.monotonic() - t1:.1f}s)",
                 flush=True,
             )
             print("--- normal conversion db log ---", flush=True)
@@ -821,7 +889,9 @@ def main() -> int:
 
             # --- Case 8: Second start of converted installation ---
             t8 = time.monotonic()
-            completed_before = c1.root_sh("cat /bind/data/postgres/upgrade-18-to-19/completed.env").stdout
+            completed_before = c1.root_sh(
+                "cat /bind/data/postgres/upgrade-18-to-19/completed.env"
+            ).stdout
             dumps_before = c1.root_sh("ls -1 /bind/data/postgres/upgrade-18-to-19/*.dump").stdout
             c1.down()
             cd18_before = c1.controldata(args.postgres_image, "postgres/18/docker")
@@ -831,7 +901,9 @@ def main() -> int:
                 f"PG 18 not shut down before 2nd start: {cd18_before.get('Database cluster state')}",
             )
             c1.up()
-            completed_after = c1.root_sh("cat /bind/data/postgres/upgrade-18-to-19/completed.env").stdout
+            completed_after = c1.root_sh(
+                "cat /bind/data/postgres/upgrade-18-to-19/completed.env"
+            ).stdout
             dumps_after = c1.root_sh("ls -1 /bind/data/postgres/upgrade-18-to-19/*.dump").stdout
             marker19_after = read_marker(c1)
             c1.down()
@@ -841,7 +913,8 @@ def main() -> int:
             require(dumps_before == dumps_after, "new dump created on second start")
             require(marker19_after == marker19, "installation.env changed on second start")
             require(
-                cd18_before.get("Latest checkpoint location") == cd18_after.get("Latest checkpoint location"),
+                cd18_before.get("Latest checkpoint location")
+                == cd18_after.get("Latest checkpoint location"),
                 "PG 18 checkpoint changed on second start",
             )
             require(
@@ -849,22 +922,30 @@ def main() -> int:
                 f"PG 18 state changed on second start: {cd18_after.get('Database cluster state')}",
             )
             require(
-                cd19_before.get("Database system identifier") == cd19_after.get("Database system identifier"),
+                cd19_before.get("Database system identifier")
+                == cd19_after.get("Database system identifier"),
                 "PG 19 system identifier changed on second start",
             )
-            print(f"PASS case 8: second start idempotent (18 ckpt/state + 19 id + completed.env unchanged, {time.monotonic() - t8:.1f}s)", flush=True)
+            print(
+                f"PASS case 8: second start idempotent (18 ckpt/state + 19 id + completed.env unchanged, {time.monotonic() - t8:.1f}s)",
+                flush=True,
+            )
 
         # --- Case 4 (WAL-only write + kill on 18 -> 19, Finding 1 — in BOTH smoke and phase1) ---
         if want("4") or args.mode == "smoke":
             t4k = time.monotonic()
-            c4k = new_stack("case4-kill", db_image=args.postgres_image, backend_image=args.backend_image)
+            c4k = new_stack(
+                "case4-kill", db_image=args.postgres_image, backend_image=args.backend_image
+            )
             c4k.copy_data_from(base)
             c4k.up()
             c4k.down()
             # Go back to beta.17, insert a row, and SIGKILL within seconds (same checkpoint, state='in production').
-            c4k.root_sh("cp -a /bind/data/state/installation.env.pg18 /bind/data/state/installation.env")
-            c4k.db_image = BETA17_POSTGRES
-            c4k.backend_image = BETA17_BACKEND
+            c4k.root_sh(
+                "cp -a /bind/data/state/installation.env.pg18 /bind/data/state/installation.env"
+            )
+            c4k.db_image = origin_postgres
+            c4k.backend_image = origin_backend
             c4k.up()
             assert c4k.host_port is not None
             cl18k = Client(f"http://127.0.0.1:{c4k.host_port}", ORIGIN)
@@ -888,17 +969,28 @@ def main() -> int:
             found_k = c4k.psql(
                 "SELECT count(*) FROM botanical_identities WHERE scientific_name = 'Killtesta walonly'"
             )
-            require(found_k == "1", f"Finding 1 failed: WAL-only row missing on 19 (count={found_k})")
+            require(
+                found_k == "1", f"Finding 1 failed: WAL-only row missing on 19 (count={found_k})"
+            )
             sup_k = c4k.root_sh("ls -d /bind/data/postgres/19/docker.superseded-*").stdout.strip()
-            require(bool(sup_k), "Finding 1 failed: earlier 19/docker was not renamed to docker.superseded-*")
+            require(
+                bool(sup_k),
+                "Finding 1 failed: earlier 19/docker was not renamed to docker.superseded-*",
+            )
             c4k.down()
-            print(f"PASS case 4 (Finding 1 WAL-only kill): new row present, superseded={sup_k} ({time.monotonic() - t4k:.1f}s)", flush=True)
+            print(
+                f"PASS case 4 (Finding 1 WAL-only kill): new row present, superseded={sup_k} ({time.monotonic() - t4k:.1f}s)",
+                flush=True,
+            )
 
         # --- Case 3 (no space — in BOTH smoke and phase1) ---
         if want("3"):
             t3ns = time.monotonic()
             run_case_no_space(base, args.postgres_image, password)
-            print(f"PASS case 3 (no space): refused cleanly ({time.monotonic() - t3ns:.1f}s)", flush=True)
+            print(
+                f"PASS case 3 (no space): refused cleanly ({time.monotonic() - t3ns:.1f}s)",
+                flush=True,
+            )
 
         # --- Case 2: Real external SIGKILL while pg_restore (and pg_dump/initdb in phase1) is running ---
         if want("2"):
@@ -925,7 +1017,9 @@ def main() -> int:
                 wait_for_probe_file(ck.probe_dir / ready_name, timeout=60)
                 run(["docker", "kill", "-s", "KILL", f"{ck.tag}-db"])
                 code = ck.wait_exit("db", timeout=30)
-                require(code == 137, f"expected 137 on external kill during {tool_name}, got {code}")
+                require(
+                    code == 137, f"expected 137 on external kill during {tool_name}, got {code}"
+                )
                 ck.down()
                 ck.extra_db_volumes = []
                 ck.up()
@@ -949,7 +1043,9 @@ def main() -> int:
                     )
                     cs.copy_data_from(base)
                     ready_name = f"stop_{tool_name}"
-                    wrapper = make_slow_wrapper(cs, tool_name, ready_name, skip_when_arg=skip_arg, sleep_seconds=25)
+                    wrapper = make_slow_wrapper(
+                        cs, tool_name, ready_name, skip_when_arg=skip_arg, sleep_seconds=25
+                    )
                     cs.extra_db_volumes = [
                         f"{wrapper}:/usr/local/bin/{tool_name}:ro",
                         f"{cs.probe_dir}:/tmp/probe",
@@ -969,7 +1065,9 @@ def main() -> int:
                         code in (130, 143),
                         f"Finding 4 failed: expected clean signal exit 130/143 during {tool_name}, got {code}\n{logs}",
                     )
-                    require("received SIG" in logs, f"missing signal log during {tool_name}:\n{logs}")
+                    require(
+                        "received SIG" in logs, f"missing signal log during {tool_name}:\n{logs}"
+                    )
                     cs.down()
                     if tool_name == "pg_dump":
                         cd18_stop = cs.controldata(args.postgres_image, "postgres/18/docker")
@@ -978,7 +1076,10 @@ def main() -> int:
                             f"Finding 4 failed: PG 18 not shut down after docker stop during pg_dump: {cd18_stop.get('Database cluster state')}",
                         )
                         require(
-                            cs.root_sh("test -f /bind/data/postgres/18/docker/postmaster.pid", check=False).returncode != 0,
+                            cs.root_sh(
+                                "test -f /bind/data/postgres/18/docker/postmaster.pid", check=False
+                            ).returncode
+                            != 0,
                             "postmaster.pid remained after clean docker stop during pg_dump",
                         )
                     cs.extra_db_volumes = []
@@ -1016,13 +1117,13 @@ def main() -> int:
                 pg_ctl_wrap = csr.root / "slow_pg_ctl"
                 pg_ctl_wrap.write_text(
                     "#!/bin/sh\n"
-                    'is_start=0\n'
+                    "is_start=0\n"
                     'for a in "$@"; do [ "$a" = "start" ] && is_start=1; done\n'
                     'if [ "$is_start" = "1" ]; then\n'
                     '  /tmp/pg_ctl.real "$@"\n'
-                    '  touch /tmp/probe/stop_pg18_recovery\n'
-                    '  exec sleep 25\n'
-                    'fi\n'
+                    "  touch /tmp/probe/stop_pg18_recovery\n"
+                    "  exec sleep 25\n"
+                    "fi\n"
                     'exec /tmp/pg_ctl.real "$@"\n',
                     encoding="utf-8",
                 )
@@ -1047,7 +1148,9 @@ def main() -> int:
                     code_r in (130, 143),
                     f"Sec 2.2 failed: expected clean signal exit 130/143 during PG 18 recovery, got {code_r}\n{logs_r}",
                 )
-                require("received SIG" in logs_r, f"missing signal log during PG 18 recovery:\n{logs_r}")
+                require(
+                    "received SIG" in logs_r, f"missing signal log during PG 18 recovery:\n{logs_r}"
+                )
                 csr.down()
                 cd18_r = csr.controldata(args.postgres_image, "postgres/18/docker")
                 require(
@@ -1055,7 +1158,10 @@ def main() -> int:
                     f"Sec 2.2 failed: PG 18 not shut down after docker stop during recovery: {cd18_r.get('Database cluster state')}",
                 )
                 require(
-                    csr.root_sh("test -f /bind/data/postgres/18/docker/postmaster.pid", check=False).returncode != 0,
+                    csr.root_sh(
+                        "test -f /bind/data/postgres/18/docker/postmaster.pid", check=False
+                    ).returncode
+                    != 0,
                     "postmaster.pid remained after clean docker stop during recovery",
                 )
                 csr.extra_db_volumes = []
@@ -1082,7 +1188,9 @@ def main() -> int:
                         cf.backend_fault = fault
                         cf.up(wait=False, services=["db", "backend"])
                         code = cf.wait_exit("backend", timeout=120)
-                        require(code in (1, 137), f"expected backend kill exit for {fault}, got {code}")
+                        require(
+                            code in (1, 137), f"expected backend kill exit for {fault}, got {code}"
+                        )
                         require(
                             read_marker(cf).get("FLORABASE_PG_MAJOR") == "18",
                             "marker should still be 18 after kill-between-marker-writes",
@@ -1095,7 +1203,9 @@ def main() -> int:
                         pg19_sys_before_restart = cf.controldata(
                             args.postgres_image, "postgres/19/docker"
                         ).get("Database system identifier", "")
-                        require(bool(pg19_sys_before_restart), "missing PG 19 system id before restart")
+                        require(
+                            bool(pg19_sys_before_restart), "missing PG 19 system id before restart"
+                        )
                     else:
                         cf.db_fault = fault
                         cf.up(wait=False, services=["db"])
@@ -1121,17 +1231,24 @@ def main() -> int:
                             pg19_sys_after == pg19_sys_before_restart,
                             f"PG 19 system id changed after marker-write kill: {pg19_sys_before_restart} -> {pg19_sys_after}",
                         )
-                    print(f"PASS case 2 ({fault}): recovered cleanly ({time.monotonic() - tf:.1f}s)", flush=True)
+                    print(
+                        f"PASS case 2 ({fault}): recovered cleanly ({time.monotonic() - tf:.1f}s)",
+                        flush=True,
+                    )
 
             # --- Case 3 (remaining refusal cases + Findings 2 & 3) ---
             if want("3"):
                 # Finding 2 & 3: 3 failed restores -> REFUSED line, 18 shut down, <=1 work dump, 0 dated dumps
                 tf3 = time.monotonic()
-                cf3 = new_stack("case3-fail-restore", db_image=args.postgres_image, backend_image=args.backend_image)
+                cf3 = new_stack(
+                    "case3-fail-restore",
+                    db_image=args.postgres_image,
+                    backend_image=args.backend_image,
+                )
                 cf3.copy_data_from(base)
                 bad_restore = cf3.root / "bad_pg_restore"
                 bad_restore.write_text(
-                    '#!/bin/sh\n'
+                    "#!/bin/sh\n"
                     'for a in "$@"; do [ "$a" = "--list" ] && exec /bin/sh -c "echo 1; echo 2"; done\n'
                     'echo "simulated pg_restore failure" >&2\nexit 1\n',
                     encoding="utf-8",
@@ -1142,7 +1259,9 @@ def main() -> int:
                     cf3.up(wait=False, services=["db"])
                     code = cf3.wait_exit("db", timeout=90)
                     logs = cf3.logs("db")
-                    require(code != 0, f"failed-restore attempt {attempt+1} unexpectedly succeeded")
+                    require(
+                        code != 0, f"failed-restore attempt {attempt + 1} unexpectedly succeeded"
+                    )
                     require(
                         "REFUSED:" in logs and "pg_restore" in logs and "intact" in logs,
                         f"Finding 2 failed on restore failure:\n{logs}",
@@ -1155,8 +1274,14 @@ def main() -> int:
                 dated_files = cf3.root_sh(
                     "ls -1 /bind/data/postgres/upgrade-18-to-19/florabase-pg18-*.dump 2>/dev/null || true"
                 ).stdout.splitlines()
-                require(len(work_files) <= 1, f"Finding 3 failed: expected <=1 work file, got {work_files}")
-                require(len(dated_files) == 0, f"Finding 3 failed: expected 0 dated dumps, got {dated_files}")
+                require(
+                    len(work_files) <= 1,
+                    f"Finding 3 failed: expected <=1 work file, got {work_files}",
+                )
+                require(
+                    len(dated_files) == 0,
+                    f"Finding 3 failed: expected 0 dated dumps, got {dated_files}",
+                )
                 print(
                     f"PASS case 3 (Findings 2 & 3: 3 failed restores -> REFUSED + {len(work_files)} work file, 0 dated dumps, {time.monotonic() - tf3:.1f}s)",
                     flush=True,
@@ -1164,13 +1289,19 @@ def main() -> int:
 
                 # Finding 2: damaged table heap file causes pg_dump to fail -> 18 cleanly shut down, REFUSED printed
                 tdt = time.monotonic()
-                cdt = new_stack("case3-damaged-table", db_image=args.postgres_image, backend_image=args.backend_image)
+                cdt = new_stack(
+                    "case3-damaged-table",
+                    db_image=args.postgres_image,
+                    backend_image=args.backend_image,
+                )
                 cdt.copy_data_from(base)
-                cdt.db_image, cdt.backend_image = BETA17_POSTGRES, BETA17_BACKEND
+                cdt.db_image, cdt.backend_image = origin_postgres, origin_backend
                 cdt.up(services=["db"])
                 relpath = cdt.psql("SELECT pg_relation_filepath('botanical_identities')")
                 cdt.down()
-                cdt.root_sh(f"dd if=/dev/urandom of=/bind/data/postgres/18/docker/{relpath} bs=8192 count=1 conv=notrunc 2>/dev/null")
+                cdt.root_sh(
+                    f"dd if=/dev/urandom of=/bind/data/postgres/18/docker/{relpath} bs=8192 count=1 conv=notrunc 2>/dev/null"
+                )
                 cdt.db_image, cdt.backend_image = args.postgres_image, args.backend_image
                 cdt.refusal_backoff = "1"
                 t_fail = time.monotonic()
@@ -1189,7 +1320,10 @@ def main() -> int:
                     f"Finding 2 failed: PG 18 left in state '{cd18_dt.get('Database cluster state')}' after failing pg_dump",
                 )
                 require(
-                    cdt.root_sh("test -f /bind/data/postgres/18/docker/postmaster.pid", check=False).returncode != 0,
+                    cdt.root_sh(
+                        "test -f /bind/data/postgres/18/docker/postmaster.pid", check=False
+                    ).returncode
+                    != 0,
                     "Finding 2 failed: postmaster.pid left behind after failing pg_dump",
                 )
                 print(
@@ -1197,13 +1331,20 @@ def main() -> int:
                     flush=True,
                 )
 
-                for subcase in ("wrong-password", "damaged-pgversion", "unknown-revision", "foreign-id"):
+                for subcase in (
+                    "wrong-password",
+                    "damaged-pgversion",
+                    "unknown-revision",
+                    "foreign-id",
+                ):
                     t3 = time.monotonic()
                     c3 = new_stack(
                         f"case3-{subcase}",
                         db_image=args.postgres_image,
                         backend_image=args.backend_image,
-                        db_password="wrong-password-test" if subcase == "wrong-password" else password,
+                        db_password="wrong-password-test"
+                        if subcase == "wrong-password"
+                        else password,
                     )
                     c3.copy_data_from(base)
                     if subcase == "damaged-pgversion":
@@ -1214,7 +1355,7 @@ def main() -> int:
                             "/bind/data/state/installation.env"
                         )
                     elif subcase == "unknown-revision":
-                        c3.db_image, c3.backend_image = BETA17_POSTGRES, BETA17_BACKEND
+                        c3.db_image, c3.backend_image = origin_postgres, origin_backend
                         c3.up(services=["db"])
                         c3.psql("UPDATE alembic_version SET version_num = '20261220_0063'")
                         c3.down()
@@ -1224,7 +1365,9 @@ def main() -> int:
                     code = c3.wait_exit("db", timeout=60)
                     logs = c3.logs("db")
                     require(code != 0, f"case 3 ({subcase}) unexpectedly succeeded:\n{logs}")
-                    require("REFUSED:" in logs, f"case 3 ({subcase}) missing REFUSED message:\n{logs}")
+                    require(
+                        "REFUSED:" in logs, f"case 3 ({subcase}) missing REFUSED message:\n{logs}"
+                    )
                     c3.down()
 
                     if subcase != "damaged-pgversion":
@@ -1234,24 +1377,31 @@ def main() -> int:
                                 "/bind/data/state/installation.env"
                             )
                         c3.db_password = password
-                        c3.db_image, c3.backend_image = BETA17_POSTGRES, BETA17_BACKEND
+                        c3.db_image, c3.backend_image = origin_postgres, origin_backend
                         c3.up(services=["db"])
                         require(
                             int(c3.psql("SHOW server_version_num")) // 10000 == 18,
                             f"beta.17 failed to restart after {subcase}",
                         )
                         c3.down()
-                    print(f"PASS case 3 ({subcase}): refused & beta.17 intact ({time.monotonic() - t3:.1f}s)", flush=True)
+                    print(
+                        f"PASS case 3 ({subcase}): refused & beta.17 intact ({time.monotonic() - t3:.1f}s)",
+                        flush=True,
+                    )
 
             # --- Case 4 (Trap 1 clean stop: 18 -> 19 -> back to 18 -> write -> clean stop -> 19) ---
             if want("4"):
                 t4 = time.monotonic()
-                c4 = new_stack("case4-clean", db_image=args.postgres_image, backend_image=args.backend_image)
+                c4 = new_stack(
+                    "case4-clean", db_image=args.postgres_image, backend_image=args.backend_image
+                )
                 c4.copy_data_from(base)
                 c4.up()
                 c4.down()
-                c4.root_sh("cp -a /bind/data/state/installation.env.pg18 /bind/data/state/installation.env")
-                c4.db_image, c4.backend_image = BETA17_POSTGRES, BETA17_BACKEND
+                c4.root_sh(
+                    "cp -a /bind/data/state/installation.env.pg18 /bind/data/state/installation.env"
+                )
+                c4.db_image, c4.backend_image = origin_postgres, origin_backend
                 c4.up()
                 assert c4.host_port is not None
                 cl18 = Client(f"http://127.0.0.1:{c4.host_port}", ORIGIN)
@@ -1265,30 +1415,47 @@ def main() -> int:
                 c4.down()
                 c4.db_image, c4.backend_image = args.postgres_image, args.backend_image
                 c4.up()
-                found_row = c4.psql("SELECT count(*) FROM botanical_identities WHERE scientific_name = 'Traponea rediviva'")
-                require(found_row == "1", f"Trap 1 clean failed: new row missing (count={found_row})")
-                superseded = c4.root_sh("ls -d /bind/data/postgres/19/docker.superseded-*").stdout.strip()
+                found_row = c4.psql(
+                    "SELECT count(*) FROM botanical_identities WHERE scientific_name = 'Traponea rediviva'"
+                )
+                require(
+                    found_row == "1", f"Trap 1 clean failed: new row missing (count={found_row})"
+                )
+                superseded = c4.root_sh(
+                    "ls -d /bind/data/postgres/19/docker.superseded-*"
+                ).stdout.strip()
                 require(bool(superseded), "Trap 1 clean failed: earlier 19/docker not renamed")
                 # Also confirm both completed dumps are preserved (never deleted).
-                dated_dumps = c4.root_sh("ls -1 /bind/data/postgres/upgrade-18-to-19/florabase-pg18-*.dump").stdout.splitlines()
-                require(len(dated_dumps) == 2, f"expected 2 completed dumps preserved, got {dated_dumps}")
+                dated_dumps = c4.root_sh(
+                    "ls -1 /bind/data/postgres/upgrade-18-to-19/florabase-pg18-*.dump"
+                ).stdout.splitlines()
+                require(
+                    len(dated_dumps) == 2,
+                    f"expected 2 completed dumps preserved, got {dated_dumps}",
+                )
                 c4.down()
-                print(f"PASS case 4 (Trap 1 clean): new row present, 2 completed dumps kept, superseded={superseded} ({time.monotonic() - t4:.1f}s)", flush=True)
+                print(
+                    f"PASS case 4 (Trap 1 clean): new row present, 2 completed dumps kept, superseded={superseded} ({time.monotonic() - t4:.1f}s)",
+                    flush=True,
+                )
 
             # --- Case 5 (Trap 2: unclean stop with and without init: true) ---
-            for use_init in ((False, True) if want("5") else ()):
+            for use_init in (False, True) if want("5") else ():
                 t5 = time.monotonic()
                 c5 = new_stack(
                     f"case5-init-{str(use_init).lower()}",
-                    db_image=BETA17_POSTGRES,
-                    backend_image=BETA17_BACKEND,
+                    db_image=origin_postgres,
+                    backend_image=origin_backend,
                 )
                 c5.copy_data_from(base)
                 c5.up(services=["db"])
                 run(["docker", "kill", "-s", "KILL", f"{c5.tag}-db"])
                 c5.down()
                 require(
-                    c5.root_sh("test -f /bind/data/postgres/18/docker/postmaster.pid", check=False).returncode == 0,
+                    c5.root_sh(
+                        "test -f /bind/data/postgres/18/docker/postmaster.pid", check=False
+                    ).returncode
+                    == 0,
                     "postmaster.pid was not left behind after SIGKILL",
                 )
                 c5.db_image, c5.backend_image = args.postgres_image, args.backend_image
@@ -1297,24 +1464,39 @@ def main() -> int:
                     c5.up()
                     compare_snapshots(snap18, capture_db_snapshot(c5))
                     c5.down()
-                    print(f"PASS case 5 (unclean stop, init=False): converted cleanly ({time.monotonic() - t5:.1f}s)", flush=True)
+                    print(
+                        f"PASS case 5 (unclean stop, init=False): converted cleanly ({time.monotonic() - t5:.1f}s)",
+                        flush=True,
+                    )
                 else:
                     c5.up(wait=False, services=["db"])
                     code = c5.wait_exit("db", timeout=60)
                     logs = c5.logs("db")
-                    require(code != 0, f"expected refusal with init=True after unclean stop:\n{logs}")
-                    require("postmaster.pid" in logs, f"expected postmaster.pid remedy, got:\n{logs}")
                     require(
-                        c5.root_sh("test -f /bind/data/postgres/18/docker/postmaster.pid", check=False).returncode == 0,
+                        code != 0, f"expected refusal with init=True after unclean stop:\n{logs}"
+                    )
+                    require(
+                        "postmaster.pid" in logs, f"expected postmaster.pid remedy, got:\n{logs}"
+                    )
+                    require(
+                        c5.root_sh(
+                            "test -f /bind/data/postgres/18/docker/postmaster.pid", check=False
+                        ).returncode
+                        == 0,
                         "postmaster.pid must never be deleted",
                     )
                     c5.down()
-                    print(f"PASS case 5 (unclean stop, init=True): refused safely with remedy ({time.monotonic() - t5:.1f}s)", flush=True)
+                    print(
+                        f"PASS case 5 (unclean stop, init=True): refused safely with remedy ({time.monotonic() - t5:.1f}s)",
+                        flush=True,
+                    )
 
             # --- Case 6 (>3 minute conversion with docker compose up -d --wait) ---
             if want("6"):
                 t6 = time.monotonic()
-                c6 = new_stack("case6-slow", db_image=args.postgres_image, backend_image=args.backend_image)
+                c6 = new_stack(
+                    "case6-slow", db_image=args.postgres_image, backend_image=args.backend_image
+                )
                 c6.copy_data_from(base)
                 c6.enable_fault_sentinel = True
                 c6.db_fault = "sleep-seconds=190"
@@ -1324,24 +1506,38 @@ def main() -> int:
                 compare_snapshots(snap18, capture_db_snapshot(c6))
                 verify_api_after(c6, seeded)
                 c6.down()
-                print(f"PASS case 6 (>3m conversion healthy with --wait): {elapsed6:.1f}s", flush=True)
+                print(
+                    f"PASS case 6 (>3m conversion healthy with --wait): {elapsed6:.1f}s", flush=True
+                )
 
             # --- Case 7 (new 19 install + mixed backend/db + Finding 8 custom settings warnings) ---
             if want("7"):
                 t7 = time.monotonic()
-                c7_new = new_stack("case7-new19", db_image=args.postgres_image, backend_image=args.backend_image)
+                c7_new = new_stack(
+                    "case7-new19", db_image=args.postgres_image, backend_image=args.backend_image
+                )
                 c7_new.up(owner_bootstrap=True)
-                require(int(c7_new.psql("SHOW server_version_num")) // 10000 == 19, "new install not PG 19")
-                require(read_marker(c7_new).get("FLORABASE_PG_MAJOR") == "19", "new install marker not 19")
+                require(
+                    int(c7_new.psql("SHOW server_version_num")) // 10000 == 19,
+                    "new install not PG 19",
+                )
+                require(
+                    read_marker(c7_new).get("FLORABASE_PG_MAJOR") == "19",
+                    "new install marker not 19",
+                )
                 c7_new.down()
 
-                c7_new_be = new_stack("case7-newbe-olddb", db_image=BETA17_POSTGRES, backend_image=args.backend_image)
+                c7_new_be = new_stack(
+                    "case7-newbe-olddb", db_image=origin_postgres, backend_image=args.backend_image
+                )
                 c7_new_be.copy_data_from(base)
                 c7_new_be.up()
                 verify_api_after(c7_new_be, seeded)
                 c7_new_be.down()
 
-                c7_old_be = new_stack("case7-oldbe-newdb", db_image=args.postgres_image, backend_image=BETA17_BACKEND)
+                c7_old_be = new_stack(
+                    "case7-oldbe-newdb", db_image=args.postgres_image, backend_image=origin_backend
+                )
                 c7_old_be.copy_data_from(base)
                 c7_old_be.up(wait=False, services=["db", "backend"])
                 code = c7_old_be.wait_exit("backend", timeout=120)
@@ -1353,7 +1549,9 @@ def main() -> int:
                 c7_old_be.down()
 
                 # Finding 8: custom postgresql.conf, pg_hba.conf, and ALTER DATABASE SET warnings
-                c8w = new_stack("case7-warnings", db_image=BETA17_POSTGRES, backend_image=BETA17_BACKEND)
+                c8w = new_stack(
+                    "case7-warnings", db_image=origin_postgres, backend_image=origin_backend
+                )
                 c8w.copy_data_from(base)
                 c8w.up(services=["db"])
                 c8w.psql("ALTER DATABASE florabase SET work_mem = '8MB'")
@@ -1365,20 +1563,42 @@ def main() -> int:
                 c8w.db_image, c8w.backend_image = args.postgres_image, args.backend_image
                 c8w.up()
                 wlogs = c8w.logs("db")
-                require("maintenance_work_mem" in wlogs, f"Finding 8: postgresql.conf warning missing:\n{wlogs}")
-                require("work_mem" in wlogs, f"Finding 8: ALTER DATABASE SET warning missing:\n{wlogs}")
-                require("8MB" not in wlogs, f"Sec 2.4: ALTER DATABASE SET value must not be printed:\n{wlogs}")
-                require("custom pg_hba.conf rules" in wlogs, f"Finding 8: pg_hba.conf warning missing:\n{wlogs}")
-                require("192.0.2.1" not in wlogs, f"Finding 8: pg_hba.conf line was leaked in logs:\n{wlogs}")
+                require(
+                    "maintenance_work_mem" in wlogs,
+                    f"Finding 8: postgresql.conf warning missing:\n{wlogs}",
+                )
+                require(
+                    "work_mem" in wlogs, f"Finding 8: ALTER DATABASE SET warning missing:\n{wlogs}"
+                )
+                require(
+                    "8MB" not in wlogs,
+                    f"Sec 2.4: ALTER DATABASE SET value must not be printed:\n{wlogs}",
+                )
+                require(
+                    "custom pg_hba.conf rules" in wlogs,
+                    f"Finding 8: pg_hba.conf warning missing:\n{wlogs}",
+                )
+                require(
+                    "192.0.2.1" not in wlogs,
+                    f"Finding 8: pg_hba.conf line was leaked in logs:\n{wlogs}",
+                )
                 c8w.down()
-                print(f"PASS case 7 (+ Finding 8 custom settings warnings): ({time.monotonic() - t7:.1f}s)", flush=True)
+                print(
+                    f"PASS case 7 (+ Finding 8 custom settings warnings): ({time.monotonic() - t7:.1f}s)",
+                    flush=True,
+                )
 
         total = time.monotonic() - started
-        print(f"ALL PG 18 -> 19 CHECKS PASSED (mode={args.mode}, total={total:.1f}s)", flush=True)
+        print(
+            f"ALL PG 18 -> 19 CHECKS PASSED (mode={args.mode}, origin={args.origin}, total={total:.1f}s)",
+            flush=True,
+        )
         return 0
     finally:
         for st in reversed(stacks):
             st.cleanup()
+        if args.origin == "official":
+            run(["docker", "image", "rm", origin_postgres], check=False)
 
 
 if __name__ == "__main__":

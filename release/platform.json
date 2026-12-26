@@ -1,9 +1,12 @@
 {
-  "schema": 1,
-  "candidate_platform": "linux/amd64",
+  "schema": 2,
+  "candidate_platforms": [
+    "linux/amd64",
+    "linux/arm64"
+  ],
   "publication": {
     "host_approval_required": false,
-    "basis": "Artifact publication is gated by the supported native architecture, immutable digests, scanning, provenance, manifest, tests, release identity, exact source commit and manual authorization. No specific host is an input to publication."
+    "basis": "Artifact publication is gated by the supported native architectures, immutable digests, scanning, provenance, manifest, tests, release identity, exact source commit and manual authorization. No specific host is an input to publication."
   },
   "deployment_acceptance": {
     "status": "pending",
