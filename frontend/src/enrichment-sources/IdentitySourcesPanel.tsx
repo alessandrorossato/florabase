@@ -533,6 +533,7 @@ export function IdentitySourcesPanel({
       source.reason_code ??
         (source.availability !== "ready" ? source.availability : null),
       source.reason,
+      source.key,
     );
     const nextAction = renderNextAction(source);
     if (!explanation.headline && !nextAction) return null;

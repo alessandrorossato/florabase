@@ -282,11 +282,26 @@ export function reasonText(code: string | null | undefined): string | null {
   }
 }
 
+/** Plants added from the catalogue before beta.19 store WCVP reasons under the WFO codes. */
+const STORED_WCVP_CODES: Readonly<Record<string, KnownReasonCode>> = {
+  homonym_ambiguity: "wcvp_homonym_ambiguity",
+  no_match_found: "wcvp_no_match",
+};
+
+function sourceReasonCode(
+  sourceKey: string | undefined,
+  code: string | null | undefined,
+): string | null | undefined {
+  if (sourceKey !== "wcvp" || !code) return code;
+  return STORED_WCVP_CODES[code] ?? code;
+}
+
 export function reasonExplanation(
   reasonCode: string | null | undefined,
   rawReason: string | null | undefined,
+  sourceKey?: string,
 ): ReasonExplanation {
-  const headline = reasonText(reasonCode);
+  const headline = reasonText(sourceReasonCode(sourceKey, reasonCode));
   const trimmedRaw = rawReason?.trim() ?? "";
   const trimmed = trimmedRaw.length > 0 ? trimmedRaw : null;
   if (!headline) {
@@ -338,23 +353,6 @@ const GBIF_REVIEW_CODES: ReadonlySet<KnownReasonCode> = new Set([
   "synonym_or_unaccepted",
 ]);
 
-/** WFO is linked; what is missing is the Kew name, which only the native range editor can link. */
-const WCVP_REVIEW_CODES: ReadonlySet<KnownReasonCode> = new Set([
-  "wcvp_no_match",
-  "wcvp_homonym_ambiguity",
-  "wcvp_synonym_ineligible",
-  "wcvp_rank_ineligible",
-  "wcvp_accepted_id_mismatch",
-  "wcvp_status_ineligible",
-  "wcvp_review_required",
-  "wcvp_version_conflict",
-  "cross_source_accepted_name_conflict",
-  "cross_source_status_divergence",
-  "cross_source_formatting_difference",
-  "cross_source_conflict",
-  "native_range_review",
-]);
-
 const NO_ACTION_CODES: ReadonlySet<KnownReasonCode> = new Set([
   "identity_not_found",
   "disambiguation_page",
@@ -372,7 +370,7 @@ export function reasonAction(params: {
   availability?: SourceSetting["availability"];
 }): ReasonAction | null {
   const { sourceKey, status, reasonCode, availability } = params;
-  const code = normalizeReasonCode(reasonCode);
+  const code = normalizeReasonCode(sourceReasonCode(sourceKey, reasonCode));
 
   // The only two reasons a linked source keeps: its native range is missing or incomplete.
   if (code === "native_range_unplaced") {
@@ -398,12 +396,19 @@ export function reasonAction(params: {
     return { kind: "open_data_sources", label: t("action.openDataSources") };
   }
 
-  if (sourceKey === "wcvp" && code && WCVP_REVIEW_CODES.has(code)) {
-    return { kind: "open_wcvp_review", label: t("action.reviewWcvp") };
+  if (code === "native_range_review") {
+    return { kind: "open_wcvp_review", label: t("action.reviewNativeRange") };
   }
 
-  if (code === "native_range_review") {
-    return { kind: "open_native_range", label: t("action.reviewNativeRange") };
+  // WFO is linked; only the Kew name is missing, and only the native range editor can link it.
+  if (
+    sourceKey === "wcvp" &&
+    (code === "wcvp_no_match" ||
+      (status === "needs_review" &&
+        code !== "taxonomy_link_missing" &&
+        !(code && RETRY_CODES.has(code))))
+  ) {
+    return { kind: "open_wcvp_review", label: t("action.reviewWcvp") };
   }
 
   if (code === "photo_suggestion") {

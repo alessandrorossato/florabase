@@ -11,7 +11,12 @@
   the name filled in and searched (`open_wcvp_review`, `?tab=edit&part=native-range&review=wcvp`).
 - `GET .../native-range-enrichment/taxa` returns `link_target`, the accepted taxon to confirm, so results that are
   not accepted can be chosen. Only names without an accepted target stay disabled, with the reason.
-- A link confirmed by hand now closes the stored review. No migration.
+- A link confirmed by hand now closes the stored review; while its places are not applied and the range is empty,
+  the plant stays listed as `native_range_review`. Catalogue add stores the same WCVP reasons as Recheck
+  (`wcvp_review_code`), and the UI also reads the older ones. No migration.
+- Kew spellings are searched too (hybrid sign, rank marks); names that merely start the same way are folded.
+- Browser check with the real WFO and WCVP v16 indexes: *Capsicum baccatum* and *Crassula ovata* linked and filled
+  when added; *Raphanus sativus*, *Stevia rebaudiana*, *Citrus limon* and *Hibiscus rosa-sinensis* confirmed by hand.
 
 ## 2026-12-26 — Batch `beta19-b`: new navigation, and plant articles that fill themselves
 

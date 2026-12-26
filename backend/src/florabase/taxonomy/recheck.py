@@ -22,6 +22,7 @@ from florabase.botanical_matching import discover_and_classify
 from florabase.botanical_matching.classifier import (
     accepted_wcvp_homonym,
     is_synthetic_golden_candidate,
+    wcvp_review_code,
 )
 from florabase.botanical_matching.discovery import (
     _gbif_link_input,
@@ -345,37 +346,37 @@ def _wcvp_review_reason(
     wcvp_version: str,
 ) -> tuple[str, str, list[RecheckCandidateHint]]:
     v16 = match.wcvp_v16
-    codes = set(v16.reason_codes)
+    code = wcvp_review_code(match)
     hints = _candidate_hints(v16.candidates, provider="wcvp_v16")
-    if "synthetic_evidence_present" in codes:
+    if code == "synthetic_evidence_present":
         return (
-            "synthetic_evidence_present",
+            code,
             "Synthetic Golden fixture evidence is preserved and skipped by bulk recheck.",
             [],
         )
     if match.disagreements:
-        return match.disagreements[0].kind, match.disagreements[0].message, hints
-    if "homonym_ambiguity" in codes:
+        return code, match.disagreements[0].message, hints
+    if code == "wcvp_homonym_ambiguity":
         return (
-            "wcvp_homonym_ambiguity",
+            code,
             f"WFO is linked, but {len(v16.candidates)} homonyms match in WCVP v{wcvp_version}.",
             hints,
         )
-    if "wcvp_synonym_ineligible" in codes and v16.selected_candidate is not None:
+    if code == "wcvp_synonym_ineligible" and v16.selected_candidate is not None:
         acc = v16.selected_candidate.accepted_scientific_name
         return (
-            "wcvp_synonym_ineligible",
+            code,
             f"WFO is linked, but WCVP v{wcvp_version} treats this name as a synonym of {acc}.",
             hints,
         )
-    if "no_match_found" in codes or v16.outcome == "no_match":
+    if code == "wcvp_no_match":
         return (
-            "wcvp_no_match",
+            code,
             f"WFO is linked, but no matching record was found in WCVP v{wcvp_version}.",
             hints,
         )
     return (
-        "wcvp_review_required",
+        code,
         f"WFO is linked, but WCVP v{wcvp_version} requires manual review: {v16.explanation}",
         hints,
     )

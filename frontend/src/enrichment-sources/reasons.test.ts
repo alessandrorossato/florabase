@@ -62,11 +62,33 @@ describe("enrichment reason mapping completeness", () => {
       "wcvp_status_unplaced",
       "cross_source_accepted_name_conflict",
       "native_range_review",
+      // Stored by the catalogue before it used the WCVP codes.
+      "homonym_ambiguity",
+      "authorship_mismatch",
+      "inline_cultivar_syntax",
+      null,
     ])
       expect(
         reasonAction({ sourceKey: "wcvp", status: "needs_review", reasonCode })
           ?.kind,
       ).toBe("open_wcvp_review");
+    expect(
+      reasonAction({
+        sourceKey: "wcvp",
+        status: "not_found",
+        reasonCode: "no_match_found",
+      })?.kind,
+    ).toBe("open_wcvp_review");
+    expect(
+      reasonAction({
+        sourceKey: "wfo",
+        status: "needs_review",
+        reasonCode: "homonym_ambiguity",
+      })?.kind,
+    ).toBe("open_wfo_review");
+    expect(reasonExplanation("homonym_ambiguity", null, "wcvp").headline).toBe(
+      enCatalog["reason.wcvp_homonym_ambiguity"],
+    );
 
     expect(
       reasonAction({

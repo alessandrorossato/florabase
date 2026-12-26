@@ -552,6 +552,8 @@ def test_accepted_wcvp_homonym_needs_the_same_plant_in_both_sources(tmp_path: Pa
             row("6", "Capsicum lost", "L.", "Synonym", "9"),
             row("7", "Capsicum lost", "Mill.", "Illegitimate", "9"),
             row("9", "Capsicum annuum", "L.", "Accepted", "9"),
+            row("10", "Capsicum bare", "", "Accepted", "10"),
+            row("11", "Capsicum bare", "Mill.", "Synonym", "9"),
         ],
         [],
         WcvpSourceMetadata.for_release("16", "2026-10-09T00:00:00Z"),
@@ -586,6 +588,9 @@ def test_accepted_wcvp_homonym_needs_the_same_plant_in_both_sources(tmp_path: Pa
 
     assert linked("Capsicum baccatum", "L.") == "1"
     assert linked("Capsicum baccatum", "Rodschied") is None  # WFO accepts another plant
+    assert linked("Capsicum baccatum", "") is None  # no author in WFO proves nothing
+    assert linked("Capsicum bare", "") == "10"  # neither source gives an author
+    assert linked("Capsicum bare", "L.") is None
     assert linked("Capsicum twin", "L.") is None  # two accepted names
     assert linked("Capsicum lost", "L.") is None  # no accepted name
     assert linked("Capsicum annuum", "L.") is None  # not a homonym: the plain rule links it
@@ -622,6 +627,7 @@ def test_search_gives_the_name_to_link_and_kew_spellings(tmp_path: Path) -> None
             row("3", "Raphanus unplaced", "Unplaced", ""),
             row("4", "Citrus \u00d7 limon", "Accepted", "4"),
             row("5", "Citrus limonia", "Synonym", "4"),
+            row("6", "\u00d7 Cuprocyparis leylandii", "Accepted", "6"),
         ],
         [],
         WcvpSourceMetadata.for_release("16", "2026-10-09T00:00:00Z"),
@@ -639,6 +645,7 @@ def test_search_gives_the_name_to_link_and_kew_spellings(tmp_path: Path) -> None
     assert found("raphanus") == [("2", "2"), ("1", "2"), ("3", None)]
     # Kew's hybrid sign: the same name comes first, then the names that merely start alike.
     assert found("Citrus limon") == [("4", "4"), ("5", "4")]
+    assert found("Cuprocyparis leylandii") == [("6", "6")]
     assert found("Citrus x limon") == [("4", "4")]
     assert found("Raphanus raphanistrum ssp. sativus") == [("2", "2")]
     assert found("Nothing here") == []

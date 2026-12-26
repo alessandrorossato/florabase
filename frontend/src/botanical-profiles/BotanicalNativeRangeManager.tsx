@@ -287,7 +287,7 @@ export function BotanicalNativeRangeManager({
         />
       )}
       <NativeRangeEnrichmentPanel
-        key={identityId}
+        key={`${identityId}:${scientificName ?? ""}`}
         identityId={identityId}
         scientificName={scientificName}
         startOpen={reviewWcvp}

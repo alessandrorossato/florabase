@@ -756,6 +756,21 @@ def test_a_link_confirmed_by_hand_answers_the_open_review(monkeypatch: pytest.Mo
     database = Database(record)
     monkeypatch.setattr(database, "get", lambda *_args, **_kwargs: state)
     monkeypatch.setattr(service, "range_gap", lambda *_args: ("native_range_unplaced", "Ukraine"))
+    to_apply = [True]
+    monkeypatch.setattr(service, "_places_to_apply", lambda *_args: to_apply[0])
+    recorded: list[object] = []
+    monkeypatch.setattr(service, "current_ids", lambda *_args: recorded)
+    service.sync_link_state(as_session(database), record.id, as_source(None))
+    # The places are proposed but not applied yet: the plant stays in the list.
+    assert (state.status, state.reason_code) == ("needs_review", "native_range_review")
+    service.sync_range_state(as_session(database), record.id, as_source(None))
+    assert state.status == "needs_review"
+    recorded.append(uuid7())
+    service.sync_range_state(as_session(database), record.id, as_source(None))
+    assert (state.status, state.reason_code) == ("linked", "native_range_unplaced")
+
+    to_apply[0] = False
+    state.status, state.reason_code = "needs_review", "wcvp_homonym_ambiguity"
     service.sync_link_state(as_session(database), record.id, as_source(None))
     assert (state.status, state.reason_code) == ("linked", "native_range_unplaced")
     assert state.checked_at is not None

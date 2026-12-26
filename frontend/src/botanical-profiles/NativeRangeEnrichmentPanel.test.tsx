@@ -548,17 +548,38 @@ test("preparing WCVP v16 source displays background preparation notice without m
   expect(notice).not.toHaveTextContent(/Ask your installation operator/);
 });
 
-function setupNames(taxa: unknown[], props: { scientificName: string }) {
+function setupNames(
+  taxa: unknown[],
+  props: { scientificName: string },
+  options: {
+    linked?: boolean;
+    hold?: Promise<unknown>;
+    choices?: unknown[];
+  } = {},
+) {
   const fetch = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation((input, init) => {
       const path = requestUrl(input);
       if (path.endsWith("/source"))
-        return Promise.resolve(json({ available: true, source, link: null }));
-      if (path.includes("/taxa?")) return Promise.resolve(json(taxa));
+        return Promise.resolve(
+          json({
+            available: true,
+            source,
+            link: options.linked ? link : null,
+          }),
+        );
+      if (path.includes("/taxa?"))
+        return (options.hold ?? Promise.resolve()).then(() => json(taxa));
       if (path.endsWith("/link")) return Promise.resolve(json(link));
       if (path.endsWith("/proposals"))
-        return Promise.resolve(json(init?.method === "POST" ? proposal : []));
+        return Promise.resolve(
+          json(
+            init?.method === "POST"
+              ? { ...proposal, choices: options.choices ?? proposal.choices }
+              : [],
+          ),
+        );
       throw new Error(`Unexpected request ${path}`);
     });
   renderPanel({ identityId, startOpen: true, onApplied: vi.fn(), ...props });
@@ -623,5 +644,93 @@ test("says what to do when no result can be linked", async () => {
     scientificName: "Fixture species",
   });
   expect(await screen.findByRole("radio")).toBeDisabled();
-  expect(screen.getByText(/None of these can be linked/)).toBeVisible();
+  expect(screen.getByText(/Nothing here can be linked/)).toBeVisible();
+});
+
+test("proposes Kew's hybrid spelling and says what was found", async () => {
+  const hybrid = {
+    ...taxon,
+    name: "Citrus × limon",
+    authorship: "(L.) Osbeck",
+  };
+  const other = { ...second, name: "Citrus limonia", authorship: "" };
+  const { user } = setupNames(
+    [
+      { ...hybrid, link_target: hybrid },
+      { ...other, link_target: other },
+    ],
+    { scientificName: "Citrus limon" },
+  );
+  expect((await screen.findAllByRole("radio"))[0]).toBeChecked();
+  expect(
+    screen.getByText("1 result. Chosen: Citrus × limon (L.) Osbeck"),
+  ).toHaveAttribute("role", "status");
+  expect(screen.getAllByRole("radio")).toHaveLength(1);
+  await user.click(
+    screen.getByRole("button", {
+      name: "Show 1 name that starts the same way",
+    }),
+  );
+  expect(screen.getAllByRole("radio")).toHaveLength(2);
+});
+
+test("explains an accepted name of a rank that cannot be linked", async () => {
+  setupNames([{ ...taxon, rank: "Genus", link_target: null }], {
+    scientificName: "Fixture",
+  });
+  expect(await screen.findByText(/Only species, subspecies/)).toBeVisible();
+});
+
+test("an empty search also says what to do", async () => {
+  setupNames([], { scientificName: "Fixture species" });
+  expect(await screen.findByText(/Nothing here can be linked/)).toBeVisible();
+});
+
+test("does not search by itself when a name is already confirmed", async () => {
+  const { fetch } = setupNames(
+    [],
+    { scientificName: "Fixture species" },
+    { linked: true },
+  );
+  await screen.findByRole("button", { name: "Retrieve source proposal" });
+  expect(
+    fetch.mock.calls.some(([url]) => requestUrl(url).includes("/taxa?")),
+  ).toBe(false);
+});
+
+test("what the owner types wins over a slower automatic search", async () => {
+  let release: (value: unknown) => void = () => undefined;
+  const hold = new Promise((resolve) => (release = resolve));
+  const { fetch, user } = setupNames(
+    [{ ...taxon, link_target: taxon }],
+    { scientificName: "Fixture species" },
+    { hold },
+  );
+  const field = await screen.findByLabelText(/WCVP scientific name/);
+  await waitFor(() => {
+    expect(
+      fetch.mock.calls.some(([url]) => requestUrl(url).includes("/taxa?")),
+    ).toBe(true);
+  });
+  await user.type(field, " two");
+  release(null);
+  await hold;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(field).toHaveValue("Fixture species two");
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+});
+
+test("a confirmed name without places says so and closes the search results", async () => {
+  const { user } = setupNames(
+    [{ ...taxon, link_target: taxon }],
+    { scientificName: "Fixture species" },
+    { choices: [] },
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Confirm this taxon" }),
+  );
+  expect(
+    await screen.findByText(/Kew gives no place to add here/),
+  ).toBeVisible();
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
 });

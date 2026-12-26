@@ -746,6 +746,29 @@ def combine_identity_outcomes(
     )
 
 
+def wcvp_review_code(match: IdentityMatchResult) -> str:
+    """The stored reason for a WCVP outcome that was not linked; every writer uses these codes."""
+    codes = set(match.wcvp_v16.reason_codes)
+    if "synthetic_evidence_present" in codes:
+        return "synthetic_evidence_present"
+    if match.disagreements:
+        return match.disagreements[0].kind
+    if "homonym_ambiguity" in codes:
+        return "wcvp_homonym_ambiguity"
+    if "wcvp_synonym_ineligible" in codes and match.wcvp_v16.selected_candidate is not None:
+        return "wcvp_synonym_ineligible"
+    if "no_match_found" in codes or match.wcvp_v16.outcome == "no_match":
+        return "wcvp_no_match"
+    return "wcvp_review_required"
+
+
+def _same_author(wfo_author: str, wcvp_author: str) -> bool:
+    """A missing author proves nothing, unless both sources give none (as for autonyms)."""
+    if not wfo_author.strip():
+        return not wcvp_author.strip()
+    return compare_authorship(wfo_author, wcvp_author) in {"exact", "compatible_normalized"}
+
+
 def accepted_wcvp_homonym(
     match: IdentityMatchResult, wfo_taxon: WfoTaxon | None
 ) -> CandidateEvidence | None:
@@ -774,7 +797,7 @@ def accepted_wcvp_homonym(
         or v16.advisory_authorship_candidate_id not in {None, candidate.external_id}
         or semantic_comparison_key(wfo_taxon.scientific_name)
         != semantic_comparison_key(candidate.scientific_name)
-        or compare_authorship(wfo_taxon.authorship, candidate.authorship) == "mismatch"
+        or not _same_author(wfo_taxon.authorship, candidate.authorship)
     ):
         return None
     # An ambiguous match carries no selected name, so conflicts were not looked for yet.

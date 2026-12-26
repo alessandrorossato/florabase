@@ -15,8 +15,12 @@ EXPLORE-002 continues reading those same canonical relationships.
 
 A separately provisioned local SQLite index serves bounded literal name-prefix searches (25
 results). Results retain the exact WCVP `plant_name_id`, authorship, rank, status, accepted ID/name,
-POWO ID and reviewed marker. Duplicate names remain separate choices. Synonyms and non-accepted
-names are context only; the operator must explicitly confirm an Accepted, self-accepted Species,
+POWO ID and reviewed marker. Duplicate names remain separate choices. When the exact name is not in
+the index, the same name in Kew's spelling comes first: with the hybrid sign (`Citrus × limon`,
+`× Cuprocyparis leylandii`) or the standard rank marks. Each result carries `link_target`, the accepted
+taxon that confirming it links; a synonym therefore links its accepted name, and a result without a
+target cannot be chosen. While no name is confirmed, the panel searches the plant's name by itself and
+selects the only sensible result. The operator must explicitly confirm an Accepted, self-accepted Species,
 Subspecies, Variety or Form. This confirmation authorises that exact provider ID for the current
 BotanicalIdentity snapshot. It does not infer identity from names, cultivars, GBIF or CoL.
 
@@ -111,7 +115,11 @@ absence of native distribution. Natural Earth remains drawing geometry only.
 
 ## Proposals and Apply
 
-Retrieve source proposal freezes the identity, confirmed link version, taxon, exact source metadata,
+Confirming a name retrieves its proposal at once; **Retrieve source proposal** repeats it. While the
+range is empty and the proposal has places to add, the plant stays under **Needs attention**
+(`native_range_review`) until they are applied or a range is added by hand.
+
+A proposal freezes the identity, confirmed link version, taxon, exact source metadata,
 retrieval time, crosswalk version, current canonical IDs and monotonic destination revision, raw
 assertions and their mapping decisions. A diff shows **ADD**, **KEEP** and **CURRENT-ONLY**.
 Current-only ranges are preserved even if the source omits them. Select mapped Native additions
@@ -214,7 +222,7 @@ All routes are beneath `/api/v1/botanical-identities/{identity_id}/native-range-
 | Method | Suffix | Effect |
 | --- | --- | --- |
 | GET | `/source` | Optional index status and existing confirmed link |
-| GET | `/taxa?q=…` | Literal prefix search, 2–200 characters, maximum 25 |
+| GET | `/taxa?q=…` | Prefix search with Kew spellings and `link_target`, 2–200 characters, maximum 25 |
 | PUT | `/link` | Confirm exact taxon and reviewed checksum |
 | POST | `/proposals` | Freeze bounded source evidence, maximum 500 assertions |
 | GET | `/proposals` | Latest ten frozen proposals |

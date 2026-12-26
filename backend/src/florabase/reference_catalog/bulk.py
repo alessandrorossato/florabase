@@ -21,6 +21,7 @@ from florabase.botanical_matching.classifier import (
     combine_identity_outcomes,
     is_synthetic_golden_candidate,
     wcvp_record_to_evidence,
+    wcvp_review_code,
     wfo_candidate_to_evidence,
 )
 from florabase.botanical_matching.normalizer import analyze_identity_name
@@ -516,7 +517,7 @@ def bulk_add_from_catalog(
                     wcvp_status = "needs_review"
                     wcvp_state = SourceResult(
                         "not_found" if v16.outcome == "no_match" else "needs_review",
-                        wcvp_reason_codes[0] if wcvp_reason_codes else None,
+                        wcvp_review_code(combined),
                         v16.explanation[:500],
                     )
                     native_range_status = "not_applicable"

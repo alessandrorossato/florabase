@@ -127,8 +127,9 @@ def search_taxa(source: WcvpSource, query: str) -> list[TaxonMatch]:
     spellings = [variant.query_key for variant in analysis.lookup_variants[1:]]
     words = analysis.canonical_stem.split(" ")
     if len(words) > 1 and not analysis.is_hybrid:
-        # WCVP writes the hybrid sign, as in Citrus limon.
+        # WCVP writes the hybrid sign, before the epithet or before the genus.
         spellings.append(" ".join([words[0], HYBRID_SIGN, *words[1:]]))
+        spellings.append(" ".join([HYBRID_SIGN, *words]))
     for spelling in spellings:
         same = [t for t in source.search(spelling) if name_key(t.name) == name_key(spelling)]
         if same:
@@ -634,20 +635,43 @@ def accept_area(
 
 
 def sync_link_state(database: Session, identity_id: UUID, source: WcvpSource) -> None:
-    """A link confirmed by hand answers the review the automatic run asked for."""
+    """A link confirmed by hand answers the review the automatic run asked for.
+
+    While the range is empty and WCVP has places for it, applying them is the step still open.
+    """
     state = database.get(EnrichmentSourceState, (identity_id, "wcvp"), populate_existing=True)
     if state is None or state.excluded:
         return
     state.status, state.reason_code, state.reason = "linked", None, None
     state.checked_at = datetime.now(UTC)
     database.flush()
+    if _places_to_apply(database, identity_id, source):
+        state.status, state.reason_code = "needs_review", "native_range_review"
+        database.flush()
+        return
     sync_range_state(database, identity_id, source)
+
+
+def _places_to_apply(database: Session, identity_id: UUID, source: WcvpSource) -> bool:
+    link = database.get(WcvpLink, identity_id, populate_existing=True)
+    if link is None or current_ids(database, identity_id):
+        return False
+    return any(assertion.mapping in PLACED_MAPPINGS for assertion in _native(link, source))
 
 
 def sync_range_state(database: Session, identity_id: UUID, source: WcvpSource) -> None:
     """Bring the stored WCVP reason up to date after a change made by hand."""
     state = database.get(EnrichmentSourceState, (identity_id, "wcvp"), populate_existing=True)
-    if state is None or state.status != "linked":
+    if state is None:
+        return
+    if (
+        state.status == "needs_review"
+        and state.reason_code == "native_range_review"
+        and not state.excluded
+        and current_ids(database, identity_id)
+    ):
+        state.status = "linked"
+    if state.status != "linked":
         return
     try:
         gap = range_gap(database, identity_id, source)

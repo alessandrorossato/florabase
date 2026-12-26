@@ -117,7 +117,11 @@ export function SourceReasonPopover({
   }, [open]);
 
   const meta = cellChipMeta(cell);
-  const explanation = reasonExplanation(cell.reason_code, cell.reason);
+  const explanation = reasonExplanation(
+    cell.reason_code,
+    cell.reason,
+    sourceKey,
+  );
   const action = reasonAction({
     sourceKey,
     status: cell.status,
