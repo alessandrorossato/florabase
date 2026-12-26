@@ -52,9 +52,9 @@ The checker rejects unsupported arguments and exits nonzero while any `certify` 
 Artifact-only local rehearsal can run while release-scope certification is still open.
 
 An operator cutting a release needs the candidate on protected `main`, exact-SHA successful
-`quality`, `integration`, `build`, `release-migration` and hosted `rehearse` jobs, the approved
-version tag at that SHA, and the existing protected `beta-release` environment approval for that
-same SHA. The workflow requires unused application version identities, validates the image scans
-and smokes before promotion, then requires provenance for the exact images and assets before
-publishing. Complete the [release scope gates](scope-v1.md#release-gates) for REL-03, including the
-RC soak before stable.
+`quality`, `integration`, `build`, `release-migration`, `restore-smoke` and hosted `rehearse` jobs,
+the approved version tag at that SHA, and the existing protected `beta-release` environment
+approval for that same SHA. The workflow requires unused application version identities, validates
+the image scans and smokes before promotion, then requires provenance for the exact images and
+assets before publishing. Complete the [release scope gates](scope-v1.md#release-gates) for REL-03,
+including the RC soak before stable.

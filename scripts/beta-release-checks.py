@@ -30,7 +30,7 @@ def approved_ci_jobs(
         and job.get("status") == "completed"
     }
     if required is None:
-        required = {"quality", "integration", "build", "release-migration"}
+        required = {"quality", "integration", "build", "release-migration", "restore-smoke"}
     return required <= passed and all(
         sum(job.get("name") == name for job in jobs) == 1 for name in required
     )
@@ -120,7 +120,7 @@ def main() -> None:
             repo,
             sha,
             "ci.yml",
-            {"quality", "integration", "build", "release-migration"},
+            {"quality", "integration", "build", "release-migration", "restore-smoke"},
         )
         require_workflow(repo, sha, "beta-release-rehearsal.yml", {"rehearse"})
     # A failed API request is not evidence of absence. List successfully, then inspect identities.

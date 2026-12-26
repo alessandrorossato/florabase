@@ -1154,13 +1154,80 @@ class SelectionTests(unittest.TestCase):
         for job in ("quality", "integration", "build"):
             self.assertIn(f"    name: {job}\n", workflow)
             self.assertIn(f"python3 scripts/ci-verify.py {job} 2>&1 | tee", workflow)
-        self.assertEqual(workflow.count("set -o pipefail"), 3)
-        self.assertEqual(workflow.count("fetch-depth: 2"), 3)
-        self.assertEqual(workflow.count("if: always()"), 4)
+        self.assertEqual(workflow.count("set -o pipefail"), 4)
+        self.assertEqual(workflow.count("fetch-depth: 2"), 4)
+        self.assertEqual(workflow.count("if: always()"), 5)
+        self.assertIn("    name: restore-smoke\n", workflow)
+        self.assertIn("python3 scripts/ci-verify.py restore-smoke-scope", workflow)
+        self.assertIn("make smoke-restore 2>&1 | tee", workflow)
         self.assertIn("BASE_SHA: ${{ github.event.before }}", workflow)
         self.assertIn('git merge-base --is-ancestor "$BASE_SHA" "$GITHUB_SHA"', workflow)
         result = subprocess.run(["bash", "-o", "pipefail", "-c", "exit 7 | cat"])
         self.assertEqual(result.returncode, 7)
+
+    def test_restore_smoke_scope_matches_paths_and_fails_closed(self) -> None:
+        self.assertTrue(CI.restore_smoke_required(["scripts/restore.sh"]))
+        self.assertTrue(CI.restore_smoke_required(["scripts/backup.sh"]))
+        self.assertTrue(CI.restore_smoke_required(["compose.yaml"]))
+        self.assertTrue(CI.restore_smoke_required(["backend/Dockerfile"]))
+        self.assertTrue(CI.restore_smoke_required(["postgres/Dockerfile"]))
+        self.assertTrue(CI.restore_smoke_required(["backend/src/florabase/attachments/storage.py"]))
+        self.assertFalse(
+            CI.restore_smoke_required(["frontend/src/App.tsx", "docs/operate/installation.md"])
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            output_file = Path(temporary) / "github_output"
+            with patch.dict(
+                os.environ,
+                {"GITHUB_EVENT_NAME": "push", "GITHUB_OUTPUT": str(output_file)},
+                clear=False,
+            ):
+                self.assertFalse(CI.restore_smoke_scope())
+            self.assertEqual(output_file.read_text(encoding="utf-8"), "skip=false\n")
+
+            output_file.write_text("", encoding="utf-8")
+            with (
+                patch.dict(
+                    os.environ,
+                    {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_OUTPUT": str(output_file)},
+                    clear=False,
+                ),
+                patch.object(
+                    CI,
+                    "ci_plan",
+                    return_value=plan_paths(["frontend/src/App.tsx"], "a" * 40),
+                ),
+            ):
+                self.assertTrue(CI.restore_smoke_scope())
+            self.assertEqual(output_file.read_text(encoding="utf-8"), "skip=true\n")
+
+            output_file.write_text("", encoding="utf-8")
+            with (
+                patch.dict(
+                    os.environ,
+                    {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_OUTPUT": str(output_file)},
+                    clear=False,
+                ),
+                patch.object(
+                    CI,
+                    "ci_plan",
+                    return_value=plan_paths(["scripts/restore.sh"], "a" * 40),
+                ),
+            ):
+                self.assertFalse(CI.restore_smoke_scope())
+            self.assertEqual(output_file.read_text(encoding="utf-8"), "skip=false\n")
+
+            output_file.write_text("", encoding="utf-8")
+            with (
+                patch.dict(
+                    os.environ,
+                    {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_OUTPUT": str(output_file)},
+                    clear=False,
+                ),
+                patch.object(CI, "ci_plan", side_effect=RuntimeError("boom")),
+            ):
+                self.assertFalse(CI.restore_smoke_scope())
+            self.assertEqual(output_file.read_text(encoding="utf-8"), "skip=false\n")
 
     def test_rehearsal_workflow_uses_docs_early_exit_without_skipping_required_job(self) -> None:
         workflow = (ROOT / ".github/workflows/beta-release-rehearsal.yml").read_text()
