@@ -15,6 +15,16 @@
   a pause that was per language; all corrected with tests.
 - Release class changed from `post-1.0` to `best-effort` by owner decision; for operator review.
 
+## 2026-12-26 — Batch `beta19-a`: CSV contract, Kew synonyms and plant articles in five languages
+
+- First beta.19 batch, one source: `feat/beta19-data`, which joins the reviewed `fix/csv-contract-1-0`,
+  `docs/scope-1-0-alignment`, `ENRICHMENT-011` and `ENRICHMENT-012` with the corrections of their reviews.
+  No Alembic migration. The GBIF guide names the 28 km cells now in use.
+- Added while joining: unit tests for the Kew data sync and read (unit coverage 89.61% to 90.20%), and the
+  new Kew test files in `scripts/verification-impact.json`.
+- Checks before the FULL: 2,159 backend unit tests, 1,122 integration tests, 2,469 frontend tests, lint,
+  types, API drift, workflow and document checks.
+
 ## 2026-12-26 — Invertible CSV formula protection and 1.0 CSV contract alignment (`fix/csv-contract-1-0`)
 
 - Made CSV formula-injection protection strictly invertible for text columns before the 1.0 freeze
