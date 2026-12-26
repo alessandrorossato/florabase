@@ -2,6 +2,13 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Batch `beta18-e`: PostgreSQL 19 with automatic conversion from 18
+
+- Source, on main after PR #333: `feat/postgres-19-final` (`feat/postgres-19` and the corrections from its review).
+  No Alembic migration. DEV keeps its PostgreSQL 18 volume until the operator runs `make dev-postgres-upgrade`.
+- Review: the source was read again and its main proofs repeated by someone other than its author; see the
+  milestone below.
+
 ## 2026-12-26 — Independent review of PostgreSQL 19 (`POSTGRES-19-001`, `feat/postgres-19-final`)
 
 - Reviewed `feat/postgres-19` at `38f0f6ad` on images built from it, with disposable data only. Repeated and
