@@ -8,7 +8,9 @@ Baseline: `main` at `947d77fc8bd2a757cdf49e28ec2e0f85b0374f1b`. A scope entry is
 work is implemented or verified. Three linked pages are part of this contract:
 
 - [Task acceptance criteria](acceptance-v1.md): when each task named here is done.
-- [Page inventory](page-inventory-v1.md): the pages gate G-UX evaluates.
+- [Page inventory (version 2 — proposed)](page-inventory-v2.md): the pages gate G-UX evaluates
+  ([version 1](page-inventory-v1.md) is kept untouched as history; version 2 will be compared again
+  at `1.0.0-rc.1` when the offline pages exist).
 - [Feature reconciliation](feature-reconciliation-v1.md): every `features.json` entry against
   this scope.
 
@@ -29,6 +31,11 @@ entry relates to this release and is stored in the release-scope manifest
 | 6 | **Cuttings.** Cuttings is finished and certified, not hidden. |
 | 7 | **Performance.** Thresholds are set from fresh measurements. No number is adopted before it is measured. |
 | 8 | **Soak.** The first release candidate runs 14 days of real use. The period is extended if a meaningful incident or an unresolved risk appears. |
+| 9 | **PostgreSQL 19.0 and rc.1 date (decided 2026-12-25).** `1.0.0-rc.1` is cut before 11 February 2027 on PostgreSQL 19.0. Neither `1.0.0-rc.1` nor `1.0.0` waits for PostgreSQL 19.1. |
+| 10 | **Full offline use before 1.0 (decided 2026-12-24 and 2026-12-25).** Full offline use goes in before `1.0.0` (planned for beta.19 and beta.20; not yet on `main`). |
+| 11 | **Migration squash before rc.1 (decided 2026-12-25).** All Alembic migrations are squashed into one initial migration after the last beta and before `1.0.0-rc.1`. |
+| 12 | **Kew synonyms and introduced countries before 1.0 (decided 2026-12-26).** WCVP synonyms and introduced countries go in before `1.0.0`. |
+| 13 | **Public demo with 1.0 (decided 2026-12-26).** The public demo comes out with `1.0.0` and does not hold `1.0.0-rc.1`. |
 
 Further decisions made after the scope was established are in the
 [scope-change record](#scope-change-record).
@@ -50,7 +57,11 @@ From 1.0.0 onward, within the 1.x series:
 
 - A stable API beyond the declared subset. The rest of `/api/v1` is the application's own
   boundary and may change.
-- Multi-user, offline-capable, or built for architectures other than linux/amd64.
+- Multi-user.
+- Full offline editing and sync on `main` today (read-only offline copies of visited pages and the
+  field-capture outbox are on `main`; full offline use is decided for before 1.0 and will update
+  this section when delivered).
+- Built for architectures other than `linux/amd64` on `main` today (`linux/arm64` is not on `main`).
 - A certified source-build or controller-bundle deployment.
 - A commitment to any theme listed as post-1.0 in the [product roadmap](../product/product-roadmap.md).
 
@@ -163,8 +174,10 @@ recommendation and await an explicit ruling.
 - **Feature entries:** PHYLOGENY-001 (source-blocked), BOTANY-004, ENRICHMENT-002,
   EVENT-003, TUBER-001, WEATHER-001, REMINDER-001, ANALYSIS-001, TRANSFER-001, INTEGRATION-001,
   SECURITY-003, DASHBOARD-CUSTOMIZATION-001 and **GOLDEN-REFERENCE-001**.
-- **Platform:** full offline sync; arm64 images; an HTTP API compatibility promise beyond the
-  stable subset declared by API-001; botanical matching beyond the read-only foundation.
+- **Platform:** an HTTP API compatibility promise beyond the stable subset declared by API-001;
+  botanical matching beyond the read-only foundation; `linux/arm64` images (not on `main`; may be
+  cut from 1.0). Full offline use was moved from post-1.0 to pre-1.0 by owner decision (2026-12-24
+  and 2026-12-25) and is not yet on `main`.
 
 None of these becomes a release dependency without a scope change. The themes stay described in
 the [product roadmap](../product/product-roadmap.md).
@@ -191,14 +204,14 @@ says what applies when the task is deferred; a deferred optional task never fail
 | --- | --- | --- |
 | G-SCOPE | In the feature reconciliation regenerated for the candidate: every entry with target "PRE-1.0 certify" is `verified` or has a recorded exception approved by the operator; every "PRE-1.0 release work" entry is closed or has a recorded disposition; no entry with either target is `in_progress`. Entries classed internal foundation, tooling, historical record, best-effort or POST-1.0 do not count. | The reconciliation; `scripts/check-features.py` passes. |
 | G-VERIFY | The candidate commit has a fresh full canonical receipt with no reused stages, and the protected checks are green on that commit. | `env -u REUSE FRESH=1 make verify-full`; `feature-tree-fingerprint.py verify`. |
-| G-MIGRATE | An empty database reaches the candidate head. A database at the schema head of the last published beta, holding data, reaches the candidate head. The application refuses to start on any other revision. | Migration cycle; one recorded upgrade from the upgrade baseline below; `florabase.db.release_schema`. |
+| G-MIGRATE | An empty database reaches the candidate head (after the migration squash decided 2026-12-25, one initial migration). A database at the schema head of the last published beta, holding data, reaches the candidate head through the documented upgrade/conversion procedure. The application refuses to start on any other revision. | Migration cycle; one recorded upgrade from the upgrade baseline below; `florabase.db.release_schema`. |
 | G-INSTALL | On a host that has never held the source, the published assets are downloaded and verified, and the [installation guide](../operate/installation.md) is followed without any step outside it, ending in a healthy stack, a bootstrapped owner, a sign-in, one created record and one uploaded photo. | Recorded run on one clean Linux host and on the operator's Synology host. |
-| G-UPGRADE | From the upgrade baseline with data: paired backup, explicit schema upgrade, healthy stack. Then rollback by restoring the pre-upgrade pair with the previous images into fresh paths. Records and media digests match the source. | Recorded run on a real host. |
+| G-UPGRADE | From the upgrade baseline with data: paired backup, PostgreSQL 18 to 19 conversion (where upgrading from a PostgreSQL 18 beta to PostgreSQL 19.0, decision 9), explicit schema upgrade, healthy stack. Then rollback by restoring the pre-upgrade pair with the previous images into fresh paths. Records and media digests match the source. | Recorded run on a real host. |
 | G-RESTORE | A paired backup restored into an isolated project has the same Alembic revision, per-table row counts and attachment digests as the source, and the owner can sign in and open an original. | Recorded drill; `attachment_artifacts.py verify`. |
 | G-SEC | (1) A recorded review of the candidate's routes lists every route that does not require authentication, and the list is exactly sign-in, health and readiness. *If optional ENG-03 is delivered, its test replaces the review.* (2) The image scan has no high or critical finding without a written disposition. (3) Only the frontend port is published. (4) The owner can change the password and recover from a lost one (ENG-01). (5) A vulnerability reporting channel is published (DOC-05). (6) *If optional ENG-02 is delivered, its headers are present; if it is deferred, the deferral is recorded and the installation guide's proxy example carries the headers.* | The review or test; the release workflow's scan; a port probe from a second host; `SECURITY.md`. |
 | G-DATA | The Golden baseline verifies on the candidate images. A CSV export re-imported through the documented columns loses nothing. | `golden_dataset.py verify-baseline`; one round-trip check. |
 | G-CORE | The core acceptance script below passes on the candidate images, starting from an empty database. No open critical or high functional defect. | Recorded operator pass. *If optional ENG-06 is delivered, its test covers the steps it automates.* |
-| G-UX | For every entry of the frozen [page inventory](page-inventory-v1.md): no horizontal scroll at 390, 1024 and 1440 px; every control is operable by keyboard with visible focus; dialogs trap and return focus; the shipped themes meet 4.5:1 text contrast; the page is usable at 200 % zoom. | Recorded matrix naming the inventory version and the candidate commit. |
+| G-UX | For every entry of the frozen [page inventory](page-inventory-v2.md) (proposed v2, to be re-compared at rc.1 when offline pages exist): no horizontal scroll at 390, 1024 and 1440 px; every control is operable by keyboard with visible focus; dialogs trap and return focus; the shipped themes meet 4.5:1 text contrast; the page is usable at 200 % zoom. | Recorded matrix naming the inventory version and the candidate commit. |
 | G-DIAG | The installation guide's troubleshooting covers a wrong origin, a schema revision mismatch, an unhealthy container, bind-mount permissions and a lost password, and each case was reproduced once and resolved using only the guide. *If optional ENG-04 is delivered, every server error is logged with an identifier that the interface shows; if it is deferred, this clause does not apply.* | Documentation review and the reproduction record. |
 | G-PERF | The measurement protocol in [PERF-001](../performance/PERF-001.md) is re-run on the candidate images with the Golden COMPREHENSIVE dataset. The operator sets thresholds and the supported collection size from those results, and the candidate meets them. | Published measurements and the operator's recorded thresholds. Until then no threshold exists (decision 7). |
 | G-DOCS | The README, installation, upgrade, backup and restore, troubleshooting, user guide, changelog, versioning policy and data-source notes exist, match the candidate, and were the only instructions used in G-INSTALL, G-UPGRADE and G-RESTORE. | Those runs; a link check. |
@@ -237,7 +250,7 @@ rule ([publication record](evidence/beta-17-publication.md)).
 
 No step depends on an optional task.
 
-1. Empty database: sign in, see a usable empty Today, follow the path to a first record.
+1. Empty database: sign in, see a usable empty Today, follow the path to a first record. *(Proposed addition, awaiting operator confirmation: verify the first sign-in guided tour starts and can be stepped through or skipped without blocking the first record.)*
 2. Botanical identity, profile and a manual native range.
 3. Supplier, order and a seed lot with partial and unknown values.
 4. Sowing, germination observation, plant and plant group, extraction and a supported reversal.
@@ -250,6 +263,12 @@ No step depends on an optional task.
 10. Session expiry during an edit and a server stop during a save: an error is shown and nothing is lost.
 11. Change the password and sign in with the new one.
 12. Cuttings: a material lot through rooting to an established plant, including a failed and a still-unknown attempt (decision 6).
+
+*Proposed additions (awaiting operator confirmation; cover delivered features now in the product):*
+
+13. **Personal access token and stable API (proposed):** create a personal access token in Settings → Account, read and write a record through the documented stable `/api/v1` subset using that token, and revoke it (confirming subsequent requests are rejected).
+14. **Android app, QR scan and offline field capture (proposed):** in the Florabase Android app, sign in to the server, scan a record's QR code, read previously opened pages without a connection, record an entry offline, reconnect, and send what was recorded to the server.
+15. **Online enrichment and About tab (proposed):** enable online enrichment in Settings → Data sources, run one online enrichment on a botanical identity, review a suggestion, and verify the resulting content and attribution in the identity's About tab.
 
 ## Certification of delivered features
 
@@ -363,6 +382,19 @@ functional batch, with these requirements:
 | 2026-12-22 | SETTINGS-UX-001 | Proposed class `best-effort`: one settings contract: SettingsPage, SettingsGroup and SettingRow, the scope of every setting in words, settings in six groups on the overview and side panel, Appearance and Photo storage names, Print labels moved to Collection with only the QR destination left in Settings; UI only, no migration or API change. | Beta.15 settings wave 3a | Proposed (awaiting operator confirmation) |
 | 2026-12-23 | OFFLINE-READ-001 | Proposed class `best-effort`: read-only copies of Today, lists and opened pages in IndexedDB, with a notice of their age; the offline request gate stays locked; UI only, no migration or API change. | Operator request 2026-12-23 | Proposed (awaiting operator confirmation) |
 | 2026-12-23 | MOBILE-NATIVE-001 | Proposed class `best-effort`: pull to refresh, page transitions and row swipe actions on phones; UI only, no migration or API change. | Operator request 2026-12-23 | Proposed (awaiting operator confirmation) |
+| 2026-12-24 / 2026-12-25 | Decision 10 (Offline use) | Full offline use moves from post-1.0 to pre-1.0 (planned for beta.19 and beta.20; not yet on `main`). | Owner decision (2026-12-24 and 2026-12-25) | Decided by owner (2026-12-24 / 2026-12-25) |
+| 2026-12-25 | Decision 9 (PostgreSQL 19.0 & rc.1 date) | `1.0.0-rc.1` is cut before 11 February 2027 on PostgreSQL 19.0; neither `rc.1` nor `1.0` waits for 19.1. G-UPGRADE includes the PostgreSQL 18 to 19 conversion. | Owner decision (2026-12-25) | Decided by owner (2026-12-25) |
+| 2026-12-25 | Decision 11 (Migration squash) | All Alembic migrations are squashed into one initial migration after the last beta and before `1.0.0-rc.1`. | Owner decision (2026-12-25) | Decided by owner (2026-12-25) |
+| 2026-12-26 | Decision 12 (Kew synonyms & introduced countries) | WCVP synonyms and introduced countries go in before `1.0.0`. | Owner decision (2026-12-26) | Decided by owner (2026-12-26) |
+| 2026-12-26 | Decision 13 (Public demo) | The public demo comes out with `1.0.0` and does not hold `1.0.0-rc.1`. | Owner decision (2026-12-26) | Decided by owner (2026-12-26) |
+| 2026-12-26 | RELEASE-001 | Proposed re-class from `release-work` to `record` (keep status `planned`). See [`beta-entries-disposition-v1.md`](evidence/beta-entries-disposition-v1.md#11-release-001-planned-release-work). | Written for 0.1.0; every criterion is superseded by an active v1.0.0 gate (Decision 1) | Proposed (awaiting operator confirmation) |
+| 2026-12-26 | BETA-IMAGE-001 | Proposed status move from `in_progress` to `implemented` (keep class `release-work`). See [`beta-entries-disposition-v1.md`](evidence/beta-entries-disposition-v1.md#12-beta-image-001-in_progress-release-work) and [`cert-05.md`](evidence/cert-05.md). | Paired GHCR publication pipeline delivered and verified through `v0.1.0-beta.17`; 1.0 covered by `G-DIST` | Proposed (awaiting operator confirmation) |
+| 2026-12-26 | beta-postgres-repro-001 | Proposed status move from `in_progress` to `implemented` (keep class `release-work`). See [`beta-entries-disposition-v1.md`](evidence/beta-entries-disposition-v1.md#13-beta-postgres-repro-001-in_progress-release-work) and [`cert-05.md`](evidence/cert-05.md). | Hosted rehearsal pipeline delivered and passing through `v0.1.0-beta.17`; 1.0 covered by `G-VERIFY` and `G-DIST` | Proposed (awaiting operator confirmation) |
+| 2026-12-26 | BETA-SECURITY-001 | Proposed status move from `in_progress` to `implemented` (keep class `release-work`). See [`beta-entries-disposition-v1.md`](evidence/beta-entries-disposition-v1.md#14-beta-security-001-in_progress-release-work). | Beta security remediation and tooling delivered; expired 2026-11-03 VEX drafts superseded by fresh rc.1 scans and written dispositions under `G-SEC` | Proposed (awaiting operator confirmation) |
+| 2026-12-26 | BETA-DATA-001 | Proposed re-class from `release-work` to `record` (keep status `in_progress`). See [`beta-entries-disposition-v1.md`](evidence/beta-entries-disposition-v1.md#15-beta-data-001-in_progress-release-work). | Private-beta onboarding exercise (criteria #1 and #4 not covered by a 1.0 gate); 1.0 uses `G-DATA`, `G-CORE` and `G-SOAK` | Proposed (awaiting operator confirmation) |
+| 2026-12-26 | BETA-ACCEPTANCE-001 | Proposed re-class from `release-work` to `record` (keep status `planned`). See [`beta-entries-disposition-v1.md`](evidence/beta-entries-disposition-v1.md#16-beta-acceptance-001-planned-release-work). | Beta.1 admission contract superseded by 1.0 gates (`G-INSTALL`, `G-UPGRADE`, `G-RESTORE`, `G-SEC`, `G-CORE`, 14-day `G-SOAK`); surfaces two open host-operation checks (reboot persistence and private RPO/RTO) | Proposed (awaiting operator confirmation) |
+| 2026-12-26 | G-CORE (steps 13–15, step 1 tour) | Proposed additions to the core acceptance script: personal access token + stable API (step 13), Android app QR + offline read + outbox send (step 14), online enrichment + About tab (step 15), and first sign-in guided tour note in step 1. | Covers major delivered features now in the product | Proposed (awaiting operator confirmation) |
+| 2026-12-26 | Page inventory v2 | Proposed [page-inventory-v2.md](page-inventory-v2.md) replacing v1 for G-UX (v1 kept untouched as history; v2 re-compared at rc.1 when offline pages exist). | Reflects current routes, settings groups, Record/Field capture and non-routed surfaces on `main` `d4528a34` | Proposed (awaiting operator confirmation) |
 
 ## History
 
