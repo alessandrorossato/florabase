@@ -129,6 +129,7 @@
     "backend/tests/test_auth_bootstrap.py",
     "backend/tests/test_config.py",
     "backend/tests/test_cuttings.py",
+    "backend/tests/test_database_connection_wait.py",
     "backend/tests/test_health.py",
     "backend/tests/test_infrastructure.py",
     "backend/tests/test_outbound.py",
