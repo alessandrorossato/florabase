@@ -9,6 +9,8 @@
   manifest version 4 and `release/platform.json` version 2; one PostgreSQL SBOM per platform.
 - PostgreSQL `19.0-alpine3.25-florabase.2` pinned for both platforms from two equal captures; it also converts
   databases at `20261226_0067`. This closes the open point of batch `beta19-c`.
+- The local release rehearsal for amd64 passed from the build to the joined assets. The hosted rehearsal on this
+  change's pull request is the first one for both platforms.
 - Not proven: a real ARM installation, 2 GB of memory, and conversion from a published arm64 beta (none exists).
 
 ## 2026-12-26 — Batch `beta19-c`: the collection and the journal without a connection
@@ -19,6 +21,8 @@
 - The PostgreSQL capture for `linux/amd64` and `linux/arm64` ran twice on GitHub's native runners with equal
   digests, on commit `e78932d5`. It was a trial: nothing was pinned or published, releases stay
   `linux/amd64` for now, and a new pin needs a new capture.
+- The conversion check from PostgreSQL 18 compared the two databases after the backend had applied its
+  migrations, so the first new migration made it fail. It now compares them before the backend starts.
 - Open for the release preparation: revision `0067` is accepted by the PostgreSQL 18 to 19 conversion in
   the image source, but the published `19.0-alpine3.25-florabase.1` accepts `0066` only. Pin a new
   packaging revision before beta.19, or record why `.1` stays.

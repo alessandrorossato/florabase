@@ -4,7 +4,8 @@
   "bootstrap_commits": [],
   "branch": "ci/batch-beta19-c",
   "reconciliation": {
-    "docs/progress.md": "Batch milestone with the combined result, the migration, the open PostgreSQL image point and the classes for operator review."
+    "docs/progress.md": "Batch milestone with the combined result, the migration, the open PostgreSQL image point and the classes for operator review.",
+    "scripts/smoke-postgres-18-to-19.py": "The conversion check compares PostgreSQL 18 and 19 before the backend starts, because migration 0067 changes the schema right after the conversion."
   },
   "sources": [
     {
