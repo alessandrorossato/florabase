@@ -137,33 +137,6 @@
   "Wirkungen", "Efectos en animales") and corrected a few groups ("Zitronen in Kunst und Kultur",
   "Forstwirtschaftliche Schädlinge").
 
-## 2026-12-26 — v0.1.0-beta.18 publication record
-
-- On `docs/beta-18-publication` from `origin/main` `667c7410` (writer `claude-pub18`; docs only).
-  [evidence/beta-18-publication.md](release/evidence/beta-18-publication.md) records the tag, run
-  `51938059513`, the Release assets, GHCR digests, attestations, APK run `51941257542` and the conversion of a
-  disposable beta.17 installation with the published images.
-  `release/scope-v1.md` names `v0.1.0-beta.18` as the current baseline.
-
-## 2026-12-26 — v0.1.0-beta.18 release preparation
-
-- On `docs/beta-18-prep` from `origin/main` `4dfb2541` (writer `claude-beta18-prep`; no migration).
-  `make release-set-version VERSION=0.1.0-beta.18 WRITE_UPGRADE_FROM=1` moves every version surface and the
-  public API snapshot to `0.1.0-beta.18`, and the upgrade source to `0.1.0-beta.17` at Alembic
-  `20261224_0066`; `make api-generate` refreshed `openapi.json`.
-- `CHANGELOG.md`: the Unreleased entries become `v0.1.0-beta.18 — 2026-12-26`, with the PostgreSQL 19 upgrade
-  steps first. What's new has six highlights, and the README names the article languages and map backgrounds.
-- Release drills with production images of this preparation and the published older ones: `v0.1.0-beta.17` with a
-  copy of the DEV data converted to PostgreSQL 19 in 17 seconds with identical table contents and photos, then
-  went back to beta.17 with the saved marker, again identical; `v0.1.0-beta.16` was refused with the message to
-  install beta.17, still started on beta.16, and reached beta.18 through beta.17; the beta.17 paired backup
-  restored into an empty beta.18 installation with identical contents. DEV itself was converted after a trial
-  on a copy. Not covered: a real NAS and a real phone.
-- Progress rotation: milestones before the `v0.1.0-beta.17` release preparation moved verbatim to
-  [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md).
-- ARM images are planned for beta.19 (operator decision, 2026-12-26).
-- Not published: the tag, the image workflow and the publication record follow the merge.
-
 ## 2026-12-26 — Every screen without the More list (`SHELL-NAV-001`, `feat/shell-nav-001`)
 
 - The phone bar is Today, Collection, Record, Activity, Explore. Sourcing is no longer a workspace: Suppliers,
@@ -228,7 +201,7 @@
 - **Manual paired backup verification:** updated the copy-paste block in
   `docs/operate/installation.md` to check non-empty output, `pg_restore --list`, and
   `attachment_artifacts.py validate-archive` before writing `SHA256SUMS`, stopping on failure with a
-  warning while keeping `dc up -d --wait` usable. Verified both happy and corrupted-dump failure
+  warning. Verified both happy and corrupted-dump failure
   paths on a disposable stack.
 - **Documentation corrections:** added `FLORABASE_REFERENCES_SETUP` to the settings table and
   corrected the PWA offline-read wording in `docs/operate/installation.md`, replaced retired
@@ -247,8 +220,39 @@
   manual backup test (happy + failure + restart), `make smoke-restore` (78.90 s),
   `make test-verification-impact` (48 passed), `make test-beta-images` (107+4 passed),
   `make workflow-check` (re-verified `ruff-format-workflow` after fixing 1 test file),
-  `make doc-links` (516 documents), PyYAML parse check on `.github/ISSUE_TEMPLATE/*.yml`. Full
+  `make doc-links` (516 documents), PyYAML parse check on `.github/ISSUE_TEMPLATE/*.yml`.
+- **Independent review (`fix/pre-1-0-small-2`):** main merged, with the changelog entries moved out of
+  the published beta.18 section; the manual backup block starts the stack again after a failure too,
+  like `scripts/backup.sh`; plain issues stay allowed, because `CONTRIBUTING.md` and `SECURITY.md`
+  ask for them; `restore-smoke` is described with the other CI jobs. Full
   canonical verification deferred to independent review/batch per prompt rules.
+
+## 2026-12-26 — v0.1.0-beta.18 publication record
+
+- On `docs/beta-18-publication` from `origin/main` `667c7410` (writer `claude-pub18`; docs only).
+  [evidence/beta-18-publication.md](release/evidence/beta-18-publication.md) records the tag, run
+  `51938059513`, the Release assets, GHCR digests, attestations, APK run `51941257542` and the conversion of a
+  disposable beta.17 installation with the published images.
+  `release/scope-v1.md` names `v0.1.0-beta.18` as the current baseline.
+
+## 2026-12-26 — v0.1.0-beta.18 release preparation
+
+- On `docs/beta-18-prep` from `origin/main` `4dfb2541` (writer `claude-beta18-prep`; no migration).
+  `make release-set-version VERSION=0.1.0-beta.18 WRITE_UPGRADE_FROM=1` moves every version surface and the
+  public API snapshot to `0.1.0-beta.18`, and the upgrade source to `0.1.0-beta.17` at Alembic
+  `20261224_0066`; `make api-generate` refreshed `openapi.json`.
+- `CHANGELOG.md`: the Unreleased entries become `v0.1.0-beta.18 — 2026-12-26`, with the PostgreSQL 19 upgrade
+  steps first. What's new has six highlights, and the README names the article languages and map backgrounds.
+- Release drills with production images of this preparation and the published older ones: `v0.1.0-beta.17` with a
+  copy of the DEV data converted to PostgreSQL 19 in 17 seconds with identical table contents and photos, then
+  went back to beta.17 with the saved marker, again identical; `v0.1.0-beta.16` was refused with the message to
+  install beta.17, still started on beta.16, and reached beta.18 through beta.17; the beta.17 paired backup
+  restored into an empty beta.18 installation with identical contents. DEV itself was converted after a trial
+  on a copy. Not covered: a real NAS and a real phone.
+- Progress rotation: milestones before the `v0.1.0-beta.17` release preparation moved verbatim to
+  [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md).
+- ARM images are planned for beta.19 (operator decision, 2026-12-26).
+- Not published: the tag, the image workflow and the publication record follow the merge.
 
 ## 2026-12-26 — Batch `beta18-e`: PostgreSQL 19 with automatic conversion from 18
 

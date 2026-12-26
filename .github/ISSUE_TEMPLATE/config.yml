@@ -1,4 +1,5 @@
-blank_issues_enabled: false
+# CONTRIBUTING.md and SECURITY.md ask for plain issues too (proposals, a private contact).
+blank_issues_enabled: true
 contact_links:
   - name: Report a security problem
     url: https://github.com/alessandrorossato/florabase/blob/main/SECURITY.md

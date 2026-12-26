@@ -366,11 +366,11 @@ backup='/absolute/path/to/a/new/backup-directory'
   sha256sum "${files[@]}" > SHA256SUMS
 )
 backup_status=$?
+dc up -d --wait
 if [ "$backup_status" -eq 0 ]; then
-  dc up -d --wait
   echo "Verified backup written to $backup"
 else
-  echo "Backup failed; do not use $backup as a backup. Start the stack again with: dc up -d --wait" >&2
+  echo "BACKUP FAILED: this run did not write a usable backup to $backup" >&2
 fi
 ```
 

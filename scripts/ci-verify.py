@@ -192,6 +192,7 @@ RESTORE_SMOKE_PATHS = (
     "scripts/smoke_lifecycle.py",
     "scripts/compose_stacks.py",
     "scripts/workflow_environment.py",
+    "scripts/workflow_resources.py",
     "scripts/ci-verify.py",
     "backend/scripts/attachment_artifacts.py",
     "backend/src/florabase/attachments/",
