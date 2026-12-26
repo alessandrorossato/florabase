@@ -13,6 +13,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { dismissTopLayer } from "../components/controlLayers";
 import { expectInvalidField } from "../components/form/formTestHelpers";
+import {
+  applyServerCapabilities,
+  resetServerCapabilities,
+} from "../mobile/capabilities";
 import { acquireTestAuth } from "../test/auth";
 import { BotanicalIdentityCover } from "./BotanicalIdentityCover";
 import type { BotanicalIdentityCover as Cover } from "../botanical-identities/api";
@@ -134,6 +138,74 @@ test("a new external cover is stored without a privacy step and shown from the s
   expect(
     screen.getByRole("link", { name: "Licence: CC BY 4.0" }),
   ).toHaveAttribute("href", external.licence_url);
+});
+
+/** The Android app connected to a server of beta.18, before this function. */
+function olderServer() {
+  (globalThis as { Capacitor?: unknown }).Capacitor = {
+    isNativePlatform: () => true,
+  };
+  applyServerCapabilities({
+    capabilities: ["device-auth", "field-capture", "field-capture-drafts"],
+    serverVersion: "0.1.0-beta.18",
+  });
+}
+afterEach(() => {
+  resetServerCapabilities();
+  delete (globalThis as { Capacitor?: unknown }).Capacitor;
+});
+
+test("the app saves the cover first and copies it after on an older server, which refuses the new field", async () => {
+  olderServer();
+  const assetId = "01900000-0000-7000-8000-000000000603";
+  const writes: [string, unknown][] = [];
+  let copied = false;
+  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    const path = input as string;
+    if (init?.method)
+      writes.push([
+        path.split("/").slice(-1)[0] ?? "",
+        init.body ? JSON.parse(init.body as string) : null,
+      ]);
+    if (path.endsWith("/save-local-copy")) {
+      copied = true;
+      return Promise.resolve(json({ id: assetId }));
+    }
+    if (path.endsWith("/content"))
+      return Promise.resolve(new Response(new Blob(["img"])));
+    if (path.endsWith("/cover-image") && !copied)
+      return Promise.resolve(json(null));
+    return Promise.resolve(
+      json({
+        ...external,
+        media_asset_id: assetId,
+        content_url: copied ? "/api/v1/attachments/snapshot/content" : null,
+      }),
+    );
+  });
+  const user = userEvent.setup();
+  renderCover();
+  await user.click(
+    await screen.findByRole("button", { name: "Set cover image" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Use external image" }));
+  expect(screen.queryByText(/nothing is saved/)).toBeNull();
+  await user.type(screen.getByLabelText("Image URL"), external.image_url);
+  await user.click(screen.getByRole("button", { name: "Save cover" }));
+  expect(
+    await screen.findByText("Cover image was saved with a local copy."),
+  ).toBeVisible();
+  expect(writes).toEqual([
+    [
+      "external",
+      {
+        image_url: external.image_url,
+        source_url: external.image_url,
+        privacy_acknowledged: true,
+      },
+    ],
+    ["save-local-copy", null],
+  ]);
 });
 
 test.each([false, true])(

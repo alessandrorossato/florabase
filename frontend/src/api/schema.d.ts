@@ -14208,7 +14208,7 @@ export interface components {
             /** Api Version */
             api_version: number;
             /** Capabilities */
-            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "offline-actions" | "offline-details" | "demo-readonly")[];
+            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "identity-cover-copy" | "media-hide" | "offline-actions" | "offline-details" | "demo-readonly")[];
             /** Min Client Version */
             min_client_version: string;
             runtime_config: components["schemas"]["RuntimeConfigResponse"];

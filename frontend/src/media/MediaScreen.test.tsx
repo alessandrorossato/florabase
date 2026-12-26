@@ -12,6 +12,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import * as savedViewsApi from "../saved-views/api";
+import {
+  applyServerCapabilities,
+  resetServerCapabilities,
+} from "../mobile/capabilities";
 import { acquireTestAuth } from "../test/auth";
 import { tileRatio } from "./gallery";
 import { MediaScreen } from "./MediaScreen";
@@ -1893,6 +1897,21 @@ test("adding media and linking it ask before an outside click drops what was ent
   }
 });
 
+/** The Android app connected to a server of beta.18, before this function. */
+function olderServer() {
+  (globalThis as { Capacitor?: unknown }).Capacitor = {
+    isNativePlatform: () => true,
+  };
+  applyServerCapabilities({
+    capabilities: ["device-auth", "field-capture", "field-capture-drafts"],
+    serverVersion: "0.1.0-beta.18",
+  });
+}
+afterEach(() => {
+  resetServerCapabilities();
+  delete (globalThis as { Capacitor?: unknown }).Capacitor;
+});
+
 describe("hiding photos from the gallery (MEDIA-HIDE-001)", () => {
   const otherId = "01900000-0000-7000-8000-000000000913";
   /** A small server that keeps each photo's choice and applies the gallery filter. */
@@ -2058,5 +2077,26 @@ describe("hiding photos from the gallery (MEDIA-HIDE-001)", () => {
     expect((await screen.findAllByText(/Seller logo/)).length).toBeGreaterThan(
       0,
     );
+  });
+
+  test("the app offers no hiding on an older server, which refuses the choice", async () => {
+    olderServer();
+    library(asset({ title: "Fig tree" }));
+    window.history.replaceState(null, "", "#/media?visibility=hidden");
+    const user = userEvent.setup();
+    mount(<MediaScreen />);
+    await user.click(await screen.findByRole("link", { name: /Fig tree/ }));
+    const preview = await screen.findByRole("dialog");
+    await within(preview).findByRole("link", { name: "Open media details" });
+    expect(screen.queryByRole("button", { name: /gallery/i })).toBeNull();
+    expect(screen.queryByLabelText("Gallery")).toBeNull();
+    cleanup();
+
+    mount(<MediaScreen initialId={assetId} />);
+    expect(
+      await screen.findByRole("heading", { name: "Details" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /gallery/i })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Gallery" })).toBeNull();
   });
 });

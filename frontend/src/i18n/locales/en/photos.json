@@ -13,6 +13,7 @@
   "botanicalIdentityCover.coverSource": "Cover source",
   "botanicalIdentityCover.discardUnsavedCoverChanges": "Discard unsaved cover changes?",
   "botanicalIdentityCover.externalSavedLocally": "Florabase downloads the image when you save and keeps its own copy. If the download fails, nothing is saved. The source URL is kept for reference.",
+  "botanicalIdentityCover.externalSavedThenCopied": "Florabase saves the link, then downloads the image and keeps its own copy. The source URL is kept for reference.",
   "botanicalIdentityCover.florabaseCouldNotLoadThis": "Florabase could not load this identity’s cover.",
   "botanicalIdentityCover.florabaseCouldNotRemoveThis": "Florabase could not remove this cover image. Retry removal.",
   "botanicalIdentityCover.florabaseCouldNotSaveThis": "Florabase could not save this cover image.",

@@ -28,6 +28,7 @@ import {
   type BotanicalIdentityCover as Cover,
 } from "../botanical-identities/api";
 import { saveLocalCopy } from "../media/api";
+import { useServerCapability } from "../mobile/capabilities";
 import { useProtectedImage } from "./useProtectedImage";
 import { getT } from "../i18n";
 import { photosCatalog } from "../i18n/catalogs/photos";
@@ -109,6 +110,7 @@ export function BotanicalIdentityCover({
 }) {
   const auth = useAuth();
   const canWrite = useCanWrite();
+  const savesWithCopy = useServerCapability("identity-cover-copy");
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -228,7 +230,8 @@ export function BotanicalIdentityCover({
               // Required by the API; the browser no longer contacts the image host.
               privacy_acknowledged: true,
               // An image that cannot be downloaded saves nothing, so no dead photo is left.
-              save_local_copy: true,
+              // Older servers refuse the field: there the copy is a second request.
+              ...(savesWithCopy ? { save_local_copy: true } : {}),
             },
             csrfToken,
             capability,
@@ -238,6 +241,8 @@ export function BotanicalIdentityCover({
       setEditor(null);
       setCoverDirty(false);
       setNotice(t("botanicalIdentityCover.coverImageWasSaved"));
+      if (editor === "external" && !savesWithCopy && saved.media_asset_id)
+        await copyCover(saved.media_asset_id);
     } catch (saveFailure: unknown) {
       if (isExpectedAuthCancellation(saveFailure)) return;
       if (saveFailure instanceof ApiError && saveFailure.status === 401) {
@@ -261,7 +266,7 @@ export function BotanicalIdentityCover({
     }
   }
 
-  /** Store the image of an older cover that was saved as a link only. */
+  /** Store the image of a cover that is saved as a link only. */
   async function copyCover(mediaAssetId: string) {
     setPending(true);
     setError(null);
@@ -445,7 +450,9 @@ export function BotanicalIdentityCover({
                   )}
                 </Field>
                 <p className="field-help">
-                  {t("botanicalIdentityCover.externalSavedLocally")}
+                  {savesWithCopy
+                    ? t("botanicalIdentityCover.externalSavedLocally")
+                    : t("botanicalIdentityCover.externalSavedThenCopied")}
                 </p>
               </>
             )}

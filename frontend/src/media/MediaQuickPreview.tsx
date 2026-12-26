@@ -1,3 +1,4 @@
+import { useServerCapability } from "../mobile/capabilities";
 import { useEffect, useRef, useState } from "react";
 import { PhotoDialog } from "../photos/PhotosSection";
 import {
@@ -46,6 +47,7 @@ export function MediaQuickPreview({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
+  const canHide = useServerCapability("media-hide");
   const [visibilityError, setVisibilityError] = useState<string | null>(null);
   const [savedLocally, setSavedLocally] = useState(false);
   const saveInFlight = useRef(false);
@@ -144,7 +146,7 @@ export function MediaQuickPreview({
         >
           {t("mediaQuickPreview.openMediaDetails")}
         </a>
-        {canWrite && detail && !detail.deletion_pending && (
+        {canWrite && canHide && detail && !detail.deletion_pending && (
           <button
             type="button"
             className="button--secondary"

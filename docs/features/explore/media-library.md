@@ -170,7 +170,9 @@ of saved bytes only and retains URL, attribution, links, captions/order, primary
 A new identity cover from an address is saved together with its image: when the download fails, the
 form says so and neither the cover nor a MediaAsset is stored (`save_local_copy` in
 `PUT /botanical-identities/{id}/cover-image/external`). Without `save_local_copy` the API still stores
-the link alone, as before.
+the link alone, as before. The server announces this as the `identity-cover-copy` capability, and the
+hidden photos as `media-hide`. On a server without them, the Android app saves the cover and copies the
+image in a second request, and shows neither the **Gallery** filter nor the hide and show buttons.
 An absent copy leaves a placeholder and **Save local copy**. Identity covers follow
 the same rule on every page: a cover that is still only a link is never loaded from its host.
 

@@ -1,4 +1,5 @@
 import { useCanWrite } from "../auth/useCanWrite";
+import { useServerCapability } from "../mobile/capabilities";
 import { useShownHash } from "../shell/shownPage";
 import { DetailLoading } from "../components/CollectionUI";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
@@ -252,7 +253,9 @@ export function MediaScreen({
   const setTarget = (value: MediaTargetFilter | "") => {
     view.update("target", value);
   };
-  const visibility = view.state.visibility;
+  // Older servers keep no such choice, and their gallery shows every photo.
+  const canHide = useServerCapability("media-hide");
+  const visibility = canHide ? view.state.visibility : "shown";
   const setVisibility = (value: typeof visibility) => {
     view.update("visibility", value);
   };
@@ -830,29 +833,33 @@ export function MediaScreen({
                       ))}
                     </select>
                   </div>
-                  <div className="field">
-                    <label htmlFor="media-visibility">
-                      {t("mediaScreen.gallery")}
-                    </label>
-                    <select
-                      id="media-visibility"
-                      value={visibility}
-                      onChange={(event) => {
-                        setVisibility(event.target.value as typeof visibility);
-                        changeFilters();
-                      }}
-                    >
-                      <option value="shown">
-                        {t("mediaScreen.photosInTheGallery")}
-                      </option>
-                      <option value="hidden">
-                        {t("mediaScreen.hiddenPhotos")}
-                      </option>
-                      <option value="all">
-                        {t("mediaScreen.shownAndHidden")}
-                      </option>
-                    </select>
-                  </div>
+                  {canHide && (
+                    <div className="field">
+                      <label htmlFor="media-visibility">
+                        {t("mediaScreen.gallery")}
+                      </label>
+                      <select
+                        id="media-visibility"
+                        value={visibility}
+                        onChange={(event) => {
+                          setVisibility(
+                            event.target.value as typeof visibility,
+                          );
+                          changeFilters();
+                        }}
+                      >
+                        <option value="shown">
+                          {t("mediaScreen.photosInTheGallery")}
+                        </option>
+                        <option value="hidden">
+                          {t("mediaScreen.hiddenPhotos")}
+                        </option>
+                        <option value="all">
+                          {t("mediaScreen.shownAndHidden")}
+                        </option>
+                      </select>
+                    </div>
+                  )}
                 </>
               }
               activeFilters={[
@@ -1018,41 +1025,43 @@ export function MediaScreen({
                 {detail.kind === "external" &&
                   !detail.content_url &&
                   localCopy(detail)}
-                <section className="media-gallery-section">
-                  <h3>{t("mediaScreen.gallery")}</h3>
-                  <p>
-                    {detail.hidden_from_gallery
-                      ? t("mediaScreen.hiddenExplained")
-                      : t("mediaScreen.shownExplained")}
-                  </p>
-                  {canWrite && (
-                    <button
-                      type="button"
-                      className="button--secondary"
-                      disabled={pending || detail.deletion_pending}
-                      onClick={() => {
-                        const hidden = !detail.hidden_from_gallery;
-                        void action(
-                          async () => {
-                            await setMediaHidden(
-                              detail.id,
-                              hidden,
-                              token,
-                              capability,
-                            );
-                          },
-                          hidden
-                            ? t("mediaScreen.photoHidden")
-                            : t("mediaScreen.photoShownAgain"),
-                        );
-                      }}
-                    >
+                {canHide && (
+                  <section className="media-gallery-section">
+                    <h3>{t("mediaScreen.gallery")}</h3>
+                    <p>
                       {detail.hidden_from_gallery
-                        ? t("mediaScreen.showInGallery")
-                        : t("mediaScreen.hideFromGallery")}
-                    </button>
-                  )}
-                </section>
+                        ? t("mediaScreen.hiddenExplained")
+                        : t("mediaScreen.shownExplained")}
+                    </p>
+                    {canWrite && (
+                      <button
+                        type="button"
+                        className="button--secondary"
+                        disabled={pending || detail.deletion_pending}
+                        onClick={() => {
+                          const hidden = !detail.hidden_from_gallery;
+                          void action(
+                            async () => {
+                              await setMediaHidden(
+                                detail.id,
+                                hidden,
+                                token,
+                                capability,
+                              );
+                            },
+                            hidden
+                              ? t("mediaScreen.photoHidden")
+                              : t("mediaScreen.photoShownAgain"),
+                          );
+                        }}
+                      >
+                        {detail.hidden_from_gallery
+                          ? t("mediaScreen.showInGallery")
+                          : t("mediaScreen.hideFromGallery")}
+                      </button>
+                    )}
+                  </section>
+                )}
                 <h3>{t("mediaScreen.details")}</h3>
                 <Metadata asset={detail} />
                 {detail.content_url && !detail.deletion_pending && (
