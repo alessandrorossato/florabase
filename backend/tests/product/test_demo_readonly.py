@@ -663,3 +663,19 @@ def test_thumbnail_endpoints_skip_row_locks_only_in_demo_mode(
             assert "FOR UPDATE" not in compiled_sql
         else:
             assert "FOR UPDATE" in compiled_sql
+
+
+@pytest.mark.parametrize("demo", [True, False])
+def test_the_round_runs_with_the_server_but_not_in_the_demo(tmp_path: Path, demo: bool) -> None:
+    settings = _demo_settings(tmp_path, demo_readonly=demo)
+    _write_demo_marker(tmp_path)
+    looking = MagicMock()
+    with patch("florabase.main.get_settings", return_value=settings):
+        app = create_app()
+    app.dependency_overrides[get_settings] = lambda: settings
+    with (
+        patch("florabase.main.ArticleRound", return_value=looking),
+        TestClient(app, base_url="https://demo.example.org"),
+    ):
+        assert looking.start.called is not demo
+    looking.stop.assert_called_once()

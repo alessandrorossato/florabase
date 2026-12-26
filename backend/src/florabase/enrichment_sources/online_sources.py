@@ -20,6 +20,7 @@ from florabase.collection_photos.schemas import validate_external_cover_url
 from florabase.collection_photos.service import get_identity_cover
 from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.online_client import (
+    WIKIPEDIA_DELAY_FACTOR,
     OnlineHttpClient,
     OnlineSourceUnavailableError,
     run_async,
@@ -59,7 +60,7 @@ WIKIPEDIA_LICENCE_LABEL = "CC BY-SA 4.0"
 WIKIPEDIA_LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 
 # Full articles are heavier than the other calls, so they are spaced ten times wider.
-ARTICLE_DELAY_FACTOR = 10
+ARTICLE_DELAY_FACTOR = WIKIPEDIA_DELAY_FACTOR
 
 _WIKISITE_RE = re.compile(r"^([a-z]{2,3})wiki$")
 
@@ -635,6 +636,13 @@ class WikipediaOnlineSource:
             return changed
         if species_articles_service.picked_title(database, reader, lang) != picked:
             return SourceResult("linked")
+        if picked is not None and not species_articles_service.reads_page(
+            database, reader, lang, fetched.page_id
+        ):
+            # The picked page now redirects to another article: keep the text the owner chose.
+            return SourceResult(
+                "not_found", "article_not_found", "The article you picked now leads to another one."
+            )
         species_articles_service.save_article(
             database, reader, fetched, retrieved_at=datetime.now(UTC)
         )

@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import and_, case, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.enrichment_sources import service
@@ -35,6 +35,9 @@ logger = logging.getLogger(__name__)
 SPECIES_PER_DAY = 50
 CHECK_AGAIN_AFTER = timedelta(days=90)
 RETRY_AFTER = timedelta(days=7)
+# A service still refusing after the job's own waits. Kept in the database, so a restart cannot
+# shorten it.
+REFUSED_PAUSE = timedelta(days=1)
 
 START_DELAY_SECONDS = 300.0
 PAUSE_SECONDS = 60.0
@@ -46,7 +49,6 @@ IDLE_SECONDS = 3600.0
 class DueSpecies:
     identity_id: UUID
     keys: tuple[str, ...]
-    has_article: bool
 
 
 def next_due(database: Session, *, now: datetime) -> DueSpecies | None:
@@ -62,6 +64,13 @@ def next_due(database: Session, *, now: datetime) -> DueSpecies | None:
     )
     if (checked_today or 0) >= SPECIES_PER_DAY:
         return None
+    refused = select(state.identity_id).where(
+        state.source_key.in_(("wikidata", "wikipedia")),
+        state.reason_code == "rate_limited",
+        state.checked_at > now - REFUSED_PAUSE,
+    )
+    if database.scalar(select(refused.exists())):
+        return None
 
     saved = (
         select(
@@ -74,10 +83,19 @@ def next_due(database: Session, *, now: datetime) -> DueSpecies | None:
         .group_by(IdentityArticle.botanical_identity_id, IdentityArticle.scientific_name)
         .subquery()
     )
-    row = database.execute(
+    item = aliased(EnrichmentSourceState)
+    # "No Wikidata item" says nothing about Wikipedia when Wikidata itself gave no answer.
+    unanswered = and_(
+        state.reason_code.is_not_distinct_from("wikidata_item_missing"),
+        or_(item.status.is_(None), item.status.in_(("unavailable", "failed"))),
+    )
+    candidates = database.execute(
         select(BotanicalIdentity, saved.c.oldest)
         .outerjoin(
             state, and_(state.identity_id == BotanicalIdentity.id, state.source_key == "wikipedia")
+        )
+        .outerjoin(
+            item, and_(item.identity_id == BotanicalIdentity.id, item.source_key == "wikidata")
         )
         .outerjoin(
             saved,
@@ -95,7 +113,10 @@ def next_due(database: Session, *, now: datetime) -> DueSpecies | None:
                 state.checked_at.is_(None),
                 state.checked_at
                 <= case(
-                    (state.status == "not_found", now - CHECK_AGAIN_AFTER),
+                    (
+                        and_(state.status == "not_found", ~unanswered),
+                        now - CHECK_AGAIN_AFTER,
+                    ),
                     else_=now - RETRY_AFTER,
                 ),
             ),
@@ -105,21 +126,16 @@ def next_due(database: Session, *, now: datetime) -> DueSpecies | None:
             state.checked_at.asc().nulls_first(),
             BotanicalIdentity.id,
         )
-        .limit(1)
-    ).first()
-    if row is None:
-        return None
-    identity, oldest = row
-    runnable = service.runnable_online_source_keys(database, identity.id)
-    # Wikipedia starts from the Wikidata item of the present name.
-    wanted = (
-        {"wikipedia"}
-        if current_wikidata_item(database, identity) is not None
-        else {"wikidata", "wikipedia"}
     )
-    return DueSpecies(
-        identity.id, tuple(key for key in runnable if key in wanted), oldest is not None
-    )
+    for identity, oldest in candidates:
+        if current_wikidata_item(database, identity) is not None:
+            return DueSpecies(identity.id, ("wikipedia",))
+        # Wikipedia starts from the Wikidata item of the present name.
+        if "wikidata" in service.runnable_online_source_keys(database, identity.id):
+            return DueSpecies(identity.id, ("wikidata", "wikipedia"))
+        if oldest is not None:
+            return DueSpecies(identity.id, ("wikipedia",))  # An article the owner picked.
+    return None
 
 
 class ArticleRound:
@@ -136,6 +152,7 @@ class ArticleRound:
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
+        service.allow_automatic_lookups()
         self._thread = threading.Thread(target=self._run, name="article-round", daemon=True)
         self._thread.start()
 
@@ -171,7 +188,7 @@ class ArticleRound:
             scheduled_keys=due.keys,
             only_keys=due.keys,
             article_max_age=CHECK_AGAIN_AFTER,
-            articles_only=due.has_article,
+            automatic=True,
         )
         if job is None:
             return PAUSE_SECONDS

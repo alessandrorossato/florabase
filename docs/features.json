@@ -2053,7 +2053,7 @@
       "acceptance_criteria": [
         "With online enrichment on, the server looks up one species at a time through the existing serial worker, species without an article first, then articles saved more than 90 days ago; the pauses between requests and every Retry-After are honoured",
         "At most 50 species are checked in 24 hours, lookups the owner asked for included, across restarts; a failed species waits 7 days, one without an article 90 days, and an unreachable service pauses the whole round",
-        "The owner's notes, picked articles and a cleared profile description are never changed by a refresh, and a failed refresh keeps the saved article",
+        "The owner's notes, profile descriptions and choice of article are never changed by the round, and a failed refresh keeps the saved article",
         "Nothing is requested when online enrichment or Wikipedia is off, for excluded identities, or on a read-only demo; Settings and the guide say what is looked up and how to stop it"
       ],
       "dependencies": [

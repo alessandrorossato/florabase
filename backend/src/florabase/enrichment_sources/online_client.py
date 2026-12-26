@@ -22,6 +22,8 @@ from florabase.core.outbound import online_user_agent
 
 MAX_RESPONSE_BYTES = 1_000_000
 DEFAULT_REQUEST_DELAY_SECONDS = 0.2
+# Wikipedia pages are far apart: this many times the normal delay, whatever their language.
+WIKIPEDIA_DELAY_FACTOR = 10
 # Used when a service answers 429 without saying how long to wait.
 DEFAULT_COOLDOWN_SECONDS = 60.0
 
@@ -61,6 +63,11 @@ _HOSTS: dict[str, _HostState] = {}
 _HOSTS_LOCK = Lock()
 
 
+def _service_of(host: str) -> str:
+    """Every language of Wikipedia is one service: they share pauses and cooldowns."""
+    return "wikipedia.org" if host.endswith(".wikipedia.org") else host
+
+
 def reset_host_limits() -> None:
     """Forget every pause and cooldown (for tests)."""
     with _HOSTS_LOCK:
@@ -84,6 +91,7 @@ def parse_retry_after(value: str | None) -> float:
 
 
 def _start_cooldown(host: str, retry_after: str | None) -> None:
+    host = _service_of(host)
     until = time.monotonic() + parse_retry_after(retry_after)
     with _HOSTS_LOCK:
         state = _HOSTS.setdefault(host, _HostState())
@@ -99,6 +107,7 @@ def cooldown_seconds() -> float:
 
 def _reserve_request(host: str, interval: float) -> float:
     """Take the next slot for a host; returns the seconds to wait before using it."""
+    host = _service_of(host)
     now = time.monotonic()
     with _HOSTS_LOCK:
         state = _HOSTS.setdefault(host, _HostState())
@@ -198,8 +207,9 @@ class OnlineHttpClient:
     ) -> dict[str, object] | None:
         """Fetch JSON over HTTPS; returns None on 404 or disallowed redirect.
 
-        ``host_interval_seconds`` spaces requests to the same host across the whole process, for
-        heavier calls. A host that answered 429 is not asked again until its Retry-After is over.
+        ``host_interval_seconds`` spaces requests to the same service across the whole process,
+        for heavier calls; Wikipedia always has its own pause.
+        A service that answered 429 is not asked again until its Retry-After is over.
         """
         headers = {
             "Accept": "application/json",
@@ -218,7 +228,11 @@ class OnlineHttpClient:
                 cookies=httpx.Cookies(),
             ) as client:
                 while True:
-                    wait = _reserve_request(httpx.URL(current_url).host, host_interval_seconds)
+                    host = httpx.URL(current_url).host
+                    interval = host_interval_seconds
+                    if _service_of(host) == "wikipedia.org":
+                        interval = max(interval, self._min_interval * WIKIPEDIA_DELAY_FACTOR)
+                    wait = _reserve_request(host, interval)
                     if wait > 0:
                         await asyncio.sleep(wait)
                     if self._last_request_at is not None and self._min_interval > 0:

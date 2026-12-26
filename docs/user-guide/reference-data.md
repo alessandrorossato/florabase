@@ -111,8 +111,10 @@ the tab makes no request, and the app can show it offline.
 You do not have to ask for it. While the server runs, Florabase looks up one species at a time: first
 those without an article, then those whose article was saved more than 90 days ago. It checks at most 50
 species a day, pauses between requests, and waits when Wikipedia asks it to. After a failure it tries that
-species again a week later; when Wikipedia has no article, after 90 days. For a species you added before
-you turned online enrichment on, it can also add missing common names and an empty profile description.
+species again a week later; when Wikipedia has no article, after 90 days. The species must have a link
+to World Flora Online or GBIF, because that is how Florabase finds its article. For a species that was
+never looked up online, it also adds missing common names. It never changes the profile description,
+your notes, or which article you picked.
 Switching off **Wikipedia** in **Settings → Data sources → Automatic sources** stops it for the whole
 collection, and excluding Wikipedia on the **Reference** tab stops it for one identity.
 
@@ -125,7 +127,7 @@ goes back. When you choose several languages in **Settings → Data sources → 
 Languages**, Florabase saves the article in each of them when one exists, and shows an **Article
 language** switch at the top of **About** whenever a species has more than one. Saved languages
 switch at once, offline too; a language added later is fetched when you press its button or on the
-next refresh. Nothing is translated by a machine.
+next refresh or automatic check. Nothing is translated by a machine.
 
 **Where it belongs** explains the order, the family and the genus in a sentence or two each. It
 needs a confirmed World Flora Online link. For an identity you already had, press **Refresh all

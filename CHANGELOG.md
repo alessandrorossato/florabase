@@ -21,8 +21,9 @@ to know.
 - **About fills itself (`ENRICHMENT-002`):** with online enrichment on, Florabase now gets the Wikipedia
   articles of the species you already have, without you opening each one, and looks for a newer version
   every 90 days. It asks for one species at a time and at most 50 a day, and waits when Wikipedia asks it
-  to. Your notes and the articles you picked stay yours. If you do not want it, switch off
-  **Wikipedia** in **Settings → Data sources → Automatic sources**.
+  to. A species needs a World Flora Online or GBIF link; one never looked up online also gets missing
+  common names. Your notes, descriptions and picked articles stay as they are. If you do not want it,
+  switch off **Wikipedia** in **Settings → Data sources → Automatic sources**.
 
 ### Changed
 

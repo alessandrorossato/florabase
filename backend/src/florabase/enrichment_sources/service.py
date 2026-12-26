@@ -441,6 +441,12 @@ def _get_online_worker_locked() -> ThreadPoolExecutor:
     return _ONLINE_WORKER
 
 
+def allow_automatic_lookups() -> None:
+    """The server is starting: forget the shutdown of an earlier one in this process."""
+    with _ONLINE_QUEUE_LOCK:
+        _ONLINE_STOP.clear()
+
+
 def shutdown_online_worker() -> None:
     """Cancel queued online enrichment jobs without blocking process shutdown."""
     global _ONLINE_WORKER
@@ -532,7 +538,7 @@ def _run_serialized_online_job(
             keys = None if keys is None else _in_order({*keys, *asked.keys})
             scheduled = _in_order({*scheduled, *asked.keys})
             max_age = _strictest(max_age, asked.max_age)
-            articles_only = False
+            articles_only = articles_only and "wikipedia" not in asked.keys
             asked_at = asked_at if asked.max_age is None else datetime.now(UTC)
         while True:
             outcomes = run_online_sources_background(
@@ -565,7 +571,7 @@ def _run_serialized_online_job(
             if asked := _take_asked(worker, identity_id, done=not due):
                 due.update(asked.keys)
                 max_age = _strictest(max_age, asked.max_age)
-                articles_only = False
+                articles_only = articles_only and "wikipedia" not in asked.keys
                 asked_at = asked_at if asked.max_age is None else datetime.now(UTC)
             if not due:
                 break
@@ -590,10 +596,16 @@ def submit_online_sources_background(
     scheduled_keys: tuple[str, ...] = (),
     only_keys: tuple[str, ...] | None = None,
     article_max_age: timedelta | None = None,
-    articles_only: bool = False,
+    automatic: bool = False,
 ) -> Future[None] | None:
-    """Submit one online enrichment run to the process-wide serial worker."""
+    """Submit one online enrichment run to the process-wide serial worker.
+
+    An ``automatic`` run only saves articles, never joins what the owner asked for, and does not
+    start once the server is shutting down.
+    """
     with _ONLINE_QUEUE_LOCK:
+        if automatic and (_ONLINE_STOP.is_set() or identity_id in _PENDING_ONLINE_IDS):
+            return None
         if identity_id in _PENDING_ONLINE_IDS:
             # One job per identity: the one queued or running takes this request over.
             asked = _ASKED_MEANWHILE.setdefault(identity_id, _Asked())
@@ -617,7 +629,7 @@ def submit_online_sources_background(
                 scheduled_keys=scheduled_keys,
                 only_keys=only_keys,
                 article_max_age=article_max_age,
-                articles_only=articles_only,
+                articles_only=automatic,
             )
         except Exception:
             _PENDING_ONLINE_IDS.discard(identity_id)

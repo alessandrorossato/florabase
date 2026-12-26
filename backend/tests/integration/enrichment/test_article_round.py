@@ -146,6 +146,89 @@ def test_a_picked_article_is_updated_and_never_swapped(
     assert (article["title"], article["chosen"]) == ("Japanese maple", True)
 
 
+def test_a_picked_page_that_now_leads_elsewhere_keeps_its_text(
+    step: Step, browser: _Browser, wikipedia: _Wikipedia, database_connection: Connection
+) -> None:
+    about._switch_on(browser)
+    identity = browser.create("Acer palmatum")
+    wikipedia.pages["en", "Japanese maple"] = 77
+    about._choose(browser, identity, "Japanese maple")
+    before = browser.about(identity)
+    _age(database_connection, 91)
+    wikipedia.pages["en", "Japanese maple"] = 4242
+    wikipedia.text = "Another article."
+    step()
+    assert browser.about(identity)["article"]["introduction"] == before["article"]["introduction"]
+    assert browser.about(identity)["article"]["title"] == "Japanese maple"
+
+
+@pytest.mark.parametrize(("status", "days"), [("unavailable", 7), ("not_found", 90)])
+def test_no_answer_from_wikidata_is_not_the_same_as_no_article(
+    step: Step, browser: _Browser, database_connection: Connection, status: str, days: int
+) -> None:
+    identity = browser.create("Acer palmatum")
+    about._switch_on(browser)
+    for key, outcome, reason in (
+        ("wikidata", status, "no_match_found"),
+        ("wikipedia", "not_found", "wikidata_item_missing"),
+    ):
+        about._sql(
+            database_connection,
+            "INSERT INTO enrichment_source_states "
+            "(identity_id, source_key, status, reason_code, checked_at) "
+            f"VALUES ('{identity}', '{key}', '{outcome}', '{reason}', now())",
+        )
+
+    def looked_up_after(age: int) -> bool:
+        about._sql(
+            database_connection,
+            f"UPDATE enrichment_source_states SET checked_at = now() - interval '{age}d'",
+        )
+        with Session(bind=database_connection) as database:
+            return next_due(database, now=datetime.now(UTC)) is not None
+
+    assert not looked_up_after(days - 1)
+    assert looked_up_after(days + 1)
+
+
+def test_without_wikidata_an_unknown_species_waits_for_it(
+    step: Step, browser: _Browser, wikipedia: _Wikipedia, database_connection: Connection
+) -> None:
+    identity = browser.create("Acer palmatum")
+    about._switch_on(browser)
+    about._sql(
+        database_connection,
+        "UPDATE application_settings SET disabled_enrichment_sources = '{wikidata}'",
+    )
+    assert step() == IDLE_SECONDS
+    assert _state(browser, identity)["status"] is None
+    about._sql(
+        database_connection, "UPDATE application_settings SET disabled_enrichment_sources = '{}'"
+    )
+    assert step() == PAUSE_SECONDS
+    assert len(wikipedia.calls) == 1
+
+
+def test_a_service_that_kept_refusing_is_left_alone_for_a_day(
+    step: Step, browser: _Browser, wikipedia: _Wikipedia, database_connection: Connection
+) -> None:
+    refused = browser.create("Acer palmatum")
+    browser.create("Acer rubrum")
+    about._switch_on(browser)
+    insert = (
+        "INSERT INTO enrichment_source_states "
+        "(identity_id, source_key, status, reason_code, checked_at) "
+        f"VALUES ('{refused}', 'wikipedia', 'unavailable', 'rate_limited', now())"
+    )
+    about._sql(database_connection, insert)
+    assert step() == IDLE_SECONDS  # Also when a restart has forgotten the pause.
+    about._sql(
+        database_connection,
+        "UPDATE enrichment_source_states SET checked_at = now() - interval '25h'",
+    )
+    assert step() == PAUSE_SECONDS
+
+
 def test_a_failure_stops_the_round_and_the_species_waits_a_week(
     step: Step, browser: _Browser, wikipedia: _Wikipedia, database_connection: Connection
 ) -> None:
