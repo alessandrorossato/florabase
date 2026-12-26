@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.1.0-beta.19",
+      "date": "2026-12-27",
+      "highlights": [
+        {
+          "title": "Your plants without a connection",
+          "body": "The Android app keeps your collection on the phone. In the garden without signal you can open any plant, write in the journal, log care and complete activities."
+        },
+        {
+          "title": "Every page within reach",
+          "body": "The phone bar has Today, Collection, Record, Activity and Explore. Suppliers, orders and spending are in Collection; settings and help are behind the person button."
+        },
+        {
+          "title": "Articles that arrive by themselves",
+          "body": "With online enrichment on, the Wikipedia articles of species you already have arrive a few at a time. Your notes never change, and Florabase keeps to the articles you picked."
+        },
+        {
+          "title": "Where a species was introduced",
+          "body": "Beside the native countries, a species linked to Kew also lists where it was introduced. Its Kew synonyms are shown, and you can search by them."
+        },
+        {
+          "title": "A tidier photo gallery",
+          "body": "Hide a photo from Explore, Media without deleting it. Images on a supplier's page, mostly logos, are now hidden from the start, also the ones you already have."
+        },
+        {
+          "title": "Native ranges with less work",
+          "body": "Florabase links the right Kew name by itself more often, and Add all adds the countries of a whole area at once."
+        }
+      ]
+    },
+    {
       "version": "0.1.0-beta.18",
       "date": "2026-12-26",
       "highlights": [

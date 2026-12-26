@@ -317,8 +317,8 @@ existing `v0.1.0-beta.17` PostgreSQL 18 cluster automatically on first start wit
    syncing and renaming to `19/docker`, and printing where the old PG 18 folder and verified dump
    are kept. Any custom `postgresql.conf`, `pg_hba.conf`, extra databases, extra roles, or
    `ALTER DATABASE/ROLE SET` settings are named in warnings and remain in `18/docker`.
-4. **Updating from before `v0.1.0-beta.17`.** Installations older than `v0.1.0-beta.17` must update
-   to `v0.1.0-beta.17` first (so `alembic_version` reaches the accepted revision before
+4. **Updating from before `v0.1.0-beta.17`.** `v0.1.0-beta.15` and `v0.1.0-beta.16` must
+   update to `v0.1.0-beta.17` first, and older versions one release at a time up to it (so `alembic_version` reaches the accepted revision before
    converting). Temporarily pin the three `image:` lines in `compose.yaml` to `v0.1.0-beta.17`
    (these images remain published on GHCR), deploy once until healthy, then switch back to
    `:latest`:
@@ -344,7 +344,7 @@ existing `v0.1.0-beta.17` PostgreSQL 18 cluster automatically on first start wit
 - **Later, keeping data entered on PostgreSQL 19:** take a [paired backup](#paired-backup) on
   PostgreSQL 19, then restore it into a fresh empty data folder with the three `v0.1.0-beta.17`
   images using [Isolated restore](#isolated-restore). This works only while both releases share
-  the same Alembic schema head.
+  the same Alembic schema head: from `v0.1.0-beta.18` it does, from `v0.1.0-beta.19` it does not.
 
 ## Paired backup
 
@@ -609,8 +609,8 @@ folder stay as they are. Delete them only after verifying an off-host backup.
 ## Known limitations of this beta
 
 - linux/arm64 images are new and not yet proven on a real installation ([ARM hosts](#arm-hosts-linuxarm64)).
-- Upgrades go from the exact previous release; skipping a release requires installing each one in
-  turn or restoring a backup.
+- Upgrades normally go from the previous release (`v0.1.0-beta.19` also accepts `v0.1.0-beta.17`). From
+  anything older, install each release in turn or restore a backup.
 - The first owner password stays in the stack environment (and `florabase-backend`'s container
   configuration) until you remove it; `florabase-start` scrubs it from the `uvicorn` process
   environment before serving requests.

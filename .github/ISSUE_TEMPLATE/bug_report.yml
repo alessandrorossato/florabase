@@ -17,7 +17,7 @@ body:
     attributes:
       label: Florabase version
       description: Shown in Settings → About, or in the first lines of the `backend` log.
-      placeholder: 0.1.0-beta.18
+      placeholder: 0.1.0-beta.19
     validations:
       required: true
   - type: dropdown
@@ -37,7 +37,7 @@ body:
     attributes:
       label: Browser or phone
       description: Browser and version, installed web app, or Android app version and Android version.
-      placeholder: Firefox 150 on Linux / Android app 0.1.0-beta.18 on Android 16
+      placeholder: Firefox 150 on Linux / Android app 0.1.0-beta.19 on Android 16
     validations:
       required: true
   - type: input

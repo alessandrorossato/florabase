@@ -7,6 +7,26 @@ to know.
 
 ## Unreleased
 
+## v0.1.0-beta.19 — 2026-12-27
+
+Prerelease of the private beta series: changes since `v0.1.0-beta.18`. The database is upgraded by itself on the
+first start (Alembic `20261224_0066` → `20261226_0068`: `20261226_0067_offline_actions` and
+`20261226_0068_media_hidden_from_gallery`). PostgreSQL stays at 19.0, with the new packaging revision
+`19.0-alpine3.25-florabase.3`. `compose.yaml` works unchanged (still `:latest` tags); only its opening comment
+names ARM. Take it from the `v0.1.0-beta.19` tag, not from `main`.
+
+**Upgrading from `v0.1.0-beta.18`:** take a [paired backup](docs/operate/installation.md#paired-backup) and copy
+it off the host. Then run an update (pull and redeploy) in your Compose manager, for all three images together.
+No new settings are required. To go back to beta.18, restore that backup: beta.18 does not open the upgraded
+database. Android: update the app from the GitHub Release (Obtainium with prereleases included), and **update
+the server first**: with an older server the new app hides what that server cannot do.
+
+**Upgrading from `v0.1.0-beta.17`:** you can go straight to this version. The first start also
+[converts the database to PostgreSQL 19](docs/operate/installation.md#postgresql-18-to-19-automatic-conversion):
+check the free space described there and do not interrupt it. **From `v0.1.0-beta.15`
+or `v0.1.0-beta.16`**, install `v0.1.0-beta.17` first. **From an older version**, install each release in turn up
+to `v0.1.0-beta.17`: a release refuses a database it does not know and leaves it unchanged.
+
 ### Added
 
 - **ARM computers (`MULTIARCH-002`):** the images now also run on 64-bit ARM, such as a Raspberry Pi 4 or 5 with
@@ -15,7 +35,8 @@ to know.
 - **Your collection without a connection (`OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`):** the Android app now
   keeps your whole collection on the phone, with small photos, and updates it by itself. Without a
   connection you can open any plant, write journal entries, log care for plants or a whole place, and
-  complete activities; everything is sent once when Florabase reconnects. **You and this app → Offline
+  complete activities; everything is sent once when Florabase reconnects. An open browser tab also keeps
+  these entries until the connection returns. **You and this app → Offline
   copy** shows its age and switches it off. The copy is not encrypted: keep a screen lock on the phone. The
   database is upgraded (migration `0067`).
 - **Kew WCVP synonyms and introduced countries (`ENRICHMENT-011`):** identities linked to Kew WCVP
@@ -31,7 +52,8 @@ to know.
   articles of the species you already have, without you opening each one, and looks for a newer version
   every 90 days. It asks for one species at a time and at most 50 a day, and waits when Wikipedia asks it
   to. A species needs a World Flora Online or GBIF link; one never looked up online also gets missing
-  common names. Your notes, descriptions and picked articles stay as they are. If you do not want it,
+  common names. Your notes and descriptions stay as they are, and a picked article stays your
+  choice: only its newer versions arrive. If you do not want it,
   switch off **Wikipedia** in **Settings → Data sources → Automatic sources**.
 
 - **Photos you do not want in the gallery (`MEDIA-HIDE-001`):** open a photo in **Explore → Media** and
@@ -44,7 +66,7 @@ to know.
 
 - **Every screen without the More list (`SHELL-NAV-001`):** the phone bar is now **Today**, **Collection**,
   **Record**, **Activity** and **Explore**. **Suppliers**, **Orders**, **Acquisitions** and **Spending** are
-  in **Collection**. The person button at the top right opens connection, light or dark, settings, help and
+  in **Collection**, and the **Sourcing** area is gone on every screen. The person button at the top right opens connection, light or dark, settings, help and
   sign out. On tablets the side panel starts closed.
 - **About arranges French, German and Spanish articles too (`ENRICHMENT-012`):** sections of Wikipedia
   articles in these languages are now sorted by topic, as in English and Italian, and lists of links are
