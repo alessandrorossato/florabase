@@ -160,11 +160,11 @@ export function NativeRangeAreas({
     ...open.map((area) => ({ area: current(area), closed: false })),
     ...settled.map((area) => ({ area, closed: true })),
   ].sort((a, b) => a.area.name.localeCompare(b.area.name));
-  // Two areas may name the same country.
+  // Not the areas already answered with some of their countries. Two may name the same country.
   const everyCountry = [
     ...new Map(
-      rows
-        .flatMap(({ area }) => area.countries)
+      open
+        .flatMap((area) => current(area).countries)
         .map((country) => [country.place_id, country]),
     ).values(),
   ];
@@ -189,7 +189,7 @@ export function NativeRangeAreas({
       {rows.length > 0 && (
         <>
           <p className="field-help">{t("nativeRangeAreas.help")}</p>
-          {rows.length > 1 && everyCountry.length > 1 && (
+          {open.length > 1 && everyCountry.length > 1 && (
             <div className="range-areas__actions">
               <button
                 type="button"

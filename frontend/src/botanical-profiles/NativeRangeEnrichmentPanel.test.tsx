@@ -735,3 +735,33 @@ test("a confirmed name without places says so and closes the search results", as
   ).toBeVisible();
   expect(screen.queryByRole("radio")).not.toBeInTheDocument();
 });
+
+test("an older server without link targets still lets accepted names be chosen", async () => {
+  const { fetch, user } = setupNames(
+    [
+      taxon,
+      {
+        ...taxon,
+        external_id: "101",
+        status: "Synonym",
+        accepted_id: "900",
+        accepted_name: "Other species",
+      },
+      { ...taxon, external_id: "102", accepted_id: "102", rank: "Genus" },
+    ],
+    { scientificName: "Fixture species" },
+  );
+  const choices = await screen.findAllByRole("radio");
+  expect(choices[0]).toBeChecked();
+  expect(choices[1]).toBeDisabled();
+  expect(choices[2]).toBeDisabled();
+  expect(
+    screen.getByText(/Search for its accepted name: Other species/),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Confirm this taxon" }));
+  await screen.findByText(/Kew name confirmed/);
+  const call = fetch.mock.calls.find(([, init]) => init?.method === "PUT");
+  expect(JSON.parse(requestBody(call?.[1]?.body))).toMatchObject({
+    external_id: "100",
+  });
+});

@@ -23,7 +23,12 @@ const ukraine: RangeArea = {
 
 async function openManager(
   first: RangeArea = ukraine,
-  options: { others?: RangeArea[]; failOn?: string; recorded?: string } = {},
+  options: {
+    others?: RangeArea[];
+    failOn?: string;
+    recorded?: string;
+    stillOpen?: RangeArea[];
+  } = {},
 ) {
   const { auth } = await acquireTestAuth({
     session: {
@@ -56,7 +61,7 @@ async function openManager(
       path === `${base}/profile/native-ranges` &&
       init?.method === "POST"
     ) {
-      areas = [];
+      areas = options.stillOpen ?? [];
       const id = (body as { geographic_place_id: string }).geographic_place_id;
       status =
         id === options.failOn ? 503 : id === options.recorded ? 409 : 201;
@@ -333,4 +338,34 @@ test("a country recorded meanwhile does not stop the others", async () => {
   expect(screen.getByText("Europe / Serbia")).toBeVisible();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(writes).toHaveLength(2);
+});
+
+test("the button for every area leaves out an area already answered", async () => {
+  const caucasus: RangeArea = {
+    ...balkans,
+    key: "TCS",
+    name: "Transcaucasus",
+    countries: [
+      { place_id: "am", name: "Armenia" },
+      { place_id: "ge", name: "Georgia" },
+    ],
+  };
+  const { user, writes } = await openManager(balkans, {
+    others: [ukraine, caucasus],
+    stillOpen: [ukraine, caucasus],
+  });
+  await user.click(screen.getByRole("button", { name: "Add Croatia" }));
+  // Serbia can still be added by itself, but it is no longer part of the general button.
+  await user.click(
+    await screen.findByRole("button", {
+      name: "Add all countries of these areas (3)",
+    }),
+  );
+  await waitFor(() => {
+    expect(writes).toHaveLength(4);
+  });
+  expect(writes).not.toContainEqual({ geographic_place_id: "rs" });
+  expect(
+    await screen.findByRole("button", { name: "Add Serbia" }),
+  ).toBeVisible();
 });

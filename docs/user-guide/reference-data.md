@@ -62,13 +62,16 @@ to the manual proposal rule ([ADR 0016](../decisions/0016-catalog-auto-enrichmen
 - Because you explicitly picked the WFO taxon for a brand-new identity, Florabase confirms its WFO
   link automatically (synonyms resolve to their accepted WFO taxon, and cultivars are never created
   from the catalogue).
-- If the local Kew WCVP v16 index is installed and the deterministic matcher finds a unique, exact,
+- If the local Kew WCVP v16 index is installed and the deterministic matcher finds an exact,
   conflict-free accepted match, Florabase links WCVP and — when **Fill from local reference data**
   is kept enabled — applies mappable native places (when empty) and fills **Origin & distribution**
   (when empty and available in WCVP) with full provenance.
-- Ambiguous, conflicting, unmapped, or higher-rank WCVP cases never guess: the identity is still
+- When Kew lists the name more than once, Florabase links it only if exactly one of those entries is
+  accepted and its name and author agree with the WFO taxon.
+- Other ambiguous, conflicting, unmapped, or higher-rank WCVP cases never guess: the identity is still
   created with its confirmed WFO link and marked with a **Needs review** badge whenever WCVP v16 is
-  ready, so you can review and confirm WCVP manually.
+  ready, so you can choose the Kew name yourself: **Choose the Kew name** opens the search
+  with the plant's name filled in.
 - Existing identities with the same scientific name are never duplicated or overwritten; they appear
   as conflicts with an optional **Link this identity instead** action.
 - Every link or applied range can be undone at any time with the standard **Unlink WFO**, **Unlink

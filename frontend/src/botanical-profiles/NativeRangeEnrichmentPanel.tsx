@@ -485,9 +485,14 @@ export function NativeRangeEnrichmentPanel({
                                 })
                               : taxon.accepted_id === taxon.external_id
                                 ? t("nativeRangeEnrichmentPanel.rankNotLinked")
-                                : t(
-                                    "nativeRangeEnrichmentPanel.noAcceptedName",
-                                  )}
+                                : taxon.accepted_name
+                                  ? t(
+                                      "nativeRangeEnrichmentPanel.searchAcceptedName",
+                                      { name: taxon.accepted_name },
+                                    )
+                                  : t(
+                                      "nativeRangeEnrichmentPanel.noAcceptedName",
+                                    )}
                           </small>
                         )}
                       </span>

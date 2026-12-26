@@ -152,6 +152,7 @@
   "nativeRangeEnrichmentPanel.reviewExactTaxonUpTo": "Review exact taxon · up to 25 results",
   "nativeRangeEnrichmentPanel.reviewPending": "Review pending",
   "nativeRangeEnrichmentPanel.reviewSourceRange": "Review source range",
+  "nativeRangeEnrichmentPanel.searchAcceptedName": "Not an accepted name in Kew. Search for its accepted name: {name}",
   "nativeRangeEnrichmentPanel.searchWcvpTaxa": "Search WCVP taxa",
   "nativeRangeEnrichmentPanel.sha256": "SHA-256: {checksum}",
   "nativeRangeEnrichmentPanel.showSimilarNames": "{count, plural, one {Show # name that starts the same way} other {Show # names that start the same way}}",

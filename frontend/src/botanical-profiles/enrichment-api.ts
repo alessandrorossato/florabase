@@ -86,17 +86,30 @@ export function getRangeSource(
     { capability, signal },
   );
 }
-export function searchWcvpTaxa(
+const LINKABLE_RANKS = ["Species", "Subspecies", "Variety", "Form"];
+
+/** Servers before beta.19 send no `link_target`: there only an accepted name links, to itself. */
+function withLinkTarget(taxon: WcvpTaxon): WcvpTaxon {
+  if (taxon.link_target !== undefined) return taxon;
+  const linkable =
+    taxon.status === "Accepted" &&
+    taxon.accepted_id === taxon.external_id &&
+    LINKABLE_RANKS.includes(taxon.rank);
+  return { ...taxon, link_target: linkable ? taxon : null };
+}
+
+export async function searchWcvpTaxa(
   identity: string,
   query: string,
   capability: ProtectedRequestCapability,
   signal?: AbortSignal,
   version: WcvpVersion = DEFAULT_WCVP_VERSION,
 ) {
-  return requestJson<WcvpTaxon[]>(
+  const taxa = await requestJson<WcvpTaxon[]>(
     `${path(identity)}/taxa?q=${encodeURIComponent(query)}${version === DEFAULT_WCVP_VERSION ? "" : `&version=${version}`}`,
     { capability, signal },
   );
+  return taxa.map(withLinkTarget);
 }
 export function confirmWcvpTaxon(
   identity: string,
