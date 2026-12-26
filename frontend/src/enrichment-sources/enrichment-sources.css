@@ -286,6 +286,8 @@
   }
   @media (max-width: 48rem), (any-pointer: coarse) {
     .enrichment-popover__close {
+      display: grid;
+      place-items: center;
       min-inline-size: var(--control-height-touch);
     }
     .enrichment-popover__link {
