@@ -88,3 +88,19 @@ test("rail and Settings share one control and keep palette, appearance and statu
   await user.click(screen.getAllByRole("radio", { name: "System" })[0]);
   expect(screen.getByRole("status")).toHaveTextContent(/System · currently/);
 });
+
+test("the rail shows icons with accessible names; Settings adds the visible words", () => {
+  const { unmount } = render(<ThemeControl />);
+  for (const name of ["System", "Light", "Dark"]) {
+    const radio = screen.getByRole("radio", { name });
+    expect(radio.textContent).toBe("");
+    expect(radio.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  }
+  unmount();
+  render(<AppearanceSettings />);
+  for (const name of ["System", "Light", "Dark"]) {
+    const radio = screen.getByRole("radio", { name });
+    expect(radio).toHaveTextContent(name);
+    expect(radio.querySelector("svg")).toBeInTheDocument();
+  }
+});

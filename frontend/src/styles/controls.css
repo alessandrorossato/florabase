@@ -111,8 +111,7 @@
     max-width: 100%;
   }
   .appearance-mode-control--compact button {
-    padding-inline: var(--space-2);
-    font: var(--type-label);
+    min-width: var(--control-height);
   }
 }
 

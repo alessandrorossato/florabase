@@ -1086,6 +1086,14 @@
     font: var(--type-strong);
     text-decoration: none;
   }
+  /* Three 44px icons fit beside Reminders on a 360px phone. */
+  .wb-more .wb-more__tile--appearance {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .wb-more .wb-more__tile--appearance .segmented-control {
+    gap: 0;
+  }
   .wb-more .wb-more__group {
     margin-block-start: var(--space-4);
   }

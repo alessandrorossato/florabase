@@ -879,7 +879,7 @@ export function WorkbenchShell({
           <p className="wb-account">{accountLabel}</p>
           <div className="wb-more__quick">
             <section
-              className="wb-more__tile"
+              className="wb-more__tile wb-more__tile--appearance"
               aria-label={t("workbenchShell.appearance")}
             >
               <ThemeControl />

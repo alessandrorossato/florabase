@@ -2,6 +2,21 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Buttons on phones (`fix/phone-buttons`)
+
+- The System / Light / Dark control wrapped its words in the app's More sheet, where it shares a 360 px row
+  with Reminders (38 px per button). The rail and More sheet now show icons with accessible names and tooltips;
+  Settings → Appearance shows icon and word on one line down to 320 px.
+- Measured over 100 distinct pages, tabs and forms and their dialogs with showcase data at 360 px, and the pages
+  at 320 px. Nothing extends beyond the screen. Fixed: Field capture (and the update notice and an offline
+  notice in `App.tsx`) drew links and photo labels as plain text because they used a class that does not exist;
+  disclosure titles, Today links, map full screen, Locations expand, inline "Add", tour steps, Enrichment row
+  selection and text actions were under 44 px.
+- Left as they are: seven-day strip (43 px, 38 px at 320 px) and month calendar (40 px at 320 px), which are
+  seven columns wide; the 32 px logo link in the header, until the navigation work; links inside text and lists.
+- No migration, API or dependency change. Repeat the measurement of the More sheet and header after the
+  navigation work.
+
 ## 2026-12-26 — Batch `beta18-e`: PostgreSQL 19 with automatic conversion from 18
 
 - Source, on main after PR #333: `feat/postgres-19-final` (`feat/postgres-19` and the corrections from its review).

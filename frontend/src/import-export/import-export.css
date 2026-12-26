@@ -44,7 +44,7 @@
     min-width: 0;
   }
   .import-advanced > summary {
-    padding-block: var(--space-2);
+    padding-block: var(--space-3);
     color: var(--text-muted);
     font: var(--type-strong);
     cursor: pointer;

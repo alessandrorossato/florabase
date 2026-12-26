@@ -932,19 +932,19 @@ function ApplicationShell({
                       <div className="actions">
                         <a
                           href="#/dashboard"
-                          className="button button--primary"
+                          className="button-link button--primary"
                         >
                           {tNative("offlineUnavailable.openToday")}
                         </a>
                         <a
                           href="#/field-capture"
-                          className="button button--secondary"
+                          className="button-link button--secondary"
                         >
                           {tFieldCapture("fieldCaptureOutbox.backToCapture")}
                         </a>
                         <a
                           href="#/field-capture/outbox"
-                          className="button button--secondary"
+                          className="button-link button--secondary"
                         >
                           {outbox && outbox.waitingCount > 0
                             ? tFieldCapture("fieldCaptureOutbox.waitingCount", {

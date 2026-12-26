@@ -357,7 +357,10 @@ Every page of the Settings workspace is built from the parts in `frontend/src/se
   Quick Preview column.
 - **Navigation and appearance**: primary workspaces are Today (Overview), Collection, Activity,
   Explore, Sourcing, and Settings. The rail/More sheet and Settings → Appearance share one System / Light
-  / Dark segmented control and independent Botanical / Herbarium / Mineral palette radios.
+  / Dark segmented control and independent Botanical / Herbarium / Mineral palette radios. The rail and
+  More sheet show only its icons, each with an accessible name and tooltip; Settings adds the words.
+- **Links and labels drawn as buttons** use `button-link button--primary|secondary|quiet`; `button` is
+  not a class and leaves plain underlined text.
 - **Scaffolding**: `make ui-page NAME=<PascalCase> ARCHETYPE=directory|activity|record` runs
   `scripts/ui_page.py` to generate a bounded `PageFrame` or `RecordFrame` composition without
   registering routes or inventing APIs.

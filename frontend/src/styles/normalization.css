@@ -786,11 +786,36 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
   }
+  /* A disclosure title is a full touch target on phones, unless its own rule sets a size. */
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    :where(summary) {
+      padding-block: max(0px, (var(--control-height-touch) - 1lh) / 2);
+    }
+  }
+  /* Text links standing in an action row are actions too. */
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .app-content .actions > a:not(.button-link) {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--control-height-touch);
+    }
+  }
   .segmented-control button {
     margin: 0;
     border-radius: var(--radius-small);
     white-space: normal;
     text-align: center;
+  }
+  .appearance-mode-control {
+    grid-auto-columns: minmax(min-content, 1fr);
+  }
+  .appearance-mode-control button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+    white-space: nowrap;
   }
   .segmented-control
     button:is([aria-pressed="true"], [role="radio"][aria-checked="true"]) {
