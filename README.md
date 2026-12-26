@@ -31,8 +31,8 @@ plants you own, and preserves where each of them came from.
 - **Field capture**: record wild-collected material on the spot with photo and position; without a
   connection, captures wait on the device and are sent later
   ([guide](docs/features/collection/field-capture.md))
-- **Offline reading**: without a connection, Today, the lists and the pages you already opened stay
-  readable on the device, with a note that says how old they are
+- **Offline**: the Android app keeps your whole collection on the phone; without a connection you can
+  read it, write journal entries, log care and complete activities, which are sent once later
 
 **Collection**
 

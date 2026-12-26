@@ -1,0 +1,245 @@
+"""Accept an action recorded on a device exactly once (OFFLINE-ACTIONS-001).
+
+The lock, the lookup, the action and its stored answer share one transaction: a device that never
+saw the answer sends the same key again and gets it, without a second entry. A refusal stores
+nothing, so the person can correct the cause and send again.
+"""
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid7
+
+from sqlalchemy import delete, select, text
+from sqlalchemy.orm import Session
+
+from florabase.bulk.care_schemas import BulkCarePreviewRequest, BulkCareRecordTargets
+from florabase.bulk.care_service import BulkCareError, log_care_for_records
+from florabase.events.service import (
+    EventDomainConflictError,
+    EventReferenceNotFoundError,
+    create_event,
+)
+from florabase.offline_actions.model import IDEMPOTENCY_KEY_PATTERN, OfflineAction
+from florabase.offline_actions.schemas import (
+    CareAction,
+    JournalEntryAction,
+    OfflineActionRequest,
+    OfflineActionResponse,
+    ScheduleCompleteAction,
+    SkippedRecord,
+)
+from florabase.schedule.schemas import ScheduleComplete, ScheduleEvent
+from florabase.schedule.service import ScheduleError, complete, require_activity, target_reference
+
+OFFLINE_ACTION_LOCK_NS = 1_330_005_059
+# Longer than the 180 days a device session can live, so a key outlives any phone that holds it.
+LEDGER_DAYS = 400
+PRUNE_BATCH = 200
+_KEY_RE = re.compile(IDEMPOTENCY_KEY_PATTERN)
+
+
+@dataclass(frozen=True)
+class OfflineActionError(Exception):
+    status: int
+    code: str
+    message: str
+    skipped: tuple[SkippedRecord, ...] = ()
+
+
+def validate_key(raw_key: str | None) -> str:
+    if raw_key is None or not _KEY_RE.fullmatch(raw_key):
+        raise OfflineActionError(
+            422,
+            "invalid_idempotency_key",
+            "Idempotency-Key header must be 16-128 ASCII [A-Za-z0-9._-] characters.",
+        )
+    return raw_key
+
+
+def _request_hash(payload: OfflineActionRequest) -> str:
+    """What makes two requests the same action: not `recorded_at`, new at each press of Save."""
+    canonical = json.dumps(
+        payload.model_dump(mode="json", exclude={"recorded_at"}),
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _lock_and_find(database: Session, user_id: UUID, key: str) -> OfflineAction | None:
+    database.execute(
+        text("SELECT pg_advisory_xact_lock(:ns, hashtext(:k))"),
+        {"ns": OFFLINE_ACTION_LOCK_NS, "k": f"{user_id}:{key}"},
+    )
+    return database.scalar(
+        select(OfflineAction)
+        .where(OfflineAction.user_id == user_id, OfflineAction.idempotency_key == key)
+        .execution_options(populate_existing=True)
+    )
+
+
+def _prune_expired(database: Session, now: datetime) -> None:
+    expired = list(
+        database.scalars(
+            select(OfflineAction.id)
+            .where(OfflineAction.expires_at <= now)
+            .limit(PRUNE_BATCH)
+            .with_for_update(skip_locked=True)
+        )
+    )
+    if expired:
+        database.execute(delete(OfflineAction).where(OfflineAction.id.in_(expired)))
+
+
+def _replayed(row: OfflineAction) -> OfflineActionResponse:
+    return OfflineActionResponse.model_validate({**row.answer, "replayed": True})
+
+
+def _journal_entry(
+    database: Session, identifier: UUID, action: JournalEntryAction
+) -> OfflineActionResponse:
+    try:
+        event = create_event(database, action.target_kind, action.target_id, action.event)
+    except EventReferenceNotFoundError as error:
+        raise OfflineActionError(
+            410, "record_gone", "The record of this entry was deleted."
+        ) from error
+    except EventDomainConflictError as error:
+        raise OfflineActionError(409, error.code, error.message) from error
+    return OfflineActionResponse(
+        id=identifier, type="journal_entry", outcome="applied", event_ids=[event.id]
+    )
+
+
+def _care(database: Session, identifier: UUID, action: CareAction) -> OfflineActionResponse:
+    request = BulkCarePreviewRequest(
+        targets=BulkCareRecordTargets(records=action.records),
+        kind=action.kind,
+        occurred_on=action.occurred_on,
+        notes=action.notes,
+    )
+    try:
+        logged = log_care_for_records(database, request)
+    except BulkCareError as error:
+        raise OfflineActionError(
+            409,
+            error.code,
+            "None of these plants is active any more, so no care was logged.",
+            tuple(SkippedRecord.from_row(row) for row in error.rows),
+        ) from error
+    skipped = [SkippedRecord.from_row(row) for row in logged.rows if row.status == "skipped"]
+    return OfflineActionResponse(
+        id=identifier,
+        type="care",
+        outcome="partly_applied" if skipped else "applied",
+        event_ids=logged.event_ids,
+        batch_id=logged.batch_id,
+        skipped=skipped,
+    )
+
+
+def _schedule_complete(
+    database: Session, identifier: UUID, action: ScheduleCompleteAction
+) -> OfflineActionResponse:
+    try:
+        activity = require_activity(database, action.activity_id, lock=True)
+    except ScheduleError as error:
+        raise OfflineActionError(
+            410, "activity_gone", "The planned activity was deleted."
+        ) from error
+    if activity.status == "completed":
+        return OfflineActionResponse(
+            id=identifier,
+            type="schedule_complete",
+            outcome="already_done",
+            event_ids=[],
+            entry_not_saved=action.event is not None,
+        )
+    if activity.status == "cancelled":
+        raise OfflineActionError(
+            409, "activity_cancelled", "The planned activity was cancelled meanwhile."
+        )
+    if target_reference(activity) != action.seen_target:
+        raise OfflineActionError(
+            409,
+            "activity_target_changed",
+            "The planned activity is now about another record.",
+        )
+    event = (
+        ScheduleEvent(
+            kind=action.event.kind,
+            occurred_on=action.event.occurred_on,
+            notes=action.event.notes,
+        )
+        if action.event
+        else None
+    )
+    try:
+        # A new date or title does not undo work already done, so the present version is used.
+        completed = complete(
+            database,
+            activity.id,
+            ScheduleComplete(expected_version=activity.version, event=event),
+        )
+    except ScheduleError as error:
+        raise OfflineActionError(409, error.code, error.message) from error
+    return OfflineActionResponse(
+        id=identifier,
+        type="schedule_complete",
+        outcome="applied",
+        event_ids=[completed.linked_event_id] if completed.linked_event_id else [],
+    )
+
+
+def submit(
+    database: Session, user_id: UUID, raw_key: str | None, payload: OfflineActionRequest
+) -> OfflineActionResponse:
+    key = validate_key(raw_key)
+    request_hash = _request_hash(payload)
+    now = datetime.now(UTC)
+    existing = _lock_and_find(database, user_id, key)
+    if existing is not None:
+        if existing.request_hash != request_hash:
+            raise OfflineActionError(
+                409,
+                "idempotency_key_conflict",
+                "An earlier version of this entry was already saved. Check it before saving again.",
+            )
+        return _replayed(existing)
+    _prune_expired(database, now)
+
+    identifier = uuid7()
+    action = payload.action
+    if isinstance(action, JournalEntryAction):
+        answer = _journal_entry(database, identifier, action)
+    elif isinstance(action, CareAction):
+        answer = _care(database, identifier, action)
+    else:
+        answer = _schedule_complete(database, identifier, action)
+
+    database.add(
+        OfflineAction(
+            id=identifier,
+            user_id=user_id,
+            idempotency_key=key,
+            request_hash=request_hash,
+            action_type=action.type,
+            recorded_at=payload.recorded_at,
+            answer=answer.model_dump(mode="json"),
+            created_at=now,
+            expires_at=now + timedelta(days=LEDGER_DAYS),
+        )
+    )
+    database.flush()
+    return answer
+
+
+def find(database: Session, user_id: UUID, raw_key: str) -> OfflineActionResponse:
+    """The stored answer. Waits for a request with the same key that is still being handled."""
+    row = _lock_and_find(database, user_id, validate_key(raw_key))
+    if row is None:
+        raise OfflineActionError(404, "action_not_found", "No action was accepted with this key.")
+    return _replayed(row)

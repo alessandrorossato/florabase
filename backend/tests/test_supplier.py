@@ -193,8 +193,7 @@ def test_supplier_detail_builds_direct_links_counts_and_known_recent_dates() -> 
         collection_entry_date_day=None,
         lifecycle="active",
     )
-    count_result = MagicMock()
-    count_result.one.return_value = (1, 1, 0, 1, 1, 1)
+    count_result = [(item.id, 1, 1, 0, 1, 1, 1)]
     seed_result = MagicMock()
     seed_result.tuples.return_value = [(seed_lot, identity)]
     plant_result = MagicMock()

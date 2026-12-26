@@ -42,6 +42,8 @@ from florabase.media.api import router as media_router
 from florabase.moves.api import history_routers as move_history_routers
 from florabase.moves.api import router as moves_router
 from florabase.native_range_enrichment.api import router as enrichment_router
+from florabase.offline_actions.api import router as offline_actions_router
+from florabase.offline_details.api import router as offline_details_router
 from florabase.orders.api import router as orders_router
 from florabase.plants.api import plant_groups_router, plants_router
 from florabase.propagation.api import router as propagation_router
@@ -99,6 +101,8 @@ api_router.include_router(vegetative_lots_identifications_router)
 api_router.include_router(quick_add_router)
 api_router.include_router(entry_router)
 api_router.include_router(field_captures_router)
+api_router.include_router(offline_actions_router)
+api_router.include_router(offline_details_router)
 api_router.include_router(plants_events_router)
 api_router.include_router(plant_groups_events_router)
 api_router.include_router(events_router)

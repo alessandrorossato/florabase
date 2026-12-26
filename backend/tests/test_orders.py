@@ -203,16 +203,15 @@ def test_order_projection_is_bounded_and_preserves_date_and_lot_identity() -> No
     )
     a = SeedLot(
         id=uuid7(),
+        order_id=order.id,
         label="Packet A",
         lifecycle="active",
         acquisition_date_precision="year",
         acquisition_date_year=2025,
     )
-    b = SeedLot(id=uuid7(), label="Packet B", lifecycle="exhausted")
+    b = SeedLot(id=uuid7(), order_id=order.id, label="Packet B", lifecycle="exhausted")
     database.scalar.return_value = order
-    first = MagicMock()
-    first.one.return_value = (order, supplier, 2, 0)
-    database.execute.side_effect = [first, [(a, identity), (b, identity)], []]
+    database.execute.side_effect = [[(order, supplier, 2, 0)], [(a, identity), (b, identity)], []]
     detail = get_detail(database, order.id)
     assert [lot.id for lot in detail.seed_lots] == [a.id, b.id]
     assert detail.seed_lots[0].acquisition_date == PartialDate(precision="year", year=2025)

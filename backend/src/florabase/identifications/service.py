@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -384,38 +385,57 @@ def _response_for_id(
 def list_identifications(
     database: Session, target_kind: IdentificationTargetKind, target_id: UUID
 ) -> IdentificationHistoryResponse:
-    target = _require_target(database, target_kind, target_id)
-    target_reversed = target.lifecycle == "reversed"
-    column = _TARGET_COLUMNS[target_kind]
-    pairs = list(
-        database.execute(
-            select(Identification, BotanicalIdentity)
-            .join(BotanicalIdentity, BotanicalIdentity.id == Identification.botanical_identity_id)
-            .where(column == target_id)
-            .order_by(
-                Identification.superseded_at.is_(None).desc(),
-                Identification.created_at.desc(),
-                Identification.id.desc(),
-            )
-        ).all()
-    )
-    total = len(pairs)
-    items = [
-        _build_response(row, identity, total=total, target_reversed=target_reversed)
-        for row, identity in pairs
-    ]
-    current = next((item for item in items if item.is_current), None)
-    if current is None:
+    _require_target(database, target_kind, target_id)
+    found = identification_histories(database, target_kind, [target_id]).get(target_id)
+    if found is None:
         raise RuntimeError(
             f"Record {target_kind}:{target_id} is missing its current identification row"
         )
-    return IdentificationHistoryResponse(
-        target_kind=target_kind,
-        target_id=target_id,
-        current=current,
-        items=items,
-        total=total,
-    )
+    return found
+
+
+def identification_histories(
+    database: Session, target_kind: IdentificationTargetKind, target_ids: Sequence[UUID]
+) -> dict[UUID, IdentificationHistoryResponse]:
+    """The identification history of several records of one kind; a deleted one is left out."""
+    column = _TARGET_COLUMNS[target_kind]
+    model: Any = _TARGET_MODELS[target_kind]
+    pairs: dict[UUID, list[tuple[Identification, BotanicalIdentity]]] = {}
+    reversed_ids: set[UUID] = set()
+    for row, identity, target_id, lifecycle in database.execute(
+        select(Identification, BotanicalIdentity, model.id, model.lifecycle)
+        .join(BotanicalIdentity, BotanicalIdentity.id == Identification.botanical_identity_id)
+        .join(model, model.id == column)
+        .where(column.in_(target_ids))
+        .order_by(
+            Identification.superseded_at.is_(None).desc(),
+            Identification.created_at.desc(),
+            Identification.id.desc(),
+        )
+    ):
+        pairs.setdefault(target_id, []).append((row, identity))
+        if lifecycle == "reversed":
+            reversed_ids.add(target_id)
+    found: dict[UUID, IdentificationHistoryResponse] = {}
+    for target_id in target_ids:
+        rows = pairs.get(target_id, [])
+        items = [
+            _build_response(
+                row, identity, total=len(rows), target_reversed=target_id in reversed_ids
+            )
+            for row, identity in rows
+        ]
+        current = next((item for item in items if item.is_current), None)
+        if current is None:
+            continue
+        found[target_id] = IdentificationHistoryResponse(
+            target_kind=target_kind,
+            target_id=target_id,
+            current=current,
+            items=items,
+            total=len(items),
+        )
+    return found
 
 
 def reidentify(

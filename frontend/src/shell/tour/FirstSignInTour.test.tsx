@@ -364,51 +364,77 @@ describe("FirstSignInTourTrigger", () => {
     expect(screen.queryByRole("button", { name: /not now/i })).toBeNull();
   });
 
-  it("lets What's New, the tour check and the question follow one another after an update", async () => {
-    // What's New opens while the tour is still checking.
-    const answer = mockDashboardFetch(3);
-    let finishCheck: () => void = () => undefined;
-    const checking = new Promise<void>((resolve) => {
-      finishCheck = resolve;
-    });
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
-      await checking;
-      return answer(input);
-    });
-    // Used before the update, but never asked about the tour or about online enrichment.
-    window.localStorage.setItem("florabase.appearance", "dark");
-    const { auth } = await acquireTestAuth({
-      session: {
-        owner: true,
-        demo_readonly: false,
-        online_enrichment_prompt_needed: true,
-      },
-    });
-    render(
-      <AuthContext.Provider value={auth}>
-        <WhatsNewLayer
-          demoReadOnly={false}
-          runningVersion="0.1.0-beta.18"
-          releases={[
-            {
-              version: "0.1.0-beta.18",
-              date: "2026-12-25",
-              highlights: [{ title: "Guided tour", body: "New guided tour." }],
-            },
-          ]}
-        />
-        <PromptAndTour />
-      </AuthContext.Provider>,
-    );
+  it.each([
+    ["a collection", 3],
+    ["an empty collection", 0],
+  ])(
+    "lets the prompts follow one another after an update with %s",
+    async (_with, identities) => {
+      // What's New opens while the tour is still checking.
+      const answer = mockDashboardFetch(identities);
+      let finishCheck: () => void = () => undefined;
+      const checking = new Promise<void>((resolve) => {
+        finishCheck = resolve;
+      });
+      vi.stubGlobal(
+        "fetch",
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          await Promise.race([
+            checking,
+            new Promise((_resolve, reject) => {
+              // A cancelled request ends at once, as in a browser.
+              init?.signal?.addEventListener("abort", () => {
+                reject(new DOMException("Aborted", "AbortError"));
+              });
+            }),
+          ]);
+          return answer(input);
+        },
+      );
+      // Used before the update, but never asked about the tour or about online enrichment.
+      window.localStorage.setItem("florabase.appearance", "dark");
+      const { auth } = await acquireTestAuth({
+        session: {
+          owner: true,
+          demo_readonly: false,
+          online_enrichment_prompt_needed: true,
+        },
+      });
+      render(
+        <AuthContext.Provider value={auth}>
+          <WhatsNewLayer
+            demoReadOnly={false}
+            runningVersion="0.1.0-beta.18"
+            releases={[
+              {
+                version: "0.1.0-beta.18",
+                date: "2026-12-25",
+                highlights: [
+                  { title: "Guided tour", body: "New guided tour." },
+                ],
+              },
+            ]}
+          />
+          <PromptAndTour />
+        </AuthContext.Provider>,
+      );
 
-    await screen.findByText("New guided tour.");
-    expect(screen.queryByRole("button", { name: /not now/i })).toBeNull();
+      await screen.findByText("New guided tour.");
+      expect(screen.queryByRole("button", { name: /not now/i })).toBeNull();
 
-    finishCheck();
-    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
-    await screen.findByRole("button", { name: /not now/i });
-    expect(screen.queryByText("New guided tour.")).toBeNull();
-  });
+      finishCheck();
+      fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+      if (identities === 0) {
+        const tour = await screen.findByRole("region", {
+          name: "Interactive guided tour",
+        });
+        expect(screen.queryByRole("button", { name: /not now/i })).toBeNull();
+        fireEvent.click(within(tour).getByRole("button", { name: /skip/i }));
+      }
+      await screen.findByRole("button", { name: /not now/i });
+      expect(screen.queryByText("New guided tour.")).toBeNull();
+    },
+  );
 
   it("does not trigger What's New on a fresh install that finished the tour", async () => {
     const { auth } = await acquireTestAuth({

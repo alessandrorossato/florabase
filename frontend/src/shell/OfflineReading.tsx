@@ -1,10 +1,11 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 
 import { AuthContext, useAuth, type AuthContextValue } from "../auth/context";
 import { useOfflineCopies } from "../cache/offlineCopies";
 import { LookOnlyContext } from "../components/lookOnly";
 import { useAnnounce } from "../components/announcer/context";
 import { getT } from "../i18n";
+import { useActionSaver } from "../offline-actions/useActions";
 import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { formatDateTime } from "../i18n/format";
 import "./offline-reading.css";
@@ -60,19 +61,25 @@ function copyTime(storedAt: number): string {
 export function OfflineNotice({ onRetry }: { onRetry: () => void }) {
   const { oldest, missing } = useOfflineCopies();
   const offline = useAuth().state.status === "offline";
+  const canQueue = useActionSaver() !== null;
   const text =
     oldest !== null
       ? [
           t("offlineNotice.savedCopy", { when: copyTime(oldest) }),
           ...(missing ? [t("offlineNotice.someMissing")] : []),
-          ...(offline ? [t("offlineNotice.lookOnly")] : []),
+          ...(offline
+            ? [t(canQueue ? "offlineNotice.canAdd" : "offlineNotice.lookOnly")]
+            : []),
         ].join(" ")
       : missing
         ? t("offlineNotice.noCopy")
         : null;
   const announce = useAnnounce();
+  const said = useRef("");
   useEffect(() => {
-    if (text) announce(text);
+    // Back online, the page says less for a moment until its own answer comes: that is no news.
+    if (text && !said.current.startsWith(text)) announce(text);
+    said.current = text ?? "";
   }, [announce, text]);
   if (!text) return null;
   return (

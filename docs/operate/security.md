@@ -162,6 +162,16 @@ The password-change backoff bucket is separate from the public login bucket. The
 bypasses both, clears both on success and revokes every session. It requires local deployment
 administration and a healthy, writable database at the installed revision.
 
+## Collection data on a phone
+
+The Android app keeps a readable copy of the whole collection for use without a connection, with small
+photos and entries not yet sent. Florabase does not encrypt it: Android's own storage encryption and the
+screen lock protect it, so use a screen lock. It is deleted at sign-out, when the server says the session
+has ended and when it is switched off in **You and this app**, and is not shown after 30 days without the
+server. After losing a phone, revoke it in **Settings → Account → Connected devices**; the copy is deleted
+only if the app reaches the server again. What a browser keeps is listed in
+[pwa.md](pwa.md#collection-data-kept-on-the-device).
+
 ## Authentication implementation
 
 The implementation deliberately stays within the small boundaries accepted by ADR 0005:

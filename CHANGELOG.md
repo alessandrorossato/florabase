@@ -9,6 +9,12 @@ to know.
 
 ### Added
 
+- **Your collection without a connection (`OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`):** the Android app now
+  keeps your whole collection on the phone, with small photos, and updates it by itself. Without a
+  connection you can open any plant, write journal entries, log care for plants or a whole place, and
+  complete activities; everything is sent once when Florabase reconnects. **You and this app → Offline
+  copy** shows its age and switches it off. The copy is not encrypted: keep a screen lock on the phone. The
+  database is upgraded (migration `0067`).
 - **Kew WCVP synonyms and introduced countries (`ENRICHMENT-011`):** identities linked to Kew WCVP
   now show Kew's read-only synonyms under **Synonyms & former names** (species names first,
   collapsed with **Show all**) and can be found by searching for any Kew synonym in global search,

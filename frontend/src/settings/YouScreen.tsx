@@ -5,6 +5,7 @@ import { fieldCaptureCatalog } from "../i18n/catalogs/fieldCapture";
 import { settingsCatalog } from "../i18n/catalogs/settings";
 import { shellCatalog } from "../i18n/catalogs/shell";
 import { isNativeShell } from "../mobile/runtime";
+import { OfflinePackSettings } from "../offline-pack/OfflinePackSettings";
 import {
   outboxHref,
   useConnectionState,
@@ -64,6 +65,7 @@ export function YouScreen({
       className="you-screen"
     >
       {!demoReadOnly && <ConnectionGroup connection={connection} />}
+      {!demoReadOnly && isNativeShell() && <OfflinePackSettings />}
       <SettingsGroup id="you-appearance" title={t("youScreen.appearance")}>
         <AppearanceModeControl labelledBy="you-appearance" />
       </SettingsGroup>

@@ -4,6 +4,8 @@ import type {
   FieldCaptureMaterial,
   FieldCaptureRequest,
 } from "../api";
+import type { OfflineAction } from "../../offline-actions/api";
+import type { SaveActionInput, SavedAction } from "../../offline-actions/save";
 import type { OutboxEntry, OutboxScope } from "./types";
 
 export interface EnqueueCaptureInput {
@@ -31,6 +33,9 @@ export interface UpdateOutboxEntryInput {
   rotateKey?: boolean;
 }
 
+/** `gone`: it is no longer on this device, for example discarded in another tab. */
+export type ActionOutcome = "done" | "sent" | "gone" | "unknown";
+
 export interface OutboxContextValue {
   readonly scope: OutboxScope | null;
   readonly entries: readonly OutboxEntry[];
@@ -46,6 +51,28 @@ export interface OutboxContextValue {
     entryId: string,
     input: UpdateOutboxEntryInput,
   ) => Promise<OutboxEntry | null>;
+  /** Saves something done to existing records: at once when connected, otherwise queued. */
+  saveAction: (input: SaveActionInput) => Promise<SavedAction>;
+  /**
+   * Puts another action in the place of a waiting one, under a new key, unless the server has it or
+   * may have it: then nothing is changed.
+   */
+  replaceAction: (
+    entryId: string,
+    action: OfflineAction,
+  ) => Promise<ActionOutcome>;
+  /** Throws a waiting action away; one that may have been sent only when the person knows that. */
+  discardAction: (
+    entryId: string,
+    mayBeSent: boolean,
+  ) => Promise<ActionOutcome>;
+  /**
+   * Whether a waiting action never reached the server. Asked before it is changed or thrown away:
+   * a request that got no answer may still have been carried out.
+   */
+  settleAction: (
+    entryId: string,
+  ) => Promise<"not-sent" | "sent" | "gone" | "unknown">;
   discardEntry: (entryId: string) => Promise<void>;
   sendNow: () => Promise<void>;
   retryEntry: (entryId: string) => Promise<void>;

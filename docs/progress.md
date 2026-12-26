@@ -2,6 +2,21 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), and milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — `OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`: offline use, first stage
+
+- Server: `offline_details` (one compact answer for all record pages) and `offline_actions` (ledger,
+  migration `0067`), behind the `offline-details` and `offline-actions` capabilities.
+- App: `offline-pack/` (whole copy, photos, settings), `offline-actions/` and version 2 of the outbox;
+  Journal, Log care and Complete use it connected or not ([ADR 0029](decisions/0029-offline-copy-and-actions.md)).
+- Checked on an Android emulator in airplane mode against a UAT instance: cold start, a journal entry, a
+  completed activity and care for a place; each arrived once after reconnecting. The first two had also
+  survived closing the app.
+- Independent review: an entry edited or discarded while the queue was sending another one was still sent
+  as it was, and an edit left open could add it twice. Rows are now claimed and withdrawn in one step that
+  looks at what is stored. Also corrected: a sign-in that ends during a save, saving again after a lost
+  answer, a tab with the earlier app, a clock set back, and a refusal that may pass.
+- Open: photos on offline journal entries; a real phone with the owner's collection.
+
 ## 2026-12-26 — Batch `beta19-b`: new navigation, and plant articles that fill themselves
 
 - Second beta.19 batch, two sources: `feat/beta19-navigation` (`SHELL-NAV-001`, buttons on phones, the database

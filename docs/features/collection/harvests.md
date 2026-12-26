@@ -60,7 +60,7 @@ then Harvest basket placeholder. A broken candidate falls through to the next. R
 are not automatically loaded. Structured Harvest Events use this same resolution through their explicit
 Harvest relationship, with no duplicated Event media links. Ordinary Event media behavior is unchanged.
 
-Collection navigation places Harvests between Plants and Events; mobile exposes it through More.
+Collection navigation places Harvests between Plants and Events; phones reach it from Collection.
 Directory search covers title/source/identity, with Material and Source type filters. The backend also
 supports literal text, material, source type, identity and exact source filters. Dates are not used for
 misleading exact-range filtering. Desktop rows open a compact Quick preview with Open details primary

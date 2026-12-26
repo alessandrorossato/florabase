@@ -16,10 +16,17 @@ import {
   targetHref,
   targetLabels,
 } from "./state";
+import { useLookOnly } from "../components/lookOnly";
+import {
+  useActionSaver,
+  useCompletionsToDraw,
+} from "../offline-actions/useActions";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import { getT } from "../i18n";
 import { scheduleCatalog } from "../i18n/catalogs/schedule";
 const t = getT(scheduleCatalog);
 const tNative = getT(mobileNativeCatalog);
+const tOffline = getT(offlineActionsCatalog);
 
 export type ActivityAction = "inspect" | "edit" | "complete" | "cancel";
 export function ScheduleActivityRow({
@@ -34,6 +41,11 @@ export function ScheduleActivityRow({
   onAction: (action: ActivityAction, item: Activity) => void;
 }) {
   const tone = activityTone(item, today);
+  const lookOnly = useLookOnly();
+  const canQueue = useActionSaver() !== null;
+  const done = useCompletionsToDraw().get(item.id);
+  const planned = owner && item.status === "planned" && !done;
+  const canComplete = planned && (!lookOnly || canQueue);
   return (
     <div className="schedule-row" data-tone={tone}>
       <div>
@@ -88,11 +100,13 @@ export function ScheduleActivityRow({
       <div className="schedule-row__due">
         <time dateTime={item.due_on}>{item.due_on}</time>
         {/* The distance already says overdue or due today; finished work says its state. */}
-        <StatusBadge attention={tone === "overdue"}>
-          {activityAge(item, today) ?? activityState(item, today)}
+        <StatusBadge attention={tone === "overdue" && !done}>
+          {done && item.status === "planned"
+            ? tOffline(done === "sent" ? "waiting.doneSent" : "waiting.done")
+            : (activityAge(item, today) ?? activityState(item, today))}
         </StatusBadge>
       </div>
-      {owner && item.status === "planned" && (
+      {canComplete && (
         <SwipeActions
           label={item.title}
           actions={[
@@ -106,7 +120,7 @@ export function ScheduleActivityRow({
           ]}
         />
       )}
-      {owner && item.status === "planned" && (
+      {canComplete && (
         <div className="schedule-row-actions">
           <button
             type="button"
@@ -120,38 +134,40 @@ export function ScheduleActivityRow({
           >
             {t("scheduleActivityRow.complete")}
           </button>
-          <OverflowMenu
-            label="⋯"
-            ariaLabel={t("scheduleActivityRow.actionsFor", {
-              title: item.title,
-            })}
-          >
-            <nav
-              className="schedule-row-menu"
-              aria-label={t("scheduleActivityRow.activityActionsFor", {
+          {!lookOnly && (
+            <OverflowMenu
+              label="⋯"
+              ariaLabel={t("scheduleActivityRow.actionsFor", {
                 title: item.title,
               })}
             >
-              <ActionButton
-                icon="edit"
-                type="button"
-                onClick={() => {
-                  onAction("edit", item);
-                }}
+              <nav
+                className="schedule-row-menu"
+                aria-label={t("scheduleActivityRow.activityActionsFor", {
+                  title: item.title,
+                })}
               >
-                {t("scheduleActivityRow.editReschedule")}
-              </ActionButton>
-              <button
-                type="button"
-                className="schedule-cancel-action"
-                onClick={() => {
-                  onAction("cancel", item);
-                }}
-              >
-                {t("scheduleActivityRow.cancelActivity")}
-              </button>
-            </nav>
-          </OverflowMenu>
+                <ActionButton
+                  icon="edit"
+                  type="button"
+                  onClick={() => {
+                    onAction("edit", item);
+                  }}
+                >
+                  {t("scheduleActivityRow.editReschedule")}
+                </ActionButton>
+                <button
+                  type="button"
+                  className="schedule-cancel-action"
+                  onClick={() => {
+                    onAction("cancel", item);
+                  }}
+                >
+                  {t("scheduleActivityRow.cancelActivity")}
+                </button>
+              </nav>
+            </OverflowMenu>
+          )}
         </div>
       )}
     </div>

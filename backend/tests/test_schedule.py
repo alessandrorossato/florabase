@@ -124,7 +124,7 @@ def test_event_requires_calendar_day_without_timestamp_coercion() -> None:
 def test_target_reference_lifecycle_labels_and_missing_reference() -> None:
     identifier = uuid7()
     item = activity(plant_id=identifier)
-    assert service._target_ref(item) == ScheduleTarget(kind="plant", id=identifier)
+    assert service.target_reference(item) == ScheduleTarget(kind="plant", id=identifier)
     assert service._lifecycle(Location(retired_at=None)) == "active"
     assert service._lifecycle(Location(retired_at=datetime.now(UTC))) == "retired"
     assert service._lifecycle(Plant(lifecycle="transferred")) == "transferred"
