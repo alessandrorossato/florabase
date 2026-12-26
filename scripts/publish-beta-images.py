@@ -422,7 +422,8 @@ def copy_smoke_artifact(root: Path, artifact: Path, manifest_path: Path) -> None
         "workflow_resources.py",
     ):
         shutil.copyfile(root / "scripts" / name, artifact / name)
-    shutil.copyfile(manifest_path, artifact / manifest_path.name)
+    # The smoke command always reads this name, whatever the build calls its candidate.
+    shutil.copyfile(manifest_path, artifact / "release-manifest.json")
 
 
 def run_portable_smoke(

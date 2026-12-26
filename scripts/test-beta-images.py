@@ -3063,6 +3063,22 @@ class SharedPublicationTests(unittest.TestCase):
                 self.join(root / "join", {**built, "linux/arm64": (directory, digest)})
             self.assertEqual(self.promotions, 0)
 
+    def test_smoke_artifact_holds_the_manifest_that_the_smoke_reads(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(beta_release, "run_smoke_process") as process,
+        ):
+            source = Path(temporary) / publisher.CANDIDATE_MANIFEST
+            source.write_text("{}")
+            artifact = Path(temporary) / "artifact"
+            publisher.copy_smoke_artifact(ROOT, artifact, source)
+            publisher.run_artifact_smoke(
+                artifact, local=False, log=Mock(), postgres_image="image", registry_host="host"
+            )
+            command = process.call_args.args[0]
+            self.assertTrue((artifact / command[1]).is_file())
+            self.assertTrue((artifact / command[command.index("--manifest") + 1]).is_file())
+
     def test_conversion_smoke_starts_from_beta17_wherever_it_exists(self) -> None:
         refs = dict.fromkeys(publisher.SERVICES, "image")
         for platform, origin in (("linux/amd64", "beta17"), ("linux/arm64", "official")):
