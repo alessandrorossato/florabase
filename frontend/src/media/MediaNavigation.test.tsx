@@ -29,6 +29,7 @@ const photo: MediaDetail = {
   fetched_at: null,
   local_copy_cleanup_pending: false,
   deletion_pending: false,
+  hidden_from_gallery: false,
   content_url: `/api/v1/attachments/${id}/content`,
   thumbnail_url: `/api/v1/media-assets/${id}/thumbnail`,
   collection_link_count: 0,

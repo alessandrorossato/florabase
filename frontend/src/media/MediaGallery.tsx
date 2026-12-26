@@ -58,6 +58,15 @@ function Tile({
         <span ref={target} className="media-tile__waiting" aria-hidden="true" />
       )}
       <span className="media-tile__name">{mediaTitle(asset)}</span>{" "}
+      {asset.hidden_from_gallery && (
+        <span
+          className="media-tile__mark media-tile__mark--hidden"
+          title={t("mediaGallery.hidden")}
+        >
+          <Icon name="eye-off" />
+          <span className="sr-only">{t("mediaGallery.hidden")}</span>
+        </span>
+      )}
       {notStored && (
         <span
           className="media-tile__mark"

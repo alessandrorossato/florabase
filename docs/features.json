@@ -2974,6 +2974,23 @@
       "status": "implemented"
     },
     {
+      "id": "MEDIA-HIDE-001",
+      "category": "media",
+      "description": "Hide chosen photos from the Media gallery without removing them from their records",
+      "acceptance_criteria": [
+        "A photo can be hidden from the gallery and shown again in Quick Preview and on the details page; nothing is deleted and its records, covers, search result and Link existing media keep it",
+        "The Gallery filter lists hidden photos, and the gallery says how many hidden photos match the current search and filters",
+        "Images added on a supplier's page start hidden; the migration hides existing images linked to suppliers only and leaves those on other records or used as a cover",
+        "Media saved views keep the Gallery filter, and older saved views open with the photos that are not hidden"
+      ],
+      "dependencies": [
+        "MEDIA-GALLERY-001",
+        "SUPPLIER-003"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "MEDIA-FETCH-001",
       "category": "attachment",
       "description": "Fix Save local copy for Wikipedia and Wikimedia images by sending a fixed User-Agent, converting Wikipedia/Commons file description pages to their direct image address, and explaining when an address is a web page",

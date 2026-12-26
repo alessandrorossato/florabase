@@ -2,6 +2,16 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), and milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — `MEDIA-HIDE-001`: photos left out of the Media gallery
+
+- New `media_assets.hidden_from_gallery` (migration `20261226_0068`), changed through the existing
+  `PATCH /media-assets/{id}`. Only the gallery reads it: records, covers, search and the picker do not.
+- Images added on a supplier start hidden, and the migration applies that once to images linked to
+  suppliers only. This default is a recommendation awaiting the owner's confirmation.
+- `GET /media-assets` gains `visibility` (default `all`) and `hidden_total`; Media saved views gain
+  `visibility` (default `shown`).
+- New identifier, proposed release class `best-effort`; for operator review.
+
 ## 2026-12-26 — Batch `beta19-b`: new navigation, and plant articles that fill themselves
 
 - Second beta.19 batch, two sources: `feat/beta19-navigation` (`SHELL-NAV-001`, buttons on phones, the database

@@ -3,12 +3,15 @@ import { PhotoDialog } from "../photos/PhotosSection";
 import {
   activeCsrfToken,
   ApiError,
+  isDemoReadOnlyError,
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { useCanWrite } from "../auth/useCanWrite";
 import {
   getMedia,
   saveLocalCopy,
+  setMediaHidden,
   type MediaAsset,
   type MediaDetail,
 } from "./api";
@@ -25,12 +28,15 @@ export function MediaQuickPreview({
   asset,
   onClose,
   onSaved,
+  onVisibility,
 }: {
   asset: MediaAsset;
   onClose: () => void;
   onSaved: () => void;
+  onVisibility: (hidden: boolean) => void;
 }) {
   const auth = useAuth();
+  const canWrite = useCanWrite();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -39,6 +45,8 @@ export function MediaQuickPreview({
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [visibilityError, setVisibilityError] = useState<string | null>(null);
   const [savedLocally, setSavedLocally] = useState(false);
   const saveInFlight = useRef(false);
   const saveStatus = useRef<HTMLParagraphElement>(null);
@@ -84,6 +92,28 @@ export function MediaQuickPreview({
       setSaving(false);
     }
   }
+  async function changeVisibility(hidden: boolean) {
+    if (changing) return;
+    setChanging(true);
+    setVisibilityError(null);
+    try {
+      await setMediaHidden(
+        asset.id,
+        hidden,
+        activeCsrfToken(auth.state),
+        capability,
+      );
+      onVisibility(hidden);
+    } catch (failure) {
+      if (isExpectedAuthCancellation(failure) || isDemoReadOnlyError(failure))
+        return;
+      if (failure instanceof ApiError && failure.status === 401)
+        sessionExpired();
+      else setVisibilityError(mediaError(failure));
+    } finally {
+      setChanging(false);
+    }
+  }
   return (
     <PhotoDialog
       title={t("mediaQuickPreview.quickPreview")}
@@ -114,7 +144,26 @@ export function MediaQuickPreview({
         >
           {t("mediaQuickPreview.openMediaDetails")}
         </a>
+        {canWrite && detail && !detail.deletion_pending && (
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={changing}
+            onClick={() => {
+              void changeVisibility(!detail.hidden_from_gallery);
+            }}
+          >
+            {detail.hidden_from_gallery
+              ? t("mediaScreen.showInGallery")
+              : t("mediaScreen.hideFromGallery")}
+          </button>
+        )}
       </div>
+      {visibilityError && (
+        <p className="notice notice--error" role="alert">
+          {visibilityError}
+        </p>
+      )}
       <h4>
         {asset.title ??
           asset.original_filename ??

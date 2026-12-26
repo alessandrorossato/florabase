@@ -72,6 +72,7 @@ function asset(changes: Partial<MediaAsset> = {}): MediaAsset {
     fetched_at: null,
     local_copy_cleanup_pending: false,
     deletion_pending: false,
+    hidden_from_gallery: false,
     content_url: `/api/v1/attachments/${assetId}/content`,
     thumbnail_url: `/api/v1/media-assets/${assetId}/thumbnail`,
     collection_link_count: 0,
@@ -1680,7 +1681,7 @@ test("Sort by asks the server for the chosen order and returns to the first page
   await user.selectOptions(sort, "name");
   await waitFor(() => {
     expect(fetch).toHaveBeenCalledWith(
-      "/api/v1/media-assets?limit=24&association=all&sort=name&offset=0",
+      "/api/v1/media-assets?limit=24&association=all&visibility=shown&sort=name&offset=0",
       expect.anything(),
     );
   });
@@ -1805,7 +1806,7 @@ describe("MEDIA-GALLERY-001", () => {
     expect(await screen.findByRole("link", { name: "Photo 48" })).toBeVisible();
     expect(screen.getAllByRole("link", { name: /^Photo / })).toHaveLength(48);
     expect(listCalls(fetch)).toEqual([
-      "/api/v1/media-assets?limit=48&association=all&offset=0",
+      "/api/v1/media-assets?limit=48&association=all&visibility=shown&offset=0",
     ]);
   });
 
@@ -1890,4 +1891,174 @@ test("adding media and linking it ask before an outside click drops what was ent
     expect(onClose).toHaveBeenCalledTimes(2);
     cleanup();
   }
+});
+
+describe("hiding photos from the gallery (MEDIA-HIDE-001)", () => {
+  const otherId = "01900000-0000-7000-8000-000000000913";
+  /** A small server that keeps each photo's choice and applies the gallery filter. */
+  function library(...assets: MediaAsset[]) {
+    const changes: unknown[] = [];
+    let failing = false;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = new URL(requestUrl(input), "http://localhost");
+      if (/\/(thumbnail|content)$/.test(url.pathname))
+        return Promise.resolve(new Response("image"));
+      const found = assets.find((item) => url.pathname.endsWith(item.id));
+      if (found) {
+        if (init?.method === "PATCH") {
+          if (failing)
+            return Promise.resolve(
+              json({ detail: { code: "x", message: "No" } }, 503),
+            );
+          const change = JSON.parse(init.body as string) as {
+            hidden_from_gallery: boolean;
+          };
+          changes.push(change);
+          Object.assign(found, change);
+          return Promise.resolve(json(found));
+        }
+        return Promise.resolve(json({ ...detail(), ...found }));
+      }
+      const visibility = url.searchParams.get("visibility");
+      const items = assets.filter(
+        (item) =>
+          visibility === "all" ||
+          item.hidden_from_gallery === (visibility === "hidden"),
+      );
+      return Promise.resolve(
+        json({
+          ...page(items),
+          hidden_total: assets.filter((item) => item.hidden_from_gallery)
+            .length,
+        }),
+      );
+    });
+    return {
+      changes,
+      fail: (value: boolean) => {
+        failing = value;
+      },
+    };
+  }
+  beforeEach(() => {
+    window.matchMedia = vi.fn(() => ({ matches: false }) as MediaQueryList);
+  });
+
+  test("Quick Preview hides a photo, and the hidden ones can be opened and shown again", async () => {
+    const server = library(
+      asset({ title: "Seller logo" }),
+      asset({ id: otherId, title: "Fig tree" }),
+    );
+    const user = userEvent.setup();
+    mount(<MediaScreen />);
+    await user.click(await screen.findByRole("link", { name: /Seller logo/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "Hide from gallery" }),
+    );
+    expect(
+      await screen.findByText(/Photo hidden from the gallery/),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByRole("link", { name: /Seller logo/ })).toBeNull();
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("link", { name: /Fig tree/ })).toBeTruthy();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { level: 1 }),
+      );
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: "Show 1 hidden photo" }),
+    );
+    await user.click(
+      await screen.findByRole("link", {
+        name: /Seller logo.*Hidden from the gallery/,
+      }),
+    );
+    expect(window.location.hash).toBe("#/media?visibility=hidden");
+    await user.click(
+      await screen.findByRole("button", { name: "Show in gallery" }),
+    );
+    expect(await screen.findByText("No matching hidden photos.")).toBeTruthy();
+    expect(server.changes).toEqual([
+      { hidden_from_gallery: true },
+      { hidden_from_gallery: false },
+    ]);
+  });
+
+  test("a failed change keeps the preview open and says so", async () => {
+    const server = library(asset({ title: "Seller logo" }));
+    server.fail(true);
+    const user = userEvent.setup();
+    mount(<MediaScreen />);
+    await user.click(await screen.findByRole("link", { name: /Seller logo/ }));
+    const hide = await screen.findByRole("button", {
+      name: "Hide from gallery",
+    });
+    await user.click(hide);
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByRole("alert")).toBeTruthy();
+    server.fail(false);
+    await user.click(hide);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  test("the detail page hides and shows, and says that items keep the photo", async () => {
+    const server = library(asset());
+    const user = userEvent.setup();
+    mount(<MediaScreen initialId={assetId} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Hide from gallery" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Show in gallery" }),
+    );
+    expect(
+      await screen.findByText("The photo is in the gallery again."),
+    ).toBeTruthy();
+    expect(server.changes).toHaveLength(2);
+  });
+
+  test("when every match is hidden the empty gallery offers them", async () => {
+    library(asset({ title: "Seller logo", hidden_from_gallery: true }));
+    const user = userEvent.setup();
+    mount(<MediaScreen />);
+    expect(
+      await screen.findByText(
+        "All matching photos are hidden from the gallery.",
+      ),
+    ).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: "Show 1 hidden photo" }),
+    );
+    expect(
+      await screen.findByRole("link", { name: /Seller logo/ }),
+    ).toBeTruthy();
+  });
+
+  test("Link existing still offers hidden photos", async () => {
+    library(asset({ title: "Seller logo", hidden_from_gallery: true }));
+    mount(
+      <MediaPicker
+        target="supplier"
+        targetId={recordId}
+        targetLabel="Nursery"
+        onClose={vi.fn()}
+        onLinked={vi.fn()}
+      />,
+    );
+    const calls = vi.mocked(globalThis.fetch).mock.calls;
+    await waitFor(() => {
+      expect(calls.some(([url]) => requestUrl(url).includes("limit="))).toBe(
+        true,
+      );
+    });
+    expect(calls.map(([url]) => requestUrl(url)).join()).not.toContain(
+      "visibility",
+    );
+  });
 });

@@ -25,6 +25,12 @@ to know.
   common names. Your notes, descriptions and picked articles stay as they are. If you do not want it,
   switch off **Wikipedia** in **Settings → Data sources → Automatic sources**.
 
+- **Photos you do not want in the gallery (`MEDIA-HIDE-001`):** open a photo in **Explore → Media** and
+  choose **Hide from gallery**. Nothing is deleted: the photo stays on its items and covers. The
+  **Gallery** filter lists the hidden photos, where **Show in gallery** brings one back. Images added on
+  a supplier's page, mostly logos, now start hidden. The upgrade (`20261226_0068`) also hides the ones you
+  already have, unless they are on another item or are a cover.
+
 ### Changed
 
 - **Every screen without the More list (`SHELL-NAV-001`):** the phone bar is now **Today**, **Collection**,

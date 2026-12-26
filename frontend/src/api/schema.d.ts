@@ -5114,6 +5114,11 @@ export interface components {
             /** Height */
             height: number | null;
             /**
+             * Hidden From Gallery
+             * @default false
+             */
+            hidden_from_gallery: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -5154,19 +5159,13 @@ export interface components {
             /** Width */
             width: number | null;
         };
-        /** AssetMetadataWrite */
-        AssetMetadataWrite: {
-            /** Attribution */
-            attribution?: string | null;
-            /** Licence Label */
-            licence_label?: string | null;
-            /** Licence Url */
-            licence_url?: string | null;
-            /** Title */
-            title?: string | null;
-        };
         /** AssetPageResponse */
         AssetPageResponse: {
+            /**
+             * Hidden Total
+             * @default 0
+             */
+            hidden_total: number;
             /** Items */
             items: components["schemas"]["AssetResponse"][];
             /** Limit */
@@ -5201,6 +5200,11 @@ export interface components {
             fetched_at?: string | null;
             /** Height */
             height: number | null;
+            /**
+             * Hidden From Gallery
+             * @default false
+             */
+            hidden_from_gallery: boolean;
             /**
              * Id
              * Format: uuid
@@ -5239,6 +5243,19 @@ export interface components {
             updated_at: string;
             /** Width */
             width: number | null;
+        };
+        /** AssetUpdate */
+        AssetUpdate: {
+            /** Attribution */
+            attribution?: string | null;
+            /** Hidden From Gallery */
+            hidden_from_gallery?: boolean | null;
+            /** Licence Label */
+            licence_label?: string | null;
+            /** Licence Url */
+            licence_url?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** AssignUnlabelledLanguageResponse */
         AssignUnlabelledLanguageResponse: {
@@ -24282,6 +24299,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 sort?: ("name" | "name_desc" | "newest" | "oldest") | null;
+                visibility?: "shown" | "hidden" | "all";
             };
             header?: never;
             path?: never;
@@ -24499,7 +24517,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssetMetadataWrite"];
+                "application/json": components["schemas"]["AssetUpdate"];
             };
         };
         responses: {

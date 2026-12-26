@@ -102,6 +102,7 @@ export interface DirectoryStates {
       | "supplier"
       | "vegetative_lot"
       | "propagation_attempt";
+    visibility: "shown" | "hidden" | "all";
     sort: DirectorySort;
   };
   species_distribution: {
@@ -233,7 +234,14 @@ export const defaults: DirectoryStates = {
     location_id: "",
   },
   events: { q: "", category: [] },
-  media: { q: "", kind: "", association: "all", target: "", sort: "" },
+  media: {
+    q: "",
+    kind: "",
+    association: "all",
+    target: "",
+    visibility: "shown",
+    sort: "",
+  },
   species_distribution: { q: "", scope: "all", identity: "" },
   native_ranges: {
     q: "",
@@ -298,6 +306,7 @@ const choices: Partial<
   media: {
     kind: ["local", "external"],
     association: ["all", "linked", "unlinked"],
+    visibility: ["shown", "hidden", "all"],
     target: [
       "collection",
       "seed_lot",
