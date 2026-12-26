@@ -2,6 +2,33 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Invertible CSV formula protection and 1.0 CSV contract alignment (`fix/csv-contract-1-0`)
+
+- Made CSV formula-injection protection strictly invertible for text columns before the 1.0 freeze
+  (ADR 0020): `safe_cell` and `unprotect_cell` now sit side by side in
+  `backend/src/florabase/import_export/service.py`. Export prefixes one `'` when text begins with
+  zero or more apostrophes, optional spaces, and `=`, `+`, `-`, or `@` (so real `'=x` exports as
+  `''=x`, while `'Borlotto'` is untouched); import removes exactly one `'` under the same pattern
+  for text and label-reference columns only (never numbers, dates, UUIDs, or controlled values).
+- Applied `unprotect_cell` once at the raw-input boundary in `parse_csv` (per-type CSV) and in
+  `import_wizard/service.py` (spreadsheet wizard, including unmapped columns appended to notes),
+  leaving `build_rows` untouched so cells are never unprotected twice. `data_export/service.py`
+  inherits the updated `safe_cell` rule for free text and label columns. Fixed Location preview
+  scope diffs to compare all `LocationUsageScope` values instead of only the original three.
+- Updated `docs/features/tools/import-export.md` to cover all eight CSV kinds (adding tables for
+  `provenance-sites` and `orders`, splitting `plants` and `plant-groups`, adding `IMPORT-003`
+  columns, adding `shipping_cost` under Compatibility from 1.0, removing the stale
+  `harvest_inventory` omission note, and stating explicitly what round-trips and what does not).
+- Added `check_csv_contract` to `scripts/check-doc-links.py` (with regression tests in
+  `scripts/test-doc-links.py`) to fail whenever any column in `COLUMNS`/`REQUIRED_FIELDS` drifts
+  from the guide's per-type tables or Compatibility from 1.0 list.
+- Checks: `make doc-links`, `python3 ./scripts/test-doc-links.py`, focused backend unit tests
+  (`test_import_export.py`, `test_import_export_compat.py`, `test_import_export_api.py`,
+  `test_import_wizard.py`, `test_data_export.py`, `test_data_export_stream.py`), PostgreSQL
+  integration tests (`test_import_export_v2.py` including full 8-kind formula-protected round-trip,
+  `test_import_export_api.py`, `test_import_wizard_api.py`, `test_data_export.py`), `ruff format`,
+  `ruff check`, and `mypy`. Canonical FULL left to independent review and batch integration.
+
 ## 2026-12-25 — Batch `beta18-d2`: guided tour, clearer Schedule and Journal, no bands in GBIF areas
 
 - Sources, on main after PR #331: `fix/gbif-area-bands`, `feat/tour-001-final` (`feat/tour-001-review` and its

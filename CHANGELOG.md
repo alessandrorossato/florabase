@@ -44,6 +44,16 @@ to know.
   classes as smooth semi-transparent areas with country names above them. Previously saved grids
   still open as smooth areas and show the owner a quiet hint when finer data can be fetched.
 
+### Fixed
+
+- **CSV export and import round-trip:** text starting with `=`, `+`, `-`, or `@` (such as phone
+  numbers like `+39 ...`) is still protected with a leading apostrophe for spreadsheet safety on
+  export, and importing through either per-type CSV or the spreadsheet wizard now reverses that
+  protection once on text and label-reference columns so exported text comes back unchanged
+  (including values that already begin with an apostrophe before one of those signs, while ordinary
+  leading apostrophes like `'Borlotto'` stay untouched). The CSV format guide now documents all
+  eight kinds, `shipping_cost`, `IMPORT-003` columns, and all six Location usage scopes.
+
 ## v0.1.0-beta.17 — 2026-12-25
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.16`. Three database migrations
