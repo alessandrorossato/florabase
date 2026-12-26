@@ -34,6 +34,7 @@ from florabase.botanical_profiles.enrichment import (
     apply_wcvp_origin_distribution_if_empty,
 )
 from florabase.enrichment_sources.state import SourceResult, disabled_keys, record_state
+from florabase.native_range_enrichment import kew_data
 from florabase.native_range_enrichment import service as enrichment_service
 from florabase.native_range_enrichment.schemas import ApplyWrite
 from florabase.native_range_enrichment.service import EnrichmentConflictError
@@ -264,6 +265,22 @@ def bulk_add_from_catalog(
             wcvp_available = False
             wcvp_metadata = None
 
+    preloaded_wcvp_synonyms = None
+    if wcvp_available and wcvp_metadata is not None and wcvp_outcomes:
+        target_wcvp_ids = [
+            combined.wcvp_v16.selected_candidate.external_id
+            for combined in wcvp_outcomes.values()
+            if combined.wcvp_v16.outcome == "auto_eligible"
+            and combined.wcvp_v16.auto_confirm_eligible
+            and combined.wcvp_v16.selected_candidate is not None
+            and not _is_synthetic_golden(combined.wcvp_v16.selected_candidate)
+        ]
+        if target_wcvp_ids:
+            try:
+                preloaded_wcvp_synonyms = wcvp_source.synonyms_by_accepted_ids(target_wcvp_ids)
+            except WcvpSourceUnavailableError:
+                preloaded_wcvp_synonyms = None
+
     # 2. Per-entry transaction loop with per-entry commit / rollback.
     results: list[BulkCatalogAddEntry] = []
 
@@ -425,6 +442,12 @@ def bulk_add_from_catalog(
                         candidate.external_id,
                         wcvp_metadata.checksum,
                         wcvp_source,
+                    )
+                    kew_data.sync_wcvp_kew_data(
+                        database,
+                        identity_id,
+                        wcvp_source,
+                        preloaded_synonyms=preloaded_wcvp_synonyms,
                     )
                     proposal = enrichment_service.propose(database, identity_id, wcvp_source)
                     wcvp_status = "linked"

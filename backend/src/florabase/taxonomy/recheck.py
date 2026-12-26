@@ -36,6 +36,7 @@ from florabase.botanical_matching.schemas import (
 )
 from florabase.explore.service import collection_records
 from florabase.external_botany.model import ExternalTaxonLink
+from florabase.native_range_enrichment import kew_data
 from florabase.native_range_enrichment import service as enrichment_service
 from florabase.native_range_enrichment.model import WcvpLink
 from florabase.native_range_enrichment.schemas import ApplyWrite
@@ -1034,6 +1035,20 @@ def apply_recheck_actions(
 
     selected_outcomes = set(outcomes)
     selected_ids = set(identity_ids) if identity_ids is not None else None
+    preloaded_wcvp_synonyms = None
+    if wcvp_available and wcvp_source is not None and "wcvp" in selected_outcomes:
+        target_wcvp_ids = [
+            action.target_wcvp_id
+            for action in actions
+            if action.outcome == "wcvp"
+            and action.target_wcvp_id is not None
+            and (selected_ids is None or action.identity_id in selected_ids)
+        ]
+        if target_wcvp_ids:
+            try:
+                preloaded_wcvp_synonyms = wcvp_source.synonyms_by_accepted_ids(target_wcvp_ids)
+            except WcvpSourceUnavailableError:
+                preloaded_wcvp_synonyms = None
     results: list[RecheckApplyEntry] = []
     newly_linked: list[tuple[UUID, str]] = []
 
@@ -1173,6 +1188,12 @@ def apply_recheck_actions(
                     action.target_wcvp_id,
                     wcvp_metadata.checksum,
                     wcvp_source,
+                )
+                kew_data.sync_wcvp_kew_data(
+                    database,
+                    action.identity_id,
+                    wcvp_source,
+                    preloaded_synonyms=preloaded_wcvp_synonyms,
                 )
                 proposal_id: UUID | None = None
                 add_place_ids: list[UUID] = []

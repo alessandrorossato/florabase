@@ -14,11 +14,12 @@ from florabase.auth.dependencies import (
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
-from florabase.native_range_enrichment import service
+from florabase.native_range_enrichment import kew_data, service
 from florabase.native_range_enrichment.model import NativeRangeProposal, WcvpLink
 from florabase.native_range_enrichment.schemas import (
     ApplicationResponse,
     ApplyWrite,
+    KewIdentityDataResponse,
     ProposalResponse,
     RangeArea,
     RangeAreaWrite,
@@ -127,14 +128,24 @@ def confirm(
 ) -> WcvpLinkResponse:
     require_owner(actor)
     try:
-        return service.confirm_link(
+        response = service.confirm_link(
             database, identity_id, payload.external_id, payload.checksum, source
         )
+        kew_data.sync_wcvp_kew_data(database, identity_id, source)
+        return response
     except (
         SourceUnavailableError,
         service.EnrichmentConflictError,
         service.EnrichmentNotFoundError,
     ) as error:
+        fail(error)
+
+
+@router.get("/kew-data", response_model=KewIdentityDataResponse, operation_id="getWcvpKewData")
+def read_kew_data(identity_id: UUID, database: Database, _actor: Reader) -> KewIdentityDataResponse:
+    try:
+        return kew_data.get_kew_data(database, identity_id)
+    except service.EnrichmentNotFoundError as error:
         fail(error)
 
 

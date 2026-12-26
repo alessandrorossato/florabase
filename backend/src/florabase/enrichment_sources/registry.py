@@ -6,6 +6,7 @@ orchestrator and the UI only see this interface, so a new source is one class ad
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
@@ -32,6 +33,7 @@ from florabase.enrichment_sources.online_sources import (
 )
 from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind, SourceStatus
 from florabase.enrichment_sources.state import SourceResult
+from florabase.native_range_enrichment import kew_data
 from florabase.native_range_enrichment import service as range_service
 from florabase.native_range_enrichment.model import WcvpLink
 from florabase.native_range_enrichment.schemas import ApplyWrite
@@ -41,7 +43,7 @@ from florabase.native_range_enrichment.service import (
 )
 from florabase.native_range_enrichment.source import SourcePreparingError as WcvpPreparing
 from florabase.native_range_enrichment.source import SourceUnavailableError as WcvpUnavailable
-from florabase.native_range_enrichment.source import WcvpSource
+from florabase.native_range_enrichment.source import WcvpSource, WcvpSynonym
 from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.recheck import apply_recheck, apply_recheck_actions, preview_recheck
 from florabase.taxonomy.schemas import (
@@ -68,6 +70,7 @@ class RunContext:
     article_max_age: timedelta | None = None
     # The age counts from this moment, so what a job saves stays new enough for its own reruns.
     asked_at: datetime | None = None
+    preloaded_wcvp_synonyms: Mapping[str, Sequence[WcvpSynonym]] | None = None
     _http_client: OnlineHttpClient | None = field(default=None, init=False, repr=False)
 
     def articles_not_older_than(self) -> timedelta | None:
@@ -242,6 +245,16 @@ class WcvpLocalSource:
             except (EnrichmentConflictError, EnrichmentNotFoundError) as error:
                 database.rollback()
                 return SourceResult("needs_review", "native_range_review", str(error)[:500])
+        try:
+            kew_data.sync_wcvp_kew_data(
+                database,
+                identity_id,
+                wcvp,
+                preloaded_synonyms=context.preloaded_wcvp_synonyms,
+            )
+            database.commit()
+        except WcvpUnavailable:
+            database.rollback()
         try:
             with database.begin_nested():
                 apply_wcvp_origin_distribution_if_empty(

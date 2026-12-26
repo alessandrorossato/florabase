@@ -71,6 +71,10 @@ from florabase.enrichment_sources.state import (
     online_enrichment_enabled,
     record_state,
 )
+from florabase.native_range_enrichment.kew_data import (
+    active_wcvp_synonym_sql_clause,
+    preload_synonyms_for_identities,
+)
 from florabase.native_range_enrichment.service import empty_on_purpose, range_gap
 from florabase.native_range_enrichment.source import SourceUnavailableError as WcvpUnavailable
 from florabase.native_range_enrichment.source import WcvpSource
@@ -782,6 +786,11 @@ def rerun_unavailable_for_dataset(
     for start in range(0, len(identity_ids), _UNAVAILABLE_RERUN_BATCH_SIZE):
         batch = identity_ids[start : start + _UNAVAILABLE_RERUN_BATCH_SIZE]
         with session_factory() as database:
+            preloaded_synonyms = (
+                preload_synonyms_for_identities(database, batch, wcvp)
+                if source_key == "wcvp"
+                else None
+            )
             bg_context = RunContext(
                 database=database,
                 actor=None,
@@ -790,6 +799,7 @@ def rerun_unavailable_for_dataset(
                 settings=settings,
                 online_transport=online_transport,
                 request_delay_seconds=request_delay_seconds,
+                preloaded_wcvp_synonyms=preloaded_synonyms,
             )
             for identity_id in batch:
                 try:
@@ -1225,6 +1235,10 @@ def list_enrichment_identities(
                     select(1).where(
                         BotanicalIdentityName.botanical_identity_id == BotanicalIdentity.id,
                         or_(
+                            BotanicalIdentityName.status_kind != "source_synonym",
+                            active_wcvp_synonym_sql_clause(database),
+                        ),
+                        or_(
                             BotanicalIdentityName.scientific_name.ilike(pattern, escape="\\"),
                             BotanicalIdentityName.cultivar_name.ilike(pattern, escape="\\"),
                         ),
@@ -1391,6 +1405,11 @@ def run_bulk_enrichment(
         s.key for s in SOURCES if s.kind == "online" and online_on and s.key not in disabled
     ]
     enabled_all = enabled_local + enabled_online
+
+    if "wcvp" in enabled_local and context.preloaded_wcvp_synonyms is None and unique_ids:
+        context.preloaded_wcvp_synonyms = preload_synonyms_for_identities(
+            database, unique_ids, context.wcvp_source
+        )
 
     counts: dict[str, int] = {
         "linked": 0,

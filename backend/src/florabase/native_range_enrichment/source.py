@@ -305,6 +305,13 @@ def verify_index_seal(
         raise SourceUnavailableError("The WCVP index changed during validation.")
 
 
+class WcvpSynonym(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    external_id: str
+    name: str
+    authorship: str
+
+
 class WcvpMatchedRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
     taxon: Taxon
@@ -320,6 +327,7 @@ class WcvpExactBatchResult(BaseModel):
 
 _EXACT_BATCH_CHUNK: Final = 100
 _ACCEPTED_FETCH_CHUNK: Final = 200
+_SYNONYM_BATCH_CHUNK: Final = 900
 _MAX_LIMIT_PER_NAME: Final = 200
 _MAX_PREFIX_KEYS: Final = 2000
 _MAX_LIMIT_PER_PREFIX: Final = 25
@@ -649,3 +657,52 @@ class WcvpSource:
                 return [dict(json.loads(row[0])) for row in rows]
         except (OSError, sqlite3.Error, ValueError) as error:
             raise SourceUnavailableError("The WCVP distribution cannot be read.") from error
+
+    def synonyms_by_accepted_ids(self, accepted_ids: Sequence[str]) -> dict[str, list[WcvpSynonym]]:
+        """Read status='Synonym' rows for many accepted IDs in one scan per 900 IDs."""
+        unique_ids = list(
+            dict.fromkeys(ext_id.strip() for ext_id in accepted_ids if ext_id.strip())
+        )
+        if not unique_ids:
+            return {}
+        try:
+            with closing(self._connect()) as connection:
+                self._read_metadata(connection)
+                result: dict[str, list[WcvpSynonym]] = {ext_id: [] for ext_id in unique_ids}
+                seen_names: dict[str, set[str]] = {ext_id: set() for ext_id in unique_ids}
+                for offset in range(0, len(unique_ids), _SYNONYM_BATCH_CHUNK):
+                    chunk = unique_ids[offset : offset + _SYNONYM_BATCH_CHUNK]
+                    placeholders = ",".join("?" for _ in chunk)
+                    rows = connection.execute(
+                        f"SELECT accepted_id, external_id, name, authorship "
+                        f"FROM taxa "
+                        f"WHERE accepted_id IN ({placeholders}) "
+                        f"AND external_id != accepted_id "
+                        f"AND status = 'Synonym' "
+                        f"ORDER BY name COLLATE NOCASE, external_id",
+                        chunk,
+                    ).fetchall()
+                    for row in rows:
+                        acc_id = str(row["accepted_id"])
+                        clean_name = " ".join(str(row["name"]).split())
+                        if not clean_name:
+                            continue
+                        key = clean_name.casefold()
+                        bucket_seen = seen_names[acc_id]
+                        if key in bucket_seen:
+                            continue
+                        bucket_seen.add(key)
+                        clean_auth = " ".join(str(row["authorship"]).split())
+                        result[acc_id].append(
+                            WcvpSynonym(
+                                external_id=str(row["external_id"]),
+                                name=clean_name,
+                                authorship=clean_auth,
+                            )
+                        )
+                return result
+        except (OSError, sqlite3.Error, ValueError) as error:
+            raise SourceUnavailableError("The WCVP synonyms cannot be read.") from error
+
+    def synonyms_for_accepted(self, accepted_id: str) -> list[WcvpSynonym]:
+        return self.synonyms_by_accepted_ids([accepted_id]).get(accepted_id, [])

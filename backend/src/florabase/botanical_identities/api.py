@@ -4,7 +4,16 @@ from typing import Annotated, NoReturn
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -36,6 +45,7 @@ from florabase.botanical_identities.schemas import (
     HistoricalNameStatusKind,
     IdentityHistoricalNameResponse,
     IdentityReconciliationResponse,
+    KewSynonymMatchResponse,
     OperatorSynonymCreate,
     OperatorSynonymUpdate,
     UnlabelledCommonNamesPreview,
@@ -60,6 +70,7 @@ from florabase.botanical_identities.service import (
     list_identity_synonyms,
     preview_unlabelled_common_names,
     remove_operator_synonym,
+    search_kew_synonym_matches,
     update_botanical_identity,
     update_operator_synonym,
 )
@@ -141,7 +152,6 @@ def _conflict_detail(
 
 _SYNONYM_STATUS_KINDS = (
     "operator_synonym",
-    "source_synonym",
     "initial_recorded",
     "former_accepted",
     "merged_duplicate",
@@ -361,6 +371,22 @@ def create(
             botanical_identity.id, []
         ),
     )
+
+
+@router.get(
+    "/kew-synonym-matches",
+    response_model=list[KewSynonymMatchResponse],
+    operation_id="searchKewSynonymMatches",
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
+    },
+)
+def kew_synonym_matches(
+    q: Annotated[str, Query(min_length=2, max_length=200)],
+    _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
+    database: Annotated[Session, Depends(get_database_session, scope="function")],
+) -> list[KewSynonymMatchResponse]:
+    return search_kew_synonym_matches(database, q)
 
 
 @router.get(

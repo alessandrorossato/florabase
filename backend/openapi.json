@@ -13260,6 +13260,71 @@
         "title": "InternalErrorResponse",
         "type": "object"
       },
+      "IntroducedCountryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage": {
+            "enum": [
+              "whole",
+              "part"
+            ],
+            "title": "Coverage",
+            "type": "string"
+          },
+          "geographic_place_id": {
+            "format": "uuid",
+            "title": "Geographic Place Id",
+            "type": "string"
+          },
+          "geographic_place_name": {
+            "title": "Geographic Place Name",
+            "type": "string"
+          },
+          "geographic_place_path": {
+            "title": "Geographic Place Path",
+            "type": "string"
+          },
+          "source_areas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Areas",
+            "type": "array"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "geographic_place_id",
+          "geographic_place_name",
+          "geographic_place_path",
+          "source_code",
+          "coverage"
+        ],
+        "title": "IntroducedCountryResponse",
+        "type": "object"
+      },
+      "IntroducedUnplacedAreaResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "IntroducedUnplacedAreaResponse",
+        "type": "object"
+      },
       "InventoryCorrection": {
         "additionalProperties": false,
         "properties": {
@@ -13586,6 +13651,107 @@
         "type": "object"
       },
       "JsonValue": {},
+      "KewIdentityDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "introduced_countries": {
+            "items": {
+              "$ref": "#/components/schemas/IntroducedCountryResponse"
+            },
+            "title": "Introduced Countries",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "synonyms": {
+            "items": {
+              "$ref": "#/components/schemas/KewSynonymResponse"
+            },
+            "title": "Synonyms",
+            "type": "array"
+          },
+          "taxon_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxon Name"
+          },
+          "unplaced_introduced_areas": {
+            "items": {
+              "$ref": "#/components/schemas/IntroducedUnplacedAreaResponse"
+            },
+            "title": "Unplaced Introduced Areas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "KewIdentityDataResponse",
+        "type": "object"
+      },
+      "KewSynonymMatchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "identity_id": {
+            "format": "uuid",
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "matched_name": {
+            "title": "Matched Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identity_id",
+          "matched_name"
+        ],
+        "title": "KewSynonymMatchResponse",
+        "type": "object"
+      },
+      "KewSynonymResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "authorship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authorship"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "KewSynonymResponse",
+        "type": "object"
+      },
       "LengthUnit": {
         "enum": [
           "mm",
@@ -34309,6 +34475,68 @@
         "x-florabase-stability": "internal"
       }
     },
+    "/api/v1/botanical-identities/kew-synonym-matches": {
+      "get": {
+        "operationId": "searchKewSynonymMatches",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/KewSynonymMatchResponse"
+                  },
+                  "title": "Response Searchkewsynonymmatches",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Kew Synonym Matches",
+        "tags": [
+          "botanical identities"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
     "/api/v1/botanical-identities/{botanical_identity_id}": {
       "delete": {
         "operationId": "deleteBotanicalIdentity",
@@ -37622,6 +37850,60 @@
           }
         },
         "summary": "Accept Area",
+        "tags": [
+          "native range enrichment"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/kew-data": {
+      "get": {
+        "operationId": "getWcvpKewData",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KewIdentityDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read Kew Data",
         "tags": [
           "native range enrichment"
         ],

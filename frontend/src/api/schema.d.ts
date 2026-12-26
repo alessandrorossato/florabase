@@ -442,6 +442,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/botanical-identities/kew-synonym-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kew Synonym Matches */
+        get: operations["searchKewSynonymMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/botanical-identities/{botanical_identity_id}": {
         parameters: {
             query?: never;
@@ -994,6 +1011,23 @@ export interface paths {
         get: operations["listNativeRangeAreas"];
         /** Accept Area */
         put: operations["acceptNativeRangeArea"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/kew-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Kew Data */
+        get: operations["getWcvpKewData"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -8835,6 +8869,34 @@ export interface components {
             /** Request Id */
             request_id: string;
         };
+        /** IntroducedCountryResponse */
+        IntroducedCountryResponse: {
+            /**
+             * Coverage
+             * @enum {string}
+             */
+            coverage: "whole" | "part";
+            /**
+             * Geographic Place Id
+             * Format: uuid
+             */
+            geographic_place_id: string;
+            /** Geographic Place Name */
+            geographic_place_name: string;
+            /** Geographic Place Path */
+            geographic_place_path: string;
+            /** Source Areas */
+            source_areas?: string[];
+            /** Source Code */
+            source_code: string;
+        };
+        /** IntroducedUnplacedAreaResponse */
+        IntroducedUnplacedAreaResponse: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
         /** InventoryCorrection */
         InventoryCorrection: {
             /**
@@ -8960,6 +9022,37 @@ export interface components {
             updated_at: string;
         };
         JsonValue: unknown;
+        /** KewIdentityDataResponse */
+        KewIdentityDataResponse: {
+            /** Available */
+            available: boolean;
+            /** Introduced Countries */
+            introduced_countries?: components["schemas"]["IntroducedCountryResponse"][];
+            source?: components["schemas"]["SourceMetadata"] | null;
+            /** Synonyms */
+            synonyms?: components["schemas"]["KewSynonymResponse"][];
+            /** Taxon Name */
+            taxon_name?: string | null;
+            /** Unplaced Introduced Areas */
+            unplaced_introduced_areas?: components["schemas"]["IntroducedUnplacedAreaResponse"][];
+        };
+        /** KewSynonymMatchResponse */
+        KewSynonymMatchResponse: {
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /** Matched Name */
+            matched_name: string;
+        };
+        /** KewSynonymResponse */
+        KewSynonymResponse: {
+            /** Authorship */
+            authorship?: string | null;
+            /** Name */
+            name: string;
+        };
         /**
          * LengthUnit
          * @enum {string}
@@ -16315,6 +16408,53 @@ export interface operations {
             };
         };
     };
+    searchKewSynonymMatches: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KewSynonymMatchResponse"][];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
     getBotanicalIdentity: {
         parameters: {
             query?: never;
@@ -18727,6 +18867,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RangeArea"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    getWcvpKewData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KewIdentityDataResponse"];
                 };
             };
             /** @description Validation Error */
