@@ -2,6 +2,41 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Pre-1.0 small fixes (`fix/pre-1-0-small`)
+
+- **Stable OpenAPI slice:** `public_slice()` in `backend/src/florabase/api/stability.py` strips the
+  browser-only `X-CSRF-Token` header parameter from the 7 CSRF-protected stable write operations
+  (full OpenAPI and runtime API unchanged). `applyCsvImport` in
+  `backend/src/florabase/import_export/api.py` now references named schema `ImportApplyEnvelope`
+  (registered via `install_stability_openapi`) and declares `text/csv`. Regenerated
+  `backend/openapi.json`, `frontend/src/api/schema.d.ts`, and
+  `backend/tests/fixtures/openapi-public-v1.json`; added contract tests in
+  `backend/tests/test_public_api_contract.py`.
+- **Manual paired backup verification:** updated the copy-paste block in
+  `docs/operate/installation.md` to check non-empty output, `pg_restore --list`, and
+  `attachment_artifacts.py validate-archive` before writing `SHA256SUMS`, stopping on failure with a
+  warning while keeping `dc up -d --wait` usable. Verified both happy and corrupted-dump failure
+  paths on a disposable stack.
+- **Documentation corrections:** added `FLORABASE_REFERENCES_SETUP` to the settings table and
+  corrected the PWA offline-read wording in `docs/operate/installation.md`, replaced retired
+  `FLORABASE_BACKUP_DIR` in `docs/operate/security.md`, and split the PWA/deployment links in
+  `docs/operate/mobile.md`.
+- **Restore smoke in CI and release gate:** added `restore-smoke` job to `.github/workflows/ci.yml`
+  with path-scoped `restore-smoke-scope` in `scripts/ci-verify.py` (runs on PRs touching restore,
+  backup, Compose, or images, and on every `push` to `main`) and added `restore-smoke` to the
+  required `ci.yml` jobs in `scripts/beta-release-checks.py` and `docs/release/rel-01-tooling.md`.
+  Timed `make smoke-restore` locally at 78.90 s (`RESTORE_SMOKE_PASSED`).
+- **Release withdrawal & bug report templates:** added *Withdrawing a bad release* to
+  `docs/release/rel-01-tooling.md` (manual steps vs current tooling; never deleting images) and
+  added `.github/ISSUE_TEMPLATE/bug_report.yml` and `.github/ISSUE_TEMPLATE/config.yml`.
+- **Checks:** focused pytest (`test_public_api_contract.py`, `test_import_export_api.py`, 17
+  passed), backend `ruff` + `mypy`, `make api-check`, frontend `pnpm typecheck`, disposable-stack
+  manual backup test (happy + failure + restart), `make smoke-restore` (78.90 s),
+  `make test-verification-impact` (48 passed), `make test-beta-images` (107+4 passed),
+  `make workflow-check` (re-verified `ruff-format-workflow` after fixing 1 test file),
+  `make doc-links` (516 documents), PyYAML parse check on `.github/ISSUE_TEMPLATE/*.yml`. Full
+  canonical verification deferred to independent review/batch per prompt rules.
+
 ## 2026-12-26 — Batch `beta18-e`: PostgreSQL 19 with automatic conversion from 18
 
 - Source, on main after PR #333: `feat/postgres-19-final` (`feat/postgres-19` and the corrections from its review).
