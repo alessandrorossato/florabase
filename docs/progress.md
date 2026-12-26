@@ -17,6 +17,15 @@
   answer, a tab with the earlier app, a clock set back, and a refusal that may pass.
 - Open: photos on offline journal entries; a real phone with the owner's collection.
 
+## 2026-12-26 — Batch `beta19-b`: new navigation, and plant articles that fill themselves
+
+- Second beta.19 batch, two sources: `feat/beta19-navigation` (`SHELL-NAV-001`, buttons on phones, the database
+  connection wait and the small 1.0 fixes) and, on top of it, `feat/enrichment-002` (`ENRICHMENT-002`).
+  No Alembic migration.
+- Added while joining: What's New, the tour and the question about online sources no longer replace each other
+  without end on Today; the restore smoke runs on pull requests that touch restore, backup, Compose or images.
+- `ENRICHMENT-002` changes release class from `post-1.0` to `best-effort`; for operator review.
+
 ## 2026-12-26 — `ENRICHMENT-002`: About fills itself
 
 - `enrichment_sources/article_round.py`: one background thread feeds the serial online worker one
