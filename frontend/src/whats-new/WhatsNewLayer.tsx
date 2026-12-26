@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { useWhatsNewBlocker, useWhatsNewDeferredExcept } from "./deferral";
+import {
+  useWhatsNewBlocker,
+  useWhatsNewDeferredExcept,
+  WHATS_NEW_BLOCKER,
+} from "./deferral";
 import { WHATS_NEW_RELEASES, type WhatsNewRelease } from "./releases";
 import { evaluateWhatsNew, resolveWhatsNewVersion } from "./state";
 import { createWhatsNewStore, type WhatsNewStore } from "./storage";
@@ -40,14 +44,14 @@ export function WhatsNewLayer({
     () => runningVersion ?? resolveWhatsNewVersion(),
     [runningVersion],
   );
-  const blockedByLayer = useWhatsNewDeferredExcept("whats-new-dialog");
+  const blockedByLayer = useWhatsNewDeferredExcept(WHATS_NEW_BLOCKER);
   const isDeferred = deferred || blockedByLayer;
 
   const [popup, setPopup] = useState<PendingPopup | null>(null);
   const [optedOut, setOptedOut] = useState(false);
 
   useWhatsNewBlocker(
-    "whats-new-dialog",
+    WHATS_NEW_BLOCKER,
     popup !== null && !demoReadOnly && !isDeferred,
   );
 
