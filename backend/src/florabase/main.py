@@ -25,6 +25,7 @@ from florabase.enrichment_sources.service import (
     shutdown_online_worker,
 )
 from florabase.external_botany.legacy_cleanup import cleanup_legacy_tile_cache
+from florabase.import_export.api import ImportApplyEnvelope
 from florabase.native_range_enrichment.source import WcvpSource
 from florabase.reference_setup.runner import ReferenceSetupCoordinator
 from florabase.reference_setup.state import ReferenceIndexKey
@@ -98,7 +99,10 @@ def create_app() -> FastAPI:
         application.add_middleware(DemoReadOnlyMiddleware)
     application.add_middleware(RequestIdMiddleware)
     application.include_router(api_router)
-    install_stability_openapi(application)
+    install_stability_openapi(
+        application,
+        extra_schemas={"ImportApplyEnvelope": ImportApplyEnvelope.model_json_schema()},
+    )
     return application
 
 

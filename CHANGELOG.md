@@ -105,6 +105,18 @@ refuses older databases and leaves them as they are.
   still open as smooth areas and show the owner a quiet hint when finer data can be fetched.
 - **PostgreSQL 19.0 with automatic conversion (`POSTGRES-19-001`):** see the upgrade steps above.
 
+### Fixed
+
+- **Stable API description (`/api/v1/openapi-public.json`):** removed the browser-only
+  `X-CSRF-Token` header parameter from the 7 stable write operations in the public slice (tokens do
+  not need CSRF headers; the running API is unchanged), gave `ImportApplyEnvelope` a named schema,
+  and declared `text/csv` as an accepted request body for `applyCsvImport`.
+- **Manual paired backup check in the installation guide:** the copy-paste paired backup block in
+  [docs/operate/installation.md](docs/operate/installation.md#paired-backup) now verifies the dump
+  (`pg_restore --list`) and media archive (`attachment_artifacts.py validate-archive`) before
+  writing `SHA256SUMS`, stopping with a clear message and keeping `dc up -d --wait` ready if a check
+  fails.
+
 ## v0.1.0-beta.17 — 2026-12-25
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.16`. Three database migrations

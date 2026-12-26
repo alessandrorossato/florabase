@@ -256,7 +256,12 @@ def _preview_import(
     openapi_extra={
         "requestBody": {
             "required": True,
-            "content": {"application/json": {"schema": ImportApplyEnvelope.model_json_schema()}},
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/ImportApplyEnvelope"}
+                },
+                "text/csv": {"schema": {"type": "string", "format": "binary"}},
+            },
         }
     },
 )

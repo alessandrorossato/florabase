@@ -501,4 +501,5 @@ If the CA is missing or the leaf cert does not match the hostname, onboarding su
 - [ADR 0011: Mobile device sessions](../decisions/0011-mobile-device-sessions.md)
 - [MOBILE-001 Architecture Decision Record](../archive/MOBILE-001/mobile-001-adr.md)
 - [ADR 0005: Authentication and sessions](../decisions/0005-authentication-and-sessions.md)
-- [PWA and deployment guide](deployment.md)
+- [Install Florabase as an app (PWA)](pwa.md)
+- [Source-build deployment guide](deployment.md)
