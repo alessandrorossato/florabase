@@ -20,6 +20,7 @@ export const navigationIcons = {
   suppliers: "store",
   orders: "parcel",
   acquisitions: "list",
+  sourcing: "coins",
   labels: "tag",
   "import-export": "exchange",
   account: "person",

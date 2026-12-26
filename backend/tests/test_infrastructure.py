@@ -14,6 +14,7 @@ from uuid import uuid7
 import pytest
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.dependencies.models import Dependant
+from fastapi.exceptions import DependencyScopeError
 from fastapi.routing import APIRoute, APIWebSocketRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
@@ -220,13 +221,13 @@ def test_database_session_commits_and_rolls_back() -> None:
         patch("florabase.db.session.get_engine", return_value=MagicMock()),
         patch("florabase.db.session.Session", session_class),
     ):
-        successful = get_database_session()
+        successful = get_database_session(None)
         assert next(successful) is session
         with pytest.raises(StopIteration):
             next(successful)
         session.commit.assert_called_once()
 
-        failing = cast(Generator[object], get_database_session())
+        failing = cast(Generator[object], get_database_session(None))
         assert next(failing) is session
         with pytest.raises(RuntimeError, match="failure"):
             failing.throw(RuntimeError("failure"))
@@ -326,22 +327,19 @@ def test_session_guard_accepts_nested_cached_function_scope() -> None:
     assert violations == []
 
 
-@pytest.mark.parametrize(
-    ("actor", "expected"),
-    [
-        (_uncached_authenticated, "use_cache=False"),
-        (_request_scoped_authenticated, "scope=None"),
-    ],
-)
-def test_session_guard_rejects_nested_uncached_or_request_scoped_session(
-    actor: Callable[..., Session], expected: str
-) -> None:
-    _, violations = _database_session_violations(_guarded_app(actor).routes)
+def test_session_guard_rejects_nested_uncached_session() -> None:
+    _, violations = _database_session_violations(_guarded_app(_uncached_authenticated).routes)
     assert violations
-    assert all(violation.endswith(expected) for violation in violations)
+    assert all(violation.endswith("use_cache=False") for violation in violations)
     assert all(
         "POST" in violation and "/api/guarded/write" in violation for violation in violations
     )
+
+
+def test_request_scoped_session_cannot_be_declared() -> None:
+    """The Session's own function-scoped dependency makes FastAPI refuse it at route creation."""
+    with pytest.raises(DependencyScopeError, match="get_database_session"):
+        _guarded_app(_request_scoped_authenticated)
 
 
 def _shares_one_session(actor: Callable[..., Session]) -> bool:
@@ -366,10 +364,9 @@ def _shares_one_session(actor: Callable[..., Session]) -> bool:
 
 
 def test_rejected_session_declarations_really_open_a_second_session() -> None:
-    """The rejected declarations are not cosmetic: each can split one request's transaction."""
+    """The rejected declaration is not cosmetic: it splits one request's transaction."""
     assert _shares_one_session(_authenticated)
     assert not _shares_one_session(_uncached_authenticated)
-    assert not _shares_one_session(_request_scoped_authenticated)
 
 
 def _send_probe_write(*, fail_commit: bool) -> list[str]:

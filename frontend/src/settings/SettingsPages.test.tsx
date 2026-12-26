@@ -131,6 +131,18 @@ test("the overview lists every Settings page in its group", () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
+test("on a tablet the overview starts with You and this app, which holds sign out", () => {
+  window.matchMedia = vi.fn(
+    (query: string) =>
+      ({ matches: query.includes("min-width: 48.01rem") }) as MediaQueryList,
+  );
+  show(<SettingsOverview />);
+  const first = screen.getAllByRole("link")[0];
+  expect(first).toHaveAttribute("href", "#/you");
+  expect(first).toHaveTextContent(/^You and this app/);
+  expect(overviewGroups()).toEqual(groups);
+});
+
 test("the demo overview leaves out hidden pages and shows no empty group", async () => {
   await openDemo();
   show(<SettingsOverview />);

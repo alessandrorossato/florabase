@@ -33,6 +33,10 @@
     block-size: 1rem;
   }
   @media (max-width: 48rem) {
+    .fullscreen-toggle {
+      justify-content: center;
+      min-inline-size: var(--control-height-touch);
+    }
     .fullscreen-toggle > span {
       position: absolute;
       inline-size: 1px;

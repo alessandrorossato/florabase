@@ -4,26 +4,22 @@ import { useAnnounce } from "../components/announcer/context";
 import { useFocusAfterRemoval } from "../components/async/focusAfterRemoval";
 import { Icon } from "../components/Icon";
 import { useDismissable } from "../components/useDismissable";
-import { useOptionalFieldOutbox } from "../field-capture/outbox/context";
 import { getT } from "../i18n";
 import { fieldCaptureCatalog } from "../i18n/catalogs/fieldCapture";
 import { shellCatalog } from "../i18n/catalogs/shell";
+import {
+  outboxHref,
+  useConnectionState,
+  type Connection,
+} from "./useConnectionState";
 
 const t = getT(shellCatalog);
 const tFieldCapture = getT(fieldCaptureCatalog);
 
-export interface Connection {
-  /** "limited": opened without the server, only field capture works. "server": no answer now. */
-  problem: "limited" | "server" | null;
-  checking: boolean;
-  onRetry: () => void;
-}
-
-const outboxHref = "#/field-capture/outbox";
-
 /**
  * ASYNC-STATE-001: the one place that says how the app is connected: offline, captures waiting to
- * be sent, or sending them. It draws nothing while all is well.
+ * be sent, or sending them. It draws nothing while all is well. On a phone its button is hidden
+ * and the person button says the same (SHELL-NAV-001); it stays mounted for the announcements.
  */
 export function ConnectionStatus({
   connection,
@@ -32,34 +28,22 @@ export function ConnectionStatus({
   connection: Connection;
   follow: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 }) {
-  const outbox = useOptionalFieldOutbox();
-  const waiting = outbox?.waitingCount ?? 0;
-  const sending = outbox?.flushing ?? false;
-  const offline = connection.problem !== null;
+  const { offline, waiting, sending, problemText, pausedText } =
+    useConnectionState(connection);
   const announce = useAnnounce();
   const wasOffline = useRef(false);
-  const explanation =
-    connection.problem === "limited"
-      ? tFieldCapture("fieldCaptureOutbox.offlineBanner")
-      : t("app.florabaseCannotCurrentlyReachIts");
   useEffect(() => {
     if (offline === wasOffline.current) return;
     wasOffline.current = offline;
-    announce(offline ? explanation : t("connectionStatus.connectedAgain"));
-  }, [announce, explanation, offline]);
+    announce(problemText ?? t("connectionStatus.connectedAgain"));
+  }, [announce, problemText, offline]);
 
   if (!offline && !sending && waiting === 0) return null;
   return (
     <ConnectionButton
       mode={offline ? "offline" : sending ? "sending" : "waiting"}
       waiting={waiting}
-      explanation={
-        offline
-          ? explanation
-          : outbox?.pausedForAuth
-            ? tFieldCapture("fieldCaptureOutbox.authPaused")
-            : null
-      }
+      explanation={problemText ?? pausedText}
       connection={connection}
       follow={follow}
     />

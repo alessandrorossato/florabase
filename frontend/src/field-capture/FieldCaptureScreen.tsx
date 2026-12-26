@@ -1559,7 +1559,7 @@ export function FieldCaptureScreen({
               : t("fieldCaptureScreen.serverUnsupportedUnknownVersion")}
           </p>
           <div className="field-capture-success__actions">
-            <a href="#/dashboard" className="button button--primary">
+            <a href="#/dashboard" className="button-link button--primary">
               {t("fieldCaptureScreen.backHome")}
             </a>
           </div>
@@ -1586,10 +1586,10 @@ export function FieldCaptureScreen({
               : t("fieldCaptureDrafts.serverUnsupportedUnknownVersion")}
           </p>
           <div className="field-capture-success__actions">
-            <a href="#/field-capture" className="button button--primary">
+            <a href="#/field-capture" className="button-link button--primary">
               {t("fieldCaptureDrafts.newCapture")}
             </a>
-            <a href="#/dashboard" className="button button--secondary">
+            <a href="#/dashboard" className="button-link button--secondary">
               {t("fieldCaptureScreen.backHome")}
             </a>
           </div>
@@ -1616,8 +1616,8 @@ export function FieldCaptureScreen({
                   href="#/field-capture/outbox"
                   className={
                     outbox.needsAttentionCount > 0
-                      ? "button button--secondary field-capture-drafts-link field-capture-outbox-link--attention"
-                      : "button button--secondary field-capture-drafts-link"
+                      ? "button-link button--secondary field-capture-drafts-link field-capture-outbox-link--attention"
+                      : "button-link button--secondary field-capture-drafts-link"
                   }
                 >
                   <span>
@@ -1632,7 +1632,7 @@ export function FieldCaptureScreen({
             {hasFieldCaptureDrafts && (
               <a
                 href="#/field-capture/drafts"
-                className="button button--secondary field-capture-drafts-link"
+                className="button-link button--secondary field-capture-drafts-link"
               >
                 <span>{t("fieldCaptureScreen.toComplete")}</span>
                 {draftCount !== null && (
@@ -1694,7 +1694,10 @@ export function FieldCaptureScreen({
           <h2>{t("fieldCaptureOutbox.queuedTitle")}</h2>
           <p>{t("fieldCaptureOutbox.queuedMessage")}</p>
           <div className="field-capture-success__actions">
-            <a className="button button--primary" href="#/field-capture/outbox">
+            <a
+              className="button-link button--primary"
+              href="#/field-capture/outbox"
+            >
               {outbox && outbox.waitingCount > 0
                 ? t("fieldCaptureOutbox.waitingCount", {
                     count: outbox.waitingCount,
@@ -1737,7 +1740,10 @@ export function FieldCaptureScreen({
             </div>
           )}
           <div className="field-capture-success__actions">
-            <a className="button button--primary" href="#/field-capture/drafts">
+            <a
+              className="button-link button--primary"
+              href="#/field-capture/drafts"
+            >
               {t("fieldCaptureScreen.toComplete")}
             </a>
             <button
@@ -1826,14 +1832,14 @@ export function FieldCaptureScreen({
 
           <div className="field-capture-success__actions">
             <a
-              className="button button--primary"
+              className="button-link button--primary"
               href={fieldCaptureRecordHref(saved)}
             >
               {t("fieldCaptureScreen.openRecord")}
             </a>
             {draftId ? (
               <a
-                className="button button--secondary"
+                className="button-link button--secondary"
                 href="#/field-capture/drafts"
               >
                 {t("fieldCaptureScreen.toComplete")}
@@ -1854,21 +1860,27 @@ export function FieldCaptureScreen({
       ) : references.status === "draft_unavailable" ? (
         <section className="field-capture-card" role="alert">
           <p>{t("fieldCaptureScreen.draftLoadError")}</p>
-          <a href="#/field-capture/drafts" className="button button--secondary">
+          <a
+            href="#/field-capture/drafts"
+            className="button-link button--secondary"
+          >
             {t("fieldCaptureScreen.backToDrafts")}
           </a>
         </section>
       ) : isDraftOffline ? (
         <section className="field-capture-card" role="alert">
           <p>{t("fieldCaptureOutbox.draftOfflineUnavailable")}</p>
-          <a href="#/field-capture" className="button button--primary">
+          <a href="#/field-capture" className="button-link button--primary">
             {t("fieldCaptureOutbox.backToCapture")}
           </a>
         </section>
       ) : references.status === "outbox_unavailable" ? (
         <section className="field-capture-card" role="alert">
           <p>{t("fieldCaptureOutbox.outboxLoadError")}</p>
-          <a href="#/field-capture/outbox" className="button button--secondary">
+          <a
+            href="#/field-capture/outbox"
+            className="button-link button--secondary"
+          >
             {t("fieldCaptureOutbox.viewWaiting")}
           </a>
         </section>
@@ -1980,7 +1992,7 @@ export function FieldCaptureScreen({
                     <div className="field-capture-photo-preview__actions">
                       <label
                         htmlFor={ids.photo}
-                        className="button button--secondary"
+                        className="button-link button--secondary"
                       >
                         {t("fieldCaptureScreen.changePhoto")}
                       </label>
@@ -1997,7 +2009,7 @@ export function FieldCaptureScreen({
                 ) : !showCameraPrompt ? (
                   <label
                     htmlFor={ids.photo}
-                    className="button button--secondary field-capture-photo-cta"
+                    className="button-link button--secondary field-capture-photo-cta"
                   >
                     {t("fieldCaptureScreen.takeOrChoosePhoto")}
                   </label>
@@ -2410,7 +2422,7 @@ export function FieldCaptureScreen({
               {quotaError && (
                 <div className="field-capture-notice__actions">
                   <a
-                    className="button button--secondary"
+                    className="button-link button--secondary"
                     href="#/field-capture/outbox"
                   >
                     {t("fieldCaptureOutbox.viewWaiting")}
@@ -2420,7 +2432,7 @@ export function FieldCaptureScreen({
               {idempotencyConflict && (
                 <div className="field-capture-notice__actions">
                   <a
-                    className="button button--secondary"
+                    className="button-link button--secondary"
                     href={recentRecordsHref(material)}
                   >
                     {t("fieldCaptureScreen.checkRecentRecords")}

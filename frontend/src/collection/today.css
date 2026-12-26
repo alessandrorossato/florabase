@@ -59,6 +59,15 @@
   .today-work-group > header a {
     font: var(--type-small);
   }
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .today-panel__header a,
+    .today-links a,
+    .today-work-group > header a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--control-height-touch);
+    }
+  }
   .today-links {
     display: flex;
     gap: var(--space-3);

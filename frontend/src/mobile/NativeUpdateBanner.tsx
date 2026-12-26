@@ -62,7 +62,7 @@ export function NativeUpdateBanner({
           <p>{message}</p>
           <div className="native-update-notice__actions">
             <a
-              className="button button--primary"
+              className="button-link button--primary"
               href={GITHUB_RELEASES_URL}
               target="_blank"
               rel="noopener noreferrer"

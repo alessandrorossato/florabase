@@ -6,6 +6,7 @@
 import { useLayoutEffect, useSyncExternalStore } from "react";
 
 export const ONLINE_ENRICHMENT_PROMPT_BLOCKER = "online-enrichment-prompt";
+export const WHATS_NEW_BLOCKER = "whats-new-dialog";
 
 const activeBlockers = new Set<string>();
 const listeners = new Set<() => void>();

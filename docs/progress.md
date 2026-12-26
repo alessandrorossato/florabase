@@ -2,6 +2,28 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), and milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Batch `beta19-b`: new navigation, and plant articles that fill themselves
+
+- Second beta.19 batch, two sources: `feat/beta19-navigation` (`SHELL-NAV-001`, buttons on phones, the database
+  connection wait and the small 1.0 fixes) and, on top of it, `feat/enrichment-002` (`ENRICHMENT-002`).
+  No Alembic migration.
+- Added while joining: What's New, the tour and the question about online sources no longer replace each other
+  without end on Today; the restore smoke runs on pull requests that touch restore, backup, Compose or images.
+- `ENRICHMENT-002` changes release class from `post-1.0` to `best-effort`; for operator review.
+
+## 2026-12-26 — `ENRICHMENT-002`: About fills itself
+
+- `enrichment_sources/article_round.py`: one background thread feeds the serial online worker one
+  species at a time (60 s between species, 2 s between Wikipedia requests in any language, Retry-After
+  honoured), at most 50 checks in 24 hours counted from `enrichment_source_states.checked_at`. No migration.
+- Missing articles first (Wikidata too when the item is unknown), then articles older than 90 days.
+  It runs with `articles_only`, so a cleared profile description does not come back.
+- A failure pauses the round for an hour and that species for 7 days; no article: 90 days; a service
+  that kept refusing: one day for the whole round.
+- Independent review found a wrong 90-day wait after a Wikidata outage, picked pages that redirect, and
+  a pause that was per language; all corrected with tests.
+- Release class changed from `post-1.0` to `best-effort` by owner decision; for operator review.
+
 ## 2026-12-26 — Batch `beta19-a`: CSV contract, Kew synonyms and plant articles in five languages
 
 - First beta.19 batch, one source: `feat/beta19-data`, which joins the reviewed `fix/csv-contract-1-0`,
@@ -146,6 +168,96 @@
   68% to 6% in Spanish. The review added health words that were missing ("Doses toxiques",
   "Wirkungen", "Efectos en animales") and corrected a few groups ("Zitronen in Kunst und Kultur",
   "Forstwirtschaftliche Schädlinge").
+
+## 2026-12-26 — Every screen without the More list (`SHELL-NAV-001`, `feat/shell-nav-001`)
+
+- The phone bar is Today, Collection, Record, Activity, Explore. Sourcing is no longer a workspace: Suppliers,
+  Orders, Acquisitions and Spending (`#/sourcing`, renamed) are Collection pages, and Collection has three groups.
+- New page `#/you` (You and this app), opened by the person button in the phone header; its badge replaces the
+  connection pill there. It reads nothing from the server and opens on an offline cold start, as does `#/explore`.
+- Up to 75rem the Collection, Activity and Explore pages show links before totals. From 48.01 to 75rem the side
+  panel starts closed, with its own stored choice and a Show panel button in the rail.
+- Built on `fix/phone-buttons`. No migration, API or dependency change, and no address changed.
+- The app asks the server again when a page falls back to saved copies and when `#/you` opens: before, a server
+  that stopped without a network event was still shown as connected.
+- Checks: whole frontend suite, lint, types, formatting, build and documentation links. In Chromium with showcase
+  data at 320, 360, 390, 820 and 1440 px, light and dark: no sideways overflow, Collection's links end above the
+  bar at 390 by 844, offline states, and both tours to the end at 360, 390, 820 and 1440 px. Not checked on a
+  phone.
+- Independent review: `#/you` came in a separate download, so a browser that had lost its server showed an empty
+  page; it is now part of the shell, and a style sheet that cannot be loaded shows the usual notice. On a phone
+  held sideways Show panel covered Explore; below 36rem of height (40rem with the connection indicator) the rail
+  scrolls instead.
+
+## 2026-12-26 — Buttons on phones (`fix/phone-buttons`)
+
+- The System / Light / Dark control wrapped its words in the app's More sheet, where it shares a 360 px row
+  with Reminders (38 px per button). The rail and More sheet now show icons with accessible names and tooltips;
+  Settings → Appearance shows icon and word on one line down to 320 px.
+- Measured over 100 distinct pages, tabs and forms and their dialogs with showcase data at 360 px, and the pages
+  at 320 px. Nothing extends beyond the screen. Fixed: Field capture (and the update notice and an offline
+  notice in `App.tsx`) drew links and photo labels as plain text because they used a class that does not exist;
+  disclosure titles, Today links, map full screen, Locations expand, inline "Add", Enrichment row
+  selection and text actions were under 44 px.
+- The tour's step bars have a larger touch area (about 27 by 30 px; Next and Back are the main controls).
+- Left as they are: seven-day strip (43 px, 38 px at 320 px) and month calendar (40 px at 320 px), which are
+  seven columns wide; the 32 px logo link in the header, until the navigation work; links inside text and lists.
+- No migration, API or dependency change. Repeat the measurement of the More sheet and header after the
+  navigation work.
+
+## 2026-12-26 — A burst of requests no longer locks the backend up (`fix/database-connection-wait`)
+
+- Cause, reproduced on a throwaway instance: authentication and the endpoint run as two worker-thread steps, and
+  the connection taken by the first is kept until the second ends. With about 50 or more simultaneous requests the
+  15 pooled connections were held by requests waiting for a thread, and the 40 threads by requests waiting for a
+  connection. Nothing moved until the 30-second pool timeout, then requests failed with 500 and the next ones
+  repeated it. Production runs the same code and could do the same; it recovered alone only once requests stopped.
+- Not the cause: requests abandoned by the client, checked with 150 of them, leave no connection behind.
+- Fix: at most 10 requests own a database session at once; the others wait without a thread or a connection. Five
+  connections stay free for exports, online enrichment, reference jobs and the use date of API tokens (the
+  independent review found three were not enough when all of them run together).
+- Evidence, one CPU, eight simulated pages of 15 requests: before, 68 of 120 failed after 60 s; after, none of 240
+  failed and all ended in 4.6 s; twenty pages (600 requests) in 14.4 s. The new test fails without the limit.
+- FastAPI now refuses a request-scoped Session when the route is created, so that guard test asserts the refusal.
+
+## 2026-12-26 — Pre-1.0 small fixes (`fix/pre-1-0-small`)
+
+- **Stable OpenAPI slice:** `public_slice()` in `backend/src/florabase/api/stability.py` strips the
+  browser-only `X-CSRF-Token` header parameter from the 7 CSRF-protected stable write operations
+  (full OpenAPI and runtime API unchanged). `applyCsvImport` in
+  `backend/src/florabase/import_export/api.py` now references named schema `ImportApplyEnvelope`
+  (registered via `install_stability_openapi`) and declares `text/csv`. Regenerated
+  `backend/openapi.json`, `frontend/src/api/schema.d.ts`, and
+  `backend/tests/fixtures/openapi-public-v1.json`; added contract tests in
+  `backend/tests/test_public_api_contract.py`.
+- **Manual paired backup verification:** updated the copy-paste block in
+  `docs/operate/installation.md` to check non-empty output, `pg_restore --list`, and
+  `attachment_artifacts.py validate-archive` before writing `SHA256SUMS`, stopping on failure with a
+  warning. Verified both happy and corrupted-dump failure
+  paths on a disposable stack.
+- **Documentation corrections:** added `FLORABASE_REFERENCES_SETUP` to the settings table and
+  corrected the PWA offline-read wording in `docs/operate/installation.md`, replaced retired
+  `FLORABASE_BACKUP_DIR` in `docs/operate/security.md`, and split the PWA/deployment links in
+  `docs/operate/mobile.md`.
+- **Restore smoke in CI and release gate:** added `restore-smoke` job to `.github/workflows/ci.yml`
+  with path-scoped `restore-smoke-scope` in `scripts/ci-verify.py` (runs on PRs touching restore,
+  backup, Compose, or images, and on every `push` to `main`) and added `restore-smoke` to the
+  required `ci.yml` jobs in `scripts/beta-release-checks.py` and `docs/release/rel-01-tooling.md`.
+  Timed `make smoke-restore` locally at 78.90 s (`RESTORE_SMOKE_PASSED`).
+- **Release withdrawal & bug report templates:** added *Withdrawing a bad release* to
+  `docs/release/rel-01-tooling.md` (manual steps vs current tooling; never deleting images) and
+  added `.github/ISSUE_TEMPLATE/bug_report.yml` and `.github/ISSUE_TEMPLATE/config.yml`.
+- **Checks:** focused pytest (`test_public_api_contract.py`, `test_import_export_api.py`, 17
+  passed), backend `ruff` + `mypy`, `make api-check`, frontend `pnpm typecheck`, disposable-stack
+  manual backup test (happy + failure + restart), `make smoke-restore` (78.90 s),
+  `make test-verification-impact` (48 passed), `make test-beta-images` (107+4 passed),
+  `make workflow-check` (re-verified `ruff-format-workflow` after fixing 1 test file),
+  `make doc-links` (516 documents), PyYAML parse check on `.github/ISSUE_TEMPLATE/*.yml`.
+- **Independent review (`fix/pre-1-0-small-2`):** main merged, with the changelog entries moved out of
+  the published beta.18 section; the manual backup block starts the stack again after a failure too,
+  like `scripts/backup.sh`; plain issues stay allowed, because `CONTRIBUTING.md` and `SECURITY.md`
+  ask for them; `restore-smoke` is described with the other CI jobs. Full
+  canonical verification deferred to independent review/batch per prompt rules.
 
 ## 2026-12-26 — v0.1.0-beta.18 publication record
 

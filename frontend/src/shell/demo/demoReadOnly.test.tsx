@@ -95,8 +95,15 @@ const pages: { hash: string; writes: string[]; reads: string[] }[] = [
   },
   {
     hash: "#/collection",
-    writes: ["New seed lot", "New sowing", "New plant", "Record harvest"],
-    reads: ["Stored material", "Seeds"],
+    writes: [
+      "New seed lot",
+      "New sowing",
+      "New plant",
+      "Record harvest",
+      "New supplier",
+      "New order",
+    ],
+    reads: ["Stored material", "Seeds", "Spending"],
   },
   {
     hash: "#/activity",
@@ -110,8 +117,13 @@ const pages: { hash: string; writes: string[]; reads: string[] }[] = [
   },
   {
     hash: "#/sourcing",
-    writes: ["New supplier", "New order"],
-    reads: ["Lots without an order", "Acquisitions"],
+    writes: [],
+    reads: ["Lots without an order", "Suppliers"],
+  },
+  {
+    hash: "#/you",
+    writes: ["Sign out"],
+    reads: ["All settings", "Help"],
   },
   {
     hash: "#/plants",
