@@ -1,4 +1,5 @@
 import {
+  isHeld,
   isWaitingStatus,
   makeScopeKey,
   normalizeServerUrl,
@@ -11,7 +12,8 @@ import {
 } from "./types";
 
 export const OUTBOX_DB_NAME = "florabase-field-outbox";
-export const OUTBOX_DB_VERSION = 1;
+/** 2 added the rows of kind "action": a tab still running the earlier app cannot read them. */
+export const OUTBOX_DB_VERSION = 2;
 
 export const ENTRIES_STORE = "entries";
 export const PHOTOS_STORE = "photos";
@@ -382,6 +384,19 @@ export async function updateOutboxEntry(
   await transactionDone(tx);
 }
 
+/** One step: the new entry is there when the old one is gone, whatever happens in between. */
+export async function replaceOutboxEntry(
+  oldId: string,
+  entry: OutboxEntry,
+): Promise<void> {
+  const db = await openOutboxDb();
+  const tx = db.transaction(ENTRIES_STORE, "readwrite");
+  const store = tx.objectStore(ENTRIES_STORE);
+  store.put(entry);
+  store.delete(oldId);
+  await transactionDone(tx);
+}
+
 export async function deleteOutboxEntry(entryId: string): Promise<void> {
   const db = await openOutboxDb();
   const tx = db.transaction([ENTRIES_STORE, PHOTOS_STORE], "readwrite");
@@ -409,7 +424,8 @@ export async function recoverStuckSendingEntries(
     ),
   )) as OutboxEntry[];
 
-  for (const entry of stuck) {
+  const recovered = stuck.filter((entry) => !isHeld(entry, Date.parse(nowIso)));
+  for (const entry of recovered) {
     const nextStatus = entry.remoteId ? "photo_pending" : "pending";
     store.put({
       ...entry,
@@ -418,7 +434,7 @@ export async function recoverStuckSendingEntries(
     });
   }
   await transactionDone(tx);
-  return stuck.length;
+  return recovered.length;
 }
 
 /**

@@ -1,0 +1,346 @@
+import { useId, useRef, useState } from "react";
+
+import { useAnnounce } from "../components/announcer/context";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { TaskDialog } from "../components/TaskDialog";
+import { OccurrenceDateChoice } from "../events/OccurrenceDateChoice";
+import { useFieldOutbox } from "../field-capture/outbox/context";
+import type { ActionOutboxEntry } from "../field-capture/outbox/types";
+import { getT } from "../i18n";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
+import { hasDateDraft, invalidDateControls } from "../seed-lots/dateControls";
+import type { PartialDate } from "../seed-lots/api";
+import type { OfflineAction } from "./api";
+import { asJournalEntry, describeAction, entryOf } from "./describe";
+
+const t = getT(offlineActionsCatalog);
+
+const KINDS = {
+  journal_entry: t("card.journalEntry"),
+  care: t("card.care"),
+  schedule_complete: t("card.completion"),
+};
+const SKIPPED = {
+  missing: t("card.skippedMissing"),
+  inactive: t("card.skippedInactive"),
+};
+
+function isoDay(date: PartialDate): string {
+  return [
+    String(date.year).padStart(4, "0"),
+    String(date.month).padStart(2, "0"),
+    String(date.day).padStart(2, "0"),
+  ].join("-");
+}
+
+/** The same action with another date and other notes; null when an activity needs a whole day. */
+function withEntry(
+  action: OfflineAction,
+  occurredOn: PartialDate | null,
+  notes: string | null,
+): OfflineAction | null {
+  if (action.type === "care")
+    return { ...action, occurred_on: occurredOn, notes };
+  if (action.type === "journal_entry")
+    return {
+      ...action,
+      event: { ...action.event, occurred_on: occurredOn, notes },
+    };
+  if (!action.event || occurredOn?.precision !== "day") return null;
+  return {
+    ...action,
+    event: { ...action.event, occurred_on: isoDay(occurredOn), notes },
+  };
+}
+
+function EditDialog({
+  entry,
+  onClose,
+}: {
+  entry: ActionOutboxEntry;
+  onClose: () => void;
+}) {
+  const { replaceAction } = useFieldOutbox();
+  const { action } = entry.payload;
+  const written = entryOf(action);
+  const [occurredOn, setOccurredOn] = useState(written?.occurredOn ?? null);
+  const [notes, setNotes] = useState(written?.notes ?? "");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const dateId = useId();
+
+  async function save() {
+    if (saving) return;
+    const invalid = form.current ? invalidDateControls(form.current) : [];
+    const next = withEntry(action, occurredOn, notes.trim() || null);
+    if (invalid.length > 0 || hasDateDraft(form.current) || !next) {
+      invalid[0]?.focus();
+      setError(t("card.dateNeeded"));
+      return;
+    }
+    setSaving(true);
+    try {
+      await replaceAction(entry.id, next);
+      onClose();
+    } catch {
+      setError(t("queue.saveFailed"));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <TaskDialog title={t("card.editTitle")} onClose={onClose}>
+      <h2>{t("card.editTitle")}</h2>
+      <form
+        ref={form}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <OccurrenceDateChoice
+          id={dateId}
+          value={occurredOn}
+          disabled={saving}
+          initialChoice={occurredOn ? "today" : "unknown"}
+          onChange={setOccurredOn}
+        />
+        <label className="field">
+          {t("card.notes")}
+          <textarea
+            maxLength={20_000}
+            value={notes}
+            disabled={saving}
+            onChange={(event) => {
+              setNotes(event.currentTarget.value);
+            }}
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <div className="form-actions">
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
+            {t("card.cancel")}
+          </button>
+          <button type="submit" disabled={saving}>
+            {t("card.save")}
+          </button>
+        </div>
+      </form>
+    </TaskDialog>
+  );
+}
+
+/** One action on existing records in "Waiting to send" (OFFLINE-ACTIONS-001). */
+export function ActionEntryCard({
+  entry,
+  status,
+  canSend,
+}: {
+  entry: ActionOutboxEntry;
+  status: string;
+  canSend: boolean;
+}) {
+  const outbox = useFieldOutbox();
+  const announce = useAnnounce();
+  const [dialog, setDialog] = useState<"edit" | "discard" | null>(null);
+  const [mayBeSent, setMayBeSent] = useState(false);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { action } = entry.payload;
+  const written = entryOf(action);
+  const refused = entry.status === "needs_attention";
+  const code = entry.lastError?.code;
+  const journalEntry = refused ? asJournalEntry(action) : null;
+  const skipped = entry.result?.skipped ?? [];
+  const details = describeAction(entry);
+
+  /** Nothing is changed before it is known whether the server already has it. */
+  async function open(next: "edit" | "discard") {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const state = await outbox.settleAction(entry.id);
+      if (state === "sent") announce(t("card.sentBefore"));
+      else if (state === "unknown" && next === "edit")
+        setMessage(t("card.unknown"));
+      else {
+        setMayBeSent(state === "unknown");
+        setDialog(next);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function replace(next: OfflineAction) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await outbox.replaceAction(entry.id, next);
+    } catch {
+      setMessage(t("queue.saveFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function copy(notes: string) {
+    void navigator.clipboard.writeText(notes).then(
+      () => {
+        announce(t("card.copied"));
+      },
+      () => {
+        setMessage(t("card.copyFailed"));
+      },
+    );
+  }
+
+  return (
+    <li className="field-capture-draft-card">
+      <div className="field-capture-draft-card__meta">
+        <div className="field-capture-outbox-pills">
+          <span className="field-capture-badge field-capture-badge--muted">
+            {KINDS[action.type]}
+          </span>
+          <span
+            className={`field-capture-badge field-capture-badge--${entry.status}`}
+          >
+            {status}
+          </span>
+        </div>
+        <strong className="field-capture-draft-card__date">
+          {entry.label}
+        </strong>
+        {details && <span className="field-help">{details}</span>}
+        {written?.notes && (
+          <p className="field-capture-draft-card__notes">{written.notes}</p>
+        )}
+        {skipped.map((record) => (
+          <p key={record.id} className="field-help">
+            {t("card.skipped", {
+              label: record.label,
+              reason: SKIPPED[record.reason],
+            })}
+          </p>
+        ))}
+      </div>
+      {entry.lastError && entry.status !== "sent" && (
+        <div
+          className={`field-capture-notice field-capture-notice--${refused ? "error" : "warning"}`}
+          role={refused ? "alert" : "status"}
+        >
+          <p>{entry.lastError.message}</p>
+        </div>
+      )}
+      {message && <p role="alert">{message}</p>}
+      {entry.status !== "sent" && (
+        <div className="field-capture-draft-card__actions">
+          {!refused && (
+            <button
+              type="button"
+              className="button button--secondary"
+              disabled={!canSend}
+              onClick={() => {
+                void outbox.retryEntry(entry.id);
+              }}
+            >
+              {t("card.tryAgain")}
+            </button>
+          )}
+          {journalEntry && (
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={busy}
+              onClick={() => {
+                void replace(journalEntry);
+              }}
+            >
+              {t("card.addToJournal")}
+            </button>
+          )}
+          {refused &&
+            action.type === "schedule_complete" &&
+            (code === "schedule_target_inactive" ||
+              code === "schedule_event_incompatible") && (
+              <button
+                type="button"
+                className="button button--secondary"
+                disabled={busy}
+                onClick={() => {
+                  void replace({ ...action, event: null });
+                }}
+              >
+                {t("card.completeOnly")}
+              </button>
+            )}
+          {written && (!refused || entry.lastError?.kind === "validation") && (
+            <button
+              type="button"
+              className="button button--secondary"
+              disabled={busy || entry.status === "sending"}
+              onClick={() => {
+                void open("edit");
+              }}
+            >
+              {t("card.edit")}
+            </button>
+          )}
+          {refused && written?.notes && (
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => {
+                copy(written.notes ?? "");
+              }}
+            >
+              {t("card.copyNotes")}
+            </button>
+          )}
+          <button
+            type="button"
+            className="button button--danger"
+            disabled={busy || entry.status === "sending"}
+            onClick={() => {
+              void open("discard");
+            }}
+          >
+            {t("card.discard")}
+          </button>
+        </div>
+      )}
+      {dialog === "edit" && (
+        <EditDialog
+          entry={entry}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog === "discard" && (
+        <ConfirmDialog
+          title={t("card.discardTitle")}
+          description={
+            mayBeSent ? t("card.discardUnknown") : t("card.discardText")
+          }
+          confirmLabel={t("card.discard")}
+          pendingLabel={t("card.discarding")}
+          pending={busy}
+          onConfirm={() => {
+            void outbox.discardEntry(entry.id);
+          }}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      )}
+    </li>
+  );
+}

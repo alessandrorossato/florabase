@@ -4,6 +4,8 @@ import type {
   FieldCaptureMaterial,
   FieldCaptureRequest,
 } from "../api";
+import type { OfflineAction } from "../../offline-actions/api";
+import type { SaveActionInput, SavedAction } from "../../offline-actions/save";
 import type { OutboxEntry, OutboxScope } from "./types";
 
 export interface EnqueueCaptureInput {
@@ -46,6 +48,15 @@ export interface OutboxContextValue {
     entryId: string,
     input: UpdateOutboxEntryInput,
   ) => Promise<OutboxEntry | null>;
+  /** Saves something done to existing records: at once when connected, otherwise queued. */
+  saveAction: (input: SaveActionInput) => Promise<SavedAction>;
+  /** Puts another action in the place of a waiting one, under a new key. */
+  replaceAction: (entryId: string, action: OfflineAction) => Promise<void>;
+  /**
+   * Whether a waiting action never reached the server. Asked before it is changed or thrown away:
+   * a request that got no answer may still have been carried out.
+   */
+  settleAction: (entryId: string) => Promise<"not-sent" | "sent" | "unknown">;
   discardEntry: (entryId: string) => Promise<void>;
   sendNow: () => Promise<void>;
   retryEntry: (entryId: string) => Promise<void>;

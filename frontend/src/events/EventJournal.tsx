@@ -42,6 +42,7 @@ import { PhotosSection } from "../photos/PhotosSection";
 import { EventTargetPhoto } from "./EventTargetPhoto";
 import { ActionIcon } from "../components/ActionIcon";
 import { eventIcons } from "./eventIcons";
+import { eventKindLabels } from "./eventKindLabels";
 import { HeightHistory } from "./HeightHistory";
 import { PhenologyHistory } from "./PhenologyHistory";
 import type { PartialDate } from "../seed-lots/api";
@@ -95,27 +96,6 @@ const kindOfPhase = (phase: Phenophase) =>
   (Object.keys(phenophaseKinds) as StagedKind[]).find((kind) =>
     phenophaseKinds[kind].includes(phase),
   ) ?? "observation";
-
-const eventKindLabels: Record<EventKind, string> = {
-  observation: t("eventJournal.observation"),
-  watering: t("eventJournal.watering"),
-  feeding: t("eventJournal.feeding"),
-  movement: t("eventJournal.movement"),
-  repotting: t("eventJournal.repotting"),
-  flowering: t("eventJournal.flowering"),
-  fruiting: t("eventJournal.fruiting"),
-  pruning: t("eventJournal.pruning"),
-  treatment: t("eventJournal.treatment"),
-  harvest: t("eventJournal.harvest"),
-  extraction: t("eventJournal.extraction"),
-  reintegration: t("eventJournal.reintegration"),
-  transfer: t("eventJournal.transfer"),
-  death: t("eventJournal.death"),
-  loss: t("eventJournal.loss"),
-  discarded: t("eventJournal.discarded"),
-  measurement: t("eventJournal.measurement"),
-  other: t("eventJournal.other"),
-};
 
 const filterKinds: Record<Exclude<EventFilter, "all">, EventKind[]> = {
   care: ["watering", "feeding"],

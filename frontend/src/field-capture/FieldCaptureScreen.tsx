@@ -79,7 +79,7 @@ import {
   createTimeoutSignal,
   isNetworkOrTimeoutFailure,
   PHOTO_TIMEOUT_MS,
-} from "./outbox/sender";
+} from "./outbox/failures";
 import {
   makeScopeKey,
   resolveCurrentServerUrl,
@@ -711,6 +711,11 @@ export function FieldCaptureScreen({
           return;
         }
         const { entry, photoBlob } = found;
+        // Something done to an existing record is changed in the waiting list, not here.
+        if (entry.kind === "action") {
+          setReferences({ status: "outbox_unavailable" });
+          return;
+        }
         setEditingOutbox(entry);
         setOutboxPhotoRemoved(false);
         setCapturedOn(entry.payload.captured_on);

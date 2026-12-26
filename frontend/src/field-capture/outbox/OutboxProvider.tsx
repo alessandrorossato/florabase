@@ -6,9 +6,20 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { activeCsrfToken } from "../../auth/api";
+import { activeCsrfToken, ApiError } from "../../auth/api";
 import { useAuth } from "../../auth/context";
 import { useServerCapability } from "../../mobile/capabilities";
+import { answered } from "../../offline-actions/answers";
+import {
+  readOfflineActionByKey,
+  type OfflineAction,
+} from "../../offline-actions/api";
+import {
+  newActionEntry,
+  saveAction as saveActionNow,
+  type SaveActionInput,
+  type SavedAction,
+} from "../../offline-actions/save";
 import {
   cleanupCapturedPhotoIfNative,
   SUPPORTED_IMAGE_MIME_TYPES,
@@ -33,14 +44,17 @@ import {
   OutboxUnavailableError,
   pruneSentEntriesForScope,
   recoverStuckSendingEntries,
+  replaceOutboxEntry,
   updateOutboxEntry,
 } from "./db";
 import { notifyOutboxChanged, subscribeOutboxChanges } from "./lock";
 import { flushFieldOutbox } from "./sender";
 import {
+  isHeld,
   isWaitingStatus,
   makeScopeKey,
   resolveCurrentServerUrl,
+  type ActionOutboxEntry,
   type CaptureOutboxEntry,
   type DraftOutboxEntry,
   type OutboxEntry,
@@ -87,6 +101,7 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
   const { capability, sessionExpired } = auth;
   const hasFieldCapture = useServerCapability("field-capture");
   const hasFieldCaptureDrafts = useServerCapability("field-capture-drafts");
+  const hasOfflineActions = useServerCapability("offline-actions");
 
   const activeUserId =
     auth.state.status === "authenticated" || auth.state.status === "offline"
@@ -110,7 +125,12 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
     capability.isAuthorized();
   const csrfToken = activeCsrfToken(auth.state);
 
-  const [entries, setEntries] = useState<OutboxEntry[]>([]);
+  const [allEntries, setEntries] = useState<OutboxEntry[]>([]);
+  // What a form is saving right now is the form's to show.
+  const entries = useMemo(
+    () => allEntries.filter((entry) => !isHeld(entry)),
+    [allEntries],
+  );
   const [flushing, setFlushing] = useState(false);
   const [pausedForAuth, setPausedForAuth] = useState(false);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
@@ -279,7 +299,14 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [scope, authorized, hasFieldCapture, hasFieldCaptureDrafts, runFlush]);
+  }, [
+    scope,
+    authorized,
+    hasFieldCapture,
+    hasFieldCaptureDrafts,
+    hasOfflineActions,
+    runFlush,
+  ]);
 
   // Lifecycle listeners: online, visibilitychange, native resume, cross-tab BroadcastChannel.
   useEffect(() => {
@@ -319,8 +346,11 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!scope || !authorized || pausedForAuth) return;
     let earliestMs: number | null = null;
-    for (const entry of entries) {
-      if (
+    for (const entry of allEntries) {
+      // A form that was closed while it was saving: the queue takes over when its time is up.
+      if (isHeld(entry) && entry.kind === "action" && entry.heldUntil) {
+        earliestMs = Math.min(earliestMs ?? Infinity, entry.heldUntil + 1);
+      } else if (
         (entry.status === "pending" || entry.status === "photo_pending") &&
         entry.nextAttemptAt !== null
       ) {
@@ -338,7 +368,7 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [scope, authorized, pausedForAuth, entries, runFlush]);
+  }, [scope, authorized, pausedForAuth, allEntries, runFlush]);
 
   const enqueueCapture = useCallback(
     async (input: EnqueueCaptureInput): Promise<OutboxEntry> => {
@@ -441,7 +471,8 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       const existing = await getOutboxEntry(entryId);
       if (
         existing?.serverUrl !== active.serverUrl ||
-        existing.userId !== active.userId
+        existing.userId !== active.userId ||
+        existing.kind === "action"
       ) {
         return null;
       }
@@ -503,6 +534,89 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       return updated;
     },
     [refresh, runFlush],
+  );
+
+  const saveAction = useCallback(
+    async (input: SaveActionInput): Promise<SavedAction> => {
+      const active = scopeRef.current;
+      if (!active) throw new OutboxUnavailableError();
+      const { authorized: isAuth, csrfToken: token } = authRef.current;
+      const connected =
+        isAuth && token && navigator.onLine
+          ? { csrfToken: token, capability: authRef.current.capability }
+          : null;
+      try {
+        return await saveActionNow(active, input, connected);
+      } finally {
+        notifyOutboxChanged(makeScopeKey(active));
+        await refresh();
+      }
+    },
+    [refresh],
+  );
+
+  const ownAction = useCallback(
+    async (entryId: string): Promise<ActionOutboxEntry | null> => {
+      const active = scopeRef.current;
+      const entry = active ? await getOutboxEntry(entryId) : null;
+      return entry?.kind === "action" &&
+        entry.serverUrl === active?.serverUrl &&
+        entry.userId === active.userId
+        ? entry
+        : null;
+    },
+    [],
+  );
+
+  const replaceAction = useCallback(
+    async (entryId: string, action: OfflineAction): Promise<void> => {
+      const existing = await ownAction(entryId);
+      if (!existing) return;
+      const next = newActionEntry(
+        existing,
+        { key: newIdempotencyKey(), action, label: existing.label },
+        Date.now(),
+      );
+      await replaceOutboxEntry(entryId, {
+        ...next,
+        createdAt: existing.createdAt,
+        payload: {
+          ...next.payload,
+          recorded_at: existing.payload.recorded_at,
+        },
+      });
+      notifyOutboxChanged(makeScopeKey(existing));
+      await refresh();
+      void runFlush({ ignoreBackoff: true, onlyEntryId: next.id });
+    },
+    [ownAction, refresh, runFlush],
+  );
+
+  const settleAction = useCallback(
+    async (entryId: string): Promise<"not-sent" | "sent" | "unknown"> => {
+      const existing = await ownAction(entryId);
+      if (!existing) return "sent";
+      // A refusal is an answer: nothing was added with this key.
+      if (!existing.attempted || existing.status === "needs_attention")
+        return "not-sent";
+      if (existing.status === "sent") return "sent";
+      if (!authRef.current.authorized) return "unknown";
+      try {
+        const result = await readOfflineActionByKey(
+          existing.idempotencyKey,
+          authRef.current.capability,
+        );
+        await updateOutboxEntry(answered(existing, result, Date.now()));
+        notifyOutboxChanged(makeScopeKey(existing));
+        await refresh();
+        return "sent";
+      } catch (error: unknown) {
+        return error instanceof ApiError && error.status === 404
+          ? "not-sent"
+          : "unknown";
+      }
+    },
+    [ownAction, refresh],
   );
 
   const discardEntry = useCallback(
@@ -606,6 +720,9 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       enqueueCapture,
       enqueueDraft,
       updateEntryForRetry,
+      saveAction,
+      replaceAction,
+      settleAction,
       discardEntry,
       sendNow,
       retryEntry,
@@ -624,6 +741,9 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       enqueueCapture,
       enqueueDraft,
       updateEntryForRetry,
+      saveAction,
+      replaceAction,
+      settleAction,
       discardEntry,
       sendNow,
       retryEntry,

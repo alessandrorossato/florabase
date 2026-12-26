@@ -31,7 +31,11 @@ const OTHER = "0197f4a0-0000-7000-8000-000000000002";
 const IDENTITY = "0197f4a0-0000-7000-8000-000000000003";
 const thumbnail = `/api/v1/media-assets/${ASSET}/thumbnail`;
 
-interface Plant { id: string; label: string; primary_photo?: object }
+interface Plant {
+  id: string;
+  label: string;
+  primary_photo?: object;
+}
 
 /** A server with a few plants; `fail` answers instead when it returns an error. */
 function server(
