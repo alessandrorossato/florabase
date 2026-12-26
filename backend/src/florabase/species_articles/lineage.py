@@ -7,6 +7,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal, cast
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -52,7 +53,10 @@ class TaxonOpening:
 
 def identity_lineage(database: Session, identity: BotanicalIdentity) -> list[WfoTaxon]:
     """Order, family and genus of the confirmed WFO link, unless it is for an earlier name."""
-    link = database.get(WfoLink, identity.id)
+    return _confirmed_lineage(database.get(WfoLink, identity.id), identity)
+
+
+def _confirmed_lineage(link: WfoLink | None, identity: BotanicalIdentity) -> list[WfoTaxon]:
     if link is None:
         return []
     evidence = TaxonomyEvidence.model_validate(link.evidence)
@@ -300,40 +304,50 @@ def save_openings(
         )
 
 
-def lineage_with_summaries(
-    database: Session, identity: BotanicalIdentity, languages: Sequence[str]
-) -> list[tuple[LineageRank, str, bool, list[TaxonSummary]]]:
+type LineageSummary = tuple[LineageRank, str, bool, list[TaxonSummary]]
+
+
+def lineages_with_summaries(
+    database: Session, identities: Sequence[BotanicalIdentity], languages: Sequence[str]
+) -> dict[UUID, list[LineageSummary]]:
     """Rank, name, whether every language was asked, and the summaries in the languages' order.
 
-    Empty when no taxon has a summary.
+    Per identity; empty when none of its taxa has a summary.
     """
-    taxa = identity_lineage(database, identity)
-    if not taxa:
-        return []
+    links = {
+        link.identity_id: link
+        for link in database.scalars(
+            select(WfoLink).where(WfoLink.identity_id.in_([item.id for item in identities]))
+        )
+    }
+    taxa = {item.id: _confirmed_lineage(links.get(item.id), item) for item in identities}
+    wfo_ids = {taxon.source_taxon_id for found in taxa.values() for taxon in found}
     asked: dict[str, set[str]] = {}
     saved: dict[str, list[TaxonSummary]] = {}
-    for row in database.scalars(
-        select(TaxonSummary)
-        .where(
-            TaxonSummary.wfo_id.in_([taxon.source_taxon_id for taxon in taxa]),
-        )
-        .order_by(TaxonSummary.language)
-    ):
-        asked.setdefault(row.wfo_id, set()).add(row.language)
-        if row.text is not None:
-            saved.setdefault(row.wfo_id, []).append(row)
-    if not saved:
-        return []
+    if wfo_ids:
+        for row in database.scalars(
+            select(TaxonSummary)
+            .where(TaxonSummary.wfo_id.in_(wfo_ids))
+            .order_by(TaxonSummary.language)
+        ):
+            asked.setdefault(row.wfo_id, set()).add(row.language)
+            if row.text is not None:
+                saved.setdefault(row.wfo_id, []).append(row)
     order = {language: index for index, language in enumerate(languages)}
-    return [
-        (
-            cast(LineageRank, taxon.rank.casefold()),
-            taxon.scientific_name,
-            asked.get(taxon.source_taxon_id, set()).issuperset(languages),
-            sorted(
-                saved.get(taxon.source_taxon_id, []),
-                key=lambda row: order.get(row.language, len(order)),
-            ),
-        )
-        for taxon in taxa
-    ]
+    return {
+        identity_id: [
+            (
+                cast(LineageRank, taxon.rank.casefold()),
+                taxon.scientific_name,
+                asked.get(taxon.source_taxon_id, set()).issuperset(languages),
+                sorted(
+                    saved.get(taxon.source_taxon_id, []),
+                    key=lambda row: order.get(row.language, len(order)),
+                ),
+            )
+            for taxon in found
+        ]
+        if any(taxon.source_taxon_id in saved for taxon in found)
+        else []
+        for identity_id, found in taxa.items()
+    }

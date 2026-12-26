@@ -32,6 +32,7 @@ RELEASE_VERSION = re.compile(
 RELEASE_TAG = re.compile(rf"v({RELEASE_VERSION.pattern})")
 BETA_RELEASE_TAG = re.compile(r"v(0\.1\.0-beta\.([1-9][0-9]*))")
 UPGRADE_FROM_FILE = "backend/alembic/release-upgrade-from.json"
+RELEASE_TEXTS = "release/notes"
 PUBLIC_API_SNAPSHOT = "backend/tests/fixtures/openapi-public-v1.json"
 SOURCE = "https://github.com/alessandrorossato/florabase"
 POSTGRES_REPOSITORY = "ghcr.io/alessandrorossato/florabase-postgres"
@@ -387,6 +388,28 @@ def check_platform(policy: dict[str, Any]) -> None:
         )
 
 
+def check_postgres_dockerfile(root: Path, pg: dict[str, Any]) -> None:
+    postgres_dockerfile = (root / "postgres/Dockerfile").read_text()
+    upstream = pg["upstream"]
+    converter = pg["converter"]
+    if (
+        postgres_dockerfile.count("\nFROM ") != 2
+        or f"\nFROM {converter['reference']} AS pg18\n" not in postgres_dockerfile
+        or f"\nFROM {upstream['reference']}\n" not in postgres_dockerfile
+        or f'org.opencontainers.image.base.digest="{upstream["index_digest"]}"'
+        not in postgres_dockerfile
+        or f'org.opencontainers.image.version="{pg["version"]}"' not in postgres_dockerfile
+        or f'io.florabase.postgres.converter.name="{converter["repository"]}:{converter["version"]}"'
+        not in postgres_dockerfile
+        or f'io.florabase.postgres.converter.digest="{converter["index_digest"]}"'
+        not in postgres_dockerfile
+        or "ARG " in postgres_dockerfile
+        # Users added by package scripts get the SOURCE_DATE_EPOCH day, not the build day.
+        or f"-v fixed={pg['source_date_epoch'] // 86400} " not in postgres_dockerfile
+    ):
+        raise ValueError("PostgreSQL Dockerfile differs from the pinned derived identity")
+
+
 def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
     value = read(root / "release/inputs.json")
     version = value["version"]
@@ -437,27 +460,10 @@ def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
     if not DIGEST.fullmatch(value["scanner"].split("@")[-1]):
         raise ValueError("invalid pinned release input")
     validate_postgres_identity(pg)
-    postgres_dockerfile = (root / "postgres/Dockerfile").read_text()
-    upstream = pg["upstream"]
-    converter = pg["converter"]
-    if (
-        postgres_dockerfile.count("\nFROM ") != 2
-        or f"\nFROM {converter['reference']} AS pg18\n" not in postgres_dockerfile
-        or f"\nFROM {upstream['reference']}\n" not in postgres_dockerfile
-        or f'org.opencontainers.image.base.digest="{upstream["index_digest"]}"'
-        not in postgres_dockerfile
-        or f'org.opencontainers.image.version="{pg["version"]}"' not in postgres_dockerfile
-        or f'io.florabase.postgres.converter.name="{converter["repository"]}:{converter["version"]}"'
-        not in postgres_dockerfile
-        or f'io.florabase.postgres.converter.digest="{converter["index_digest"]}"'
-        not in postgres_dockerfile
-        or "ARG " in postgres_dockerfile
-        # Users added by package scripts get the SOURCE_DATE_EPOCH day, not the build day.
-        or f"-v fixed={pg['source_date_epoch'] // 86400} " not in postgres_dockerfile
-    ):
-        raise ValueError("PostgreSQL Dockerfile differs from the pinned derived identity")
+    check_postgres_dockerfile(root, pg)
     if publication:
         check_platform(read(root / "release/platform.json"))
+        reviewed_release_text(root, version)
     return value
 
 
@@ -549,8 +555,28 @@ def normalized_postgres_context(root: Path) -> Iterator[None]:
         license_path.chmod(original_mode)
 
 
+def same_platform(described: Any, platform: str) -> bool:
+    """Compare os and architecture; official images also name the arm64 variant, `v8`."""
+    if not isinstance(described, dict):
+        return False
+    os_name, architecture = platform.split("/")
+    variants = {None, "v8"} if architecture == "arm64" else {None}
+    return (
+        set(described) <= {"os", "architecture", "variant"}
+        and described.get("os") == os_name
+        and described.get("architecture") == architecture
+        and described.get("variant") in variants
+    )
+
+
 def build_postgres_image(
-    root: Path, builder: str, repository: str, tag: str, epoch: int, insecure: bool = False
+    root: Path,
+    builder: str,
+    repository: str,
+    tag: str,
+    epoch: int,
+    insecure: bool = False,
+    platform: str = "linux/amd64",
 ) -> dict[str, str]:
     """Deterministic derived PostgreSQL build: one platform manifest wrapped in a bare index.
 
@@ -574,7 +600,7 @@ def build_postgres_image(
                     "--builder",
                     builder,
                     "--platform",
-                    "linux/amd64",
+                    platform,
                     "--provenance=false",
                     "--sbom=false",
                     "--no-cache",
@@ -616,7 +642,8 @@ def build_postgres_image(
     )
     platforms = [m.get("platform") for m in index.get("manifests", [])]
     if (
-        platforms != [{"architecture": "amd64", "os": "linux"}]
+        len(platforms) != 1
+        or not same_platform(platforms[0], platform)
         or index["manifests"][0]["digest"] != platform_digest
     ):
         raise ValueError("PostgreSQL index must hold exactly the built native manifest")
@@ -716,7 +743,9 @@ def require_pinned_postgres(built: dict[str, str], pg: dict[str, Any]) -> None:
             )
 
 
-def save_postgres_oci_evidence(repository_tag: str, port: int, destination: Path) -> None:
+def save_postgres_oci_evidence(
+    repository_tag: str, port: int, destination: Path, platform_name: str = "linux/amd64"
+) -> None:
     """Retain hash-checked raw OCI index, platform manifest and config descriptors."""
     index_bytes = subprocess.check_output(
         ["docker", "buildx", "imagetools", "inspect", repository_tag, "--raw"]
@@ -748,10 +777,10 @@ def save_postgres_oci_evidence(repository_tag: str, port: int, destination: Path
     native = [
         item
         for item in index.get("manifests", [])
-        if item.get("platform") == {"architecture": "amd64", "os": "linux"}
+        if same_platform(item.get("platform"), platform_name)
     ]
     if len(native) != 1:
-        raise ValueError("PostgreSQL index must contain exactly one amd64 manifest")
+        raise ValueError(f"PostgreSQL index must contain exactly one {platform_name} manifest")
     platform_digest = native[0]["digest"]
     repository = repository_tag.rsplit(":", 1)[0]
     platform_bytes = subprocess.check_output(
@@ -845,13 +874,17 @@ def local_postgres_identity(
     evidence_dir: Path | None = None,
     buildkit_image: str | None = None,
     report_drift: bool = False,
+    locked: dict[str, Any] | None = None,
+    platform: str = "linux/amd64",
+    registry_store: Path | None = None,
 ) -> dict[str, str]:
     """Rebuild the derived image with the pinned BuildKit into a disposable loopback registry.
 
     With a destination tag, the loopback index is copied byte-for-byte (`--prefer-index=false`)
     only after it reproduced the pins, so nothing unverified ever reaches the destination.
+    `locked`, `platform` and `registry_store` serve the capture of new pins (postgres_capture.py).
     """
-    locked = inputs(root)
+    locked = locked or inputs(root)
     pg = locked["postgresql"]
     owner = Owner.disposable("verification-build", root)
     registry = owner.project + "-registry"
@@ -888,7 +921,13 @@ def local_postgres_identity(
         )
         try:
             built = build_postgres_image(
-                root, builder, repository, pg["version"], pg["source_date_epoch"], insecure=True
+                root,
+                builder,
+                repository,
+                pg["version"],
+                pg["source_date_epoch"],
+                insecure=True,
+                platform=platform,
             )
         finally:
             subprocess.run(["docker", "buildx", "rm", builder], check=False)
@@ -897,7 +936,13 @@ def local_postgres_identity(
             (evidence_dir / "postgres-build-identity.json").write_text(
                 json.dumps(built, indent=2) + "\n"
             )
-            save_postgres_oci_evidence(repository + ":" + pg["version"], port, evidence_dir)
+            save_postgres_oci_evidence(
+                repository + ":" + pg["version"], port, evidence_dir, platform
+            )
+        if registry_store is not None:
+            subprocess.run(
+                ["docker", "cp", f"{registry}:/var/lib/registry/.", str(registry_store)], check=True
+            )
         if destination is not None:
             require_pinned_postgres(built, pg)
             subprocess.run(
@@ -1115,12 +1160,7 @@ def manifest(
             "dirty": bool(run("git", "-C", str(root), "status", "--porcelain")),
         },
         "platforms": locked["platforms"],
-        "alembic_head": migration_head(
-            [
-                (str(p), p.read_text())
-                for p in sorted((root / "backend/alembic/versions").glob("*.py"))
-            ]
-        ),
+        "alembic_head": source_migration_head(root),
         "postgresql": locked["postgresql"],
         "images": images,
         "compose_template": compose_template(root),
@@ -1508,6 +1548,65 @@ def release_asset_inventory(output: Path) -> dict[str, tuple[int, str]]:
     return result
 
 
+def source_migration_head(root: Path) -> str:
+    return migration_head(
+        [(str(p), p.read_text()) for p in sorted((root / "backend/alembic/versions").glob("*.py"))]
+    )
+
+
+def reviewed_release_text(root: Path, version: str) -> str:
+    """The text people read on the release page, reviewed in the release preparation."""
+    path = root / RELEASE_TEXTS / f"{version}.md"
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"PUBLICATION BLOCKED: write and review {RELEASE_TEXTS}/{version}.md")
+    text = path.read_text().strip()
+    if len(text) < 200 or re.search(r"\b(?:TODO|TBD|FIXME)\b", text):
+        raise ValueError(f"PUBLICATION BLOCKED: {RELEASE_TEXTS}/{version}.md is not finished")
+    # A link to another version, or to main, would show other instructions than this release's.
+    linked = set(re.findall(re.escape(SOURCE) + r"/(?:blob|tree|raw)/([^/#)\s]+)", text))
+    if linked - {"v" + version}:
+        raise ValueError(
+            f"PUBLICATION BLOCKED: {RELEASE_TEXTS}/{version}.md links to {sorted(linked)}"
+        )
+    return text
+
+
+def release_notes(root: Path, locked: dict[str, Any], sha: str) -> str:
+    """The reviewed text, then the technical facts of exactly this build."""
+    version = locked["version"]
+    pg = locked["postgresql"]
+    docs = f"{SOURCE}/blob/v{version}/docs"
+    images = "ghcr.io/alessandrorossato/florabase-"
+    conversion = (
+        f"a conversion test from PostgreSQL {POSTGRES_CONVERTER_FROM_MAJOR} to {POSTGRES_LATEST_MAJOR}, "
+        if POSTGRES_LATEST_MAJOR != POSTGRES_CONVERTER_FROM_MAJOR
+        else ""
+    )
+    return f"""{reviewed_release_text(root, version)}
+
+<details>
+<summary>Technical details and verification</summary>
+
+| | |
+| --- | --- |
+| Source | [`{sha[:7]}`]({SOURCE}/commit/{sha}) |
+| Platform | `{", ".join(locked["platforms"])}` |
+| Backend | `{images}backend:{version}` |
+| Frontend | `{images}frontend:{version}` |
+| PostgreSQL | `{pg["repository"]}:{pg["version"]}` |
+| Database revision | `{source_migration_head(root)}` |
+
+`release-manifest.json` lists the exact image digests. The images passed a start-up test after being \
+pulled from the registry, {conversion}and a Trivy scan for high and critical vulnerabilities and for secrets. One \
+scanner does not find everything: known findings are in the [PostgreSQL image notes]\
+({docs}/security/beta-distribution-001/postgresql-image.md). To check where the files come from, see \
+[Verify the release provenance]\
+({docs}/operate/installation.md#verify-the-release-provenance-optional-digest-pinning).
+
+</details>
+"""
+
+
 def prepare_release_assets(
     root: Path, output: Path, version: str, sha: str
 ) -> dict[str, tuple[int, str]]:
@@ -1517,7 +1616,6 @@ def prepare_release_assets(
         raise ValueError(
             "release asset preparation requires the locked version and exact source SHA"
         )
-    pg = locked["postgresql"]
     archive = "florabase-" + version + "-source.tar.gz"
     for name in ("RELEASE.md", archive):
         path = output / name
@@ -1537,10 +1635,7 @@ def prepare_release_assets(
         ],
         check=True,
     )
-    channel = "prerelease" if "-" in version else "stable release"
-    (output / "RELEASE.md").write_text(
-        f"Florabase {version}\n\nSource: {SOURCE}/commit/{sha}\n\nUse release-manifest.json for attested immutable digest references; the pair and PostgreSQL passed native amd64 registry-pull smoke, automated PostgreSQL 18 -> 19 conversion smoke, and the pinned Trivy gate (HIGH/CRITICAL vulnerabilities and secrets); that gate is a single scanner, and findings it does not report are recorded in docs/security/beta-distribution-001/postgresql-image.md at this source revision. PostgreSQL is the Florabase-built {pg['version']} image ({pg['reference']}): derived from the official {pg['upstream']['reference']} with pinned Alpine package updates and the PostgreSQL {pg['converter']['version']} converter ({pg['converter']['reference']}). The gosu executable remains in an upstream layer and is absent from the container filesystem. Install by deploying {INSTALL_COMPOSE} from this repository as described in docs/operate/installation.md at this source revision; it tracks the :latest tags, initializes a new installation and backs up before every upgrade. Note: florabase-postgres:latest moves to PostgreSQL {POSTGRES_LATEST_MAJOR} with automatic conversion from PostgreSQL {POSTGRES_CONVERTER_FROM_MAJOR} (preserving postgres/{POSTGRES_CONVERTER_FROM_MAJOR}/docker untouched) and never crosses to a later major version without verified converter programs. This is a {channel}. Application images also keep their exact immutable version tag. Never overwrite this release or delete its image identities.\n"
-    )
+    (output / "RELEASE.md").write_text(release_notes(root, locked, sha))
     return release_asset_inventory(output)
 
 
@@ -1842,6 +1937,7 @@ def main() -> None:
         print(
             "\nNext step: run 'make api-generate' to update backend/openapi.json and frontend/src/api/schema.d.ts."
         )
+        print(f"Then write {RELEASE_TEXTS}/{result['version']}.md, the text of the release page.")
         return
     if args.version:
         parser.error(f"unexpected positional argument for {args.command}: {args.version}")

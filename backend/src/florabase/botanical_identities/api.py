@@ -28,8 +28,8 @@ from florabase.botanical_identities.model import BotanicalIdentity, BotanicalIde
 from florabase.botanical_identities.reconciliation import (
     ReconciliationConflictError,
     ReconciliationNotFoundError,
-    _historical_name_response,
     correct_accepted_name,
+    historical_name_response,
     inspect_reconciliation,
     merge_duplicate_identity,
 )
@@ -749,7 +749,7 @@ def list_synonyms(
                 "message": "Botanical identity not found",
             },
         ) from error
-    return [_historical_name_response(entry) for entry in entries]
+    return [historical_name_response(entry) for entry in entries]
 
 
 @router.post(
@@ -817,7 +817,7 @@ def create_synonym(
     response.headers["Location"] = (
         f"/api/v1/botanical-identities/{botanical_identity_id}/synonyms/{entry.id}"
     )
-    return _historical_name_response(entry)
+    return historical_name_response(entry)
 
 
 @router.put(
@@ -883,7 +883,7 @@ def update_synonym(
             ),
         ) from error
 
-    return _historical_name_response(entry)
+    return historical_name_response(entry)
 
 
 @router.delete(

@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -304,26 +305,50 @@ def propagation_summary(database: Session, sowing_id: UUID) -> SowingPropagation
     sowing = database.get(Sowing, sowing_id)
     if sowing is None:
         raise PropagationNotFoundError("sowing_not_found", "Sowing not found")
-    groups = list(
-        database.scalars(
-            select(PlantGroup)
-            .where(PlantGroup.originating_sowing_id == sowing_id)
-            .order_by(PlantGroup.id)
-        )
-    )
-    group_ids = [group.id for group in groups]
-    plants = list(
-        database.scalars(
-            select(Plant)
-            .where(
-                or_(
-                    Plant.originating_sowing_id == sowing_id,
-                    Plant.originating_plant_group_id.in_(group_ids),
-                )
+    return propagation_summaries(database, [sowing])[sowing_id]
+
+
+def propagation_summaries(
+    database: Session, sowings: Sequence[Sowing]
+) -> dict[UUID, SowingPropagationSummary]:
+    """What came out of several sowings."""
+    groups: dict[UUID, list[PlantGroup]] = {sowing.id: [] for sowing in sowings}
+    sowing_of_group: dict[UUID, UUID] = {}
+    for group in database.scalars(
+        select(PlantGroup)
+        .where(PlantGroup.originating_sowing_id.in_(groups))
+        .order_by(PlantGroup.id)
+    ):
+        assert group.originating_sowing_id is not None
+        groups[group.originating_sowing_id].append(group)
+        sowing_of_group[group.id] = group.originating_sowing_id
+    plants: dict[UUID, list[Plant]] = {sowing.id: [] for sowing in sowings}
+    for plant in database.scalars(
+        select(Plant)
+        .where(
+            or_(
+                Plant.originating_sowing_id.in_(groups),
+                Plant.originating_plant_group_id.in_(sowing_of_group),
             )
-            .order_by(Plant.id)
         )
-    )
+        .order_by(Plant.id)
+    ):
+        # A plant can name both its sowing and the group it was taken from.
+        origins = {plant.originating_sowing_id}
+        if plant.originating_plant_group_id is not None:
+            origins.add(sowing_of_group.get(plant.originating_plant_group_id))
+        for origin in origins:
+            if origin in plants:
+                plants[origin].append(plant)
+    return {
+        sowing.id: _sowing_summary(sowing, groups[sowing.id], plants[sowing.id])
+        for sowing in sowings
+    }
+
+
+def _sowing_summary(
+    sowing: Sowing, groups: list[PlantGroup], plants: list[Plant]
+) -> SowingPropagationSummary:
     exact_group_individuals = sum(
         group.quantity_value or 0
         for group in groups

@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import cast
@@ -411,29 +411,37 @@ def apply(
     )
 
 
-def source_areas(database: Session, identity_id: UUID) -> dict[UUID, tuple[datetime, RangeChoice]]:
+def source_areas_of(
+    database: Session, identity_ids: Sequence[UUID]
+) -> dict[UUID, dict[UUID, tuple[datetime, RangeChoice]]]:
     """The newest WCVP evidence of each place that WCVP added, with the time it was added.
 
     A place the owner had already recorded is only kept by an application, so it stays theirs.
+    Per identity; one without any application is left out.
     """
-    evidence: dict[UUID, RangeChoice] = {}
-    added: dict[UUID, datetime] = {}
+    evidence: dict[UUID, dict[UUID, RangeChoice]] = {}
+    added: dict[UUID, dict[UUID, datetime]] = {}
     applications = database.execute(
         select(NativeRangeApplication, NativeRangeProposal.evidence)
         .join(NativeRangeProposal, NativeRangeProposal.id == NativeRangeApplication.proposal_id)
-        .where(NativeRangeApplication.identity_id == identity_id)
+        .where(NativeRangeApplication.identity_id.in_(identity_ids))
         .order_by(NativeRangeApplication.applied_at.desc(), NativeRangeApplication.proposal_id)
     )
     for application, raw in applications:
+        seen = evidence.setdefault(application.identity_id, {})
+        times = added.setdefault(application.identity_id, {})
         for choice in ProposalEvidence.model_validate(raw).choices:
             if choice.assertions:
-                evidence.setdefault(choice.place_id, choice)
+                seen.setdefault(choice.place_id, choice)
         for place_id in cast(list[str], application.evidence["added"]):
-            added.setdefault(UUID(place_id), application.applied_at)
+            times.setdefault(UUID(place_id), application.applied_at)
     return {
-        place_id: (applied_at, evidence[place_id])
-        for place_id, applied_at in added.items()
-        if place_id in evidence
+        identity_id: {
+            place_id: (applied_at, evidence[identity_id][place_id])
+            for place_id, applied_at in times.items()
+            if place_id in evidence[identity_id]
+        }
+        for identity_id, times in added.items()
     }
 
 

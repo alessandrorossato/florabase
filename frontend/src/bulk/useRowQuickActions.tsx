@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from "react";
 
 import { useAuth } from "../auth/context";
+import { useLookOnly } from "../components/lookOnly";
+import { useActionSaver } from "../offline-actions/useActions";
 import { SwipeActions, type SwipeAction } from "../components/SwipeActions";
 import { getT } from "../i18n";
 import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { MoveDialog } from "../move/MoveDialog";
 import { BulkCareDialog, BulkCareSuccessNotice } from "./BulkCare";
-import type { BulkCareApplyResponse, BulkCareRecordReference } from "./careApi";
+import type { CareResult, BulkCareRecordReference } from "./careApi";
 import type { BulkChoice } from "./useBulkSelection";
 
 const t = getT(mobileNativeCatalog);
@@ -34,11 +36,11 @@ export function useRowQuickActions({
     kind: "care" | "move";
     choice: BulkChoice;
   } | null>(null);
-  const [careResult, setCareResult] = useState<BulkCareApplyResponse | null>(
-    null,
-  );
+  const [careResult, setCareResult] = useState<CareResult | null>(null);
   const canWrite =
     state.status === "authenticated" && !state.session.demo_readonly;
+  const lookOnly = useLookOnly();
+  const canQueue = useActionSaver() !== null;
   const start = (kind: "care" | "move", choice: BulkChoice) => () => {
     setCareResult(null);
     setTask({ kind, choice });
@@ -49,7 +51,9 @@ export function useRowQuickActions({
   const care = task?.kind === "care" ? careRecord(task.choice) : null;
   return {
     rowActions: (choice) => {
-      if (!canWrite || selecting || !choice.eligible) return null;
+      if (selecting || !choice.eligible) return null;
+      if (!canWrite && !(lookOnly && canQueue && careRecord(choice)))
+        return null;
       const actions: SwipeAction[] = [
         ...(careRecord(choice)
           ? [
@@ -60,11 +64,15 @@ export function useRowQuickActions({
               },
             ]
           : []),
-        {
-          label: t("rowActions.move"),
-          icon: "pin",
-          onSelect: start("move", choice),
-        },
+        ...(canWrite
+          ? [
+              {
+                label: t("rowActions.move"),
+                icon: "pin" as const,
+                onSelect: start("move", choice),
+              },
+            ]
+          : []),
       ];
       return <SwipeActions label={choice.label} actions={actions} />;
     },

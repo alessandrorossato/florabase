@@ -398,7 +398,7 @@ test("ENRICHMENT-009 says so when Wikipedia takes too long", async () => {
   show();
 
   const wait = async () => {
-    for (let step = 0; step < 30; step += 1)
+    for (let step = 0; step < 50; step += 1)
       await act(() => vi.advanceTimersByTimeAsync(1_500));
   };
   await wait();

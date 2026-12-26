@@ -346,11 +346,19 @@ def list_acquisitions(
 
 
 def detail(database: Session, acquisition: Acquisition) -> AcquisitionDetail:
-    materials: list[AcquisitionMaterial] = []
+    return details(database, [acquisition])[acquisition.id]
+
+
+def details(
+    database: Session, acquisitions: Sequence[Acquisition]
+) -> dict[UUID, AcquisitionDetail]:
+    """Several acquisitions with the material each one brought in."""
+    materials: dict[UUID, list[AcquisitionMaterial]] = {item.id: [] for item in acquisitions}
     for kind in MATERIAL_KINDS:
         model = MATERIAL_MODELS[kind]
         rows = database.execute(
             select(
+                model.acquisition_id,
                 model.id,
                 model.label,
                 model.lifecycle,
@@ -359,22 +367,25 @@ def detail(database: Session, acquisition: Acquisition) -> AcquisitionDetail:
                 BotanicalIdentity.cultivar_name,
             )
             .join(BotanicalIdentity, BotanicalIdentity.id == model.botanical_identity_id)
-            .where(model.acquisition_id == acquisition.id)
+            .where(model.acquisition_id.in_(list(materials)))
             .order_by(model.created_at, model.id)
         )
-        materials.extend(
-            AcquisitionMaterial(
-                kind=kind,
-                id=record_id,
-                label=label,
-                botanical_identity_id=identity_id,
-                botanical_identity_label=format_identity_display_label(scientific, cultivar),
-                lifecycle=str(lifecycle),
+        for acquisition_id, record_id, label, lifecycle, identity_id, scientific, cultivar in rows:
+            assert acquisition_id is not None
+            materials[acquisition_id].append(
+                AcquisitionMaterial(
+                    kind=kind,
+                    id=record_id,
+                    label=label,
+                    botanical_identity_id=identity_id,
+                    botanical_identity_label=format_identity_display_label(scientific, cultivar),
+                    lifecycle=str(lifecycle),
+                )
             )
-            for record_id, label, lifecycle, identity_id, scientific, cultivar in rows
-        )
-    base = responses(database, [acquisition])[0]
-    return AcquisitionDetail(**base.model_dump(), materials=materials)
+    return {
+        base.id: AcquisitionDetail(**base.model_dump(), materials=materials[base.id])
+        for base in responses(database, acquisitions)
+    }
 
 
 # ---------------------------------------------------------------------------------------------

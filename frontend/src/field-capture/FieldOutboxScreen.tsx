@@ -9,7 +9,12 @@ import type { PartialDate } from "../seed-lots/api";
 import { fieldCaptureRecordHref } from "./api";
 import { useFieldOutbox } from "./outbox/context";
 import { getOutboxPhotoBlob } from "./outbox/db";
-import type { OutboxEntry, OutboxEntryStatus } from "./outbox/types";
+import type {
+  ActionOutboxEntry,
+  OutboxEntry,
+  OutboxEntryStatus,
+} from "./outbox/types";
+import { ActionEntryCard } from "../offline-actions/ActionEntryCard";
 import "./field-capture.css";
 
 const t = getT(fieldCaptureCatalog);
@@ -70,7 +75,11 @@ function isPhotoDiscardOnly(entry: OutboxEntry): boolean {
   );
 }
 
-function OutboxEntryThumb({ entry }: { entry: OutboxEntry }) {
+function OutboxEntryThumb({
+  entry,
+}: {
+  entry: Exclude<OutboxEntry, ActionOutboxEntry>;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const shouldLoad = Boolean(entry.photo) && entry.status !== "sent";
 
@@ -132,7 +141,11 @@ export function FieldOutboxScreen() {
     (typeof navigator !== "undefined" && !navigator.onLine);
 
   const sortedEntries = useMemo(() => {
-    return [...outbox.entries].sort((a, b) => {
+    // What was saved at once has nothing to report here.
+    const shown = outbox.entries.filter(
+      (entry) => entry.kind !== "action" || !entry.savedDirectly,
+    );
+    return shown.sort((a, b) => {
       const rankDiff = statusRank(a.status) - statusRank(b.status);
       if (rankDiff !== 0) return rankDiff;
       return b.createdAt.localeCompare(a.createdAt);
@@ -239,6 +252,17 @@ export function FieldOutboxScreen() {
       ) : (
         <ul className="field-capture-drafts-list">
           {sortedEntries.map((entry) => {
+            if (entry.kind === "action")
+              return (
+                <ActionEntryCard
+                  key={entry.id}
+                  entry={entry}
+                  status={statusLabel(entry.status)}
+                  canSend={
+                    !outbox.flushing && !isOffline && !outbox.pausedForAuth
+                  }
+                />
+              );
             const dateText = formatCapturedOn(entry.payload.captured_on);
             const heading =
               entry.kind === "capture"

@@ -327,12 +327,16 @@ def test_service_list_reidentify_update_and_delete_paths(monkeypatch: pytest.Mon
     assert nf.value.code == "plant_not_found"
 
     db.scalar.return_value = plant
-    db.execute.return_value.all.return_value = [(row_old, ident_a)]
+    db.execute.return_value = [(row_old, ident_a, plant.id, "active")]
     with pytest.raises(RuntimeError, match="missing its current"):
         identifications_service.list_identifications(db, "plant", plant.id)
 
-    db.execute.return_value.all.return_value = [(row_cur, ident_b), (row_old, ident_a)]
+    db.execute.return_value = [
+        (row_cur, ident_b, plant.id, "active"),
+        (row_old, ident_a, plant.id, "active"),
+    ]
     history = identifications_service.list_identifications(db, "plant", plant.id)
+    db.execute.return_value = MagicMock()
     assert history.total == 2
     assert history.current.id == row_cur.id
     assert history.current.qualified_display_label == "Hoya cf. australis"

@@ -123,6 +123,9 @@ EXCLUDED: Mapping[str, str] = MappingProxyType(
         "field_capture_idempotency": (
             "internal field-capture idempotency cache; created records are exported"
         ),
+        "offline_actions": (
+            "answers that keep a phone from adding an entry twice; the entries are exported"
+        ),
     }
 )
 

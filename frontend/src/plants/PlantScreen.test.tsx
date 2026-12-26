@@ -306,11 +306,47 @@ function mockApi(handler: Handler, identityRecords = identities) {
         new Response(new Blob(["img"], { type: "image/png" }), { status: 200 }),
       );
     }
+    if (path === "/api/v1/offline-actions")
+      return journalEntryAction(handler, init);
     const response = handler(path, init);
     if (!response)
       throw new Error(`Unhandled request: ${path} ${init?.method ?? "GET"}`);
     return Promise.resolve(response);
   });
+}
+
+/** New journal entries come as an offline action; the handlers only know the record's journal. */
+async function journalEntryAction(handler: Handler, init?: RequestInit) {
+  const action = body(init).action as {
+    type: string;
+    target_kind: string;
+    target_id: string;
+    event: unknown;
+  };
+  expect(action.type).toBe("journal_entry");
+  expect(new Headers(init?.headers).get("Idempotency-Key")).toBeTruthy();
+  const records = action.target_kind === "plant" ? "plants" : "plant-groups";
+  const path = `/api/v1/${records}/${action.target_id}/events`;
+  const response = await handler(path, {
+    ...init,
+    body: JSON.stringify(action.event),
+  });
+  if (!response) throw new Error(`Unhandled request: ${path} POST`);
+  if (!response.ok) return response;
+  const { id } = (await response.json()) as { id: string };
+  return json(
+    {
+      id: "action",
+      type: "journal_entry",
+      outcome: "applied",
+      event_ids: [id],
+      batch_id: null,
+      skipped: [],
+      entry_not_saved: false,
+      replayed: false,
+    },
+    201,
+  );
 }
 
 function plantHandler(

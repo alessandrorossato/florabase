@@ -25,7 +25,8 @@ POOL_SIZE = 5
 POOL_MAX_OVERFLOW = 10
 # Connections left for work outside the request session: two export snapshots, the online
 # enrichment worker and the automatic taxonomy refresh. The fifth lets requests that briefly need a
-# second connection (API token last use) take turns even while all the others are busy.
+# second connection (API token last use) take turns even while all the others are busy; the
+# automatic About round takes it for a few short queries between species.
 RESERVED_CONNECTIONS = 5
 MAX_REQUEST_SESSIONS = POOL_SIZE + POOL_MAX_OVERFLOW - RESERVED_CONNECTIONS
 _request_sessions = CapacityLimiter(MAX_REQUEST_SESSIONS)

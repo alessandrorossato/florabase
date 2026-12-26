@@ -115,8 +115,8 @@ are stored only under `florabase.sidebar.collapsed-groups.v1` in localStorage as
 preference. Invalid/unavailable storage falls back safely; only known groups are accepted. Activating
 any route, including refresh/deep links and browser navigation, expands its group so the active
 entry remains discoverable. An operator may collapse it again until the next activation. This
-preference is neither domain data nor Saved View state. Mobile keeps its existing compact navigation
-and More destinations.
+preference is neither domain data nor Saved View state. Phones reach the same
+pages from Collection, Activity and Explore.
 
 Schedule is the third Activity destination (`#/schedule`). It stores future intentions separately.
 Completed activities project one **Scheduled work marked completed** fact, keyed by activity ID,

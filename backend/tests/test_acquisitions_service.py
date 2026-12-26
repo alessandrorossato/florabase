@@ -168,7 +168,7 @@ def test_responses_list_and_detail_shape() -> None:
     identity = uuid7()
     record = uuid7()
     database.execute.side_effect = [
-        [(record, "Seeds", "active", identity, "Gentiana lutea", None)],
+        [(current.id, record, "Seeds", "active", identity, "Gentiana lutea", None)],
         [],
         [],
         [],
