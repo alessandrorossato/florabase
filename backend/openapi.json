@@ -12998,6 +12998,30 @@
         "title": "IdentityUsageItem",
         "type": "object"
       },
+      "ImportApplyEnvelope": {
+        "properties": {
+          "csv_base64": {
+            "title": "Csv Base64",
+            "type": "string"
+          },
+          "decisions": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Decisions",
+            "type": "object"
+          }
+        },
+        "required": [
+          "csv_base64",
+          "decisions"
+        ],
+        "title": "ImportApplyEnvelope",
+        "type": "object"
+      },
       "ImportDecisionOption": {
         "properties": {
           "action": {
@@ -46023,28 +46047,13 @@
           "content": {
             "application/json": {
               "schema": {
-                "properties": {
-                  "csv_base64": {
-                    "title": "Csv Base64",
-                    "type": "string"
-                  },
-                  "decisions": {
-                    "additionalProperties": {
-                      "additionalProperties": {
-                        "type": "string"
-                      },
-                      "type": "object"
-                    },
-                    "title": "Decisions",
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "csv_base64",
-                  "decisions"
-                ],
-                "title": "ImportApplyEnvelope",
-                "type": "object"
+                "$ref": "#/components/schemas/ImportApplyEnvelope"
+              }
+            },
+            "text/csv": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
               }
             }
           },

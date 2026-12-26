@@ -1261,6 +1261,30 @@
         "title": "IdentityCollectionCounts",
         "type": "object"
       },
+      "ImportApplyEnvelope": {
+        "properties": {
+          "csv_base64": {
+            "title": "Csv Base64",
+            "type": "string"
+          },
+          "decisions": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Decisions",
+            "type": "object"
+          }
+        },
+        "required": [
+          "csv_base64",
+          "decisions"
+        ],
+        "title": "ImportApplyEnvelope",
+        "type": "object"
+      },
       "ImportDecisionOption": {
         "properties": {
           "action": {
@@ -6714,50 +6738,19 @@
               ],
               "title": "X-Import-Confirmation"
             }
-          },
-          {
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Csrf-Token"
-            }
           }
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "properties": {
-                  "csv_base64": {
-                    "title": "Csv Base64",
-                    "type": "string"
-                  },
-                  "decisions": {
-                    "additionalProperties": {
-                      "additionalProperties": {
-                        "type": "string"
-                      },
-                      "type": "object"
-                    },
-                    "title": "Decisions",
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "csv_base64",
-                  "decisions"
-                ],
-                "title": "ImportApplyEnvelope",
-                "type": "object"
+                "$ref": "#/components/schemas/ImportApplyEnvelope"
+              }
+            },
+            "text/csv": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
               }
             }
           },
@@ -7035,24 +7028,6 @@
     "/api/v1/moves": {
       "post": {
         "operationId": "createMove",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Csrf-Token"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -7105,24 +7080,6 @@
     "/api/v1/moves/preview": {
       "post": {
         "operationId": "previewMove",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Csrf-Token"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -7369,22 +7326,6 @@
               "title": "Plant Group Id",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Csrf-Token"
-            }
           }
         ],
         "requestBody": {
@@ -7539,24 +7480,6 @@
       },
       "post": {
         "operationId": "createPlant",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Csrf-Token"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -7672,22 +7595,6 @@
               "format": "uuid",
               "title": "Plant Id",
               "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Csrf-Token"
             }
           }
         ],
@@ -8108,24 +8015,6 @@
       },
       "post": {
         "operationId": "createSeedLot",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Csrf-Token"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {

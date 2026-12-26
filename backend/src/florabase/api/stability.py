@@ -110,6 +110,21 @@ def public_slice(document: dict[str, Any]) -> dict[str, Any]:
         for operation in kept.values():
             operation["tags"] = [PUBLIC_SLICE_TAG]
             operation[STABILITY_EXTENSION] = "stable"
+            parameters = operation.get("parameters")
+            if isinstance(parameters, list):
+                filtered = [
+                    parameter
+                    for parameter in parameters
+                    if not (
+                        isinstance(parameter, dict)
+                        and parameter.get("in") == "header"
+                        and parameter.get("name") == "X-CSRF-Token"
+                    )
+                ]
+                if filtered:
+                    operation["parameters"] = filtered
+                else:
+                    operation.pop("parameters", None)
         if kept:
             paths[path] = kept
     schemas = document.get("components", {}).get("schemas", {})
@@ -137,13 +152,22 @@ def public_slice(document: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def install_stability_openapi(application: FastAPI) -> None:
+def install_stability_openapi(
+    application: FastAPI,
+    *,
+    extra_schemas: dict[str, dict[str, Any]] | None = None,
+) -> None:
     """Annotate every generated OpenAPI operation with x-florabase-stability."""
     generate: Callable[[], dict[str, Any]] = application.openapi
 
     def openapi() -> dict[str, Any]:
         if application.openapi_schema is None:
-            application.openapi_schema = annotate_stability(generate())
+            document = annotate_stability(generate())
+            if extra_schemas:
+                schemas = document.setdefault("components", {}).setdefault("schemas", {})
+                for name, schema in extra_schemas.items():
+                    schemas.setdefault(name, copy.deepcopy(schema))
+            application.openapi_schema = document
         return application.openapi_schema
 
     application.openapi = openapi  # type: ignore[method-assign]
