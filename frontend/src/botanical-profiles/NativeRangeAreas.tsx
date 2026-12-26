@@ -22,7 +22,7 @@ export function NativeRangeAreas({
   capability,
   recordedIds,
   disabled,
-  onAddPlace,
+  onAddPlaces,
   onPendingChange,
   onSessionExpired,
 }: {
@@ -32,8 +32,8 @@ export function NativeRangeAreas({
   /** The places of the recorded range, which decides what is still open. */
   recordedIds: readonly string[];
   disabled: boolean;
-  /** Resolves to whether the country was recorded. */
-  onAddPlace: (placeId: string) => Promise<boolean>;
+  /** Resolves to the countries that were recorded, all of them unless something failed. */
+  onAddPlaces: (placeIds: string[]) => Promise<string[]>;
   onPendingChange: (pending: boolean) => void;
   onSessionExpired: () => void;
 }) {
@@ -116,12 +116,19 @@ export function NativeRangeAreas({
     setNotice(t("nativeRangeAreas.finished", { area: area.name }));
   }
 
-  async function add(country: RangeArea["countries"][number]) {
+  async function add(countries: RangeArea["countries"]) {
     setFailed(false);
     setNotice(null);
-    if (await onAddPlace(country.place_id))
-      setNotice(t("nativeRangeAreas.added", { country: country.name }));
-    else setFailed(true);
+    const ids = await onAddPlaces(countries.map((item) => item.place_id));
+    const added = countries.filter((item) => ids.includes(item.place_id));
+    if (added.length > 0)
+      setNotice(
+        t("nativeRangeAreas.added", {
+          count: added.length,
+          countries: added.map((item) => item.name).join(", "),
+        }),
+      );
+    if (added.length < countries.length) setFailed(true);
   }
 
   /** The list answer may be older than the recorded range: move what was added since. */
@@ -146,6 +153,14 @@ export function NativeRangeAreas({
     ...open.map((area) => ({ area: current(area), closed: false })),
     ...settled.map((area) => ({ area, closed: true })),
   ].sort((a, b) => a.area.name.localeCompare(b.area.name));
+  // Two areas may name the same country.
+  const everyCountry = [
+    ...new Map(
+      rows
+        .flatMap(({ area }) => area.countries)
+        .map((country) => [country.place_id, country]),
+    ).values(),
+  ];
   const busy = disabled || saving;
   if (areas.length === 0 && rows.length === 0 && !notice && !failed)
     return null;
@@ -166,6 +181,20 @@ export function NativeRangeAreas({
       {rows.length > 0 && (
         <>
           <p className="field-help">{t("nativeRangeAreas.help")}</p>
+          {rows.length > 1 && everyCountry.length > 1 && (
+            <div className="range-areas__actions">
+              <button
+                type="button"
+                className="button--secondary"
+                disabled={busy}
+                onClick={() => {
+                  void add(everyCountry);
+                }}
+              >
+                {t("nativeRangeAreas.addEvery", { count: everyCountry.length })}
+              </button>
+            </div>
+          )}
           <ul>
             {rows.map(({ area, closed }) => (
               <li key={area.key}>
@@ -185,12 +214,27 @@ export function NativeRangeAreas({
                       className="button--secondary"
                       disabled={busy}
                       onClick={() => {
-                        void add(country);
+                        void add([country]);
                       }}
                     >
                       {t("nativeRangeAreas.add", { country: country.name })}
                     </button>
                   ))}
+                  {area.countries.length > 1 && (
+                    <button
+                      type="button"
+                      className="button--secondary"
+                      disabled={busy}
+                      aria-label={t("nativeRangeAreas.addAllLabel", {
+                        area: area.name,
+                      })}
+                      onClick={() => {
+                        void add(area.countries);
+                      }}
+                    >
+                      {t("nativeRangeAreas.addAll")}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="button--secondary"

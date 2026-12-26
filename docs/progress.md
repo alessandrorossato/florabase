@@ -14,6 +14,8 @@
 - A link confirmed by hand now closes the stored review; while its places are not applied and the range is empty,
   the plant stays listed as `native_range_review`. Catalogue add stores the same WCVP reasons as Recheck
   (`wcvp_review_code`), and the UI also reads the older ones. No migration.
+- **Areas to place** has **Add all** for each area with several countries, and one button for the countries of every
+  area; in the browser, the 7 areas of *Althaea officinalis* closed with 19 countries added.
 - Kew spellings are searched too (hybrid sign, rank marks); names that merely start the same way are folded.
 - Browser check with the real WFO and WCVP v16 indexes: *Capsicum baccatum* and *Crassula ovata* linked and filled
   when added; *Raphanus sativus*, *Stevia rebaudiana*, *Citrus limon* and *Hibiscus rosa-sinensis* confirmed by hand.

@@ -670,7 +670,8 @@ def sync_range_state(database: Session, identity_id: UUID, source: WcvpSource) -
         and not state.excluded
         and current_ids(database, identity_id)
     ):
-        state.status = "linked"
+        state.status, state.reason_code, state.reason = "linked", None, None
+        database.flush()
     if state.status != "linked":
         return
     try:

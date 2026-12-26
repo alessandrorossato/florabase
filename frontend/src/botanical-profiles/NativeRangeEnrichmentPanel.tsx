@@ -205,7 +205,7 @@ export function NativeRangeEnrichmentPanel({
     if (busy || !csrf) return;
     const current = ++operation.current;
     // An older status answer must not replace what this action is about to change.
-    loading.current?.abort();
+    if (source) loading.current?.abort();
     setBusy(true);
     setError("");
     setSuccess("");
@@ -499,6 +499,8 @@ export function NativeRangeEnrichmentPanel({
                       className="button--secondary"
                       onClick={() => {
                         setShowAll(true);
+                        // This button leaves, so the search field takes the focus.
+                        search.current?.focus();
                       }}
                     >
                       {t("nativeRangeEnrichmentPanel.showSimilarNames", {

@@ -672,6 +672,7 @@ test("proposes Kew's hybrid spelling and says what was found", async () => {
     }),
   );
   expect(screen.getAllByRole("radio")).toHaveLength(2);
+  expect(screen.getByLabelText(/WCVP scientific name/)).toHaveFocus();
 });
 
 test("explains an accepted name of a rank that cannot be linked", async () => {

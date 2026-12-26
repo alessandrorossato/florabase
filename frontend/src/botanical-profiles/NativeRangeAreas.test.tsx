@@ -21,7 +21,10 @@ const ukraine: RangeArea = {
   accepted: false,
 };
 
-async function openManager(first: RangeArea = ukraine) {
+async function openManager(
+  first: RangeArea = ukraine,
+  options: { others?: RangeArea[]; failOn?: string } = {},
+) {
   const { auth } = await acquireTestAuth({
     session: {
       user_id: "owner-1",
@@ -30,7 +33,8 @@ async function openManager(first: RangeArea = ukraine) {
     },
     csrfToken: "csrf-token",
   });
-  let areas = [first];
+  const listed = [first, ...(options.others ?? [])];
+  let areas = listed;
   const writes: unknown[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const path = input instanceof Request ? input.url : input.toString();
@@ -52,9 +56,11 @@ async function openManager(first: RangeArea = ukraine) {
       init?.method === "POST"
     ) {
       areas = [];
-      status = 201;
       const id = (body as { geographic_place_id: string }).geographic_place_id;
-      const name = first.countries.find((item) => item.place_id === id)?.name;
+      status = id === options.failOn ? 503 : 201;
+      const name = listed
+        .flatMap((area) => area.countries)
+        .find((item) => item.place_id === id)?.name;
       answer = {
         geographic_place_id: id,
         geographic_place_name: name,
@@ -75,7 +81,9 @@ async function openManager(first: RangeArea = ukraine) {
       <BotanicalNativeRangeManager identityId="id-1" />
     </AuthContext.Provider>,
   );
-  await screen.findByRole("heading", { name: "Areas to place (1)" });
+  await screen.findByRole("heading", {
+    name: `Areas to place (${String(listed.length)})`,
+  });
   return { user: userEvent.setup(), writes };
 }
 
@@ -199,4 +207,114 @@ test("an area stays until Done, so more of its countries can be added", async ()
     { geographic_place_id: "hr" },
     { geographic_place_id: "rs" },
   ]);
+});
+
+const balkans: RangeArea = {
+  key: "YUG",
+  name: "NW. Balkan Pen.",
+  countries: [
+    { place_id: "hr", name: "Croatia" },
+    { place_id: "rs", name: "Serbia" },
+  ],
+  recorded: [],
+  accepted: false,
+};
+
+test("all countries of one area are added with one press", async () => {
+  const { user, writes } = await openManager(balkans);
+  await user.click(
+    screen.getByRole("button", { name: "Add all of NW. Balkan Pen." }),
+  );
+  expect(await screen.findByText("Europe / Croatia")).toBeVisible();
+  expect(screen.getByText("Europe / Serbia")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Croatia, Serbia were added to the native range.",
+  );
+  await screen.findByRole("heading", { name: "Areas to place (0)" });
+  expect(writes).toEqual([
+    { geographic_place_id: "hr" },
+    { geographic_place_id: "rs" },
+  ]);
+});
+
+test("the countries of every area are added once each", async () => {
+  const { user, writes } = await openManager(balkans, {
+    others: [
+      ukraine,
+      { ...ukraine, key: "X", name: "X", countries: balkans.countries },
+    ],
+  });
+  await user.click(
+    screen.getByRole("button", {
+      name: "Add all countries of these areas (3)",
+    }),
+  );
+  await screen.findByRole("heading", { name: "Areas to place (0)" });
+  expect(writes).toHaveLength(3);
+});
+
+test("a failure keeps what was already added and says so", async () => {
+  const { user } = await openManager(balkans, { failOn: "rs" });
+  await user.click(
+    screen.getByRole("button", { name: "Add all of NW. Balkan Pen." }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(/could not save/);
+  expect(screen.getByText("Europe / Croatia")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("Croatia was added");
+  expect(screen.getByRole("button", { name: "Add Serbia" })).toBeEnabled();
+});
+
+test("a renamed plant starts the Kew name search again with the new name", async () => {
+  const { auth } = await acquireTestAuth({ csrfToken: "csrf-token" });
+  const searches: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    const url = new URL(
+      input instanceof Request ? input.url : input.toString(),
+      "http://localhost",
+    );
+    let answer: unknown = [];
+    if (url.pathname.endsWith("/source"))
+      answer = {
+        available: true,
+        preparing: false,
+        link: null,
+        source: {
+          version: "16",
+          archive_url: "https://example.org/wcvp.zip",
+          license: "https://example.org/license",
+          citation: "Kew",
+          checksum: "a",
+          coverage: "complete",
+          retrieved_at: "2026-10-09T00:00:00Z",
+        },
+      };
+    if (url.pathname.endsWith("/taxa"))
+      searches.push(url.searchParams.get("q") ?? "");
+    return Promise.resolve(
+      new Response(JSON.stringify(answer), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+  });
+  const manager = (name: string) => (
+    <AuthContext.Provider value={auth}>
+      <BotanicalNativeRangeManager
+        identityId="id-1"
+        scientificName={name}
+        reviewWcvp
+      />
+    </AuthContext.Provider>
+  );
+  const { rerender } = render(manager("Old name"));
+  const field = () => screen.findByLabelText(/WCVP scientific name/);
+  expect(await field()).toHaveValue("Old name");
+  await userEvent.setup().type(await field(), " typed");
+  rerender(manager("New name"));
+  await waitFor(async () => {
+    expect(await field()).toHaveValue("New name");
+  });
+  await waitFor(() => {
+    expect(searches).toContain("New name");
+  });
 });

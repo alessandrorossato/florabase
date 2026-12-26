@@ -65,6 +65,16 @@ const rangeErrorSpec: FormErrorSpec = {
   fallback: t("botanicalNativeRangeManager.florabaseCouldNotAddThis"),
 };
 
+function sortedRanges(ranges: BotanicalNativeRangeResponse[]) {
+  return ranges.sort((first, second) =>
+    first.geographic_place_path.localeCompare(
+      second.geographic_place_path,
+      undefined,
+      { sensitivity: "base" },
+    ),
+  );
+}
+
 type LoadState =
   | {
       status: "ready";
@@ -191,8 +201,8 @@ export function BotanicalNativeRangeManager({
   }
 
   /** `quiet` leaves the confirmation to the caller, next to the button that was pressed. */
-  async function addPlace(placeId: string, quiet = false): Promise<boolean> {
-    if (pending || load.status !== "ready" || !csrfToken) return false;
+  async function addPlace(placeId: string) {
+    if (pending || load.status !== "ready" || !csrfToken) return;
     setMutation({ status: "saving" });
     try {
       const added = await addBotanicalNativeRange(
@@ -201,35 +211,51 @@ export function BotanicalNativeRangeManager({
         csrfToken,
         capability,
       );
-      setFocusPlaceId(quiet ? null : added.geographic_place_id);
+      setFocusPlaceId(added.geographic_place_id);
       setLoad({
         ...load,
-        ranges: [...load.ranges, added].sort((first, second) =>
-          first.geographic_place_path.localeCompare(
-            second.geographic_place_path,
-            undefined,
-            { sensitivity: "base" },
-          ),
-        ),
+        ranges: sortedRanges([...load.ranges, added]),
       });
       setSelectedPlaceId((current) => (current === placeId ? "" : current));
-      setMutation(
-        quiet
-          ? { status: "idle" }
-          : {
-              status: "success",
-              message: t("botanicalNativeRangeManager.wasAddedToTheNative", {
-                geographic_place_path: added.geographic_place_path,
-              }),
-            },
-      );
-      return true;
+      setMutation({
+        status: "success",
+        message: t("botanicalNativeRangeManager.wasAddedToTheNative", {
+          geographic_place_path: added.geographic_place_path,
+        }),
+      });
     } catch (error: unknown) {
       setMutation({ status: "idle" });
       if (error instanceof ApiError && error.status === 401) sessionExpired();
-      else if (!quiet) setErrors(formErrorsFrom(error, rangeErrorSpec));
-      return false;
+      else setErrors(formErrorsFrom(error, rangeErrorSpec));
     }
+  }
+
+  /** Adds the areas' countries one after another; returns those recorded before any failure. */
+  async function addPlaces(placeIds: string[]): Promise<string[]> {
+    if (pending || load.status !== "ready" || !csrfToken) return [];
+    setMutation({ status: "saving" });
+    const added: BotanicalNativeRangeResponse[] = [];
+    try {
+      for (const placeId of placeIds)
+        added.push(
+          await addBotanicalNativeRange(
+            identityId,
+            placeId,
+            csrfToken,
+            capability,
+          ),
+        );
+    } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 401) sessionExpired();
+    }
+    setMutation({ status: "idle" });
+    const ids = added.map((range) => range.geographic_place_id);
+    if (added.length > 0) {
+      setFocusPlaceId(null);
+      setLoad({ ...load, ranges: sortedRanges([...load.ranges, ...added]) });
+      setSelectedPlaceId((current) => (ids.includes(current) ? "" : current));
+    }
+    return ids;
   }
 
   async function removeRange(range: BotanicalNativeRangeResponse) {
@@ -281,7 +307,7 @@ export function BotanicalNativeRangeManager({
           capability={capability}
           recordedIds={load.ranges.map((range) => range.geographic_place_id)}
           disabled={pending}
-          onAddPlace={(placeId) => addPlace(placeId, true)}
+          onAddPlaces={addPlaces}
           onPendingChange={setAreaPending}
           onSessionExpired={sessionExpired}
         />
