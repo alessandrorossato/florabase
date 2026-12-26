@@ -160,6 +160,12 @@ migrate: ## Apply all pending database migrations explicitly
 dev-upgrade: ## Upgrade only DEV using its primary checkout migration code
 	@python3 ./scripts/workflow_environment.py dev upgrade
 
+.PHONY: dev-postgres-upgrade
+dev-postgres-upgrade: export CONFIRM_DEV_POSTGRES_UPGRADE := $(CONFIRM_DEV_POSTGRES_UPGRADE)
+dev-postgres-upgrade: export BACKUP_DIR := $(BACKUP_DIR)
+dev-postgres-upgrade: ## Back up DEV and convert its PostgreSQL 18 volume to PostgreSQL 19
+	@python3 ./scripts/dev-postgres-upgrade.py
+
 migration: ## Create a migration: make migration MESSAGE="describe change"
 	@test -n "$(MESSAGE)" || { echo 'MESSAGE is required'; exit 2; }
 	python3 ./scripts/workflow_environment.py review compose -- run --rm backend alembic revision --autogenerate -m "$(MESSAGE)"
@@ -499,7 +505,7 @@ WORKFLOW_APP_MYPY_FILES := \
 	/workflow/dev_golden_payload.py \
 	/app/scripts/verify_migration_cycle.py
 
-workflow-check: test-dependabot-policy test-beta-images test-beta-runtime test-arm64-images test-postgres-version ## Lint, format-check and strictly type-check the new environment helpers
+workflow-check: test-dependabot-policy test-beta-images test-beta-runtime test-arm64-images test-postgres-version test-postgres-upgrade-revisions ## Lint, format-check and strictly type-check the new environment helpers
 	@cache_dir="$$(git rev-parse --absolute-git-dir)/florabase-mypy-workflow-cache"; \
 	mkdir -p "$$cache_dir"; \
 	$(DEV_COMPOSE) run --rm --no-deps \
@@ -642,7 +648,7 @@ ui-page: export FLORABASE_UI_PAGE_ARCHETYPE = $(ARCHETYPE)
 ui-page: ## Scaffold an approved composition: NAME=Example ARCHETYPE=directory|activity
 	@python3 scripts/ui_page.py
 
-.PHONY: test-beta-images smoke-beta-images test-beta-runtime smoke-beta-lifecycle test-arm64-images test-postgres-version
+.PHONY: test-beta-images smoke-beta-images test-beta-runtime smoke-beta-lifecycle test-arm64-images test-postgres-version test-postgres-upgrade-revisions
 test-beta-images: ## Validate beta release identities and fail-closed publication prerequisites
 	@python3 ./scripts/release-tools.py ./scripts/test-beta-images.py
 	@python3 ./scripts/test-release-tools-lock.py
@@ -652,6 +658,9 @@ test-arm64-images: ## Offline unit tests for the informational arm64 image build
 
 test-postgres-version: ## Verify one DEV PostgreSQL version source and production major alignment
 	@python3 ./scripts/test-postgres-version.py
+
+test-postgres-upgrade-revisions: ## Verify PG 18 -> 19 accepted Alembic revisions and script safety invariants
+	@python3 ./scripts/test-postgres-upgrade-revisions.py
 
 smoke-beta-images: ## Build and test disposable local production images (no publication)
 	@python3 ./scripts/release-tools.py ./scripts/build-beta-candidate.py --evidence /tmp/florabase-beta-candidate.json

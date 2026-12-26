@@ -76,7 +76,7 @@ assert.deepEqual(rules.docker.ignore, [
   { "dependency-name": "node", versions: [">=25, <27"] },
   { "dependency-name": "nginx/nginx-unprivileged", versions: [">=1.31, <1.32"] },
   { "dependency-name": "python", versions: [">=3.15, <3.16"] },
-  { "dependency-name": "library/postgres", versions: [">=19, <20"] },
+  { "dependency-name": "library/postgres", versions: [">=20, <21"] },
 ]);
 const dockerNode = rules.docker.ignore[0].versions[0].replace(/,\s*/g, " ");
 assert.equal(semver.satisfies("24.99.0", dockerNode), false);
@@ -94,10 +94,10 @@ assert.equal(semver.satisfies("3.15.0", dockerPython), true);
 assert.equal(semver.satisfies("3.15.9", dockerPython), true);
 assert.equal(semver.satisfies("3.16.0", dockerPython), false);
 const dockerPostgres = rules.docker.ignore[3].versions[0].replace(/,\s*/g, " ");
-assert.equal(semver.satisfies("18.99.0", dockerPostgres), false);
-assert.equal(semver.satisfies("19.0.0", dockerPostgres), true);
-assert.equal(semver.satisfies("19.9.0", dockerPostgres), true);
-assert.equal(semver.satisfies("20.0.0", dockerPostgres), false);
+assert.equal(semver.satisfies("19.99.0", dockerPostgres), false);
+assert.equal(semver.satisfies("20.0.0", dockerPostgres), true);
+assert.equal(semver.satisfies("20.9.0", dockerPostgres), true);
+assert.equal(semver.satisfies("21.0.0", dockerPostgres), false);
 assert.deepEqual(byKey["npm /mobile"].ignore, [
   { "dependency-name": "typescript", versions: [">=7.0.0 <8.0.0"] },
 ]);
@@ -128,7 +128,7 @@ assert.match(
 );
 assert.match(
   readFileSync(path.join(root, "postgres/Dockerfile"), "utf8"),
-  /^FROM docker\.io\/library\/postgres:18\./m,
+  /^FROM docker\.io\/library\/postgres:19\./m,
 );
 assert.match(
   JSON.parse(readFileSync(path.join(root, "mobile/package.json"), "utf8"))

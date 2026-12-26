@@ -31,8 +31,16 @@ EXCLUDED_FILES: frozenset[str] = frozenset(
         "scripts/test-postgres-version.py",
     }
 )
-# Deliberately invented test values in live test files (path -> exact allowed matches).
+# Deliberately invented test values and intentional PG 18.7 converter/beta.17 references
+# (path -> exact allowed matches).
 EXCLUDED_TEST_VALUES: dict[str, frozenset[str]] = {
+    "docs/operate/installation.md": frozenset({"florabase-postgres:18.7-alpine3.24-florabase.10"}),
+    "postgres/Dockerfile": frozenset({"postgres:18.7-alpine3.25"}),
+    "release/inputs.json": frozenset({"postgres:18.7-alpine3.25"}),
+    "release/manifest.schema.json": frozenset({"postgres:18"}),
+    "scripts/smoke-postgres-18-to-19.py": frozenset(
+        {"florabase-postgres:18.7-alpine3.24-florabase.10"}
+    ),
     "scripts/test-beta-images.py": frozenset({"florabase-postgres:18.6-alpine-florabase.1"}),
 }
 # Files that must derive the DEV PostgreSQL image/major from compose.dev.yaml rather than hardcode.

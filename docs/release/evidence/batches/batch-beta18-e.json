@@ -1,0 +1,48 @@
+{
+  "base": "d4528a3457f988a83439e22610b58720d340a156",
+  "bootstrap": "d4528a3457f988a83439e22610b58720d340a156",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta18-e",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones."
+  },
+  "sources": [
+    {
+      "base": "d4528a3457f988a83439e22610b58720d340a156",
+      "branch": "feat/postgres-19-final",
+      "claim": "0ee6e8f2da17",
+      "commits": [
+        "ff6fde1dc7276fdf0fd9d46c148f1d27fc8d5395",
+        "5f5922f5a85ecf4df9104628a139741627dcdfef",
+        "54ac21f0824ae66f94d3a57ba2349984bb8beba1",
+        "ddeeeb6ee8dd8915c265323932bfc69ffe100aba",
+        "d0e67cb87fc7bbf4f9a4ddc2bbab5a03058b78a1",
+        "436590efba51972de0bd5413afa6f988cc00407a",
+        "ff7549e8b46e2ec056a7d926f3559e27d50f135d",
+        "97a877055baa351d0a4ac66b9b85d8a6093ff2d7",
+        "4532c30671739332aeff0ce62965648ccfa2d34d",
+        "b4bcd8e53197cb870c265a67767d75f227420f4c",
+        "9d9fd64127b6990bb820b375a00702a7f2ee67aa",
+        "976d618d6994e8d3139d513b89e56aa83a630e50",
+        "42be8a049ab5dc37752fca6059b1132028dd0c0e",
+        "af50a53d4d94cb5f2dfad4a3b8e096ef720b1300",
+        "38f0f6ad8ed6f260eb9a1d59992791ba9f5e8347",
+        "d8169b1cbe2122feef2a582d614cc55b397f1d27",
+        "5bb3d1e9d6fd87d5b018c6659cc88348ad999f0d",
+        "8b508a0108035a9a341dc9794d0ff7b2a265a37b",
+        "bb7699a06b214f25289e534463e2df22776cf994"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "POSTGRES-19-001",
+      "merge": "2ccb84cd4cb3b96d854fbb2f2e60270f854d00ff",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "bb7699a06b214f25289e534463e2df22776cf994",
+      "writer": "claude-beta18"
+    }
+  ],
+  "summary": "PostgreSQL 19 with automatic conversion from 18",
+  "version": 1
+}

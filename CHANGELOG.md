@@ -43,6 +43,13 @@ to know.
   regular gaps that appeared across Europe and northern latitudes) and draws the five density
   classes as smooth semi-transparent areas with country names above them. Previously saved grids
   still open as smooth areas and show the owner a quiet hint when finer data can be fetched.
+- **PostgreSQL 19.0 with automatic conversion (`POSTGRES-19-001`):** `florabase-postgres:latest`
+  now runs PostgreSQL 19.0 (`19.0-alpine3.25-florabase.1`) and automatically converts an existing
+  `v0.1.0-beta.17` PostgreSQL 18 database on first start via verified dump and restore, without
+  editing `compose.yaml` or touching `data/postgres/18/docker`. Take a paired backup off-host
+  first and ensure at least 1.5× (up to ~2×) the database folder size in free disk space;
+  installations older than `v0.1.0-beta.17` must install `v0.1.0-beta.17` first. See
+  [docs/operate/installation.md](docs/operate/installation.md#postgresql-18-to-19-automatic-conversion).
 
 ## v0.1.0-beta.17 — 2026-12-25
 

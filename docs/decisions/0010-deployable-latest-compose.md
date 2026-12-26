@@ -3,6 +3,7 @@
 - Status: accepted (operator decision, 2026-11-22); implemented by INSTALL-003
 - Date: 2026-11-22
 - Amends: [ADR 0009](0009-minimal-production-compose.md) (Compose template slots, bind-mount syntax, networks, and release compose asset)
+- Amended by: [ADR 0028](0028-postgresql-19-automatic-conversion.md) (rule 2: when `:latest` may cross a PostgreSQL major version)
 
 ## Context
 
