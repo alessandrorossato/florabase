@@ -2,6 +2,16 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), and milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Batch `beta19-a`: CSV contract, Kew synonyms and plant articles in five languages
+
+- First beta.19 batch, one source: `feat/beta19-data`, which joins the reviewed `fix/csv-contract-1-0`,
+  `docs/scope-1-0-alignment`, `ENRICHMENT-011` and `ENRICHMENT-012` with the corrections of their reviews.
+  No Alembic migration. The GBIF guide names the 28 km cells now in use.
+- Added while joining: unit tests for the Kew data sync and read (unit coverage 89.61% to 90.20%), and the
+  new Kew test files in `scripts/verification-impact.json`.
+- Checks before the FULL: 2,159 backend unit tests, 1,122 integration tests, 2,469 frontend tests, lint,
+  types, API drift, workflow and document checks.
+
 ## 2026-12-26 — Invertible CSV formula protection and 1.0 CSV contract alignment (`fix/csv-contract-1-0`)
 
 - Made CSV formula-injection protection strictly invertible for text columns before the 1.0 freeze
