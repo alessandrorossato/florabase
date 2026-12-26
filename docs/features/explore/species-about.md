@@ -60,26 +60,47 @@ every configured language with a sitelink on the Wikidata item. Disambiguation p
 articles and oversize answers are not saved; failures of the first language, of a picked article or
 of an already-saved language appear in the tab and in **Reference → Sources**, while a first-time
 failure of an extra language leaves the source `linked` and keeps the language in
-`available_languages`. A `429` or `503` pauses every request to that host for the time it asks, and
+`available_languages`. A `429` or `503` pauses every request to that service for the time it asks (all languages of
+Wikipedia are one service, asked at most once every 2 seconds), and
 `rate_limited` in any language is always reported so the job retries.
 
 Changing the configured languages in **Settings → Data sources** does not start a bulk download.
-New languages reach existing identities on **Refresh all sources**, **Recheck all**, or immediately
-through the language switch on **About**. Removing a language hides its automatic articles while
+New languages reach existing identities on **Refresh all sources**, **Recheck all**, with the next
+automatic check of their article, or immediately through the language switch on **About**. Removing a language hides its automatic articles while
 another article remains to show without deleting them, so adding the language back restores them
 without a request; picked articles are always shown.
 
 A refresh renews every article the identity reads. One the owner picked is asked for by its own title,
 so Wikidata never replaces it, and a choice made while a refresh runs is kept. One article that fails
 does not stop the others. A rename hides a picked article like the others; in a merge it wins over an
-automatic one.
+automatic one. When the page the owner picked now leads to a different page, the saved text stays and
+the source says that the article was not found.
+
+## The automatic round (`ENRICHMENT-002`)
+
+`enrichment_sources/article_round.py` is one background thread. It gives the serial online worker one
+species at a time, a minute apart, and takes no part in what the owner asks for: a species already in
+the queue is left alone.
+
+| Species | Looked up |
+| --- | --- |
+| No article in a configured language | First, Wikidata included when its item is unknown |
+| Oldest article saved more than 90 days ago | After those without one |
+| Last lookup failed, or Wikidata gave no answer | 7 days later |
+| Wikipedia has no article | 90 days later |
+
+At most 50 species are checked in 24 hours, counted from `enrichment_source_states.checked_at`, so a
+restart does not start again and the owner's own lookups count. After a failure the round rests for an
+hour; after a service kept refusing (`rate_limited`), for a day, also across a restart. It only saves
+articles and, through Wikidata, missing common names: profile descriptions, photo suggestions and map
+links stay with the owner's own refresh. It does not run in the public demo.
 
 ## Order, family and genus
 
 They come from the confirmed WFO link, unless it is for an earlier name. The Wikipedia source asks
 for all missing ones together: two requests to Wikidata (by WFO id, `P7715`), then one per language.
 Two items for one WFO id mean no summary. "No article" is saved too, so nobody asks again until the
-owner refreshes. A failure here never stops the species' own article
+owner refreshes or, after 90 days, the automatic round does. A failure here never stops the species' own article
 and is not reported as one; only when a service asks to wait does
 the source stay "asked to wait", so that it is tried again. `asked` tells "no article" from "not looked up yet".
 

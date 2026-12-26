@@ -102,8 +102,8 @@ Florabase can print pot stakes, packet labels and storage tags with QR codes for
 Before printing QR labels for the first time, tell Florabase the web address (origin) that your phone
 or browser uses to reach your Florabase instance:
 
-1. In the left rail, open **Settings** → **QR destination** (on a phone, tap **Account and settings**
-   at the top right, then **QR destination**).
+1. In the left rail, open **Settings** → **QR destination** (on a phone, tap the person button at
+   the top right, then **All settings** → **QR destination**).
 2. Click **Edit QR destination**.
 3. In the **QR destination** dialog, enter your installation's address in **Public / QR base URL**
    (for example, `https://flora.example.org` or `http://florabase.local:8080` — use the `http://` or

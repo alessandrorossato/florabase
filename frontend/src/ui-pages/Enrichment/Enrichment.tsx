@@ -806,17 +806,19 @@ export function Enrichment() {
             <li key={row.id} className="enrichment-card">
               <div className="enrichment-card__header">
                 {!readOnly && (
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(row.id)}
-                    disabled={bulkRunning}
-                    aria-label={t("page.selectRow", {
-                      name: row.display_label,
-                    })}
-                    onChange={(event) => {
-                      toggleRow(row.id, event.currentTarget.checked);
-                    }}
-                  />
+                  <label className="enrichment-card__select">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(row.id)}
+                      disabled={bulkRunning}
+                      aria-label={t("page.selectRow", {
+                        name: row.display_label,
+                      })}
+                      onChange={(event) => {
+                        toggleRow(row.id, event.currentTarget.checked);
+                      }}
+                    />
+                  </label>
                 )}
                 <a
                   className="enrichment-card__title"

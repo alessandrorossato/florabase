@@ -115,7 +115,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
       <PageFrame
         title={t("acquisitionsScreen.acquisitions")}
         titleId="acquisitions-title"
-        eyebrow={t("acquisitionsScreen.sourcing")}
+        eyebrow={t("acquisitionsScreen.collection")}
         description={t("acquisitionsScreen.accessionNumbersItf2ProvenanceAnd")}
         directory
         tools={
@@ -362,7 +362,7 @@ function AcquisitionPage({ id }: { id: string }) {
       <PageFrame
         title={detail.accession_number ?? t("acquisitionsScreen.acquisition")}
         titleId="acquisition-title"
-        eyebrow={t("acquisitionsScreen.sourcing")}
+        eyebrow={t("acquisitionsScreen.collection")}
         actions={
           <WriteOnly>
             <button

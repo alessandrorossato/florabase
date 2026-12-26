@@ -170,7 +170,7 @@ FN-02, FN-04 and DOC-06, and on ENG-04, ENG-06 and FN-07 (2026-12-26).
   release safeguards do not yet justify removing the duplicate jobs.
 - **Product themes:** recurring care plans; plant health workflow; contextual entity timelines;
   receiving and order lines; calendar export; user-provided phylogeny.
-- **Feature entries:** PHYLOGENY-001 (source-blocked), BOTANY-004, ENRICHMENT-002,
+- **Feature entries:** PHYLOGENY-001 (source-blocked), BOTANY-004,
   EVENT-003, TUBER-001, WEATHER-001, REMINDER-001, ANALYSIS-001, TRANSFER-001, INTEGRATION-001,
   SECURITY-003, DASHBOARD-CUSTOMIZATION-001 and **GOLDEN-REFERENCE-001**.
 - **Platform:** an HTTP API compatibility promise beyond the stable subset declared by API-001;
@@ -406,6 +406,7 @@ functional batch, with these requirements:
 | 2026-12-26 | G-DATA | The CSV clause names its exceptions, as in the [CSV guide](../features/tools/import-export.md) | The former clause said that nothing is lost, which is not true of UUID-only references | Operator (2026-12-26) |
 | 2026-12-26 | ENRICHMENT-011 | Decided class `best-effort`: local Kew WCVP synonyms and introduced countries on botanical identities, searchable by Kew synonym, read-only collapsible lists and patterned introduced coverage on the identity map; no migration or WCVP index rebuild. | Owner decision 2026-12-26 | Operator |
 | 2026-12-26 | ENRICHMENT-012 | Proposed class `best-effort`: About arranges French, German and Spanish Wikipedia articles by topic, with their own health words; no migration or API change. | Owner request 2026-12-26 | Proposed (awaiting operator confirmation) |
+| 2026-12-26 | SHELL-NAV-001 | Proposed class `best-effort`: every screen is reached without the More list; Sourcing pages move into Collection, and "You and this app" (`#/you`) opens from the person button; UI only, no migration or API change. | Owner choice 2026-12-26 | Proposed (awaiting operator confirmation) |
 
 ## History
 

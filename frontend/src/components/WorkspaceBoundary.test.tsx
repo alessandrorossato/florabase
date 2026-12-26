@@ -10,45 +10,48 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("failed chunk loading leaves a recovery action and the application shell usable", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
-  const FailedWorkspace = lazy(() =>
-    loadWorkspaceChunk(() =>
-      Promise.reject(
-        new TypeError("Failed to fetch dynamically imported module"),
-      ),
-    ),
-  );
-  const { rerender } = render(
-    <>
-      <button>Sign out</button>
-      <WorkspaceBoundary key="failed">
-        <Suspense fallback={<p>Loading workspace…</p>}>
-          <FailedWorkspace />
-        </Suspense>
-      </WorkspaceBoundary>
-    </>,
-  );
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Florabase could not load this workspace.",
-  );
-  expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
-  expect(
-    screen.getByRole("button", { name: "Reload and try again" }),
-  ).toBeEnabled();
-  rerender(
-    <>
-      <button>Sign out</button>
-      <WorkspaceBoundary key="other-route">
-        <h2>Another workspace</h2>
-      </WorkspaceBoundary>
-    </>,
-  );
-  expect(
-    screen.getByRole("heading", { name: "Another workspace" }),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-});
+test.each([
+  new TypeError("Failed to fetch dynamically imported module"),
+  // The page's style sheet, when the server went away.
+  new Error("Unable to preload CSS for /assets/SettingsPage.css"),
+])(
+  "failed chunk loading ($message) leaves a recovery action and the application shell usable",
+  async (cause) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const FailedWorkspace = lazy(() =>
+      loadWorkspaceChunk(() => Promise.reject(cause)),
+    );
+    const { rerender } = render(
+      <>
+        <button>Sign out</button>
+        <WorkspaceBoundary key="failed">
+          <Suspense fallback={<p>Loading workspace…</p>}>
+            <FailedWorkspace />
+          </Suspense>
+        </WorkspaceBoundary>
+      </>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Florabase could not load this workspace.",
+    );
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Reload and try again" }),
+    ).toBeEnabled();
+    rerender(
+      <>
+        <button>Sign out</button>
+        <WorkspaceBoundary key="other-route">
+          <h2>Another workspace</h2>
+        </WorkspaceBoundary>
+      </>,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Another workspace" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  },
+);
 
 test("ordinary workspace render errors continue to surface", () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);

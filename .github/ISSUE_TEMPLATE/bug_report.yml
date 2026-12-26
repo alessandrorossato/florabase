@@ -1,0 +1,83 @@
+name: Report a problem
+description: Something in Florabase does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a problem.
+
+        **This issue is public.** Do not paste passwords, API tokens, database passwords, the
+        address of your server (domain, IP, Tailscale name), photos, or any private data from your
+        collection. Replace them with placeholders such as `https://florabase.example.org`.
+
+        **Security problems** must not be reported here: follow [SECURITY.md](https://github.com/alessandrorossato/florabase/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Florabase version
+      description: Shown in Settings → About, or in the first lines of the `backend` log.
+      placeholder: 0.1.0-beta.18
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: How is it installed?
+      options:
+        - compose.yaml from a release (Docker Compose CLI)
+        - compose.yaml from a release in a Compose manager (Dockhand, Synology Container Manager, …)
+        - Source build or development stack
+        - Public demo
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Browser or phone
+      description: Browser and version, installed web app, or Android app version and Android version.
+      placeholder: Firefox 150 on Linux / Android app 0.1.0-beta.18 on Android 16
+    validations:
+      required: true
+  - type: input
+    id: request-id
+    attributes:
+      label: Request identifier
+      description: >-
+        If Florabase showed an error reference, paste it here. It is the `X-Request-ID` the server
+        logs with the error and contains no personal data.
+      placeholder: 0f1e2d3c-…
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, step by step, starting from a page anyone can reach.
+      placeholder: |
+        1. Open Collection → Plants
+        2. Choose …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines (optional)
+      description: >-
+        Only the lines around the error, for example from
+        `docker compose logs backend | grep <request-id>`. Remove addresses, names and any
+        collection data before pasting.
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before submitting
+      options:
+        - label: This report contains no passwords, tokens, server addresses or private collection data.
+          required: true

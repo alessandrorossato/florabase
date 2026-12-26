@@ -14,7 +14,8 @@ import {
   FieldOutboxContext,
   type OutboxContextValue,
 } from "../field-capture/outbox/context";
-import { ConnectionStatus, type Connection } from "./ConnectionStatus";
+import { ConnectionStatus } from "./ConnectionStatus";
+import type { Connection } from "./useConnectionState";
 import { useServerReachable } from "./useServerReachable";
 
 afterEach(() => {
@@ -124,4 +125,36 @@ test("the server is asked again when the network changes and every 30 s while it
   const calls = fetch.mock.calls.length;
   await flush(120_000);
   expect(fetch).toHaveBeenCalledTimes(calls);
+});
+
+test("the server is asked again on a new occasion, and a check left behind never stays open", async () => {
+  vi.useFakeTimers();
+  let answer: (() => void) | undefined;
+  const fetch = vi.fn(
+    () =>
+      new Promise<Response>((resolve) => {
+        answer = () => {
+          resolve(new Response("{}"));
+        };
+      }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const { result, rerender } = renderHook(
+    ({ occasion }) => useServerReachable(true, occasion),
+    { initialProps: { occasion: "" } },
+  );
+  act(() => {
+    result.current.check();
+  });
+  expect(result.current.checking).toBe(true);
+  // A page falls back to saved copies while that check is still open.
+  rerender({ occasion: "copies" });
+  expect(fetch).toHaveBeenCalledTimes(3);
+  rerender({ occasion: "copies" });
+  expect(fetch).toHaveBeenCalledTimes(3);
+  await act(async () => {
+    answer?.();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(result.current).toMatchObject({ reachable: true, checking: false });
 });

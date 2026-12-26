@@ -176,6 +176,73 @@
     }
   }
 
+  /* You and this app (SHELL-NAV-001): rows that lead on, and sign out at the end. */
+  .you-links {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .settings-content--overview > .you-links {
+    grid-column: 1 / -1;
+  }
+  .you-links li {
+    margin: 0;
+  }
+  .you-links a {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: 3.25rem;
+    padding: var(--space-2) var(--space-4);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    font: var(--type-strong);
+    text-decoration: none;
+  }
+  .you-links a:hover {
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
+  }
+  .you-links svg {
+    color: var(--text-muted);
+  }
+  .you-links small {
+    display: block;
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .you-screen {
+    max-inline-size: 44rem;
+  }
+  .you-screen .appearance-mode-control {
+    inline-size: 100%;
+  }
+  .you-connection {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .you-connection[data-connection="connected"] svg {
+    color: var(--success);
+  }
+  .you-retry {
+    justify-self: start;
+  }
+  .you-sign-out {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .you-sign-out p {
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+
   /* Cards span the page; forms keep a readable line length inside them. */
   .settings-panel form {
     max-inline-size: 44rem;

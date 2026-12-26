@@ -1,31 +1,15 @@
-import { useSyncExternalStore } from "react";
+import { useMediaQuery } from "./useMediaQuery";
 
 /** The phone layout breakpoint shared with the CSS (`max-width: 48rem`). */
 export const PHONE_QUERY = "(max-width: 48rem)";
 
-// Some environments (and tests) provide a partial MediaQueryList without listeners.
-function phoneQuery(): Partial<MediaQueryList> {
-  const query: Partial<MediaQueryList> = window.matchMedia(PHONE_QUERY);
-  return query;
-}
-
-function subscribe(onChange: () => void) {
-  const query = phoneQuery();
-  // A resize also re-reads the query, for environments whose MediaQueryList never notifies.
-  window.addEventListener("resize", onChange);
-  if (typeof query.addEventListener === "function")
-    query.addEventListener("change", onChange);
-  return () => {
-    window.removeEventListener("resize", onChange);
-    query.removeEventListener?.("change", onChange);
-  };
-}
-
 /** True at phone width (MOBILE-UX-001); follows rotation and resizes. */
 export function usePhoneWidth(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => phoneQuery().matches === true,
-    () => false,
-  );
+  return useMediaQuery(PHONE_QUERY);
 }
+
+/** Between the phone and the computer layout: the rail, with the side panel closed at first. */
+export const TABLET_QUERY = "(min-width: 48.01rem) and (max-width: 75rem)";
+
+/** Phone and tablet: a workspace's page shows its links first (SHELL-NAV-001). */
+export const COMPACT_QUERY = "(max-width: 75rem)";

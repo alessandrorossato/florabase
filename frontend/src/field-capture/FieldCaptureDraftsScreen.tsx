@@ -464,7 +464,7 @@ export function FieldCaptureDraftsScreen() {
               : t("fieldCaptureScreen.serverUnsupportedUnknownVersion")}
           </p>
           <div className="field-capture-success__actions">
-            <a href="#/dashboard" className="button button--primary">
+            <a href="#/dashboard" className="button-link button--primary">
               {t("fieldCaptureScreen.backHome")}
             </a>
           </div>
@@ -491,10 +491,10 @@ export function FieldCaptureDraftsScreen() {
               : t("fieldCaptureDrafts.serverUnsupportedUnknownVersion")}
           </p>
           <div className="field-capture-success__actions">
-            <a href="#/field-capture" className="button button--primary">
+            <a href="#/field-capture" className="button-link button--primary">
               {t("fieldCaptureDrafts.newCapture")}
             </a>
-            <a href="#/dashboard" className="button button--secondary">
+            <a href="#/dashboard" className="button-link button--secondary">
               {t("fieldCaptureScreen.backHome")}
             </a>
           </div>
@@ -514,7 +514,7 @@ export function FieldCaptureDraftsScreen() {
         title={t("fieldCaptureDrafts.title")}
         description={t("fieldCaptureDrafts.subtitle")}
         actions={
-          <a href="#/field-capture" className="button button--primary">
+          <a href="#/field-capture" className="button-link button--primary">
             {t("fieldCaptureDrafts.newCapture")}
           </a>
         }
@@ -533,7 +533,7 @@ export function FieldCaptureDraftsScreen() {
           <div className="field-capture-notice__actions">
             <a
               href="#/field-capture/outbox"
-              className="button button--secondary"
+              className="button-link button--secondary"
             >
               {t("fieldCaptureDrafts.viewWaiting")}
             </a>
@@ -547,7 +547,10 @@ export function FieldCaptureDraftsScreen() {
           role="status"
         >
           <p>{t("fieldCaptureDrafts.attachedNotice")}</p>
-          <a href={attachedNotice.href} className="button button--secondary">
+          <a
+            href={attachedNotice.href}
+            className="button-link button--secondary"
+          >
             {t("fieldCaptureDrafts.openRecord")}
           </a>
         </div>
@@ -576,7 +579,7 @@ export function FieldCaptureDraftsScreen() {
       ) : state.items.length === 0 ? (
         <section className="field-capture-card">
           <p>{t("fieldCaptureDrafts.empty")}</p>
-          <a href="#/field-capture" className="button button--primary">
+          <a href="#/field-capture" className="button-link button--primary">
             {t("fieldCaptureDrafts.newCapture")}
           </a>
         </section>
@@ -621,7 +624,7 @@ export function FieldCaptureDraftsScreen() {
                 <div className="field-capture-draft-card__actions">
                   <a
                     href={`#/field-capture?draft=${encodeURIComponent(draft.id)}`}
-                    className="button button--primary"
+                    className="button-link button--primary"
                   >
                     {t("fieldCaptureDrafts.createNewItem")}
                   </a>

@@ -73,6 +73,11 @@
     grid-template-columns: 2.25rem minmax(0, 1fr);
     align-items: center;
   }
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .app-content .ui-hierarchy-workspace .location-tree-node {
+      grid-template-columns: var(--control-height-touch) minmax(0, 1fr);
+    }
+  }
   .ui-hierarchy-workspace .ui-hierarchy-match {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

@@ -122,7 +122,7 @@
     "WCVP-DEFAULT-001": "certify",
     "WGSRPD-CROSSWALK-V2": "certify",
     "REF-SETUP-001": "best-effort",
-    "ENRICHMENT-002": "post-1.0",
+    "ENRICHMENT-002": "best-effort",
     "ENRICHMENT-005": "best-effort",
     "ENRICHMENT-006": "best-effort",
     "ENRICHMENT-007": "best-effort",
@@ -287,6 +287,7 @@
     "MOBILE-004": "best-effort",
     "MOBILE-005": "best-effort",
     "MOBILE-006": "best-effort",
-    "POSTGRES-19-001": "release-work"
+    "POSTGRES-19-001": "release-work",
+    "SHELL-NAV-001": "best-effort"
   }
 }
