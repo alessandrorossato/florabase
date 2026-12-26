@@ -5182,6 +5182,11 @@ export interface components {
             /** Height */
             height: number | null;
             /**
+             * Hidden From Gallery
+             * @default false
+             */
+            hidden_from_gallery: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -5222,19 +5227,13 @@ export interface components {
             /** Width */
             width: number | null;
         };
-        /** AssetMetadataWrite */
-        AssetMetadataWrite: {
-            /** Attribution */
-            attribution?: string | null;
-            /** Licence Label */
-            licence_label?: string | null;
-            /** Licence Url */
-            licence_url?: string | null;
-            /** Title */
-            title?: string | null;
-        };
         /** AssetPageResponse */
         AssetPageResponse: {
+            /**
+             * Hidden Total
+             * @default 0
+             */
+            hidden_total: number;
             /** Items */
             items: components["schemas"]["AssetResponse"][];
             /** Limit */
@@ -5269,6 +5268,11 @@ export interface components {
             fetched_at?: string | null;
             /** Height */
             height: number | null;
+            /**
+             * Hidden From Gallery
+             * @default false
+             */
+            hidden_from_gallery: boolean;
             /**
              * Id
              * Format: uuid
@@ -5307,6 +5311,19 @@ export interface components {
             updated_at: string;
             /** Width */
             width: number | null;
+        };
+        /** AssetUpdate */
+        AssetUpdate: {
+            /** Attribution */
+            attribution?: string | null;
+            /** Hidden From Gallery */
+            hidden_from_gallery?: boolean | null;
+            /** Licence Label */
+            licence_label?: string | null;
+            /** Licence Url */
+            licence_url?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** AssignUnlabelledLanguageResponse */
         AssignUnlabelledLanguageResponse: {
@@ -7450,6 +7467,11 @@ export interface components {
              * @constant
              */
             privacy_acknowledged: true;
+            /**
+             * Save Local Copy
+             * @default false
+             */
+            save_local_copy: boolean;
             /** Source Url */
             source_url: string;
         };
@@ -14186,7 +14208,7 @@ export interface components {
             /** Api Version */
             api_version: number;
             /** Capabilities */
-            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "offline-actions" | "offline-details" | "demo-readonly")[];
+            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "identity-cover-copy" | "media-hide" | "offline-actions" | "offline-details" | "demo-readonly")[];
             /** Min Client Version */
             min_client_version: string;
             runtime_config: components["schemas"]["RuntimeConfigResponse"];
@@ -14277,6 +14299,32 @@ export interface components {
             scientific_name: string;
             /** Taxonomic Status */
             taxonomic_status?: string | null;
+        };
+        /**
+         * TaxonMatch
+         * @description A search result. Never stored: ``Taxon`` is the frozen evidence of a confirmed link.
+         */
+        TaxonMatch: {
+            /** Accepted Id */
+            accepted_id: string;
+            /** Accepted Name */
+            accepted_name?: string | null;
+            /** Authorship */
+            authorship: string;
+            /** External Id */
+            external_id: string;
+            /** @description The accepted taxon to confirm for this name: itself, or the one Kew gives. */
+            link_target?: components["schemas"]["Taxon"] | null;
+            /** Name */
+            name: string;
+            /** Powo Id */
+            powo_id: string;
+            /** Rank */
+            rank: string;
+            /** Reviewed */
+            reviewed: string;
+            /** Status */
+            status: string;
         };
         /** TaxonSearchResponse */
         TaxonSearchResponse: {
@@ -19603,7 +19651,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Taxon"][];
+                    "application/json": components["schemas"]["TaxonMatch"][];
                 };
             };
             /** @description Validation Error */
@@ -24661,6 +24709,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 sort?: ("name" | "name_desc" | "newest" | "oldest") | null;
+                visibility?: "shown" | "hidden" | "all";
             };
             header?: never;
             path?: never;
@@ -24878,7 +24927,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssetMetadataWrite"];
+                "application/json": components["schemas"]["AssetUpdate"];
             };
         };
         responses: {

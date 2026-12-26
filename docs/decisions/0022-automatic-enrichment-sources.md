@@ -21,8 +21,8 @@ available source run, with doubtful cases collected in one place and per-record 
    in the request. A failing source is stored as `failed` and the next one still runs.
 3. **What is applied.** Only deterministic matches, only into empty values: exact accepted WFO
    names; a cultivar's exact accepted species (its values are species-level); the single accepted
-   name among exact homonyms; WCVP links the classifier marks auto-eligible; empty native ranges and
-   profile origin. Recheck all uses the same rules. Everything else is stored as `needs_review` or
+   name among exact homonyms (in WCVP only when its author agrees with the linked WFO taxon); WCVP
+   links the classifier marks auto-eligible; empty native ranges and profile origin. Recheck all uses the same rules. Everything else is stored as `needs_review` or
    `not_found` with the classifier's plain reason, shown in Taxonomy → Needs review.
 4. **Owner control.** Settings → Data sources has one switch per source (default on; a source
    without its dataset shows why). Each identity can exclude a source; refresh, catalogue add and

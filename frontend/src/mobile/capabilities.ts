@@ -21,6 +21,8 @@ export const SERVER_CAPABILITIES = [
   "device-auth",
   "field-capture",
   "field-capture-drafts",
+  "identity-cover-copy",
+  "media-hide",
   "offline-actions",
   "offline-details",
 ] as const satisfies readonly OpenApiServerCapability[];

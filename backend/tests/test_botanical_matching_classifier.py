@@ -2,7 +2,7 @@ import importlib.util
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 from uuid import uuid4
 
 import pytest
@@ -19,6 +19,8 @@ from florabase.botanical_matching import (
     discover_and_classify,
     format_match_report_markdown,
 )
+from florabase.botanical_matching.classifier import accepted_wcvp_homonym
+from florabase.native_range_enrichment.service import search_taxa
 from florabase.native_range_enrichment.source import (
     RELEASES,
     WcvpSource,
@@ -27,8 +29,12 @@ from florabase.native_range_enrichment.source import (
 from florabase.native_range_enrichment.source import (
     SourceMetadata as WcvpSourceMetadata,
 )
+from florabase.reference_catalog.bulk import (
+    _classify_resolved_against_wcvp,
+    _linkable_wcvp_candidate,
+)
 from florabase.taxonomy.source import CHECKSUM as WFO_CHECKSUM
-from florabase.taxonomy.source import CODE, ROOT, WfoSource
+from florabase.taxonomy.source import CODE, ROOT, WfoSource, WfoTaxon
 
 
 def _load_qualify_main() -> Callable[[list[str] | None], int]:
@@ -526,3 +532,120 @@ def test_formatting_divergence_and_stale_existing_link_paths(tmp_path: Path) -> 
     assert stale_wfo.outcome == "review_required"
     assert "existing_link_stale" in stale_wfo.reason_codes
     assert "existing_link_differs_from_candidate" in stale_wfo.reason_codes
+
+
+def test_accepted_wcvp_homonym_needs_the_same_plant_in_both_sources(tmp_path: Path) -> None:
+    """Capsicum baccatum: four records in WCVP, one accepted, the others point elsewhere."""
+
+    def row(pid: str, name: str, author: str, status: str, accepted: str) -> dict[str, str]:
+        return wcvp_name(pid, status, accepted) | {"taxon_name": name, "taxon_authors": author}
+
+    path = tmp_path / "homonyms.sqlite"
+    wcvp_snapshot.build_index(
+        path,
+        [
+            row("1", "Capsicum baccatum", "L.", "Accepted", "1"),
+            row("2", "Capsicum baccatum", "Rodschied", "Illegitimate", "9"),
+            row("3", "Capsicum baccatum", "Kunth", "Misapplied", "9"),
+            row("4", "Capsicum twin", "L.", "Accepted", "4"),
+            row("5", "Capsicum twin", "Mill.", "Accepted", "5"),
+            row("6", "Capsicum lost", "L.", "Synonym", "9"),
+            row("7", "Capsicum lost", "Mill.", "Illegitimate", "9"),
+            row("9", "Capsicum annuum", "L.", "Accepted", "9"),
+            row("10", "Capsicum bare", "", "Accepted", "10"),
+            row("11", "Capsicum bare", "Mill.", "Synonym", "9"),
+        ],
+        [],
+        WcvpSourceMetadata.for_release("16", "2026-10-09T00:00:00Z"),
+    )
+    source = WcvpSource(path)
+    metadata = source.metadata()
+
+    def taxon(
+        name: str, author: str, status: Literal["accepted", "synonym"] = "accepted"
+    ) -> WfoTaxon:
+        return WfoTaxon(
+            source_taxon_id="wfo-0000000001",
+            scientific_name=name,
+            authorship=author,
+            rank="species",
+            taxonomic_status=status,
+            parent_source_taxon_id=None,
+            accepted_source_taxon_id=None,
+        )
+
+    def linked(name: str, author: str) -> str | None:
+        wfo = taxon(name, author)
+        match = _classify_resolved_against_wcvp({"x": (wfo, [wfo])}, WFO_META, source, metadata)[
+            "x"
+        ]
+        candidate = accepted_wcvp_homonym(match, wfo)
+        assert accepted_wcvp_homonym(match, None) is None
+        assert accepted_wcvp_homonym(match, taxon(name, author, "synonym")) is None
+        if candidate is not None:
+            assert _linkable_wcvp_candidate(match, wfo) == candidate
+        return candidate.external_id if candidate else None
+
+    assert linked("Capsicum baccatum", "L.") == "1"
+    assert linked("Capsicum baccatum", "Rodschied") is None  # WFO accepts another plant
+    assert linked("Capsicum baccatum", "") is None  # no author in WFO proves nothing
+    assert linked("Capsicum bare", "") == "10"  # neither source gives an author
+    assert linked("Capsicum bare", "L.") is None
+    assert linked("Capsicum twin", "L.") is None  # two accepted names
+    assert linked("Capsicum lost", "L.") is None  # no accepted name
+    assert linked("Capsicum annuum", "L.") is None  # not a homonym: the plain rule links it
+    wfo = taxon("Capsicum annuum", "L.")
+    match = _classify_resolved_against_wcvp({"x": (wfo, [wfo])}, WFO_META, source, metadata)["x"]
+    plain = _linkable_wcvp_candidate(match, wfo)
+    assert plain is not None
+    assert plain.external_id == "9"
+
+    wfo = taxon("Capsicum baccatum", "L.")
+    match = _classify_resolved_against_wcvp({"x": (wfo, [wfo])}, WFO_META, source, metadata)["x"]
+    gbif = ExistingLinkInput(
+        provider="gbif",
+        external_id="5",
+        scientific_name="Capsicum annuum",
+        accepted_scientific_name="Capsicum annuum",
+    )
+    identity = match.identity.model_copy(update={"existing_links": {"gbif": gbif}})
+    assert (
+        accepted_wcvp_homonym(match.model_copy(update={"identity": identity}), wfo) is None
+    )  # the linked GBIF name disagrees
+
+
+def test_search_gives_the_name_to_link_and_kew_spellings(tmp_path: Path) -> None:
+    def row(pid: str, name: str, status: str, accepted: str) -> dict[str, str]:
+        return wcvp_name(pid, status, accepted) | {"taxon_name": name}
+
+    path = tmp_path / "search.sqlite"
+    wcvp_snapshot.build_index(
+        path,
+        [
+            row("1", "Raphanus sativus", "Synonym", "2"),
+            row("2", "Raphanus raphanistrum subsp. sativus", "Accepted", "2"),
+            row("3", "Raphanus unplaced", "Unplaced", ""),
+            row("4", "Citrus \u00d7 limon", "Accepted", "4"),
+            row("5", "Citrus limonia", "Synonym", "4"),
+            row("6", "\u00d7 Cuprocyparis leylandii", "Accepted", "6"),
+        ],
+        [],
+        WcvpSourceMetadata.for_release("16", "2026-10-09T00:00:00Z"),
+    )
+    source = WcvpSource(path)
+
+    def found(query: str) -> list[tuple[str, str | None]]:
+        return [
+            (item.external_id, item.link_target.external_id if item.link_target else None)
+            for item in search_taxa(source, query)
+        ]
+
+    assert found("Raphanus sativus") == [("1", "2")]
+    assert found("Raphanus unplaced") == [("3", None)]
+    assert found("raphanus") == [("2", "2"), ("1", "2"), ("3", None)]
+    # Kew's hybrid sign: the same name comes first, then the names that merely start alike.
+    assert found("Citrus limon") == [("4", "4"), ("5", "4")]
+    assert found("Cuprocyparis leylandii") == [("6", "6")]
+    assert found("Citrus x limon") == [("4", "4")]
+    assert found("Raphanus raphanistrum ssp. sativus") == [("2", "2")]
+    assert found("Nothing here") == []

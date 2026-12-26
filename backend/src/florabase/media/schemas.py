@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 from florabase.collection_photos.schemas import normalize_text, validate_https_url
 from florabase.media.fetch import wikimedia_file_url
@@ -33,6 +33,9 @@ MediaTargetFilter = Literal[
 ]
 
 
+MediaVisibility = Literal["shown", "hidden", "all"]
+
+
 class AssetMetadataWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str | None = Field(default=None, max_length=2000)
@@ -51,6 +54,18 @@ class AssetMetadataWrite(BaseModel):
         if isinstance(value, str):
             normalized = normalize_text(value)
             return validate_https_url(normalized) if normalized else None
+        return value
+
+
+class AssetUpdate(AssetMetadataWrite):
+    # Left out means unchanged.
+    hidden_from_gallery: StrictBool | None = None
+
+    @field_validator("hidden_from_gallery")
+    @classmethod
+    def no_null_choice(cls, value: bool | None) -> bool:
+        if value is None:
+            raise ValueError("hidden_from_gallery must be true or false")
         return value
 
 
@@ -102,6 +117,7 @@ class AssetResponse(BaseModel):
     fetched_at: datetime | None = None
     local_copy_cleanup_pending: bool = False
     deletion_pending: bool
+    hidden_from_gallery: bool = False
     content_url: str | None
     thumbnail_url: str | None
     collection_link_count: int
@@ -138,6 +154,8 @@ class AssetDetailResponse(AssetResponse):
 class AssetPageResponse(BaseModel):
     items: list[AssetResponse]
     total: int
+    # Photos hidden from the gallery that match the same search and filters.
+    hidden_total: int = 0
     limit: int
     offset: int
 

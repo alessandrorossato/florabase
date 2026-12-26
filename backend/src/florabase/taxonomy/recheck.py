@@ -19,7 +19,11 @@ from sqlalchemy.orm import Session
 from florabase.auth.dependencies import AuthenticatedActor
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_matching import discover_and_classify
-from florabase.botanical_matching.classifier import is_synthetic_golden_candidate
+from florabase.botanical_matching.classifier import (
+    accepted_wcvp_homonym,
+    is_synthetic_golden_candidate,
+    wcvp_review_code,
+)
 from florabase.botanical_matching.discovery import (
     _gbif_link_input,
     _wcvp_link_input,
@@ -342,37 +346,37 @@ def _wcvp_review_reason(
     wcvp_version: str,
 ) -> tuple[str, str, list[RecheckCandidateHint]]:
     v16 = match.wcvp_v16
-    codes = set(v16.reason_codes)
+    code = wcvp_review_code(match)
     hints = _candidate_hints(v16.candidates, provider="wcvp_v16")
-    if "synthetic_evidence_present" in codes:
+    if code == "synthetic_evidence_present":
         return (
-            "synthetic_evidence_present",
+            code,
             "Synthetic Golden fixture evidence is preserved and skipped by bulk recheck.",
             [],
         )
     if match.disagreements:
-        return match.disagreements[0].kind, match.disagreements[0].message, hints
-    if "homonym_ambiguity" in codes:
+        return code, match.disagreements[0].message, hints
+    if code == "wcvp_homonym_ambiguity":
         return (
-            "wcvp_homonym_ambiguity",
+            code,
             f"WFO is linked, but {len(v16.candidates)} homonyms match in WCVP v{wcvp_version}.",
             hints,
         )
-    if "wcvp_synonym_ineligible" in codes and v16.selected_candidate is not None:
+    if code == "wcvp_synonym_ineligible" and v16.selected_candidate is not None:
         acc = v16.selected_candidate.accepted_scientific_name
         return (
-            "wcvp_synonym_ineligible",
+            code,
             f"WFO is linked, but WCVP v{wcvp_version} treats this name as a synonym of {acc}.",
             hints,
         )
-    if "no_match_found" in codes or v16.outcome == "no_match":
+    if code == "wcvp_no_match":
         return (
-            "wcvp_no_match",
+            code,
             f"WFO is linked, but no matching record was found in WCVP v{wcvp_version}.",
             hints,
         )
     return (
-        "wcvp_review_required",
+        code,
         f"WFO is linked, but WCVP v{wcvp_version} requires manual review: {v16.explanation}",
         hints,
     )
@@ -565,8 +569,11 @@ def _relaxed_wfo_candidate(match: IdentityMatchResult) -> CandidateEvidence | No
     return candidate
 
 
-def _relaxed_wcvp_candidate(match: IdentityMatchResult) -> CandidateEvidence | None:
-    """Cultivars link to their exact accepted species in WCVP just like WFO (ENRICHMENT-008)."""
+def _relaxed_wcvp_candidate(
+    match: IdentityMatchResult, wfo_taxon: WfoTaxon | None
+) -> CandidateEvidence | None:
+    """Same rules as WFO: a cultivar links to its exact accepted species (ENRICHMENT-008), and
+    among exact homonyms the single accepted name wins when it is the linked WFO taxon."""
     v16 = match.wcvp_v16
     if match.disagreements:
         return None
@@ -582,7 +589,7 @@ def _relaxed_wcvp_candidate(match: IdentityMatchResult) -> CandidateEvidence | N
         and not is_synthetic_golden_candidate(candidate)
     ):
         return candidate
-    return None
+    return accepted_wcvp_homonym(match, wfo_taxon)
 
 
 def _excluded_sources(database: Session, identity_ids: Sequence[UUID]) -> set[tuple[UUID, str]]:
@@ -785,7 +792,9 @@ def preview_recheck(
                     and not match.disagreements
                 )
                 if not can_link_wcvp:
-                    relaxed_wcvp = _relaxed_wcvp_candidate(match)
+                    relaxed_wcvp = _relaxed_wcvp_candidate(
+                        match, wfo_nodes.get(wfo_link.external_id)
+                    )
                     if relaxed_wcvp is not None:
                         cand = relaxed_wcvp
                         can_link_wcvp = True
@@ -981,7 +990,7 @@ def _count_wcvp_follow_ups(
             and cand is not None
             and not is_synthetic_golden_candidate(cand)
             and not res.disagreements
-        ):
+        ) or accepted_wcvp_homonym(res, unique_resolved[wid][0]) is not None:
             count += 1
     return count
 

@@ -74,10 +74,10 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261226_0067",
+          "schema_revision": "20261226_0068",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "55158ae336d12c8e3da0b183f5088f1f187405a7a490cc541ee7375f96aa9051",
+          "canonical_sha256": "4c857538ac90878c7e3af44e40736bbde645f7bb1460f63dd2eaf843caa4e469",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
@@ -224,7 +224,7 @@
             },
             "media_assets": {
               "rows": 5,
-              "sha256": "9d07ea738f620a8a3aaed0edc3a3fbae03046a11ab4e60238a6cb1ba90806119"
+              "sha256": "1aec1f9690042b6ba507ef88b1b125feebbad8c503046f659683727837b463c1"
             },
             "native_range_applications": {
               "rows": 0,
@@ -462,10 +462,10 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261226_0067",
+          "schema_revision": "20261226_0068",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "a1f2c812ca0b3f2b083506e8e0aa837f0b9d4944cbb773c942158c638ba488d6",
+          "canonical_sha256": "c9bb1991ff28b30d2e78d3fa8b2fd4e2285c9472b479b312a48e1a8d8439d7c3",
           "media_files": 34,
           "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
           "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
@@ -612,7 +612,7 @@
             },
             "media_assets": {
               "rows": 37,
-              "sha256": "682feff4df39d283641af8a5861b15dc7d93b073a06059dc8fae9010e918d85b"
+              "sha256": "1d52c728561ebcb6795c5cc8b4dfb18678f4e3e8468540444e598b4c6204e66e"
             },
             "native_range_applications": {
               "rows": 2,

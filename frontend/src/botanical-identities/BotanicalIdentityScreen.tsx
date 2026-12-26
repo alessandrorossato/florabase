@@ -45,6 +45,7 @@ import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
 import {
   editorPartFromRoute,
+  wcvpReviewFromRoute,
   type IdentityEditorPart,
 } from "./identityEditorParts";
 import { IdentityEditor } from "./IdentityEditor";
@@ -209,6 +210,7 @@ function IdentityDetails({
   const [lastRouteTab, setLastRouteTab] = useState(initialTab);
   const [editorPart, setEditorPart] =
     useState<IdentityEditorPart>(editorPartFromRoute);
+  const [reviewWcvp, setReviewWcvp] = useState(wcvpReviewFromRoute);
   const [nameSuggestion, setNameSuggestion] =
     useState<IdentityNameSuggestion | null>(null);
   const [recheckOpen, setRecheckOpen] = useState(false);
@@ -266,6 +268,7 @@ function IdentityDetails({
     setLastRouteTab(initialTab);
     if (initialTab === "edit" && !editing) {
       setEditorPart(editorPartFromRoute());
+      setReviewWcvp(wcvpReviewFromRoute());
       setEditing(true);
     } else if (initialTab !== "edit") {
       setTab(identitySection(initialTab));
@@ -537,9 +540,11 @@ function IdentityDetails({
     part: IdentityEditorPart = "identity",
     trigger?: HTMLButtonElement | null,
     suggestion: IdentityNameSuggestion | null = null,
+    wcvp = false,
   ) => {
     if (trigger) editTrigger.current = trigger;
     setEditorPart(part);
+    setReviewWcvp(wcvp);
     setNameSuggestion(suggestion);
     setEditing(true);
     edit.open(`#/identities/${identity.id}?tab=edit`);
@@ -1635,6 +1640,9 @@ function IdentityDetails({
                   onReviewRange={() => {
                     openIdentityEditor("native-range");
                   }}
+                  onReviewWcvp={() => {
+                    openIdentityEditor("native-range", undefined, null, true);
+                  }}
                   onEditName={(suggestion) => {
                     openIdentityEditor("identity", undefined, suggestion);
                   }}
@@ -1792,6 +1800,7 @@ function IdentityDetails({
           identity={identity}
           csrfToken={csrfToken}
           initialPart={editorPart}
+          reviewWcvp={reviewWcvp}
           suggestion={nameSuggestion}
           onSaved={onSaved}
           onClose={() => {

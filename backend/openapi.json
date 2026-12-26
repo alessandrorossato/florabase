@@ -1606,6 +1606,11 @@
             ],
             "title": "Height"
           },
+          "hidden_from_gallery": {
+            "default": false,
+            "title": "Hidden From Gallery",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1764,63 +1769,13 @@
         "title": "AssetDetailResponse",
         "type": "object"
       },
-      "AssetMetadataWrite": {
-        "additionalProperties": false,
-        "properties": {
-          "attribution": {
-            "anyOf": [
-              {
-                "maxLength": 2000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Attribution"
-          },
-          "licence_label": {
-            "anyOf": [
-              {
-                "maxLength": 2000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Licence Label"
-          },
-          "licence_url": {
-            "anyOf": [
-              {
-                "maxLength": 2048,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Licence Url"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "maxLength": 2000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          }
-        },
-        "title": "AssetMetadataWrite",
-        "type": "object"
-      },
       "AssetPageResponse": {
         "properties": {
+          "hidden_total": {
+            "default": 0,
+            "title": "Hidden Total",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/AssetResponse"
@@ -1928,6 +1883,11 @@
               }
             ],
             "title": "Height"
+          },
+          "hidden_from_gallery": {
+            "default": false,
+            "title": "Hidden From Gallery",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -2076,6 +2036,72 @@
           "updated_at"
         ],
         "title": "AssetResponse",
+        "type": "object"
+      },
+      "AssetUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "hidden_from_gallery": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden From Gallery"
+          },
+          "licence_label": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Label"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "AssetUpdate",
         "type": "object"
       },
       "AssignUnlabelledLanguageResponse": {
@@ -8697,6 +8723,11 @@
           "privacy_acknowledged": {
             "const": true,
             "title": "Privacy Acknowledged",
+            "type": "boolean"
+          },
+          "save_local_copy": {
+            "default": false,
+            "title": "Save Local Copy",
             "type": "boolean"
           },
           "source_url": {
@@ -29982,6 +30013,8 @@
                 "device-auth",
                 "field-capture",
                 "field-capture-drafts",
+                "identity-cover-copy",
+                "media-hide",
                 "offline-actions",
                 "offline-details",
                 "demo-readonly"
@@ -30321,6 +30354,78 @@
           "scientific_name"
         ],
         "title": "TaxonCandidate",
+        "type": "object"
+      },
+      "TaxonMatch": {
+        "additionalProperties": false,
+        "description": "A search result. Never stored: ``Taxon`` is the frozen evidence of a confirmed link.",
+        "properties": {
+          "accepted_id": {
+            "title": "Accepted Id",
+            "type": "string"
+          },
+          "accepted_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Name"
+          },
+          "authorship": {
+            "title": "Authorship",
+            "type": "string"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "link_target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Taxon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The accepted taxon to confirm for this name: itself, or the one Kew gives."
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "powo_id": {
+            "title": "Powo Id",
+            "type": "string"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "string"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "external_id",
+          "name",
+          "authorship",
+          "rank",
+          "status",
+          "accepted_id",
+          "powo_id",
+          "reviewed"
+        ],
+        "title": "TaxonMatch",
         "type": "object"
       },
       "TaxonSearchResponse": {
@@ -39392,7 +39497,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Taxon"
+                    "$ref": "#/components/schemas/TaxonMatch"
                   },
                   "title": "Response Searchwcvptaxa",
                   "type": "array"
@@ -48274,6 +48379,21 @@
               ],
               "title": "Sort"
             }
+          },
+          {
+            "in": "query",
+            "name": "visibility",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "shown",
+                "hidden",
+                "all"
+              ],
+              "title": "Visibility",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -48603,7 +48723,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AssetMetadataWrite"
+                "$ref": "#/components/schemas/AssetUpdate"
               }
             }
           },

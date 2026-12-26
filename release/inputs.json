@@ -6,12 +6,12 @@
   ],
   "postgresql": {
     "repository": "ghcr.io/alessandrorossato/florabase-postgres",
-    "version": "19.0-alpine3.25-florabase.2",
-    "reference": "ghcr.io/alessandrorossato/florabase-postgres:19.0-alpine3.25-florabase.2@sha256:00832e60dbfb132f98db3e325cc13e0d87f3b34ab16f46f47b0c5e6ff13e795e",
-    "index_digest": "sha256:00832e60dbfb132f98db3e325cc13e0d87f3b34ab16f46f47b0c5e6ff13e795e",
+    "version": "19.0-alpine3.25-florabase.3",
+    "reference": "ghcr.io/alessandrorossato/florabase-postgres:19.0-alpine3.25-florabase.3@sha256:2f1f82fc9ac7dbd97827444d142af4f19eba84cd531bee46ae442985314ddc94",
+    "index_digest": "sha256:2f1f82fc9ac7dbd97827444d142af4f19eba84cd531bee46ae442985314ddc94",
     "platform_digests": {
-      "linux/amd64": "sha256:d6183893b9b4f857b6f24ef71fc9117961ec9424782a9e0a63e3ce16d6c0db8a",
-      "linux/arm64": "sha256:dab40f91cd3e983253bc7cc14b362a2b25bca5dcb06fd68e2a0f5e09476fb028"
+      "linux/amd64": "sha256:48d8f8f4ab1732fabb24e023f31d1b635d68554a3763a308efc5a1387b0741ae",
+      "linux/arm64": "sha256:547a66950fdaca50a5ce9fdc8278c6d7a2c77be42c7a489f75bad4255c7ffeea"
     },
     "source_date_epoch": 1762387200,
     "upstream": {

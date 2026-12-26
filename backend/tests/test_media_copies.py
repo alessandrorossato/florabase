@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -11,7 +12,9 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from florabase.attachments.model import Attachment
 from florabase.attachments.storage import AttachmentStorage, AttachmentStorageError
-from florabase.collection_photos.model import MediaAsset
+from florabase.collection_photos import service as photos
+from florabase.collection_photos.model import BotanicalIdentityCoverImage, MediaAsset
+from florabase.collection_photos.schemas import ExternalCoverWrite
 from florabase.core.config import get_settings
 from florabase.media import api, copies, service
 from florabase.media.fetch import ExternalFetchError
@@ -188,3 +191,71 @@ def test_configured_contact_reaches_the_image_request(
     finally:
         get_settings.cache_clear()
     assert fetch.call_args.args[2] == CONTACT
+
+
+def cover_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[MagicMock, BotanicalIdentityCoverImage, ExternalCoverWrite]:
+    now = datetime.now(UTC)
+    cover = BotanicalIdentityCoverImage(
+        id=uuid7(), botanical_identity_id=uuid7(), created_at=now, updated_at=now
+    )
+    monkeypatch.setattr(photos, "require_botanical_identity", MagicMock())
+    monkeypatch.setattr(photos, "get_identity_cover", lambda *_, **__: (cover, None))
+    payload = ExternalCoverWrite(
+        image_url="https://images.example.test/a.png",
+        source_url="https://example.test/a",
+        privacy_acknowledged=True,
+        save_local_copy=True,
+    )
+    return MagicMock(), cover, payload
+
+
+def stored_files(root: Path) -> list[Path]:
+    return [path for path in root.rglob("*") if path.is_file()]
+
+
+def test_new_cover_is_written_with_its_image(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    database, cover, payload = cover_change(monkeypatch)
+    monkeypatch.setattr(copies, "fetch_image", lambda *_: (image(), "image/png"))
+    storage = AttachmentStorage(tmp_path)
+    saved = photos.set_external_identity_cover(
+        database, storage, cover.botanical_identity_id, payload
+    )
+    assert saved.content_url
+    assert saved.content_url.endswith(f"{cover.media_asset.attachment_id}/content")
+    assert (cover.media_asset.width, cover.media_asset.height) == (640, 320)
+    assert cover.media_asset.attachment_id
+    assert len(stored_files(tmp_path)) == 2
+
+
+@pytest.mark.parametrize("applied", [False, True])
+def test_new_cover_files_go_only_when_the_asset_was_not_saved(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, applied: bool
+) -> None:
+    database, cover, payload = cover_change(monkeypatch)
+    monkeypatch.setattr(copies, "fetch_image", lambda *_: (image(), "image/png"))
+    database.commit.side_effect = [None, SQLAlchemyError("offline")]
+    database.scalar.side_effect = lambda *_: cover.media_asset.id if applied else None
+    with pytest.raises(photos.CollectionPhotoError):
+        photos.set_external_identity_cover(
+            database, AttachmentStorage(tmp_path), cover.botanical_identity_id, payload
+        )
+    assert len(stored_files(tmp_path)) == (2 if applied else 0)
+
+
+def test_new_cover_with_a_dead_link_writes_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    database, cover, payload = cover_change(monkeypatch)
+    monkeypatch.setattr(
+        copies, "fetch_image", MagicMock(side_effect=ExternalFetchError("unavailable"))
+    )
+    with pytest.raises(ExternalFetchError):
+        photos.set_external_identity_cover(
+            database, AttachmentStorage(tmp_path), cover.botanical_identity_id, payload
+        )
+    database.add.assert_not_called()
+    assert stored_files(tmp_path) == []

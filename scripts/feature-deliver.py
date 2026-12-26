@@ -19,6 +19,8 @@ from workflow_environment import Repository, WorkflowError
 REPOSITORY = "alessandrorossato/florabase"
 # rehearse is the non-publishing release pipeline; #207 merged while it failed (WF-09 batch).
 REQUIRED_CHECKS = ("quality", "integration", "build", "rehearse")
+# GitHub registers rehearse only after these jobs of the same workflow end (one build per platform).
+REHEARSAL_STARTED = ("scope", "build (amd64)", "build (arm64)")
 BRANCH_PATTERN = re.compile(r"^(feat|fix|docs|ci)/[a-z0-9][a-z0-9._-]*$")
 DEFAULT_PR_HEAD_POLL_SECONDS = 2
 DEFAULT_PR_HEAD_TIMEOUT_SECONDS = 60
@@ -96,7 +98,7 @@ class Delivery:
         self.sleep = sleep
         self.monotonic = monotonic
         self.poll_seconds = int(os.environ.get("FEATURE_DELIVER_POLL_SECONDS", "10"))
-        self.timeout_seconds = int(os.environ.get("FEATURE_DELIVER_TIMEOUT_SECONDS", "1800"))
+        self.timeout_seconds = int(os.environ.get("FEATURE_DELIVER_TIMEOUT_SECONDS", "3600"))
         self.startup_timeout_seconds = int(
             os.environ.get("FEATURE_DELIVER_STARTUP_TIMEOUT_SECONDS", "300")
         )
@@ -465,6 +467,11 @@ class Delivery:
             checks = self.check_runs(delivery_sha)
             missing = [name for name in REQUIRED_CHECKS if name not in checks]
             elapsed = self.monotonic() - started
+            if missing == ["rehearse"] and any(name in checks for name in REHEARSAL_STARTED):
+                if elapsed >= self.timeout_seconds:
+                    fail("timed out waiting for current-SHA checks: rehearse", blocked=True)
+                self.sleep(self.poll_seconds)
+                continue
             if missing:
                 if elapsed >= self.startup_timeout_seconds:
                     fail(f"Actions did not register current-SHA checks: {', '.join(missing)}", blocked=True)

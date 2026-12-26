@@ -20,6 +20,7 @@ from florabase.collection_photos.schemas import (
     PrimaryPhotoSelection,
 )
 from florabase.collection_photos.service import CollectionPhotoError
+from florabase.media.fetch import ExternalFetchError
 
 
 def local_response() -> LocalPhotoResponse:
@@ -338,6 +339,18 @@ def test_identity_cover_routes_are_narrow_and_normalized(
     with pytest.raises(HTTPException) as missing:
         api.delete_botanical_identity_cover_image(identity_id, actor, database, storage)
     assert missing.value.status_code == 404
+
+
+def test_external_cover_download_failure_is_a_named_422(monkeypatch: pytest.MonkeyPatch) -> None:
+    refusal = ExternalFetchError("The external image is unavailable. Try again.")
+    monkeypatch.setattr(api, "set_external_identity_cover", MagicMock(side_effect=refusal))
+    with pytest.raises(HTTPException) as caught:
+        api.set_external_botanical_identity_cover_image(
+            uuid7(), MagicMock(), MagicMock(owner=True), MagicMock(), MagicMock()
+        )
+    assert caught.value.status_code == 422
+    assert "external_fetch_failed" in str(caught.value.detail)
+    assert "The external image is unavailable. Try again." in str(caught.value.detail)
 
 
 def test_local_identity_cover_thumbnail_has_private_validator_and_no_resize_api(

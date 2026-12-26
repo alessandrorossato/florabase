@@ -65,6 +65,16 @@ const rangeErrorSpec: FormErrorSpec = {
   fallback: t("botanicalNativeRangeManager.florabaseCouldNotAddThis"),
 };
 
+function sortedRanges(ranges: BotanicalNativeRangeResponse[]) {
+  return ranges.sort((first, second) =>
+    first.geographic_place_path.localeCompare(
+      second.geographic_place_path,
+      undefined,
+      { sensitivity: "base" },
+    ),
+  );
+}
+
 type LoadState =
   | {
       status: "ready";
@@ -78,9 +88,15 @@ type MutationState =
 
 export function BotanicalNativeRangeManager({
   identityId,
+  scientificName,
+  reviewWcvp = false,
   onEditStateChange,
 }: {
   identityId: string;
+  /** Fills the Kew name search. */
+  scientificName?: string;
+  /** Start with the Kew name search open. */
+  reviewWcvp?: boolean;
   onEditStateChange?: (dirty: boolean, pending: boolean) => void;
 }) {
   const auth = useAuth();
@@ -184,9 +200,8 @@ export function BotanicalNativeRangeManager({
     await addPlace(selectedPlaceId);
   }
 
-  /** `quiet` leaves the confirmation to the caller, next to the button that was pressed. */
-  async function addPlace(placeId: string, quiet = false): Promise<boolean> {
-    if (pending || load.status !== "ready" || !csrfToken) return false;
+  async function addPlace(placeId: string) {
+    if (pending || load.status !== "ready" || !csrfToken) return;
     setMutation({ status: "saving" });
     try {
       const added = await addBotanicalNativeRange(
@@ -195,35 +210,77 @@ export function BotanicalNativeRangeManager({
         csrfToken,
         capability,
       );
-      setFocusPlaceId(quiet ? null : added.geographic_place_id);
+      setFocusPlaceId(added.geographic_place_id);
       setLoad({
         ...load,
-        ranges: [...load.ranges, added].sort((first, second) =>
-          first.geographic_place_path.localeCompare(
-            second.geographic_place_path,
-            undefined,
-            { sensitivity: "base" },
-          ),
-        ),
+        ranges: sortedRanges([...load.ranges, added]),
       });
       setSelectedPlaceId((current) => (current === placeId ? "" : current));
-      setMutation(
-        quiet
-          ? { status: "idle" }
-          : {
-              status: "success",
-              message: t("botanicalNativeRangeManager.wasAddedToTheNative", {
-                geographic_place_path: added.geographic_place_path,
-              }),
-            },
-      );
-      return true;
+      setMutation({
+        status: "success",
+        message: t("botanicalNativeRangeManager.wasAddedToTheNative", {
+          geographic_place_path: added.geographic_place_path,
+        }),
+      });
     } catch (error: unknown) {
       setMutation({ status: "idle" });
       if (error instanceof ApiError && error.status === 401) sessionExpired();
-      else if (!quiet) setErrors(formErrorsFrom(error, rangeErrorSpec));
-      return false;
+      else setErrors(formErrorsFrom(error, rangeErrorSpec));
     }
+  }
+
+  /** Adds the areas' countries one after another; says which were added and whether any failed. */
+  async function addPlaces(
+    placeIds: string[],
+  ): Promise<{ added: string[]; failed: boolean }> {
+    if (pending || load.status !== "ready" || !csrfToken)
+      return { added: [], failed: true };
+    setMutation({ status: "saving" });
+    const added: BotanicalNativeRangeResponse[] = [];
+    let failed = false;
+    let alreadyRecorded = false;
+    for (const placeId of placeIds) {
+      try {
+        added.push(
+          await addBotanicalNativeRange(
+            identityId,
+            placeId,
+            csrfToken,
+            capability,
+          ),
+        );
+      } catch (error: unknown) {
+        if (error instanceof ApiError && error.status === 409) {
+          // Recorded meanwhile, or by an answer that got lost: go on with the others.
+          alreadyRecorded = true;
+          continue;
+        }
+        if (error instanceof ApiError && error.status === 401) sessionExpired();
+        failed = true;
+        break;
+      }
+    }
+    setMutation({ status: "idle" });
+    const ids = added.map((range) => range.geographic_place_id);
+    if (added.length > 0) {
+      setFocusPlaceId(null);
+      setLoad((current) =>
+        current.status === "ready"
+          ? {
+              ...current,
+              ranges: sortedRanges([
+                ...current.ranges.filter(
+                  (range) => !ids.includes(range.geographic_place_id),
+                ),
+                ...added,
+              ]),
+            }
+          : current,
+      );
+      setSelectedPlaceId((current) => (ids.includes(current) ? "" : current));
+    }
+    if (alreadyRecorded) setAttempt((value) => value + 1);
+    return { added: ids, failed };
   }
 
   async function removeRange(range: BotanicalNativeRangeResponse) {
@@ -275,19 +332,24 @@ export function BotanicalNativeRangeManager({
           capability={capability}
           recordedIds={load.ranges.map((range) => range.geographic_place_id)}
           disabled={pending}
-          onAddPlace={(placeId) => addPlace(placeId, true)}
+          onAddPlaces={addPlaces}
           onPendingChange={setAreaPending}
           onSessionExpired={sessionExpired}
         />
       )}
-      <NativeRangeEnrichmentPanel
-        key={identityId}
-        identityId={identityId}
-        onApplied={() => {
-          setLoad({ status: "loading" });
-          setAttempt((value) => value + 1);
-        }}
-      />
+      {/* Its Apply reloads the range, which must not cross the additions above. */}
+      <div className="range-enrichment-slot" inert={pending}>
+        <NativeRangeEnrichmentPanel
+          key={`${identityId}:${scientificName ?? ""}`}
+          identityId={identityId}
+          scientificName={scientificName}
+          startOpen={reviewWcvp}
+          onApplied={() => {
+            setLoad({ status: "loading" });
+            setAttempt((value) => value + 1);
+          }}
+        />
+      </div>
       {load.status === "loading" && (
         <p>{t("botanicalNativeRangeManager.loadingNativeRange")}</p>
       )}

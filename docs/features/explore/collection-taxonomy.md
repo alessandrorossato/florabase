@@ -156,7 +156,8 @@ stateless session HMAC token). Every checked identity receives one outcome:
   WCVP and offers **Recheck again**.
 - **`wcvp` (Link missing WCVP records):** The identity's WFO link is already resolved, WCVP v16 is
   available, and a unique exact WCVP match exists without a confirmed WCVP link (for example clearing
-  a catalogue "Needs review" badge). Apply confirms the WCVP link and applies mapped native ranges
+  a catalogue "Needs review" badge). When WCVP lists the exact name more than once, its single accepted
+  record is linked if name and author agree with the linked WFO taxon. Apply confirms the WCVP link and applies mapped native ranges
   only when the identity's native range is currently empty ([ADR 0016](../../decisions/0016-catalog-auto-enrichment.md)).
 - **`review` (Needs manual review):** Anything ambiguous or changed—such as a WFO synonym, homonyms,
   a name edited since confirmation, a cultivar, a cross-source disagreement, or no match in the

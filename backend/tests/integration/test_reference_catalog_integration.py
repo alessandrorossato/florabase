@@ -18,6 +18,7 @@ from florabase.botanical_identities.schemas import BotanicalIdentityCreate
 from florabase.botanical_identities.service import create_botanical_identity
 from florabase.core.config import CookieMode, Environment, Settings, get_settings
 from florabase.db.session import get_database_session
+from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.main import app, create_app
 from florabase.native_range_enrichment import service as enrichment_service
 from florabase.native_range_enrichment.model import (
@@ -223,10 +224,10 @@ def test_bulk_catalog_add_outcomes_enrichment_and_needs_review_lifecycle(
         assert unmapped.identity_id is not None
 
         # 4. Ambiguous / synonym / no_match -> created with WFO only, needs_review
-        for tid, expected_outcome in (
-            (SP_WCVP_AMBIGUOUS, "ambiguous"),
-            (SP_WCVP_SYNONYM, "ineligible"),
-            (SP_WCVP_NOMATCH, "no_match"),
+        for tid, expected_outcome, stored in (
+            (SP_WCVP_AMBIGUOUS, "ambiguous", "wcvp_homonym_ambiguity"),
+            (SP_WCVP_SYNONYM, "ineligible", "cross_source_accepted_name_conflict"),
+            (SP_WCVP_NOMATCH, "no_match", "wcvp_no_match"),
         ):
             entry = by_req[tid]
             assert entry.status == "needs_review"
@@ -235,6 +236,9 @@ def test_bulk_catalog_add_outcomes_enrichment_and_needs_review_lifecycle(
             assert entry.wcvp_classifier_outcome == expected_outcome
             assert entry.native_range_status == "not_applicable"
             assert entry.identity_id is not None
+            source_state = db.get(EnrichmentSourceState, (entry.identity_id, "wcvp"))
+            assert source_state is not None
+            assert source_state.reason_code == stored
 
         # 5. Pre-existing unlinked identity -> conflict with updated_at
         conflict = by_req[SP_EXISTING_CONFLICT]

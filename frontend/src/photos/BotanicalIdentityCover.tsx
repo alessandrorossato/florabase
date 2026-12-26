@@ -28,6 +28,7 @@ import {
   type BotanicalIdentityCover as Cover,
 } from "../botanical-identities/api";
 import { saveLocalCopy } from "../media/api";
+import { useServerCapability } from "../mobile/capabilities";
 import { useProtectedImage } from "./useProtectedImage";
 import { getT } from "../i18n";
 import { photosCatalog } from "../i18n/catalogs/photos";
@@ -70,6 +71,25 @@ const coverErrorSpec: FormErrorSpec = {
   },
   fallback: t("botanicalIdentityCover.florabaseCouldNotSaveThis"),
 };
+const badAddress = t("botanicalIdentityCover.addressIsNotAnImage");
+const externalErrorSpec: FormErrorSpec = {
+  ...coverErrorSpec,
+  codes: {
+    external_fetch_failed: "image_url",
+    invalid_image: "image_url",
+    unsafe_image_dimensions: "image_url",
+    unsupported_media_type: "image_url",
+    empty_attachment: "image_url",
+    attachment_too_large: "image_url",
+    media_type_mismatch: "image_url",
+    animated_image_not_supported: "image_url",
+  },
+  codeMessages: {
+    ...coverErrorSpec.codeMessages,
+    invalid_image: badAddress,
+    media_type_mismatch: t("botanicalIdentityCover.siteMislabelsImage"),
+  },
+};
 
 export function BotanicalIdentityCover({
   identityId,
@@ -90,6 +110,7 @@ export function BotanicalIdentityCover({
 }) {
   const auth = useAuth();
   const canWrite = useCanWrite();
+  const savesWithCopy = useServerCapability("identity-cover-copy");
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -208,6 +229,9 @@ export function BotanicalIdentityCover({
               source_url: field("source_url") || field("image_url"),
               // Required by the API; the browser no longer contacts the image host.
               privacy_acknowledged: true,
+              // An image that cannot be downloaded saves nothing, so no dead photo is left.
+              // Older servers refuse the field: there the copy is a second request.
+              ...(savesWithCopy ? { save_local_copy: true } : {}),
             },
             csrfToken,
             capability,
@@ -217,9 +241,8 @@ export function BotanicalIdentityCover({
       setEditor(null);
       setCoverDirty(false);
       setNotice(t("botanicalIdentityCover.coverImageWasSaved"));
-      if (editor === "external" && saved.media_asset_id) {
+      if (editor === "external" && !savesWithCopy && saved.media_asset_id)
         await copyCover(saved.media_asset_id);
-      }
     } catch (saveFailure: unknown) {
       if (isExpectedAuthCancellation(saveFailure)) return;
       if (saveFailure instanceof ApiError && saveFailure.status === 401) {
@@ -228,7 +251,7 @@ export function BotanicalIdentityCover({
       }
       setErrors(
         formErrorsFrom(saveFailure, {
-          ...coverErrorSpec,
+          ...(editor === "external" ? externalErrorSpec : coverErrorSpec),
           // Without a page URL the image URL is sent twice; it is one mistake.
           aliases: field("source_url")
             ? undefined
@@ -243,9 +266,10 @@ export function BotanicalIdentityCover({
     }
   }
 
-  /** Store the external cover in Florabase; the cover itself is already saved. */
+  /** Store the image of a cover that is saved as a link only. */
   async function copyCover(mediaAssetId: string) {
     setPending(true);
+    setError(null);
     try {
       await saveLocalCopy(mediaAssetId, csrfToken, capability);
       setNotice(t("botanicalIdentityCover.coverImageWasSavedWith"));
@@ -426,7 +450,9 @@ export function BotanicalIdentityCover({
                   )}
                 </Field>
                 <p className="field-help">
-                  {t("botanicalIdentityCover.externalSavedLocally")}
+                  {savesWithCopy
+                    ? t("botanicalIdentityCover.externalSavedLocally")
+                    : t("botanicalIdentityCover.externalSavedThenCopied")}
                 </p>
               </>
             )}

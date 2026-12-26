@@ -16,10 +16,12 @@ from florabase.botanical_identities.service import (
     create_botanical_identity,
 )
 from florabase.botanical_matching.classifier import (
+    accepted_wcvp_homonym,
     classify_provider_candidates,
     combine_identity_outcomes,
     is_synthetic_golden_candidate,
     wcvp_record_to_evidence,
+    wcvp_review_code,
     wfo_candidate_to_evidence,
 )
 from florabase.botanical_matching.normalizer import analyze_identity_name
@@ -107,6 +109,22 @@ def _select_wcvp_exact_candidates(
 
 def _is_synthetic_golden(candidate: CandidateEvidence) -> bool:
     return is_synthetic_golden_candidate(candidate)
+
+
+def _linkable_wcvp_candidate(
+    match: IdentityMatchResult, accepted: WfoTaxon
+) -> CandidateEvidence | None:
+    """The WCVP record that may be linked without asking the owner."""
+    v16 = match.wcvp_v16
+    candidate = v16.selected_candidate
+    if (
+        v16.outcome == "auto_eligible"
+        and v16.auto_confirm_eligible
+        and candidate is not None
+        and not _is_synthetic_golden(candidate)
+    ):
+        return candidate
+    return accepted_wcvp_homonym(match, accepted)
 
 
 def _classify_resolved_against_wcvp(
@@ -268,12 +286,10 @@ def bulk_add_from_catalog(
     preloaded_wcvp_synonyms = None
     if wcvp_available and wcvp_metadata is not None and wcvp_outcomes:
         target_wcvp_ids = [
-            combined.wcvp_v16.selected_candidate.external_id
-            for combined in wcvp_outcomes.values()
-            if combined.wcvp_v16.outcome == "auto_eligible"
-            and combined.wcvp_v16.auto_confirm_eligible
-            and combined.wcvp_v16.selected_candidate is not None
-            and not _is_synthetic_golden(combined.wcvp_v16.selected_candidate)
+            candidate.external_id
+            for accepted_id, combined in wcvp_outcomes.items()
+            if (candidate := _linkable_wcvp_candidate(combined, unique_resolved[accepted_id][0]))
+            is not None
         ]
         if target_wcvp_ids:
             try:
@@ -428,14 +444,8 @@ def bulk_add_from_catalog(
                 wcvp_outcome_kind = v16.outcome
                 wcvp_reason_codes = list(v16.reason_codes)
 
-                candidate = v16.selected_candidate
-                can_auto_link = (
-                    v16.outcome == "auto_eligible"
-                    and v16.auto_confirm_eligible
-                    and candidate is not None
-                    and not _is_synthetic_golden(candidate)
-                )
-                if can_auto_link and candidate is not None:
+                candidate = _linkable_wcvp_candidate(combined, accepted)
+                if candidate is not None:
                     enrichment_service.confirm_link(
                         database,
                         identity_id,
@@ -507,7 +517,7 @@ def bulk_add_from_catalog(
                     wcvp_status = "needs_review"
                     wcvp_state = SourceResult(
                         "not_found" if v16.outcome == "no_match" else "needs_review",
-                        wcvp_reason_codes[0] if wcvp_reason_codes else None,
+                        wcvp_review_code(combined),
                         v16.explanation[:500],
                     )
                     native_range_status = "not_applicable"

@@ -33,12 +33,14 @@ from florabase.media.schemas import (
     AssetMetadataWrite,
     AssetPageResponse,
     AssetResponse,
+    AssetUpdate,
     CoverReferenceResponse,
     ExternalAssetCreate,
     LinkResponse,
     LinkWrite,
     MediaTarget,
     MediaTargetFilter,
+    MediaVisibility,
     TargetChoiceResponse,
     TargetPageResponse,
 )
@@ -120,6 +122,7 @@ def asset_response(
         fetched_at=asset.fetched_at,
         local_copy_cleanup_pending=asset.copy_cleanup_attachment_id is not None,
         deletion_pending=not active,
+        hidden_from_gallery=bool(asset.hidden_from_gallery),
         content_url=f"/api/v1/attachments/{attachment.id}/content"
         if active and attachment
         else None,
@@ -158,6 +161,7 @@ def list_assets(
     kind: Literal["local", "external"] | None = None,
     association: Literal["all", "linked", "unlinked"] = "all",
     target: MediaTargetFilter | None = None,
+    visibility: MediaVisibility = "all",
     sort: DirectorySort | None = None,
     limit: int = 24,
     offset: int = 0,
@@ -210,12 +214,15 @@ def list_assets(
             )
             .exists()
         )
-    base = (
-        select(MediaAsset)
+    matching, hidden = database.execute(
+        select(func.count(), func.count().filter(MediaAsset.hidden_from_gallery))
+        .select_from(MediaAsset)
         .outerjoin(Attachment, Attachment.id == MediaAsset.attachment_id)
         .where(*filters)
-    )
-    total = int(database.scalar(select(func.count()).select_from(base.subquery())) or 0)
+    ).one()
+    total = {"all": matching, "hidden": hidden, "shown": matching - hidden}[visibility]
+    if visibility != "all":
+        filters.append(MediaAsset.hidden_from_gallery.is_(visibility == "hidden"))
     rows = database.execute(
         select(
             MediaAsset,
@@ -247,6 +254,7 @@ def list_assets(
             for asset, attachment, links, covers in rows
         ],
         total=total,
+        hidden_total=hidden,
         limit=limit,
         offset=offset,
     )
@@ -490,6 +498,11 @@ def next_order(database: Session, target: MediaTarget, target_id: UUID) -> int:
     return int(value) + 1 if value is not None else 0
 
 
+def starts_hidden(target: MediaTarget | None) -> bool:
+    """Images added on a supplier's page are mostly logos, so the gallery leaves them out."""
+    return target == "supplier"
+
+
 def upload_asset(
     database: Session,
     storage: AttachmentStorage,
@@ -522,6 +535,7 @@ def upload_asset(
             width=width,
             height=height,
             state="active",
+            hidden_from_gallery=starts_hidden(target),
             **metadata.model_dump(),
         )
         database.add(attachment)
@@ -562,7 +576,13 @@ def create_external_asset(
         payload["attribution"] = (urlparse(metadata.source_url).netloc or metadata.source_url)[
             :2000
         ]
-    asset = MediaAsset(id=uuid7(), kind="external", state="active", **payload)
+    asset = MediaAsset(
+        id=uuid7(),
+        kind="external",
+        state="active",
+        hidden_from_gallery=starts_hidden(target),
+        **payload,
+    )
     try:
         database.add(asset)
         database.flush()
@@ -583,7 +603,7 @@ def create_external_asset(
     return asset
 
 
-def update_asset(database: Session, asset_id: UUID, metadata: AssetMetadataWrite) -> AssetResponse:
+def update_asset(database: Session, asset_id: UUID, metadata: AssetUpdate) -> AssetResponse:
     asset = require_asset(database, asset_id, lock=True)
     require_active(database, asset)
     updates = metadata.model_dump(exclude_unset=True)
