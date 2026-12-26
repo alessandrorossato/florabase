@@ -67,6 +67,7 @@ from florabase.collection_photos.service import (
 )
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
+from florabase.media.fetch import ExternalFetchError
 
 router = APIRouter(tags=["collection photos"])
 
@@ -308,6 +309,11 @@ def set_external_botanical_identity_cover_image(
     require_owner(actor)
     try:
         return set_external_identity_cover(database, storage, botanical_identity_id, payload)
+    except ExternalFetchError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "external_fetch_failed", "message": str(error)},
+        ) from error
     except AttachmentStorageError as error:
         raise attachment_http_error(error) from error
     except CollectionPhotoError as error:

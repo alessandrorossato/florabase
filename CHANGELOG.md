@@ -34,6 +34,12 @@ to know.
   common names. Your notes, descriptions and picked articles stay as they are. If you do not want it,
   switch off **Wikipedia** in **Settings → Data sources → Automatic sources**.
 
+- **Photos you do not want in the gallery (`MEDIA-HIDE-001`):** open a photo in **Explore → Media** and
+  choose **Hide from gallery**. Nothing is deleted: the photo stays on its items and covers. The
+  **Gallery** filter lists the hidden photos, where **Show in gallery** brings one back. Images added on
+  a supplier's page, mostly logos, now start hidden. The upgrade (`20261226_0068`) also hides the ones you
+  already have, unless they are on another item or are a cover.
+
 ### Changed
 
 - **Every screen without the More list (`SHELL-NAV-001`):** the phone bar is now **Today**, **Collection**,
@@ -54,6 +60,9 @@ to know.
   (including values that already begin with an apostrophe before one of those signs, while ordinary
   leading apostrophes like `'Borlotto'` stay untouched). The CSV format guide now documents all
   eight kinds, `shipping_cost`, `IMPORT-003` columns, and all six Location usage scopes.
+- **A cover link that does not work no longer leaves a dead photo:** when the image at the address cannot be
+  downloaded, the form says why, stays open to correct it, and saves nothing in Media. The previous cover
+  stays in place.
 - **Buttons on phones:** the light or dark choice uses icons and no longer wraps, **Field capture** links
   look like buttons again, and small touch targets are larger.
 - **Today no longer goes blank after an update:** on a device where What's New, the guided tour and the

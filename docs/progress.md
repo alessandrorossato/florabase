@@ -13,6 +13,18 @@
   change's pull request is the first one for both platforms.
 - Not proven: a real ARM installation, 2 GB of memory, and conversion from a published arm64 beta (none exists).
 
+## 2026-12-26 — `MEDIA-HIDE-001`: photos left out of the Media gallery
+
+- New `media_assets.hidden_from_gallery` (migration `20261226_0068`), changed through the existing
+  `PATCH /media-assets/{id}`. Only the gallery reads it: records, covers, search and the picker do not.
+- Images added on a supplier start hidden, and the migration applies that once to images linked to
+  suppliers only. This default is a recommendation awaiting the owner's confirmation.
+- `GET /media-assets` gains `visibility` (default `all`) and `hidden_total`; Media saved views gain
+  `visibility` (default `shown`).
+- An identity cover from an address is saved together with its image or not at all (`save_local_copy`):
+  a dead link used to leave a cover and an asset without a picture.
+- New identifier, proposed release class `best-effort`; for operator review.
+
 ## 2026-12-26 — Batch `beta19-c`: the collection and the journal without a connection
 
 - Third beta.19 batch, two sources: `feat/offline-stage-1` (`OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`) and

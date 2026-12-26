@@ -11,7 +11,7 @@ export type MediaDetail = components["schemas"]["AssetDetailResponse"];
 export type MediaPage = components["schemas"]["AssetPageResponse"];
 export type MediaLink = components["schemas"]["LinkResponse"];
 export type LinkWrite = components["schemas"]["LinkWrite"];
-export type AssetWrite = components["schemas"]["AssetMetadataWrite"];
+export type AssetWrite = components["schemas"]["AssetUpdate"];
 export type ExternalWrite = components["schemas"]["ExternalAssetCreate"];
 export type TargetPage = components["schemas"]["TargetPageResponse"];
 export type MediaTargetFilter = PhotoTarget | "collection";
@@ -20,6 +20,7 @@ export interface MediaFilters {
   kind?: string;
   association?: string;
   target?: MediaTargetFilter | "";
+  visibility?: "shown" | "hidden" | "all";
   sort?: string;
   offset?: number;
   limit?: number;
@@ -38,6 +39,7 @@ export function listMedia(
     "kind",
     "association",
     "target",
+    "visibility",
     "sort",
     "offset",
   ] as const) {
@@ -113,6 +115,18 @@ export function updateMedia(
   return requestJson(
     `/api/v1/media-assets/${encodeURIComponent(id)}`,
     mutation("PATCH", token, capability, value),
+  );
+}
+/** Hides or shows a photo in the Media gallery only; its records keep showing it. */
+export function setMediaHidden(
+  id: string,
+  hidden: boolean,
+  token: string,
+  capability: ProtectedRequestCapability,
+): Promise<MediaAsset> {
+  return requestJson(
+    `/api/v1/media-assets/${encodeURIComponent(id)}`,
+    mutation("PATCH", token, capability, { hidden_from_gallery: hidden }),
   );
 }
 export function deleteMedia(

@@ -9,6 +9,7 @@ from uuid import uuid7
 import pytest
 from fastapi import HTTPException, UploadFile
 from PIL import Image
+from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.datastructures import Headers
 
@@ -19,9 +20,12 @@ from florabase.media import api, service
 from florabase.media.schemas import (
     AssetMetadataWrite,
     AssetPageResponse,
+    AssetUpdate,
     ExternalAssetCreate,
     LinkCreate,
     LinkWrite,
+    MediaTarget,
+    MediaVisibility,
     TargetPageResponse,
 )
 
@@ -117,7 +121,7 @@ def test_gallery_filters_are_bounded_literal_search(association: str) -> None:
 
     database = MagicMock()
     row = asset()
-    database.scalar.return_value = 1
+    database.execute.return_value.one.return_value = (3, 2)
     database.execute.return_value.all.return_value = [(row, None, 0, 1)]
     page = service.list_assets(
         database,
@@ -125,16 +129,61 @@ def test_gallery_filters_are_bounded_literal_search(association: str) -> None:
         kind="external",
         target="plant",
         association=cast(Literal["all", "linked", "unlinked"], association),
+        visibility="shown",
         limit=24,
         offset=24,
     )
     assert page.total == 1
+    assert page.hidden_total == 2
     assert page.offset == 24
     assert not page.items[0].can_delete
     statement = database.execute.call_args.args[0]
     assert statement.compile().params["title_1"] == "%50\\%\\_%"
     assert statement._limit_clause.value == 24
     assert statement._offset_clause.value == 24
+
+
+@pytest.mark.parametrize(("visibility", "total"), [("all", 3), ("shown", 1), ("hidden", 2)])
+def test_gallery_visibility_counts_hidden_matches(visibility: MediaVisibility, total: int) -> None:
+    database = MagicMock()
+    database.execute.return_value.one.return_value = (3, 2)
+    database.execute.return_value.all.return_value = []
+    page = service.list_assets(database, visibility=visibility)
+    assert (page.total, page.hidden_total) == (total, 2)
+    where = str(database.execute.call_args.args[0].whereclause)
+    assert ("hidden_from_gallery" in where) == (visibility != "all")
+
+
+def test_hiding_changes_only_the_gallery_choice(monkeypatch: pytest.MonkeyPatch) -> None:
+    database = MagicMock()
+    row = asset()
+    row.title = "Logo"
+    monkeypatch.setattr(service, "require_asset", lambda *_args, **_kwargs: row)
+    monkeypatch.setattr(
+        service, "read_asset", lambda *_args: service.asset_response(row, None, 0, 0)
+    )
+    assert service.update_asset(
+        database, row.id, AssetUpdate(hidden_from_gallery=True)
+    ).hidden_from_gallery
+    assert row.title == "Logo"
+    # An edit of the details leaves the choice alone.
+    assert service.update_asset(database, row.id, AssetUpdate(title="Shop")).hidden_from_gallery
+    with pytest.raises(ValidationError):
+        AssetUpdate.model_validate({"hidden_from_gallery": None})
+
+
+@pytest.mark.parametrize(
+    ("target", "hidden"), [("supplier", True), ("plant", False), (None, False)]
+)
+def test_only_images_added_on_a_supplier_start_hidden(
+    monkeypatch: pytest.MonkeyPatch, target: MediaTarget | None, hidden: bool
+) -> None:
+    monkeypatch.setattr(service, "create_link", MagicMock())
+    monkeypatch.setattr(service, "next_order", lambda *_args: 0)
+    row = service.create_external_asset(
+        MagicMock(), external_payload(), target=target, target_id=uuid7() if target else None
+    )
+    assert row.hidden_from_gallery is hidden
 
 
 def test_exact_link_target_locking_duplicate_and_database_conflicts(
@@ -215,12 +264,12 @@ def test_asset_metadata_validation_and_external_creation(monkeypatch: pytest.Mon
         service, "read_asset", lambda *_args: service.asset_response(row, None, 0, 0)
     )
     # Updating title alone preserves stored attribution and licence metadata.
-    preserved = service.update_asset(database, row.id, AssetMetadataWrite(title="Retitled"))
+    preserved = service.update_asset(database, row.id, AssetUpdate(title="Retitled"))
     assert preserved.title == "Retitled"
     assert row.attribution == "Stored credit"
     assert row.licence_label == "CC BY 4.0"
     response = service.update_asset(
-        database, row.id, AssetMetadataWrite(title="New", attribution="Credit")
+        database, row.id, AssetUpdate(title="New", attribution="Credit")
     )
     assert response.title == "New"
     assert row.attribution == "Credit"
@@ -384,7 +433,7 @@ def test_media_api_routes_preserve_reader_writer_error_contracts(
     monkeypatch.setattr(service, "read_asset", lambda *_args: response)
     assert api.create_external(external_payload(), database, actor) is response
     monkeypatch.setattr(service, "update_asset", lambda *_args: response)
-    assert api.edit_media(row.id, AssetMetadataWrite(), database, actor) is response
+    assert api.edit_media(row.id, AssetUpdate(), database, actor) is response
     link = linked(row)
     assert link.plant_id is not None
     monkeypatch.setattr(service, "create_link", lambda *_args: link)
@@ -418,7 +467,7 @@ def test_media_api_routes_preserve_reader_writer_error_contracts(
     assert plant_id is not None
     calls: list[Callable[[], object]] = [
         lambda: api.get_media(row.id, database, actor),
-        lambda: api.edit_media(row.id, AssetMetadataWrite(), database, actor),
+        lambda: api.edit_media(row.id, AssetUpdate(), database, actor),
         lambda: api.link_media(
             "plant", plant_id, LinkCreate(media_asset_id=row.id), database, actor
         ),
@@ -546,7 +595,7 @@ def test_target_picker_is_paged_searchable_and_uses_explicit_target_types(target
 
 
 def test_supplier_typed_target_labels_and_urls() -> None:
-    from pydantic import TypeAdapter, ValidationError
+    from pydantic import TypeAdapter
 
     from florabase.media.schemas import MediaTarget, MediaTargetFilter
     from florabase.suppliers.model import Supplier

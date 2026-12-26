@@ -272,7 +272,9 @@ export function setLocalBotanicalIdentityCover(
 
 export function setExternalBotanicalIdentityCover(
   id: string,
-  payload: ExternalCoverWrite,
+  // Left out for older servers, which refuse a field they do not know.
+  payload: Omit<ExternalCoverWrite, "save_local_copy"> &
+    Partial<Pick<ExternalCoverWrite, "save_local_copy">>,
   csrfToken: string,
   capability: ProtectedRequestCapability,
 ): Promise<ExternalCoverResponse> {

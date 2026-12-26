@@ -174,7 +174,8 @@ photos of your seed lots, sowings, plants, groups and harvests stay with those r
    - **Upload local image**: choose an **Image file** (JPEG, PNG, or WebP; maximum 25 MiB).
    - **Use external image**: paste the **Image URL** (the image itself) and the **Source/page URL**
      (the page where you found it). Florabase downloads and stores a protected local copy
-     automatically while keeping the source URL recorded.
+     automatically while keeping the source URL recorded. If the image cannot be downloaded, nothing is
+     saved: the dialog says why and stays open, so you can correct the address.
 4. Click **Save cover**.
 
 To replace the image later, click **Change cover**; to drop it, click **Remove cover**. Removing a

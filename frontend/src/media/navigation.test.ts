@@ -29,6 +29,13 @@ test("detail carries only supported filters and a valid page; direct reload reco
   expect(window.location.hash).toBe(expected);
   expect(window.history.state).toMatchObject({ mediaFocus: "asset" });
 });
+test("the hidden filter travels to the detail and back; an unknown value does not", () => {
+  expect(mediaDirectoryHash("#/media?visibility=hidden")).toBe(
+    "#/media?visibility=hidden",
+  );
+  expect(mediaDirectoryHash("#/media?visibility=shown")).toBe("#/media");
+  expect(mediaDirectoryHash("#/media?visibility=secret")).toBe("#/media");
+});
 test.each([
   "-24",
   "25",

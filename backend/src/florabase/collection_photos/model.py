@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid7
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    false,
     select,
 )
 from sqlalchemy.ext.hybrid import hybrid_property
@@ -103,6 +105,10 @@ class MediaAsset(Base):
     width: Mapped[int | None] = mapped_column(Integer(), nullable=True)
     height: Mapped[int | None] = mapped_column(Integer(), nullable=True)
     state: Mapped[str] = mapped_column(String(32), default="active")
+    # Only the Media gallery leaves these out; records, covers and search still show them.
+    hidden_from_gallery: Mapped[bool] = mapped_column(
+        Boolean(), default=False, server_default=false()
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
