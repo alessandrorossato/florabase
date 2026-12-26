@@ -57,6 +57,9 @@ def test_sort_kew_synonyms_puts_species_before_infraspecific() -> None:
         KewSynonymResponse(name="Lycopersicon esculentum f. pyriforme", authorship="C.H.Mull."),
         KewSynonymResponse(name="Lycopersicon esculentum", authorship="Mill."),
         KewSynonymResponse(name="Amatula flava", authorship="Medik."),
+        KewSynonymResponse(
+            name="Lycopersicon esculentum provar. amplipinnatum", authorship="C.O.Lehm."
+        ),
         KewSynonymResponse(name="Lycopersicon esculentum subsp. galeni", authorship="Luckwill"),
         KewSynonymResponse(name="Solanum lycopersicum convar. fruticosum", authorship="C.O.Lehm."),
         KewSynonymResponse(name="Lycopersicon lycopersicum", authorship="(L.) H.Karst."),
@@ -77,6 +80,7 @@ def test_sort_kew_synonyms_puts_species_before_infraspecific() -> None:
     assert names[6:] == [
         "Lycopersicon cerasiforme var. cognitum",
         "Lycopersicon esculentum f. pyriforme",
+        "Lycopersicon esculentum provar. amplipinnatum",
         "Lycopersicon esculentum subsp. galeni",
         "Solanum lycopersicum convar. fruticosum",
     ]

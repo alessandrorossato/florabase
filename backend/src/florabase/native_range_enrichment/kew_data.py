@@ -63,9 +63,13 @@ _INFRASPECIFIC_MARKERS = frozenset(
         "forma",
         "subf.",
         "convar.",
+        "provar.",
         "prol.",
         "nothosubsp.",
         "nothovar.",
+        "nothof.",
+        "lusus",
+        "grex",
     }
 )
 
