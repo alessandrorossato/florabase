@@ -106,6 +106,36 @@
   `test_import_export_api.py`, `test_import_wizard_api.py`, `test_data_export.py`), `ruff format`,
   `ruff check`, and `mypy`. Canonical FULL left to independent review and batch integration.
 
+## 2026-12-26 — Align v1.0.0 release documents and proposals (`docs/scope-1-0-alignment`)
+
+- Documentation only (no product code, no Alembic migration, no feature status or scope-manifest
+  promotion).
+- Evaluated all six beta-era `release-work` blockers (`RELEASE-001`, `BETA-IMAGE-001`,
+  `beta-postgres-repro-001`, `BETA-SECURITY-001`, `BETA-DATA-001`, `BETA-ACCEPTANCE-001`) criterion
+  by criterion in [`docs/release/evidence/beta-entries-disposition-v1.md`](release/evidence/beta-entries-disposition-v1.md),
+  recording proposed dispositions (`Proposed (awaiting operator confirmation)`) and open findings
+  (expired 2026-11-03 VEX drafts superseded by rc.1 `G-SEC` scans, private onboarding in
+  `BETA-DATA-001` #1/#4, and durable-host reboot persistence & private RPO/RTO in
+  `BETA-ACCEPTANCE-001` #1/#2/#5).
+- Updated [`docs/release/scope-v1.md`](release/scope-v1.md) and
+  [`docs/operate/versioning.md`](operate/versioning.md): recorded the five owner decisions of
+  24–26 December 2026 (PostgreSQL 19.0 / rc.1 before 11 Feb 2027, full offline use before 1.0,
+  migration squash before rc.1, Kew synonyms & introduced countries before 1.0, public demo with
+  1.0), aligned offline/architecture statements with what is on `main`, kept the 1.x forward
+  upgrade promise, added PostgreSQL 18→19 conversion to `G-UPGRADE`, and proposed G-CORE steps
+  13–15 (PAT/stable API, Android app QR + offline read + outbox send, online enrichment + About
+  tab) plus Step 1 guided tour verification.
+- Created [`docs/release/page-inventory-v2.md`](release/page-inventory-v2.md) from
+  `frontend/src/shell/navigation.ts`, `frontend/src/geography/routes.ts` and `frontend/src/App.tsx`
+  (keeping `page-inventory-v1.md` untouched as history), and pointed `scope-v1.md`,
+  `acceptance-v1.md`, `g-ux-template.md` and `g-core-template.md` to v2 and the proposed steps.
+- Audited all 40 `docs/release/evidence/certify/` maps (broken file/test/page/doc refs and rc.1
+  gate coverage vs remaining gaps) and catalogued all 37 `TODO(DOC-04 ...)` markers in
+  `docs/user-guide/` (9 `verify`, 28 `screenshot`) without editing `docs/user-guide/`.
+- Checks: `make doc-links`, `python3 scripts/check-features.py`,
+  `python3 scripts/check-features.py --release-candidate` (still reports the 7 blockers until
+  operator confirms the 6 beta dispositions; after confirmation only `DOC-04` blocks).
+
 ## 2026-12-25 — Batch `beta18-d2`: guided tour, clearer Schedule and Journal, no bands in GBIF areas
 
 - Sources, on main after PR #331: `fix/gbif-area-bands`, `feat/tour-001-final` (`feat/tour-001-review` and its
