@@ -128,7 +128,7 @@ current supported line are still proposed.
 | nginx (`frontend/Dockerfile`) | 1.30.9 | 1.31.x | Florabase follows the stable nginx branch (even minor); 1.31.x is mainline (#293) | nginx 1.32 stable is published |
 | TypeScript (`/mobile`) | 6.0 | 7.x | TypeScript 7 removes the JavaScript compiler API that `cap config` relies on: it failed under Node 22, while `cap sync` passed under Node 24 through Capacitor's fallback (#270) | The frontend and mobile toolchains move to TypeScript 7 together |
 | Python (`backend/Dockerfile`) | 3.14 | 3.15.x | Image build fails on the newer Alpine base (`apk` pins missing), `requires-python` is `>=3.14,<3.15`, and Python 3.14 remains supported for years (#304) | After 1.0, when a planned Python 3.15 runtime bump updates `requires-python`, `apk` pins and wheels together |
-| PostgreSQL (`postgres/Dockerfile`) | 18.7 | 19.x | On-disk cluster format changes; `florabase-postgres-entrypoint.sh` refuses PG 18 data on a PG 19 image, and backend `pg_dump` 18 cannot back up a PG 19 server (#302) | After 1.0, when the documented [PostgreSQL 18→19 upgrade path](../archive/DEPENDENCY-MAINTENANCE/postgresql-19-upgrade.md) and `postgresql19-client` backend update are scheduled together |
+| PostgreSQL (`postgres/Dockerfile`) | 19.0 | 20.x | On-disk cluster format changes: a new major needs its own converter, a matching backend client and the conversion smoke ([ADR 0028](../decisions/0028-postgresql-19-automatic-conversion.md)) | After 1.0, when a 19→20 conversion is planned |
 
 **Review this table, and the deferrals above it, when preparing each release.** An `ignore` with
 `versions` also hides a security update inside the ignored range, so check the advisories of the
@@ -235,7 +235,7 @@ weekly run for compatible updates. Closure alone never substitutes for the sourc
 | FastAPI / Uvicorn                 | 0.162.0 / 0.54.0         |
 | SQLAlchemy / Alembic              | 2.0.57 / 1.20.1          |
 | psycopg / binary                  | 3.3.8 / 3.3.8            |
-| PostgreSQL                        | 18.7-alpine3.24          |
+| PostgreSQL                        | 19.0-alpine3.25          |
 | mypy / Ruff / pip-tools           | 2.5.0 / 0.17.4 / 7.6.2   |
 | Gradle / AGP (mobile)             | 9.9.4 / 9.4.1            |
 
@@ -474,4 +474,20 @@ On `fix/deps-2026-12d` from `origin/main` `874a2f26` (no product change, no migr
   assertions in `scripts/test-dependabot-policy.mjs`. Python 3.14 and PostgreSQL 18.x updates
   (including digest bumps) remain eligible.
 - **PostgreSQL 19 upgrade design:** Recorded in
-  [postgresql-19-upgrade.md](../archive/DEPENDENCY-MAINTENANCE/postgresql-19-upgrade.md).
+  [postgresql-19-upgrade.md](../archive/DEPENDENCY-MAINTENANCE/postgresql-19-upgrade.md) (historical
+  options comparison; superseded by [ADR 0028](../decisions/0028-postgresql-19-automatic-conversion.md)).
+
+## PostgreSQL 19.0 adoption (2026-12)
+
+- **Server and client versions:** Production (`postgres/Dockerfile`), DEV/tests (`compose.dev.yaml`),
+  and the backend client (`postgresql19-client` in `backend/Dockerfile`) moved to PostgreSQL 19.0 on
+  Alpine 3.25 (`postgres:19.0-alpine3.25`, `19.0-alpine3.25-florabase.1`). Beta.18, `1.0.0-rc.1`,
+  and `1.0` ship on PostgreSQL 19.0; 19.1+ arrives later as a routine minor update.
+- **Dependabot policy:** `.github/dependabot.yml` now allows PostgreSQL 19.x updates and defers
+  `library/postgres` `>=20, <21` (so PostgreSQL 21 is proposed again when ready), enforced by
+  `scripts/test-dependabot-policy.mjs`.
+- **Embedded 18.7 converter:** `postgres/Dockerfile` copies the PostgreSQL 18.7 binaries from
+  the official PostgreSQL 18.7 Alpine 3.25 image into `/opt/postgresql-18/` for automatic 18-to-19 conversion. Because
+  Trivy does not inspect copied binaries, the converter version and digest are pinned in
+  `release/inputs.json` and `postgres/Dockerfile` labels and must follow upstream 18.x security
+  releases alongside 19.x.

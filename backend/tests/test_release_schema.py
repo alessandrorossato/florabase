@@ -946,3 +946,116 @@ def test_all_release_schema_actions_report_validation_errors_without_input(
     finally:
         get_readiness_engine.cache_clear()
         get_settings.cache_clear()
+
+
+def _cluster_pg19(
+    schema: SimpleNamespace,
+    *,
+    system_id: str = "9910579520300167999",
+    converted_from: str | None = None,
+    user_objects: bool = True,
+) -> None:
+    def scalar(statement: object, *_: object) -> object:
+        sql = str(statement)
+        if "server_version_num" in sql:
+            return "190000"
+        if "pg_control_system" in sql:
+            return int(system_id)
+        if "florabase.converted_from" in sql:
+            return converted_from
+        return user_objects
+
+    schema.connection.scalar.side_effect = scalar
+
+
+def test_deploy_transitions_pg18_marker_to_pg19_when_converted_from_matches(
+    schema: SimpleNamespace, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    old_id = IDENTITY["FLORABASE_PG_SYSTEM_ID"]
+    new_id = "9910579520300167999"
+    _cluster_pg19(schema, system_id=new_id, converted_from=f"18:{old_id}")
+    marked(tmp_path)
+
+    dump = deploy(schema, tmp_path, previous=HEAD)
+
+    dump.assert_not_called()
+    schema.upgrade.assert_not_called()
+    updated = release_schema.read_marker(tmp_path)
+    assert updated == {
+        "FLORABASE_INSTALLATION_ID": "ab12",
+        "FLORABASE_PG_MAJOR": "19",
+        "FLORABASE_PG_SYSTEM_ID": new_id,
+    }
+    pg18_backup = (tmp_path / release_schema.MARKER_PG18_BACKUP_NAME).read_text()
+    expected_backup = (
+        f"FLORABASE_INSTALLATION_ID=ab12\nFLORABASE_PG_MAJOR=18\nFLORABASE_PG_SYSTEM_ID={old_id}\n"
+    )
+    assert pg18_backup == expected_backup
+    assert not list(tmp_path.glob(".*.tmp"))
+    assert "installation.env.pg18" in capsys.readouterr().out
+
+
+def test_deploy_marker_transition_is_repeatable_after_crash_between_writes(
+    schema: SimpleNamespace, tmp_path: Path
+) -> None:
+    old_id = IDENTITY["FLORABASE_PG_SYSTEM_ID"]
+    new_id = "9910579520300167999"
+    _cluster_pg19(schema, system_id=new_id, converted_from=f"18:{old_id}")
+    marked(tmp_path)
+    # Simulate a crash after writing installation.env.pg18 and before replacing installation.env.
+    (tmp_path / release_schema.MARKER_PG18_BACKUP_NAME).write_text(
+        (tmp_path / release_schema.MARKER_NAME).read_text()
+    )
+
+    deploy(schema, tmp_path, previous=HEAD)
+
+    updated = release_schema.read_marker(tmp_path)
+    assert updated == {
+        "FLORABASE_INSTALLATION_ID": "ab12",
+        "FLORABASE_PG_MAJOR": "19",
+        "FLORABASE_PG_SYSTEM_ID": new_id,
+    }
+    assert (tmp_path / release_schema.MARKER_PG18_BACKUP_NAME).is_file()
+
+
+@pytest.mark.parametrize(
+    ("marker_override", "converted_from"),
+    [
+        ({}, None),
+        ({}, ""),
+        ({}, "18:999999999"),
+        ({}, f"17:{IDENTITY['FLORABASE_PG_SYSTEM_ID']}"),
+        ({"FLORABASE_PG_MAJOR": "17"}, f"18:{IDENTITY['FLORABASE_PG_SYSTEM_ID']}"),
+    ],
+)
+def test_deploy_refuses_pg19_marker_mismatch_without_valid_converted_from(
+    schema: SimpleNamespace,
+    tmp_path: Path,
+    marker_override: dict[str, str],
+    converted_from: str | None,
+) -> None:
+    _cluster_pg19(schema, converted_from=converted_from)
+    marked(tmp_path, **marker_override)
+    before = (tmp_path / release_schema.MARKER_NAME).read_text()
+
+    with pytest.raises(release_schema.SchemaError, match="does not match"):
+        deploy(schema, tmp_path, previous=HEAD)
+
+    assert (tmp_path / release_schema.MARKER_NAME).read_text() == before
+    assert not (tmp_path / release_schema.MARKER_PG18_BACKUP_NAME).exists()
+
+
+def test_deploy_leaves_pg18_marker_untouched_when_schema_check_refuses(
+    schema: SimpleNamespace, tmp_path: Path
+) -> None:
+    old_id = IDENTITY["FLORABASE_PG_SYSTEM_ID"]
+    _cluster_pg19(schema, converted_from=f"18:{old_id}")
+    schema.current.return_value = ("unknown_rev",)
+    marked(tmp_path)
+    before = (tmp_path / release_schema.MARKER_NAME).read_text()
+
+    with pytest.raises(release_schema.SchemaError, match="neither image head"):
+        deploy(schema, tmp_path, previous=HEAD)
+
+    assert (tmp_path / release_schema.MARKER_NAME).read_text() == before
+    assert not (tmp_path / release_schema.MARKER_PG18_BACKUP_NAME).exists()

@@ -5,10 +5,13 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
+import sys
 import tempfile
 import uuid
 from pathlib import Path
 
+import compose_stacks
 from smoke_lifecycle import SmokeLifecycle
 from workflow_environment import (
     Environment,
@@ -297,13 +300,245 @@ def main() -> None:
                     f"UPGRADE_{image_state.upper()}_PASSED: {previous} -> {head}; DB/media/dependencies intact"
                 )
                 env.markers(seed=True)  # Retry must repair ownership idempotently again.
+        smoke_dev_postgres_18_to_19(repository)
         require(
             operator_snapshot(repository) == before,
             "operator environments/volumes or primary Git changed",
         )
     print(
-        "DEV_UPGRADE_SMOKE_PASSED: stale/absent images, pending migration, at-head retry, failed build, executable preflight, persistent state; fixture cleaned; operator state unchanged"
+        "DEV_UPGRADE_SMOKE_PASSED: stale/absent images, pending migration, at-head retry, failed build, executable preflight, persistent state, PG 18->19 DEV upgrade; fixture cleaned; operator state unchanged"
     )
+
+
+def smoke_dev_postgres_18_to_19(repository: Repository) -> None:
+    """Exercise dev-up refusal on a PG 18 DEV volume and conversion via dev-postgres-upgrade.py."""
+    project = f"florabase-dev-pg19-smoke-{uuid.uuid4().hex[:8]}"
+    pg_volume = f"{project}_postgres_data"
+    att_volume = f"{project}_attachment_data"
+    pg18_container = f"{project}-pg18"
+    pg19_container = f"{project}-pg19"
+    pg18_image = json.loads(
+        (repository.source / "release/inputs.json").read_text(encoding="utf-8")
+    )["postgresql"]["converter"]["reference"]
+    pg19_image = compose_stacks.dev_postgres_image(repository.source)
+    head = code_heads(migration_graph(repository.source))[0]
+    fixture_pw = f"fixture-{uuid.uuid4().hex[:12]}"
+    with tempfile.TemporaryDirectory(prefix=f"{project}-") as tmp:
+        tmp_path = Path(tmp)
+        env_file = tmp_path / ".env"
+        env_file.write_text(
+            "POSTGRES_DB=dev_pg19_fixture\n"
+            "POSTGRES_USER=dev_pg19_user\n"
+            f"POSTGRES_PASSWORD={fixture_pw}\n",
+            encoding="utf-8",
+        )
+        backup_dir = tmp_path / "backups"
+        try:
+            run(["docker", "volume", "create", pg_volume])
+            run(["docker", "volume", "create", att_volume])
+            run(
+                [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "--entrypoint",
+                    "/bin/sh",
+                    "-v",
+                    f"{att_volume}:/att",
+                    pg19_image,
+                    "-ec",
+                    "echo ok > /att/sample.txt",
+                ]
+            )
+            # Seed a disposable PostgreSQL 18 DEV volume (no production marker).
+            run(
+                [
+                    "docker",
+                    "run",
+                    "-d",
+                    "--name",
+                    pg18_container,
+                    "-e",
+                    "POSTGRES_DB=dev_pg19_fixture",
+                    "-e",
+                    "POSTGRES_USER=dev_pg19_user",
+                    "-e",
+                    f"POSTGRES_PASSWORD={fixture_pw}",
+                    "-v",
+                    f"{pg_volume}:/var/lib/postgresql",
+                    pg18_image,
+                ]
+            )
+            for _ in range(60):
+                ready = subprocess.run(
+                    [
+                        "docker",
+                        "exec",
+                        pg18_container,
+                        "psql",
+                        "-U",
+                        "dev_pg19_user",
+                        "-d",
+                        "dev_pg19_fixture",
+                        "-Atc",
+                        "SELECT 1",
+                    ],
+                    capture_output=True,
+                    check=False,
+                )
+                if ready.returncode == 0:
+                    break
+                import time
+
+                time.sleep(0.5)
+            else:
+                raise WorkflowError("disposable PG 18 container did not become ready")
+            run(
+                [
+                    "docker",
+                    "exec",
+                    pg18_container,
+                    "psql",
+                    "-U",
+                    "dev_pg19_user",
+                    "-d",
+                    "dev_pg19_fixture",
+                    "-v",
+                    "ON_ERROR_STOP=1",
+                    "-c",
+                    (
+                        "CREATE TABLE public.alembic_version (version_num varchar(32) NOT NULL); "
+                        f"INSERT INTO public.alembic_version VALUES ('{head}'); "
+                        "CREATE TABLE public.dev_pg19_check (label text NOT NULL); "
+                        "INSERT INTO public.dev_pg19_check VALUES ('preserved-dev-row');"
+                    ),
+                ]
+            )
+            run(["docker", "stop", pg18_container])
+            run(["docker", "rm", pg18_container])
+
+            # 1. dev-up's volume guard must refuse and name `make dev-postgres-upgrade`.
+            fixture_env = FixtureEnvironment(repository, project)
+            fixture_env.source = repository.source
+            try:
+                fixture_env.require_dev_postgres_major()
+            except WorkflowError as exc:
+                require(
+                    "make dev-postgres-upgrade" in str(exc),
+                    f"dev-up refusal did not name make dev-postgres-upgrade: {exc}",
+                )
+            else:
+                raise WorkflowError("dev-up unexpectedly accepted a PG 18-only DEV volume")
+
+            # 2. Run the guarded upgrade command in disposable mode.
+            run(
+                [
+                    sys.executable,
+                    str(repository.source / "scripts/dev-postgres-upgrade.py"),
+                    "--disposable-project",
+                    project,
+                    "--env-file",
+                    str(env_file),
+                    "--backup-dir",
+                    str(backup_dir),
+                ]
+            )
+            dumps = list(backup_dir.glob("florabase-dev-pg18-*.dump"))
+            atts = list(backup_dir.glob("florabase-dev-pg18-*.attachments.tar"))
+            require(
+                len(dumps) == 1 and dumps[0].stat().st_size > 0, f"missing DEV dump backup: {dumps}"
+            )
+            require(
+                len(atts) == 1 and atts[0].stat().st_size > 0,
+                f"missing DEV attachment backup: {atts}",
+            )
+            require(
+                all(item.stat().st_mode & 0o077 == 0 for item in (*dumps, *atts)),
+                "DEV backups must be readable by the operator only",
+            )
+
+            # 3. dev-up's volume guard must now pass, and official PG 19 must serve the converted row.
+            fixture_env.require_dev_postgres_major()
+            run(
+                [
+                    "docker",
+                    "run",
+                    "-d",
+                    "--name",
+                    pg19_container,
+                    "-e",
+                    "POSTGRES_DB=dev_pg19_fixture",
+                    "-e",
+                    "POSTGRES_USER=dev_pg19_user",
+                    "-e",
+                    f"POSTGRES_PASSWORD={fixture_pw}",
+                    "-v",
+                    f"{pg_volume}:/var/lib/postgresql",
+                    pg19_image,
+                ]
+            )
+            for _ in range(60):
+                ready = subprocess.run(
+                    [
+                        "docker",
+                        "exec",
+                        pg19_container,
+                        "pg_isready",
+                        "-U",
+                        "dev_pg19_user",
+                        "-d",
+                        "dev_pg19_fixture",
+                    ],
+                    capture_output=True,
+                    check=False,
+                )
+                if ready.returncode == 0:
+                    break
+                import time
+
+                time.sleep(0.5)
+            else:
+                raise WorkflowError("disposable PG 19 container did not become ready")
+            major = run(
+                [
+                    "docker",
+                    "exec",
+                    pg19_container,
+                    "psql",
+                    "-U",
+                    "dev_pg19_user",
+                    "-d",
+                    "dev_pg19_fixture",
+                    "-Atc",
+                    "SHOW server_version_num",
+                ],
+                capture=True,
+            ).strip()
+            require(int(major) // 10000 == 19, f"expected PG 19, got {major}")
+            row = run(
+                [
+                    "docker",
+                    "exec",
+                    pg19_container,
+                    "psql",
+                    "-U",
+                    "dev_pg19_user",
+                    "-d",
+                    "dev_pg19_fixture",
+                    "-Atc",
+                    "SELECT label FROM public.dev_pg19_check",
+                ],
+                capture=True,
+            ).strip()
+            require(row == "preserved-dev-row", f"DEV row lost after PG 18->19 upgrade: {row!r}")
+            print("DEV_POSTGRES_18_TO_19_UPGRADE_PASSED")
+        finally:
+            for cname in (pg18_container, pg19_container):
+                subprocess.run(["docker", "rm", "-f", cname], capture_output=True, check=False)
+            for vname in (pg_volume, att_volume):
+                subprocess.run(
+                    ["docker", "volume", "rm", "-f", vname], capture_output=True, check=False
+                )
 
 
 if __name__ == "__main__":

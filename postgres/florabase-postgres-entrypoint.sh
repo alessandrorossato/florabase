@@ -64,15 +64,20 @@ if [ -e "$marker" ] || [ -L "$marker" ]; then
     major="$(sed -n 's/^FLORABASE_PG_MAJOR=\([0-9][0-9]*\)$/\1/p' "$marker")"
     system="$(sed -n 's/^FLORABASE_PG_SYSTEM_ID=\([0-9][0-9]*\)$/\1/p' "$marker")"
     [ -n "$major" ] && [ -n "$system" ] || refuse "the installation marker is malformed"
-    [ "$major" = "$PG_MAJOR" ] || refuse \
-        "the installation uses PostgreSQL $major, this image $PG_MAJOR"
-    cluster="$root/postgres/$major/docker"
-    [ -s "$cluster/PG_VERSION" ] || refuse \
-        "the installation marker exists but its database folder is missing or empty"
-    found="$(pg_controldata "$cluster" 2>/dev/null | sed -n 's/^Database system identifier: *//p' || true)"
-    [ "$found" = "$system" ] || refuse \
-        "the database folder belongs to another PostgreSQL cluster"
-    rm -f "$pending"
+    if [ "$major" = "18" ] && [ "$PG_MAJOR" = "19" ]; then
+        rm -f "$pending"
+        exec florabase-postgres-upgrade-18-to-19 "$root" "$system" "$@"
+    else
+        [ "$major" = "$PG_MAJOR" ] || refuse \
+            "the installation uses PostgreSQL $major, this image $PG_MAJOR"
+        cluster="$root/postgres/$major/docker"
+        [ -s "$cluster/PG_VERSION" ] || refuse \
+            "the installation marker exists but its database folder is missing or empty"
+        found="$(pg_controldata "$cluster" 2>/dev/null | sed -n 's/^Database system identifier: *//p' || true)"
+        [ "$found" = "$system" ] || refuse \
+            "the database folder belongs to another PostgreSQL cluster"
+        rm -f "$pending"
+    fi
 else
     [ -r "$root" ] || refuse \
         "data folder $root is not readable by uid 70; run the folder setup commands in docs/installation.md"

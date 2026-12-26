@@ -25,6 +25,7 @@ from typing import Any
 
 from beta_release import (
     INSTALL_COMPOSE,
+    POSTGRES_CONVERTER_FROM_MAJOR,
     POSTGRES_LATEST_MAJOR,
     POSTGRES_REPOSITORY,
     POSTGRES_SBOM,
@@ -42,6 +43,7 @@ from beta_release import (
     release_asset_inventory,
     release_attestation_inputs,
     release_finalization_inputs,
+    require_postgres_latest_promotion_allowed,
     require_remote_release_tag,
     require_upgrade_from,
     run,
@@ -437,6 +439,27 @@ def run_portable_smoke(
         )
 
 
+def run_postgres_conversion_smoke(root: Path, refs: dict[str, str], log_path: Path) -> None:
+    """Prove published beta.17 (PG 18) converts cleanly to the candidate PG 19 images."""
+    with log_path.open("w") as log:
+        run_smoke_process(
+            [
+                "python3",
+                str(root / "scripts/smoke-postgres-18-to-19.py"),
+                "--mode",
+                "smoke",
+                "--postgres-image",
+                refs["postgresql"],
+                "--backend-image",
+                refs["backend"],
+                "--frontend-image",
+                refs["frontend"],
+            ],
+            root,
+            log,
+        )
+
+
 def release_create_command(request: dict[str, Any], assets: Path) -> list[str]:
     return [
         "gh",
@@ -478,10 +501,12 @@ def run_pipeline(
             if run("git", "status", "--porcelain"):
                 raise ValueError("release preparation requires a clean source tree")
             version, pg = locked["version"], locked["postgresql"]
-            if not pg["version"].startswith(POSTGRES_LATEST_MAJOR + "."):
-                raise ValueError(
-                    "refuse to move florabase-postgres:latest across PostgreSQL major versions"
-                )
+            require_postgres_latest_promotion_allowed(
+                pg,
+                conversion_smoke_passed=False,
+                latest_major=POSTGRES_LATEST_MAJOR,
+                require_smoke=False,
+            )
             state.update(
                 source_sha=sha,
                 version=version,
@@ -601,6 +626,14 @@ def run_pipeline(
                 value["alembic_head"],
                 diagnostics / "portable-smoke.log",
             )
+            if POSTGRES_LATEST_MAJOR != POSTGRES_CONVERTER_FROM_MAJOR:
+                run_postgres_conversion_smoke(
+                    root,
+                    refs,
+                    diagnostics / "pg18-to-19-smoke.log",
+                )
+                state["conversion_smoke_passed"] = True
+                publication.save()
 
         with publication.stage("VALIDATE ASSETS"):
             inventory = prepare_release_assets(root, assets, version, sha)
@@ -664,10 +697,12 @@ def run_pipeline(
                 state["promoted_latest"][service] = promote_image(refs[service], "latest", host)
                 del state["promotion_in_progress"]
                 publication.save()
-            if not pg["version"].startswith(POSTGRES_LATEST_MAJOR + "."):
-                raise ValueError(
-                    "refuse to move florabase-postgres:latest across PostgreSQL major versions"
-                )
+            require_postgres_latest_promotion_allowed(
+                pg,
+                conversion_smoke_passed=bool(state.get("conversion_smoke_passed")),
+                latest_major=POSTGRES_LATEST_MAJOR,
+                require_smoke=True,
+            )
             if lookup(pg_repo_path, "latest") != pg["index_digest"]:
                 state["promotion_in_progress"] = "postgresql:latest"
                 publication.save()

@@ -1,5 +1,44 @@
 # Florabase PostgreSQL image (`florabase-postgres`)
 
+## `19.0-alpine3.25-florabase.1` (2026-12-25, beta.18)
+
+`19.0-alpine3.25-florabase.1` moves the server from PostgreSQL 18.7 on Alpine 3.24 to PostgreSQL
+19.0 on Alpine 3.25, and copies the PostgreSQL 18.7 server binaries (`postgres`, `pg_ctl`,
+`pg_controldata`, `lib/postgresql` without `bitcode`/`pgxs`/`llvmjit*`, and `share/postgresql`) from
+`docker.io/library/postgres:18.7-alpine3.25` into `/opt/postgresql-18` so existing PostgreSQL 18
+installations convert automatically via dump and restore at first start. Both stages use Alpine
+3.25.1 so they share the exact same ICU, OpenSSL, and `libxml2` ABIs.
+
+| Package | 19.0 base (Alpine 3.25.1) | Alpine 3.25 now | Pin (`.1`) |
+| --- | --- | --- | --- |
+| `zlib` | 1.4-r0 | 1.4-r0 | 1.4-r0 |
+| `krb5-libs` | 1.22.4-r0 | 1.22.5-r0 | 1.22.5-r0 |
+| `libxslt` | 1.1.43-r4 | 1.1.43-r4 | 1.1.43-r4 |
+| `libxml2` | 2.13.9-r5 | 2.13.9-r5 | 2.13.9-r5 |
+| `libssl3`, `libcrypto3` | 3.5.10-r0 | 3.5.10-r0 | 3.5.10-r0 |
+| `busybox`, `busybox-binsh`, `ssl_client` | 1.38.0-r9 | 1.38.0-r13 | 1.38.0-r13 |
+
+- Upstream server base `docker.io/library/postgres:19.0-alpine3.25`:
+  - index digest: `sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8`
+  - linux/amd64 digest: `sha256:89b4108c50afe016d8515d3476fe68f73c8b2a316d445b08498e14e74451448e`
+- Upstream converter stage `docker.io/library/postgres:18.7-alpine3.25` (copied into
+  `/opt/postgresql-18`, recorded in `io.florabase.postgres.converter.*` labels and
+  `release/inputs.json`):
+  - index digest: `sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5`
+  - linux/amd64 digest: `sha256:e36f9d7e8a6e720033ec2c0e2592d0bcbdd805a9dc76f03345ff107388c4af79`
+- **Scanner visibility note:** Trivy scans Alpine APK metadata and does **not** see the binaries
+  copied into `/opt/postgresql-18`. Because those binaries remain in the image throughout 1.x for
+  late updaters, the `pg18` stage in `postgres/Dockerfile` **must follow PostgreSQL 18.x security
+  releases** (and stay on the same Alpine release as the 19.x base).
+- `gosu` removal, `USER 70:70`, entrypoint root refusal, `/etc/shadow` day normalisation (`20398`),
+  and `source_date_epoch` are preserved. `HEALTHCHECK --start-period` is raised to `15m` so a slow
+  conversion does not fail health before PostgreSQL 19 starts.
+- Reproduced identity (two independent builds, `postgres-identity --check`), pinned in
+  `release/inputs.json`:
+  - index digest: `sha256:eb10d824ea196683c17b6c6771d1a270ca57183d2ec8d905c41f01515a8a1b1f`
+  - linux/amd64 digest: `sha256:173e8e2398c4c2416902f6ca498766f14245d79063787d61312f7d0c30aebda6`
+- Trivy reported no vulnerabilities or secrets; it does not see the converter, as noted above.
+
 ## `18.7-alpine3.24-florabase.10` (2026-12-23, beta.16)
 
 `18.7-alpine3.24-florabase.10` moves the server from PostgreSQL 18.6 to 18.7, the minor release of
@@ -367,13 +406,13 @@ index hardening that closes the crafted-index path QA demonstrated:
 
 Florabase now owns a third published image. The owner of the release process must:
 
-1. **Monitor upstream:** docker-library/postgres 18 updates (new `18.7-alpine3.24` rebuilds, 18.x
-   minor releases), Alpine 3.24 security fixes for the packages listed in the release SBOM, gosu
+1. **Monitor upstream:** docker-library/postgres 19 updates (new `19.0-alpine3.25` rebuilds, 19.x
+   minor releases), PostgreSQL 18.x security releases for the converter, Alpine 3.25 security fixes for the packages listed in the release SBOM, gosu
    releases, and both scanners' findings on the published digest.
 2. **Rebuild only deliberately:** when the base or a pinned package must change:
    - update `FROM`, the base-name/base-digest labels and `release/inputs.json` `postgresql.upstream`;
      bump `org.opencontainers.image.version` and `postgresql.version` to the next
-     `18.7-alpine3.24-florabase.N` (never reuse a tag; the counter `N` continues across PostgreSQL
+     `19.0-alpine3.25-florabase.N` (never reuse a tag; the counter `N` continues across PostgreSQL
      minor releases);
    - run `python3 scripts/release-tools.py scripts/beta_release.py postgres-identity`, record the
      printed digests as the new pins, and confirm with `--check` from a second fresh run;
@@ -406,8 +445,8 @@ Florabase now owns a third published image. The owner of the release process mus
 ## Owner-facing implications
 
 - Installations pull PostgreSQL from GHCR (`florabase-postgres`) instead of Docker Hub.
-- The database still runs PostgreSQL 18.6 as 70:70 with the same data layout; a data directory
-  written by the previously pinned official image opens unchanged.
+- The database runs PostgreSQL 19 as 70:70. A PostgreSQL 18 data directory is converted at first
+  start and kept unchanged ([ADR 0028](../../decisions/0028-postgresql-19-automatic-conversion.md)).
 - Starting the database container as root is no longer possible; it stops with an explicit message.
-- Application upgrades never change the PostgreSQL image. A new `florabase-postgres` version is a
+- Application upgrades change the PostgreSQL image only when the release notes say so. A new `florabase-postgres` version is a
   separately announced database maintenance step with its own backup.
