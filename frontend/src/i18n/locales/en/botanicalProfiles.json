@@ -172,5 +172,10 @@
   "knownFacts.nativeRangePart": "part: {areas}",
   "knownFacts.nativeRangePartUnnamed": "part",
   "knownFacts.viewOnMap": "View on map",
-  "knownFacts.review": "Add or review"
+  "knownFacts.review": "Add or review",
+  "nativeRange.introducedIn": "Introduced in ({count})",
+  "nativeRange.introducedUnplaced": "Also listed by Kew (areas spanning countries): {areas}",
+  "nativeRange.showAllIntroduced": "Show all ({count})",
+  "nativeRange.showFewerIntroduced": "Show fewer",
+  "nativeRange.kewAttribution": "Source: Royal Botanic Gardens, Kew (WCVP v{version}, CC BY 3.0)"
 }

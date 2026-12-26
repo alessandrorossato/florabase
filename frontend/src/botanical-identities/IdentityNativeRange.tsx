@@ -8,6 +8,10 @@ import {
   NativeCoverageMap,
   type GeometryState,
 } from "../native-ranges/NativeCoverageMap";
+import {
+  getWcvpKewData,
+  type KewIdentityDataResponse,
+} from "../botanical-profiles/enrichment-api";
 import { recordCategories } from "../saved-views/state";
 import "../native-ranges/native-ranges.css";
 import { getT } from "../i18n";
@@ -28,6 +32,11 @@ export function IdentityNativeRange({ id }: { id: string }) {
   const [geometry, setGeometry] = useState<GeometryState>({
     status: "loading",
   });
+  const [kewData, setKewData] = useState<KewIdentityDataResponse | null>(null);
+  const [introducedExpandedId, setIntroducedExpandedId] = useState<
+    string | null
+  >(null);
+  const introducedExpanded = introducedExpandedId === id;
   useEffect(() => {
     const controller = new AbortController();
     if (authorized) {
@@ -70,6 +79,22 @@ export function IdentityNativeRange({ id }: { id: string }) {
       controller.abort();
     };
   }, [authorized, capability, id, attempt, sessionExpired]);
+
+  useEffect(() => {
+    if (!authorized) return;
+    const controller = new AbortController();
+    void getWcvpKewData(id, capability, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setKewData(data);
+      })
+      .catch(() => {
+        // Failure here never hides the recorded native range.
+        if (!controller.signal.aborted) setKewData(null);
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [authorized, capability, id, attempt]);
   function retry() {
     setResult(null);
     setGeometry({ status: "loading" });
@@ -91,12 +116,19 @@ export function IdentityNativeRange({ id }: { id: string }) {
       <p role="status">{t("identityNativeRange.loadingNativeRangeEvidence")}</p>
     );
   const data = result.data;
+  const introducedCountries = kewData?.available
+    ? (kewData.introduced_countries ?? [])
+    : [];
+  const unplacedIntroduced = kewData?.available
+    ? (kewData.unplaced_introduced_areas ?? [])
+    : [];
+  const hasAnyCoverage = data.total > 0 || introducedCountries.length > 0;
   return (
     <section
       className="native-ranges identity-native-preview"
       aria-label={t("identityNativeRange.identityNativeRangeEvidence")}
     >
-      {data.total === 0 ? (
+      {!hasAnyCoverage ? (
         <p>{t("identityNativeRange.noStructuredNativeRangeIs")}</p>
       ) : (
         <>
@@ -109,6 +141,11 @@ export function IdentityNativeRange({ id }: { id: string }) {
                 ...territory,
                 identity_ids: [id],
               }))}
+              introducedTerritories={introducedCountries.map((country) => ({
+                source_code: country.source_code,
+                name: country.geographic_place_name,
+                areas: country.source_areas ?? [],
+              }))}
               identities={[data.identity]}
               comparisonIds={[id]}
               scopeLabel={t("identityNativeRange.currentBotanicalIdentity")}
@@ -117,19 +154,88 @@ export function IdentityNativeRange({ id }: { id: string }) {
               retry={retry}
             />
           </MapWorkspace>
-          <h4>{t("identityNativeRange.recordedAreas")}</h4>
-          <ul>
-            {data.ranges.map((range) => (
-              <li key={range.id}>{range.display_path}</li>
-            ))}
-          </ul>
-          {data.total > data.ranges.length && (
-            <p>
-              {t("identityNativeRange.showingOfRecordedAreasOpen", {
-                length: data.ranges.length,
-                total: data.total,
-              })}
-            </p>
+          {data.total > 0 && (
+            <>
+              <h4>{t("identityNativeRange.recordedAreas")}</h4>
+              <ul>
+                {data.ranges.map((range) => (
+                  <li key={range.id}>{range.display_path}</li>
+                ))}
+              </ul>
+              {data.total > data.ranges.length && (
+                <p>
+                  {t("identityNativeRange.showingOfRecordedAreasOpen", {
+                    length: data.ranges.length,
+                    total: data.total,
+                  })}
+                </p>
+              )}
+            </>
+          )}
+          {(introducedCountries.length > 0 ||
+            unplacedIntroduced.length > 0) && (
+            <div className="introduced-range">
+              <h4>
+                {t("identityNativeRange.introducedIn", {
+                  count: introducedCountries.length,
+                })}
+              </h4>
+              {introducedCountries.length > 0 && (
+                <>
+                  <ul>
+                    {(introducedExpanded
+                      ? introducedCountries
+                      : introducedCountries.slice(0, 12)
+                    ).map((country) => (
+                      <li key={country.geographic_place_id}>
+                        {country.geographic_place_path}
+                        {country.coverage === "part" &&
+                          (country.source_areas ?? []).length > 0 && (
+                            <>
+                              {" "}
+                              <small>
+                                ({(country.source_areas ?? []).join(", ")})
+                              </small>
+                            </>
+                          )}
+                      </li>
+                    ))}
+                  </ul>
+                  {introducedCountries.length > 12 && (
+                    <button
+                      type="button"
+                      className="ghost small"
+                      aria-expanded={introducedExpanded}
+                      onClick={() => {
+                        setIntroducedExpandedId((prev) =>
+                          prev === id ? null : id,
+                        );
+                      }}
+                    >
+                      {introducedExpanded
+                        ? t("identityNativeRange.showFewerIntroduced")
+                        : t("identityNativeRange.showAllIntroduced", {
+                            count: introducedCountries.length,
+                          })}
+                    </button>
+                  )}
+                </>
+              )}
+              {unplacedIntroduced.length > 0 && (
+                <p className="field-help">
+                  {t("identityNativeRange.introducedUnplaced", {
+                    areas: unplacedIntroduced.map((a) => a.name).join(", "),
+                  })}
+                </p>
+              )}
+              {kewData?.source?.version && (
+                <p className="field-help">
+                  {t("identityNativeRange.kewAttribution", {
+                    version: kewData.source.version,
+                  })}
+                </p>
+              )}
+            </div>
           )}
         </>
       )}

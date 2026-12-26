@@ -35,6 +35,7 @@ import {
   removeBotanicalNativeRange,
   type BotanicalNativeRangeResponse,
 } from "./api";
+import { getWcvpKewData, type KewIdentityDataResponse } from "./enrichment-api";
 import { getT } from "../i18n";
 import { botanicalProfilesCatalog } from "../i18n/catalogs/botanicalProfiles";
 const t = getT(botanicalProfilesCatalog);
@@ -94,6 +95,11 @@ export function BotanicalNativeRangeManager({
   const [areaPending, setAreaPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [focusPlaceId, setFocusPlaceId] = useState<string | null>(null);
+  const [kewData, setKewData] = useState<KewIdentityDataResponse | null>(null);
+  const [introducedExpandedId, setIntroducedExpandedId] = useState<
+    string | null
+  >(null);
+  const introducedExpanded = introducedExpandedId === identityId;
   const focusSelector = () => {
     document.getElementById(`native-range-place-${identityId}`)?.focus();
   };
@@ -122,6 +128,22 @@ export function BotanicalNativeRangeManager({
       controller.abort();
     };
   }, [authorized, capability, sessionExpired, identityId, attempt]);
+
+  useEffect(() => {
+    if (!authorized) return;
+    const controller = new AbortController();
+    void getWcvpKewData(identityId, capability, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setKewData(data);
+      })
+      .catch(() => {
+        // Failure here never hides the recorded native range.
+        if (!controller.signal.aborted) setKewData(null);
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [authorized, capability, identityId, attempt]);
 
   useEffect(() => {
     if (mutation.status === "error") feedbackRef.current?.focus();
@@ -402,6 +424,86 @@ export function BotanicalNativeRangeManager({
               </FormLayout>
             </>
           )}
+          {(() => {
+            const introducedCountries = kewData?.available
+              ? (kewData.introduced_countries ?? [])
+              : [];
+            const unplacedIntroduced = kewData?.available
+              ? (kewData.unplaced_introduced_areas ?? [])
+              : [];
+            if (
+              !kewData?.available ||
+              (introducedCountries.length === 0 &&
+                unplacedIntroduced.length === 0)
+            ) {
+              return null;
+            }
+            return (
+              <div className="introduced-range">
+                <h5>
+                  {t("nativeRange.introducedIn", {
+                    count: introducedCountries.length,
+                  })}
+                </h5>
+                {introducedCountries.length > 0 && (
+                  <>
+                    <ul className="introduced-range__list">
+                      {(introducedExpanded
+                        ? introducedCountries
+                        : introducedCountries.slice(0, 12)
+                      ).map((country) => (
+                        <li key={country.geographic_place_id}>
+                          <span>{country.geographic_place_path}</span>
+                          {country.coverage === "part" && (
+                            <>
+                              {" "}
+                              <PartOfCountry
+                                areas={country.source_areas ?? null}
+                              />
+                            </>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {introducedCountries.length > 12 && (
+                      <button
+                        type="button"
+                        className="ghost small"
+                        aria-expanded={introducedExpanded}
+                        onClick={() => {
+                          setIntroducedExpandedId((prev) =>
+                            prev === identityId ? null : identityId,
+                          );
+                        }}
+                      >
+                        {introducedExpanded
+                          ? t("nativeRange.showFewerIntroduced")
+                          : t("nativeRange.showAllIntroduced", {
+                              count: introducedCountries.length,
+                            })}
+                      </button>
+                    )}
+                  </>
+                )}
+                {unplacedIntroduced.length > 0 && (
+                  <p className="field-help">
+                    {t("nativeRange.introducedUnplaced", {
+                      areas: unplacedIntroduced
+                        .map((item) => item.name)
+                        .join(", "),
+                    })}
+                  </p>
+                )}
+                {kewData.source?.version && (
+                  <p className="field-help">
+                    {t("nativeRange.kewAttribution", {
+                      version: kewData.source.version,
+                    })}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
           <InfoDisclosure
             label={t("botanicalNativeRangeManager.aboutNativeRange")}
           >
