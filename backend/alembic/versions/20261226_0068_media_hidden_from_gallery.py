@@ -21,8 +21,8 @@ def upgrade() -> None:
         "media_assets",
         sa.Column("hidden_from_gallery", sa.Boolean(), nullable=False, server_default=sa.false()),
     )
-    # Same rule as new images: those used only on suppliers are mostly logos. An image that is also
-    # on another record, or is an identity's cover, stays in the gallery.
+    # Images used only on suppliers are mostly logos, like the new ones added there. An image that
+    # is also on another record, or is an identity's cover, stays in the gallery.
     op.execute(
         sa.text(
             """

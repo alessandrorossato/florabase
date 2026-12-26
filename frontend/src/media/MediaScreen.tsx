@@ -15,7 +15,14 @@ import type { DirectorySort } from "../components/directorySort";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from "react";
 import { useAuth } from "../auth/context";
 import {
   activeCsrfToken,
@@ -485,6 +492,13 @@ export function MediaScreen({
     }
     return subscribeMediaRoute(clearRouteOverlays);
   }, []);
+  const focusHeading = useCallback(() => {
+    const heading = document.getElementById(headingId);
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  }, [headingId]);
   // Hiding a photo takes its tile away, and the closed preview had given it the focus.
   const leftGallery = useRef<string | null>(null);
   useEffect(() => {
@@ -493,12 +507,8 @@ export function MediaScreen({
     leftGallery.current = null;
     if (document.activeElement && document.activeElement !== document.body)
       return;
-    const heading = document.getElementById(headingId);
-    if (heading) {
-      heading.tabIndex = -1;
-      heading.focus();
-    }
-  }, [headingId, page]);
+    focusHeading();
+  }, [focusHeading, page]);
   const token = activeCsrfToken(auth.state);
   function refresh(message: string) {
     setError(null);
@@ -547,6 +557,7 @@ export function MediaScreen({
   function showHidden() {
     setVisibility("hidden");
     changeFilters();
+    focusHeading();
   }
   async function action(run: () => Promise<void>, message: string) {
     if (pending) return;
@@ -1365,8 +1376,12 @@ export function MediaScreen({
             refresh(t("mediaScreen.localCopySaved"));
           }}
           onVisibility={(hidden) => {
-            leftGallery.current = selected.id;
-            setSelected(null);
+            // A slow answer must not close the preview of another photo opened since.
+            const changed = selected.id;
+            leftGallery.current = changed;
+            setSelected((current) =>
+              current?.id === changed ? null : current,
+            );
             refresh(
               hidden
                 ? t("mediaScreen.photoHidden")

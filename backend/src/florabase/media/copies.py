@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from starlette.datastructures import Headers
 
 from florabase.attachments.model import Attachment, AttachmentState
-from florabase.attachments.storage import AttachmentStorage, AttachmentStorageError
+from florabase.attachments.storage import AttachmentStorage, AttachmentStorageError, StoredUpload
 from florabase.collection_photos.model import MediaAsset
 from florabase.core.config import get_settings
 from florabase.media.fetch import fetch_image
@@ -65,6 +65,41 @@ def _external(database: Session, asset_id: UUID) -> MediaAsset:
     return asset
 
 
+def fetch_upload(storage: AttachmentStorage, image_url: str) -> UploadFile:
+    payload, media_type = fetch_image(image_url, storage.max_bytes, get_settings().online_contact)
+    return UploadFile(
+        file=BytesIO(payload),
+        filename="external-image."
+        + {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[media_type],
+        headers=Headers({"content-type": media_type}),
+    )
+
+
+def attach_new_copy(
+    database: Session, storage: AttachmentStorage, asset: MediaAsset, stored: StoredUpload
+) -> Attachment:
+    """Give an asset of the open transaction its first copy; the caller commits or cleans up."""
+    attachment = Attachment(
+        id=uuid7(),
+        storage_key=stored.storage_key,
+        original_filename=stored.original_filename,
+        media_type=stored.media_type,
+        byte_size=stored.byte_size,
+        sha256=stored.sha256,
+        state=AttachmentState.ACTIVE,
+    )
+    with Image.open(stored.path) as image:
+        width, height = image.size
+    database.add(attachment)
+    database.flush()
+    asset_thumbnail(storage, asset, attachment)
+    asset.attachment_id = attachment.id
+    asset.fetched_at = datetime.now(UTC)
+    asset.width, asset.height = width, height
+    database.flush()
+    return attachment
+
+
 def save_copy(
     database: Session, storage: AttachmentStorage, asset_id: UUID, *, refresh: bool
 ) -> None:
@@ -77,16 +112,7 @@ def save_copy(
             "media_copy_exists", "A local copy is already saved. Use Refresh local copy."
         )
     assert asset.image_url is not None
-    payload, media_type = fetch_image(
-        asset.image_url, storage.max_bytes, get_settings().online_contact
-    )
-    upload = UploadFile(
-        file=BytesIO(payload),
-        filename="external-image."
-        + {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[media_type],
-        headers=Headers({"content-type": media_type}),
-    )
-    stored = storage.store_upload(upload)
+    stored = storage.store_upload(fetch_upload(storage, asset.image_url))
     attachment = Attachment(
         id=uuid7(),
         storage_key=stored.storage_key,

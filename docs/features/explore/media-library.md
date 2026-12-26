@@ -127,8 +127,9 @@ Guarded asset deletion is visually separate and unavailable while references rem
   page (`PATCH /media-assets/{id}` with `hidden_from_gallery`). The **Gallery** filter shows the hidden
   ones, and a line above the photos says how many match the current search.
   - An image added on a supplier's page starts hidden, because it is mostly a logo. An image added in
-    Media and linked to a supplier later stays as it is.
-  - Migration `20261226_0068` applied the same rule once: it hid the images linked to suppliers only.
+    Media and linked to a supplier later stays as it is. Links never change the choice afterwards: an
+    image added on a supplier's page and then linked to a plant stays hidden until someone shows it.
+  - Migration `20261226_0068` applied a similar rule once to the existing images: it hid the images linked to suppliers only.
     One that is also on another record, or is an identity's cover, stayed in the gallery.
   - `GET /media-assets` takes `visibility` (`shown`, `hidden`, `all`; default `all`) and answers with
     `hidden_total`, the hidden matches of the same search and filters.
@@ -166,6 +167,10 @@ not stored locally from local copy saved; detail records the saved UTC date. **R
 explicitly fetches the canonical URL and replaces the snapshot and derivatives; a failed fetch,
 decode or derivative preparation preserves the previous copy. **Remove local copy** confirms removal
 of saved bytes only and retains URL, attribution, links, captions/order, primary selections and covers.
+A new identity cover from an address is saved together with its image: when the download fails, the
+form says so and neither the cover nor a MediaAsset is stored (`save_local_copy` in
+`PUT /botanical-identities/{id}/cover-image/external`). Without `save_local_copy` the API still stores
+the link alone, as before.
 An absent copy leaves a placeholder and **Save local copy**. Identity covers follow
 the same rule on every page: a cover that is still only a link is never loaded from its host.
 

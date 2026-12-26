@@ -1919,7 +1919,7 @@ describe("hiding photos from the gallery (MEDIA-HIDE-001)", () => {
         }
         return Promise.resolve(json({ ...detail(), ...found }));
       }
-      const visibility = url.searchParams.get("visibility");
+      const visibility = url.searchParams.get("visibility") ?? "all";
       const items = assets.filter(
         (item) =>
           visibility === "all" ||
@@ -1971,6 +1971,10 @@ describe("hiding photos from the gallery (MEDIA-HIDE-001)", () => {
 
     await user.click(
       screen.getByRole("button", { name: "Show 1 hidden photo" }),
+    );
+    // The pressed button is gone; the keyboard goes on from the heading.
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1 }),
     );
     await user.click(
       await screen.findByRole("link", {
@@ -2051,14 +2055,8 @@ describe("hiding photos from the gallery (MEDIA-HIDE-001)", () => {
         onLinked={vi.fn()}
       />,
     );
-    const calls = vi.mocked(globalThis.fetch).mock.calls;
-    await waitFor(() => {
-      expect(calls.some(([url]) => requestUrl(url).includes("limit="))).toBe(
-        true,
-      );
-    });
-    expect(calls.map(([url]) => requestUrl(url)).join()).not.toContain(
-      "visibility",
+    expect((await screen.findAllByText(/Seller logo/)).length).toBeGreaterThan(
+      0,
     );
   });
 });

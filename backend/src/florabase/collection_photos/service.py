@@ -502,17 +502,30 @@ def set_external_identity_cover(
     botanical_identity_id: UUID,
     payload: ExternalCoverWrite,
 ) -> ExternalCoverResponse:
+    from florabase.media.copies import attach_new_copy, fetch_upload
     from florabase.media.schemas import ExternalAssetCreate
-    from florabase.media.service import create_external_asset
+    from florabase.media.service import create_external_asset, delete_thumbnail
 
-    require_botanical_identity(database, botanical_identity_id, lock=True)
-    row = get_identity_cover(database, botanical_identity_id, lock=True)
-    asset = create_external_asset(
-        database,
-        ExternalAssetCreate(**payload.model_dump(exclude={"privacy_acknowledged"})),
-        commit=False,
-    )
+    # Fetched before anything is written or locked: a dead link must leave no asset behind.
+    stored = None
+    if payload.save_local_copy:
+        require_botanical_identity(database, botanical_identity_id)
+        stored = storage.store_upload(fetch_upload(storage, payload.image_url))
+    asset = None
+    attachment = None
     try:
+        require_botanical_identity(database, botanical_identity_id, lock=True)
+        row = get_identity_cover(database, botanical_identity_id, lock=True)
+        asset = create_external_asset(
+            database,
+            ExternalAssetCreate(
+                **payload.model_dump(exclude={"privacy_acknowledged", "save_local_copy"})
+            ),
+            commit=False,
+        )
+        asset_id = asset.id
+        if stored is not None:
+            attachment = attach_new_copy(database, storage, asset, stored)
         cover = (
             row[0]
             if row
@@ -527,10 +540,20 @@ def set_external_identity_cover(
         database.commit()
     except Exception as error:
         database.rollback()
+        if stored is not None:
+            with suppress(AttachmentStorageError):
+                storage.delete_file(stored.storage_key)
+            if asset is not None:
+                with suppress(AttachmentStorageError):
+                    delete_thumbnail(
+                        storage, MediaAsset(id=asset_id), Attachment(sha256=stored.sha256)
+                    )
+        if isinstance(error, (CollectionPhotoError, AttachmentStorageError)):
+            raise
         raise CollectionPhotoError(
             "cover_metadata_write_failed", "Could not save the external cover reference"
         ) from error
-    return cast(ExternalCoverResponse, cover_response(cover, None))
+    return cast(ExternalCoverResponse, cover_response(cover, attachment))
 
 
 def delete_identity_cover(

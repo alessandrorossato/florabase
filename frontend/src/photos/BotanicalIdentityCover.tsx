@@ -70,6 +70,19 @@ const coverErrorSpec: FormErrorSpec = {
   },
   fallback: t("botanicalIdentityCover.florabaseCouldNotSaveThis"),
 };
+const badAddress = t("botanicalIdentityCover.addressIsNotAnImage");
+const externalErrorSpec: FormErrorSpec = {
+  ...coverErrorSpec,
+  codes: {
+    external_fetch_failed: "image_url",
+    invalid_image: "image_url",
+    unsafe_image_dimensions: "image_url",
+    unsupported_media_type: "image_url",
+    empty_attachment: "image_url",
+    attachment_too_large: "image_url",
+  },
+  codeMessages: { ...coverErrorSpec.codeMessages, invalid_image: badAddress },
+};
 
 export function BotanicalIdentityCover({
   identityId,
@@ -208,6 +221,8 @@ export function BotanicalIdentityCover({
               source_url: field("source_url") || field("image_url"),
               // Required by the API; the browser no longer contacts the image host.
               privacy_acknowledged: true,
+              // An image that cannot be downloaded saves nothing, so no dead photo is left.
+              save_local_copy: true,
             },
             csrfToken,
             capability,
@@ -217,9 +232,6 @@ export function BotanicalIdentityCover({
       setEditor(null);
       setCoverDirty(false);
       setNotice(t("botanicalIdentityCover.coverImageWasSaved"));
-      if (editor === "external" && saved.media_asset_id) {
-        await copyCover(saved.media_asset_id);
-      }
     } catch (saveFailure: unknown) {
       if (isExpectedAuthCancellation(saveFailure)) return;
       if (saveFailure instanceof ApiError && saveFailure.status === 401) {
@@ -228,7 +240,7 @@ export function BotanicalIdentityCover({
       }
       setErrors(
         formErrorsFrom(saveFailure, {
-          ...coverErrorSpec,
+          ...(editor === "external" ? externalErrorSpec : coverErrorSpec),
           // Without a page URL the image URL is sent twice; it is one mistake.
           aliases: field("source_url")
             ? undefined
@@ -243,7 +255,7 @@ export function BotanicalIdentityCover({
     }
   }
 
-  /** Store the external cover in Florabase; the cover itself is already saved. */
+  /** Store the image of an older cover that was saved as a link only. */
   async function copyCover(mediaAssetId: string) {
     setPending(true);
     try {

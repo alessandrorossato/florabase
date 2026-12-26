@@ -8597,6 +8597,11 @@
             "title": "Privacy Acknowledged",
             "type": "boolean"
           },
+          "save_local_copy": {
+            "default": false,
+            "title": "Save Local Copy",
+            "type": "boolean"
+          },
           "source_url": {
             "maxLength": 2048,
             "title": "Source Url",

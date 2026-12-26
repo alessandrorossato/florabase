@@ -51,6 +51,9 @@ to know.
   (including values that already begin with an apostrophe before one of those signs, while ordinary
   leading apostrophes like `'Borlotto'` stay untouched). The CSV format guide now documents all
   eight kinds, `shipping_cost`, `IMPORT-003` columns, and all six Location usage scopes.
+- **A cover link that does not work no longer leaves a dead photo:** when the image at the address cannot be
+  downloaded, the form says why, stays open to correct it, and saves nothing in Media. The previous cover
+  stays in place.
 - **Buttons on phones:** the light or dark choice uses icons and no longer wraps, **Field capture** links
   look like buttons again, and small touch targets are larger.
 - **Today no longer goes blank after an update:** on a device where What's New, the guided tour and the

@@ -7363,6 +7363,11 @@ export interface components {
              * @constant
              */
             privacy_acknowledged: true;
+            /**
+             * Save Local Copy
+             * @default false
+             */
+            save_local_copy: boolean;
             /** Source Url */
             source_url: string;
         };

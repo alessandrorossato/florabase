@@ -73,34 +73,25 @@ afterEach(() => {
 
 test("a new external cover is stored without a privacy step and shown from the stored copy", async () => {
   const assetId = "01900000-0000-7000-8000-000000000603";
-  let saved = false;
   const requests: string[] = [];
   const fetch = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation((input, init) => {
       const path = input as string;
       requests.push(`${init?.method ?? "GET"} ${path}`);
-      if (path.endsWith("/save-local-copy")) {
-        saved = true;
-        return Promise.resolve(json({ id: assetId }));
-      }
       if (path.endsWith("/cover-image/external"))
-        return Promise.resolve(json({ ...external, media_asset_id: assetId }));
+        return Promise.resolve(
+          json({
+            ...external,
+            media_asset_id: assetId,
+            content_url: "/api/v1/attachments/snapshot/content",
+          }),
+        );
       if (path.endsWith("/content"))
         return Promise.resolve(
           new Response(new Blob(["img"], { type: "image/png" })),
         );
-      return Promise.resolve(
-        json(
-          saved
-            ? {
-                ...external,
-                media_asset_id: assetId,
-                content_url: "/api/v1/attachments/snapshot/content",
-              }
-            : null,
-        ),
-      );
+      return Promise.resolve(json(null));
     });
   const user = userEvent.setup();
   renderCover();
@@ -125,9 +116,7 @@ test("a new external cover is stored without a privacy step and shown from the s
     name: "Representative image for Passiflora edulis",
   });
   expect(image.getAttribute("src")).toMatch(/^blob:/);
-  expect(requests).toContain(
-    `POST /api/v1/media-assets/${assetId}/save-local-copy`,
-  );
+  expect(requests.join()).not.toContain("save-local-copy");
   expect(requests.every((request) => request.includes(" /api/v1/"))).toBe(true);
   const write = fetch.mock.calls.find(([input]) =>
     (input as string).endsWith("/cover-image/external"),
@@ -135,6 +124,7 @@ test("a new external cover is stored without a privacy step and shown from the s
   expect(JSON.parse(write?.[1]?.body as string)).toMatchObject({
     image_url: external.image_url,
     source_url: external.source_url,
+    save_local_copy: true,
   });
   expect(screen.getByText("Ada Example")).toBeVisible();
   expect(screen.getByRole("link", { name: "Source" })).toHaveAttribute(
@@ -381,16 +371,31 @@ test("cover draft dismissal and source switching require explicit discard while 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-test("featured cover saves an external image locally by default and offers the copy when missing", async () => {
+test("an address that cannot be downloaded saves nothing and can be corrected in place", async () => {
   const assetId = "01900000-0000-7000-8000-000000000603";
-  const saved = { ...external, media_asset_id: assetId, content_url: null };
   const calls: string[] = [];
+  let working = false;
   vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const url = typeof input === "string" ? input : (input as Request).url;
     calls.push(`${init?.method ?? "GET"} ${url}`);
-    if (url.endsWith("/save-local-copy")) return Promise.resolve(json({}, 502));
     if (url.endsWith("/cover-image/external"))
-      return Promise.resolve(json(saved));
+      return Promise.resolve(
+        working
+          ? json({
+              ...external,
+              media_asset_id: assetId,
+              content_url: "/api/v1/attachments/snapshot/content",
+            })
+          : json(
+              {
+                detail: {
+                  code: "external_fetch_failed",
+                  message: "The external image is unavailable. Try again.",
+                },
+              },
+              422,
+            ),
+      );
     if (url.endsWith("/cover-image")) return Promise.resolve(json(null));
     return Promise.resolve(new Response(new Blob(["img"]), { status: 200 }));
   });
@@ -410,31 +415,20 @@ test("featured cover saves an external image locally by default and offers the c
   );
   await user.click(screen.getByRole("button", { name: "Use external image" }));
   const dialog = screen.getByRole("dialog", { name: "Set identity cover" });
-  expect(
-    within(dialog).queryByRole("checkbox", {
-      name: "Save a local copy in Florabase",
-    }),
-  ).toBeNull();
-  expect(within(dialog).queryByLabelText(/attribution/i)).toBeNull();
-  expect(within(dialog).queryByLabelText(/licence/i)).toBeNull();
-  await user.type(within(dialog).getByLabelText("Image URL"), saved.image_url);
-  await user.type(
-    within(dialog).getByLabelText("Source/page URL"),
-    saved.source_url,
-  );
+  const address = within(dialog).getByLabelText("Image URL");
+  await user.type(address, "https://images.example.test/dead.jpg");
   await user.click(within(dialog).getByRole("button", { name: "Save cover" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    /saved as an external reference/,
-  );
-  expect(calls).toContain(
-    `POST /api/v1/media-assets/${assetId}/save-local-copy`,
-  );
-  expect(screen.getByText("Not saved locally")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Save local copy" })).toBeEnabled();
-  expect(screen.getByRole("link", { name: "Open media" })).toHaveAttribute(
-    "href",
-    `#/media/${assetId}`,
-  );
+  await expectInvalidField(address, /external image is unavailable/);
+  expect(address).toHaveValue("https://images.example.test/dead.jpg");
+  expect(screen.queryByText("Not saved locally")).toBeNull();
+
+  working = true;
+  await user.clear(address);
+  await user.type(address, external.image_url);
+  await user.click(within(dialog).getByRole("button", { name: "Save cover" }));
+  expect(await screen.findByText("Cover image was saved.")).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(calls.join()).not.toContain("save-local-copy");
 });
 
 test("integrated Manage cover menu closes on outside tap, Escape, and phone Back with focus return", async () => {
