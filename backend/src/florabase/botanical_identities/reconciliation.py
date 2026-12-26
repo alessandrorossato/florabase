@@ -290,7 +290,7 @@ def _split_gbif_scientific_name(raw_name: str) -> tuple[str, str | None]:
     return canonical, authorship
 
 
-def _historical_name_response(entry: BotanicalIdentityName) -> IdentityHistoricalNameResponse:
+def historical_name_response(entry: BotanicalIdentityName) -> IdentityHistoricalNameResponse:
     return IdentityHistoricalNameResponse(
         id=entry.id,
         scientific_name=entry.scientific_name,
@@ -897,7 +897,7 @@ def inspect_reconciliation(
             )
         )
     )
-    former_names = [_historical_name_response(row) for row in former_rows]
+    former_names = [historical_name_response(row) for row in former_rows]
     initial_row = next((row for row in former_rows if row.status_kind == "initial_recorded"), None)
     original_scientific_name = (
         initial_row.scientific_name if initial_row is not None else identity.scientific_name

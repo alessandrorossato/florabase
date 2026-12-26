@@ -191,6 +191,8 @@ def test_demo_readonly_neutral_session_empty_devices_and_thumbnail_headers(tmp_p
             "device-auth",
             "field-capture",
             "field-capture-drafts",
+            "offline-actions",
+            "offline-details",
             "demo-readonly",
         ]
 
@@ -483,6 +485,8 @@ DEMO_GET_ROUTE_CLASSIFICATIONS: dict[str, str] = {
     "/api/v1/media-assets/{asset_id}": "public_read",
     "/api/v1/media-assets/{asset_id}/thumbnail": "demo_thumbnail",
     "/api/v1/media-targets/{target_type}": "public_read",
+    "/api/v1/offline-actions/by-key/{key}": "demo_blocked",
+    "/api/v1/offline/details": "public_read",
     "/api/v1/openapi-public.json": "public_read",
     "/api/v1/orders": "public_read",
     "/api/v1/orders/{order_id}": "public_read",

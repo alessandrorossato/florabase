@@ -5425,6 +5425,8 @@
                 "device-auth",
                 "field-capture",
                 "field-capture-drafts",
+                "offline-actions",
+                "offline-details",
                 "demo-readonly"
               ],
               "type": "string"

@@ -1,4 +1,4 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import Any, cast
@@ -148,6 +148,18 @@ def get_link(database: Session, identity_id: UUID) -> ExternalTaxonLink | None:
         # It can have changed since it was read: lookups keep the session open while they wait.
         .execution_options(populate_existing=True)
     )
+
+
+def links_of(database: Session, identity_ids: Sequence[UUID]) -> dict[UUID, ExternalTaxonLink]:
+    return {
+        link.botanical_identity_id: link
+        for link in database.scalars(
+            select(ExternalTaxonLink).where(
+                ExternalTaxonLink.botanical_identity_id.in_(identity_ids),
+                ExternalTaxonLink.provider == "gbif",
+            )
+        )
+    }
 
 
 def link_outdated(link: ExternalTaxonLink, identity: BotanicalIdentity) -> bool:

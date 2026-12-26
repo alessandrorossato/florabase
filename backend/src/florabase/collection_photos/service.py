@@ -1,4 +1,5 @@
 import warnings
+from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -12,7 +13,6 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, contains_eager
-from sqlalchemy.sql.elements import ColumnElement
 
 from florabase.attachments.model import Attachment, AttachmentState
 from florabase.attachments.storage import AttachmentStorage, AttachmentStorageError
@@ -100,14 +100,6 @@ def _target_values(target_type: TargetType, target_id: UUID) -> dict[str, UUID]:
     return {TARGET_MODELS[target_type][1]: target_id}
 
 
-def _target_filter(
-    model: type[LocalCollectionPhoto] | type[ExternalImageReference],
-    target_type: TargetType,
-    target_id: UUID,
-) -> ColumnElement[bool]:
-    return cast(ColumnElement[bool], getattr(model, TARGET_MODELS[target_type][1]) == target_id)
-
-
 def local_response(photo: LocalCollectionPhoto, attachment: Attachment) -> LocalPhotoResponse:
     active = attachment.state == AttachmentState.ACTIVE
     return LocalPhotoResponse(
@@ -130,24 +122,37 @@ def list_photos(
     database: Session, target_type: TargetType, target_id: UUID
 ) -> list[LocalPhotoResponse | ExternalImageReference]:
     require_target(database, target_type, target_id)
+    return photos_of(database, target_type, [target_id])[target_id]
+
+
+def photos_of(
+    database: Session, target_type: TargetType, target_ids: Sequence[UUID]
+) -> dict[UUID, list[LocalPhotoResponse | ExternalImageReference]]:
+    """The photos of several records of one kind, in the order each record shows them."""
+    column = TARGET_MODELS[target_type][1]
     local_rows = database.execute(
         select(LocalCollectionPhoto, Attachment)
         .join(MediaAsset, MediaAsset.id == LocalCollectionPhoto.media_asset_id)
         .options(contains_eager(LocalCollectionPhoto.media_asset))
         .join(Attachment, Attachment.id == MediaAsset.attachment_id)
-        .where(_target_filter(LocalCollectionPhoto, target_type, target_id))
+        .where(getattr(LocalCollectionPhoto, column).in_(target_ids))
     ).all()
     external = database.scalars(
         select(ExternalImageReference)
         .join(MediaAsset, MediaAsset.id == ExternalImageReference.media_asset_id)
         .options(contains_eager(ExternalImageReference.media_asset))
-        .where(_target_filter(ExternalImageReference, target_type, target_id))
+        .where(getattr(ExternalImageReference, column).in_(target_ids))
     ).all()
-    combined: list[LocalPhotoResponse | ExternalImageReference] = [
-        *(local_response(photo, attachment) for photo, attachment in local_rows),
-        *external,
-    ]
-    return sorted(combined, key=lambda item: (item.display_order, item.created_at, item.id))
+    found: dict[UUID, list[LocalPhotoResponse | ExternalImageReference]] = {
+        target_id: [] for target_id in target_ids
+    }
+    for photo, attachment in local_rows:
+        found[getattr(photo, column)].append(local_response(photo, attachment))
+    for reference in external:
+        found[getattr(reference, column)].append(reference)
+    for items in found.values():
+        items.sort(key=lambda item: (item.display_order, item.created_at, item.id))
+    return found
 
 
 def upload_local_photo(
@@ -362,6 +367,19 @@ def get_identity_cover(
         statement = statement.with_for_update(of=BotanicalIdentityCoverImage)
     row = database.execute(statement).one_or_none()
     return None if row is None else (row[0], row[1])
+
+
+def identity_covers(
+    database: Session, identity_ids: Sequence[UUID]
+) -> dict[UUID, tuple[BotanicalIdentityCoverImage, Attachment | None]]:
+    rows = database.execute(
+        select(BotanicalIdentityCoverImage, Attachment)
+        .join(MediaAsset, MediaAsset.id == BotanicalIdentityCoverImage.media_asset_id)
+        .options(contains_eager(BotanicalIdentityCoverImage.media_asset))
+        .outerjoin(Attachment, Attachment.id == MediaAsset.attachment_id)
+        .where(BotanicalIdentityCoverImage.botanical_identity_id.in_(identity_ids))
+    )
+    return {cover.botanical_identity_id: (cover, attachment) for cover, attachment in rows}
 
 
 def cover_response(

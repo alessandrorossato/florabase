@@ -1083,10 +1083,13 @@
         "frontend/src/field-capture/"
       ],
       "backend": [
-        "backend/tests/test_field_captures.py"
+        "backend/tests/test_field_captures.py",
+        "backend/tests/test_offline_actions.py"
       ],
       "integration": [
-        "backend/tests/integration/test_field_captures.py"
+        "backend/tests/integration/test_field_captures.py",
+        "backend/tests/integration/test_offline_actions.py",
+        "backend/tests/integration/test_offline_details.py"
       ],
       "frontend": [],
       "affects": [
@@ -1771,6 +1774,16 @@
     {
       "prefix": "backend/src/florabase/entry/",
       "scope": "entry-flow",
+      "layer": "backend"
+    },
+    {
+      "prefix": "backend/src/florabase/offline_actions/",
+      "scope": "field-captures",
+      "layer": "backend"
+    },
+    {
+      "prefix": "backend/src/florabase/offline_details/",
+      "scope": "field-captures",
       "layer": "backend"
     },
     {

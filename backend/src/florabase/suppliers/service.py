@@ -1,3 +1,4 @@
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -110,14 +111,20 @@ def _require_geographic_place(database: Session, place_id: UUID | None) -> None:
 
 
 def supplier_place_path(database: Session, place_id: UUID | None) -> str | None:
-    if place_id is None:
-        return None
-    places = list_geographic_places(database)
-    by_id = {place.id: place for place in places}
-    place = by_id.get(place_id)
-    if place is None:
-        return None
-    return place_display_path(place, by_id)
+    return supplier_place_paths(database, {place_id}).get(place_id)
+
+
+def supplier_place_paths(
+    database: Session, place_ids: Collection[UUID | None]
+) -> dict[UUID | None, str]:
+    if not any(place_ids):
+        return {}
+    by_id = {place.id: place for place in list_geographic_places(database)}
+    return {
+        place_id: place_display_path(by_id[place_id], by_id)
+        for place_id in place_ids
+        if place_id in by_id
+    }
 
 
 def create_supplier(database: Session, payload: SupplierCreate) -> Supplier:
@@ -241,58 +248,95 @@ def _linked_plant_groups_statement() -> Select[tuple[PlantGroup, BotanicalIdenti
 
 
 def get_supplier_detail(database: Session, supplier: Supplier) -> SupplierDetailResponse:
+    return supplier_details(database, [supplier])[supplier.id]
+
+
+def supplier_details(
+    database: Session, suppliers: Sequence[Supplier]
+) -> dict[UUID, SupplierDetailResponse]:
+    """Several suppliers with the records that came from each."""
+    supplier_ids = [supplier.id for supplier in suppliers]
     counts = _count_expressions()
-    count_row = database.execute(
-        select(
-            counts.seed_lots_active,
-            counts.seed_lots_total,
-            counts.plants_active,
-            counts.plants_total,
-            counts.plant_groups_active,
-            counts.plant_groups_total,
-        ).where(Supplier.id == supplier.id)
-    ).one()
-    seed_rows = database.execute(
-        _linked_seed_lots_statement().where(SeedLot.supplier_id == supplier.id)
-    ).tuples()
-    plant_rows = database.execute(
-        _linked_plants_statement().where(Plant.supplier_id == supplier.id)
-    ).tuples()
-    group_rows = database.execute(
-        _linked_plant_groups_statement().where(PlantGroup.supplier_id == supplier.id)
-    ).tuples()
+    usage = {
+        supplier_id: _usage_counts((*values,))
+        for supplier_id, *values in database.execute(
+            select(
+                Supplier.id,
+                counts.seed_lots_active,
+                counts.seed_lots_total,
+                counts.plants_active,
+                counts.plants_total,
+                counts.plant_groups_active,
+                counts.plant_groups_total,
+            ).where(Supplier.id.in_(supplier_ids))
+        )
+    }
+    seed_lots: dict[UUID | None, list[SupplierSeedLotLink]] = {}
+    for lot, identity in database.execute(
+        _linked_seed_lots_statement().where(SeedLot.supplier_id.in_(supplier_ids))
+    ).tuples():
+        seed_lots.setdefault(lot.supplier_id, []).append(
+            SupplierSeedLotLink(
+                id=lot.id,
+                label=lot.label,
+                botanical_identity=_identity_summary(identity),
+                lifecycle=lot.lifecycle,
+                acquisition_date=_partial_date(lot, "acquisition_date"),
+            )
+        )
+    plants: dict[UUID | None, list[SupplierPlantLink]] = {}
+    for plant, identity in database.execute(
+        _linked_plants_statement().where(Plant.supplier_id.in_(supplier_ids))
+    ).tuples():
+        plants.setdefault(plant.supplier_id, []).append(
+            SupplierPlantLink(
+                id=plant.id,
+                label=plant.label,
+                botanical_identity=_identity_summary(identity),
+                lifecycle=plant.lifecycle,
+                collection_entry_date=_partial_date(plant, "collection_entry_date"),
+            )
+        )
+    plant_groups: dict[UUID | None, list[SupplierPlantGroupLink]] = {}
+    for group, identity in database.execute(
+        _linked_plant_groups_statement().where(PlantGroup.supplier_id.in_(supplier_ids))
+    ).tuples():
+        plant_groups.setdefault(group.supplier_id, []).append(
+            SupplierPlantGroupLink(
+                id=group.id,
+                label=group.label,
+                botanical_identity=_identity_summary(identity),
+                lifecycle=group.lifecycle,
+                collection_entry_date=_partial_date(group, "collection_entry_date"),
+            )
+        )
+    photos = primary_summaries(database, "supplier", supplier_ids)
+    paths = supplier_place_paths(database, {supplier.geographic_place_id for supplier in suppliers})
+    return {
+        supplier.id: SupplierDetailResponse(
+            primary_photo=photos.get(supplier.id),
+            **SupplierResponse.from_model(
+                supplier, geographic_place_path=paths.get(supplier.geographic_place_id)
+            ).model_dump(),
+            usage_counts=usage[supplier.id],
+            seed_lots=seed_lots.get(supplier.id, []),
+            plants=plants.get(supplier.id, []),
+            plant_groups=plant_groups.get(supplier.id, []),
+            recent_acquisitions=_recent_acquisitions(
+                seed_lots.get(supplier.id, []),
+                plants.get(supplier.id, []),
+                plant_groups.get(supplier.id, []),
+            ),
+        )
+        for supplier in suppliers
+    }
 
-    seed_lots = [
-        SupplierSeedLotLink(
-            id=record.id,
-            label=record.label,
-            botanical_identity=_identity_summary(identity),
-            lifecycle=record.lifecycle,
-            acquisition_date=_partial_date(record, "acquisition_date"),
-        )
-        for record, identity in seed_rows
-    ]
-    plants = [
-        SupplierPlantLink(
-            id=record.id,
-            label=record.label,
-            botanical_identity=_identity_summary(identity),
-            lifecycle=record.lifecycle,
-            collection_entry_date=_partial_date(record, "collection_entry_date"),
-        )
-        for record, identity in plant_rows
-    ]
-    plant_groups = [
-        SupplierPlantGroupLink(
-            id=record.id,
-            label=record.label,
-            botanical_identity=_identity_summary(identity),
-            lifecycle=record.lifecycle,
-            collection_entry_date=_partial_date(record, "collection_entry_date"),
-        )
-        for record, identity in group_rows
-    ]
 
+def _recent_acquisitions(
+    seed_lots: list[SupplierSeedLotLink],
+    plants: list[SupplierPlantLink],
+    plant_groups: list[SupplierPlantGroupLink],
+) -> list[SupplierRecentAcquisition]:
     recent: list[SupplierRecentAcquisition] = []
     for record_type, links, date_field in (
         ("seed_lot", seed_lots, "acquisition_date"),
@@ -321,18 +365,7 @@ def get_supplier_detail(database: Session, supplier: Supplier) -> SupplierDetail
             str(item.id),
         )
     )
-    return SupplierDetailResponse(
-        primary_photo=primary_summaries(database, "supplier", [supplier.id]).get(supplier.id),
-        **SupplierResponse.from_model(
-            supplier,
-            geographic_place_path=supplier_place_path(database, supplier.geographic_place_id),
-        ).model_dump(),
-        usage_counts=_usage_counts(tuple(count_row)),
-        seed_lots=seed_lots,
-        plants=plants,
-        plant_groups=plant_groups,
-        recent_acquisitions=recent[:5],
-    )
+    return recent[:5]
 
 
 def update_supplier(database: Session, supplier: Supplier, payload: SupplierUpdate) -> Supplier:

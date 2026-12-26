@@ -20,13 +20,12 @@ from florabase.auth.dependencies import (
 )
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_identities.schemas import format_identity_display_label
-from florabase.cuttings import service
+from florabase.cuttings import details, service
 from florabase.cuttings.model import (
     AttemptLifecycle,
     LotLifecycle,
     MaterialType,
     PropagationAttempt,
-    RootingObservation,
     SourceKind,
     VegetativeLot,
 )
@@ -34,8 +33,6 @@ from florabase.cuttings.schemas import (
     AttemptCreate,
     AttemptTransitionResponse,
     CuttingPropagationSummary,
-    CuttingQuantity,
-    EstablishedCutting,
     EstablishmentResponse,
     EstablishPlant,
     EstablishPlantGroup,
@@ -346,17 +343,7 @@ def create_lot(
 def get_lot(lot_id: UUID, _actor: Reader, database: Database) -> VegetativeLotDetail:
     with _domain_errors():
         lot = service.require_record(database, VegetativeLot, lot_id)
-        qualifier = current_qualifier_for_target(database, "vegetative_lot", lot.id)
-        attempts = database.scalars(
-            select(PropagationAttempt)
-            .where(PropagationAttempt.vegetative_lot_id == lot_id)
-            .order_by(PropagationAttempt.id.desc())
-        )
-        detail = VegetativeLotDetail(
-            **service.lot_response(lot, qualifier=qualifier).model_dump(),
-            attempts=[service.attempt_response(attempt) for attempt in attempts],
-        )
-        return acquisitions.decorate(database, "vegetative_lot", [detail])[0]
+        return details.lot_details(database, [lot])[lot.id]
 
 
 @router.put("/vegetative-lots/{lot_id}", operation_id="updateVegetativeLot")
@@ -464,30 +451,7 @@ def start_attempt(
 def get_attempt(attempt_id: UUID, _actor: Reader, database: Database) -> PropagationAttemptDetail:
     with _domain_errors():
         attempt = service.require_record(database, PropagationAttempt, attempt_id)
-        lot = service.require_record(database, VegetativeLot, attempt.vegetative_lot_id)
-        observations = database.scalars(
-            select(RootingObservation)
-            .where(RootingObservation.propagation_attempt_id == attempt.id)
-            .order_by(
-                RootingObservation.observed_on_year.desc().nulls_last(),
-                RootingObservation.observed_on_month.desc().nulls_last(),
-                RootingObservation.observed_on_day.desc().nulls_last(),
-                RootingObservation.id.desc(),
-            )
-        )
-        return PropagationAttemptDetail(
-            **service.attempt_response(attempt).model_dump(),
-            vegetative_lot=service.lot_response(lot),
-            operation_receipt_id=database.scalar(
-                select(OperationReceipt.id).where(
-                    OperationReceipt.propagation_attempt_id == attempt.id,
-                    OperationReceipt.kind == OperationKind.VEGETATIVE_LOT_TO_PROPAGATION_ATTEMPT,
-                )
-            ),
-            observations=[
-                service.observation_response(observation) for observation in observations
-            ],
-        )
+        return details.attempt_details(database, [attempt])[attempt.id]
 
 
 @router.put("/propagation-attempts/{attempt_id}", operation_id="updatePropagationAttempt")
@@ -680,74 +644,7 @@ def propagation_summary(
 ) -> CuttingPropagationSummary:
     with _domain_errors():
         attempt = service.require_record(database, PropagationAttempt, attempt_id)
-        offspring: list[EstablishedCutting] = []
-        for model, receipt_column, kind, operation in (
-            (Plant, OperationReceipt.plant_id, "plant", OperationKind.PROPAGATION_ATTEMPT_TO_PLANT),
-            (
-                PlantGroup,
-                OperationReceipt.plant_group_id,
-                "plant_group",
-                OperationKind.PROPAGATION_ATTEMPT_TO_PLANT_GROUP,
-            ),
-        ):
-            for record, receipt_id in database.execute(
-                select(model, OperationReceipt.id)
-                .outerjoin(
-                    OperationReceipt,
-                    (receipt_column == model.id) & (OperationReceipt.kind == operation),
-                )
-                .where(model.originating_propagation_attempt_id == attempt.id)
-                .order_by(model.id)
-            ):
-                quantity = None
-                if isinstance(record, PlantGroup) and record.quantity_value is not None:
-                    quantity = CuttingQuantity(
-                        value=record.quantity_value,
-                        is_approximate=bool(record.quantity_is_approximate),
-                    )
-                offspring.append(
-                    EstablishedCutting(
-                        id=record.id,
-                        kind=kind,
-                        label=record.label,
-                        lifecycle=record.lifecycle,
-                        quantity=quantity,
-                        operation_receipt_id=receipt_id,
-                    )
-                )
-        # Count descendants extracted from rooted groups through the existing explicit links.
-        live = [item for item in offspring if item.lifecycle != "reversed"]
-        groups = [item for item in live if item.kind == "plant_group"]
-        extracted = (
-            database.scalar(
-                select(func.count())
-                .select_from(Plant)
-                .where(
-                    Plant.originating_plant_group_id.in_([item.id for item in groups]),
-                    Plant.lifecycle.not_in(("reversed", "reintegrated")),
-                )
-            )
-            or 0
-        )
-        return CuttingPropagationSummary(
-            attempt_id=attempt.id,
-            lifecycle=attempt.lifecycle,
-            rooted_count=attempt.rooted_count,
-            offspring=offspring,
-            exact_descendant_count=extracted
-            + sum(
-                1
-                if item.kind == "plant"
-                else item.quantity.value
-                if item.quantity and not item.quantity.is_approximate
-                else 0
-                for item in live
-            ),
-            approximate_plant_group_count=sum(
-                item.quantity is not None and item.quantity.is_approximate for item in groups
-            ),
-            unknown_plant_group_count=sum(item.quantity is None for item in groups),
-        )
+        return details.propagation_summaries(database, [attempt])[attempt.id]
 
 
 add_delete_preview_route(

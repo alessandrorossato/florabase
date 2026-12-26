@@ -137,6 +137,7 @@ def test_demo_readonly_allows_unauthenticated_reads_and_blocks_all_writes(
                 "/api/v1/exports/plants.csv",
                 f"/api/v1/botanical-identities/{identity.id}/enrichment-sources/diagnostics",
                 "/api/v1/field-captures/drafts",
+                f"/api/v1/offline-actions/by-key/{uuid7()}",
                 f"/api/v1/field-captures/drafts/{uuid7()}",
                 f"/api/v1/attachments/{uuid7()}",
             ):

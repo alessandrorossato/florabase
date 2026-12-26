@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -248,35 +249,91 @@ def get_detail(
     vegetative_lots_limit: int = 50,
 ) -> OrderDetailResponse:
     get_order(database, order_id)
-    row = database.execute(_statement().where(Order.id == order_id)).one()
-    summary = response(*row)
-    lots = database.execute(
-        select(SeedLot, BotanicalIdentity)
-        .join(BotanicalIdentity, BotanicalIdentity.id == SeedLot.botanical_identity_id)
-        .where(SeedLot.order_id == order_id)
-        .order_by(SeedLot.id)
-        .offset(offset)
-        .limit(limit)
+    summary = _summaries(database, [order_id])[0]
+    seed_lots = _seed_lot_links(
+        database,
+        _order_seed_lots().where(SeedLot.order_id == order_id).offset(offset).limit(limit),
     )
-    vegetative_lots = database.execute(
-        select(VegetativeLot, BotanicalIdentity)
-        .join(BotanicalIdentity, BotanicalIdentity.id == VegetativeLot.botanical_identity_id)
+    vegetative_lots = _vegetative_lot_links(
+        database,
+        _order_vegetative_lots()
         .where(VegetativeLot.order_id == order_id)
-        .order_by(VegetativeLot.id)
         .offset(vegetative_lots_offset)
-        .limit(vegetative_lots_limit)
+        .limit(vegetative_lots_limit),
     )
     return OrderDetailResponse(
         **summary.model_dump(),
-        seed_lots=[
+        seed_lots=seed_lots.get(order_id, []),
+        seed_lots_total=summary.seed_lot_count,
+        seed_lots_offset=offset,
+        seed_lots_limit=limit,
+        vegetative_lots=vegetative_lots.get(order_id, []),
+        vegetative_lots_total=summary.vegetative_lot_count,
+        vegetative_lots_offset=vegetative_lots_offset,
+        vegetative_lots_limit=vegetative_lots_limit,
+    )
+
+
+def whole_details(database: Session, order_ids: Sequence[UUID]) -> dict[UUID, OrderDetailResponse]:
+    """Several orders, each with all of its lots."""
+    seed_lots = _seed_lot_links(database, _order_seed_lots().where(SeedLot.order_id.in_(order_ids)))
+    vegetative_lots = _vegetative_lot_links(
+        database, _order_vegetative_lots().where(VegetativeLot.order_id.in_(order_ids))
+    )
+    return {
+        summary.id: OrderDetailResponse(
+            **summary.model_dump(),
+            seed_lots=seed_lots.get(summary.id, []),
+            seed_lots_total=summary.seed_lot_count,
+            seed_lots_offset=0,
+            seed_lots_limit=summary.seed_lot_count,
+            vegetative_lots=vegetative_lots.get(summary.id, []),
+            vegetative_lots_total=summary.vegetative_lot_count,
+            vegetative_lots_offset=0,
+            vegetative_lots_limit=summary.vegetative_lot_count,
+        )
+        for summary in _summaries(database, order_ids)
+    }
+
+
+def _summaries(database: Session, order_ids: Sequence[UUID]) -> list[OrderResponse]:
+    return [response(*row) for row in database.execute(_statement().where(Order.id.in_(order_ids)))]
+
+
+def _order_seed_lots() -> Select[tuple[SeedLot, BotanicalIdentity]]:
+    return (
+        select(SeedLot, BotanicalIdentity)
+        .join(BotanicalIdentity, BotanicalIdentity.id == SeedLot.botanical_identity_id)
+        .order_by(SeedLot.id)
+    )
+
+
+def _order_vegetative_lots() -> Select[tuple[VegetativeLot, BotanicalIdentity]]:
+    return (
+        select(VegetativeLot, BotanicalIdentity)
+        .join(BotanicalIdentity, BotanicalIdentity.id == VegetativeLot.botanical_identity_id)
+        .order_by(VegetativeLot.id)
+    )
+
+
+def _identity_summary(identity: BotanicalIdentity) -> SupplierBotanicalIdentitySummary:
+    return SupplierBotanicalIdentitySummary(
+        id=identity.id,
+        display_label=BotanicalIdentityResponse.from_model(identity).display_label,
+    )
+
+
+def _seed_lot_links(
+    database: Session, statement: Select[tuple[SeedLot, BotanicalIdentity]]
+) -> dict[UUID, list[SupplierSeedLotLink]]:
+    found: dict[UUID, list[SupplierSeedLotLink]] = {}
+    for lot, identity in database.execute(statement):
+        found.setdefault(lot.order_id, []).append(
             SupplierSeedLotLink(
                 id=lot.id,
                 label=lot.label,
                 lifecycle=lot.lifecycle,
-                botanical_identity=SupplierBotanicalIdentitySummary(
-                    id=identity.id,
-                    display_label=BotanicalIdentityResponse.from_model(identity).display_label,
-                ),
+                botanical_identity=_identity_summary(identity),
                 acquisition_date=PartialDate.model_validate(
                     {
                         "precision": lot.acquisition_date_precision,
@@ -288,20 +345,21 @@ def get_detail(
                 if lot.acquisition_date_precision
                 else None,
             )
-            for lot, identity in lots
-        ],
-        seed_lots_total=summary.seed_lot_count,
-        seed_lots_offset=offset,
-        seed_lots_limit=limit,
-        vegetative_lots=[
+        )
+    return found
+
+
+def _vegetative_lot_links(
+    database: Session, statement: Select[tuple[VegetativeLot, BotanicalIdentity]]
+) -> dict[UUID, list[OrderVegetativeLotLink]]:
+    found: dict[UUID, list[OrderVegetativeLotLink]] = {}
+    for lot, identity in database.execute(statement):
+        found.setdefault(lot.order_id, []).append(
             OrderVegetativeLotLink(
                 id=lot.id,
                 label=lot.label,
                 lifecycle=lot.lifecycle,
-                botanical_identity=SupplierBotanicalIdentitySummary(
-                    id=identity.id,
-                    display_label=BotanicalIdentityResponse.from_model(identity).display_label,
-                ),
+                botanical_identity=_identity_summary(identity),
                 taken_on=PartialDate.model_validate(
                     {
                         "precision": lot.taken_on_precision,
@@ -313,9 +371,5 @@ def get_detail(
                 if lot.taken_on_precision
                 else None,
             )
-            for lot, identity in vegetative_lots
-        ],
-        vegetative_lots_total=summary.vegetative_lot_count,
-        vegetative_lots_offset=vegetative_lots_offset,
-        vegetative_lots_limit=vegetative_lots_limit,
-    )
+        )
+    return found
