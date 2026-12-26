@@ -55,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Fixed here, never read from release/inputs.json. A release without arm64 still builds it.
+        # Fixed here: only fixed runners may build. SELECTED skips a platform the release leaves out.
         include:
           - architecture: amd64
             runner: ubuntu-24.04
