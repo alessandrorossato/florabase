@@ -172,7 +172,7 @@ FN-02, FN-04 and DOC-06, and on ENG-04, ENG-06 and FN-07 (2026-12-26).
   release safeguards do not yet justify removing the duplicate jobs.
 - **Product themes:** recurring care plans; plant health workflow; contextual entity timelines;
   receiving and order lines; calendar export; user-provided phylogeny.
-- **Feature entries:** PHYLOGENY-001 (source-blocked), BOTANY-004, ENRICHMENT-002,
+- **Feature entries:** PHYLOGENY-001 (source-blocked), BOTANY-004,
   EVENT-003, TUBER-001, WEATHER-001, REMINDER-001, ANALYSIS-001, TRANSFER-001, INTEGRATION-001,
   SECURITY-003, DASHBOARD-CUSTOMIZATION-001 and **GOLDEN-REFERENCE-001**.
 - **Platform:** an HTTP API compatibility promise beyond the stable subset declared by API-001;
@@ -397,7 +397,7 @@ functional batch, with these requirements:
 | 2026-12-26 | BETA-ACCEPTANCE-001 | Re-classed from `release-work` to `record` (keep status `planned`). See [`beta-entries-disposition-v1.md`](evidence/beta-entries-disposition-v1.md#16-beta-acceptance-001-planned-release-work). | Beta.1 admission contract superseded by 1.0 gates (`G-INSTALL`, `G-UPGRADE`, `G-RESTORE`, `G-SEC`, `G-CORE`, 14-day `G-SOAK`); surfaces two open host-operation checks (reboot persistence and private RPO/RTO) | Operator (2026-12-26) |
 | 2026-12-26 | G-CORE (steps 13–15, step 1 tour) | Additions to the core acceptance script: personal access token + stable API (step 13), Android app QR + offline read + outbox send (step 14), online enrichment + About tab (step 15), and first sign-in guided tour note in step 1. | Covers major delivered features now in the product | Operator (2026-12-26) |
 | 2026-12-26 | Page inventory v2 | [page-inventory-v2.md](page-inventory-v2.md) replaces v1 for G-UX (v1 kept untouched as history; v2 re-compared at rc.1 when offline pages exist). | Reflects current routes, settings groups, Record/Field capture and non-routed surfaces on `main` `d4528a34` | Operator (2026-12-26) |
-| 2026-12-26 | OFFLINE-PACK-001, OFFLINE-ACTIONS-001 | Class `best-effort`: first stage of decision 10. The app keeps the whole collection; three actions are queued and sent exactly once through one endpoint; migration 0067. | Decision 10 | Pending operator review |
+| 2026-12-26 | OFFLINE-PACK-001, OFFLINE-ACTIONS-001 | Class `best-effort`: first stage of decision 10. The app keeps the whole collection; three actions are queued and sent exactly once through one endpoint; migration 0067. | Decision 10 | Proposed (awaiting operator confirmation) |
 | 2026-12-26 | ENG-04, ENG-06, FN-07 | Confirmed optional (`best-effort`). ENG-04 is delivered, so the logging clause of G-DIAG applies. ENG-06 may be deferred past 1.0: G-CORE is then recorded from the operator's pass alone. FN-07 is deferred: installing the web app stays labelled experimental, and PWA-001 stays `implemented` | They awaited an explicit ruling | Operator (2026-12-26) |
 | 2026-12-26 | R12, R13, R14, R15, R17, R18, R19, R20, R22, R23 | The replacement wordings in [restatements-v1.md](restatements-v1.md) apply. R20 keeps its condition: 3:1 contrast of the selected row in every theme, measured in G-UX. A ruling on wording is not evidence that a criterion is met | Later delivered features superseded the original wording | Operator (2026-12-26) |
 | 2026-12-26 | U04, R21 | The Workbench shell is formally adopted, subject to the G-UX pass on the candidate. Exception granted for UI-REDESIGN-EXPLORATION-001 #6, #7 and #8: no retroactive screenshots, migration plan or approval record. R21 is accepted with it | The shell has shipped in every published beta since beta.5 | Operator (2026-12-26) |
@@ -409,6 +409,7 @@ functional batch, with these requirements:
 | 2026-12-26 | G-DATA | The CSV clause names its exceptions, as in the [CSV guide](../features/tools/import-export.md) | The former clause said that nothing is lost, which is not true of UUID-only references | Operator (2026-12-26) |
 | 2026-12-26 | ENRICHMENT-011 | Decided class `best-effort`: local Kew WCVP synonyms and introduced countries on botanical identities, searchable by Kew synonym, read-only collapsible lists and patterned introduced coverage on the identity map; no migration or WCVP index rebuild. | Owner decision 2026-12-26 | Operator |
 | 2026-12-26 | ENRICHMENT-012 | Proposed class `best-effort`: About arranges French, German and Spanish Wikipedia articles by topic, with their own health words; no migration or API change. | Owner request 2026-12-26 | Proposed (awaiting operator confirmation) |
+| 2026-12-26 | ENRICHMENT-002 | Proposed class `best-effort` instead of `post-1.0`: About fetches and refreshes articles by itself, at most 50 species a day, with pauses between requests; off with online sources off; no migration. | Owner request 2026-12-26 | Proposed (awaiting operator confirmation) |
 | 2026-12-26 | SHELL-NAV-001 | Proposed class `best-effort`: every screen is reached without the More list; Sourcing pages move into Collection, and "You and this app" (`#/you`) opens from the person button; UI only, no migration or API change. | Owner choice 2026-12-26 | Proposed (awaiting operator confirmation) |
 
 ## History

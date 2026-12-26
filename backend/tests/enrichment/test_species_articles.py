@@ -285,7 +285,7 @@ def test_an_oversize_article_is_refused() -> None:
     assert error.value.code == "response_too_large"
 
 
-def test_requests_to_one_host_are_spaced_and_cooldowns_are_shared(
+def test_requests_to_wikipedia_are_spaced_and_cooldowns_are_shared(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     waits: list[float] = []
@@ -305,8 +305,27 @@ def test_requests_to_one_host_are_spaced_and_cooldowns_are_shared(
     assert 1.5 < waits[0] <= 2.0
     with pytest.raises(OnlineRateLimitedError):
         fetch_article(first, "en", "Arbutus unedo", host_interval_seconds=2.0)
-    # Another host is free.
-    fetch_article(first, "it", "Arbutus unedo", host_interval_seconds=2.0)
+    # Every language is the same service; another service is free.
+    with pytest.raises(OnlineRateLimitedError):
+        fetch_article(first, "it", "Arbutus unedo", host_interval_seconds=2.0)
+    run_async(first.get_json("https://www.wikidata.org/w/api.php"))
+    assert len(waits) == 1
+
+
+def test_two_languages_of_wikipedia_are_never_asked_together(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr("florabase.enrichment_sources.online_client.asyncio.sleep", fake_sleep)
+    client = _client(lambda _r: httpx.Response(200, json=_fixture("arbutus-unedo-en")))
+    client._min_interval = 0.2
+    run_async(client.get_json("https://en.wikipedia.org/w/api.php"))
+    fetch_article(client, "it", "Arbutus unedo", host_interval_seconds=0.0)
+    assert 1.5 < waits[0] <= 2.0
 
 
 def test_a_busy_service_that_says_when_to_come_back_is_left_alone() -> None:

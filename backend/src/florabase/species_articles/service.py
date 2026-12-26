@@ -117,6 +117,21 @@ def picked_title(database: Session, reader: ArticleReader, language: str) -> str
     )
 
 
+def reads_page(database: Session, reader: ArticleReader, language: str, page_id: int) -> bool:
+    """Whether this is the page the identity reads; a renamed page keeps its number."""
+    return (
+        database.scalar(
+            select(SpeciesArticle.page_id)
+            .join(IdentityArticle, IdentityArticle.article_id == SpeciesArticle.id)
+            .where(
+                IdentityArticle.botanical_identity_id == reader.identity_id,
+                IdentityArticle.language == language,
+            )
+        )
+        == page_id
+    )
+
+
 def lock_articles(database: Session) -> None:
     """Keep the removal of unread articles apart from new links, until the transaction ends."""
     database.execute(select(func.pg_advisory_xact_lock(*_ARTICLE_LOCK)))

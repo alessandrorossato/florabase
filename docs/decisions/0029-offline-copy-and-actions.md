@@ -28,7 +28,9 @@ offline use comes before 1.0. This is its first stage.
    device session can last. A refusal stores nothing.
 4. **Connected or not, the same path.** The form writes the action to the queue of ADR 0019 before it
    sends it. A connection lost during a save therefore ends in one entry, not in none or two. An action
-   that may already have reached the server is not edited or discarded before the server says so.
+   that may already have reached the server is not edited before the server says so, and is discarded only
+   after a warning. The queue claims a row, and an edit or a discard withdraws it, in one step that looks
+   at what is stored, so an entry is either sent as it is or not at all.
 5. **What changed meanwhile is never overwritten.** An activity that somebody already completed stays as
    it is, and notes written with it can be added as a journal entry. Care skips plants that are gone or no
    longer active and says which. An activity now about another plant, or a deleted plant, waits under

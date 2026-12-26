@@ -19,6 +19,7 @@ from florabase.core.config import Environment, get_settings
 from florabase.core.cors import NativeAppCorsMiddleware
 from florabase.core.logging import configure_logging
 from florabase.core.request_id import RequestIdMiddleware, UnhandledErrorMiddleware
+from florabase.enrichment_sources.article_round import ArticleRound
 from florabase.enrichment_sources.service import (
     default_background_session,
     schedule_unavailable_dataset_rerun,
@@ -65,9 +66,16 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     )
     application.state.reference_setup = coordinator
     coordinator.start()
+    article_round = ArticleRound(
+        default_background_session,
+        lambda: (WfoSource.from_settings(settings), WcvpSource.from_settings(settings, "16")),
+    )
+    if not settings.demo_readonly:
+        article_round.start()
     try:
         yield
     finally:
+        article_round.stop()
         shutdown_online_worker()
         await coordinator.stop()
 

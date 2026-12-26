@@ -2049,17 +2049,19 @@
     {
       "id": "ENRICHMENT-002",
       "category": "enrichment",
-      "description": "Automate refresh of approved source-scoped enrichment",
+      "description": "Get missing Wikipedia articles for the About tab, and newer versions, in the background without being asked",
       "acceptance_criteria": [
-        "Refresh is limited to reviewed sources and records retrieval outcomes and failures",
-        "Changed external data becomes a reviewable proposal or remains source-scoped",
-        "Scheduling, retries, attribution, and removal behavior are observable and documented"
+        "With online enrichment on, the server looks up one species at a time through the existing serial worker, species without an article first, then articles saved more than 90 days ago; the pauses between requests and every Retry-After are honoured",
+        "At most 50 species are checked in 24 hours, lookups the owner asked for included, across restarts; a failed species waits 7 days, one without an article 90 days, and an unreachable service pauses the whole round",
+        "The owner's notes, profile descriptions and choice of article are never changed by the round, and a failed refresh keeps the saved article",
+        "Nothing is requested when online enrichment or Wikipedia is off, for excluded identities, or on a read-only demo; Settings and the guide say what is looked up and how to stop it"
       ],
       "dependencies": [
-        "ENRICHMENT-001"
+        "ENRICHMENT-001",
+        "ENRICHMENT-010"
       ],
       "priority": "P3",
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "id": "ENRICHMENT-005",
@@ -3285,7 +3287,7 @@
       "description": "Journal entries, care and completed activities can be recorded without a connection and reach the server exactly once",
       "acceptance_criteria": [
         "POST /api/v1/offline-actions applies one action under its Idempotency-Key through the existing services; the key, the change and the stored answer commit together, a repeated request returns the first answer, and a key reused for something else is refused",
-        "The forms write the action to the outbox before sending it, connected or not, so a connection lost before, during or after the save leaves exactly one entry; an action that may have been sent is not edited or discarded before the server answers",
+        "The forms write the action to the outbox before sending it, connected or not, so a connection lost before, during or after the save leaves exactly one entry; an action that may have been sent is not edited before the server answers and is discarded only after a warning; an edit or discard while the queue is sending never lets the old entry through",
         "An activity already completed stays as it is and its notes can become a journal entry; care skips and names plants that are gone or inactive; other changes met on the server move the entry to Waiting to send with what can be done",
         "Waiting entries show on the plant's Journal, Today and Schedule and are never drawn twice; existing waiting captures survive the outbox upgrade",
         "Migration 0067 adds the offline_actions ledger with a safe downgrade; the read-only demo refuses the endpoint and older servers and apps keep working"

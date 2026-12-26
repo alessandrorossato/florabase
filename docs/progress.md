@@ -11,7 +11,34 @@
 - Checked on an Android emulator in airplane mode against a UAT instance: cold start, a journal entry, a
   completed activity and care for a place; each arrived once after reconnecting. The first two had also
   survived closing the app.
+- Independent review: an entry edited or discarded while the queue was sending another one was still sent
+  as it was, and an edit left open could add it twice. Rows are now claimed and withdrawn in one step that
+  looks at what is stored. Also corrected: a sign-in that ends during a save, saving again after a lost
+  answer, a tab with the earlier app, a clock set back, and a refusal that may pass.
 - Open: photos on offline journal entries; a real phone with the owner's collection.
+
+## 2026-12-26 — `ENRICHMENT-002`: About fills itself
+
+- `enrichment_sources/article_round.py`: one background thread feeds the serial online worker one
+  species at a time (60 s between species, 2 s between Wikipedia requests in any language, Retry-After
+  honoured), at most 50 checks in 24 hours counted from `enrichment_source_states.checked_at`. No migration.
+- Missing articles first (Wikidata too when the item is unknown), then articles older than 90 days.
+  It runs with `articles_only`, so a cleared profile description does not come back.
+- A failure pauses the round for an hour and that species for 7 days; no article: 90 days; a service
+  that kept refusing: one day for the whole round.
+- Independent review found a wrong 90-day wait after a Wikidata outage, picked pages that redirect, and
+  a pause that was per language; all corrected with tests.
+- Release class changed from `post-1.0` to `best-effort` by owner decision; for operator review.
+
+## 2026-12-26 — Batch `beta19-a`: CSV contract, Kew synonyms and plant articles in five languages
+
+- First beta.19 batch, one source: `feat/beta19-data`, which joins the reviewed `fix/csv-contract-1-0`,
+  `docs/scope-1-0-alignment`, `ENRICHMENT-011` and `ENRICHMENT-012` with the corrections of their reviews.
+  No Alembic migration. The GBIF guide names the 28 km cells now in use.
+- Added while joining: unit tests for the Kew data sync and read (unit coverage 89.61% to 90.20%), and the
+  new Kew test files in `scripts/verification-impact.json`.
+- Checks before the FULL: 2,159 backend unit tests, 1,122 integration tests, 2,469 frontend tests, lint,
+  types, API drift, workflow and document checks.
 
 ## 2026-12-26 — Invertible CSV formula protection and 1.0 CSV contract alignment (`fix/csv-contract-1-0`)
 
