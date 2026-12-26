@@ -338,7 +338,7 @@ project=florabase
 dc() { docker compose --project-name "$project" --file compose.yaml "$@"; }
 backup='/absolute/path/to/a/new/backup-directory'
 (
-  set -e
+  set -euo pipefail
   umask 077
   mkdir "$backup"
   dc stop frontend backend
@@ -349,6 +349,11 @@ backup='/absolute/path/to/a/new/backup-directory'
   dc run --rm --no-deps -T backend python /app/scripts/attachment_artifacts.py verify
   dc run --rm --no-deps -T backend python /app/scripts/attachment_artifacts.py archive \
     > "$backup/media.tar"
+  test -s "$backup/database.dump"
+  test -s "$backup/media.tar"
+  dc exec -T db pg_restore --list < "$backup/database.dump" > /dev/null
+  dc run --rm --no-deps -T backend \
+    python /app/scripts/attachment_artifacts.py validate-archive < "$backup/media.tar"
   files=(database.dump media.tar compose.yaml)
   cp compose.yaml "$backup/"
   if [ -f release-manifest.json ]; then
@@ -358,7 +363,13 @@ backup='/absolute/path/to/a/new/backup-directory'
   cd "$backup"
   sha256sum "${files[@]}" > SHA256SUMS
 )
-dc up -d --wait
+backup_status=$?
+if [ "$backup_status" -eq 0 ]; then
+  dc up -d --wait
+  echo "Verified backup written to $backup"
+else
+  echo "Backup failed; do not use $backup as a backup. Start the stack again with: dc up -d --wait" >&2
+fi
 ```
 
 Treat a partially written backup directory as incomplete. Keep encrypted off-host copies of the set
