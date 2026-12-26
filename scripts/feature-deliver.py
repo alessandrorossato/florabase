@@ -98,7 +98,7 @@ class Delivery:
         self.sleep = sleep
         self.monotonic = monotonic
         self.poll_seconds = int(os.environ.get("FEATURE_DELIVER_POLL_SECONDS", "10"))
-        self.timeout_seconds = int(os.environ.get("FEATURE_DELIVER_TIMEOUT_SECONDS", "1800"))
+        self.timeout_seconds = int(os.environ.get("FEATURE_DELIVER_TIMEOUT_SECONDS", "3600"))
         self.startup_timeout_seconds = int(
             os.environ.get("FEATURE_DELIVER_STARTUP_TIMEOUT_SECONDS", "300")
         )
