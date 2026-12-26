@@ -67,7 +67,7 @@ own acquisition first.
 
 ## 4. The Acquisitions page
 
-Open **Sourcing** → **Acquisitions** to see every acquisition with its type, collector and number of
+Open **Collection** → **Acquisitions** to see every acquisition with its type, collector and number of
 linked records. Search by accession number, collector or collector number, and filter by ITF2 type
 under **Filters**.
 

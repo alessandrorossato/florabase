@@ -19,12 +19,14 @@ from florabase.core.config import Environment, get_settings
 from florabase.core.cors import NativeAppCorsMiddleware
 from florabase.core.logging import configure_logging
 from florabase.core.request_id import RequestIdMiddleware, UnhandledErrorMiddleware
+from florabase.enrichment_sources.article_round import ArticleRound
 from florabase.enrichment_sources.service import (
     default_background_session,
     schedule_unavailable_dataset_rerun,
     shutdown_online_worker,
 )
 from florabase.external_botany.legacy_cleanup import cleanup_legacy_tile_cache
+from florabase.import_export.api import ImportApplyEnvelope
 from florabase.native_range_enrichment.source import WcvpSource
 from florabase.reference_setup.runner import ReferenceSetupCoordinator
 from florabase.reference_setup.state import ReferenceIndexKey
@@ -64,9 +66,16 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     )
     application.state.reference_setup = coordinator
     coordinator.start()
+    article_round = ArticleRound(
+        default_background_session,
+        lambda: (WfoSource.from_settings(settings), WcvpSource.from_settings(settings, "16")),
+    )
+    if not settings.demo_readonly:
+        article_round.start()
     try:
         yield
     finally:
+        article_round.stop()
         shutdown_online_worker()
         await coordinator.stop()
 
@@ -98,7 +107,10 @@ def create_app() -> FastAPI:
         application.add_middleware(DemoReadOnlyMiddleware)
     application.add_middleware(RequestIdMiddleware)
     application.include_router(api_router)
-    install_stability_openapi(application)
+    install_stability_openapi(
+        application,
+        extra_schemas={"ImportApplyEnvelope": ImportApplyEnvelope.model_json_schema()},
+    )
     return application
 
 

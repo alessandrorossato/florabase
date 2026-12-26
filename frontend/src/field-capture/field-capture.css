@@ -53,6 +53,21 @@
     min-height: 3rem;
   }
 
+  /* The file input is hidden; its label is the visible button and shows its state. */
+  label.button-link {
+    cursor: pointer;
+  }
+  .field-capture-page:has(.field-capture-file-input:focus-visible)
+    label.button-link {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+  .field-capture-page:has(.field-capture-file-input:disabled)
+    label.button-link {
+    cursor: default;
+    opacity: 0.6;
+  }
+
   .field-capture-camera-shortcut {
     margin-bottom: 1rem;
   }

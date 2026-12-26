@@ -31,7 +31,8 @@ import "./enrichment-sources.css";
 const t = getT(enrichmentSourcesCatalog);
 
 const POLL_INTERVAL_MS = 1500;
-const MAX_POLL_ATTEMPTS = 20;
+// One minute: several languages of Wikipedia take turns, two seconds apart.
+const MAX_POLL_ATTEMPTS = 40;
 
 function isSafeHttpsUrl(value: string | null | undefined): value is string {
   if (!value) return false;

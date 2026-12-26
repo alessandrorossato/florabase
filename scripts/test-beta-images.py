@@ -1074,7 +1074,13 @@ class ReleaseTests(unittest.TestCase):
                 "conclusion": "success",
                 "status": "completed",
             }
-            for name in ("quality", "integration", "build", "release-migration")
+            for name in (
+                "quality",
+                "integration",
+                "build",
+                "release-migration",
+                "restore-smoke",
+            )
         ]
         self.assertTrue(checks.approved_ci_jobs(valid, sha))
         self.assertFalse(checks.approved_ci_jobs(valid[:-1], sha))
@@ -1134,7 +1140,13 @@ class ReleaseTests(unittest.TestCase):
                 "conclusion": "success",
                 "run_attempt": 2 if name == "release-migration" else 1,
             }
-            for name in ("quality", "integration", "build", "release-migration")
+            for name in (
+                "quality",
+                "integration",
+                "build",
+                "release-migration",
+                "restore-smoke",
+            )
         ]
         required = {job["name"] for job in jobs}
         for evidence in (jobs, jobs[:-1]):
@@ -2154,7 +2166,7 @@ class ReleaseTests(unittest.TestCase):
     def test_trusted_ci_workflow_pins_actions_to_full_commit_shas(self) -> None:
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         uses = re.findall(r"^\s*(?:-\s+)?uses:\s*([^\s#]+)", workflow, re.M)
-        self.assertEqual(len(uses), 8)
+        self.assertEqual(len(uses), 10)
         for reference in uses:
             with self.subTest(reference=reference):
                 self.assertRegex(
@@ -2163,13 +2175,19 @@ class ReleaseTests(unittest.TestCase):
                 )
         self.assertEqual(
             uses.count("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"),
-            4,
+            5,
         )
         self.assertEqual(
             uses.count("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"),
-            4,
+            5,
         )
-        for job_name in ("quality", "integration", "build", "release-migration"):
+        for job_name in (
+            "quality",
+            "integration",
+            "build",
+            "release-migration",
+            "restore-smoke",
+        ):
             self.assertIn(f"name: {job_name}", workflow)
 
 

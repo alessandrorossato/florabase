@@ -1,16 +1,24 @@
 import { useRef, type KeyboardEvent } from "react";
 
+import { Icon, type IconName } from "../components/Icon";
+import { Tooltip } from "../components/Tooltip";
 import { appearanceLabels, useAppearance, type Appearance } from "./theme";
 
 const appearances: Appearance[] = ["system", "light", "dark"];
+const appearanceIcons: Record<Appearance, IconName> = {
+  system: "monitor",
+  light: "sun",
+  dark: "moon",
+};
 
 /**
  * One System / Light / Dark control for Settings and the workbench rail: a radio group
  * drawn as a segmented control (arrow keys, Home and End move and select, one tab stop).
  *
- * `compact` keeps the rail variant narrow. Name the group with `label`, or with
- * `labelledBy` pointing at a visible heading or legend (a surrounding fieldset legend
- * does not name a nested radiogroup).
+ * `compact` shows only the icons, for the side panel, where three words
+ * do not fit; each button keeps its name for assistive technology and in a tooltip. Name the
+ * group with `label`, or with `labelledBy` pointing at a visible heading or legend (a
+ * surrounding fieldset legend does not name a nested radiogroup).
  */
 export function AppearanceModeControl({
   compact = false,
@@ -54,24 +62,31 @@ export function AppearanceModeControl({
       aria-labelledby={labelledBy}
     >
       {appearances.map((value, index) => (
-        <button
+        <Tooltip
           key={value}
-          ref={(element) => {
-            buttons.current[index] = element;
-          }}
-          type="button"
-          role="radio"
-          aria-checked={appearance === value}
-          tabIndex={appearance === value ? 0 : -1}
-          onClick={() => {
-            setAppearance(value);
-          }}
-          onKeyDown={(event) => {
-            move(event, index);
-          }}
+          content={appearanceLabels[value]}
+          disabled={!compact}
         >
-          {appearanceLabels[value]}
-        </button>
+          <button
+            ref={(element) => {
+              buttons.current[index] = element;
+            }}
+            type="button"
+            aria-label={compact ? appearanceLabels[value] : undefined}
+            role="radio"
+            aria-checked={appearance === value}
+            tabIndex={appearance === value ? 0 : -1}
+            onClick={() => {
+              setAppearance(value);
+            }}
+            onKeyDown={(event) => {
+              move(event, index);
+            }}
+          >
+            <Icon name={appearanceIcons[value]} />
+            {!compact && appearanceLabels[value]}
+          </button>
+        </Tooltip>
       ))}
     </div>
   );

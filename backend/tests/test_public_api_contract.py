@@ -62,6 +62,43 @@ def test_public_slice_is_served_without_authentication() -> None:
     assert "createApiToken" not in json.dumps(body)
 
 
+def test_public_slice_omits_csrf_header_while_full_openapi_keeps_it() -> None:
+    full = create_app().openapi()
+    sliced = public_slice(full)
+
+    full_csrf_operations = {
+        operation["operationId"]
+        for item in full["paths"].values()
+        for operation in item.values()
+        if any(
+            parameter.get("in") == "header" and parameter.get("name") == "X-CSRF-Token"
+            for parameter in operation.get("parameters", [])
+        )
+    }
+    assert len(full_csrf_operations & STABLE_OPERATIONS) == 7
+
+    for item in sliced["paths"].values():
+        for operation in item.values():
+            parameters = operation.get("parameters", [])
+            assert all(
+                not (parameter.get("in") == "header" and parameter.get("name") == "X-CSRF-Token")
+                for parameter in parameters
+            )
+            if "parameters" in operation:
+                assert parameters != []
+
+
+def test_apply_csv_import_declares_named_envelope_schema_and_text_csv() -> None:
+    sliced = current_slice()
+    operation = sliced["paths"]["/api/v1/imports/{kind}/apply"]["post"]
+    content = operation["requestBody"]["content"]
+    assert content["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ImportApplyEnvelope"
+    }
+    assert content["text/csv"]["schema"] == {"type": "string", "format": "binary"}
+    assert "ImportApplyEnvelope" in sliced["components"]["schemas"]
+
+
 def _document(response_props: dict[str, Any], required: list[str]) -> dict[str, Any]:
     return {
         "paths": {

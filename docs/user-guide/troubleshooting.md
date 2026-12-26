@@ -41,8 +41,8 @@ If your home network drops or the Florabase server is unreachable while you clic
 
 ### When you are signed in and want to change your password
 
-1. In the left rail, open **Settings** → **Account** (on a phone, tap **Account and settings** at the
-   top right, then **Account**).
+1. In the left rail, open **Settings** → **Account** (on a phone, tap the person button at the
+   top right, then **All settings** → **Account**).
 2. Under **Change password**, enter your **Current password**, your **New password** (at least 12
    characters), and **Confirm new password**.
 3. Click **Change password**.
@@ -78,11 +78,9 @@ Florabase works in any modern mobile browser on phones and tablets without insta
 native app:
 
 - **Mobile navigation**: on narrow screens, the bottom bar gives you one-tap access to **Today**,
-  **Collection**, **Record**, **Activity**, and **Explore**. The top bar switches between pages
-  inside the current workspace, opens **Search and commands**, and opens **Account and settings**
-  (which includes **Suppliers**, **Orders**, **All settings**, **Account**, **Appearance**,
-  **Photo storage**, **Recording defaults**, **QR destination**, **Import / Export**, **Data sources**, **Help**, and
-  **Sign out**).
+  **Collection**, **Record**, **Activity**, and **Explore**. The top bar opens **Search and commands** and,
+  with the person button, **You and this app** (connection, light or dark, **All settings**, **Help**
+  and **Sign out**). Under it, a row of links switches between the pages of the current area.
 - **Installing to your Home Screen**: you can add Florabase to your phone's Home Screen so it opens
   in its own window like an app.
 - **Important note for iPhone and iPad (iOS / iPadOS)**: when you add Florabase to the iOS Home

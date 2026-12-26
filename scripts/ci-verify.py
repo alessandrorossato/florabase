@@ -185,12 +185,94 @@ def rehearse_scope() -> bool:
         return False
 
 
+RESTORE_SMOKE_PATHS = (
+    "scripts/restore.sh",
+    "scripts/backup.sh",
+    "scripts/smoke-restore.py",
+    "scripts/smoke_lifecycle.py",
+    "scripts/compose_stacks.py",
+    "scripts/workflow_environment.py",
+    "scripts/workflow_resources.py",
+    "scripts/ci-verify.py",
+    "backend/scripts/attachment_artifacts.py",
+    "backend/src/florabase/attachments/",
+    "compose.yaml",
+    "compose.dev.yaml",
+    "Makefile",
+    "backend/Dockerfile",
+    "frontend/Dockerfile",
+    "postgres/",
+    ".github/workflows/ci.yml",
+)
+
+
+def restore_smoke_required(paths: list[str]) -> bool:
+    """Return True when any changed path touches restore, backup, Compose, or images."""
+    return any(
+        path.startswith(entry) if entry.endswith("/") else path == entry
+        for path in paths
+        for entry in RESTORE_SMOKE_PATHS
+    )
+
+
+def restore_smoke_scope() -> bool:
+    """Decide whether restore-smoke may exit early on an unrelated PR.
+
+    Pushes to main (and release prerequisites), matching PRs, and any error or
+    fallback always run ``make smoke-restore`` (``skip=false``).
+    """
+    try:
+        if os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
+            print(
+                "RESTORE_SMOKE_REQUIRED: non-PR event (main/release gate); running make smoke-restore",
+                flush=True,
+            )
+            _write_github_output("skip", "false")
+            return False
+        plan = ci_plan()
+        validate_plan(plan)
+        changed = plan.get("changed_paths") or []
+        if not changed:
+            print(
+                "RESTORE_SMOKE_REQUIRED: fallback plan without exact changed paths; running make smoke-restore",
+                flush=True,
+            )
+            _write_github_output("skip", "false")
+            return False
+        if restore_smoke_required(changed):
+            print(
+                "RESTORE_SMOKE_REQUIRED: change touches restore, backup, Compose, or images",
+                flush=True,
+            )
+            _write_github_output("skip", "false")
+            return False
+        print(
+            "RESTORE_SMOKE_SKIPPED: PR does not touch restore, backup, Compose, or images",
+            flush=True,
+        )
+        _write_github_output("skip", "true")
+        return True
+    except Exception as error:
+        print(
+            f"Restore smoke scope fallback: running make smoke-restore ({error})",
+            flush=True,
+        )
+        _write_github_output("skip", "false")
+        return False
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("job", choices=("quality", "integration", "build", "rehearse-scope"))
+    parser.add_argument(
+        "job",
+        choices=("quality", "integration", "build", "rehearse-scope", "restore-smoke-scope"),
+    )
     args = parser.parse_args()
     if args.job == "rehearse-scope":
         rehearse_scope()
+        return
+    if args.job == "restore-smoke-scope":
+        restore_smoke_scope()
         return
     plan = ci_plan()
     tier = plan_tier(plan)

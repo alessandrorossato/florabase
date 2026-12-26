@@ -200,7 +200,11 @@ for (const name of Object.keys(expected))
 const ci = load(
   readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8"),
 );
-const { "release-migration": releaseMigration, ...requiredJobs } = ci.jobs;
+const {
+  "release-migration": releaseMigration,
+  "restore-smoke": restoreSmoke,
+  ...requiredJobs
+} = ci.jobs;
 assert.deepEqual(Object.keys(requiredJobs).sort(), [
   "build",
   "integration",
@@ -246,6 +250,22 @@ assert.match(
   /verify-migration-cycle\.sh "\$BASE_SHA" --force-cycle/,
 );
 assert.equal(releaseMigration.steps[2].if, "always()");
+assert.equal(restoreSmoke.name, "restore-smoke");
+assert.equal(restoreSmoke.if, undefined);
+assert.equal(restoreSmoke.needs, undefined);
+assert.equal(restoreSmoke["continue-on-error"], undefined);
+assert.equal(restoreSmoke.steps[0].with["fetch-depth"], 2);
+assert.equal(restoreSmoke.steps[0].with["persist-credentials"], false);
+assert.ok(
+  restoreSmoke.steps[1].run.includes(
+    "python3 scripts/ci-verify.py restore-smoke-scope",
+  ),
+);
+assert.equal(restoreSmoke.steps[2].if, "steps.scope.outputs.skip != 'true'");
+assert.match(restoreSmoke.steps[2].run, /set -o pipefail/);
+assert.ok(restoreSmoke.steps[2].run.includes("make smoke-restore 2>&1 | tee"));
+assert.equal(restoreSmoke.steps[3].if, "always()");
+assert.equal(restoreSmoke.steps[3].with["retention-days"], 14);
 console.log(
   "WORKFLOW POLICY PASSED: valid YAML; stable required jobs and failure propagation; dependency names/ranges and weekly groups intact",
 );

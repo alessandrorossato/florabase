@@ -1,5 +1,12 @@
 import "fake-indexeddb/auto";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
@@ -384,8 +391,17 @@ describe("Android cold-start offline auth & sign-out guards (Ruling #4)", () => 
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    // Confirm signs out while keeping the unsent entry in IndexedDB.
-    await user.click(screen.getByRole("button", { name: /sign out/i }));
+    // Confirm signs out while keeping the unsent entry in IndexedDB. On a phone the button is on
+    // "You and this app".
+    act(() => {
+      window.location.hash = "#/you";
+    });
+    await screen.findByRole("heading", { level: 1, name: "You and this app" });
+    await user.click(
+      within(screen.getByRole("main")).getByRole("button", {
+        name: /sign out/i,
+      }),
+    );
     const confirmDialog = await screen.findByRole("dialog");
     const confirmButtons = screen.getAllByRole("button", {
       name: /^sign out$/i,

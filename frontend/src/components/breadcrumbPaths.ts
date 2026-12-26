@@ -12,7 +12,6 @@ export const breadcrumbGroups = new Set([
   t("breadcrumbPaths.collection"),
   t("breadcrumbPaths.activity"),
   t("breadcrumbPaths.explore"),
-  t("breadcrumbPaths.sourcing"),
   t("breadcrumbPaths.reference"),
   t("breadcrumbPaths.tools"),
   t("breadcrumbPaths.application"),
@@ -41,7 +40,6 @@ export function workspaceHomeHref(group: string): string | undefined {
     t("breadcrumbPaths.collection"),
     t("breadcrumbPaths.activity"),
     t("breadcrumbPaths.explore"),
-    t("breadcrumbPaths.sourcing"),
   ].includes(group)
     ? `#/${group.toLowerCase()}`
     : undefined;

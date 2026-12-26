@@ -1,6 +1,6 @@
 import { readOnlyAddress } from "./shell/readOnlyAddress";
 import { useServerReachable } from "./shell/useServerReachable";
-import { resetOfflineCopies } from "./cache/offlineCopies";
+import { resetOfflineCopies, useOfflineCopies } from "./cache/offlineCopies";
 import { isOfflineReadablePage } from "./shell/offlinePages";
 import { OfflineNotice, OfflineReading } from "./shell/OfflineReading";
 import { PullToRefresh } from "./shell/PullToRefresh";
@@ -64,6 +64,9 @@ import { OnlineEnrichmentPromptLayer } from "./enrichment-sources/OnlineEnrichme
 import { FirstSignInTourTrigger } from "./shell/tour/FirstSignInTourTrigger";
 import { WhatsNewLayer } from "./whats-new/WhatsNewLayer";
 import type { Section } from "./shell/navigation";
+import type { Connection } from "./shell/useConnectionState";
+// Not lazy: a browser that lost its server could not fetch the page that explains it.
+import { YouScreen } from "./settings/YouScreen";
 import { isWorkspaceHome, workspaceHomes } from "./shell/navigation";
 import { getT } from "./i18n";
 import { shellCatalog } from "./i18n/catalogs/shell";
@@ -494,6 +497,7 @@ function currentRoute(): Route {
   const valid: Section[] = [
     "dashboard",
     ...workspaceHomes,
+    "sourcing",
     "seeds",
     "sowings",
     "harvests",
@@ -518,6 +522,7 @@ function currentRoute(): Route {
     "data-sources",
     "about",
     "account",
+    "you",
     "media",
     "record",
     "quick-add",
@@ -754,7 +759,17 @@ function ApplicationShell({
     });
   }
 
-  const server = useServerReachable(state.status !== "offline");
+  const copies = useOfflineCopies();
+  // No network event says that the server itself went away. Ask it again when a page falls back
+  // to this device's copies, and when the owner opens the page that says "Connected".
+  const server = useServerReachable(
+    state.status !== "offline",
+    route.section === "you"
+      ? "you"
+      : copies.oldest !== null || copies.missing
+        ? "copies"
+        : "",
+  );
   const outbox = useOptionalFieldOutbox();
   const [confirmSignOutCount, setConfirmSignOutCount] = useState<number | null>(
     null,
@@ -775,6 +790,8 @@ function ApplicationShell({
   const offlineReading = offlineMode && isOfflineReadablePage(route);
   const offlineRouteAllowed =
     offlineReading ||
+    // Reads nothing from the server, and holds what the owner needs while it is away.
+    route.section === "you" ||
     (route.section === "field-capture" &&
       route.fieldCaptureView !== "drafts" &&
       !route.fieldCaptureDraftId);
@@ -790,6 +807,34 @@ function ApplicationShell({
     }
   };
 
+  const connection: Connection = {
+    problem: offlineMode ? "limited" : server.reachable ? null : "server",
+    checking: server.checking,
+    onRetry: () => {
+      if (offlineMode) auth.retryRestoration();
+      else server.check();
+    },
+  };
+  const signingOut = state.status === "logging-out";
+  const signOutDisabled =
+    Boolean(passwordChange?.pending) || demoReadOnly || offlineMode;
+  const signOut = () => {
+    if (demoReadOnly || offlineMode) return;
+    const proceedSignOut = () => {
+      const waiting = outbox?.waitingCount ?? 0;
+      if (waiting > 0) {
+        setConfirmSignOutCount(waiting);
+        return;
+      }
+      void auth.logOut();
+    };
+    if (route.section === "account" && formDeparture.current) {
+      formDeparture.current(proceedSignOut);
+      return;
+    }
+    proceedSignOut();
+  };
+
   return (
     <WorkbenchShell
       section={changingPage ? addressSection : route.section}
@@ -800,36 +845,12 @@ function ApplicationShell({
           : undefined
       }
       signedInAs={signedInAs}
-      signingOut={state.status === "logging-out"}
-      signOutDisabled={
-        Boolean(passwordChange?.pending) || demoReadOnly || offlineMode
-      }
+      signingOut={signingOut}
+      signOutDisabled={signOutDisabled}
       demoReadOnly={demoReadOnly}
-      onSignOut={() => {
-        if (demoReadOnly || offlineMode) return;
-        const proceedSignOut = () => {
-          const waiting = outbox?.waitingCount ?? 0;
-          if (waiting > 0) {
-            setConfirmSignOutCount(waiting);
-            return;
-          }
-          void auth.logOut();
-        };
-        if (route.section === "account" && formDeparture.current) {
-          formDeparture.current(proceedSignOut);
-          return;
-        }
-        proceedSignOut();
-      }}
+      onSignOut={signOut}
       onNavigate={navigateTo}
-      connection={{
-        problem: offlineMode ? "limited" : server.reachable ? null : "server",
-        checking: server.checking,
-        onRetry: () => {
-          if (offlineMode) auth.retryRestoration();
-          else server.check();
-        },
-      }}
+      connection={connection}
     >
       {changingPage && <div className="wb-page-change" aria-hidden="true" />}
       <main
@@ -932,19 +953,19 @@ function ApplicationShell({
                       <div className="actions">
                         <a
                           href="#/dashboard"
-                          className="button button--primary"
+                          className="button-link button--primary"
                         >
                           {tNative("offlineUnavailable.openToday")}
                         </a>
                         <a
                           href="#/field-capture"
-                          className="button button--secondary"
+                          className="button-link button--secondary"
                         >
                           {tFieldCapture("fieldCaptureOutbox.backToCapture")}
                         </a>
                         <a
                           href="#/field-capture/outbox"
-                          className="button button--secondary"
+                          className="button-link button--secondary"
                         >
                           {outbox && outbox.waitingCount > 0
                             ? tFieldCapture("fieldCaptureOutbox.waitingCount", {
@@ -998,8 +1019,21 @@ function ApplicationShell({
                     />
                   ) : route.section === "dashboard" ? (
                     <DashboardScreen />
-                  ) : isWorkspaceHome(route.section) ? (
-                    <WorkspaceHome id={route.section} />
+                  ) : isWorkspaceHome(route.section) ||
+                    route.section === "sourcing" ? (
+                    <WorkspaceHome
+                      id={route.section}
+                      noConnection={connection.problem !== null}
+                    />
+                  ) : route.section === "you" ? (
+                    <YouScreen
+                      signedInAs={signedInAs}
+                      demoReadOnly={demoReadOnly}
+                      signingOut={signingOut}
+                      signOutDisabled={signOutDisabled}
+                      onSignOut={signOut}
+                      connection={connection}
+                    />
                   ) : route.section === "harvests" ? (
                     <HarvestScreen
                       initialId={route.recordId}

@@ -37,4 +37,5 @@ available source run, with doubtful cases collected in one place and per-record 
 
 - Creating an identity takes as long as the local WFO and WCVP lookups (local SQLite indexes).
 - Endpoints are internal to the API-001 stable subset.
-- Bulk refresh of every identity stays with Recheck all; scheduled refresh stays `ENRICHMENT-002`.
+- Bulk refresh of every identity stays with Recheck all; scheduled refresh stays `ENRICHMENT-002`
+  (delivered later for Wikipedia articles only: see the Reference data guide).

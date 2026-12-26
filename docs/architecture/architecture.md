@@ -73,14 +73,22 @@ error response; exceptions roll back. Endpoints may still commit explicitly when
 intermediate durable step (login throttling, Harvest aggregates, media/attachment storage phases);
 the final dependency commit then covers only remaining work (TX-001).
 
+At most `MAX_REQUEST_SESSIONS` requests own a Session at once; the others wait on the event loop,
+without a worker thread or a connection. Authentication and the endpoint are separate worker-thread
+steps and the connection is kept between them, so without this limit a burst (about 50 simultaneous
+requests) left every worker thread waiting for a connection and every connection waiting for a
+thread, and requests failed with 500 after the 30-second pool timeout. The limit stays below the
+pool size, so exports, the online enrichment worker, reference jobs and the short
+second connection that records an API token's last use never wait for the requests that queue.
+
 Session lifetime rules for future endpoints:
 
 - Shared transaction identity depends on every Session node in a route's resolved dependency tree,
   including application- and router-level dependencies and nested authentication/CSRF dependencies,
   being function-scoped and cached. FastAPI's dependency cache key includes the scope, and an
-  uncached node is solved again, so request scope or `use_cache=False` silently opens a second,
-  independently committed Session. A route-tree test in `tests/test_infrastructure.py` rejects
-  both; keep it passing rather than special-casing a route.
+  uncached node is solved again, so `use_cache=False` silently opens a second, independently
+  committed Session. A route-tree test in `tests/test_infrastructure.py` rejects it; keep it passing
+  rather than special-casing a route. FastAPI itself refuses request scope when the route is created.
 - The Session is closed before the response is sent. Response bodies, streaming responses and
   their iterators must be fully built from already-loaded data and must not read the request Session
   (or lazy-load ORM attributes) after dependency teardown.

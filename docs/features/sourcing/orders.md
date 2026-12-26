@@ -153,7 +153,7 @@ descending. This does not fill missing date precision. Literal, case-insensitive
 uses reference, direct Supplier name and notes; `%` and `_` are literal characters. Total and page
 come from the same filtered projection. Linked lot count includes active and historical lots.
 
-`#/orders` is a compact Sourcing directory with authoritative counts and read-first exact details.
+`#/orders` is a compact directory in Collection with authoritative counts and read-first exact details.
 Supplier detail provides exact filtered navigation, without financial analytics. SeedLot detail
 shows an exact Order link beside its independent source context. Unreferenced deletion requires
 confirmation; linked Orders explain why deletion is unavailable. There is no Order lifecycle.
@@ -162,7 +162,7 @@ Orders Saved Views use surface `orders`, v1 keys `q` and `supplier_id`. Opening 
 canonical directory URL and starts on page one. Selection, forms, dialogs and offsets are excluded.
 Missing Supplier filter UUIDs remain exact, visible and produce zero results.
 
-Global Search adds `kind=order` under Sourcing beside Suppliers. Matches use only direct Order
+Global Search adds `kind=order` under Suppliers and orders. Matches use only direct Order
 reference, Supplier name and notes, with exact `#/orders/{id}` links and date/Supplier/price context.
 Linked botanical names never confer a match. Existing collection-only structured filters retain
 SEARCH-002 applicability and exclude Orders; use the Orders directory's Supplier filter for purchases.

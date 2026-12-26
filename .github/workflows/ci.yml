@@ -116,3 +116,37 @@ jobs:
           name: ci-release-migration-${{ github.run_attempt }}
           path: ${{ runner.temp }}/ci-release-migration.log
           retention-days: 14
+
+  restore-smoke:
+    name: restore-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check restore smoke scope
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! python3 scripts/ci-verify.py restore-smoke-scope; then
+            echo "Restore smoke scope fallback: running make smoke-restore (scope command failed)"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run restore smoke test
+        if: steps.scope.outputs.skip != 'true'
+        shell: bash
+        run: |
+          set -o pipefail
+          make smoke-restore 2>&1 | tee "$RUNNER_TEMP/ci-restore-smoke.log"
+      - name: Retain complete restore smoke log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ci-restore-smoke-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-restore-smoke.log
+          if-no-files-found: ignore
+          retention-days: 14

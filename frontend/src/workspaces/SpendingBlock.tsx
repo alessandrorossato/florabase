@@ -268,7 +268,7 @@ export function SpendingBlock() {
       aria-labelledby={headingId}
     >
       <div className="workspace-home__spending-header">
-        <h2 id={headingId}>{t("spending.spending")}</h2>
+        <h2 id={headingId}>{t("spending.totals")}</h2>
         <label>
           {t("spending.period")}
           <select

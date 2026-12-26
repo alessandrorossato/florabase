@@ -11,8 +11,8 @@ that group, and reverse an operation.
 1. Open your Florabase address in your browser.
 2. Enter your owner **Login name** and **Password**, then click **Sign in**.
 3. You land on **Today**, your daily workspace. On a brand-new database a short 11-step guided tour
-   starts automatically to introduce **Record** and its guided workflows, the four workspaces, **Plants**
-   as an example section, **Enrichment**, **Settings → Data sources**, **Sourcing**, **Schedule**,
+   starts automatically to introduce **Record** and its guided workflows, the workspaces, **Plants**
+   as an example section, **Enrichment**, **Settings → Data sources**, **Spending**, **Schedule**,
    **Print labels** and **Import / Export**, ending with quick links to **Add your first
    species** or **Import a spreadsheet**. You can skip it anytime or start it again later from
    **Settings → Help**. When you finish or close it, Florabase asks once whether to turn on online
@@ -98,7 +98,7 @@ quantities](concepts.md#partial-and-unknown-dates-and-approximate-quantities)).
 
 ### Create a supplier
 
-1. In the left rail, select **Sourcing** → **Suppliers**, then click **New supplier** (or use
+1. In the left rail, select **Collection** → **Suppliers**, then click **New supplier** (or use
    **+ Record** → **A new supplier / order**).
 2. On the **Essentials** tab of the **Add supplier** dialog:
    - Enter the supplier **Name** (required), for example `Alpine Seed Exchange`.
@@ -110,7 +110,7 @@ quantities](concepts.md#partial-and-unknown-dates-and-approximate-quantities)).
 
 ### Create an order
 
-1. In the left rail, select **Sourcing** → **Orders**, then click **New Order**.
+1. In the left rail, select **Collection** → **Orders**, then click **New Order**.
 2. Under **Order context**:
    - In **Supplier**, select the supplier you just created.
    - In **Order date**, choose a **Precision** (`Unknown`, `Year`, `Year and month`, or

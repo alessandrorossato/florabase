@@ -8774,6 +8774,17 @@ export interface components {
             /** Link Path */
             link_path?: string | null;
         };
+        /** ImportApplyEnvelope */
+        ImportApplyEnvelope: {
+            /** Csv Base64 */
+            csv_base64: string;
+            /** Decisions */
+            decisions: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+        };
         /** ImportDecisionOption */
         ImportDecisionOption: {
             /**
@@ -23744,16 +23755,8 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** Csv Base64 */
-                    csv_base64: string;
-                    /** Decisions */
-                    decisions: {
-                        [key: string]: {
-                            [key: string]: string;
-                        };
-                    };
-                };
+                "application/json": components["schemas"]["ImportApplyEnvelope"];
+                "text/csv": string;
             };
         };
         responses: {
