@@ -5019,7 +5019,7 @@
         "SCAN/SMOKE in both release rehearsal and protected publication runs the unattended conversion smoke from published beta.17 images by digest and blocks :latest major crossing without converter programs and passing smoke"
       ],
       "dependencies": [
-        "BETA-DIST-001",
+        "INSTALL-003",
         "CI-003"
       ],
       "priority": "P1",
