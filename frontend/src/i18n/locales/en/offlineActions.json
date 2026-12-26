@@ -1,6 +1,6 @@
 {
   "queue.saveFailed": "This phone could not keep the entry, so it is not saved. Free some space and try again.",
-  "queue.waiting": "Saved on this device. It is sent when Florabase reconnects.",
+  "queue.waiting": "Saved on this device. Florabase sends it as soon as it is connected.",
   "queue.attention": "Not everything could be saved. Open Waiting to send to see why.",
   "queue.signInAgain": "Sign in again to send what is waiting.",
   "queue.noConnection": "Waiting for a connection.",
