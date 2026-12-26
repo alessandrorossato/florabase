@@ -1,4 +1,5 @@
 import { useCanWrite } from "../auth/useCanWrite";
+import { useServerCapability } from "../mobile/capabilities";
 import { useShownHash } from "../shell/shownPage";
 import { DetailLoading } from "../components/CollectionUI";
 import { DirectorySkeleton, LoadingRegion } from "../components/async/Skeleton";
@@ -15,7 +16,14 @@ import type { DirectorySort } from "../components/directorySort";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from "react";
 import { useAuth } from "../auth/context";
 import {
   activeCsrfToken,
@@ -43,6 +51,7 @@ import {
   saveLocalCopy,
   refreshLocalCopy,
   removeLocalCopy,
+  setMediaHidden,
   unlinkMedia,
   type MediaAsset,
   type MediaTargetFilter,
@@ -189,6 +198,7 @@ interface Gallery {
   attempt: number;
   items: MediaAsset[];
   total: number;
+  hiddenTotal: number;
   /** The library was read up to this position. */
   through: number;
 }
@@ -243,9 +253,22 @@ export function MediaScreen({
   const setTarget = (value: MediaTargetFilter | "") => {
     view.update("target", value);
   };
+  // Older servers keep no such choice, and their gallery shows every photo.
+  const canHide = useServerCapability("media-hide");
+  const visibility = canHide ? view.state.visibility : "shown";
+  const setVisibility = (value: typeof visibility) => {
+    view.update("visibility", value);
+  };
 
   const sort = view.state.sort;
-  const pageKey = JSON.stringify([query, kind, association, target, sort]);
+  const pageKey = JSON.stringify([
+    query,
+    kind,
+    association,
+    target,
+    visibility,
+    sort,
+  ]);
   const page = !initialId && gallery?.key === pageKey ? gallery : null;
   const through = offset + mediaPageSize;
   const loadingMore = Boolean(
@@ -357,11 +380,21 @@ export function MediaScreen({
       const ids = new Set(items.map((asset) => asset.id));
       let from = kept?.through ?? 0;
       let total: number;
+      let hiddenTotal: number;
       do {
         // A restored gallery asks for several pages at once; the API gives at most 100.
         const limit = Math.min(mediaPageSize * 4, through - from);
         const value = await listMedia(
-          { query, kind, association, target, sort, limit, offset: from },
+          {
+            query,
+            kind,
+            association,
+            target,
+            visibility,
+            sort,
+            limit,
+            offset: from,
+          },
           capability,
           controller.signal,
         );
@@ -373,8 +406,16 @@ export function MediaScreen({
           }
         from += limit;
         total = value.total;
+        hiddenTotal = value.hidden_total;
       } while (from < Math.min(through, total));
-      return { key: pageKey, attempt, items, total, through: from };
+      return {
+        key: pageKey,
+        attempt,
+        items,
+        total,
+        hiddenTotal,
+        through: from,
+      };
     }
     function failureHandler(failure: unknown) {
       if (isExpectedAuthCancellation(failure)) return;
@@ -402,6 +443,7 @@ export function MediaScreen({
     kind,
     association,
     target,
+    visibility,
     sort,
     offset,
     through,
@@ -453,6 +495,23 @@ export function MediaScreen({
     }
     return subscribeMediaRoute(clearRouteOverlays);
   }, []);
+  const focusHeading = useCallback(() => {
+    const heading = document.getElementById(headingId);
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  }, [headingId]);
+  // Hiding a photo takes its tile away, and the closed preview had given it the focus.
+  const leftGallery = useRef<string | null>(null);
+  useEffect(() => {
+    const id = leftGallery.current;
+    if (!id || !page || page.items.some((asset) => asset.id === id)) return;
+    leftGallery.current = null;
+    if (document.activeElement && document.activeElement !== document.body)
+      return;
+    focusHeading();
+  }, [focusHeading, page]);
   const token = activeCsrfToken(auth.state);
   function refresh(message: string) {
     setError(null);
@@ -486,6 +545,7 @@ export function MediaScreen({
   }
   function changeFilters() {
     showGallery(null);
+    setNotice(null);
     setSelected(null);
     setOriginalError(null);
     const params = new URLSearchParams(window.location.hash.split("?", 2)[1]);
@@ -496,6 +556,11 @@ export function MediaScreen({
       `#/media${params.size ? `?${params}` : ""}`,
     );
     setError(null);
+  }
+  function showHidden() {
+    setVisibility("hidden");
+    changeFilters();
+    focusHeading();
   }
   async function action(run: () => Promise<void>, message: string) {
     if (pending) return;
@@ -650,6 +715,7 @@ export function MediaScreen({
                   kind: "",
                   association: "all",
                   target: "",
+                  visibility: "shown",
                 });
                 changeFilters();
               }}
@@ -767,6 +833,33 @@ export function MediaScreen({
                       ))}
                     </select>
                   </div>
+                  {canHide && (
+                    <div className="field">
+                      <label htmlFor="media-visibility">
+                        {t("mediaScreen.gallery")}
+                      </label>
+                      <select
+                        id="media-visibility"
+                        value={visibility}
+                        onChange={(event) => {
+                          setVisibility(
+                            event.target.value as typeof visibility,
+                          );
+                          changeFilters();
+                        }}
+                      >
+                        <option value="shown">
+                          {t("mediaScreen.photosInTheGallery")}
+                        </option>
+                        <option value="hidden">
+                          {t("mediaScreen.hiddenPhotos")}
+                        </option>
+                        <option value="all">
+                          {t("mediaScreen.shownAndHidden")}
+                        </option>
+                      </select>
+                    </div>
+                  )}
                 </>
               }
               activeFilters={[
@@ -807,6 +900,21 @@ export function MediaScreen({
                         value: target.replaceAll("_", " "),
                         onRemove: () => {
                           setTarget("");
+                          changeFilters();
+                        },
+                      },
+                    ]
+                  : []),
+                ...(visibility !== "shown"
+                  ? [
+                      {
+                        label: t("mediaScreen.gallery"),
+                        value:
+                          visibility === "hidden"
+                            ? t("mediaScreen.hiddenPhotos")
+                            : t("mediaScreen.shownAndHidden"),
+                        onRemove: () => {
+                          setVisibility("shown");
                           changeFilters();
                         },
                       },
@@ -917,6 +1025,43 @@ export function MediaScreen({
                 {detail.kind === "external" &&
                   !detail.content_url &&
                   localCopy(detail)}
+                {canHide && (
+                  <section className="media-gallery-section">
+                    <h3>{t("mediaScreen.gallery")}</h3>
+                    <p>
+                      {detail.hidden_from_gallery
+                        ? t("mediaScreen.hiddenExplained")
+                        : t("mediaScreen.shownExplained")}
+                    </p>
+                    {canWrite && (
+                      <button
+                        type="button"
+                        className="button--secondary"
+                        disabled={pending || detail.deletion_pending}
+                        onClick={() => {
+                          const hidden = !detail.hidden_from_gallery;
+                          void action(
+                            async () => {
+                              await setMediaHidden(
+                                detail.id,
+                                hidden,
+                                token,
+                                capability,
+                              );
+                            },
+                            hidden
+                              ? t("mediaScreen.photoHidden")
+                              : t("mediaScreen.photoShownAgain"),
+                          );
+                        }}
+                      >
+                        {detail.hidden_from_gallery
+                          ? t("mediaScreen.showInGallery")
+                          : t("mediaScreen.hideFromGallery")}
+                      </button>
+                    )}
+                  </section>
+                )}
                 <h3>{t("mediaScreen.details")}</h3>
                 <Metadata asset={detail} />
                 {detail.content_url && !detail.deletion_pending && (
@@ -1122,16 +1267,48 @@ export function MediaScreen({
                 <DirectoryResults
                   count={page.items.length}
                   total={page.total}
+                  actions={
+                    visibility === "shown" &&
+                    page.total > 0 &&
+                    page.hiddenTotal > 0 && (
+                      <button
+                        type="button"
+                        className="button--quiet"
+                        onClick={showHidden}
+                      >
+                        {t("mediaScreen.showHiddenPhotos", {
+                          count: page.hiddenTotal,
+                        })}
+                      </button>
+                    )
+                  }
                 />
                 <MediaGallery
                   items={page.items}
                   byMonth={sort !== "name" && sort !== "name_desc"}
                   onOpen={choose}
                 />
-                {page.total === 0 && (
+                {page.total === 0 &&
+                visibility === "shown" &&
+                page.hiddenTotal > 0 ? (
+                  <EmptyState
+                    action={{
+                      label: t("mediaScreen.showHiddenPhotos", {
+                        count: page.hiddenTotal,
+                      }),
+                      onClick: showHidden,
+                    }}
+                  >
+                    {t("mediaScreen.allMatchingAreHidden")}
+                  </EmptyState>
+                ) : page.total === 0 ? (
                   <EmptyState
                     action={
-                      query || kind || association !== "all" || target
+                      query ||
+                      kind ||
+                      association !== "all" ||
+                      target ||
+                      visibility !== "shown"
                         ? {
                             label: tComponents(
                               "workspaceUI.clearSearchAndFilters",
@@ -1143,6 +1320,7 @@ export function MediaScreen({
                                 kind: "",
                                 association: "all",
                                 target: "",
+                                visibility: "shown",
                               });
                               changeFilters();
                             },
@@ -1157,9 +1335,11 @@ export function MediaScreen({
                           }
                     }
                   >
-                    {t("mediaScreen.noMatchingMediaAddA")}
+                    {visibility === "hidden"
+                      ? t("mediaScreen.noHiddenPhotos")
+                      : t("mediaScreen.noMatchingMediaAddA")}
                   </EmptyState>
-                )}
+                ) : null}
                 {page.through < page.total && (
                   <div className="media-more">
                     {loadingMore && failedRead && (
@@ -1203,6 +1383,19 @@ export function MediaScreen({
           asset={selected}
           onSaved={() => {
             refresh(t("mediaScreen.localCopySaved"));
+          }}
+          onVisibility={(hidden) => {
+            // A slow answer must not close the preview of another photo opened since.
+            const changed = selected.id;
+            leftGallery.current = changed;
+            setSelected((current) =>
+              current?.id === changed ? null : current,
+            );
+            refresh(
+              hidden
+                ? t("mediaScreen.photoHidden")
+                : t("mediaScreen.photoShownAgain"),
+            );
           }}
           onClose={() => {
             setSelected(null);

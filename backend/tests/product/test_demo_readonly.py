@@ -191,6 +191,8 @@ def test_demo_readonly_neutral_session_empty_devices_and_thumbnail_headers(tmp_p
             "device-auth",
             "field-capture",
             "field-capture-drafts",
+            "identity-cover-copy",
+            "media-hide",
             "offline-actions",
             "offline-details",
             "demo-readonly",

@@ -41,6 +41,8 @@ def test_system_info_returns_compatibility_contract_without_secrets() -> None:
             "device-auth",
             "field-capture",
             "field-capture-drafts",
+            "identity-cover-copy",
+            "media-hide",
             "offline-actions",
             "offline-details",
         ],

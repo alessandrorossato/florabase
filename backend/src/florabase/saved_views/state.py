@@ -12,7 +12,7 @@ from florabase.explore.schemas import CollectionRecordCategory, RepresentationSc
 from florabase.harvests.model import MaterialKind
 from florabase.history.schemas import HistoryCategory, HistorySubjectKind
 from florabase.locations.schemas import LocationUsageScope
-from florabase.media.schemas import MediaTargetFilter
+from florabase.media.schemas import MediaTargetFilter, MediaVisibility
 from florabase.search.state import SearchViewState
 
 
@@ -168,6 +168,7 @@ class MediaState(TextState):
     kind: Literal["local", "external"] | None = None
     association: Literal["all", "linked", "unlinked"] = "all"
     target: MediaTargetFilter | None = None
+    visibility: MediaVisibility = "shown"
     sort: DirectorySort | None = None
 
 

@@ -37,12 +37,14 @@ from florabase.media.schemas import (
     AssetMetadataWrite,
     AssetPageResponse,
     AssetResponse,
+    AssetUpdate,
     ExternalAssetCreate,
     LinkCreate,
     LinkResponse,
     LinkWrite,
     MediaTarget,
     MediaTargetFilter,
+    MediaVisibility,
     TargetPageResponse,
 )
 
@@ -80,6 +82,7 @@ def list_media(
     limit: int = Query(default=24, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     sort: DirectorySort | None = None,
+    visibility: MediaVisibility = "all",
 ) -> AssetPageResponse:
     return service.list_assets(
         database,
@@ -87,6 +90,7 @@ def list_media(
         kind=kind,
         association=association,
         target=target,
+        visibility=visibility,
         sort=sort,
         limit=limit,
         offset=offset,
@@ -187,7 +191,7 @@ def create_external(
     "/media-assets/{asset_id}", response_model=AssetResponse, operation_id="updateMediaAsset"
 )
 def edit_media(
-    asset_id: UUID, payload: AssetMetadataWrite, database: Database, actor: Writer
+    asset_id: UUID, payload: AssetUpdate, database: Database, actor: Writer
 ) -> AssetResponse:
     require_owner(actor)
     try:

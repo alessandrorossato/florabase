@@ -128,6 +128,8 @@ class ExternalCoverWrite(BaseModel):
     licence_label: str | None = Field(default=None, max_length=2000)
     licence_url: str | None = Field(default=None, max_length=2048)
     privacy_acknowledged: Literal[True]
+    # With this, an image that cannot be stored refuses the whole change.
+    save_local_copy: bool = False
 
     @field_validator("image_url", "source_url", mode="before")
     @classmethod

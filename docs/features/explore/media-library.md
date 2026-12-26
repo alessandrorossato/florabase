@@ -74,7 +74,7 @@ No API reveals original storage keys or paths.
 
 | Operation                            | `/api/v1` route                                                                         |
 | ------------------------------------ | --------------------------------------------------------------------------------------- |
-| Gallery                              | `GET /media-assets` with query, kind, association, target, bounded limit/offset         |
+| Gallery                              | `GET /media-assets` with query, kind, association, target, visibility, bounded limit/offset |
 | Detail / metadata / guarded deletion | `GET`, `PATCH`, `DELETE /media-assets/{id}`                                             |
 | New local / external asset           | `POST /media-assets/local`, `POST /media-assets/external`                               |
 | Paginated record choice              | `GET /media-targets/{target_type}`                                                      |
@@ -121,6 +121,18 @@ Guarded asset deletion is visually separate and unavailable while references rem
 - **Show more** adds 24 photos below and continues the open month. The address keeps `offset`, the
   start of the last page shown, in the same history entry. Back and refresh load everything up to
   that page (at most 96 assets for each request) and return to the photo that was opened.
+- **Hidden photos (`MEDIA-HIDE-001`).** `media_assets.hidden_from_gallery` leaves an asset out of this
+  gallery and nowhere else: records, covers, primary photos, global search and **Link existing media**
+  still show it. **Hide from gallery** and **Show in gallery** are in Quick Preview and in the details
+  page (`PATCH /media-assets/{id}` with `hidden_from_gallery`). The **Gallery** filter shows the hidden
+  ones, and a line above the photos says how many match the current search.
+  - An image added on a supplier's page starts hidden, because it is mostly a logo. An image added in
+    Media and linked to a supplier later stays as it is. Links never change the choice afterwards: an
+    image added on a supplier's page and then linked to a plant stays hidden until someone shows it.
+  - Migration `20261226_0068` applied a similar rule once to the existing images: it hid the images linked to suppliers only.
+    One that is also on another record, or is an identity's cover, stayed in the gallery.
+  - `GET /media-assets` takes `visibility` (`shown`, `hidden`, `all`; default `all`) and answers with
+    `hidden_total`, the hidden matches of the same search and filters.
 - Thumbnails are at most 320 px on the long side, so on a high-density screen the photos of a tall
   row are slightly soft.
 
@@ -155,6 +167,12 @@ not stored locally from local copy saved; detail records the saved UTC date. **R
 explicitly fetches the canonical URL and replaces the snapshot and derivatives; a failed fetch,
 decode or derivative preparation preserves the previous copy. **Remove local copy** confirms removal
 of saved bytes only and retains URL, attribution, links, captions/order, primary selections and covers.
+A new identity cover from an address is saved together with its image: when the download fails, the
+form says so and neither the cover nor a MediaAsset is stored (`save_local_copy` in
+`PUT /botanical-identities/{id}/cover-image/external`). Without `save_local_copy` the API still stores
+the link alone, as before. The server announces this as the `identity-cover-copy` capability, and the
+hidden photos as `media-hide`. On a server without them, the Android app saves the cover and copies the
+image in a second request, and shows neither the **Gallery** filter nor the hide and show buttons.
 An absent copy leaves a placeholder and **Save local copy**. Identity covers follow
 the same rule on every page: a cover that is still only a link is never loaded from its host.
 

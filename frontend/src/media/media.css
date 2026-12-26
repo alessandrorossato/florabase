@@ -109,6 +109,9 @@
     background: var(--surface);
     color: var(--text-muted);
   }
+  .media-tile__mark--hidden {
+    inset-inline: var(--space-1) auto;
+  }
   .media-more {
     display: grid;
     justify-items: center;
@@ -227,6 +230,9 @@
   .media-workspace .media-detail-overview .media-links-section {
     margin: 0 0 var(--space-4);
     padding: 0 0 var(--space-4);
+  }
+  .media-workspace .media-gallery-section {
+    margin-block-end: var(--space-6);
   }
   .media-workspace .media-detail-references {
     display: grid;
