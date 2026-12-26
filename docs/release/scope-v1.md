@@ -32,7 +32,7 @@ entry relates to this release and is stored in the release-scope manifest
 | 7 | **Performance.** Thresholds are set from fresh measurements. No number is adopted before it is measured. |
 | 8 | **Soak.** The first release candidate runs 14 days of real use. The period is extended if a meaningful incident or an unresolved risk appears. |
 | 9 | **PostgreSQL 19.0 and rc.1 date (decided 2026-12-25).** `1.0.0-rc.1` is cut before 11 February 2027 on PostgreSQL 19.0. Neither `1.0.0-rc.1` nor `1.0.0` waits for PostgreSQL 19.1. |
-| 10 | **Full offline use before 1.0 (decided 2026-12-24 and 2026-12-25).** Full offline use goes in before `1.0.0` (planned for beta.19 and beta.20; not yet on `main`). |
+| 10 | **Full offline use before 1.0 (decided 2026-12-24 and 2026-12-25).** Full offline use goes in before `1.0.0` (first stage in beta.19, second planned for beta.20). |
 | 11 | **Migration squash before rc.1 (decided 2026-12-25).** All Alembic migrations are squashed into one initial migration after the last beta and before `1.0.0-rc.1`. |
 | 12 | **Kew synonyms and introduced countries before 1.0 (decided 2026-12-26).** WCVP synonyms and introduced countries go in before `1.0.0`. |
 | 13 | **Public demo with 1.0 (decided 2026-12-26).** The public demo comes out with `1.0.0` and does not hold `1.0.0-rc.1`. |
@@ -58,9 +58,9 @@ From 1.0.0 onward, within the 1.x series:
 - A stable API beyond the declared subset. The rest of `/api/v1` is the application's own
   boundary and may change.
 - Multi-user.
-- Full offline editing and sync on `main` today (read-only offline copies of visited pages and the
-  field-capture outbox are on `main`; full offline use is decided for before 1.0 and will update
-  this section when delivered).
+- Offline editing of everything. The Android app reads the whole collection offline and queues journal
+  entries, care, completed activities and field captures (first stage, beta.19). Moves, sowings and
+  germination counts are planned for beta.20; other edits need the server.
 - Built for architectures other than `linux/amd64` on `main` today (`linux/arm64` is not on `main`).
 - A certified source-build or controller-bundle deployment.
 - A commitment to any theme listed as post-1.0 in the [product roadmap](../product/product-roadmap.md).
@@ -141,6 +141,8 @@ FN-02, FN-04 and DOC-06, and on ENG-04, ENG-06 and FN-07 (2026-12-26).
 | ENG-04 | Request identifier logging and an unhandled-error log | Delivered (`best-effort`); activates G-DIAG's logging clause |
 | READ-CACHE-001 | On-device read cache for collection reads, per server and user, marked outdated by a write and cleared on sign-out | Registered 2026-12-12 (Phase 2 slice f of `docs/design/mobile-ux-001/phase2-plan.md`) |
 | OFFLINE-READ-001 | Today, lists and pages already opened stay readable without a connection, read-only | Registered 2026-12-23 (`best-effort`; no migration) |
+| OFFLINE-PACK-001 | The Android app keeps the whole collection and small photos for use without a connection | Registered 2026-12-26 (`best-effort`; no migration) |
+| OFFLINE-ACTIONS-001 | Journal entries, care and completed activities recorded without a connection are sent exactly once | Registered 2026-12-26 (`best-effort`; migration 0067) |
 | KPI-NO-REMOUNT-001 | Steady detail KPI/Journal counts without remount flicker, plus overview cache invalidation and midnight Today fallback | Registered 2026-12-13 (depends on `READ-CACHE-001`) |
 | ASYNC-STATE-001 | One loading model: skeletons sized like the content, last value kept on refresh and failure, previous page kept during a section change, one connection indicator, one announcer | Registered 2026-12-22 (`best-effort`; depends on `KPI-NO-REMOUNT-001`; beta.15 wave 3b, no migration) |
 | TODAY-PANEL-001 | Today opens without the side panel of section links; other sections keep the panel as the user left it | Registered 2026-12-22 (`best-effort`; depends on `SHELL-A11Y-001` and `ASYNC-STATE-001`; no migration) |
@@ -176,7 +178,7 @@ FN-02, FN-04 and DOC-06, and on ENG-04, ENG-06 and FN-07 (2026-12-26).
 - **Platform:** an HTTP API compatibility promise beyond the stable subset declared by API-001;
   botanical matching beyond the read-only foundation; `linux/arm64` images (not on `main`; may be
   cut from 1.0). Full offline use was moved from post-1.0 to pre-1.0 by owner decision (2026-12-24
-  and 2026-12-25) and is not yet on `main`.
+  and 2026-12-25); its first stage is OFFLINE-PACK-001 and OFFLINE-ACTIONS-001.
 
 None of these becomes a release dependency without a scope change. The themes stay described in
 the [product roadmap](../product/product-roadmap.md).
@@ -395,6 +397,7 @@ functional batch, with these requirements:
 | 2026-12-26 | BETA-ACCEPTANCE-001 | Re-classed from `release-work` to `record` (keep status `planned`). See [`beta-entries-disposition-v1.md`](evidence/beta-entries-disposition-v1.md#16-beta-acceptance-001-planned-release-work). | Beta.1 admission contract superseded by 1.0 gates (`G-INSTALL`, `G-UPGRADE`, `G-RESTORE`, `G-SEC`, `G-CORE`, 14-day `G-SOAK`); surfaces two open host-operation checks (reboot persistence and private RPO/RTO) | Operator (2026-12-26) |
 | 2026-12-26 | G-CORE (steps 13–15, step 1 tour) | Additions to the core acceptance script: personal access token + stable API (step 13), Android app QR + offline read + outbox send (step 14), online enrichment + About tab (step 15), and first sign-in guided tour note in step 1. | Covers major delivered features now in the product | Operator (2026-12-26) |
 | 2026-12-26 | Page inventory v2 | [page-inventory-v2.md](page-inventory-v2.md) replaces v1 for G-UX (v1 kept untouched as history; v2 re-compared at rc.1 when offline pages exist). | Reflects current routes, settings groups, Record/Field capture and non-routed surfaces on `main` `d4528a34` | Operator (2026-12-26) |
+| 2026-12-26 | OFFLINE-PACK-001, OFFLINE-ACTIONS-001 | Class `best-effort`: first stage of decision 10. The app keeps the whole collection; three actions are queued and sent exactly once through one endpoint; migration 0067. | Decision 10 | Pending operator review |
 | 2026-12-26 | ENG-04, ENG-06, FN-07 | Confirmed optional (`best-effort`). ENG-04 is delivered, so the logging clause of G-DIAG applies. ENG-06 may be deferred past 1.0: G-CORE is then recorded from the operator's pass alone. FN-07 is deferred: installing the web app stays labelled experimental, and PWA-001 stays `implemented` | They awaited an explicit ruling | Operator (2026-12-26) |
 | 2026-12-26 | R12, R13, R14, R15, R17, R18, R19, R20, R22, R23 | The replacement wordings in [restatements-v1.md](restatements-v1.md) apply. R20 keeps its condition: 3:1 contrast of the selected row in every theme, measured in G-UX. A ruling on wording is not evidence that a criterion is met | Later delivered features superseded the original wording | Operator (2026-12-26) |
 | 2026-12-26 | U04, R21 | The Workbench shell is formally adopted, subject to the G-UX pass on the candidate. Exception granted for UI-REDESIGN-EXPLORATION-001 #6, #7 and #8: no retroactive screenshots, migration plan or approval record. R21 is accepted with it | The shell has shipped in every published beta since beta.5 | Operator (2026-12-26) |

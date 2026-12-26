@@ -11,7 +11,7 @@ import { resolveFromPack, type PackReader, type Row } from "./resolve";
 /**
  * Compares every answer of the phone's copy with the server it was read from, for every record.
  * It needs a server with the golden data, so it runs only when one is named:
- * docs/develop/testing.md, "Offline copy contract".
+ * docs/develop/development.md, "Offline copy contract".
  */
 const { OFFLINE_CONTRACT_URL, OFFLINE_CONTRACT_ORIGIN } = process.env;
 const DAY = new Date().toISOString().slice(0, 10);
