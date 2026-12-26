@@ -40,6 +40,9 @@ to know.
   eight kinds, `shipping_cost`, `IMPORT-003` columns, and all six Location usage scopes.
 - **Buttons on phones:** the light or dark choice uses icons and no longer wraps, **Field capture** links
   look like buttons again, and small touch targets are larger.
+- **Today no longer goes blank after an update:** on a device where What's New, the guided tour and the
+  question about online sources were all still due, the three kept replacing each other and the app stopped.
+  They now follow one another.
 - **Many requests at once no longer block the server:** when about 50 or more requests arrived together, such
   as from several open pages, the server could stop answering for 30 seconds and show errors. They now wait
   their turn.
