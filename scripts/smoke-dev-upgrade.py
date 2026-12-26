@@ -452,6 +452,10 @@ def smoke_dev_postgres_18_to_19(repository: Repository) -> None:
                 len(atts) == 1 and atts[0].stat().st_size > 0,
                 f"missing DEV attachment backup: {atts}",
             )
+            require(
+                all(item.stat().st_mode & 0o077 == 0 for item in (*dumps, *atts)),
+                "DEV backups must be readable by the operator only",
+            )
 
             # 3. dev-up's volume guard must now pass, and official PG 19 must serve the converted row.
             fixture_env.require_dev_postgres_major()

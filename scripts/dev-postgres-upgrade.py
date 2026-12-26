@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -107,6 +108,15 @@ def _read_pg18_system_id(converter_image: str, pg_volume: str) -> str:
     return probe.removeprefix("SYSTEM_ID:")
 
 
+def _write_private(target: Path, source: Path) -> None:
+    """Copy a backup file so that only the operator can read it, like the other DEV backups."""
+    descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as handle, source.open("rb") as original:
+        shutil.copyfileobj(original, handle)
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
 def _take_dev_backup(
     *,
     converter_image: str,
@@ -125,7 +135,9 @@ def _take_dev_backup(
     child_env = os.environ.copy()
     child_env.update(pg_env)
     with tempfile.TemporaryDirectory(prefix="florabase-dev-pg18-backup-") as tmp:
-        tmp_path = Path(tmp)
+        # The outer folder stays 0700; only the inner one is writable by the container user.
+        tmp_path = Path(tmp) / "out"
+        tmp_path.mkdir()
         tmp_path.chmod(0o777)
         # Start temporary read-only PG 18 over a private socket and take a verified custom dump.
         dump_script = (
@@ -169,13 +181,14 @@ def _take_dev_backup(
         raw_dump = tmp_path / "db.dump"
         if not raw_dump.is_file() or raw_dump.stat().st_size == 0:
             raise WorkflowError("DEV pre-upgrade database backup is missing or empty")
-        db_part.write_bytes(raw_dump.read_bytes())
+        _write_private(db_part, raw_dump)
         db_part.replace(db_dest)
 
     archived_attachments: Path | None = None
     if _volume_exists(attachments_volume):
         with tempfile.TemporaryDirectory(prefix="florabase-dev-att-backup-") as tmp:
-            tmp_path = Path(tmp)
+            tmp_path = Path(tmp) / "out"
+            tmp_path.mkdir()
             tmp_path.chmod(0o777)
             _run(
                 [
@@ -198,7 +211,7 @@ def _take_dev_backup(
             raw_att = tmp_path / "attachments.tar"
             if not raw_att.is_file() or raw_att.stat().st_size == 0:
                 raise WorkflowError("DEV pre-upgrade attachments backup is missing or empty")
-            att_part.write_bytes(raw_att.read_bytes())
+            _write_private(att_part, raw_att)
             att_part.replace(att_dest)
             archived_attachments = att_dest
 

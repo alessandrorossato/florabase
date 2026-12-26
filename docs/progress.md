@@ -2,6 +2,18 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Independent review of PostgreSQL 19 (`POSTGRES-19-001`, `feat/postgres-19-final`)
+
+- Reviewed `feat/postgres-19` at `38f0f6ad` on images built from it, with disposable data only. Repeated and
+  passed: a row written on 18 after a conversion and then killed is converted again; a failing dump or restore
+  stops 18 cleanly and leaves one work dump after three attempts; `docker stop` during a slow restore and at
+  four moments of 18's crash recovery ends in under a second with 18 "shut down"; the password never appears in
+  a process argument. The image identity was reproduced.
+- The release gate, called through the function that publication uses, passes on the candidate (171 s) and fails
+  when one value of one row is changed after the restore ("table public.plants content MD5 changed").
+- Corrected here: `make dev-postgres-upgrade` wrote its backups readable by other local users, now `0600` and
+  asserted by `make smoke-dev-upgrade`; documentation that still named PostgreSQL 18 as the current version.
+
 ## 2026-12-26 — PostgreSQL 19.0 with automatic 18-to-19 conversion (`POSTGRES-19-001`)
 
 - Moved Florabase to PostgreSQL 19.0 (`19.0-alpine3.25-florabase.1`, reproducible index digest
