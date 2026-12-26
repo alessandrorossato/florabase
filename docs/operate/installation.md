@@ -108,6 +108,7 @@ Generate the database password with `openssl rand -hex 32`:
 | `TZ` | no | IANA timezone for container logs, default `Europe/Rome` (database storage and sessions always stay in UTC). |
 | `FLORABASE_WORKERS` | no | Uvicorn worker processes (`1`–`8`), default `1`. Keep `1` on single-owner NAS hosts: each extra worker adds ~150–200 MiB RAM and runs its own `ReferenceSetupCoordinator` (serialized by the build file lock). |
 | `FLORABASE_ONLINE_CONTACT` | no | Your own contact for the online sources, an email address or an `https://` URL, empty by default. **It is sent to GBIF, Wikidata, Wikipedia and Wikimedia Commons** with every request; see [Contact for online sources](deployment.md#contact-for-online-sources). |
+| `FLORABASE_REFERENCES_SETUP` | no | Set `auto` (as in the shipped `compose.yaml`) to download and build the WFO and Kew WCVP v16 reference indexes in the background, or `off` (backend default when unset) to make no outbound reference requests; see [Optional botanical reference datasets](#optional-botanical-reference-datasets). |
 | `FLORABASE_OWNER_LOGIN` | once | Uncomment on first deploy to create the first owner: 3 to 64 lowercase letters, digits, `.`, `_` or `-`, starting with a letter or digit. |
 | `FLORABASE_OWNER_PASSWORD` | once | Uncomment on first deploy: password of the first owner, at least 12 characters. |
 
@@ -185,8 +186,9 @@ curl --fail --show-error https://florabase.example.org/api/v1/ready
 > `http://<host-lan-address>:8080` is **not** reachable, and block the port in the host firewall
 > if it is.
 
-Once Florabase answers on its HTTPS origin, browsers can install it as an online-only app. See
-[Install Florabase as an app](pwa.md).
+Once Florabase answers on its HTTPS origin, browsers can install it as an app: it stays a client for
+your server, while pages already opened stay readable and field captures can be queued from an open
+window if the connection drops. See [Install Florabase as an app](pwa.md).
 
 ## Synology NAS
 

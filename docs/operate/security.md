@@ -79,9 +79,9 @@ Accepted trade-offs of the minimal three-service `compose.yaml` (ADR 0009):
   inspect florabase-backend`, and manager exports until the operator removes it. Mitigations:
   one-time use, process-environment scrubbing before `uvicorn` starts, the log notice and the
   documented password change at first sign-in ([installation](installation.md#4-sign-in-as-the-owner)).
-- `florabase-backend` mounts `FLORABASE_BACKUP_DIR` read-write so `florabase-start` can write
-  verified pre-upgrade dumps without a separate `migrate` container; keep encrypted off-host copies
-  of paired backups.
+- `florabase-backend` mounts your backup folder (the left side of the `/var/lib/florabase/backup`
+  mount) read-write so `florabase-start` can write verified pre-upgrade dumps without a separate
+  `migrate` container; keep encrypted off-host copies of paired backups.
 
 Without those variables, and for source builds, create the first owner offline after applying
 migrations, from an interactive terminal:
