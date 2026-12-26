@@ -29,6 +29,42 @@
 - ARM images are planned for beta.19 (operator decision, 2026-12-26).
 - Not published: the tag, the image workflow and the publication record follow the merge.
 
+## 2026-12-26 — Every screen without the More list (`SHELL-NAV-001`, `feat/shell-nav-001`)
+
+- The phone bar is Today, Collection, Record, Activity, Explore. Sourcing is no longer a workspace: Suppliers,
+  Orders, Acquisitions and Spending (`#/sourcing`, renamed) are Collection pages, and Collection has three groups.
+- New page `#/you` (You and this app), opened by the person button in the phone header; its badge replaces the
+  connection pill there. It reads nothing from the server and opens on an offline cold start, as does `#/explore`.
+- Up to 75rem the Collection, Activity and Explore pages show links before totals. From 48.01 to 75rem the side
+  panel starts closed, with its own stored choice and a Show panel button in the rail.
+- Built on `fix/phone-buttons`. No migration, API or dependency change, and no address changed.
+- The app asks the server again when a page falls back to saved copies and when `#/you` opens: before, a server
+  that stopped without a network event was still shown as connected.
+- Checks: whole frontend suite, lint, types, formatting, build and documentation links. In Chromium with showcase
+  data at 320, 360, 390, 820 and 1440 px, light and dark: no sideways overflow, Collection's links end above the
+  bar at 390 by 844, offline states, and both tours to the end at 360, 390, 820 and 1440 px. Not checked on a
+  phone.
+- Independent review: `#/you` came in a separate download, so a browser that had lost its server showed an empty
+  page; it is now part of the shell, and a style sheet that cannot be loaded shows the usual notice. On a phone
+  held sideways Show panel covered Explore; below 36rem of height (40rem with the connection indicator) the rail
+  scrolls instead.
+
+## 2026-12-26 — Buttons on phones (`fix/phone-buttons`)
+
+- The System / Light / Dark control wrapped its words in the app's More sheet, where it shares a 360 px row
+  with Reminders (38 px per button). The rail and More sheet now show icons with accessible names and tooltips;
+  Settings → Appearance shows icon and word on one line down to 320 px.
+- Measured over 100 distinct pages, tabs and forms and their dialogs with showcase data at 360 px, and the pages
+  at 320 px. Nothing extends beyond the screen. Fixed: Field capture (and the update notice and an offline
+  notice in `App.tsx`) drew links and photo labels as plain text because they used a class that does not exist;
+  disclosure titles, Today links, map full screen, Locations expand, inline "Add", Enrichment row
+  selection and text actions were under 44 px.
+- The tour's step bars have a larger touch area (about 27 by 30 px; Next and Back are the main controls).
+- Left as they are: seven-day strip (43 px, 38 px at 320 px) and month calendar (40 px at 320 px), which are
+  seven columns wide; the 32 px logo link in the header, until the navigation work; links inside text and lists.
+- No migration, API or dependency change. Repeat the measurement of the More sheet and header after the
+  navigation work.
+
 ## 2026-12-26 — Batch `beta18-e`: PostgreSQL 19 with automatic conversion from 18
 
 - Source, on main after PR #333: `feat/postgres-19-final` (`feat/postgres-19` and the corrections from its review).

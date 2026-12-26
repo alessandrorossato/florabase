@@ -12,17 +12,18 @@ and PlantGroups are excluded from the active counts while remaining in historica
 aggregation.
 
 The Dashboard also hosts authenticated global collection search. Typed, bounded server results
-separate Collection, Botany, Reference, and Sourcing records; stored relationship matches do not infer
+separate Collection, Botany, Reference, and Suppliers and orders records; stored relationship matches do not infer
 provenance or turn BotanicalProfile text into an observation. URL query parameters retain search
 and structured filter state. [Search and filter semantics](../../features/tools/search.md) define exact applicability,
 location scope, partial-year behavior, and result paging. Local directory search remains available.
 
-Desktop navigation uses these macroareas, in order: **Overview** (Dashboard), **Collection**
-(Seeds, Sowings, Plants, Harvests, Locations), **Activity** (Journal, History, Schedule), **Explore**
-(Botanical identities, Media, Geography, Collection origins), **Sourcing** (Suppliers, Orders), and
-**Tools** (Import / Export, Labels). Page-level eyebrows follow the macroarea. Routes are unchanged;
-Collection origins retains `#/map` and Saved View surface `provenance_map`. Mobile More retains every
-destination. Unknown old Places/Reference collapse preferences are ignored; active groups expand.
+Navigation uses these workspaces, in order: **Today**, **Collection** (What you have: Seeds, Sowings,
+Cuttings, Plants, Harvests; Where it is: Locations, Print labels; Where it came from: Suppliers,
+Orders, Acquisitions, Spending), **Activity** (Journal, Schedule), **Explore** (Botanical identities,
+Taxonomy, Enrichment, Lineage, Media, Geography with its three maps) and **Settings**. Page-level
+eyebrows follow the workspace. Routes keep their names: Spending is `#/sourcing`, and Collection origins
+retains `#/map` and Saved View surface `provenance_map`. On a phone the bar holds the first four and
+Record, and the person button opens **You and this app** (`#/you`), which leads to Settings.
 
 Collection origins describes where actual collection material is recorded as coming from.
 Species distribution describes where a species is observed/distributed; Native range describes where

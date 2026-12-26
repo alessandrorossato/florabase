@@ -396,6 +396,11 @@
     text-underline-offset: 3px;
     cursor: pointer;
   }
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .facts-list__inline-action {
+      min-inline-size: var(--control-height-touch);
+    }
+  }
 
   .facts-list__hint {
     margin: var(--space-3) 0 0;
@@ -484,6 +489,13 @@
     font: var(--type-small);
     color: var(--text-muted);
     background: var(--surface-subtle);
+  }
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .activity-timeline__planned > a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--control-height-touch);
+    }
   }
 
   .activity-timeline__month {

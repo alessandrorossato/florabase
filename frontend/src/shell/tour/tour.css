@@ -132,6 +132,16 @@
     cursor: pointer;
   }
 
+  /* The bar stays thin; the touch area around it is taller. */
+  .tour-card__dot {
+    position: relative;
+  }
+  .tour-card__dot::after {
+    position: absolute;
+    inset: -0.75rem -0.2rem;
+    content: "";
+  }
+
   .tour-card__dot--done {
     background: var(--primary-subtle);
     border: 1px solid var(--primary);

@@ -24,18 +24,20 @@ When you open your Florabase web address in a browser, the sign-in screen appear
 <!-- TODO(DOC-04 screenshot): Sign-in screen, empty form, highlight Login name, Password and Sign in button -->
 
 Once signed in, Florabase opens on **Today**. Your session stays active in the browser until you
-click **Sign out** in the bottom-left panel footer of any page except **Today** and **Record** (or in **Account and settings** on a phone).
+click **Sign out** in the bottom-left panel footer of any page except **Today** and **Record** (on a phone, tap the person button at the top
+right, then **Sign out**).
 
 ## How the app is laid out
 
 Florabase uses a workspace layout called the **Workbench**:
 
 - **Workspace rail (left side on desktop, bottom bar on phones and compact screens)**: switches
-  between the main areas of the app. Choosing **Collection**, **Activity**, **Explore** or
-  **Sourcing** opens its **Overview** page, with one tile per section, counts and first actions:
+  between the main areas of the app. Choosing **Collection**, **Activity** or **Explore** opens its
+  **Overview** page, with one tile per section, counts and first actions. On a phone or tablet the
+  tiles come first and the totals below them:
   - **Today** — your daily overview, global collection search, planned work due soon, recent
     activity, and review prompts.
-  - **Collection** — your physical material and where it lives:
+  - **Collection** — your physical material, where it is kept and where it came from:
     - **Seeds** (seed lots)
     - **Sowings**
     - **Cuttings** (vegetative material lots and rooting attempts)
@@ -43,6 +45,10 @@ Florabase uses a workspace layout called the **Workbench**:
     - **Harvests** (open **Stored material** from the Harvests page)
     - **Locations** (your shelves, benches, beds, and storage boxes)
     - **Print labels** (printable plant and seed labels with QR codes)
+    - **Suppliers**
+    - **Orders**
+    - **Acquisitions** (accession numbers and ITF2 provenance)
+    - **Spending** (what you spent, for all time or one year)
   - **Activity** — dated observations and planned work across your collection:
     - **Journal** (your diary of observations, repotting, flowering, measurements and other
       entries, or everything recorded across the collection)
@@ -57,12 +63,8 @@ Florabase uses a workspace layout called the **Workbench**:
       between the maps and keeps the chosen species, the place and the zoom, and the **Map style**
       control lets you choose between **Plain**, **Relief** (default, offline), and optional
       regional **Satellite** imagery from NASA)
-  - **Sourcing** — where acquired material came from:
-    - **Suppliers**
-    - **Orders**
-    - **Acquisitions** (accession numbers and ITF2 provenance)
-  - **Settings** — personal and collection tools (in the left rail on desktop, or via the
-    **Account and settings** button at the top right on mobile):
+  - **Settings** — personal and collection tools (in the left rail on desktop, or on a
+    phone the person button at the top right, then **All settings**):
     - **Account** (password, connected devices, API tokens and, in the Android app, reminders)
     - **Appearance** (colour palette, and light, dark, or system)
     - **Photo storage** (photo size when you take or add photos, and how photos are kept)
@@ -74,6 +76,12 @@ Florabase uses a workspace layout called the **Workbench**:
 
     Each setting says where it applies: **This browser**, **This device** (Android app), **This
     server** (everyone who uses it), or **Your account**.
+- **You and this app** (the person button at the top right on a phone; on a tablet the first link in
+  **Settings**): whether the app is connected, what waits to be sent, light or dark, reminders in the
+  Android app, all settings, help and **Sign out**. A number on the button counts entries waiting to
+  be sent, and a small sign on it means there is no connection.
+- **Side panel**: beside the rail on a computer. On a tablet it starts closed: **Show panel** in the
+  rail opens it and **Hide panel** closes it.
 - **Quick actions in the rail and panel**:
   - **+ Record** (in the rail on desktop, the bottom bar centre button on mobile, or press `N`):
     opens **What do you want to record?** (`#/record`), the single entry point for new material

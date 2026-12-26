@@ -11,7 +11,7 @@ export const sectionDescriptions: Partial<Record<string, string>> = {
   collection: t("sectionDescriptions.everyCollectionSectionWithIts"),
   activity: t("sectionDescriptions.journalHistoryAndScheduleSide"),
   explore: t("sectionDescriptions.crossCollectionViewsOfSpecies"),
-  sourcing: t("sectionDescriptions.suppliersAndOrdersAndThe"),
+  sourcing: t("sectionDescriptions.whatYouSpent"),
   seeds: t("sectionDescriptions.seedLotsYouHoldFrom"),
   sowings: t("sectionDescriptions.sowingsInProgressAndTheir"),
   cuttings: t("sectionDescriptions.vegetativeLotsAndTheirRooting"),

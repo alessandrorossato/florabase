@@ -1,12 +1,15 @@
 # Sourcing feature guides
 
+Suppliers, Orders, Acquisitions and Spending are pages of **Collection**, in its group **Where it came
+from** (`SHELL-NAV-001`). Their addresses kept their names; Spending is `#/sourcing`.
+
 Purchase orders and acquisition reconciliation.
 
 - [Purchase Orders — ORDER-001](orders.md) — Purchase Orders, multi-lot acquisition links, and reconciliation (ORDER-001).
 
-## Spending on the Sourcing home (`ORDER-002`)
+## The Spending page (`ORDER-002`)
 
-The **Spending** block reads `GET /api/v1/sourcing/summary` for **All time** (the default) or one of
+Its **Totals** block reads `GET /api/v1/sourcing/summary` for **All time** (the default) or one of
 the years that have data.
 
 | Indicator | What it counts |

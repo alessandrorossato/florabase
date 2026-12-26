@@ -133,7 +133,7 @@ interface SupplierFormState {
 type SupplierRecord = SupplierResponse | SupplierDetailResponse;
 
 const supplierPage = {
-  eyebrow: t("supplierScreen.sourcing"),
+  eyebrow: t("supplierScreen.collection"),
   title: t("supplierScreen.suppliers"),
   directory: true,
   titleId: "suppliers-title",
@@ -423,7 +423,7 @@ function SupplierDetail({
     >
       <RecordFrame
         breadcrumbs={[
-          { label: t("supplierScreen.sourcing"), href: "#/dashboard" },
+          { label: t("supplierScreen.collection"), href: "#/collection" },
           { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
           { label: supplier.name },
         ]}
@@ -1375,7 +1375,7 @@ export function SupplierScreen({
               eyebrow={t("supplierScreen.supplier")}
               label={t("supplierScreen.loadingSupplier")}
               parents={[
-                { label: t("supplierScreen.sourcing"), href: "#/dashboard" },
+                { label: t("supplierScreen.collection"), href: "#/collection" },
                 { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
               ]}
               className="supplier-detail"

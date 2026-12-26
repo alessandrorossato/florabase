@@ -284,6 +284,18 @@
     color: var(--text-muted);
     cursor: pointer;
   }
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .enrichment-popover__close {
+      display: grid;
+      place-items: center;
+      min-inline-size: var(--control-height-touch);
+    }
+    .enrichment-popover__link {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--control-height-touch);
+    }
+  }
   .enrichment-popover__headline,
   .enrichment-popover__detail,
   .enrichment-popover__checked,

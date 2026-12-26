@@ -5024,6 +5024,31 @@
       ],
       "priority": "P1",
       "status": "implemented"
+    },
+    {
+      "id": "SHELL-NAV-001",
+      "category": "ui",
+      "description": "Every screen reached without a mixed More list: a phone bar with content only, Sourcing's pages inside Collection, one page for connection, appearance, settings and sign out, links before totals on phones and tablets, and a tablet side panel that starts closed",
+      "acceptance_criteria": [
+        "The phone bar holds Today, Collection, Record, Activity and Explore (no Record in the demo) and there is no More sheet",
+        "Suppliers, Orders, Acquisitions and Spending belong to Collection at every width, shown in groups, and every earlier address, saved view and printed QR address still opens",
+        "The phone header's person button opens #/you and its badge and accessible name say how many entries wait to be sent and whether the app is offline, while offline and connected again are each announced once",
+        "You and this app shows the connection with Try again, entries waiting, the theme, Reminders in the Android app, All settings, Help and Sign out, opens on a cold start without the server, and offers a demo visitor only the theme, All settings and Help",
+        "Up to 75rem the Collection, Activity and Explore pages put links before totals in reading order, all of Collection's links fit a 390 by 844 screen, and above 75rem the layout is unchanged apart from Collection's groups and four added pages",
+        "Without a connection, links to pages this device does not keep say Needs connection and stay links, from the one list in offlinePages.ts, and #/explore opens",
+        "From 48.01 to 75rem the side panel starts closed with its own stored choice, only Show panel opens it, and focus follows Show and Hide",
+        "Both guided tours run to the end with their highlight on a visible element at phone, tablet and computer widths"
+      ],
+      "dependencies": [
+        "MOBILE-UX-001",
+        "SETTINGS-UX-001",
+        "ASYNC-STATE-001",
+        "ORDER-002",
+        "TOUR-001",
+        "OFFLINE-READ-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     }
   ]
 }

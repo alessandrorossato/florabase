@@ -687,6 +687,7 @@ test("keyboard login succeeds, clears the password, and stores no token", async 
   expect(storedKeys).toEqual([
     "florabase.whatsNew.lastSeenVersion.v1",
     "florabase.workbench.panel-collapsed.v1",
+    "florabase.workbench.tablet-panel-open.v1",
   ]);
   expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
     "false",
@@ -696,6 +697,7 @@ test("keyboard login succeeds, clears the password, and stores no token", async 
   for (const [key] of storageWrite.mock.calls) {
     expect([
       "florabase.workbench.panel-collapsed.v1",
+      "florabase.workbench.tablet-panel-open.v1",
       "florabase.whatsNew.lastSeenVersion.v1",
     ]).toContain(key);
   }
@@ -3672,14 +3674,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     within(rail)
       .getAllByRole("link")
       .map((tab) => tab.querySelector(".wb-tab__label")?.textContent),
-  ).toEqual([
-    "Today",
-    "Collection",
-    "Activity",
-    "Explore",
-    "Sourcing",
-    "Settings",
-  ]);
+  ).toEqual(["Today", "Collection", "Activity", "Explore", "Settings"]);
   expect(within(nav).queryByText("Maps")).not.toBeInTheDocument();
   const destinations = [
     "Today",
@@ -3690,6 +3685,10 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Harvests",
     "Locations",
     "Print labels",
+    "Suppliers",
+    "Orders",
+    "Acquisitions",
+    "Spending",
     "Journal",
     "Schedule",
     "Botanical identities",
@@ -3698,13 +3697,10 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Lineage",
     "Media",
     "Geography",
-    "Suppliers",
-    "Orders",
-    "Acquisitions",
   ];
   // Every destination appears exactly once across the workspace panels.
   const reachable: string[] = [];
-  for (const tab of within(rail).getAllByRole("link").slice(0, 5)) {
+  for (const tab of within(rail).getAllByRole("link").slice(0, 4)) {
     await user.click(tab);
     reachable.push(
       ...within(nav)
@@ -3717,13 +3713,11 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
   const panelLinks = [
     ...destinations.slice(0, 1),
     "Overview",
-    ...destinations.slice(1, 8),
+    ...destinations.slice(1, 12),
     "Overview",
-    ...destinations.slice(8, 10),
+    ...destinations.slice(12, 14),
     "Overview",
-    ...destinations.slice(10, 16),
-    "Overview",
-    ...destinations.slice(16),
+    ...destinations.slice(14),
   ];
   expect(reachable).toEqual(panelLinks);
   await user.click(within(rail).getByRole("link", { name: "Today" }));
@@ -3736,7 +3730,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     name: "Mobile primary navigation",
   });
   const mobileReachable: string[] = [];
-  // Workspaces are links, Record and More open in place.
+  // Workspaces are links, Record is an action.
   for (const button of Array.from(
     mobile.querySelectorAll<HTMLElement>("a, button"),
   )) {
@@ -3754,19 +3748,6 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     if (button.textContent === "Today") {
       expect(window.location.hash).toBe("#/dashboard");
       mobileReachable.push("Today");
-      continue;
-    }
-    if (button.textContent === "More") {
-      // MOBILE-UX-001: Explore and Sourcing (and Settings) live behind More.
-      const more = screen.getByRole("dialog", { name: "More" });
-      for (const group of ["Explore", "Sourcing"])
-        mobileReachable.push(
-          ...within(within(more).getByRole("navigation", { name: group }))
-            .getAllByRole("link")
-            .filter((link) => link.classList.contains("navigation-link"))
-            .map((link) => link.textContent),
-        );
-      await user.click(within(more).getByRole("button", { name: "Close" }));
       continue;
     }
     const workspaceSlug = button.textContent.toLowerCase();
@@ -3796,6 +3777,10 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "harvests",
     "locations",
     "labels",
+    "suppliers",
+    "orders",
+    "acquisitions",
+    "sourcing",
     "events",
     "schedule",
     "identities",
@@ -3804,9 +3789,6 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "lineage",
     "media",
     "geography",
-    "suppliers",
-    "orders",
-    "acquisitions",
   ];
   const categories = [
     "Overview",
@@ -3817,6 +3799,10 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Collection",
     "Collection",
     "Collection",
+    "Collection",
+    "Collection",
+    "Collection",
+    "Collection",
     "Activity",
     "Activity",
     "Explore",
@@ -3825,9 +3811,6 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Explore",
     "Explore",
     "Explore",
-    "Sourcing",
-    "Sourcing",
-    "Sourcing",
   ];
   for (const [index, destination] of destinations.entries()) {
     await openSection(user, destination);
@@ -4977,8 +4960,7 @@ test.each([false, true])(
     if (empty) {
       directoryEmpty = true;
       await openSection(user, "Seeds");
-      // The Collection tab opened its home before Seeds: step back over both.
-      await browserBack();
+      // Seeds and Suppliers are both Collection pages: one step back.
       await browserBack();
       // Preserve sidebar focus on cross-workspace history; explicitly enter the
       // loaded record before testing its directory return.

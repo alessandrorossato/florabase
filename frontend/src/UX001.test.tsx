@@ -165,14 +165,7 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
     within(workspaceRail)
       .getAllByRole("link")
       .map((link) => link.querySelector(".wb-tab__label")?.textContent),
-  ).toEqual([
-    "Today",
-    "Collection",
-    "Activity",
-    "Explore",
-    "Sourcing",
-    "Settings",
-  ]);
+  ).toEqual(["Today", "Collection", "Activity", "Explore", "Settings"]);
   expect(
     within(workspaceRail).getByRole("link", { name: "Today" }),
   ).toHaveAttribute("aria-current", "page");
@@ -198,7 +191,7 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
   });
   expect(
     [...mobile.querySelectorAll("a, button")].map((item) => item.textContent),
-  ).toEqual(["Today", "Collection", "Record", "Activity", "More"]);
+  ).toEqual(["Today", "Collection", "Record", "Activity", "Explore"]);
   expect(
     within(snapshot).getByRole("link", { name: /Plant groups.*3/ }),
   ).toHaveAttribute("href", "#/plants?type=group");
