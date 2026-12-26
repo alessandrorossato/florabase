@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useOfflineCopies } from "../cache/offlineCopies";
 import { useOptionalFieldOutbox } from "../field-capture/outbox/context";
@@ -19,20 +19,23 @@ export function useActionSaver():
 
 /**
  * The actions the page has to draw itself, because what it shows does not have them yet: the
- * waiting ones, and the ones sent after the copy on screen was made.
+ * waiting ones, and the ones the queue sent after the page, or the copy on it, was loaded.
  */
 export function useActionsToDraw(): readonly ActionOutboxEntry[] {
   const entries = useOptionalFieldOutbox()?.entries;
   const { oldest } = useOfflineCopies();
+  const [openedAt] = useState(() => Date.now());
   return useMemo(
     () =>
       (entries ?? []).filter(
         (entry): entry is ActionOutboxEntry =>
           entry.kind === "action" &&
           (entry.status !== "sent" ||
-            (oldest !== null && Date.parse(entry.updatedAt) > oldest)),
+            // What was sent at once is on the page already: the form reloads it.
+            ((oldest !== null || !entry.savedDirectly) &&
+              Date.parse(entry.updatedAt) > (oldest ?? openedAt))),
       ),
-    [entries, oldest],
+    [entries, oldest, openedAt],
   );
 }
 

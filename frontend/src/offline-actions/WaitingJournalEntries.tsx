@@ -52,7 +52,7 @@ export function WaitingJournalEntries({
             <div className="event-card-heading">
               <div>
                 <h5>{eventKindLabels[row.kind]}</h5>
-                <span>{formatPartialDate(row.occurredOn)}</span>
+                <time>{formatPartialDate(row.occurredOn)}</time>{" "}
                 {row.status === "needs_attention" ? (
                   <a href="#/field-capture/outbox">{t("waiting.attention")}</a>
                 ) : (

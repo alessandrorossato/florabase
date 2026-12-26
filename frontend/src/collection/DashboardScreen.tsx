@@ -3,7 +3,7 @@ import { useLookOnly } from "../components/lookOnly";
 import { SwipeActions } from "../components/SwipeActions";
 import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { PageFrame } from "../components/PageFrame";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   activeCsrfToken,
@@ -188,6 +188,13 @@ export function DashboardOverview() {
       return next;
     },
   });
+  // The queue can deliver a completed activity after this page was loaded: count it again.
+  const delivered = [...completions.values()].filter(
+    (status) => status === "sent",
+  ).length;
+  useEffect(() => {
+    if (delivered > 0) reload();
+  }, [delivered, reload]);
   const staleRefresh = useFailingRefresh(state);
   const value = state.status === "ready" ? state.value : null;
   const counts = value?.counts;

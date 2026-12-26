@@ -164,6 +164,25 @@ test("the journal shows what is waiting for this plant only", async () => {
   expect(within(list).getByText("Waiting to send")).toBeVisible();
 });
 
+test("what the queue sends after the page was loaded counts as done until it reloads", async () => {
+  answer({ [`/api/v1/plants/${PLANT}/events`]: [] });
+  const sent = (id: string, minutes: number, savedDirectly = false) =>
+    queued(water, {
+      id,
+      status: "sent",
+      savedDirectly,
+      updatedAt: new Date(Date.now() + minutes * 60_000).toISOString(),
+    });
+  offline(
+    journal(),
+    outboxWith([sent("later", 1), sent("earlier", -1), sent("form", 1, true)]),
+  );
+  const list = await screen.findByRole("list", {
+    name: "Entries saved on this device",
+  });
+  expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+});
+
 test("care by place sends the plants that are ticked, sub-places included", async () => {
   const at = (
     id: string,
