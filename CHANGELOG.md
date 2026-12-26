@@ -9,6 +9,14 @@ to know.
 
 ### Added
 
+- **Kew WCVP synonyms and introduced countries (`ENRICHMENT-011`):** identities linked to Kew WCVP
+  now show Kew's read-only synonyms under **Synonyms & former names** (species names first,
+  collapsed with **Show all**) and can be found by searching for any Kew synonym in global search,
+  the Identities directory, or Enrichment. The identity's native-range section and map also show a
+  separate **Introduced in** list and a patterned second colour on the map (with **Explore →
+  Geography** kept native-only). Everything runs locally from the installed WCVP index; identities
+  already linked pick up the new data at the next WCVP refresh (**Refresh all sources** covers
+  everything).
 - **Guided tour for first sign-in and the public demo (`TOUR-001`):** new self-hosted installations
   show a short 11-step guided tour on first sign-in that highlights **Record** and the workspace
   navigation, introduces an example section, enrichment, sourcing, the schedule, printed labels and import / export, and finishes with links to add your first

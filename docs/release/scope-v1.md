@@ -364,6 +364,7 @@ functional batch, with these requirements:
 | 2026-12-23 | OFFLINE-READ-001 | Proposed class `best-effort`: read-only copies of Today, lists and opened pages in IndexedDB, with a notice of their age; the offline request gate stays locked; UI only, no migration or API change. | Operator request 2026-12-23 | Proposed (awaiting operator confirmation) |
 | 2026-12-23 | MOBILE-NATIVE-001 | Proposed class `best-effort`: pull to refresh, page transitions and row swipe actions on phones; UI only, no migration or API change. | Operator request 2026-12-23 | Proposed (awaiting operator confirmation) |
 | 2026-12-25 | POSTGRES-19-001 | Proposed class `release-work`: PostgreSQL 19.0 (`19.0-alpine3.25-florabase.1`) with automatic non-destructive 18-to-19 dump-and-restore conversion inside `db`, guarded `make dev-postgres-upgrade`, and `SCAN/SMOKE` conversion gate ([ADR 0028](../decisions/0028-postgresql-19-automatic-conversion.md)). Beta.18, `1.0.0-rc.1`, and `1.0` ship on PostgreSQL 19.0 (19.1+ arrives later); no Alembic migration. | Owner decisions 2026-12-24 and 2026-12-25 | Proposed (awaiting operator confirmation) |
+| 2026-12-26 | ENRICHMENT-011 | Decided class `best-effort`: local Kew WCVP synonyms and introduced countries on botanical identities, searchable by Kew synonym, read-only collapsible lists and patterned introduced coverage on the identity map; no migration or WCVP index rebuild. | Owner decision 2026-12-26 | Operator |
 
 ## History
 
