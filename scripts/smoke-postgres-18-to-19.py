@@ -1196,6 +1196,9 @@ def main() -> int:
                     pg19_sys_before_restart = ""
                     if fault == "kill-between-marker-writes":
                         cf.backend_fault = fault
+                        # The backend migrates before this fault stops it: compare first.
+                        cf.up(services=["db"])
+                        compare_snapshots(snap18, capture_db_snapshot(cf))
                         cf.up(wait=False, services=["db", "backend"])
                         code = cf.wait_exit("backend", timeout=120)
                         require(
@@ -1225,7 +1228,10 @@ def main() -> int:
                     cf.db_fault = ""
                     cf.backend_fault = ""
                     cf.enable_fault_sentinel = False
-                    start_converted(cf, snap18)
+                    if fault == "kill-between-marker-writes":
+                        cf.up()
+                    else:
+                        start_converted(cf, snap18)
                     verify_api_after(cf, seeded)
                     cf.down()
                     if fault == "kill-between-marker-writes":
