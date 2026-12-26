@@ -214,9 +214,9 @@
   }
 
   .enrichment-card__title {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--control-height-touch);
+    /* Block, not flex: a botanical name mixes italic and plain runs and their spaces. */
+    display: block;
+    padding-block: max(0px, (var(--control-height-touch) - 1lh) / 2);
     font-weight: 600;
     text-decoration: none;
     overflow-wrap: anywhere;

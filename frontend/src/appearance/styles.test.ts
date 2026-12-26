@@ -513,3 +513,21 @@ test("the record lineage chain and the Explore lineage share no class name", () 
   expect(record.size).toBeGreaterThan(0);
   expect([...record].filter((name) => explore.has(name))).toEqual([]);
 });
+
+test("links and labels drawn as buttons use button-link, the class that has a style", () => {
+  const sources = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
+    .map((file) => path.join("src", file));
+  expect(sources.length).toBeGreaterThan(0);
+  const unstyled = sources.filter((file) =>
+    [
+      ...readFileSync(file, "utf8").matchAll(
+        /(?:<(\w+)\b)|["`]button button--/g,
+      ),
+    ].some(
+      (match, index, all) =>
+        !match[1] && ["a", "label"].includes(all[index - 1]?.[1] ?? ""),
+    ),
+  );
+  expect(unstyled).toEqual([]);
+});

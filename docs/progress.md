@@ -10,8 +10,9 @@
 - Measured over 100 distinct pages, tabs and forms and their dialogs with showcase data at 360 px, and the pages
   at 320 px. Nothing extends beyond the screen. Fixed: Field capture (and the update notice and an offline
   notice in `App.tsx`) drew links and photo labels as plain text because they used a class that does not exist;
-  disclosure titles, Today links, map full screen, Locations expand, inline "Add", tour steps, Enrichment row
+  disclosure titles, Today links, map full screen, Locations expand, inline "Add", Enrichment row
   selection and text actions were under 44 px.
+- The tour's step bars have a larger touch area (about 27 by 30 px; Next and Back are the main controls).
 - Left as they are: seven-day strip (43 px, 38 px at 320 px) and month calendar (40 px at 320 px), which are
   seven columns wide; the 32 px logo link in the header, until the navigation work; links inside text and lists.
 - No migration, API or dependency change. Repeat the measurement of the More sheet and header after the
