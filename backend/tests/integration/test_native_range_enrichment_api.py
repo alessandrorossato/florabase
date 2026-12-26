@@ -2,12 +2,13 @@ import json
 import sqlite3
 from pathlib import Path
 from typing import Any
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 from sqlalchemy import Connection, select
 from sqlalchemy.orm import Session
 
+from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.state import SourceResult, record_state
 from florabase.main import app
 from florabase.native_range_enrichment.api import source_dependency
@@ -18,6 +19,7 @@ from .test_botanical_profile_api import authenticated_browser as authenticated_b
 from .test_botanical_profile_api import identity_id as identity_id
 from .test_botanical_profile_api import request
 from .test_native_range_enrichment import source as source
+from .test_taxonomy import request as http_request
 
 pytestmark = pytest.mark.integration
 
@@ -297,3 +299,46 @@ def test_areas_follow_changes_by_hand_in_the_enrichment_list(
     assert reason() == "CZE"
     unknown = {"key": "XXX", "accepted": True}
     assert request("PUT", path + "/areas", headers=headers, body=unknown)[0] == 404
+
+
+def test_confirming_a_name_and_applying_its_places_closes_the_review(
+    authenticated_browser: tuple[str, str],
+    identity_id: object,
+    source: WcvpSource,
+    database_connection: Connection,
+) -> None:
+    cookie, csrf = authenticated_browser
+    headers = {"cookie": cookie, "origin": "https://florabase.example", "x-csrf-token": csrf}
+    app.dependency_overrides[source_dependency] = lambda: source
+    path = f"/api/v1/botanical-identities/{identity_id}/native-range-enrichment"
+    key = (UUID(str(identity_id)), "wcvp")
+    with Session(bind=database_connection, join_transaction_mode="create_savepoint") as session:
+        record_state(
+            session, key[0], "wcvp", SourceResult("needs_review", "wcvp_homonym_ambiguity", "2")
+        )
+        session.commit()
+    code, _, taxa = http_request("GET", path + "/taxa?q=Fixture", headers={"cookie": cookie})
+    assert code == 200
+    assert {item["external_id"]: item["link_target"]["external_id"] for item in taxa}["100"] == (
+        "100"
+    )
+    body = {"external_id": "100", "checksum": RELEASES[DEFAULT_VERSION].checksum}
+    code, _, link = request("PUT", path + "/link", headers=headers, body=body)
+    assert code == 200
+    assert "link_target" not in link["taxon"]
+
+    def stored() -> tuple[str | None, str | None]:
+        with Session(bind=database_connection, join_transaction_mode="create_savepoint") as session:
+            state = session.get(EnrichmentSourceState, key)
+            assert state is not None
+            return state.status, state.reason_code
+
+    # Closing the editor here must not lose the plant: its range is still empty.
+    assert stored() == ("needs_review", "native_range_review")
+    code, _, proposal = request("POST", path + "/proposals", headers=headers)
+    assert code == 201
+    places = [item["place_id"] for item in proposal["choices"] if item["change"] == "ADD"]
+    apply = f"{path}/proposals/{proposal['id']}/apply"
+    assert request("POST", apply, headers=headers, body={"selected_place_ids": places})[0] == 200
+    assert stored()[0] == "linked"
+    assert stored()[1] != "native_range_review"

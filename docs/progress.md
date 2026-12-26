@@ -27,6 +27,24 @@
 - PostgreSQL packaging revision `florabase.3` replaces the unpublished `.2`, because the conversion must accept
   `20261226_0068`: two equal captures on native amd64 and arm64 runners.
 
+## 2026-12-26 — Native ranges: names that WCVP lists more than once
+
+- Cause: WCVP gave up on any name with more than one record (`wcvp_homonym_ambiguity`), even with one accepted
+  record, while WFO already chose it. `accepted_wcvp_homonym` applies the same rule when name and author agree
+  with the linked WFO taxon. In WCVP v16, 11,547 repeated names have one accepted record and 33,014 have none.
+- The review button opened the WFO recheck, which had nothing to offer. It now opens the native range editor with
+  the name filled in and searched (`open_wcvp_review`, `?tab=edit&part=native-range&review=wcvp`).
+- `GET .../native-range-enrichment/taxa` returns `link_target`, the accepted taxon to confirm, so results that are
+  not accepted can be chosen. Only names without an accepted target stay disabled, with the reason.
+- A link confirmed by hand now closes the stored review; while its places are not applied and the range is empty,
+  the plant stays listed as `native_range_review`. Catalogue add stores the same WCVP reasons as Recheck
+  (`wcvp_review_code`), and the UI also reads the older ones. No migration.
+- **Areas to place** has **Add all** for each area with several countries, and one button for the countries of every
+  area; in the browser, the 7 areas of *Althaea officinalis* closed with 19 countries added.
+- Kew spellings are searched too (hybrid sign, rank marks); names that merely start the same way are folded.
+- Browser check with the real WFO and WCVP v16 indexes: *Capsicum baccatum* and *Crassula ovata* linked and filled
+  when added; *Raphanus sativus*, *Stevia rebaudiana*, *Citrus limon* and *Hibiscus rosa-sinensis* confirmed by hand.
+
 ## 2026-12-26 — Batch `beta19-c`: the collection and the journal without a connection
 
 - Third beta.19 batch, two sources: `feat/offline-stage-1` (`OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`) and

@@ -26,17 +26,36 @@ import { botanicalProfilesCatalog } from "../i18n/catalogs/botanicalProfiles";
 import { formatDateTime } from "../i18n/format";
 const t = getT(botanicalProfilesCatalog);
 
-function eligible(taxon: WcvpTaxon) {
-  return (
-    taxon.status === "Accepted" &&
-    taxon.accepted_id === taxon.external_id &&
-    [
-      t("nativeRangeEnrichmentPanel.species"),
-      t("nativeRangeEnrichmentPanel.subspecies"),
-      t("nativeRangeEnrichmentPanel.variety"),
-      t("nativeRangeEnrichmentPanel.form"),
-    ].includes(taxon.rank)
+/** Spelling aside: Kew writes the hybrid sign and "subsp.". */
+function nameKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replaceAll("×", " ")
+    .split(/\s+/)
+    .filter((word) => word && word !== "x")
+    .map((word) => (word === "ssp." ? "subsp." : word))
+    .join(" ");
+}
+
+/** The results with exactly this name, or else with this name in Kew's spelling. */
+function sameName(taxa: WcvpTaxon[], name: string): WcvpTaxon[] {
+  const literal = taxa.filter(
+    (taxon) => taxon.name.toLowerCase() === name.trim().toLowerCase(),
   );
+  return literal.length > 0
+    ? literal
+    : taxa.filter((taxon) => nameKey(taxon.name) === nameKey(name));
+}
+
+/** The name to propose: the one accepted record of this exact name, or where all of them lead. */
+function onlyCandidate(taxa: WcvpTaxon[], name: string): WcvpTaxon | null {
+  const exact = sameName(taxa, name);
+  const accepted = exact.filter(
+    (taxon) => taxon.link_target?.external_id === taxon.external_id,
+  );
+  if (accepted.length > 0) return accepted.length === 1 ? accepted[0] : null;
+  const targets = new Set(exact.map((taxon) => taxon.link_target?.external_id));
+  return targets.size === 1 && exact[0].link_target ? exact[0] : null;
 }
 
 function isWithdrawnMapping(error: ApiError) {
@@ -59,21 +78,27 @@ function isWithdrawnMapping(error: ApiError) {
 
 export function NativeRangeEnrichmentPanel({
   identityId,
+  scientificName = "",
+  startOpen = false,
   onApplied,
 }: {
   identityId: string;
+  /** Fills the search and, while no name is confirmed, runs it. */
+  scientificName?: string;
+  startOpen?: boolean;
   onApplied: () => void;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [version, setVersion] = useState<WcvpVersion>(DEFAULT_WCVP_VERSION);
   const [source, setSource] = useState<SourceStatus | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(scientificName);
   const [taxa, setTaxa] = useState<WcvpTaxon[]>([]);
   const [searched, setSearched] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [candidate, setCandidate] = useState<WcvpTaxon | null>(null);
   const [proposal, setProposal] = useState<RangeProposal | null>(null);
   const [history, setHistory] = useState<RangeProposal[]>([]);
@@ -85,19 +110,41 @@ export function NativeRangeEnrichmentPanel({
   const [attempt, setAttempt] = useState(0);
   const feedback = useRef<HTMLParagraphElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const touched = useRef(false);
   const operation = useRef(0);
   const controller = useRef<AbortController | null>(null);
+  const loading = useRef<AbortController | null>(null);
   useEffect(() => {
     if (!authorized || !open) return;
     const abort = new AbortController();
+    loading.current = abort;
     void Promise.all([
       getRangeSource(identityId, capability, abort.signal, version),
       listRangeProposals(identityId, capability, abort.signal),
     ])
-      .then(([status, previous]) => {
+      .then(async ([status, previous]) => {
         if (abort.signal.aborted) return;
         setSource(status);
         setHistory(previous);
+        const confirmed =
+          status.link &&
+          !status.link.stale &&
+          status.link.source.version === version;
+        if (!status.available || confirmed || scientificName.trim().length < 2)
+          return;
+        const results = await searchWcvpTaxa(
+          identityId,
+          scientificName,
+          capability,
+          abort.signal,
+          version,
+        );
+        abort.signal.throwIfAborted();
+        // What the owner typed or searched meanwhile wins.
+        if (touched.current) return;
+        setTaxa(results);
+        setCandidate(onlyCandidate(results, scientificName));
+        setSearched(true);
       })
       .catch((err: unknown) => {
         if (abort.signal.aborted || isExpectedAuthCancellation(err)) return;
@@ -112,6 +159,7 @@ export function NativeRangeEnrichmentPanel({
     capability,
     open,
     identityId,
+    scientificName,
     version,
     attempt,
     sessionExpired,
@@ -132,10 +180,32 @@ export function NativeRangeEnrichmentPanel({
 
   if (!isPresentationRetainedState(auth.state)) return null;
   const csrf = activeCsrfToken(auth.state);
+  const target = candidate?.link_target;
+  // Names that only start the same way stay folded while the plant's own name can be linked.
+  const same = sameName(taxa, query);
+  const shown =
+    !showAll && same.some((taxon) => taxon.link_target) ? same : taxa;
+
+  async function retrieveProposal() {
+    const next = await createRangeProposal(
+      identityId,
+      csrf,
+      capability,
+      version,
+    );
+    setProposal(next);
+    setSelected(
+      next.choices.filter((c) => c.change === "ADD").map((c) => c.place_id),
+    );
+    setHistory(await listRangeProposals(identityId, capability));
+    return next;
+  }
 
   async function run(action: () => Promise<void>) {
     if (busy || !csrf) return;
     const current = ++operation.current;
+    // An older status answer must not replace what this action is about to change.
+    if (source) loading.current?.abort();
     setBusy(true);
     setError("");
     setSuccess("");
@@ -190,6 +260,9 @@ export function NativeRangeEnrichmentPanel({
                 if (next !== "15" && next !== "16") return;
                 controller.current?.abort();
                 setVersion(next);
+                touched.current = false;
+                setQuery(scientificName);
+                setShowAll(false);
                 setSource(null);
                 setTaxa([]);
                 setCandidate(null);
@@ -320,6 +393,7 @@ export function NativeRangeEnrichmentPanel({
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
+                  touched.current = true;
                   void run(async () => {
                     controller.current?.abort();
                     const abort = new AbortController();
@@ -334,7 +408,7 @@ export function NativeRangeEnrichmentPanel({
                     if (abort.signal.aborted) return;
                     setTaxa(results);
                     setSearched(true);
-                    setCandidate(null);
+                    setCandidate(onlyCandidate(results, query));
                   });
                 }}
               >
@@ -353,7 +427,9 @@ export function NativeRangeEnrichmentPanel({
                     required
                     disabled={busy}
                     onChange={(event) => {
+                      touched.current = true;
                       setQuery(event.currentTarget.value);
+                      setShowAll(false);
                       setCandidate(null);
                       setTaxa([]);
                       setSearched(false);
@@ -377,14 +453,15 @@ export function NativeRangeEnrichmentPanel({
                       {t("nativeRangeEnrichmentPanel.noMatchingTaxonInThis")}
                     </p>
                   )}
-                  {taxa.map((taxon) => (
+                  {shown.map((taxon) => (
                     <label key={taxon.external_id} className="range-taxon">
                       <input
                         type="radio"
                         name={`wcvp-taxon-${identityId}`}
-                        disabled={!eligible(taxon)}
+                        disabled={!taxon.link_target}
                         checked={candidate?.external_id === taxon.external_id}
                         onChange={() => {
+                          touched.current = true;
                           setCandidate(taxon);
                         }}
                       />
@@ -399,31 +476,65 @@ export function NativeRangeEnrichmentPanel({
                             external_id: taxon.external_id,
                           })}
                         </small>
-                        {taxon.accepted_name &&
-                          taxon.accepted_id !== taxon.external_id && (
-                            <small>
-                              {t(
-                                "nativeRangeEnrichmentPanel.acceptedContextSearchAndConfirm",
-                                {
-                                  accepted_name: taxon.accepted_name,
-                                  accepted_id: taxon.accepted_id,
-                                },
-                              )}
-                            </small>
-                          )}
+                        {taxon.link_target?.external_id !==
+                          taxon.external_id && (
+                          <small>
+                            {taxon.link_target
+                              ? t("nativeRangeEnrichmentPanel.linksAccepted", {
+                                  name: `${taxon.link_target.name} ${taxon.link_target.authorship}`.trim(),
+                                })
+                              : taxon.accepted_id === taxon.external_id
+                                ? t("nativeRangeEnrichmentPanel.rankNotLinked")
+                                : taxon.accepted_name
+                                  ? t(
+                                      "nativeRangeEnrichmentPanel.searchAcceptedName",
+                                      { name: taxon.accepted_name },
+                                    )
+                                  : t(
+                                      "nativeRangeEnrichmentPanel.noAcceptedName",
+                                    )}
+                          </small>
+                        )}
                       </span>
                     </label>
                   ))}
+                  {shown.length < taxa.length && (
+                    <button
+                      type="button"
+                      className="button--secondary"
+                      onClick={() => {
+                        setShowAll(true);
+                        // This button leaves, so the search field takes the focus.
+                        search.current?.focus();
+                      }}
+                    >
+                      {t("nativeRangeEnrichmentPanel.showSimilarNames", {
+                        count: taxa.length - shown.length,
+                      })}
+                    </button>
+                  )}
                 </fieldset>
               )}
-              {candidate && (
+              <p role="status" className="field-help">
+                {searched &&
+                  (taxa.every((taxon) => !taxon.link_target)
+                    ? t("nativeRangeEnrichmentPanel.noneCanBeLinked")
+                    : t("nativeRangeEnrichmentPanel.resultsFound", {
+                        count: shown.length,
+                        chosen: target ? "yes" : "no",
+                        name: target
+                          ? `${target.name} ${target.authorship}`.trim()
+                          : "",
+                      }))}
+              </p>
+              {target && (
                 <div className="notice">
                   <p>
                     {t.rich("nativeRangeEnrichmentPanel.confirmWcvpVForThis", {
-                      name: candidate.name,
-                      authorship: candidate.authorship,
+                      name: target.name,
+                      authorship: target.authorship,
                       version,
-                      external_id: candidate.external_id,
+                      external_id: target.external_id,
                       strong: (chunks) => <strong>{chunks}</strong>,
                     })}
                   </p>
@@ -436,7 +547,7 @@ export function NativeRangeEnrichmentPanel({
                         if (!source.source) return;
                         const link = await confirmWcvpTaxon(
                           identityId,
-                          candidate,
+                          target,
                           source.source.checksum,
                           csrf,
                           capability,
@@ -444,12 +555,19 @@ export function NativeRangeEnrichmentPanel({
                         );
                         setSource({ ...source, link });
                         setCandidate(null);
+                        setTaxa([]);
+                        setSearched(false);
                         setProposal(null);
                         setSelected([]);
+                        const next = await retrieveProposal();
                         setSuccess(
-                          t(
-                            "nativeRangeEnrichmentPanel.wcvpTaxonConfirmedRetrieveA",
-                          ),
+                          next.choices.some((c) => c.change === "ADD")
+                            ? t(
+                                "nativeRangeEnrichmentPanel.wcvpTaxonConfirmedReview",
+                              )
+                            : t(
+                                "nativeRangeEnrichmentPanel.wcvpTaxonConfirmedNothingToAdd",
+                              ),
                         );
                       });
                     }}
@@ -467,21 +585,7 @@ export function NativeRangeEnrichmentPanel({
                     disabled={busy}
                     onClick={() => {
                       void run(async () => {
-                        const next = await createRangeProposal(
-                          identityId,
-                          csrf,
-                          capability,
-                          version,
-                        );
-                        setProposal(next);
-                        setSelected(
-                          next.choices
-                            .filter((c) => c.change === "ADD")
-                            .map((c) => c.place_id),
-                        );
-                        setHistory(
-                          await listRangeProposals(identityId, capability),
-                        );
+                        await retrieveProposal();
                       });
                     }}
                   >

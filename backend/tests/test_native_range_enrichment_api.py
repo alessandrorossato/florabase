@@ -164,6 +164,7 @@ def test_search_and_confirm_routes(monkeypatch: pytest.MonkeyPatch) -> None:
         return True
 
     monkeypatch.setattr(kew_data, "sync_wcvp_kew_data", sync)
+    monkeypatch.setattr(service, "sync_link_state", lambda *args: synced.append(args))
     confirmed = api.confirm(
         identity_id,
         WcvpLinkWrite(external_id=selected.external_id, checksum=ARCHIVE_SHA256),
@@ -172,7 +173,7 @@ def test_search_and_confirm_routes(monkeypatch: pytest.MonkeyPatch) -> None:
         source(SimpleNamespace()),
     )
     assert confirmed == saved
-    assert len(synced) == 1
+    assert len(synced) == 2
     with pytest.raises(HTTPException) as denied:
         api.confirm(
             identity_id,
