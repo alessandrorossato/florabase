@@ -1,8 +1,8 @@
-# v1.0.0 page inventory (version 2 — proposed)
+# v1.0.0 page inventory (version 2)
 
 This is version 2 of the page inventory that gate G-UX of the [v1.0.0 release scope](scope-v1.md)
 evaluates. It is derived from `main` at `d4528a3457f988a83439e22610b58720d340a156` (26 December
-2026) and awaits operator confirmation before freezing for `1.0.0-rc.1`.
+2026), adopted by the operator on 26 December 2026, and frozen when `1.0.0-rc.1` is cut.
 [Version 1](page-inventory-v1.md) is kept untouched as history.
 
 This inventory will be compared again at `1.0.0-rc.1`, when the offline pages (beta.19 and

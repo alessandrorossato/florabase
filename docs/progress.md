@@ -132,7 +132,10 @@
 - Audited all 40 `docs/release/evidence/certify/` maps (broken file/test/page/doc refs and rc.1
   gate coverage vs remaining gaps) and catalogued all 37 `TODO(DOC-04 ...)` markers in
   `docs/user-guide/` (9 `verify`, 28 `screenshot`) without editing `docs/user-guide/`.
-- Checks: `make doc-links`, `python3 scripts/check-features.py`,
+- The operator then approved all proposals (2026-12-26): three beta entries are `implemented`, three
+  are class `record`, and the rulings are in the scope-change record. Only `DOC-04` now blocks
+  `--release-candidate`. No `certify` entry was promoted.
+- Checks before that approval: `make doc-links`, `python3 scripts/check-features.py`,
   `python3 scripts/check-features.py --release-candidate` (still reports the 7 blockers until
   operator confirms the 6 beta dispositions; after confirmation only `DOC-04` blocks).
 

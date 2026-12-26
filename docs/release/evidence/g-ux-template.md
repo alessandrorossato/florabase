@@ -11,7 +11,7 @@ not evidence.
 | --- | --- |
 | Candidate commit and version | |
 | Images | backend and frontend digests from the release manifest |
-| Page inventory version | 2 (proposed), or the version recorded with this run |
+| Page inventory version | 2, or the version recorded with this run |
 | Dataset | empty database, then the populated dataset named here |
 | Browsers and devices | |
 | Themes evaluated | every shipped theme, light and dark, for contrast; one light and one dark for the other checks |
@@ -39,7 +39,7 @@ cell counts only for the rows that cite it.
 
 | Entry | Route | S | K | D | C | Z | Empty | Supplies certification rows |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Today | `#/dashboard` | | | | | | | UX-TODAY-001; UI-SYSTEM-001 #3 (R16), #4 (R24: four photos, Plant links, labelled fallback, layout); UX-006 #3 (R14, proposed); THEMES-001; BRAND-01 #2 (mark in the shell) |
+| Today | `#/dashboard` | | | | | | | UX-TODAY-001; UI-SYSTEM-001 #3 (R16), #4 (R24: four photos, Plant links, labelled fallback, layout); UX-006 #3 (R14); THEMES-001; BRAND-01 #2 (mark in the shell) |
 | Workspace overviews | `#/collection`, `#/activity`, `#/explore`, `#/sourcing`, `#/settings-overview` | | | | | | | — |
 | Seeds and seed lot | `#/seeds`, `#/seeds/<id>` | | | | | | | UX-003; UI-SYSTEM-001; CONTROLS-001; UI-POLISH-001 #4 |
 | Sowings and germination tab | `#/sowings`, `#/sowings/<id>` | | | | | | | GERMINATION-001; UX-003; UI-POLISH-001 #4 |

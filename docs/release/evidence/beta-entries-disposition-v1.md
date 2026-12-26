@@ -5,6 +5,11 @@ Prepared on 2026-12-26 against `main` `d4528a3457f988a83439e22610b58720d340a156`
 `docs/release/scope-v1.json` is changed, and nothing is promoted or approved here.** Every
 proposed disposition awaits explicit operator confirmation.
 
+
+**Outcome, 2026-12-26:** the operator approved every disposition proposed below, and the rulings listed
+in section 2.2. They are applied in `docs/features.json`, `docs/release/scope-v1.json` and the
+[scope-change record](../scope-v1.md#scope-change-record). The text below is kept as it was proposed.
+
 ---
 
 ## 1. Six beta-era entries currently blocking `--release-candidate`
