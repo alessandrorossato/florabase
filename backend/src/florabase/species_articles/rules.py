@@ -147,7 +147,7 @@ _FRENCH_RULES = LanguageRules(
     dropped=re.compile(
         r"^(?:notes?(?: et references?)?"
         r"|references?(?: (?:tax[io]nomiques?|externes?|bibliographiques?))?"
-        r"|voir aussi|articles? connexes?"
+        r"|voi[rs] aussi|articles? connexes?"
         r"|(?:autres )?liens? (?:externes?|internes?)"
         r"|annexes?|bibliographie.*|sources?(?: bibliographiques?)?"
         r"|galerie.*|(?:quelques )?(?:photos?|images?))$"
@@ -166,12 +166,14 @@ _FRENCH_RULES = LanguageRules(
                 "uses",
                 r"utilisat|\busages?\b|propriet|economi|medecin|medicinal|medicinaux|pharmac"
                 r"|culinair|cuisine|gastronom|alimenta|consommation|nutrition"
-                r"|phytotherap|homeopath|therapeut|\bbois\b|\bvertus?\b|\bemplois?\b|ethnobotan",
+                r"|medicament|remede|bienfait|phytotherap|homeopath|therapeut"
+                r"|\bbois\b|\bvertus?\b|\bemplois?\b|ethnobotan",
             ),
             (
                 "features",
                 r"ecolog|conservat|protection|protege|menace|genetiqu|genom|composition|chimiqu"
-                r"|constituant|envahissant|invasiv|invasif|pollinisat|toxic|poison|intoxicat"
+                r"|constituant|principes? actifs?|envahissant|invasiv|invasif|pollinisat"
+                r"|toxi(?:c|qu)|poison|veneneu|intoxicat"
                 r"|particularit|\bpieges?\b|carnivor|adaptation|symbiose",
             ),
             (
@@ -182,7 +184,7 @@ _FRENCH_RULES = LanguageRules(
             (
                 "cultivation",
                 r"(?<!dans la )\bculture\b(?! populaire| et traditions?)"
-                r"|cultiv|variete|maladi|virose|parasit|ravageur|ennemi|pathologi"
+                r"|cultiv|sylvicult|plantation|variete|maladi|virose|parasit|ravageur|ennemi|pathologi"
                 r"|production|recolte|horticult|\bsemis\b|germinat|boutur|marcott|greff"
                 r"|taille|entretien|selection|jardin|multiplication|arrosage",
             ),
@@ -198,11 +200,13 @@ _FRENCH_RULES = LanguageRules(
         )
     ),
     health=re.compile(
-        r"medecin|medicinal|medicinaux|pharmac|therapeut|phytotherap|homeopath|posologi"
-        r"|indication|contre-?indication|effets? secondaires?|effets? indesirables?"
-        r"|risques? sanitaires?|securite d'emploi|\bsante\b|precaution"
-        r"|toxic|intoxicat|poison|venin|veneneu"
-        r"|alimenta|consommation|comestibl|cuisine|culinair|gastronom|nutrition"
+        r"medecin|medica|medicinal|medicinaux|pharmac|therapeut|phytotherap|homeopath|posologi"
+        r"|\bdoses?\b|remede|bienfait|principes? actifs?|agents? actifs?|psychotrop|\bcliniques?\b"
+        r"|indication|\beffets?\b(?! sur les? (?:arbre|sol|batiment))|symptome|allerg|hypersensib"
+        r"|\brisques?\b|securite d'emploi|\bsante\b|precaution|maladies? cardio|cancer|depressi"
+        r"|\baction (?:anti|cardio|diuret|sedat)"
+        r"|toxi(?:c|qu)|intoxicat|poison|venin|veneneu"
+        r"|\baliment|consommation|comestibl|cuisine|culinair|gastronom|nutriti|vitamin|recette|boisson"
         r"|confus|confondre"
         r"|utilisat|\busages?\b|propriet|\bvertus?\b|ethnobotan|\bemplois?\b"
     ),
@@ -241,14 +245,14 @@ _GERMAN_RULES = LanguageRules(
                 r"geschichte|kulturgeschichte|kulturell|etymolog|\bname\b|namen|namens"
                 r"|ursprung des namens|wortherkunft|symbol|mytholog|legend|volksglaub"
                 r"|aberglaub|brauchtum|rezeption|domestikation|heraldik|folklore"
-                r"|in der literatur|in der kunst|im gedicht|in der kultur",
+                r"|in der literatur|\bkunst\b|\bmythos\b|im gedicht|in der kultur",
             ),
             (
                 "uses",
-                r"nutzung|verwendung|wirtschaftlich|okonomisch|medizin|heilkund|heilpflanz"
+                r"nutzung|verwendung|(?<!forst)wirtschaftlich|okonomisch|medizin|heilkund|heilpflanz"
                 r"|heilmittel|arznei|pharmak|pharmaz|therap|anwendungsgebiet"
                 r"|ernahrung|nahrungsmittel|lebensmittel|nahrwert|kuche|speisepflanz"
-                r"|rauschmittel|genussmittel|\bholz\b|ethnobotan",
+                r"|rauschmittel|genussmittel|\bholz\b|zierpflanz|ethnobotan",
             ),
             (
                 "features",
@@ -264,7 +268,7 @@ _GERMAN_RULES = LanguageRules(
             ),
             (
                 "cultivation",
-                r"anbau|kultivierung|\bkultur\b|sorten|zuchtform|cultivar|zuchtung"
+                r"anbau|kultivierung|\bkultur\b|sorten|zuchtform|[ck]ultivar|zuchtung"
                 r"|krankheit|schadling|herbivor|vermehrung|pflege|ernte|gartenbau|aussaat",
             ),
             (
@@ -280,10 +284,12 @@ _GERMAN_RULES = LanguageRules(
     ),
     health=re.compile(
         r"heilpflanz|heilkund|heilmittel|medizin|arznei|pharmak|pharmaz|therap|anwendungsgebiet"
-        r"|wirkstoff|nebenwirkung|wechselwirkung|unerwunschte wirkung|gegenanzeig|kontraindikation"
+        r"|wirkstoff|(?<!aus)(?<!umwelt)wirkung|\bwirkmechanis|gegenanzeig|kontraindikation|allergi"
+        r"|\banwendung|\bbehandlung (?:leicht|schwer|von|bei)|symptom|depression"
         r"|dosierung|schwangerschaft|stillzeit|gesundheit|erste hilfe|immunbiologisch"
         r"|gift|toxik|toxiz|vergiftung"
-        r"|kuche|nahrwert|nahrungsmittel|lebensmittel|ernahrung|speisepflanz|essbar"
+        r"|kuche|nahrwert|nahrung(?:s|\b)|lebensmittel|ernahrung|\bspeise|essbar|gewurz"
+        r"|zubereitung"
         r"|rauschmittel|genussmittel|verwechslung"
         r"|nutzung|verwendung|ethnobotan"
     ),
@@ -330,7 +336,7 @@ _SPANISH_RULES = LanguageRules(
             (
                 "features",
                 r"toxic|intoxicac|venen|ecolog|conservacion|amenaza|composicion|quimic"
-                r"|fitoquimic|principios? activos?|genetic|genom|citolog|invasor|invasiv"
+                r"|fitoquimic|principios? activos?|component|genetic|genom|citolog|invasor|invasiv"
                 r"|curiosidad|captura|carnivor|trampa|polinizacion|manifestaciones? clinicas?",
             ),
             (
@@ -340,7 +346,7 @@ _SPANISH_RULES = LanguageRules(
             ),
             (
                 "cultivation",
-                r"cultiv|variedad|plaga|enfermedad|propagacion|multiplicacion|produccion"
+                r"cultiv|variedad|plaga|parasito|enfermedad|propagacion|multiplicacion|produccion"
                 r"|jardineri|horticult|cosecha|poda|riego|[a-z]+icultura\b",
             ),
             (
@@ -357,7 +363,8 @@ _SPANISH_RULES = LanguageRules(
     health=re.compile(
         r"medicin|farmac|terapeut|fitoterap|tratamiento|indicacion|contraindicacion"
         r"|efectos? secundarios?|efectos? adversos?|sintom|posologi|dosis|precaucion"
-        r"|salud|modo de empleo|clinica"
+        r"|salud|modo de empleo|clinica|\befectos?\b|interacciones|diagnostic|alergi"
+        r"|cancer|carcino|mutagen"
         r"|toxic|intoxicac|venen|principios? activos?|fitoquimic"
         r"|culinari|cocina|gastronom|aliment|comestibl|nutricion|consumo"
         r"|confusi"

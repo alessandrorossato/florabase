@@ -25,6 +25,12 @@
   issues), `ruff format --check .` (654 files formatted), `mypy` (0 issues in 577 files),
   `make api-check` (no drift), `make doc-links` (515 documents passed). Canonical FULL gate not run
   per task instructions.
+- Independent review on `feat/enrichment-012-2`: all rules were run on the headings of about 118 plant
+  articles per language, most of them not in the fixture. English and Italian give the same result as
+  before. Sections under "More from the article" go from 67% to 9% in French, 94% to 10% in German and
+  68% to 6% in Spanish. The review added health words that were missing ("Doses toxiques",
+  "Wirkungen", "Efectos en animales") and corrected a few groups ("Zitronen in Kunst und Kultur",
+  "Forstwirtschaftliche Schädlinge").
 
 ## 2026-12-25 — Batch `beta18-d2`: guided tour, clearer Schedule and Journal, no bands in GBIF areas
 

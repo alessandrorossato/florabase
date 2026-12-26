@@ -1029,6 +1029,54 @@ def test_health_caution_on_main_and_subsections_for_fr_de_es(
     assert safe_group.health_caution is False
 
 
+@pytest.mark.parametrize(
+    ("language", "heading", "caution"),
+    [
+        ("fr", "Doses toxiques", True),
+        ("fr", "Effets psychotropes", True),
+        ("fr", "Symptômes observés", True),
+        ("fr", "Apports nutritifs", True),
+        ("fr", "Risque d'allergie", True),
+        ("fr", "Effets sur les arbres", False),
+        ("fr", "Espèce envahissante", False),
+        ("fr", "Principales maladies", False),
+        ("de", "Wirkungen auf die Schleimhäute", True),
+        ("de", "Nachgesagte Wirkung", True),
+        ("de", "Behandlung leichter und moderater Depression", True),
+        ("de", "Speisekartoffeln", True),
+        ("de", "Auswirkungen der globalen Erwärmung", False),
+        ("de", "Behandlung durch die Forstwirtschaft", False),
+        ("es", "Interacciones", True),
+        ("es", "Efectos en animales", True),
+        ("es", "Potencial carcinogénico", True),
+        ("es", "Requerimientos edafoclimáticos", False),
+    ],
+)
+def test_health_words_of_other_real_headings(language: str, heading: str, caution: bool) -> None:
+    (group,) = group_sections(
+        [ArticleSection("Zzz", 2, "Intro."), ArticleSection(heading, 3, "Detail.")],
+        language=language,
+    )
+    assert group.health_caution is caution
+
+
+@pytest.mark.parametrize(
+    ("language", "heading", "expected"),
+    [
+        ("fr", "Plantations de thé", "cultivation"),
+        ("fr", "Plante toxique", "features"),
+        ("de", "Zitronen in Kunst und Kultur", "history"),
+        ("de", "Forstwirtschaftliche Schädlinge", "cultivation"),
+        ("de", "Zierpflanze", "uses"),
+        ("de", "Botanische Formen und Kultivare", "cultivation"),
+        ("es", "Parásitos", "cultivation"),
+        ("es", "Componentes principales", "features"),
+    ],
+)
+def test_groups_of_other_real_headings(language: str, heading: str, expected: str) -> None:
+    assert group_for_heading(heading, language=language) == expected
+
+
 def test_plain_headings_hide_only_true_equivalents_for_fr_de_es() -> None:
     for language, heading, expected_key in (
         ("fr", "Description", "description"),
