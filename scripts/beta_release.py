@@ -1701,8 +1701,15 @@ def release_attestation_inputs(
     workflow: str,
     asset_digests: dict[str, str],
     registry_host: str = "ghcr.io",
+    postgres_index: str | None = None,
 ) -> dict[str, Any]:
-    """Validate the exact provenance subjects and file assets without creating attestations."""
+    """Validate the exact provenance subjects and file assets without creating attestations.
+
+    `postgres_index` is the one-platform index of a local rehearsal, before that version is
+    published; a release always names the pinned index.
+    """
+    if postgres_index and manifest.get("distribution") != "platform-candidate":
+        raise ValueError("a release attests only the pinned PostgreSQL index")
     if workflow != ".github/workflows/beta-images.yml":
         raise ValueError("attestation workflow differs from protected publication")
     if set(refs) != {
@@ -1721,7 +1728,8 @@ def release_attestation_inputs(
         name, separator, digest = reference.partition("@")
         suffix = "postgres" if service == "postgresql" else service
         expected = (
-            f"{registry_host}/alessandrorossato/florabase-postgres@{manifest['postgresql']['index_digest']}"
+            f"{registry_host}/alessandrorossato/florabase-postgres"
+            f"@{postgres_index or manifest['postgresql']['index_digest']}"
             if service == "postgresql"
             else manifest["images"][service]["reference"]
         )

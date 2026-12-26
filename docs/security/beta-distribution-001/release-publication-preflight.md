@@ -74,12 +74,13 @@ never pinned again.
 1. **Build**, once per platform on a native runner (`ubuntu-24.04`, `ubuntu-24.04-arm`), without secrets or
    write access: build, scan, SBOM and every smoke test, in a loopback registry. Its result is a *handoff*:
    the registry content, a manifest of that platform, the PostgreSQL SBOM and `handoff.json`, which names the
-   commit, the workflow run and the size and SHA-256 of each file. The job reports the SHA-256 of
-   `handoff.json` as an output, separately from the uploaded files. Handoffs are kept for 7 days.
+   commit, the workflow run and the SHA-256 of each file. The job reports the SHA-256 of
+   `handoff.json` as an output, separately from the uploaded files. Handoffs are kept for 7 days,
+   but the scan is as old as the build: approve `publish` within a day, or start a new run.
 2. **Join**, in the protected `publish` job (in `rehearse` for the rehearsal): requires one handoff for
    exactly every listed platform, from the same commit and run, unchanged. It loads them in a loopback
    registry and creates one index per image there. Every image and BuildKit attestation must still be there,
-   and each must refer to its own platform. The PostgreSQL index must equal the pinned one. Only then are
+   and each attestation must describe an image of the same index. The PostgreSQL index must equal the pinned one. Only then are
    the indexes copied to GHCR and promoted.
 
 `rehearse` is a required check. It always runs and fails when a platform failed, was cancelled or was skipped;
@@ -96,7 +97,11 @@ a beta.17 installation. No real arm64 host has run Florabase over time.
 package for one architecture only, set `platforms` to `["linux/amd64"]` in `release/inputs.json`: both workflows
 then build and join amd64 alone. A PostgreSQL version already published for both
 platforms is reused as it is. A version not yet published must be pinned for amd64 alone, under its own `.N`:
-the join refuses an index without a platform that its pin names.
+the join refuses an index without a platform that its pin names. The capture workflow needs both platforms, so
+take that pin by hand, on native amd64, with `postgres/` and the new version in `release/inputs.json` committed: run
+`python3 scripts/beta_release.py postgres-identity` twice, require equal digests, and write them to
+`postgresql` in `release/inputs.json`, leaving only `linux/amd64` in the `platform_digests` of `postgresql`,
+`upstream` and `converter`.
 Hosts on arm64 cannot update to such a release: say so in the release notes.
 
 ## Text of the release page
@@ -114,14 +119,15 @@ another version, then add the technical details of the build below it (`RELEASE.
 | VALIDATE | Definite application-tag absence and pinned or absent PostgreSQL tag. Protected runs also recheck the selected Git tag and GitHub Release absence |
 | CANDIDATES (build) | Digest references, BuildKit metadata and first-time PostgreSQL raw OCI evidence under `diagnostics/postgres-reproducibility/` |
 | SCAN/SMOKE (build) | Pinned Trivy vulnerability and secret verdicts, configuration and layer identities, BuildKit SBOMs and PostgreSQL CycloneDX, artifact-only migration, owner login and media smoke |
-| HANDOFF (build), HANDOFFS (join) | Files, sizes and SHA-256 of one platform; the join refuses a missing, altered or foreign handoff |
+| HANDOFF (build), HANDOFFS (join) | Files and SHA-256 of one platform; the join refuses a missing, altered or foreign handoff |
 | JOIN | One index per image with every platform image and attestation; the PostgreSQL index equals its pin |
 | VALIDATE ASSETS | Exact inventory of five files with sizes and SHA-256 digests, exact attestation subjects, draft request and upload verification, and a fresh version-absence check |
 | PROMOTE | Verify each newly written version tag by digest and record each successful write. A running or failed write may have reached the registry |
 | ATTEST | Protected Actions issues provenance for the tested image indexes, manifest and bundle files. The runner records the action outcomes |
 | RELEASE | Create a private draft using the exact validated file list, verify its identity and uploaded asset digests, then mark it public as a prerelease |
 
-`output/assets/` is the only distribution directory. It holds the manifest, source
+`output/assets/` is the only distribution directory (`output/join/assets/` in a local preflight, whose build
+writes to `output/candidate/`). It holds the manifest, source
 archive, release notes and one PostgreSQL SBOM per platform (`postgresql-sbom-<arch>.cdx.json`). Internal diagnostics and stage state are
 retained separately, including incomplete output on failure. `output/diagnostics/publication-state.json`
 records stage outcomes, validated subjects and asset digests. The workflow uploads both directories

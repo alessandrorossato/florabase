@@ -863,6 +863,11 @@ def run_join(
             state["conversion_smoke_passed"] = all(
                 handoff["conversion_smoke_passed"] for handoff in handoffs.values()
             )
+            if (
+                POSTGRES_LATEST_MAJOR != POSTGRES_CONVERTER_FROM_MAJOR
+                and not state["conversion_smoke_passed"]
+            ):
+                raise ValueError("a platform was built without the PostgreSQL conversion smoke")
 
         with publication.stage("VALIDATE"):
             if remote_lookup is None:
@@ -930,6 +935,7 @@ def run_join(
                 WORKFLOW,
                 {},
                 host,
+                refs["postgresql"].split("@")[1] if partial else None,
             )
             if attestation["release_manifest_sha256"] != inventory[manifest_path.name][1]:
                 raise ValueError("attestation manifest bytes differ from the release inventory")

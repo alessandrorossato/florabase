@@ -2808,10 +2808,15 @@ class SharedPublicationTests(unittest.TestCase):
         **options: Any,
     ) -> tuple[dict[tuple[str, str], str], Any]:
         value = self.release(platforms)
+        partial = bool(options.get("partial"))
+        locked = value["build_inputs"]
+        if partial:
+            locked = {**locked, "platforms": list(self.PLATFORMS)}
+            value.update(distribution="platform-candidate", build_inputs=locked)
         refs = {name: image["reference"] for name, image in value["images"].items()}
         refs["postgresql"] = (
             f"{self.HOST}/alessandrorossato/florabase-postgres"
-            f"@{value['postgresql']['index_digest']}"
+            f"@{'sha256:' + '7' * 64 if partial else value['postgresql']['index_digest']}"
         )
         tagged: dict[tuple[str, str], str] = {}
 
@@ -2835,7 +2840,7 @@ class SharedPublicationTests(unittest.TestCase):
             return digest
 
         with ExitStack() as patches:
-            for item in self.common(value["build_inputs"], run_id):
+            for item in self.common(locked, run_id):
                 patches.enter_context(item)
             patches.enter_context(
                 patch.object(
@@ -2991,6 +2996,210 @@ class SharedPublicationTests(unittest.TestCase):
             again = self.build(root / "arm64-again", "linux/arm64")
             self.join(root / "join-rerun", {"linux/amd64": amd64, "linux/arm64": again})
             self.assertEqual(self.promotions, 6)
+
+    def test_local_rehearsal_finishes_with_one_platform_and_an_unpublished_postgres(self) -> None:
+        for platform in self.PLATFORMS:
+            with self.subTest(platform=platform), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                built = self.build(root / "build", platform)
+                self.join(root / "join", {platform: built}, platforms=(platform,), partial=True)
+                state = read(root / "join/diagnostics/publication-state.json")
+                self.assertTrue(all(s["status"] == "passed" for s in state["stages"].values()))
+                self.assertEqual(self.promotions, 6)
+
+    def test_release_attests_only_the_pinned_postgres_index(self) -> None:
+        with self.assertRaisesRegex(ValueError, "only the pinned PostgreSQL index"):
+            beta_release.release_attestation_inputs(
+                candidate(),
+                {},
+                Path("unused"),
+                "c" * 40,
+                ".github/workflows/beta-images.yml",
+                {},
+                postgres_index="sha256:" + "7" * 64,
+            )
+
+    def test_handoff_content_is_checked_even_when_its_digest_matches(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            built = self.build(root / "arm64", "linux/arm64")[0]
+            original = read(built / publisher.HANDOFF)
+            expected = {"schema": 1}
+            accepted = publisher.read_handoff(
+                built, publisher.file_sha256(built / publisher.HANDOFF), "linux/arm64", expected
+            )
+            self.assertTrue(accepted["conversion_smoke_passed"])
+            for change, message in (
+                ({"scanned": False}, "not scanned"),
+                ({"smoked": False}, "not scanned"),
+                ({"images": {"backend": {}, "frontend": {}}}, "every image"),
+                ({"schema": 2}, "another platform, commit or run"),
+            ):
+                digest = self.rewrite(built, {**original, **change})
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, message):
+                    publisher.read_handoff(built, digest, "linux/arm64", expected)
+            digest = self.rewrite(built, original)
+            store = built / publisher.REGISTRY_STORE
+            store.rename(root / "store")
+            store.symlink_to(root / "store")
+            with self.assertRaisesRegex(ValueError, "changed after the build"):
+                publisher.read_handoff(built, digest, "linux/arm64", expected)
+
+    @staticmethod
+    def rewrite(directory: Path, value: dict[str, Any]) -> str:
+        path = directory / publisher.HANDOFF
+        path.write_text(json.dumps(value))
+        digest: str = publisher.file_sha256(path)
+        return digest
+
+    def test_join_refuses_a_platform_without_the_conversion_smoke(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            built = {p: self.build(root / p[6:], p) for p in self.PLATFORMS}
+            directory = built["linux/arm64"][0]
+            value = read(directory / publisher.HANDOFF)
+            digest = self.rewrite(directory, {**value, "conversion_smoke_passed": False})
+            with self.assertRaisesRegex(ValueError, "without the PostgreSQL conversion smoke"):
+                self.join(root / "join", {**built, "linux/arm64": (directory, digest)})
+            self.assertEqual(self.promotions, 0)
+
+    def test_conversion_smoke_starts_from_beta17_wherever_it_exists(self) -> None:
+        refs = dict.fromkeys(publisher.SERVICES, "image")
+        for platform, origin in (("linux/amd64", "beta17"), ("linux/arm64", "official")):
+            with (
+                self.subTest(platform=platform),
+                tempfile.TemporaryDirectory() as temporary,
+                patch.object(publisher, "run_smoke_process") as process,
+            ):
+                publisher.run_postgres_conversion_smoke(
+                    ROOT, refs, Path(temporary) / "log", platform
+                )
+                command = process.call_args.args[0]
+                self.assertEqual(command[command.index("--origin") + 1], origin)
+
+    def test_publication_build_refuses_a_published_version_before_building(self) -> None:
+        def published(repository: str, _tag: str) -> str | None:
+            return "sha256:" + "e" * 64 if repository.endswith("-frontend") else None
+
+        for strict in (True, False):
+            with (
+                self.subTest(strict=strict),
+                tempfile.TemporaryDirectory() as temporary,
+                ExitStack() as patches,
+            ):
+                for item in self.common(inputs(ROOT), "7"):
+                    patches.enter_context(item)
+                patches.enter_context(
+                    patch.object(publisher, "native_platform", return_value="linux/amd64")
+                )
+                patches.enter_context(
+                    patch.object(
+                        publisher, "pinned_builder", side_effect=RuntimeError("build started")
+                    )
+                )
+                expected: tuple[type[Exception], str] = (
+                    (ValueError, "already exists") if strict else (RuntimeError, "build started")
+                )
+                with self.assertRaisesRegex(*expected):
+                    publisher.build_candidate(
+                        ROOT,
+                        Path(temporary) / "output",
+                        "linux/amd64",
+                        upstream_lookup=published,
+                        require_new_version=strict,
+                    )
+        source = (ROOT / "scripts/publish-beta-images.py").read_text()
+        self.assertIn("args.platform, require_new_version=True)", source)
+
+    def test_protected_join_rechecks_the_approval_before_promotion(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            built = {p: self.build(root / p[6:], p) for p in self.PLATFORMS}
+            gate = Mock(side_effect=[None, ValueError("approval withdrawn")])
+            with (
+                patch.object(publisher, "REGISTRY", self.HOST),
+                self.assertRaisesRegex(ValueError, "approval withdrawn"),
+            ):
+                self.join(root / "join", built, remote_lookup=lambda _r, _t: None, remote_gate=gate)
+            self.assertEqual(gate.call_count, 2)
+            self.assertEqual(self.promotions, 0)
+
+    def test_copied_index_must_keep_its_digest(self) -> None:
+        source = f"{self.HOST}/a@sha256:" + "a" * 64
+        for digest, accepted in (("a", True), ("b", False)):
+            with (
+                self.subTest(digest=digest),
+                patch.object(publisher.subprocess, "run"),
+                patch.object(
+                    publisher, "raw_index", return_value={"digest": "sha256:" + digest * 64}
+                ),
+            ):
+                if accepted:
+                    self.assertEqual(
+                        publisher.copy_index(source, "ghcr.io/a:tag"),
+                        "ghcr.io/a@sha256:" + "a" * 64,
+                    )
+                else:
+                    with self.assertRaisesRegex(ValueError, "changed its digest"):
+                        publisher.copy_index(source, "ghcr.io/a:tag")
+
+    def test_join_refuses_images_other_than_the_tested_ones(self) -> None:
+        store, handoffs, pg = self.fake_registry()
+        handoffs["linux/arm64"]["images"]["frontend"]["platform_digests"] = {
+            "linux/arm64": "sha256:" + "0" * 64
+        }
+        with self.assertRaisesRegex(ValueError, "differs from the tested platform images"):
+            self.run_join_images(store, handoffs, pg)
+
+    def test_index_refuses_a_foreign_platform(self) -> None:
+        def item(digest: str, architecture: str) -> dict[str, Any]:
+            return {
+                "digest": "sha256:" + digest * 64,
+                "platform": {"os": "linux", "architecture": architecture},
+            }
+
+        with self.assertRaisesRegex(ValueError, "unsupported platform"):
+            beta_release.index_platform_digests(
+                {"manifests": [item("a", "amd64"), item("b", "s390x")]}
+            )
+
+    def test_postgres_pin_must_cover_every_release_platform(self) -> None:
+        locked = copy.deepcopy(inputs(ROOT))
+        pg = locked["postgresql"]
+        for image in (pg, pg["upstream"], pg["converter"]):
+            del image["platform_digests"]["linux/arm64"]
+
+        def load(path: Path) -> Any:
+            return locked if path.name == "inputs.json" else read(path)
+
+        with patch("beta_release.read", side_effect=load):
+            with self.assertRaisesRegex(ValueError, "does not cover every release platform"):
+                inputs(ROOT)
+            # A release for amd64 alone may pin a PostgreSQL version of its own.
+            locked["platforms"] = ["linux/amd64"]
+            self.assertEqual(inputs(ROOT)["platforms"], ["linux/amd64"])
+
+    def test_one_platform_postgres_index_is_never_a_release(self) -> None:
+        pg = inputs(ROOT)["postgresql"]
+        amd64 = "linux/amd64"
+        record = {
+            "index_digest": "sha256:" + "7" * 64,
+            "platform_digests": {amd64: pg["platform_digests"][amd64]},
+        }
+        beta_release.check_postgres_record(record, pg, amd64)
+        with self.assertRaisesRegex(ValueError, "differs from the pinned identity"):
+            beta_release.check_postgres_record(record, pg)
+        smoke = load_tool("smoke-beta-images")
+        value = candidate()
+        value["platforms"] = [amd64]
+        with (
+            patch.object(smoke, "validate_manifest"),
+            patch.object(smoke, "native_platform", return_value="linux/arm64"),
+            patch.object(smoke.subprocess, "run") as commands,
+            self.assertRaises(ValueError),
+        ):
+            smoke.smoke(value, False)
+        commands.assert_not_called()
 
     def test_partial_join_is_only_a_local_rehearsal(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -3153,7 +3362,30 @@ class SharedPublicationTests(unittest.TestCase):
         publish = publication.split("\n  publish:\n", 1)[1]
         self.assertIn("needs: [verify, build]", publish)
         self.assertIn("environment: beta-release", publish)
-        self.assertNotIn("always()\n    runs-on", publish)
+        self.assertEqual(
+            [line for line in publish.splitlines() if line.startswith("    if:")],
+            ["    if: github.ref == 'refs/heads/main'"],
+        )
+        # Every selected handoff is downloaded by name into the directory the join reads.
+        for workflow, prefix, source in (
+            (publication, "platform-candidate", "verify"),
+            (rehearsal, "rehearsal-candidate", "scope"),
+        ):
+            self.assertNotIn("pattern:", workflow)
+            self.assertIn(f"name: {prefix}-${{{{ matrix.architecture }}}}", workflow)
+            for arch in ("amd64", "arm64"):
+                self.assertIn(
+                    f"contains(format(' {{0}} ', needs.{source}.outputs.platforms),"
+                    f" ' linux/{arch} ')\n"
+                    "        with:\n"
+                    f"          name: {prefix}-{arch}\n"
+                    f"          path: ${{{{ runner.temp }}}}/candidates/{prefix}-{arch}\n",
+                    workflow,
+                )
+            self.assertIn(
+                f"$platform=$RUNNER_TEMP/candidates/{prefix}-${{platform#linux/}}=$digest",
+                workflow,
+            )
 
     def test_handoff_outputs_have_one_name_per_architecture(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

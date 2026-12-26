@@ -205,7 +205,11 @@ Every release builds these images on native ARM computers, scans them, starts th
 backs up and restores a small collection. They have not yet been used for a real installation over time, so
 treat ARM as new in the betas and keep [paired backups](#paired-backup) off the host.
 
-A paired backup can be restored on a host of the other architecture. Do not copy the PostgreSQL data folder
+Raspberry Pi OS on a Raspberry Pi 5 uses 16 KB memory pages (`getconf PAGESIZE` prints `16384`), which has not
+been tested. If a container does not start there, `kernel=kernel8.img` in `/boot/firmware/config.txt` and a
+restart select the 4 KB kernel.
+
+A paired backup should also restore on a host of the other architecture, but this has not been tested. Do not copy the PostgreSQL data folder
 between architectures: use a backup.
 
 ## Synology NAS

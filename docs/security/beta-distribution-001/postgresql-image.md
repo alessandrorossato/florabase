@@ -338,7 +338,8 @@ name and digest, the image version and source; there is deliberately no per-comm
   pinned index (registry manifest digest, verified against the returned bytes; anything other than a
   definite `MANIFEST_UNKNOWN`/`NAME_UNKNOWN` 404 refuses), and it is not rebuilt.
   Either way every release re-verifies the published bytes: registry identity, the unchanged
-  fail-closed scan gate, SBOM (pinned Trivy CycloneDX, release asset `postgresql-sbom.cdx.json`),
+  fail-closed scan gate, SBOM (pinned Trivy CycloneDX, release asset `postgresql-sbom.cdx.json`,
+  one per platform since beta.19),
   artifact smoke with the pair and `actions/attest-build-provenance`; the version tag is written only
   on first publication.
 - **Consumers verify it.** The controller requires the Florabase repository, the recorded upstream

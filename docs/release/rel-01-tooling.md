@@ -39,9 +39,9 @@ and `linux/arm64`). PostgreSQL retains its independent version and its pinned in
    hosted `rehearse` job builds and joins every platform. The generated Compose file refers to that
    run's local registry. The protected workflow renders the public asset from the same template
    with GHCR digest references.
-5. Compare `output/assets/release-manifest.json`, `output/assets/compose.yaml`,
-   `output/diagnostics/image-smoke.log` and `output/diagnostics/publication-state.json`.
-   The package, module, label, Compose header and manifest versions should agree. Python package
+5. Compare `output/join/assets/release-manifest.json`,
+   `output/candidate/diagnostics/image-smoke.log` and `output/join/diagnostics/publication-state.json`.
+   The package, module, label and manifest versions should agree. Python package
    metadata uses its normalized spelling, such as `1.0.0rc1` for `1.0.0-rc.1`.
    The intended Git tag adds the leading `v`.
 
