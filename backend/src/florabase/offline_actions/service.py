@@ -60,7 +60,12 @@ def validate_key(raw_key: str | None) -> str:
 
 
 def _request_hash(payload: OfflineActionRequest) -> str:
-    canonical = json.dumps(payload.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    """What makes two requests the same action: not `recorded_at`, new at each press of Save."""
+    canonical = json.dumps(
+        payload.model_dump(mode="json", exclude={"recorded_at"}),
+        sort_keys=True,
+        separators=(",", ":"),
+    )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -201,7 +206,7 @@ def submit(
             raise OfflineActionError(
                 409,
                 "idempotency_key_conflict",
-                "This Idempotency-Key was already used with a different action.",
+                "An earlier version of this entry was already saved. Check it before saving again.",
             )
         return _replayed(existing)
     _prune_expired(database, now)

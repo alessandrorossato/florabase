@@ -20,6 +20,7 @@ const REFUSALS: Record<string, string> = {
   activity_target_changed: t("queue.activityTargetChanged"),
   schedule_target_inactive: t("queue.activityTargetInactive"),
   nothing_to_log: t("queue.nothingToLog"),
+  idempotency_key_conflict: t("queue.savedBefore"),
 };
 
 /** What a queued action becomes once the server has answered. */
@@ -82,6 +83,14 @@ export function refusal(error: unknown): OutboxLastError | null {
     default:
       return null;
   }
+}
+
+/** Refused by something that may pass, such as a gateway or a sign-in in another tab. */
+export function mayTryAgain(error: OutboxLastError | null): boolean {
+  return (
+    error?.kind === "forbidden" ||
+    (error?.kind === "validation" && error.status !== 422)
+  );
 }
 
 export function isSignInProblem(error: unknown): boolean {

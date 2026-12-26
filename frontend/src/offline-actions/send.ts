@@ -3,7 +3,10 @@ import {
   CREATE_TIMEOUT_MS,
   createTimeoutSignal,
 } from "../field-capture/outbox/failures";
-import { updateOutboxEntry } from "../field-capture/outbox/db";
+import {
+  claimOutboxEntry,
+  updateOutboxEntry,
+} from "../field-capture/outbox/db";
 import type { ActionOutboxEntry } from "../field-capture/outbox/types";
 import { answered, isSignInProblem, refusal, retriedLater } from "./answers";
 import { submitOfflineAction } from "./api";
@@ -20,7 +23,9 @@ interface SendOptions {
 export async function sendQueuedAction(
   entry: ActionOutboxEntry,
   { csrfToken, capability, now, random, onProgress }: SendOptions,
-): Promise<"done" | "refused" | "later" | "signed-out" | "no-connection"> {
+): Promise<
+  "done" | "refused" | "later" | "signed-out" | "no-connection" | "changed"
+> {
   const sending: ActionOutboxEntry = {
     ...entry,
     status: "sending",
@@ -29,7 +34,7 @@ export async function sendQueuedAction(
     updatedAt: new Date(now()).toISOString(),
   };
   // On disk before the request: from here on the server may have it.
-  await updateOutboxEntry(sending);
+  if (!(await claimOutboxEntry(entry, sending))) return "changed";
   onProgress();
   const timeout = createTimeoutSignal(CREATE_TIMEOUT_MS);
   try {

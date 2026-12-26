@@ -122,6 +122,8 @@ def test_a_stored_answer_is_given_again_only_for_the_same_action(
     assert database.stored is not None
     assert database.stored.action_type == "journal_entry"
     assert submit(database, entry()) == first.model_copy(update={"replayed": True})
+    later = request(entry()).model_copy(update={"recorded_at": datetime.now(UTC)})
+    assert service.submit(as_session(database), uuid7(), KEY, later).id == first.id
     assert len(created) == 1
     with pytest.raises(service.OfflineActionError, match="idempotency_key_conflict"):
         submit(database, entry(notes="changed"))

@@ -421,4 +421,24 @@ describe("a queue written by the app before actions existed", () => {
     ]);
     expect((await getOutboxPhotoBlob("entry-1"))?.size).toBe(7);
   });
+
+  it("waits for a tab with the earlier app, and works once that tab lets go", async () => {
+    resetOutboxDbConnectionForTests();
+    await new Promise((resolve) => {
+      const gone = indexedDB.deleteDatabase(OUTBOX_DB_NAME);
+      gone.onsuccess = resolve;
+    });
+    const old = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open(OUTBOX_DB_NAME, 1);
+      request.onsuccess = () => {
+        resolve(request.result);
+      };
+    });
+    old.onversionchange = () => undefined;
+    await expect(listOutboxEntries(SCOPE_A1)).rejects.toThrow("blocked");
+    old.close();
+    await vi.waitFor(async () => {
+      expect(await listOutboxEntries(SCOPE_A1)).toEqual([]);
+    });
+  });
 });

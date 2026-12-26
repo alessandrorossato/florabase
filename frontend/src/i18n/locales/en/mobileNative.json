@@ -6,7 +6,7 @@
   "offlineNotice.noCopy": "This page is not saved on this device yet. Open it once while connected to read it offline.",
   "offlineNotice.tryAgain": "Try again",
   "offlineUnavailable.title": "Not available offline",
-  "offlineUnavailable.description": "This page needs the server. Offline you can read what is saved on this device, add journal entries, log care and complete activities. Field capture also works offline.",
+  "offlineUnavailable.description": "This page needs the server. Offline you can read what is saved on this device and use Field capture. With an up-to-date server you can also add journal entries, log care and complete activities.",
   "offlineUnavailable.openToday": "Open Today",
   "pullToRefresh.refreshed": "Page refreshed",
   "pullToRefresh.refreshing": "Refreshing",

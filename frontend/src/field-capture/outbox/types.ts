@@ -96,12 +96,17 @@ export interface ActionOutboxEntry extends OutboxEntryBase {
 export type OutboxEntry =
   CaptureOutboxEntry | DraftOutboxEntry | ActionOutboxEntry;
 
+/** Longer than a request may take: past this the form is gone and the queue takes over. */
+export const HELD_MS = 20_000;
+
 export function isHeld(entry: OutboxEntry, now = Date.now()): boolean {
   return (
     entry.kind === "action" &&
     entry.status === "sending" &&
     entry.heldUntil !== null &&
-    entry.heldUntil > now
+    entry.heldUntil > now &&
+    // A clock set back must not hold an entry for longer than any form takes.
+    entry.heldUntil - now <= HELD_MS
   );
 }
 

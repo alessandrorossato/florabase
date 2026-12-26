@@ -22,7 +22,11 @@ const scope = { serverUrl: "http://server.test", userId: "ann" };
 const capability = {
   isAuthorized: () => true,
 } as unknown as ProtectedRequestCapability;
-const connected = { csrfToken: "token", capability };
+const connected = {
+  csrfToken: "token",
+  capability,
+  onUnauthorized: vi.fn(),
+};
 const water: OfflineAction = {
   type: "journal_entry",
   target_kind: "plant",

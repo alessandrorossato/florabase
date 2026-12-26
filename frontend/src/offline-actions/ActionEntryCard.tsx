@@ -11,6 +11,7 @@ import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import { hasDateDraft, invalidDateControls } from "../seed-lots/dateControls";
 import type { PartialDate } from "../seed-lots/api";
 import type { OfflineAction } from "./api";
+import { mayTryAgain } from "./answers";
 import { asJournalEntry, describeAction, entryOf } from "./describe";
 
 const t = getT(offlineActionsCatalog);
@@ -81,8 +82,14 @@ function EditDialog({
     }
     setSaving(true);
     try {
-      await replaceAction(entry.id, next);
-      onClose();
+      const outcome = await replaceAction(entry.id, next);
+      if (outcome === "done") {
+        onClose();
+        return;
+      }
+      // What was typed stays here to be copied.
+      setError(t(outcome === "sent" ? "card.editSent" : "card.unknown"));
+      setSaving(false);
     } catch {
       setError(t("queue.saveFailed"));
       setSaving(false);
@@ -183,9 +190,28 @@ export function ActionEntryCard({
     if (busy) return;
     setBusy(true);
     try {
-      await outbox.replaceAction(entry.id, next);
+      const outcome = await outbox.replaceAction(entry.id, next);
+      if (outcome === "sent") announce(t("card.sentBefore"));
+      else if (outcome === "unknown") setMessage(t("card.unknown"));
     } catch {
       setMessage(t("queue.saveFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function discard() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const outcome = await outbox.discardAction(entry.id, mayBeSent);
+      if (outcome === "sent") announce(t("card.sentBefore"));
+      // Sent for the first time while the question was open: ask again with what is known now.
+      else if (outcome === "unknown") setMessage(t("card.discardChanged"));
+      setDialog(null);
+    } catch {
+      setMessage(t("card.discardFailed"));
+      setDialog(null);
     } finally {
       setBusy(false);
     }
@@ -242,7 +268,7 @@ export function ActionEntryCard({
       {message && <p role="alert">{message}</p>}
       {entry.status !== "sent" && (
         <div className="field-capture-draft-card__actions">
-          {!refused && (
+          {(!refused || mayTryAgain(entry.lastError)) && (
             <button
               type="button"
               className="button button--secondary"
@@ -334,7 +360,7 @@ export function ActionEntryCard({
           pendingLabel={t("card.discarding")}
           pending={busy}
           onConfirm={() => {
-            void outbox.discardEntry(entry.id);
+            void discard();
           }}
           onClose={() => {
             setDialog(null);

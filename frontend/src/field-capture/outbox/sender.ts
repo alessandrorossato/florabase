@@ -17,6 +17,7 @@ import {
   type FieldCaptureMaterial,
 } from "../api";
 import {
+  claimOutboxEntry,
   getOutboxPhotoBlob,
   listOutboxEntries,
   pruneSentEntriesForScope,
@@ -425,7 +426,7 @@ export async function flushFieldOutbox(
             status: "sending",
             updatedAt: new Date(now()).toISOString(),
           };
-          await updateOutboxEntry(sendingEntry);
+          if (!(await claimOutboxEntry(initialEntry, sendingEntry))) continue;
           current = sendingEntry;
           emit();
 
@@ -655,7 +656,7 @@ export async function flushFieldOutbox(
             status: "sending",
             updatedAt: new Date(now()).toISOString(),
           };
-          await updateOutboxEntry(sendingPhoto);
+          if (!(await claimOutboxEntry(current, sendingPhoto))) continue;
           current = sendingPhoto;
           emit();
 

@@ -44,9 +44,10 @@ import {
   OutboxUnavailableError,
   pruneSentEntriesForScope,
   recoverStuckSendingEntries,
-  replaceOutboxEntry,
   updateOutboxEntry,
+  withdrawOutboxEntry,
 } from "./db";
+import { extractApiDetail } from "./failures";
 import { notifyOutboxChanged, subscribeOutboxChanges } from "./lock";
 import { flushFieldOutbox } from "./sender";
 import {
@@ -344,13 +345,15 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
 
   // Schedule a single wake timer for the earliest backoff nextAttemptAt.
   useEffect(() => {
-    if (!scope || !authorized || pausedForAuth) return;
+    if (!scope) return;
+    const canSend = authorized && !pausedForAuth;
     let earliestMs: number | null = null;
     for (const entry of allEntries) {
       // A form that was closed while it was saving: the queue takes over when its time is up.
       if (isHeld(entry) && entry.kind === "action" && entry.heldUntil) {
         earliestMs = Math.min(earliestMs ?? Infinity, entry.heldUntil + 1);
       } else if (
+        canSend &&
         (entry.status === "pending" || entry.status === "photo_pending") &&
         entry.nextAttemptAt !== null
       ) {
@@ -363,12 +366,15 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
     if (earliestMs === null) return;
     const delay = Math.max(250, earliestMs - Date.now());
     const timer = window.setTimeout(() => {
-      void runFlush();
+      if (canSend) void runFlush();
+      // Without the server it can still be shown again as waiting.
+      else
+        void recoverStuckSendingEntries(scope).then(refresh, () => undefined);
     }, delay);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [scope, authorized, pausedForAuth, allEntries, runFlush]);
+  }, [scope, authorized, pausedForAuth, allEntries, refresh, runFlush]);
 
   const enqueueCapture = useCallback(
     async (input: EnqueueCaptureInput): Promise<OutboxEntry> => {
@@ -522,7 +528,14 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
               updatedAt: nowIso,
             };
 
-      await updateOutboxEntry(updated, { deletePhoto, replacePhoto });
+      const changed = await updateOutboxEntry(updated, {
+        deletePhoto,
+        replacePhoto,
+        onlyIf: (stored) =>
+          stored.status === existing.status &&
+          stored.idempotencyKey === existing.idempotencyKey,
+      });
+      if (!changed) return null;
       if (input.newPhotoFile) {
         cleanupCapturedPhotoIfNative(input.newPhotoFile);
       }
@@ -543,7 +556,16 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       const { authorized: isAuth, csrfToken: token } = authRef.current;
       const connected =
         isAuth && token && navigator.onLine
-          ? { csrfToken: token, capability: authRef.current.capability }
+          ? {
+              csrfToken: token,
+              capability: authRef.current.capability,
+              onUnauthorized: () => {
+                whenMounted(() => {
+                  setPausedForAuth(true);
+                });
+                authRef.current.sessionExpired();
+              },
+            }
           : null;
       try {
         return await saveActionNow(active, input, connected);
@@ -552,7 +574,7 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
         await refresh();
       }
     },
-    [refresh],
+    [refresh, whenMounted],
   );
 
   const ownAction = useCallback(
@@ -568,55 +590,106 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const replaceAction = useCallback(
-    async (entryId: string, action: OfflineAction): Promise<void> => {
-      const existing = await ownAction(entryId);
-      if (!existing) return;
-      const next = newActionEntry(
-        existing,
-        { key: newIdempotencyKey(), action, label: existing.label },
-        Date.now(),
-      );
-      await replaceOutboxEntry(entryId, {
-        ...next,
-        createdAt: existing.createdAt,
-        payload: {
-          ...next.payload,
-          recorded_at: existing.payload.recorded_at,
-        },
-      });
-      notifyOutboxChanged(makeScopeKey(existing));
-      await refresh();
-      void runFlush({ ignoreBackoff: true, onlyEntryId: next.id });
-    },
-    [ownAction, refresh, runFlush],
-  );
-
-  const settleAction = useCallback(
-    async (entryId: string): Promise<"not-sent" | "sent" | "unknown"> => {
-      const existing = await ownAction(entryId);
-      if (!existing) return "sent";
-      // A refusal is an answer: nothing was added with this key.
-      if (!existing.attempted || existing.status === "needs_attention")
-        return "not-sent";
-      if (existing.status === "sent") return "sent";
-      if (!authRef.current.authorized) return "unknown";
+  /** The row as it is now, and whether the server has it. */
+  const settle = useCallback(
+    async (
+      entryId: string,
+    ): Promise<
+      | { state: "sent" }
+      | { state: "not-sent" | "unknown"; entry: ActionOutboxEntry }
+    > => {
+      const entry = await ownAction(entryId);
+      if (!entry || entry.status === "sent") return { state: "sent" };
+      if (entry.status === "sending") return { state: "unknown", entry };
+      // A refusal is an answer: nothing was added with this key, unless it says the key was used.
+      if (
+        !entry.attempted ||
+        (entry.status === "needs_attention" &&
+          entry.lastError?.code !== "idempotency_key_conflict")
+      )
+        return { state: "not-sent", entry };
+      if (!authRef.current.authorized) return { state: "unknown", entry };
       try {
         const result = await readOfflineActionByKey(
-          existing.idempotencyKey,
+          entry.idempotencyKey,
           authRef.current.capability,
         );
-        await updateOutboxEntry(answered(existing, result, Date.now()));
-        notifyOutboxChanged(makeScopeKey(existing));
+        await updateOutboxEntry(answered(entry, result, Date.now()));
+        notifyOutboxChanged(makeScopeKey(entry));
         await refresh();
-        return "sent";
+        return { state: "sent" };
       } catch (error: unknown) {
-        return error instanceof ApiError && error.status === 404
-          ? "not-sent"
-          : "unknown";
+        return {
+          state:
+            error instanceof ApiError &&
+            error.status === 404 &&
+            extractApiDetail(error).code === "action_not_found"
+              ? "not-sent"
+              : "unknown",
+          entry,
+        };
       }
     },
     [ownAction, refresh],
+  );
+
+  const settleAction = useCallback(
+    async (entryId: string) => (await settle(entryId)).state,
+    [settle],
+  );
+
+  /**
+   * The queue goes on while a dialog is open, so what was true when it opened is looked at again,
+   * and the entry is only taken away if it is still exactly that.
+   */
+  const withdraw = useCallback(
+    async (
+      entryId: string,
+      mayBeSent: boolean,
+      replacement?: (entry: ActionOutboxEntry) => ActionOutboxEntry,
+    ): Promise<"done" | "sent" | "unknown"> => {
+      const settled = await settle(entryId);
+      if (settled.state === "sent") return "sent";
+      const { entry } = settled;
+      if (
+        entry.status === "sending" ||
+        (settled.state === "unknown" && !mayBeSent)
+      )
+        return "unknown";
+      if (!(await withdrawOutboxEntry(entry, replacement?.(entry))))
+        return "unknown";
+      notifyOutboxChanged(makeScopeKey(entry));
+      await refresh();
+      return "done";
+    },
+    [refresh, settle],
+  );
+
+  const replaceAction = useCallback(
+    async (entryId: string, action: OfflineAction) => {
+      const key = newIdempotencyKey();
+      const outcome = await withdraw(entryId, false, (entry) => {
+        const next = newActionEntry(
+          entry,
+          { key, action, label: entry.label },
+          Date.now(),
+        );
+        return {
+          ...next,
+          createdAt: entry.createdAt,
+          payload: { ...next.payload, recorded_at: entry.payload.recorded_at },
+        };
+      });
+      if (outcome === "done")
+        void runFlush({ ignoreBackoff: true, onlyEntryId: key });
+      return outcome;
+    },
+    [runFlush, withdraw],
+  );
+
+  const discardAction = useCallback(
+    (entryId: string, mayBeSent: boolean) => withdraw(entryId, mayBeSent),
+    [withdraw],
   );
 
   const discardEntry = useCallback(
@@ -652,13 +725,16 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       ) {
         return;
       }
-      if (existing.status === "sent") return;
-      await updateOutboxEntry({
-        ...existing,
-        status: existing.remoteId ? "photo_pending" : "pending",
-        nextAttemptAt: null,
-        updatedAt: new Date().toISOString(),
-      });
+      if (existing.status === "sent" || existing.status === "sending") return;
+      await updateOutboxEntry(
+        {
+          ...existing,
+          status: existing.remoteId ? "photo_pending" : "pending",
+          nextAttemptAt: null,
+          updatedAt: new Date().toISOString(),
+        },
+        { onlyIf: (stored) => stored.status === existing.status },
+      );
       notifyOutboxChanged(makeScopeKey(active));
       await refresh();
       await runFlush({ ignoreBackoff: true, onlyEntryId: entryId });
@@ -722,6 +798,7 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       updateEntryForRetry,
       saveAction,
       replaceAction,
+      discardAction,
       settleAction,
       discardEntry,
       sendNow,
@@ -743,6 +820,7 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       updateEntryForRetry,
       saveAction,
       replaceAction,
+      discardAction,
       settleAction,
       discardEntry,
       sendNow,

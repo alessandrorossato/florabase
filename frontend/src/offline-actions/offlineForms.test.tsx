@@ -54,9 +54,13 @@ function outboxWith(entries: ActionOutboxEntry[] = []) {
     saveAction: vi.fn<(input: SaveActionInput) => Promise<SavedAction>>(() =>
       Promise.resolve({ status: "waiting" }),
     ),
-    replaceAction: vi.fn(() => Promise.resolve()),
+    replaceAction: vi.fn<OutboxContextValue["replaceAction"]>(() =>
+      Promise.resolve("done"),
+    ),
     settleAction: vi.fn(() => Promise.resolve("not-sent" as const)),
-    discardEntry: vi.fn(() => Promise.resolve()),
+    discardAction: vi.fn<OutboxContextValue["discardAction"]>(() =>
+      Promise.resolve("done"),
+    ),
   };
 }
 
@@ -257,7 +261,33 @@ test("an entry that may already be sent is not changed before that is known", as
   const dialog = await screen.findByRole("dialog");
   expect(dialog).toHaveTextContent("may already have been sent");
   await user.click(within(dialog).getByRole("button", { name: "Discard" }));
-  expect(outbox.discardEntry).toHaveBeenCalledWith("k1");
+  expect(outbox.discardAction).toHaveBeenCalledWith("k1", true);
+});
+
+test("an edit of an entry that was sent meanwhile keeps the text and says so", async () => {
+  const outbox = outboxWith();
+  outbox.replaceAction.mockResolvedValue("sent");
+  card(queued(water), outbox);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  const notes = await screen.findByLabelText("Notes");
+  await user.clear(notes);
+  await user.type(notes, "By can");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "already sent, so this change was not saved",
+  );
+  expect(notes).toHaveValue("By can");
+});
+
+test("an entry refused by something that may pass can be tried again", () => {
+  card(
+    queued(water, {
+      status: "needs_attention",
+      lastError: { kind: "forbidden", status: 403, code: null, message: "No" },
+    }),
+  );
+  expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
 });
 
 test("the notes of an activity done elsewhere can still go to the journal", async () => {

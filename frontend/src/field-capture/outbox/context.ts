@@ -50,8 +50,19 @@ export interface OutboxContextValue {
   ) => Promise<OutboxEntry | null>;
   /** Saves something done to existing records: at once when connected, otherwise queued. */
   saveAction: (input: SaveActionInput) => Promise<SavedAction>;
-  /** Puts another action in the place of a waiting one, under a new key. */
-  replaceAction: (entryId: string, action: OfflineAction) => Promise<void>;
+  /**
+   * Puts another action in the place of a waiting one, under a new key, unless the server has it or
+   * may have it: then nothing is changed.
+   */
+  replaceAction: (
+    entryId: string,
+    action: OfflineAction,
+  ) => Promise<"done" | "sent" | "unknown">;
+  /** Throws a waiting action away; one that may have been sent only when the person knows that. */
+  discardAction: (
+    entryId: string,
+    mayBeSent: boolean,
+  ) => Promise<"done" | "sent" | "unknown">;
   /**
    * Whether a waiting action never reached the server. Asked before it is changed or thrown away:
    * a request that got no answer may still have been carried out.

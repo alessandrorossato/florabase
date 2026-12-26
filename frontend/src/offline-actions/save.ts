@@ -8,19 +8,22 @@ import {
   enqueueOutboxEntry,
   updateOutboxEntry,
 } from "../field-capture/outbox/db";
-import type {
-  ActionOutboxEntry,
-  OutboxScope,
+import {
+  HELD_MS,
+  type ActionOutboxEntry,
+  type OutboxScope,
 } from "../field-capture/outbox/types";
-import { answered, isUndecided, retriedLater } from "./answers";
+import {
+  answered,
+  isSignInProblem,
+  isUndecided,
+  retriedLater,
+} from "./answers";
 import {
   submitOfflineAction,
   type OfflineAction,
   type OfflineActionResult,
 } from "./api";
-
-/** Longer than a request may take: past this the form is gone and the queue takes over. */
-const HELD_MS = CREATE_TIMEOUT_MS + 5_000;
 
 export interface SaveActionInput {
   /** Made when the form opens and kept until it closes: a second press adds nothing. */
@@ -73,6 +76,7 @@ export async function saveAction(
   connected: {
     csrfToken: string;
     capability: ProtectedRequestCapability;
+    onUnauthorized: () => void;
   } | null,
 ): Promise<SavedAction> {
   const now = Date.now();
@@ -103,17 +107,21 @@ export async function saveAction(
       timeout.signal,
     );
   } catch (error: unknown) {
-    if (stored && isUndecided(error, timeout.didTimeout())) {
-      await updateOutboxEntry(retriedLater(sending, error, Date.now()));
-      return { status: "waiting" };
+    if (!stored) throw error;
+    // Refused: nothing was added, and the form has the text.
+    if (
+      error instanceof ApiError &&
+      !isSignInProblem(error) &&
+      !isUndecided(error, timeout.didTimeout())
+    ) {
+      await deleteOutboxEntry(entry.id);
+      throw error;
     }
-    // Refused: nothing was added, and the form has the text. After a sign-in that ended halfway
-    // nobody knows, so the queue keeps it.
-    if (stored)
-      await (error instanceof ApiError
-        ? deleteOutboxEntry(entry.id)
-        : updateOutboxEntry(retriedLater(sending, error, Date.now())));
-    throw error;
+    // Otherwise nobody knows, or a sign-in is needed first: the queue keeps it and asks again.
+    await updateOutboxEntry(retriedLater(sending, error, Date.now()));
+    if (error instanceof ApiError && error.status === 401)
+      connected.onUnauthorized();
+    return { status: "waiting" };
   } finally {
     timeout.cleanup();
   }

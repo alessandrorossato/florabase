@@ -91,7 +91,10 @@ export async function savedPack(scope: string): Promise<Pack | null> {
 /** The current copy, as long as it may be shown. */
 export async function readablePack(scope: string): Promise<Pack | null> {
   const pack = await savedPack(scope);
-  return pack && Date.now() - pack.contactedAt < LOCK_AFTER_MS ? pack : null;
+  if (!pack) return null;
+  const age = Date.now() - pack.contactedAt;
+  // A clock that was set back must not keep the copy open for longer.
+  return age < LOCK_AFTER_MS && age > -DAY_MS ? pack : null;
 }
 
 /** The server answered to this sign-in: the copy may be shown for another 30 days. */

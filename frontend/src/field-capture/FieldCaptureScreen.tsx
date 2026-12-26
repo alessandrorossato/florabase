@@ -1134,13 +1134,14 @@ export function FieldCaptureScreen({
 
     if (editingOutbox && outbox) {
       try {
-        await outbox.updateEntryForRetry(editingOutbox.id, {
+        const changed = await outbox.updateEntryForRetry(editingOutbox.id, {
           payload: built,
           displaySpeciesName: name.trim(),
           newPhotoFile: photoFile,
           removePhoto: outboxPhotoRemoved,
           rotateKey: true,
         });
+        if (!changed) throw new Error("The entry changed meanwhile.");
         window.location.hash = "#/field-capture/outbox";
       } catch (failure: unknown) {
         handleOutboxWriteFailure(failure);
@@ -1312,12 +1313,13 @@ export function FieldCaptureScreen({
 
     if (editingOutbox?.kind === "draft" && outbox) {
       try {
-        await outbox.updateEntryForRetry(editingOutbox.id, {
+        const changed = await outbox.updateEntryForRetry(editingOutbox.id, {
           payload: draftPayload,
           newPhotoFile: photoFile,
           removePhoto: outboxPhotoRemoved,
           rotateKey: true,
         });
+        if (!changed) throw new Error("The entry changed meanwhile.");
         window.location.hash = "#/field-capture/outbox";
       } catch (failure: unknown) {
         handleOutboxWriteFailure(failure);
