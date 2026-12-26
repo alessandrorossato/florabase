@@ -61,7 +61,8 @@ From 1.0.0 onward, within the 1.x series:
 - Offline editing of everything. The Android app reads the whole collection offline and queues journal
   entries, care, completed activities and field captures (first stage, beta.19). Moves, sowings and
   germination counts are planned for beta.20; other edits need the server.
-- Built for architectures other than `linux/amd64` on `main` today (`linux/arm64` is not on `main`).
+- Built for architectures other than `linux/amd64` and `linux/arm64`. Only `linux/amd64` is certified on a
+  real host; the `linux/arm64` images (`MULTIARCH-002`) are tested with every release and may be cut from 1.0.
 - A certified source-build or controller-bundle deployment.
 - A commitment to any theme listed as post-1.0 in the [product roadmap](../product/product-roadmap.md).
 
@@ -176,8 +177,7 @@ FN-02, FN-04 and DOC-06, and on ENG-04, ENG-06 and FN-07 (2026-12-26).
   EVENT-003, TUBER-001, WEATHER-001, REMINDER-001, ANALYSIS-001, TRANSFER-001, INTEGRATION-001,
   SECURITY-003, DASHBOARD-CUSTOMIZATION-001 and **GOLDEN-REFERENCE-001**.
 - **Platform:** an HTTP API compatibility promise beyond the stable subset declared by API-001;
-  botanical matching beyond the read-only foundation; `linux/arm64` images (not on `main`; may be
-  cut from 1.0). Full offline use was moved from post-1.0 to pre-1.0 by owner decision (2026-12-24
+  botanical matching beyond the read-only foundation; certification of a real `linux/arm64` host. Full offline use was moved from post-1.0 to pre-1.0 by owner decision (2026-12-24
   and 2026-12-25); its first stage is OFFLINE-PACK-001 and OFFLINE-ACTIONS-001.
 
 None of these becomes a release dependency without a scope change. The themes stay described in
@@ -411,6 +411,7 @@ functional batch, with these requirements:
 | 2026-12-26 | ENRICHMENT-012 | Proposed class `best-effort`: About arranges French, German and Spanish Wikipedia articles by topic, with their own health words; no migration or API change. | Owner request 2026-12-26 | Proposed (awaiting operator confirmation) |
 | 2026-12-26 | ENRICHMENT-002 | Proposed class `best-effort` instead of `post-1.0`: About fetches and refreshes articles by itself, at most 50 species a day, with pauses between requests; off with online sources off; no migration. | Owner request 2026-12-26 | Proposed (awaiting operator confirmation) |
 | 2026-12-26 | SHELL-NAV-001 | Proposed class `best-effort`: every screen is reached without the More list; Sourcing pages move into Collection, and "You and this app" (`#/you`) opens from the person button; UI only, no migration or API change. | Owner choice 2026-12-26 | Proposed (awaiting operator confirmation) |
+| 2026-12-26 | MULTIARCH-002 | Proposed class `best-effort`: releases hold `linux/amd64` and `linux/arm64` images, each built and tested natively and joined under one index. The official installation stays `linux/amd64` (decision 3). A release for `linux/amd64` alone remains possible. | Owner request for beta.19 | Proposed (awaiting operator confirmation) |
 
 ## History
 

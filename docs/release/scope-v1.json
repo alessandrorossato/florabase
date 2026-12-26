@@ -198,6 +198,7 @@
     "BETA-FOUNDATION-001": "record",
     "BETA-IMAGE-001": "release-work",
     "MULTIARCH-001": "post-1.0",
+    "MULTIARCH-002": "best-effort",
     "beta-postgres-repro-001": "release-work",
     "BETA-SECURITY-001": "release-work",
     "BETA-RUNTIME-001": "record",

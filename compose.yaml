@@ -1,4 +1,4 @@
-# Florabase — self-hosted deployment (linux/amd64). See docs/installation.md.
+# Florabase — self-hosted deployment (linux/amd64 or linux/arm64). See docs/installation.md.
 # ===== ONE-TIME SETUP BEFORE THE FIRST START (run as root; adjust both paths) =====
 # DATA=/volume1/docker/florabase/data; BACKUP=/volume1/docker/florabase/backup
 # mkdir -p "$DATA/postgres" "$DATA/media" "$DATA/state" "$BACKUP/pre-upgrade"

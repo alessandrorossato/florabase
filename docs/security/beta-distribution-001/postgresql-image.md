@@ -1,5 +1,20 @@
 # Florabase PostgreSQL image (`florabase-postgres`)
 
+## `19.0-alpine3.25-florabase.2` (2026-12-26, for beta.19)
+
+First revision for both `linux/amd64` and `linux/arm64`. Same PostgreSQL 19.0, same converter and same package
+pins as `.1`. The automatic conversion now also accepts databases at Alembic revision `20261226_0067`.
+
+- Index digest: `sha256:00832e60dbfb132f98db3e325cc13e0d87f3b34ab16f46f47b0c5e6ff13e795e`
+- linux/amd64 digest: `sha256:d6183893b9b4f857b6f24ef71fc9117961ec9424782a9e0a63e3ce16d6c0db8a`
+- linux/arm64 digest: `sha256:dab40f91cd3e983253bc7cc14b362a2b25bca5dcb06fd68e2a0f5e09476fb028`
+- Upstream arm64 digests, in the same indexes as below: server
+  `sha256:0a6a3fe9e27c605e85f49b658b856f706475584e952a82c9bed449220966b537`, converter
+  `sha256:b9b4c4309aca6f72bd8a820ebfd61a03fe45a1362d54c79e79aa11145ecf1fd1`
+- Captured twice on GitHub's native runners from commit `2144d0b9` (runs 51982056247 and 51982074797), with equal
+  digests. How the two platforms are joined:
+  [publication preflight](release-publication-preflight.md#two-platforms-one-release).
+
 ## `19.0-alpine3.25-florabase.1` (2026-12-25, beta.18)
 
 `19.0-alpine3.25-florabase.1` moves the server from PostgreSQL 18.7 on Alpine 3.24 to PostgreSQL

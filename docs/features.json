@@ -3407,6 +3407,24 @@
       "status": "in_progress"
     },
     {
+      "id": "MULTIARCH-002",
+      "category": "infrastructure",
+      "description": "Publish every release image for linux/amd64 and linux/arm64 under one index, each platform built, scanned and tested natively",
+      "acceptance_criteria": [
+        "Each platform is built on a native runner without secrets or write access, scanned, given its own SBOM and put through every smoke test before anything is joined",
+        "The protected job accepts only one unchanged handoff per listed platform, from the same commit and workflow run, and joins them in a loopback registry before any write to GHCR",
+        "The joined indexes keep every platform image and BuildKit attestation, and the PostgreSQL index equals the index and platform digests pinned in release/inputs.json",
+        "The required rehearse check fails when a platform failed, was cancelled or was skipped, and passes for documentation-only changes",
+        "A release for linux/amd64 alone is still possible from release/inputs.json and is covered by tests",
+        "The installation guide states what an ARM host needs, what was tested and what has not been proven on a real installation"
+      ],
+      "dependencies": [
+        "MULTIARCH-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "beta-postgres-repro-001",
       "category": "infrastructure",
       "description": "Rehearse every safe pre-publication beta distribution stage on GitHub-hosted infrastructure",

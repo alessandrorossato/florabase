@@ -89,7 +89,7 @@ its [reconciliation against the release scope](docs/release/feature-reconciliati
 
 ## Install
 
-You need a linux/amd64 Docker host with Engine 24+ and Compose 2.20+. Follow
+You need a linux/amd64 or 64-bit ARM (linux/arm64) Docker host with Engine 24+ and Compose 2.20+. Follow
 [Install Florabase](docs/operate/installation.md) with the `compose.yaml` from the latest release tag,
 not from `main`:
 

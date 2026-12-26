@@ -1,7 +1,7 @@
 # Multi-architecture publication design (`MULTIARCH-001`)
 
-> Status: design only (Part 2 of `MULTIARCH-001`). Releases remain `linux/amd64`-only until a
-> dedicated publication increment implements this plan.
+> Status: historical design (Part 2 of `MULTIARCH-001`), implemented with changes by `MULTIARCH-002`. The current
+> procedure is in the [publication preflight](../../security/beta-distribution-001/release-publication-preflight.md#two-platforms-one-release).
 
 ## 1. File-by-file changes for multi-arch publication
 
