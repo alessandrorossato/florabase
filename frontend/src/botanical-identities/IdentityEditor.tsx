@@ -172,6 +172,7 @@ export function IdentityEditor({
   identity,
   csrfToken,
   initialPart,
+  reviewWcvp = false,
   suggestion,
   onSaved,
   onClose,
@@ -181,6 +182,8 @@ export function IdentityEditor({
   identity: BotanicalIdentityResponse;
   csrfToken: string;
   initialPart: IdentityEditorPart;
+  /** Start with the Kew name search open. */
+  reviewWcvp?: boolean;
   suggestion?: IdentityNameSuggestion | null;
   onSaved: (identity: BotanicalIdentityResponse) => Promise<void>;
   onClose: () => void;
@@ -268,6 +271,8 @@ export function IdentityEditor({
     "native-range": (
       <BotanicalNativeRangeManager
         identityId={identity.id}
+        scientificName={identity.scientific_name}
+        reviewWcvp={reviewWcvp}
         onEditStateChange={rangeState}
       />
     ),

@@ -14300,6 +14300,32 @@ export interface components {
             /** Taxonomic Status */
             taxonomic_status?: string | null;
         };
+        /**
+         * TaxonMatch
+         * @description A search result. Never stored: ``Taxon`` is the frozen evidence of a confirmed link.
+         */
+        TaxonMatch: {
+            /** Accepted Id */
+            accepted_id: string;
+            /** Accepted Name */
+            accepted_name?: string | null;
+            /** Authorship */
+            authorship: string;
+            /** External Id */
+            external_id: string;
+            /** @description The accepted taxon to confirm for this name: itself, or the one Kew gives. */
+            link_target?: components["schemas"]["Taxon"] | null;
+            /** Name */
+            name: string;
+            /** Powo Id */
+            powo_id: string;
+            /** Rank */
+            rank: string;
+            /** Reviewed */
+            reviewed: string;
+            /** Status */
+            status: string;
+        };
         /** TaxonSearchResponse */
         TaxonSearchResponse: {
             /** Candidates */
@@ -19625,7 +19651,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Taxon"][];
+                    "application/json": components["schemas"]["TaxonMatch"][];
                 };
             };
             /** @description Validation Error */

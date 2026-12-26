@@ -12,3 +12,9 @@ export function editorPartFromRoute(): IdentityEditorPart {
   const part = new URLSearchParams(query).get("part");
   return identityEditorParts.find((id) => id === part) ?? "identity";
 }
+
+/** `&review=wcvp` also starts the Kew name search in the native range part. */
+export function wcvpReviewFromRoute(): boolean {
+  const query = window.location.hash.split("?")[1];
+  return new URLSearchParams(query).get("review") === "wcvp";
+}

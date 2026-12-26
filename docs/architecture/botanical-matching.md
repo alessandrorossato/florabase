@@ -41,6 +41,10 @@ existing `WfoSource` or `WcvpSource` SQLite index schemas or seal checks.
       `'Cultivar'` / `cv.` syntax is stripped from `scientific_name`).
     - Authorship is advisory: homonyms are never auto-resolved by authorship, and single-candidate
       authorship mismatches require review (`authorship_mismatch`).
+    - The classifier keeps WCVP homonyms `ambiguous`; `accepted_wcvp_homonym` then lets automatic
+      enrichment, Recheck and catalogue add link the single accepted record, only when the WFO taxon
+      has the same name and author and no other source disagrees. A missing author counts as the same
+      only when both sources give none.
     - WCVP synonyms remain `ineligible` on direct link confirmation (`wcvp_synonym_ineligible`) while
       exposing `resolved_accepted_target_available`; WFO synonyms require review (`wfo_synonym_matched`).
     - Fuzzy-only matches never qualify for `auto_eligible` (`fuzzy_advisory_only`, `low` confidence).

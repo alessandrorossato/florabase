@@ -1012,6 +1012,31 @@ class DeliveryTests(unittest.TestCase):
                 ):
                     delivery.wait_for_checks(merged, "ci/ci-002", "feature-sha")
 
+    def test_rehearse_is_awaited_while_its_platform_builds_run(self) -> None:
+        passed = {"status": "completed", "conclusion": "success"}
+        others = {name: passed for name in feature_deliver.REQUIRED_CHECKS if name != "rehearse"}
+        building = {**others, "scope": passed, "build (arm64)": {"status": "in_progress"}}
+        pull = feature_deliver.Delivery.pr_from(json.loads(pr()))
+        for responses, timeout, accepted in (
+            ([building, building, {**building, "rehearse": passed}], 1800, True),
+            ([building], 0, False),
+            ([others], 1800, False),
+        ):
+            with self.subTest(responses=len(responses), timeout=timeout):
+                delivery = self.delivery()
+                delivery.startup_timeout_seconds = 0
+                delivery.timeout_seconds = timeout
+                delivery.current_pr = lambda _: pull  # type: ignore[method-assign]
+                delivery.check_runs = lambda _, r=responses: r.pop(0)  # type: ignore[method-assign]
+                if accepted:
+                    delivery.wait_for_checks(pull, "ci/ci-002", "feature-sha")
+                    self.assertEqual(responses, [])
+                else:
+                    with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(
+                        feature_deliver.DeliveryError
+                    ):
+                        delivery.wait_for_checks(pull, "ci/ci-002", "feature-sha")
+
     def test_missing_checks_eventually_time_out_safely(self) -> None:
         delivery = self.delivery()
         delivery.startup_timeout_seconds = 0

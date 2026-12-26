@@ -31,7 +31,7 @@ from florabase.native_range_enrichment.source import (
     DEFAULT_VERSION,
     SourcePreparingError,
     SourceUnavailableError,
-    Taxon,
+    TaxonMatch,
     WcvpSource,
     WcvpVersion,
 )
@@ -107,17 +107,17 @@ def source_status(
         )
 
 
-@router.get("/taxa", response_model=list[Taxon], operation_id="searchWcvpTaxa")
+@router.get("/taxa", response_model=list[TaxonMatch], operation_id="searchWcvpTaxa")
 def search_taxa(
     identity_id: UUID,
     database: Database,
     _actor: Reader,
     source: Source,
     q: Annotated[str, Query(min_length=2, max_length=200)],
-) -> list[Taxon]:
+) -> list[TaxonMatch]:
     identity(database, identity_id)
     try:
-        return source.search(q)
+        return service.search_taxa(source, q)
     except SourceUnavailableError as error:
         fail(error)
 
@@ -132,6 +132,7 @@ def confirm(
             database, identity_id, payload.external_id, payload.checksum, source
         )
         kew_data.sync_wcvp_kew_data(database, identity_id, source)
+        service.sync_link_state(database, identity_id, source)
         return response
     except (
         SourceUnavailableError,
