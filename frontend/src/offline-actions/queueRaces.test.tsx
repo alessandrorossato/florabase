@@ -293,6 +293,59 @@ it.each([
   },
 );
 
+it.each(["added to the journal", "discarded"])(
+  "words the server did not save can still be %s",
+  async (choice) => {
+    const { outbox, settled } = await provider();
+    api.submit.mockResolvedValueOnce({
+      id: "id-k",
+      type: "schedule_complete",
+      outcome: "already_done",
+      event_ids: [],
+      skipped: [],
+      entry_not_saved: true,
+      replayed: false,
+    });
+    await act(async () => {
+      await outbox().saveAction({
+        key: "k",
+        action: {
+          type: "schedule_complete",
+          activity_id: "0197f4a0-0000-7000-8000-000000000002",
+          seen_target: null,
+          event: {
+            kind: "observation",
+            occurred_on: "2026-12-26",
+            notes: "words",
+          },
+        },
+        label: "x",
+      });
+    });
+    await settled();
+    expect(await getOutboxEntry("k")).toMatchObject({
+      status: "needs_attention",
+      lastError: { code: "entry_not_saved" },
+    });
+    const { accept, notes } = server();
+    api.submit.mockImplementation(accept);
+    await act(async () => {
+      expect(await outbox().settleAction("k")).toBe("not-sent");
+      expect(
+        choice === "discarded"
+          ? await outbox().discardAction("k", false)
+          : await outbox().replaceAction("k", note("words")),
+      ).toBe("done");
+    });
+    await settled();
+    expect(api.byKey).not.toHaveBeenCalled();
+    expect(await getOutboxEntry("k")).toBeNull();
+    await waitFor(() => {
+      expect(notes()).toEqual(choice === "discarded" ? [] : ["words"]);
+    });
+  },
+);
+
 it("a wait set by a wrong clock is over", () => {
   const now = Date.parse("2026-12-26T12:00:00Z");
   expect(nextAttemptMs("2026-12-26T12:30:00Z", now)).toBe(now + 1_800_000);

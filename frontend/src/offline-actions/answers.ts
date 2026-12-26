@@ -92,7 +92,10 @@ export function refusal(error: unknown): OutboxLastError | null {
 export function isFinalRefusal(error: OutboxLastError | null): boolean {
   if (!error || error.code === "idempotency_key_conflict") return false;
   return (
-    error.status === 422 || (error.code !== null && error.code in REFUSALS)
+    error.status === 422 ||
+    // Answered: the activity was already done, and the words are only on this device.
+    error.code === "entry_not_saved" ||
+    (error.code !== null && error.code in REFUSALS)
   );
 }
 
