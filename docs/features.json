@@ -2173,6 +2173,40 @@
       "status": "implemented"
     },
     {
+      "id": "ENRICHMENT-011",
+      "category": "enrichment",
+      "description": "Local Kew WCVP synonyms and introduced countries on botanical identities, with search by Kew synonym, read-only collapsible lists and patterned introduced coverage on the identity map",
+      "acceptance_criteria": [
+        "Every path that writes or refreshes a WCVP link (save, refresh, bulk refresh, PUT /link, taxonomy recheck and bulk catalog add) stores status='Synonym' rows in botanical_identity_names (species first, then infraspecific) and introduced countries/unplaced areas in enrichment_source_states.details without touching botanical_profile_native_ranges or mixing releases; bulk paths preload synonyms in one scan",
+        "One shared read guard (in Python and SQL with parity tests) hides Kew data whenever WCVP is disabled, excluded, unlinked, stale after rename or from another release; owner synonyms win in both orders, CSV exports owner synonyms only, merges never copy Kew rows as merged_duplicate, and full data export excludes source_synonym rows and introduced_ranges",
+        "GET /botanical-identities/{id}/native-range-enrichment/kew-data serves Kew synonyms, introduced countries and unplaced areas offline-readably without enlarging GET /botanical-identities; GET /botanical-identities/kew-synonym-matches?q= powers directory Kew synonym search alongside global and Enrichment search",
+        "Overview shows owner/former names first and collapsible 'From Kew (WCVP)' with species caption and attribution; the identity native-range section and map show a separate 'Introduced in' list and a patterned second colour (plus native+introduced overlap) with legend, while Explore > Geography stays native-only"
+      ],
+      "dependencies": [
+        "ENRICHMENT-001",
+        "ENRICHMENT-005"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "ENRICHMENT-012",
+      "category": "enrichment",
+      "description": "Language-specific Wikipedia section grouping, dropped headings, health-caution detection, plain-heading hiding, and editorial-mark cleaning for French, German, and Spanish articles on the About tab",
+      "acceptance_criteria": [
+        "group_sections() and its helpers choose per-language rules from the article's own language: French, German, and Spanish each have their own group patterns, dropped headings, health-caution words, and plain headings, while English and Italian keep identical behaviour and other languages keep the shared fallback grouping and dropped-heading rules",
+        "Health-caution detection covers medicinal, food, poison, and confusion headings at every section level in French, German, and Spanish, and checks all five languages' caution words for any language outside the five",
+        "French, German, and Spanish matching ignores case, accents, and typographic apostrophes while preserving original heading spelling, handles compound words and context-sensitive headings (such as Culture vs Dans la culture, Literatur vs In der Literatur, Kultur und Verwendung vs Kulturgeschichte, Referencias vs Referencias bíblicas, Cultivo vs Cultura, and scientific names like Taraxacum officinale), and hides only true plain-heading equivalents",
+        "French and Spanish Wikipedia editorial marks ([réf. nécessaire], [référence nécessaire], [références souhaitées], [citation nécessaire], [Selon qui ?], [cita requerida], [¿quién?], with normal or non-breaking spaces) are cleaned on fetch and on read for already-saved articles without removing other square brackets such as […] or phonetic transcriptions",
+        "Unit tests cover every entry of headings-fr-de-es.json, context-sensitive non-matches, cross-language differences, unchanged EN/IT and fallback behaviour, health caution, editorial marks on read, and three shortened real articles (fr/de/es), and an integration test verifies a saved German article via GET /api/v1/botanical-identities/{id}/about"
+      ],
+      "dependencies": [
+        "ENRICHMENT-010"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",
@@ -3316,7 +3350,7 @@
         "CI-002"
       ],
       "priority": "P0",
-      "status": "in_progress"
+      "status": "implemented"
     },
     {
       "id": "MULTIARCH-001",
@@ -3354,7 +3388,7 @@
         "CI-002"
       ],
       "priority": "P0",
-      "status": "in_progress"
+      "status": "implemented"
     },
     {
       "id": "BETA-SECURITY-001",
@@ -3370,7 +3404,7 @@
         "BETA-IMAGE-001"
       ],
       "priority": "P0",
-      "status": "in_progress"
+      "status": "implemented"
     },
     {
       "id": "BETA-RUNTIME-001",

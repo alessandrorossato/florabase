@@ -34,6 +34,7 @@ from florabase.data_export.registry import (
     ExportTable,
 )
 from florabase.db.base import Base
+from florabase.enrichment_sources.state import INTRODUCED_RANGES_KEY
 from florabase.import_export.service import date_cell, safe_cell
 from florabase.lineage.service import _CHILD_EDGES
 
@@ -70,7 +71,8 @@ What is included
   attachments.csv maps each attachment id to its file_path.
 
 What is not included
-- User accounts, passwords, sessions, login security state, undo receipts and provider caches.
+- User accounts, passwords, sessions, login security state, undo receipts, provider caches,
+  and Kew WCVP source synonyms or introduced-country copies (derived from the local WCVP link).
 
 Format
 - Ids are UUIDs; a column ending in _id points to the id column of another file in this export.
@@ -229,7 +231,10 @@ def export_columns(entry: ExportTable, labels: _Labels | None = None) -> list[_C
             columns.append(_Column(prefix, _date_reader(prefix)))
             columns.append(_Column(name, _value_reader(name)))
             continue
-        columns.append(_Column(name, _value_reader(name)))
+        if entry.table == "enrichment_source_states" and name == "details":
+            columns.append(_Column(name, _enrichment_details_reader))
+        else:
+            columns.append(_Column(name, _value_reader(name)))
         if target is not None and target != "users":
             header = name.removesuffix("_id") + "_label"
             columns.append(_Column(header, _label_reader(labels, target, name)))
@@ -238,6 +243,14 @@ def export_columns(entry: ExportTable, labels: _Labels | None = None) -> list[_C
 
 def _value_reader(name: str) -> Callable[[Mapping[Any, Any]], str]:
     return lambda row: format_value(row[name])
+
+
+def _enrichment_details_reader(row: Mapping[Any, Any]) -> str:
+    value = row["details"]
+    if isinstance(value, dict) and INTRODUCED_RANGES_KEY in value:
+        cleaned = {k: v for k, v in value.items() if k != INTRODUCED_RANGES_KEY}
+        return format_value(cleaned or None)
+    return format_value(value)
 
 
 class _Attributes:
@@ -270,6 +283,8 @@ def _ordered(entry: ExportTable) -> Select[Any]:
     if "created_at" in table.c:
         keys = [table.c.created_at, *keys]
     statement = select(table)
+    if entry.table == "botanical_identity_names":
+        statement = statement.where(table.c.status_kind != "source_synonym")
     if entry.referenced_only:
         statement = statement.where(table.c.id.in_(_referenced_places()))
     return statement.order_by(*keys)
@@ -326,9 +341,11 @@ def summary(database: Session) -> ExportSummary:
     for entry in TABLES:
         if entry.referenced_only:
             continue
-        records += database.execute(
-            select(func.count()).select_from(table_for(entry.table))
-        ).scalar_one()
+        table = table_for(entry.table)
+        count_stmt = select(func.count()).select_from(table)
+        if entry.table == "botanical_identity_names":
+            count_stmt = count_stmt.where(table.c.status_kind != "source_synonym")
+        records += database.execute(count_stmt).scalar_one()
     count, size = database.execute(
         select(func.count(), func.coalesce(func.sum(Attachment.byte_size), 0)).where(
             Attachment.state == AttachmentState.ACTIVE

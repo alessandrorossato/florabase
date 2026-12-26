@@ -32,6 +32,7 @@ from florabase.import_export.service import (
     identity_label,
     identity_label_from_payload,
     parse_common_names_cell,
+    unprotect_cell,
 )
 from florabase.import_wizard.mapping import (
     ALLOWED_FIELDS_BY_TYPE,
@@ -75,6 +76,25 @@ _DEFAULT_LOCATION_SCOPES: set[LocationUsageScope] = {
     LocationUsageScope.SEED_LOTS,
     LocationUsageScope.HARVEST_INVENTORY,
 }
+_WIZARD_TEXT_FIELDS: frozenset[SheetImportField] = frozenset(
+    {
+        SheetImportField.SCIENTIFIC_NAME,
+        SheetImportField.CULTIVAR_NAME,
+        SheetImportField.COMMON_NAME,
+        SheetImportField.COMMON_NAMES,
+        SheetImportField.TRADE_NAME,
+        SheetImportField.LABEL,
+        SheetImportField.LOCATION,
+        SheetImportField.SUPPLIER,
+        SheetImportField.DIRECT_ORIGIN_DETAIL,
+        SheetImportField.SOURCE_DETAIL,
+        SheetImportField.NOTES,
+        SheetImportField.ACCESSION_NUMBER,
+        SheetImportField.COLLECTOR,
+        SheetImportField.COLLECTOR_NUMBER,
+        SheetImportField.PERMIT_REFERENCE,
+    }
+)
 
 
 class SheetImportConflictError(ValueError):
@@ -260,7 +280,9 @@ def _extract_rows(
                 )
                 values[target_field] = ""
             else:
-                values[target_field] = cell.text
+                values[target_field] = unprotect_cell(
+                    cell.text, text_field=target_field in _WIZARD_TEXT_FIELDS
+                )
 
         raw_sci = values.get(SheetImportField.SCIENTIFIC_NAME, "")
         raw_cult = values.get(SheetImportField.CULTIVAR_NAME, "")
@@ -293,7 +315,7 @@ def _extract_rows(
                 cell = row.cells[col.key]
                 if cell.uncached_formula:
                     continue
-                val = cell.text.strip()
+                val = unprotect_cell(cell.text, text_field=True).strip()
                 if val:
                     notes_parts.append(f"{col.header}: {val}")
         base["notes"] = "\n".join(notes_parts)
@@ -394,11 +416,25 @@ def _resolve_identities(
         if row.identity_key is None:
             continue
         group_counts[row.identity_key] += 1
-        raw_sci = row.parsed_row.cells[sci_col].text
-        raw_cult = row.parsed_row.cells[cult_col].text if cult_col else ""
-        raw_common = row.parsed_row.cells[common_col].text if common_col else ""
-        raw_common_names = row.parsed_row.cells[common_names_col].text if common_names_col else ""
-        raw_trade = row.parsed_row.cells[trade_name_col].text if trade_name_col else ""
+        raw_sci = unprotect_cell(row.parsed_row.cells[sci_col].text, text_field=True)
+        raw_cult = (
+            unprotect_cell(row.parsed_row.cells[cult_col].text, text_field=True) if cult_col else ""
+        )
+        raw_common = (
+            unprotect_cell(row.parsed_row.cells[common_col].text, text_field=True)
+            if common_col
+            else ""
+        )
+        raw_common_names = (
+            unprotect_cell(row.parsed_row.cells[common_names_col].text, text_field=True)
+            if common_names_col
+            else ""
+        )
+        raw_trade = (
+            unprotect_cell(row.parsed_row.cells[trade_name_col].text, text_field=True)
+            if trade_name_col
+            else ""
+        )
         _key, norm_sci, norm_cult, _display = _identity_key_and_parts(raw_sci, raw_cult)
         norm_common = _collapse(raw_common) or None
         norm_common_names = raw_common_names.strip() or None

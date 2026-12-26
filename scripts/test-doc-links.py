@@ -171,5 +171,43 @@ class Structure(unittest.TestCase):
             )
 
 
+class CsvContract(unittest.TestCase):
+    def _make_contract_tree(self, root: Path, *, service_src: str, guide_md: str) -> None:
+        service = root / checker.CSV_SERVICE_PATH
+        service.parent.mkdir(parents=True, exist_ok=True)
+        service.write_text(service_src, encoding="utf-8")
+        guide = root / checker.CSV_GUIDE_PATH
+        guide.parent.mkdir(parents=True, exist_ok=True)
+        guide.write_text(guide_md, encoding="utf-8")
+
+    def test_real_repository_csv_contract_passes(self):
+        self.assertEqual(checker.check_csv_contract(checker.ROOT), [])
+
+    def test_missing_and_extra_columns_fail_in_tables_and_compatibility_list(self):
+        service_src = (
+            'ACQUISITION_COLUMNS = ("accession_number",)\n'
+            'COLUMNS = {"orders": ("record_ref", "supplier_ref", "shipping_cost", "notes")}\n'
+            'REQUIRED_FIELDS = {"orders": {"supplier_ref"}}\n'
+        )
+        guide_md = (
+            "## Orders\n\n"
+            "| Column | Requirement | Example |\n"
+            "| --- | --- | --- |\n"
+            "| `supplier_ref` | Required | `A` |\n"
+            "| `notes` | Optional | empty |\n"
+            "| `bogus_col` | Optional | empty |\n\n"
+            "## Compatibility from 1.0\n\n"
+            "- `orders`: required `supplier_ref`; optional `notes`, `extra_opt`.\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._make_contract_tree(root, service_src=service_src, guide_md=guide_md)
+            errors = checker.check_csv_contract(root)
+            self.assertTrue(any("missing column(s) from code: shipping_cost" in e for e in errors))
+            self.assertTrue(any("unknown column(s) not in code: bogus_col" in e for e in errors))
+            self.assertTrue(any("missing optional column(s): shipping_cost" in e for e in errors))
+            self.assertTrue(any("extra optional column(s): extra_opt" in e for e in errors))
+
+
 if __name__ == "__main__":
     unittest.main()

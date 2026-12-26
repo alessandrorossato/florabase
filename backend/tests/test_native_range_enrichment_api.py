@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from florabase.auth.dependencies import AuthenticatedActor
 from florabase.core.config import Settings
-from florabase.native_range_enrichment import api, service
+from florabase.native_range_enrichment import api, kew_data, service
 from florabase.native_range_enrichment.model import WcvpLink
 from florabase.native_range_enrichment.schemas import (
     ApplyWrite,
@@ -156,7 +156,14 @@ def test_search_and_confirm_routes(monkeypatch: pytest.MonkeyPatch) -> None:
     ]
 
     saved = link(source_metadata())
+    synced: list[object] = []
     monkeypatch.setattr(service, "confirm_link", lambda *_: saved)
+
+    def sync(*args: object, **_kwargs: object) -> bool:
+        synced.append(args)
+        return True
+
+    monkeypatch.setattr(kew_data, "sync_wcvp_kew_data", sync)
     confirmed = api.confirm(
         identity_id,
         WcvpLinkWrite(external_id=selected.external_id, checksum=ARCHIVE_SHA256),
@@ -165,6 +172,7 @@ def test_search_and_confirm_routes(monkeypatch: pytest.MonkeyPatch) -> None:
         source(SimpleNamespace()),
     )
     assert confirmed == saved
+    assert len(synced) == 1
     with pytest.raises(HTTPException) as denied:
         api.confirm(
             identity_id,

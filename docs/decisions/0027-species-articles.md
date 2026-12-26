@@ -1,6 +1,6 @@
 # ADR 0027: Species articles kept apart from the profile
 
-Status: accepted (`ENRICHMENT-009`, extended by `ENRICHMENT-010`). Extends [ADR 0024](0024-online-enrichment-sources.md).
+Status: accepted (`ENRICHMENT-009`, extended by `ENRICHMENT-010`, `ENRICHMENT-012`). Extends [ADR 0024](0024-online-enrichment-sources.md).
 
 ## Context
 
@@ -25,7 +25,11 @@ that the owner edits, with field-level provenance, so it is the wrong place for 
    section headings. Florabase stores and shows text, never HTML, and drops references, galleries and
    link lists. The parser, not the browser, decides the structure.
 3. **Grouped when read.** The article is stored in its own order. The topic of each section comes from
-   its heading (English and Italian words) at read time, so better rules need no new download. A
+   its heading at read time using the article's own language, so better rules need no new download:
+   French, German and Spanish each have their own accent- and case-insensitive rules (groups, dropped
+   headings, plain headings and health-caution words), while English and Italian keep the shared
+   English/Italian rules. Articles in any other language keep that shared grouping and dropped-heading
+   set and show the health-caution line whenever any of the five languages' caution words match. A
    heading that is not recognised goes to "More from the article" and is never dropped silently.
 4. **Same switch, same background worker.** The article is fetched by the Wikipedia source after
    Wikidata, never while an identity is being saved, and never with online enrichment off. An article
@@ -66,5 +70,6 @@ that the owner edits, with field-level provenance, so it is the wrong place for 
 - CC BY-SA 4.0 asks for credit, a licence link and a notice of changes: the Source box is always shown
   with the article, and the data export carries the article's provenance.
 - The database grows by the size of the articles, usually some tens of kilobytes each.
-- Topics are recognised only for English and Italian headings. Articles in other languages are shown
-  complete, mostly under "More from the article".
+- Topics are recognised for English, Italian, French, German and Spanish headings. Articles in other
+  languages are shown complete, mostly under "More from the article", using the shared fallback
+  grouping and all five languages' caution words for the health-caution line.

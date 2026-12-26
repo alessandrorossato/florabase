@@ -902,3 +902,278 @@ def test_other_text_is_refused_before_any_request(typed: str, code: str) -> None
     with pytest.raises(ArticleChoiceError) as error:
         parse_reference(typed, "it")
     assert error.value.code == code
+
+
+def test_fr_de_es_real_headings_fixture() -> None:
+    data = _fixture("headings-fr-de-es")
+    for language, buckets in data.items():
+        for bucket, headings in buckets.items():
+            for heading in headings:
+                if bucket == "drop":
+                    assert is_dropped_heading(heading, language=language), (language, heading)
+                elif bucket == "caution":
+                    (group,) = group_sections(
+                        [ArticleSection(heading, 2, "Text.")], language=language
+                    )
+                    assert group.health_caution, (language, heading, group.key)
+                else:
+                    assert not is_dropped_heading(heading, language=language), (language, heading)
+                    assert group_for_heading(heading, language=language) == bucket, (
+                        language,
+                        heading,
+                    )
+
+
+@pytest.mark.parametrize(
+    ("language", "heading", "expected_group", "dropped"),
+    [
+        # French context and non-matches
+        ("fr", "Culture", "cultivation", False),
+        ("fr", "Conditions de culture", "cultivation", False),
+        ("fr", "Culture d'intérieur", "cultivation", False),
+        ("fr", "Dans la culture", "history", False),
+        ("fr", "Culture populaire", "history", False),
+        ("fr", "Culture et traditions", "history", False),
+        ("fr", "Taraxacum officinale Weber ex F.H.Wigg.", "more", False),
+        ("fr", "Divers", "more", False),
+        ("fr", "Réglementation", "more", False),
+        # German context and non-matches
+        ("de", "Literatur", "more", True),
+        ("de", "In der Literatur", "history", False),
+        ("de", "Fingerhut in der Literatur", "history", False),
+        ("de", "Kultur und Verwendung", "cultivation", False),
+        ("de", "Kulturgeschichte", "history", False),
+        ("de", "Kulturelle Bedeutung", "history", False),
+        ("de", "Taraxacum officinale Weber ex F.H.Wigg.", "more", False),
+        ("de", "Rechtslage", "more", False),
+        # Spanish context and non-matches
+        ("es", "Referencias", "more", True),
+        ("es", "Referencias bíblicas", "history", False),
+        ("es", "Cultivo", "cultivation", False),
+        ("es", "Cultura", "history", False),
+        ("es", "Especie invasora", "features", False),
+        ("es", "Taraxacum officinale Weber ex F.H.Wigg.", "more", False),
+        ("es", "Observaciones", "more", False),
+    ],
+)
+def test_context_sensitive_and_non_matching_headings_for_fr_de_es(
+    language: str, heading: str, expected_group: str, dropped: bool
+) -> None:
+    assert is_dropped_heading(heading, language=language) is dropped
+    if not dropped:
+        assert group_for_heading(heading, language=language) == expected_group
+
+
+def test_same_heading_depends_on_article_language() -> None:
+    assert group_for_heading("Culture", language="fr") == "cultivation"
+    assert group_for_heading("Culture", language="en") == "history"
+    assert is_dropped_heading("Literatur", language="de") is True
+    for other in ("en", "it", "fr", "es"):
+        assert is_dropped_heading("Literatur", language=other) is False
+
+
+def test_accent_case_and_apostrophe_normalization_keeps_original_heading() -> None:
+    assert group_for_heading("Etymologie", language="fr") == "history"
+    assert group_for_heading("Étymologie", language="fr") == "history"
+    assert group_for_heading("Genomica", language="es") == "features"
+    assert group_for_heading("Genómica", language="es") == "features"
+    assert group_for_heading("Utilisation par l\u2019homme", language="fr") == "uses"
+    assert group_for_heading("Utilisation par l'homme", language="fr") == "uses"
+
+    (group,) = group_sections(
+        [ArticleSection("Étymologie", 2, "Du grec.")],
+        language="fr",
+    )
+    assert group.key == "history"
+    assert group.sections[0].heading == "Étymologie"
+
+
+def test_language_outside_the_five_keeps_shared_grouping_and_checks_all_caution_words() -> None:
+    assert group_for_heading("History", language="pt") == "history"
+    assert group_for_heading("Cultura", language="pt") == "history"
+    assert is_dropped_heading("References", language="pt") is True
+    assert is_dropped_heading("Literatur", language="pt") is False
+
+    # Health caution for languages outside the five checks all five languages' words.
+    for heading in ("Toxicity", "Contre-indications", "Giftigkeit", "Contraindicaciones"):
+        (group,) = group_sections([ArticleSection(heading, 2, "Text.")], language="pt")
+        assert group.health_caution is True, heading
+    (plain_group,) = group_sections([ArticleSection("Taxonomía", 2, "Text.")], language="pt")
+    assert plain_group.health_caution is False
+
+
+@pytest.mark.parametrize(
+    ("language", "main_heading", "sub_heading", "safe_heading"),
+    [
+        ("fr", "Toxicité", "Contre-indications", "Répartition"),
+        ("de", "Giftigkeit", "Nebenwirkungen", "Beschreibung"),
+        ("es", "Intoxicación", "Tratamiento", "Taxonomía"),
+    ],
+)
+def test_health_caution_on_main_and_subsections_for_fr_de_es(
+    language: str, main_heading: str, sub_heading: str, safe_heading: str
+) -> None:
+    (main_group,) = group_sections([ArticleSection(main_heading, 2, "Text.")], language=language)
+    assert main_group.health_caution is True
+
+    (sub_group,) = group_sections(
+        [
+            ArticleSection(safe_heading, 2, "Intro."),
+            ArticleSection(sub_heading, 3, "Detail."),
+        ],
+        language=language,
+    )
+    assert sub_group.health_caution is True
+
+    (safe_group,) = group_sections([ArticleSection(safe_heading, 2, "Text.")], language=language)
+    assert safe_group.health_caution is False
+
+
+@pytest.mark.parametrize(
+    ("language", "heading", "caution"),
+    [
+        ("fr", "Doses toxiques", True),
+        ("fr", "Effets psychotropes", True),
+        ("fr", "Symptômes observés", True),
+        ("fr", "Apports nutritifs", True),
+        ("fr", "Risque d'allergie", True),
+        ("fr", "Effets sur les arbres", False),
+        ("fr", "Espèce envahissante", False),
+        ("fr", "Principales maladies", False),
+        ("de", "Wirkungen auf die Schleimhäute", True),
+        ("de", "Nachgesagte Wirkung", True),
+        ("de", "Behandlung leichter und moderater Depression", True),
+        ("de", "Speisekartoffeln", True),
+        ("de", "Auswirkungen der globalen Erwärmung", False),
+        ("de", "Behandlung durch die Forstwirtschaft", False),
+        ("es", "Interacciones", True),
+        ("es", "Efectos en animales", True),
+        ("es", "Potencial carcinogénico", True),
+        ("es", "Requerimientos edafoclimáticos", False),
+    ],
+)
+def test_health_words_of_other_real_headings(language: str, heading: str, caution: bool) -> None:
+    (group,) = group_sections(
+        [ArticleSection("Zzz", 2, "Intro."), ArticleSection(heading, 3, "Detail.")],
+        language=language,
+    )
+    assert group.health_caution is caution
+
+
+@pytest.mark.parametrize(
+    ("language", "heading", "expected"),
+    [
+        ("fr", "Plantations de thé", "cultivation"),
+        ("fr", "Plante toxique", "features"),
+        ("de", "Zitronen in Kunst und Kultur", "history"),
+        ("de", "Forstwirtschaftliche Schädlinge", "cultivation"),
+        ("de", "Zierpflanze", "uses"),
+        ("de", "Botanische Formen und Kultivare", "cultivation"),
+        ("es", "Parásitos", "cultivation"),
+        ("es", "Componentes principales", "features"),
+    ],
+)
+def test_groups_of_other_real_headings(language: str, heading: str, expected: str) -> None:
+    assert group_for_heading(heading, language=language) == expected
+
+
+def test_plain_headings_hide_only_true_equivalents_for_fr_de_es() -> None:
+    for language, heading, expected_key in (
+        ("fr", "Description", "description"),
+        ("fr", "Utilisation", "uses"),
+        ("fr", "Culture", "cultivation"),
+        ("de", "Beschreibung", "description"),
+        ("de", "Verwendung", "uses"),
+        ("de", "Nutzung", "uses"),
+        ("de", "Verbreitung", "distribution"),
+        ("es", "Descripción", "description"),
+        ("es", "Usos", "uses"),
+        ("es", "Cultivo", "cultivation"),
+        ("es", "Taxonomía", "taxonomy"),
+    ):
+        (group,) = group_sections([ArticleSection(heading, 2, "Text.")], language=language)
+        assert group.key == expected_key
+        assert group.sections[0].heading is None, (language, heading)
+
+    for language, heading in (("de", "Giftigkeit"), ("es", "Importancia económica")):
+        (group,) = group_sections([ArticleSection(heading, 2, "Text.")], language=language)
+        assert group.sections[0].heading == heading
+
+
+def test_editorial_marks_are_cleaned_on_parse_and_on_read_while_other_brackets_stay() -> None:
+    phonetic_it = "[kor\u02c8bettsolo]"
+    phonetic_fr = "[a.\u0261av]"
+    raw_lead = (
+        "Plante [réf. nécessaire] et [référence\u00a0nécessaire] "
+        "[références souhaitées] [citation nécessaire] [Selon\u00a0qui\u00a0?] "
+        f"[cita requerida] [¿quién?] […] {phonetic_it}."
+    )
+    raw_body = f"Texte [réf.\u00a0nécessaire] [Selon qui ?] et {phonetic_fr}."
+    lead, sections = parse_extract(f"{raw_lead}\n\n== Description ==\n{raw_body}\n")
+    assert lead == f"Plante et […] {phonetic_it}."
+    assert sections == [ArticleSection("Description", 2, f"Texte et {phonetic_fr}.")]
+
+    # Already-saved articles carrying editorial marks are also cleaned on read.
+    saved = _article(
+        "fr",
+        lead=raw_lead,
+        sections=[{"heading": "Description", "level": 2, "text": raw_body}],
+    )
+    about = get_identity_about(_database(articles=[saved]), IDENTITY_ID)
+    assert about.article is not None
+    assert about.article.introduction == f"Plante et […] {phonetic_it}."
+    assert about.article.groups[0].sections[0].text == f"Texte et {phonetic_fr}."
+
+
+def test_shortened_real_fr_de_es_articles_group_in_order_and_drop_links() -> None:
+    fr = parse_article("fr", _fixture("trachycarpus-fortunei-fr"))
+    fr_groups = group_sections(fr.sections, language="fr")
+    assert [group.key for group in fr_groups] == [
+        "uses",
+        "features",
+        "description",
+        "cultivation",
+        "distribution",
+        "taxonomy",
+    ]
+    fr_shown = {section.heading for group in fr_groups for section in group.sections}
+    assert fr_shown.isdisjoint(
+        {"Annexes", "Références taxinomiques", "Liens externes", "Références"}
+    )
+    fr_by_key = {group.key: group for group in fr_groups}
+    assert fr_by_key["uses"].health_caution is True
+    assert fr_by_key["description"].health_caution is True
+    assert fr_by_key["features"].health_caution is False
+
+    de = parse_article("de", _fixture("weissbeerige-mistel-de"))
+    de_groups = group_sections(de.sections, language="de")
+    assert [group.key for group in de_groups] == [
+        "history",
+        "uses",
+        "features",
+        "description",
+        "distribution",
+        "taxonomy",
+    ]
+    de_shown = {section.heading for group in de_groups for section in group.sections}
+    assert de_shown.isdisjoint({"Literatur", "Weblinks", "Einzelnachweise"})
+    de_by_key = {group.key: group for group in de_groups}
+    assert de_by_key["uses"].health_caution is True
+    assert de_by_key["features"].health_caution is True
+    assert de_by_key["history"].health_caution is False
+
+    es = parse_article("es", _fixture("agave-americana-es"))
+    es_groups = group_sections(es.sections, language="es")
+    assert [group.key for group in es_groups] == [
+        "history",
+        "uses",
+        "features",
+        "description",
+        "taxonomy",
+    ]
+    es_shown = {section.heading for group in es_groups for section in group.sections}
+    assert es_shown.isdisjoint({"Véase también", "Referencias", "Bibliografía", "Enlaces externos"})
+    es_by_key = {group.key: group for group in es_groups}
+    assert es_by_key["uses"].health_caution is True
+    assert es_by_key["features"].health_caution is True
+    assert es_by_key["history"].health_caution is False

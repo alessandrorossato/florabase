@@ -14,6 +14,7 @@ from florabase.enrichment_sources import api, registry, service
 from florabase.enrichment_sources.registry import RunContext, WcvpLocalSource, WfoTaxonomySource
 from florabase.enrichment_sources.schemas import IdentitySourceWrite, SourceSettingWrite
 from florabase.enrichment_sources.state import SourceResult, disabled_keys
+from florabase.native_range_enrichment import kew_data
 from florabase.native_range_enrichment import service as range_service
 from florabase.native_range_enrichment.service import EnrichmentConflictError
 from florabase.native_range_enrichment.source import SourcePreparingError as WcvpPreparing
@@ -132,6 +133,7 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     database.get.side_effect = lambda model, _id, **_k: links[model.__name__]
     context = _context(database)
     monkeypatch.setattr(range_service, "range_gap", lambda *_a: None)
+    monkeypatch.setattr(kew_data, "sync_wcvp_kew_data", lambda *_a, **_k: True)
     profile: list[object] = []
     monkeypatch.setattr(
         registry,

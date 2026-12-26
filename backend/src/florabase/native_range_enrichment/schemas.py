@@ -113,3 +113,35 @@ class RangeAreaWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     key: str = Field(min_length=1, max_length=200)
     accepted: bool
+
+
+class KewSynonymResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    authorship: str | None = None
+
+
+class IntroducedCountryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    geographic_place_id: UUID
+    geographic_place_name: str
+    geographic_place_path: str
+    source_code: str
+    coverage: Literal["whole", "part"]
+    source_areas: list[str] = Field(default_factory=list)
+
+
+class IntroducedUnplacedAreaResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str
+    name: str
+
+
+class KewIdentityDataResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    available: bool
+    source: SourceMetadata | None = None
+    taxon_name: str | None = None
+    synonyms: list[KewSynonymResponse] = Field(default_factory=list)
+    introduced_countries: list[IntroducedCountryResponse] = Field(default_factory=list)
+    unplaced_introduced_areas: list[IntroducedUnplacedAreaResponse] = Field(default_factory=list)

@@ -1,5 +1,8 @@
 # Florabase Next: experimental frontend (UI-REDESIGN-EXPLORATION-001)
 
+> Adopted by the operator on 26 December 2026 for 1.0 ([scope-change record](../../release/scope-v1.md#scope-change-record)).
+> The status below is the one of November 2026.
+
 **Status: EXPERIMENTAL. Not approved for adoption or merge.** The operator reviews the running
 alternative personally before any canonical FULL verification, delivery or merge.
 

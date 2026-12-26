@@ -54,7 +54,8 @@ From 1.0.0 onward, within the 1.x series:
   [ADR 0008](../decisions/0008-self-initializing-single-compose.md).
 - **Betas.** They carry none of the promises above; only the app and server rule below covers them. The upgrade path that v1.0.0 certifies
   from the beta series is the one recorded by its release gates (G-MIGRATE, G-UPGRADE).
-- Multi-user use, offline use and architectures other than linux/amd64.
+- Multi-user use, architectures other than linux/amd64, and full use without a connection. Today the
+  app only rereads pages already opened and keeps field captures to send later.
 
 ## Android app and server
 

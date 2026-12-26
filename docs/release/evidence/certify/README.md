@@ -43,7 +43,12 @@ How to read the State column:
 - **Pending candidate gate:** the criterion itself requires canonical verification (`G-VERIFY`,
   `G-MIGRATE`, `G-INSTALL`, `G-UPGRADE`, `G-RESTORE`, `G-DOCS`, or `G-DIST`).
 - **Gap:** no committed evidence covers the criterion as currently worded, or the criterion awaits
-  an operator ruling on a proposed restatement (`R12`–`R15`, `R17`–`R23`) or open exception (`U04`).
+  an operator ruling.
+
+On 2026-12-26 the operator approved `R12`–`R15` and `R17`–`R23`, granted the exceptions `U04` and
+`QA-PROSE-GAP`, confirmed the `BRAND-01` artwork and applied decision DP to Cuttings
+([scope-change record](../../scope-v1.md#scope-change-record)). Where a map or the table below still says
+that one of these rulings is awaited, that record prevails. Evidence on the candidate is still required.
 
 Evidence that exists only in `progress.md` prose, a worktree receipt, a PR body or outside the
 repository is listed as "Not counted" in each map.

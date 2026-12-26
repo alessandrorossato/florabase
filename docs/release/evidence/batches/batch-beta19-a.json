@@ -1,0 +1,54 @@
+{
+  "base": "c0ffb47049d6b17855f23167987e2cce2843620f",
+  "bootstrap": "c0ffb47049d6b17855f23167987e2cce2843620f",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta19-a",
+  "reconciliation": {
+    "docs/progress.md": "Record the batch milestone above the source milestones."
+  },
+  "sources": [
+    {
+      "base": "c0ffb47049d6b17855f23167987e2cce2843620f",
+      "branch": "feat/beta19-data",
+      "claim": "ce8b9fc4f9b6",
+      "commits": [
+        "37cee6d531604a5cfec67624bbb97e5ae17cee87",
+        "b5dbe0992de724d2ac1964a8b29f3193c14a0985",
+        "1fea4041c7e37da745eb76216dd842258b84e243",
+        "f4769a6d5e798e1832f400f815918f3611324cb0",
+        "c81ac894501d12f20e56545d0a039614180ec197",
+        "a586e38769141f7a077248f7f94945edb897d327",
+        "0ef38c56154a9c3ccea111000e26484df94ccc74",
+        "283c57a0f7ebc4fab0a499b09c4bb19f2557d49e",
+        "1aa3d240cd84e0eb5c0d13a5c8810554a01b8463",
+        "f6a140a760e85fa1183e337c9614d07c06584782",
+        "286d48f4625858583322fc2ee7c88f06b2dbf13c",
+        "c269fb71749cf6beae9f2d3a1538209736d97890",
+        "09c4163ee30a279ba894cdfc0883af9aff164a7a",
+        "f247d93c76f946b8503a070cd0fc99239ce7ca8f",
+        "91e91c4e04b36d8ff0fb7b661015b98c82b5f29d",
+        "90f4ce299ae966d11535a5c2b30d7ce956033180",
+        "02d216022b62b670c67e7141345f4508f177814d",
+        "a46f4b508523119088d6a8bc9826987a5e306e6e",
+        "761c60a13fc7d87b9c63564ce19324ac239db5d2",
+        "95e5822848a2495c40b7e692a7fe2034ce8339ec",
+        "08bbbca721f4de3170f6b033d5ae2e5415751073",
+        "af39cf49d3484399b9d8e28732dd4072cf3677e0",
+        "714f3a7e7da461b5e0e5d592cffe699b2943cb23",
+        "753daf5b6c57d3b9f01999f1de0ccd5cb398b58b",
+        "2aa6f9f55e4829f76667331efe379713b50fc433"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "ENRICHMENT-011",
+      "merge": "ebea337860c975a43e130031b6d239e209e00e36",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "2aa6f9f55e4829f76667331efe379713b50fc433",
+      "writer": "claude-beta19-data"
+    }
+  ],
+  "summary": "CSV contract, Kew synonyms and plant articles in five languages",
+  "version": 1
+}
