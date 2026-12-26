@@ -679,6 +679,21 @@ def compare_snapshots(before: dict[str, Any], after: dict[str, Any]) -> None:
         )
 
 
+def start_converted(
+    stack: DisposableStack, snap18: dict[str, Any], timeout: int = 420
+) -> dict[str, Any]:
+    """Convert with the database alone, compare it with PostgreSQL 18, then start the rest.
+
+    The comparison comes before the backend starts, because the backend then applies the
+    migrations of the candidate, which may change the schema.
+    """
+    stack.up(services=["db"], timeout=timeout)
+    snap19 = capture_db_snapshot(stack)
+    compare_snapshots(snap18, snap19)
+    stack.up(timeout=timeout)
+    return snap19
+
+
 def run_case_no_space(base_stack: DisposableStack, pg19_image: str, password: str) -> None:
     """Case 3 (no space): mount a tiny tmpfs just above the 18 folder size so free < 1.5x."""
     size_kb = int(
@@ -845,10 +860,9 @@ def main() -> int:
             t1 = time.monotonic()
             c1 = new_stack("case1", db_image=args.postgres_image, backend_image=args.backend_image)
             c1.copy_data_from(base)
-            c1.up()
+            # Every table (including auth_sessions) must match before any sign-in or migration.
+            snap19 = start_converted(c1, snap18)
             conv_log = c1.logs("db")
-            # Capture full PG 19 snapshot BEFORE any sign-in so every table (including auth_sessions) matches 100%.
-            snap19 = capture_db_snapshot(c1)
             marker19 = read_marker(c1)
             marker18_bak = read_marker(c1, "installation.env.pg18")
             require(
@@ -860,7 +874,6 @@ def main() -> int:
                 marker19.get("FLORABASE_PG_MAJOR") == "19", f"marker not updated to 19: {marker19}"
             )
             require(marker18_bak == marker18, f"installation.env.pg18 mismatch: {marker18_bak}")
-            compare_snapshots(snap18, snap19)
             api_order_after = verify_api_after(c1, seeded)
 
             # Case 9: Collation / sort order check (report differences if any without adjusting test!)
@@ -1022,8 +1035,7 @@ def main() -> int:
                 )
                 ck.down()
                 ck.extra_db_volumes = []
-                ck.up()
-                compare_snapshots(snap18, capture_db_snapshot(ck))
+                start_converted(ck, snap18)
                 verify_api_after(ck, seeded)
                 ck.down()
                 print(
@@ -1083,8 +1095,7 @@ def main() -> int:
                             "postmaster.pid remained after clean docker stop during pg_dump",
                         )
                     cs.extra_db_volumes = []
-                    cs.up()
-                    compare_snapshots(snap18, capture_db_snapshot(cs))
+                    start_converted(cs, snap18)
                     cs.down()
                     print(
                         f"PASS case 2 (Finding 4 real docker stop during {tool_name}: {stop_elapsed:.2f}s, exit={code}): recovered ({time.monotonic() - ts:.1f}s)",
@@ -1165,8 +1176,7 @@ def main() -> int:
                     "postmaster.pid remained after clean docker stop during recovery",
                 )
                 csr.extra_db_volumes = []
-                csr.up()
-                compare_snapshots(snap18, capture_db_snapshot(csr))
+                start_converted(csr, snap18)
                 csr.down()
                 print(
                     f"PASS case 2 (Sec 2.2 real docker stop during PG 18 recovery: {stop_r_elapsed:.2f}s, exit={code_r}): recovered ({time.monotonic() - tsr:.1f}s)",
@@ -1215,8 +1225,7 @@ def main() -> int:
                     cf.db_fault = ""
                     cf.backend_fault = ""
                     cf.enable_fault_sentinel = False
-                    cf.up()
-                    compare_snapshots(snap18, capture_db_snapshot(cf))
+                    start_converted(cf, snap18)
                     verify_api_after(cf, seeded)
                     cf.down()
                     if fault == "kill-between-marker-writes":
@@ -1461,8 +1470,7 @@ def main() -> int:
                 c5.db_image, c5.backend_image = args.postgres_image, args.backend_image
                 c5.db_init = use_init
                 if not use_init:
-                    c5.up()
-                    compare_snapshots(snap18, capture_db_snapshot(c5))
+                    start_converted(c5, snap18)
                     c5.down()
                     print(
                         f"PASS case 5 (unclean stop, init=False): converted cleanly ({time.monotonic() - t5:.1f}s)",
@@ -1500,10 +1508,9 @@ def main() -> int:
                 c6.copy_data_from(base)
                 c6.enable_fault_sentinel = True
                 c6.db_fault = "sleep-seconds=190"
-                c6.up(timeout=420)
+                start_converted(c6, snap18)
                 elapsed6 = time.monotonic() - t6
                 require(elapsed6 >= 190.0, f"expected >3m conversion, took {elapsed6:.1f}s")
-                compare_snapshots(snap18, capture_db_snapshot(c6))
                 verify_api_after(c6, seeded)
                 c6.down()
                 print(
