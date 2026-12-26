@@ -914,6 +914,36 @@ class ReleaseTests(unittest.TestCase):
                 value, sha, {**assets, "unexpected.txt": assets["RELEASE.md"]}
             )
 
+    def test_release_page_joins_the_reviewed_text_and_the_facts_of_the_build(self) -> None:
+        locked = inputs(ROOT)
+        version = locked["version"]
+        source = f"{beta_release.SOURCE}/blob"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            texts = root / beta_release.RELEASE_TEXTS
+            texts.mkdir(parents=True)
+            text = texts / f"{version}.md"
+            with self.assertRaisesRegex(ValueError, "write and review"):
+                beta_release.reviewed_release_text(root, version)
+            good = f"What is new.\n\n[Guide]({source}/v{version}/docs/x.md)\n" + "Words. " * 40
+            for unfinished in ("Short.", good + "TODO: highlights"):
+                text.write_text(unfinished)
+                with self.assertRaisesRegex(ValueError, "not finished"):
+                    beta_release.reviewed_release_text(root, version)
+            for other in ("main", "v0.1.0-beta.1"):
+                text.write_text(good + f"[Guide]({source}/{other}/docs/x.md)")
+                with self.assertRaisesRegex(ValueError, "links to"):
+                    beta_release.reviewed_release_text(root, version)
+            text.write_text(good)
+            with patch("beta_release.source_migration_head", return_value="20260101_0001"):
+                notes = beta_release.release_notes(root, locked, "c" * 40)
+        self.assertTrue(notes.startswith("What is new."))
+        self.assertIn(f"/commit/{'c' * 40})", notes)
+        self.assertIn("| Database revision | `20260101_0001` |", notes)
+        self.assertIn(f"`{locked['postgresql']['repository']}:", notes)
+        self.assertNotIn("\\\n", notes)
+        self.assertNotRegex(notes, r"\]\s+\(")
+
     def test_platform_policy_requires_supported_platform_and_separate_deployment(self) -> None:
         check_platform(policy())
         accepted = policy()

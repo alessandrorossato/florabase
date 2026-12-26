@@ -32,6 +32,7 @@ RELEASE_VERSION = re.compile(
 RELEASE_TAG = re.compile(rf"v({RELEASE_VERSION.pattern})")
 BETA_RELEASE_TAG = re.compile(r"v(0\.1\.0-beta\.([1-9][0-9]*))")
 UPGRADE_FROM_FILE = "backend/alembic/release-upgrade-from.json"
+RELEASE_TEXTS = "release/notes"
 PUBLIC_API_SNAPSHOT = "backend/tests/fixtures/openapi-public-v1.json"
 SOURCE = "https://github.com/alessandrorossato/florabase"
 POSTGRES_REPOSITORY = "ghcr.io/alessandrorossato/florabase-postgres"
@@ -458,6 +459,7 @@ def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
         raise ValueError("PostgreSQL Dockerfile differs from the pinned derived identity")
     if publication:
         check_platform(read(root / "release/platform.json"))
+        reviewed_release_text(root, version)
     return value
 
 
@@ -1115,12 +1117,7 @@ def manifest(
             "dirty": bool(run("git", "-C", str(root), "status", "--porcelain")),
         },
         "platforms": locked["platforms"],
-        "alembic_head": migration_head(
-            [
-                (str(p), p.read_text())
-                for p in sorted((root / "backend/alembic/versions").glob("*.py"))
-            ]
-        ),
+        "alembic_head": source_migration_head(root),
         "postgresql": locked["postgresql"],
         "images": images,
         "compose_template": compose_template(root),
@@ -1508,6 +1505,65 @@ def release_asset_inventory(output: Path) -> dict[str, tuple[int, str]]:
     return result
 
 
+def source_migration_head(root: Path) -> str:
+    return migration_head(
+        [(str(p), p.read_text()) for p in sorted((root / "backend/alembic/versions").glob("*.py"))]
+    )
+
+
+def reviewed_release_text(root: Path, version: str) -> str:
+    """The text people read on the release page, reviewed in the release preparation."""
+    path = root / RELEASE_TEXTS / f"{version}.md"
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"PUBLICATION BLOCKED: write and review {RELEASE_TEXTS}/{version}.md")
+    text = path.read_text().strip()
+    if len(text) < 200 or re.search(r"\b(?:TODO|TBD|FIXME)\b", text):
+        raise ValueError(f"PUBLICATION BLOCKED: {RELEASE_TEXTS}/{version}.md is not finished")
+    # A link to another version, or to main, would show other instructions than this release's.
+    linked = set(re.findall(re.escape(SOURCE) + r"/(?:blob|tree|raw)/([^/#)\s]+)", text))
+    if linked - {"v" + version}:
+        raise ValueError(
+            f"PUBLICATION BLOCKED: {RELEASE_TEXTS}/{version}.md links to {sorted(linked)}"
+        )
+    return text
+
+
+def release_notes(root: Path, locked: dict[str, Any], sha: str) -> str:
+    """The reviewed text, then the technical facts of exactly this build."""
+    version = locked["version"]
+    pg = locked["postgresql"]
+    docs = f"{SOURCE}/blob/v{version}/docs"
+    images = "ghcr.io/alessandrorossato/florabase-"
+    conversion = (
+        f"a conversion test from PostgreSQL {POSTGRES_CONVERTER_FROM_MAJOR} to {POSTGRES_LATEST_MAJOR}, "
+        if POSTGRES_LATEST_MAJOR != POSTGRES_CONVERTER_FROM_MAJOR
+        else ""
+    )
+    return f"""{reviewed_release_text(root, version)}
+
+<details>
+<summary>Technical details and verification</summary>
+
+| | |
+| --- | --- |
+| Source | [`{sha[:7]}`]({SOURCE}/commit/{sha}) |
+| Platform | `{", ".join(locked["platforms"])}` |
+| Backend | `{images}backend:{version}` |
+| Frontend | `{images}frontend:{version}` |
+| PostgreSQL | `{pg["repository"]}:{pg["version"]}` |
+| Database revision | `{source_migration_head(root)}` |
+
+`release-manifest.json` lists the exact image digests. The images passed a start-up test after being \
+pulled from the registry, {conversion}and a Trivy scan for high and critical vulnerabilities and for secrets. One \
+scanner does not find everything: known findings are in the [PostgreSQL image notes]\
+({docs}/security/beta-distribution-001/postgresql-image.md). To check where the files come from, see \
+[Verify the release provenance]\
+({docs}/operate/installation.md#verify-the-release-provenance-optional-digest-pinning).
+
+</details>
+"""
+
+
 def prepare_release_assets(
     root: Path, output: Path, version: str, sha: str
 ) -> dict[str, tuple[int, str]]:
@@ -1517,7 +1573,6 @@ def prepare_release_assets(
         raise ValueError(
             "release asset preparation requires the locked version and exact source SHA"
         )
-    pg = locked["postgresql"]
     archive = "florabase-" + version + "-source.tar.gz"
     for name in ("RELEASE.md", archive):
         path = output / name
@@ -1537,10 +1592,7 @@ def prepare_release_assets(
         ],
         check=True,
     )
-    channel = "prerelease" if "-" in version else "stable release"
-    (output / "RELEASE.md").write_text(
-        f"Florabase {version}\n\nSource: {SOURCE}/commit/{sha}\n\nUse release-manifest.json for attested immutable digest references; the pair and PostgreSQL passed native amd64 registry-pull smoke, automated PostgreSQL 18 -> 19 conversion smoke, and the pinned Trivy gate (HIGH/CRITICAL vulnerabilities and secrets); that gate is a single scanner, and findings it does not report are recorded in docs/security/beta-distribution-001/postgresql-image.md at this source revision. PostgreSQL is the Florabase-built {pg['version']} image ({pg['reference']}): derived from the official {pg['upstream']['reference']} with pinned Alpine package updates and the PostgreSQL {pg['converter']['version']} converter ({pg['converter']['reference']}). The gosu executable remains in an upstream layer and is absent from the container filesystem. Install by deploying {INSTALL_COMPOSE} from this repository as described in docs/operate/installation.md at this source revision; it tracks the :latest tags, initializes a new installation and backs up before every upgrade. Note: florabase-postgres:latest moves to PostgreSQL {POSTGRES_LATEST_MAJOR} with automatic conversion from PostgreSQL {POSTGRES_CONVERTER_FROM_MAJOR} (preserving postgres/{POSTGRES_CONVERTER_FROM_MAJOR}/docker untouched) and never crosses to a later major version without verified converter programs. This is a {channel}. Application images also keep their exact immutable version tag. Never overwrite this release or delete its image identities.\n"
-    )
+    (output / "RELEASE.md").write_text(release_notes(root, locked, sha))
     return release_asset_inventory(output)
 
 
@@ -1842,6 +1894,7 @@ def main() -> None:
         print(
             "\nNext step: run 'make api-generate' to update backend/openapi.json and frontend/src/api/schema.d.ts."
         )
+        print(f"Then write {RELEASE_TEXTS}/{result['version']}.md, the text of the release page.")
         return
     if args.version:
         parser.error(f"unexpected positional argument for {args.command}: {args.version}")

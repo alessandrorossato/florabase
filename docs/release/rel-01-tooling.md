@@ -29,7 +29,9 @@ exact version tag. Portable Compose selects all three images by digest and expli
    Then check the [app and server rules](../operate/versioning.md#android-app-and-server) for the
    changes since the previous release: capabilities for app functions that need this server, and a
    release note if `min_client_version` was raised.
-3. Run `make api-generate`, check the generated artifacts, and commit the synchronized version locally.
+3. Write `release/notes/<version>.md`, the text of the release page, and have it reviewed
+   ([rules](../security/beta-distribution-001/release-publication-preflight.md#text-of-the-release-page)).
+   Run `make api-generate`, check the generated artifacts, and commit the synchronized version locally.
 4. From the clean commit on native Linux amd64 with the workflow-pinned Docker Buildx, run
    `make release-preflight-local`. The command prints the directory holding the log, release
    assets, image smoke output, security reports and proposed publication request. It uses only

@@ -59,6 +59,13 @@ non-required workflow `.github/workflows/postgres-reproducibility.yml` (weekly o
 an already-published version, take no action (create a new `.N` only when a security fix requires
 new packages).
 
+## Text of the release page
+
+The release preparation writes `release/notes/<version>.md`: what is new, what to do before updating and
+the steps, in the plain words of the [beta.18 text](../../../release/notes/0.1.0-beta.18.md). It is reviewed
+like any other file. Publication and rehearsal refuse a missing or unfinished text and links to files of
+another version, then add the technical details of the build below it (`RELEASE.md`).
+
 ## Output and checkpoints
 
 | Stage | Evidence and refusal behavior |
