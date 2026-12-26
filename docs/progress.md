@@ -2,6 +2,19 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), and milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — `ENRICHMENT-002`: About fills itself
+
+- `enrichment_sources/article_round.py`: one background thread feeds the serial online worker one
+  species at a time (60 s between species, 2 s between Wikipedia requests in any language, Retry-After
+  honoured), at most 50 checks in 24 hours counted from `enrichment_source_states.checked_at`. No migration.
+- Missing articles first (Wikidata too when the item is unknown), then articles older than 90 days.
+  It runs with `articles_only`, so a cleared profile description does not come back.
+- A failure pauses the round for an hour and that species for 7 days; no article: 90 days; a service
+  that kept refusing: one day for the whole round.
+- Independent review found a wrong 90-day wait after a Wikidata outage, picked pages that redirect, and
+  a pause that was per language; all corrected with tests.
+- Release class changed from `post-1.0` to `best-effort` by owner decision; for operator review.
+
 ## 2026-12-26 — Batch `beta19-a`: CSV contract, Kew synonyms and plant articles in five languages
 
 - First beta.19 batch, one source: `feat/beta19-data`, which joins the reviewed `fix/csv-contract-1-0`,
