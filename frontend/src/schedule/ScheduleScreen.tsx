@@ -38,6 +38,11 @@ import {
   type SchedulePage,
   type Target,
 } from "./api";
+import { useLookOnly } from "../components/lookOnly";
+import { newIdempotencyKey } from "../field-capture/api";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
+import { useActionSaver } from "../offline-actions/useActions";
+import { canQueueEvent, completeActivity } from "./completeActivity";
 import { ScheduleTargetPicker } from "./ScheduleTargetPicker";
 import {
   activityLabels,
@@ -58,12 +63,15 @@ import { getT } from "../i18n";
 import { scheduleCatalog } from "../i18n/catalogs/schedule";
 import { formatDateTime } from "../i18n/format";
 const t = getT(scheduleCatalog);
+const tOffline = getT(offlineActionsCatalog);
 
 interface Dialog {
   action: "create" | "edit" | "complete" | "cancel" | "inspect";
   item: Activity | null;
   target: Target | null;
   due?: string;
+  /** One for each opened dialog, so that a completion is recorded once. */
+  key?: string;
 }
 const eventKinds: Partial<Record<ActivityKind, ScheduleEvent["kind"][]>> = {
   repot: ["repotting"],
@@ -99,6 +107,7 @@ export function ActivityDialog({
   onReload: () => void;
 }) {
   const item = dialog.item;
+  const lookOnly = useLookOnly();
   const [title, setTitle] = useState(item?.title ?? "");
   const [kind, setKind] = useState<ActivityKind>(
     item?.activity_kind ??
@@ -121,10 +130,12 @@ export function ActivityDialog({
     item &&
     (item.target?.kind === "plant" || item.target?.kind === "plant_group") &&
     item.target.lifecycle === "active"
-      ? eventKinds[item.activity_kind]
+      ? eventKinds[item.activity_kind]?.filter(
+          (kind) => !lookOnly || kind !== "movement",
+        )
       : undefined;
   const [recordEvent, setRecordEvent] = useState(
-    dialog.action === "complete" && Boolean(possible),
+    dialog.action === "complete" && Boolean(possible?.length),
   );
   const [eventKind, setEventKind] = useState<ScheduleEvent["kind"]>(
     possible?.[0] ?? "observation",
@@ -364,7 +375,7 @@ export function ActivityDialog({
                   <p>{t("scheduleScreen.cancelThisPlannedActivity")}</p>
                 ) : (
                   <fieldset disabled={busy}>
-                    {possible ? (
+                    {possible?.length ? (
                       <>
                         <p>
                           {t("scheduleScreen.completionAddsToJournalByDefault")}
@@ -588,9 +599,18 @@ function EmptyScheduleList({
   );
 }
 
+function savedNotice(saved: Activity): string {
+  return t("scheduleScreen.activitySavedNotice", {
+    status: saved.status,
+    linked: saved.linked_event_id ? "yes" : "no",
+  });
+}
+
 export function ScheduleScreen() {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
+  const lookOnly = useLookOnly();
+  const saveAction = useActionSaver();
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const [state, setState] = useState(readScheduleState);
@@ -754,31 +774,30 @@ export function ScheduleScreen() {
     setError("");
     window.history.replaceState(null, "", scheduleHash(state));
   }
-  async function save(work: () => Promise<Activity>) {
+  async function save(work: () => Promise<string>) {
     setBusy(true);
     setError("");
     try {
-      const saved = await work();
-      setNotice(
-        t("scheduleScreen.activitySavedNotice", {
-          status: saved.status,
-          linked: saved.linked_event_id ? "yes" : "no",
-        }),
-      );
+      setNotice(await work());
       close();
       setOffset(0);
       setAttempt((a) => a + 1);
     } catch (e) {
       if (isExpectedAuthCancellation(e)) return;
       if (e instanceof ApiError && e.status === 401) expire();
-      else setError(message(e));
+      else setError(lookOnly ? tOffline("queue.saveFailed") : message(e));
     } finally {
       setBusy(false);
     }
   }
   function open(action: Dialog["action"], item: Activity | null = null) {
     setError("");
-    setDialog({ action, item, target: item?.target ?? null });
+    setDialog({
+      action,
+      item,
+      target: item?.target ?? null,
+      key: newIdempotencyKey(),
+    });
   }
   async function reload() {
     if (!dialog?.item) return;
@@ -871,7 +890,8 @@ export function ScheduleScreen() {
             });
           }}
           primaryAction={
-            owner && (
+            owner &&
+            !lookOnly && (
               <button
                 type="button"
                 className="schedule-create button--primary"
@@ -1162,23 +1182,52 @@ export function ScheduleScreen() {
           }}
           onSave={(payload) => {
             if (!csrf) return;
-            void save(() =>
-              writeActivity(dialog.item?.id ?? null, payload, csrf, capability),
+            void save(async () =>
+              savedNotice(
+                await writeActivity(
+                  dialog.item?.id ?? null,
+                  payload,
+                  csrf,
+                  capability,
+                ),
+              ),
             );
           }}
           onTransition={(event) => {
-            if (dialog.item && csrf) {
-              const item = dialog.item;
-              void save(() =>
-                transitionActivity(
+            const { item, action, key: dialogKey } = dialog;
+            if (!item) return;
+            if (
+              action === "complete" &&
+              saveAction &&
+              dialogKey &&
+              canQueueEvent(event)
+            )
+              void save(async () => {
+                const { status, result } = await completeActivity(
+                  saveAction,
+                  dialogKey,
                   item,
-                  dialog.action === "cancel" ? "cancel" : "complete",
-                  csrf,
-                  capability,
                   event,
+                );
+                if (status === "waiting") return tOffline("queue.waiting");
+                if (result?.entry_not_saved) return tOffline("queue.attention");
+                return t("scheduleScreen.activitySavedNotice", {
+                  status: "completed",
+                  linked: result?.event_ids.length ? "yes" : "no",
+                });
+              });
+            else if (csrf)
+              void save(async () =>
+                savedNotice(
+                  await transitionActivity(
+                    item,
+                    action === "cancel" ? "cancel" : "complete",
+                    csrf,
+                    capability,
+                    event,
+                  ),
                 ),
               );
-            }
           }}
         />
       )}

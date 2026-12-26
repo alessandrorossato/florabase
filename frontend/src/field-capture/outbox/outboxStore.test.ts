@@ -370,3 +370,55 @@ describe("outboxStore (IndexedDB)", () => {
     ).toBe(true);
   });
 });
+
+describe("a queue written by the app before actions existed", () => {
+  it("keeps its waiting captures, drafts and photos", async () => {
+    resetOutboxDbConnectionForTests();
+    await new Promise((resolve) => {
+      const gone = indexedDB.deleteDatabase(OUTBOX_DB_NAME);
+      gone.onsuccess = resolve;
+    });
+    // Version 1 exactly as v0.1.0-beta.18 creates it.
+    const old = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(OUTBOX_DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const entries = request.result.createObjectStore("entries", {
+          keyPath: "id",
+        });
+        entries.createIndex("by_scope", ["serverUrl", "userId"]);
+        entries.createIndex("by_scope_status", [
+          "serverUrl",
+          "userId",
+          "status",
+        ]);
+        request.result.createObjectStore("photos", { keyPath: "entryId" });
+        request.result.createObjectStore("references", { keyPath: "scopeKey" });
+        request.result.createObjectStore("meta", { keyPath: "key" });
+      };
+      request.onsuccess = () => {
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        reject(new Error("open"));
+      };
+    });
+    const write = old.transaction(["entries", "photos"], "readwrite");
+    write.objectStore("entries").put(makeCaptureEntry());
+    write.objectStore("entries").put(makeDraftEntry());
+    write.objectStore("photos").put({
+      entryId: "entry-1",
+      bytes: new TextEncoder().encode("picture").buffer,
+      mediaType: "image/jpeg",
+    });
+    await new Promise((resolve) => {
+      write.oncomplete = resolve;
+    });
+    old.close();
+
+    expect(await listOutboxEntries(SCOPE_A1)).toEqual([
+      makeCaptureEntry(),
+      makeDraftEntry(),
+    ]);
+    expect((await getOutboxPhotoBlob("entry-1"))?.size).toBe(7);
+  });
+});

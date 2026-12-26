@@ -5,7 +5,7 @@ import { usePhoneWidth } from "../components/usePhoneWidth";
 import { MoveDialog } from "../move/MoveDialog";
 import type { BulkResult } from "./api";
 import { BulkCareDialog, BulkCareSuccessNotice } from "./BulkCare";
-import type { BulkCareApplyResponse, BulkCareRecordReference } from "./careApi";
+import type { CareResult, BulkCareRecordReference } from "./careApi";
 import "./bulk-phone.css";
 import {
   BULK_LIMIT,
@@ -86,9 +86,7 @@ export function BulkToolbar({
 }) {
   const [message, setMessage] = useState("");
   const [careOpen, setCareOpen] = useState(false);
-  const [careResult, setCareResult] = useState<BulkCareApplyResponse | null>(
-    null,
-  );
+  const [careResult, setCareResult] = useState<CareResult | null>(null);
   const phone = usePhoneWidth();
   const toolbar = useRef<HTMLDivElement>(null);
   useEffect(() => {

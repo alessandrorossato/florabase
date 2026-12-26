@@ -11,6 +11,12 @@ import { TaskDialog } from "../components/TaskDialog";
 import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { usePhoneWidth } from "../components/usePhoneWidth";
 import { OccurrenceDateChoice } from "../events/OccurrenceDateChoice";
+import { useLookOnly } from "../components/lookOnly";
+import { newIdempotencyKey } from "../field-capture/api";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
+import { useActionSaver } from "../offline-actions/useActions";
+import { careRecordsOf } from "../offline-actions/careRecords";
+import { isUndecided } from "../offline-actions/answers";
 import "./bulk-phone.css";
 import { localDay } from "../schedule/calendar";
 import type { PartialDate } from "../seed-lots/api";
@@ -24,15 +30,20 @@ import {
   previewBulkCare,
   undoBulkCare,
   type BulkCareApplyResponse,
+  type CareResult,
   type BulkCareEventKind,
   type BulkCarePreviewRequest,
   type BulkCarePreviewResponse,
   type BulkCareRecordReference,
+  type BulkCareRow,
   type BulkCareUndoResponse,
 } from "./careApi";
 import { getT } from "../i18n";
 import { bulkCatalog } from "../i18n/catalogs/bulk";
 const t = getT(bulkCatalog);
+const tOffline = getT(offlineActionsCatalog);
+
+const MOST_RECORDS = 500;
 
 export type BulkCareDialogTargets =
   | { mode: "records"; records: BulkCareRecordReference[] }
@@ -74,7 +85,7 @@ export function BulkCareDialog({
 }: {
   targets: BulkCareDialogTargets;
   onClose: () => void;
-  onSuccess: (result: BulkCareApplyResponse) => void;
+  onSuccess: (result: CareResult) => void;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
@@ -99,6 +110,13 @@ export function BulkCareDialog({
   const [busy, setBusy] = useState<"preview" | "apply" | null>(null);
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
+  const lookOnly = useLookOnly();
+  const saveAction = useActionSaver();
+  const [actionKey, setActionKey] = useState(newIdempotencyKey);
+  /** The plants of the place by this device's copy, when the server cannot be asked. */
+  const [local, setLocal] = useState<BulkCareRow[] | null>(null);
+  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
+  const chosen = local?.filter((row) => !unticked.has(row.id)) ?? [];
   const draft = JSON.stringify({
     kind,
     occurredOn,
@@ -145,8 +163,85 @@ export function BulkCareDialog({
     setError(parsed.message);
   }
 
+  function forgetPreview() {
+    setPreview(null);
+    setLocal(null);
+    setError("");
+    setStale(false);
+  }
+
+  /** The place as this device knows it; selected records need no list. */
+  async function previewHere(signal: AbortSignal) {
+    if (targets.mode === "records")
+      setLocal(
+        targets.records.map((record) => ({
+          ...record,
+          label: "",
+          status: "log",
+        })),
+      );
+    else {
+      const rows = await careRecordsOf(
+        targets.locationId,
+        includeSublocations,
+        capability,
+        signal,
+      );
+      if (signal.aborted) return;
+      setUnticked(new Set());
+      setLocal(rows);
+    }
+  }
+
+  async function saveCare(records: readonly BulkCareRecordReference[]) {
+    if (!saveAction || busy) return;
+    setBusy("apply");
+    setError("");
+    try {
+      const saved = await saveAction({
+        key: actionKey,
+        label: title,
+        action: {
+          type: "care",
+          kind,
+          occurred_on: occurredOn,
+          notes: notes.trim() || null,
+          records: records.map(({ kind: record, id }) => ({
+            kind: record,
+            id,
+          })),
+        },
+      });
+      if (saved.status === "waiting") {
+        onSuccess("waiting");
+        return;
+      }
+      const { batch_id, event_ids, skipped } = saved.result;
+      const missed = new Set(skipped.map(({ id }) => id));
+      const logged = records.filter(({ id }) => !missed.has(id));
+      const plants = logged.filter((row) => row.kind === "plant").length;
+      onSuccess({
+        batch_id: batch_id ?? "",
+        kind,
+        logged_count: event_ids.length,
+        plant_count: plants,
+        plant_group_count: logged.length - plants,
+        skipped_count: missed.size,
+      });
+    } catch (failure: unknown) {
+      if (lookOnly) setError(tOffline("queue.saveFailed"));
+      else {
+        // Refused, so what is sent next is another action. Without an answer it stays the same one.
+        if (!isUndecided(failure, false)) setActionKey(newIdempotencyKey());
+        handleFailure(failure);
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function runPreview() {
-    if (!authorized || !token) return;
+    if (!authorized || (!token && !saveAction)) return;
     if (formRef.current) {
       const invalid = invalidDateControls(formRef.current);
       if (invalid.length > 0 || hasDateDraft(formRef.current)) {
@@ -161,7 +256,12 @@ export function BulkCareDialog({
     setBusy("preview");
     setError("");
     setStale(false);
+    setLocal(null);
     try {
+      if (lookOnly && saveAction) {
+        await previewHere(abort.signal);
+        return;
+      }
       const next = await previewBulkCare(
         buildRequest(),
         token,
@@ -172,17 +272,28 @@ export function BulkCareDialog({
         setPreview(next);
       }
     } catch (failure: unknown) {
-      if (!abort.signal.aborted) {
-        setPreview(null);
-        handleFailure(failure);
-      }
+      if (abort.signal.aborted) return;
+      setPreview(null);
+      if (saveAction && !lookOnly && isUndecided(failure, false))
+        await previewHere(abort.signal).catch(() => {
+          handleFailure(failure);
+        });
+      else handleFailure(failure);
     } finally {
       if (!abort.signal.aborted) setBusy(null);
     }
   }
 
   async function runApply() {
+    if (local) {
+      await saveCare(chosen);
+      return;
+    }
     if (!authorized || !token || !preview?.can_apply) return;
+    if (saveAction) {
+      await saveCare(preview.rows.filter((row) => row.status === "log"));
+      return;
+    }
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
@@ -225,11 +336,11 @@ export function BulkCareDialog({
       >
         {t("bulkCare.cancel")}
       </button>
-      {!preview ? (
+      {!preview && !local ? (
         <button
           type="submit"
           form={phone ? formId : undefined}
-          disabled={busy !== null || !token}
+          disabled={busy !== null || (!token && !saveAction)}
         >
           {busy === "preview"
             ? t("bulkCare.checkingTargets")
@@ -241,24 +352,27 @@ export function BulkCareDialog({
             type="button"
             className="button--secondary"
             disabled={busy !== null}
-            onClick={() => {
-              setPreview(null);
-              setError("");
-              setStale(false);
-            }}
+            onClick={forgetPreview}
           >
             {t("bulkCare.editDetails")}
           </button>
           <button
             type="submit"
             form={phone ? formId : undefined}
-            disabled={busy !== null || !preview.can_apply || stale || !token}
+            disabled={
+              busy !== null ||
+              (preview
+                ? !preview.can_apply || stale || !token
+                : chosen.length === 0 || chosen.length > MOST_RECORDS)
+            }
           >
             {busy === "apply"
               ? t("bulkCare.logging")
-              : t("bulkCare.logFor", {
-                  log_count: String(preview.log_count),
-                })}
+              : preview
+                ? t("bulkCare.logFor", {
+                    log_count: String(preview.log_count),
+                  })
+                : tOffline("care.log", { count: chosen.length })}
           </button>
         </>
       )}
@@ -273,7 +387,7 @@ export function BulkCareDialog({
       ref={formRef}
       onSubmit={(event) => {
         event.preventDefault();
-        if (preview?.can_apply && !stale) void runApply();
+        if (local || (preview?.can_apply && !stale)) void runApply();
         else void runPreview();
       }}
     >
@@ -295,9 +409,7 @@ export function BulkCareDialog({
                   disabled={busy !== null}
                   onClick={() => {
                     setKind(item.id);
-                    setPreview(null);
-                    setError("");
-                    setStale(false);
+                    forgetPreview();
                   }}
                 >
                   {item.label}
@@ -317,9 +429,7 @@ export function BulkCareDialog({
               disabled={busy !== null}
               onChange={(event) => {
                 setKind(event.currentTarget.value as BulkCareEventKind);
-                setPreview(null);
-                setError("");
-                setStale(false);
+                forgetPreview();
               }}
             >
               {bulkCareKinds.map((item) => (
@@ -341,9 +451,7 @@ export function BulkCareDialog({
             disabled={busy !== null}
             onChange={(event) => {
               setIncludeSublocations(event.currentTarget.checked);
-              setPreview(null);
-              setError("");
-              setStale(false);
+              forgetPreview();
             }}
           />
           {t("bulkCare.includeSubLocations")}
@@ -357,8 +465,7 @@ export function BulkCareDialog({
         initialChoice="today"
         onChange={(next) => {
           setOccurredOn(next);
-          setPreview(null);
-          setError("");
+          forgetPreview();
         }}
       />
 
@@ -373,8 +480,7 @@ export function BulkCareDialog({
           placeholder={t("bulkCare.optionalProductDoseOrCare")}
           onChange={(event) => {
             setNotes(event.currentTarget.value);
-            setPreview(null);
-            setError("");
+            forgetPreview();
           }}
         />
       </div>
@@ -393,6 +499,33 @@ export function BulkCareDialog({
             </button>
           )}
         </div>
+      )}
+
+      {local && targets.mode === "location" && (
+        <fieldset className="bulk-care-fieldset" disabled={busy !== null}>
+          <legend>
+            {tOffline(local.length > 0 ? "care.choose" : "care.none")}
+          </legend>
+          {chosen.length > MOST_RECORDS && (
+            <p role="alert">{tOffline("care.tooMany")}</p>
+          )}
+          {local.map((row) => (
+            <label key={row.id} className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={!unticked.has(row.id)}
+                onChange={() => {
+                  setUnticked((current) => {
+                    const next = new Set(current);
+                    if (!next.delete(row.id)) next.add(row.id);
+                    return next;
+                  });
+                }}
+              />
+              {row.label}
+            </label>
+          ))}
+        </fieldset>
       )}
 
       {preview && (
@@ -465,6 +598,35 @@ export function BulkCareDialog({
 }
 
 export function BulkCareSuccessNotice({
+  result,
+  onDismiss,
+  onUndone,
+}: {
+  result: CareResult;
+  onDismiss: () => void;
+  onUndone?: (undoResult: BulkCareUndoResponse) => void;
+}) {
+  if (result !== "waiting")
+    return (
+      <LoggedCareNotice
+        result={result}
+        onDismiss={onDismiss}
+        onUndone={onUndone}
+      />
+    );
+  return (
+    <div className="notice notice--success bulk-care-toast" role="status">
+      <p>{tOffline("queue.waiting")}</p>
+      <div className="form-actions">
+        <button type="button" className="button--quiet" onClick={onDismiss}>
+          {t("bulkCare.dismiss")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LoggedCareNotice({
   result,
   onDismiss,
   onUndone,

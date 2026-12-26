@@ -55,7 +55,7 @@ function makeOutboxValue(entries: OutboxEntry[]): OutboxContextValue {
     enqueueCapture: vi.fn(),
     enqueueDraft: vi.fn(),
     updateEntryForRetry: vi.fn(),
-    saveAction: vi.fn(),
+    saveAction: vi.fn(() => Promise.resolve({ status: "waiting" as const })),
     replaceAction: vi.fn(),
     settleAction: vi.fn(),
     discardEntry: vi.fn(),
@@ -250,13 +250,20 @@ describe("MOBILE-UX-001 slice d phone flows", () => {
       within(confirmDialog).getByRole("button", { name: "Mark complete" }),
     );
     await waitFor(() => {
-      expect(transitionSpy).toHaveBeenCalledWith(
-        overdueItem,
-        "complete",
-        "csrf-1",
-        auth.capability,
+      expect(outbox.saveAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: {
+            type: "schedule_complete",
+            activity_id: overdueItem.id,
+            seen_target: overdueItem.target
+              ? { kind: overdueItem.target.kind, id: overdueItem.target.id }
+              : null,
+            event: null,
+          },
+        }),
       );
     });
+    expect(transitionSpy).not.toHaveBeenCalled();
     expect(container.scrollWidth).toBeLessThanOrEqual(360);
     unmount();
 
