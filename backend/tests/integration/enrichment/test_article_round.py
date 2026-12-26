@@ -44,6 +44,7 @@ def step(
 ) -> Iterator[Step]:
     """One turn of the round, against the fake services."""
     online_client.reset_host_limits()
+    service.allow_automatic_lookups()  # An earlier test may have shut the app down.
 
     @contextmanager
     def session() -> Iterator[Session]:
