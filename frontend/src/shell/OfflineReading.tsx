@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 
 import { AuthContext, useAuth, type AuthContextValue } from "../auth/context";
 import { useOfflineCopies } from "../cache/offlineCopies";
@@ -75,8 +75,11 @@ export function OfflineNotice({ onRetry }: { onRetry: () => void }) {
         ? t("offlineNotice.noCopy")
         : null;
   const announce = useAnnounce();
+  const said = useRef("");
   useEffect(() => {
-    if (text) announce(text);
+    // Back online, the page says less for a moment until its own answer comes: that is no news.
+    if (text && !said.current.startsWith(text)) announce(text);
+    said.current = text ?? "";
   }, [announce, text]);
   if (!text) return null;
   return (

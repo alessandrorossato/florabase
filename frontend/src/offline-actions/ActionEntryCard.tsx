@@ -133,7 +133,7 @@ function EditDialog({
           />
         </label>
         {error && <p role="alert">{error}</p>}
-        <div className="form-actions">
+        <div className="actions">
           <button
             type="button"
             className="button--secondary"
