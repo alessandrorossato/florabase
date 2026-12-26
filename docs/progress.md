@@ -24,6 +24,8 @@
 - An identity cover from an address is saved together with its image or not at all (`save_local_copy`):
   a dead link used to leave a cover and an asset without a picture.
 - New identifier, proposed release class `best-effort`; for operator review.
+- PostgreSQL packaging revision `florabase.3` replaces the unpublished `.2`, because the conversion must accept
+  `20261226_0068`: two equal captures on native amd64 and arm64 runners.
 
 ## 2026-12-26 — Batch `beta19-c`: the collection and the journal without a connection
 
