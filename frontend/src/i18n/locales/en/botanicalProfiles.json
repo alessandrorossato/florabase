@@ -80,6 +80,7 @@
   "nativeRangeAreas.addAllLabel": "Add all of {area}",
   "nativeRangeAreas.added": "{countries} {count, plural, one {was} other {were}} added to the native range.",
   "nativeRangeAreas.addEvery": "Add all countries of these areas ({count})",
+  "nativeRangeAreas.adding": "Adding countries…",
   "nativeRangeAreas.done": "Done",
   "nativeRangeAreas.doneLabel": "Done with {area}",
   "nativeRangeAreas.failed": "Florabase could not save this choice. Try again.",

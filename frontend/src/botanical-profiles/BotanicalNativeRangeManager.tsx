@@ -200,7 +200,6 @@ export function BotanicalNativeRangeManager({
     await addPlace(selectedPlaceId);
   }
 
-  /** `quiet` leaves the confirmation to the caller, next to the button that was pressed. */
   async function addPlace(placeId: string) {
     if (pending || load.status !== "ready" || !csrfToken) return;
     setMutation({ status: "saving" });
@@ -230,13 +229,18 @@ export function BotanicalNativeRangeManager({
     }
   }
 
-  /** Adds the areas' countries one after another; returns those recorded before any failure. */
-  async function addPlaces(placeIds: string[]): Promise<string[]> {
-    if (pending || load.status !== "ready" || !csrfToken) return [];
+  /** Adds the areas' countries one after another; says which were added and whether any failed. */
+  async function addPlaces(
+    placeIds: string[],
+  ): Promise<{ added: string[]; failed: boolean }> {
+    if (pending || load.status !== "ready" || !csrfToken)
+      return { added: [], failed: true };
     setMutation({ status: "saving" });
     const added: BotanicalNativeRangeResponse[] = [];
-    try {
-      for (const placeId of placeIds)
+    let failed = false;
+    let alreadyRecorded = false;
+    for (const placeId of placeIds) {
+      try {
         added.push(
           await addBotanicalNativeRange(
             identityId,
@@ -245,17 +249,30 @@ export function BotanicalNativeRangeManager({
             capability,
           ),
         );
-    } catch (error: unknown) {
-      if (error instanceof ApiError && error.status === 401) sessionExpired();
+      } catch (error: unknown) {
+        if (error instanceof ApiError && error.status === 409) {
+          // Recorded meanwhile, or by an answer that got lost: go on with the others.
+          alreadyRecorded = true;
+          continue;
+        }
+        if (error instanceof ApiError && error.status === 401) sessionExpired();
+        failed = true;
+        break;
+      }
     }
     setMutation({ status: "idle" });
     const ids = added.map((range) => range.geographic_place_id);
     if (added.length > 0) {
       setFocusPlaceId(null);
-      setLoad({ ...load, ranges: sortedRanges([...load.ranges, ...added]) });
+      setLoad((current) =>
+        current.status === "ready"
+          ? { ...current, ranges: sortedRanges([...current.ranges, ...added]) }
+          : current,
+      );
       setSelectedPlaceId((current) => (ids.includes(current) ? "" : current));
     }
-    return ids;
+    if (alreadyRecorded) setAttempt((value) => value + 1);
+    return { added: ids, failed };
   }
 
   async function removeRange(range: BotanicalNativeRangeResponse) {
@@ -312,16 +329,19 @@ export function BotanicalNativeRangeManager({
           onSessionExpired={sessionExpired}
         />
       )}
-      <NativeRangeEnrichmentPanel
-        key={`${identityId}:${scientificName ?? ""}`}
-        identityId={identityId}
-        scientificName={scientificName}
-        startOpen={reviewWcvp}
-        onApplied={() => {
-          setLoad({ status: "loading" });
-          setAttempt((value) => value + 1);
-        }}
-      />
+      {/* Its Apply reloads the range, which must not cross the additions above. */}
+      <div className="range-enrichment-slot" inert={pending}>
+        <NativeRangeEnrichmentPanel
+          key={`${identityId}:${scientificName ?? ""}`}
+          identityId={identityId}
+          scientificName={scientificName}
+          startOpen={reviewWcvp}
+          onApplied={() => {
+            setLoad({ status: "loading" });
+            setAttempt((value) => value + 1);
+          }}
+        />
+      </div>
       {load.status === "loading" && (
         <p>{t("botanicalNativeRangeManager.loadingNativeRange")}</p>
       )}

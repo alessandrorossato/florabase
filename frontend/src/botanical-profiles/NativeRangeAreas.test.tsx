@@ -23,7 +23,7 @@ const ukraine: RangeArea = {
 
 async function openManager(
   first: RangeArea = ukraine,
-  options: { others?: RangeArea[]; failOn?: string } = {},
+  options: { others?: RangeArea[]; failOn?: string; recorded?: string } = {},
 ) {
   const { auth } = await acquireTestAuth({
     session: {
@@ -36,6 +36,7 @@ async function openManager(
   const listed = [first, ...(options.others ?? [])];
   let areas = listed;
   const writes: unknown[] = [];
+  const stored: unknown[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const path = input instanceof Request ? input.url : input.toString();
     const body: unknown =
@@ -57,7 +58,8 @@ async function openManager(
     ) {
       areas = [];
       const id = (body as { geographic_place_id: string }).geographic_place_id;
-      status = id === options.failOn ? 503 : 201;
+      status =
+        id === options.failOn ? 503 : id === options.recorded ? 409 : 201;
       const name = listed
         .flatMap((area) => area.countries)
         .find((item) => item.place_id === id)?.name;
@@ -68,6 +70,9 @@ async function openManager(
         coverage: null,
         source_areas: [],
       };
+      if (status !== 503) stored.push(answer);
+    } else if (path === `${base}/profile/native-ranges`) {
+      answer = stored;
     }
     return Promise.resolve(
       new Response(JSON.stringify(answer), {
@@ -317,4 +322,15 @@ test("a renamed plant starts the Kew name search again with the new name", async
   await waitFor(() => {
     expect(searches).toContain("New name");
   });
+});
+
+test("a country recorded meanwhile does not stop the others", async () => {
+  const { user, writes } = await openManager(balkans, { recorded: "hr" });
+  await user.click(
+    screen.getByRole("button", { name: "Add all of NW. Balkan Pen." }),
+  );
+  expect(await screen.findByText("Europe / Croatia")).toBeVisible();
+  expect(screen.getByText("Europe / Serbia")).toBeVisible();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(writes).toHaveLength(2);
 });

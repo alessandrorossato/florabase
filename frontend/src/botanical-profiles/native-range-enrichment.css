@@ -28,6 +28,9 @@
     flex-wrap: wrap;
     gap: 0.5rem;
   }
+  .range-enrichment-slot {
+    display: contents;
+  }
   .range-enrichment {
     display: grid;
     gap: 1rem;

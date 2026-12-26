@@ -32,8 +32,10 @@ export function NativeRangeAreas({
   /** The places of the recorded range, which decides what is still open. */
   recordedIds: readonly string[];
   disabled: boolean;
-  /** Resolves to the countries that were recorded, all of them unless something failed. */
-  onAddPlaces: (placeIds: string[]) => Promise<string[]>;
+  /** Adds the countries; the ones already recorded are neither added nor failed. */
+  onAddPlaces: (
+    placeIds: string[],
+  ) => Promise<{ added: string[]; failed: boolean }>;
   onPendingChange: (pending: boolean) => void;
   onSessionExpired: () => void;
 }) {
@@ -42,6 +44,7 @@ export function NativeRangeAreas({
   const [seen, setSeen] = useState<RangeArea[]>([]);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const writes = useRef(0);
@@ -119,8 +122,12 @@ export function NativeRangeAreas({
   async function add(countries: RangeArea["countries"]) {
     setFailed(false);
     setNotice(null);
-    const ids = await onAddPlaces(countries.map((item) => item.place_id));
-    const added = countries.filter((item) => ids.includes(item.place_id));
+    setAdding(countries.length > 1);
+    const result = await onAddPlaces(countries.map((item) => item.place_id));
+    setAdding(false);
+    const added = countries.filter((item) =>
+      result.added.includes(item.place_id),
+    );
     if (added.length > 0)
       setNotice(
         t("nativeRangeAreas.added", {
@@ -128,7 +135,7 @@ export function NativeRangeAreas({
           countries: added.map((item) => item.name).join(", "),
         }),
       );
-    if (added.length < countries.length) setFailed(true);
+    if (result.failed) setFailed(true);
   }
 
   /** The list answer may be older than the recorded range: move what was added since. */
@@ -172,6 +179,7 @@ export function NativeRangeAreas({
       <h5 id={`range-areas-${identityId}`}>
         {t("nativeRangeAreas.title", { count: rows.length })}
       </h5>
+      {adding && <p role="status">{t("nativeRangeAreas.adding")}</p>}
       {notice && (
         <p role="status" ref={noticeRef} tabIndex={-1}>
           {notice}
