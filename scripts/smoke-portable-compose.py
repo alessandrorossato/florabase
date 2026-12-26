@@ -593,7 +593,7 @@ def refusals_before_any_data(probe: Stack) -> None:
     marker = (
         "FLORABASE_INSTALLATION_ID=ab12\\nFLORABASE_PG_MAJOR={major}\\nFLORABASE_PG_SYSTEM_ID=1\\n"
     )
-    probe.owner(f"printf '{marker.format(major=18)}' > {MARKER}")
+    probe.owner(f"printf '{marker.format(major=19)}' > {MARKER}")
     probe.refuse("db", "database folder is missing or empty", "marker without database")
     probe.owner(f"printf '{marker.format(major=17)}' > {MARKER}")
     probe.refuse("db", "uses PostgreSQL 17", "marker with another PostgreSQL major")
@@ -644,7 +644,7 @@ def verify_beta7_layout_upgrade(beta7: Stack, head: str, images: dict[str, str])
     beta7.owner(
         "chmod 0701 /bind/data /bind/backup && "
         "rm -f /bind/data/postgres/installation.pending /bind/data/state/installation.pending && "
-        "sed -i \"s/^timezone = .*/timezone = 'UTC'/\" /bind/data/postgres/18/docker/postgresql.conf"
+        "sed -i \"s/^timezone = .*/timezone = 'UTC'/\" /bind/data/postgres/19/docker/postgresql.conf"
     )
     # Redeploying the minimal compose.yaml on the unchanged beta.7 folders succeeds with 0 dumps.
     require_services(beta7, images)
