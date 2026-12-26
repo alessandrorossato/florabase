@@ -31,6 +31,7 @@ from workflow_environment import (
 from workflow_environment import run as execute
 
 ROOT = Path(__file__).resolve().parents[1]
+REQUIRE_DEV_POSTGRES_MAJOR = Environment.require_dev_postgres_major
 
 
 def git(path: Path, *args: str) -> str:
@@ -50,6 +51,10 @@ class EnvironmentTests(unittest.TestCase):
         locks = patch.dict(os.environ, {"FLORABASE_LOCK_DIR": f"{self.temporary.name}/locks"})
         locks.start()
         self.addCleanup(locks.stop)
+        # The guard asks Docker about the operator's real DEV volume; it has its own test below.
+        guard = patch.object(Environment, "require_dev_postgres_major")
+        guard.start()
+        self.addCleanup(guard.stop)
         self.primary = Path(self.temporary.name) / "primary"
         self.primary.mkdir()
         git(self.primary, "init", "--initial-branch=main")
@@ -1337,6 +1342,31 @@ class EnvironmentTests(unittest.TestCase):
                 ("start", "--wait", "--wait-timeout", "120", "db"),
             ],
         )
+
+    def test_dev_volume_with_only_the_previous_postgres_major_is_refused(self) -> None:
+        shutil.copy(ROOT / "compose.dev.yaml", self.primary / "compose.dev.yaml")
+        dev = Environment(self.repo, "dev")
+        for volume_exists, answer, refused in (
+            (True, "OLD_MAJOR\n", True),
+            (True, "OK\n", False),
+            (False, "", False),
+        ):
+            inspected = subprocess.CompletedProcess([], 0 if volume_exists else 1, "", "")
+            with (
+                self.subTest(volume_exists=volume_exists, answer=answer),
+                patch("workflow_environment.subprocess.run", return_value=inspected),
+                patch("workflow_environment.run", return_value=answer) as probe,
+            ):
+                if refused:
+                    with self.assertRaisesRegex(WorkflowError, "make dev-postgres-upgrade"):
+                        REQUIRE_DEV_POSTGRES_MAJOR(dev)
+                else:
+                    REQUIRE_DEV_POSTGRES_MAJOR(dev)
+                self.assertEqual(probe.call_count, int(volume_exists))
+                if volume_exists:
+                    self.assertIn(
+                        f"{dev.project}_postgres_data:/pgdata:ro", probe.call_args.args[0]
+                    )
 
     def test_wrong_ambiguous_or_non_dev_metadata_refuses_before_any_stop(self) -> None:
         dev = Environment(self.repo, "dev")

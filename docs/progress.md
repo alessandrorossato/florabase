@@ -13,6 +13,8 @@
   when one value of one row is changed after the restore ("table public.plants content MD5 changed").
 - Corrected here: `make dev-postgres-upgrade` wrote its backups readable by other local users, now `0600` and
   asserted by `make smoke-dev-upgrade`; documentation that still named PostgreSQL 18 as the current version.
+- Also corrected: the feature entry depended on an identifier that does not exist, and the environment workflow
+  tests asked Docker about the real DEV volume. They no longer do, and the new DEV volume guard has its own test.
 
 ## 2026-12-26 — PostgreSQL 19.0 with automatic 18-to-19 conversion (`POSTGRES-19-001`)
 
