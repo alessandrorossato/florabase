@@ -1,6 +1,6 @@
-# Species article and notes (ENRICHMENT-009, ENRICHMENT-010)
+# Species article and notes (ENRICHMENT-009, ENRICHMENT-010, ENRICHMENT-012)
 
-> Summary: The About tab of a botanical identity: saved Wikipedia articles in configured languages by topic, their source, and the owner's notes (ENRICHMENT-009, ENRICHMENT-010).
+> Summary: The About tab of a botanical identity: saved Wikipedia articles in configured languages by topic, their source, and the owner's notes (ENRICHMENT-009, ENRICHMENT-010, ENRICHMENT-012).
 
 The decisions are in [ADR 0027](../../decisions/0027-species-articles.md); the owner's guide is
 [About a species](../../user-guide/reference-data.md#about-a-species).
@@ -15,9 +15,23 @@ The decisions are in [ADR 0027](../../decisions/0027-species-articles.md); the o
 | `identity_notes` | The owner's plain text, up to 20,000 characters, one per identity |
 
 `backend/src/florabase/species_articles/` owns them: `fetch.py` reads an article through the shared
-online client, `parser.py` splits it into sections and groups them by heading, `service.py` saves,
-links, merges and deletes, `choice.py` handles the owner's own choice, `lineage.py` order, family and
-genus.
+online client, `parser.py` and `rules.py` split it into sections, clean editorial marks and group
+sections by heading and article language, `service.py` saves, links, merges and deletes,
+`choice.py` handles the owner's own choice, `lineage.py` order, family and genus.
+
+## Grouping rules
+
+`group_sections()` chooses rules from the saved article's own `language` (`rules.py`) at read time:
+
+- `fr`, `de` and `es` each have their own group patterns, dropped headings, health-caution words and
+  plain headings, matched ignoring case, accents and typographic apostrophes while keeping the
+  original heading text.
+- `en` and `it` keep the shared English/Italian rules unchanged.
+- Any other language keeps the shared English/Italian grouping, dropped headings and plain headings,
+  and enables the health-caution line whenever any of the five languages' caution words match.
+- Editorial citation marks (`[citation needed]`, `[senza fonte]`, `[réf. nécessaire]`,
+  `[cita requerida]`, `[Selon qui ?]`, `[¿quién?]`, etc.) are cleaned on fetch and also on read for
+  already-saved articles, without touching other brackets such as `[…]` or phonetic transcriptions.
 
 ## API
 

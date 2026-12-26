@@ -2,6 +2,30 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — About tab groups French, German and Spanish articles (`ENRICHMENT-012`, `feat/enrichment-012`)
+
+- Added per-language heading rules in `backend/src/florabase/species_articles/rules.py` and wired
+  `article.language` through `parser.py` and `service.py` on read. French (`fr`), German (`de`) and
+  Spanish (`es`) each have their own group patterns, dropped headings, health-caution words and
+  plain headings, matched ignoring case, accents and typographic apostrophes while keeping original
+  heading spelling. English and Italian keep identical behaviour from the shared rules; languages
+  outside the five keep the shared fallback grouping and dropped headings and check all five
+  languages' health-caution words.
+- Extended `_REFERENCE_MARK_RE` for French and Spanish Wikipedia editorial marks (normal or
+  non-breaking spaces) without touching other brackets such as `[…]` or phonetic transcriptions, and
+  cleaned introduction and section text on read for already-saved articles.
+- Added `headings-fr-de-es.json` (508 real headings) and three shortened CC BY-SA 4.0 article
+  fixtures (*Trachycarpus fortunei* `fr`, *Weißbeerige Mistel* `de`, *Agave americana* `es`).
+  Updated ADR 0027, `docs/features/explore/species-about.md`, `docs/user-guide/reference-data.md`,
+  `docs/features.json` (`ENRICHMENT-012`, `implemented`), and `docs/release/scope-v1.json`
+  (`best-effort`). Left `CHANGELOG.md` untouched for beta.19.
+- Checks: `pytest --no-cov tests/enrichment/test_species_articles.py` (136 passed),
+  `./scripts/test-integration.sh backend/tests/integration/enrichment/test_species_articles_api.py`
+  (29 passed), `make test-backend` (2114 passed, 5 skipped, 90.23% coverage), `ruff check .` (0
+  issues), `ruff format --check .` (654 files formatted), `mypy` (0 issues in 577 files),
+  `make api-check` (no drift), `make doc-links` (515 documents passed). Canonical FULL gate not run
+  per task instructions.
+
 ## 2026-12-25 — Batch `beta18-d2`: guided tour, clearer Schedule and Journal, no bands in GBIF areas
 
 - Sources, on main after PR #331: `fix/gbif-area-bands`, `feat/tour-001-final` (`feat/tour-001-review` and its
