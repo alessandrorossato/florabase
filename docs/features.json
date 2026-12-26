@@ -2173,6 +2173,23 @@
       "status": "implemented"
     },
     {
+      "id": "ENRICHMENT-011",
+      "category": "enrichment",
+      "description": "Local Kew WCVP synonyms and introduced countries on botanical identities, with search by Kew synonym, read-only collapsible lists and patterned introduced coverage on the identity map",
+      "acceptance_criteria": [
+        "Every path that writes or refreshes a WCVP link (save, refresh, bulk refresh, PUT /link, taxonomy recheck and bulk catalog add) stores status='Synonym' rows in botanical_identity_names (species first, then infraspecific) and introduced countries/unplaced areas in enrichment_source_states.details without touching botanical_profile_native_ranges or mixing releases; bulk paths preload synonyms in one scan",
+        "One shared read guard (in Python and SQL with parity tests) hides Kew data whenever WCVP is disabled, excluded, unlinked, stale after rename or from another release; owner synonyms win in both orders, CSV exports owner synonyms only, merges never copy Kew rows as merged_duplicate, and full data export excludes source_synonym rows and introduced_ranges",
+        "GET /botanical-identities/{id}/native-range-enrichment/kew-data serves Kew synonyms, introduced countries and unplaced areas offline-readably without enlarging GET /botanical-identities; GET /botanical-identities/kew-synonym-matches?q= powers directory Kew synonym search alongside global and Enrichment search",
+        "Overview shows owner/former names first and collapsible 'From Kew (WCVP)' with species caption and attribution; the identity native-range section and map show a separate 'Introduced in' list and a patterned second colour (plus native+introduced overlap) with legend, while Explore > Geography stays native-only"
+      ],
+      "dependencies": [
+        "ENRICHMENT-001",
+        "ENRICHMENT-005"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",

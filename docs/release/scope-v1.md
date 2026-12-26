@@ -404,6 +404,7 @@ functional batch, with these requirements:
 | 2026-12-26 | CV2-06 | Directory filters beyond the species filter are out of scope for 1.0 | Not needed for 1.0 | Operator (2026-12-26) |
 | 2026-12-26 | G-SOAK | Added: one full restart of the Synology host and one crash of the containers during the soak, with records and photos intact afterwards. Private backup retention, off-host encryption and key recovery stay in the operator's own runbook and are not a 1.0 gate | Two checks left from BETA-ACCEPTANCE-001 | Operator (2026-12-26) |
 | 2026-12-26 | G-DATA | The CSV clause names its exceptions, as in the [CSV guide](../features/tools/import-export.md) | The former clause said that nothing is lost, which is not true of UUID-only references | Operator (2026-12-26) |
+| 2026-12-26 | ENRICHMENT-011 | Decided class `best-effort`: local Kew WCVP synonyms and introduced countries on botanical identities, searchable by Kew synonym, read-only collapsible lists and patterned introduced coverage on the identity map; no migration or WCVP index rebuild. | Owner decision 2026-12-26 | Operator |
 
 ## History
 

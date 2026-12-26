@@ -26,8 +26,15 @@ export interface TerritorySelection {
   onChange: (codes: string[]) => void;
 }
 
+export interface IntroducedTerritory {
+  source_code: string;
+  name: string;
+  areas: string[];
+}
+
 export function NativeCoverageMap({
   territories,
+  introducedTerritories,
   geometry,
   selected = false,
   wheelZoom,
@@ -54,6 +61,7 @@ export function NativeCoverageMap({
   territorySelection?: TerritorySelection;
   scopeLabel?: string;
   territories: (Territory & { identity_ids?: string[] })[];
+  introducedTerritories?: IntroducedTerritory[];
   geometry: GeometryState;
   selected?: boolean;
   wheelZoom?: boolean;
@@ -148,10 +156,23 @@ export function NativeCoverageMap({
   const data = geometry.data;
   // Keep chosen territories visible even when a species/filter change removes their coverage.
   const regionNames = interfaceRegionNames();
+  const introducedByCode = new Map(
+    (introducedTerritories ?? []).map((item) => [item.source_code, item]),
+  );
+  const existingCodes = new Set(territories.map((unit) => unit.source_code));
   const displayed = [
     ...territories,
+    ...(introducedTerritories ?? [])
+      .filter((item) => !existingCodes.has(item.source_code))
+      .map((item) => ({
+        id: `introduced-${item.source_code}`,
+        source_code: item.source_code,
+        name: item.name,
+        identity_count: 0,
+        identity_ids: [] as string[],
+      })),
     ...inspectedCodes
-      .filter((code) => !territories.some((unit) => unit.source_code === code))
+      .filter((code) => !existingCodes.has(code) && !introducedByCode.has(code))
       .map((code) => ({
         id: `selected-${code}`,
         source_code: code,
@@ -161,6 +182,16 @@ export function NativeCoverageMap({
       })),
   ];
   const { available, unavailable } = mapCoverage(displayed, data);
+  const hasNative = available.some((unit) => unit.identity_count > 0);
+  const hasIntroduced =
+    selected &&
+    available.some((unit) => introducedByCode.has(unit.source_code));
+  const hasOverlap =
+    selected &&
+    available.some(
+      (unit) =>
+        unit.identity_count > 0 && introducedByCode.has(unit.source_code),
+    );
   const maximum = Math.max(0, ...available.map((unit) => unit.identity_count));
   const bins = coverageScale(maximum);
   const units = new Map(available.map((unit) => [unit.source_code, unit]));
@@ -183,6 +214,23 @@ export function NativeCoverageMap({
       ? t("nativeCoverageMap.selectedSpeciesRecordedNativeRange")
       : t("nativeCoverageMap.collectionRecordedNativeRangeCoverage");
   function unitLabel(unit: Territory) {
+    const intro = selected ? introducedByCode.get(unit.source_code) : undefined;
+    if (intro && unit.identity_count > 0) {
+      return intro.areas.length > 0
+        ? t("nativeCoverageMap.nativeAndIntroducedAreasLabel", {
+            name: unit.name,
+            areas: intro.areas.join(", "),
+          })
+        : t("nativeCoverageMap.nativeAndIntroducedLabel", { name: unit.name });
+    }
+    if (intro) {
+      return intro.areas.length > 0
+        ? t("nativeCoverageMap.introducedOnlyAreasLabel", {
+            name: unit.name,
+            areas: intro.areas.join(", "),
+          })
+        : t("nativeCoverageMap.introducedOnlyLabel", { name: unit.name });
+    }
     return t("nativeCoverageMap.nameCountIdentitiesCount", {
       count: unit.identity_count,
       name: unit.name,
@@ -237,14 +285,36 @@ export function NativeCoverageMap({
                         )
                 }
                 items={[
-                  ...(selected && available.length
+                  ...(selected && hasNative
                     ? [
                         {
                           label: t("nativeCoverageMap.recordedCoverage"),
                           color: "var(--native-count-high)",
                         },
                       ]
-                    : bins),
+                    : !selected
+                      ? bins
+                      : []),
+                  ...(hasIntroduced
+                    ? [
+                        {
+                          label: t("nativeCoverageMap.introducedCoverage"),
+                          color:
+                            "repeating-linear-gradient(45deg, var(--introduced-range) 0 4px, var(--introduced-range-stripe) 4px 7px)",
+                        },
+                      ]
+                    : []),
+                  ...(hasOverlap
+                    ? [
+                        {
+                          label: t(
+                            "nativeCoverageMap.nativeAndIntroducedCoverage",
+                          ),
+                          color:
+                            "repeating-linear-gradient(45deg, var(--native-count-high) 0 4px, var(--introduced-range) 4px 7px)",
+                        },
+                      ]
+                    : []),
                   {
                     label: t("nativeCoverageMap.noMappedCoverage"),
                     color: "var(--native-land)",
@@ -264,7 +334,11 @@ export function NativeCoverageMap({
           wheelZoom={wheelZoom}
           world={data.world}
           frames={available
-            .filter((unit) => unit.identity_count > 0)
+            .filter(
+              (unit) =>
+                unit.identity_count > 0 ||
+                (selected && introducedByCode.has(unit.source_code)),
+            )
             .map((unit) => data.frames[unit.source_code])}
           reveal={reveal}
           onContextError={() => {
@@ -285,6 +359,46 @@ export function NativeCoverageMap({
                 {t("nativeCoverageMap.coveredTerritoryButtonsShowRecorded")}
               </desc>
               <defs>
+                {hasIntroduced && (
+                  <pattern
+                    id={`${id}-introduced`}
+                    patternUnits="userSpaceOnUse"
+                    width="8"
+                    height="8"
+                    patternTransform={`scale(${String(unitsPerPixel)}) rotate(45)`}
+                  >
+                    <rect width="8" height="8" fill="var(--introduced-range)" />
+                    <rect
+                      x="0"
+                      y="0"
+                      width="3"
+                      height="8"
+                      fill="var(--introduced-range-stripe)"
+                    />
+                  </pattern>
+                )}
+                {hasOverlap && (
+                  <pattern
+                    id={`${id}-native-introduced`}
+                    patternUnits="userSpaceOnUse"
+                    width="8"
+                    height="8"
+                    patternTransform={`scale(${String(unitsPerPixel)}) rotate(45)`}
+                  >
+                    <rect
+                      width="8"
+                      height="8"
+                      fill="var(--native-count-high)"
+                    />
+                    <rect
+                      x="0"
+                      y="0"
+                      width="3"
+                      height="8"
+                      fill="var(--introduced-range)"
+                    />
+                  </pattern>
+                )}
                 {colorLayers &&
                   available.map((unit) => {
                     const ids = (
@@ -337,31 +451,38 @@ export function NativeCoverageMap({
                   const small =
                     Math.max(right - left, bottom - top) <
                     SMALL * unitsPerPixel;
-                  const fill =
-                    unit.identity_count === 0
-                      ? "var(--native-land)"
-                      : colorLayers
-                        ? (() => {
-                            const ids = (
-                              unit.identity_ids ??
-                              identities
-                                ?.filter(
-                                  (identity) =>
-                                    identities.length === 1 &&
-                                    identity.matches_filters,
-                                )
-                                .map((identity) => identity.id) ??
-                              []
-                            ).filter((key) => colors?.[key]);
-                            return ids.length > 1
-                              ? t("nativeCoverageMap.urlOverlap", {
-                                  id,
-                                  code,
-                                })
-                              : colors?.[ids[0]];
-                          })()
-                        : bins.find((bin) => unit.identity_count <= bin.to)
-                            ?.color;
+                  const intro = selected
+                    ? introducedByCode.get(code)
+                    : undefined;
+                  const isEmpty = unit.identity_count === 0 && !intro;
+                  const fill = isEmpty
+                    ? "var(--native-land)"
+                    : selected && intro && unit.identity_count > 0
+                      ? `url(#${id}-native-introduced)`
+                      : selected && intro
+                        ? `url(#${id}-introduced)`
+                        : colorLayers
+                          ? (() => {
+                              const ids = (
+                                unit.identity_ids ??
+                                identities
+                                  ?.filter(
+                                    (identity) =>
+                                      identities.length === 1 &&
+                                      identity.matches_filters,
+                                  )
+                                  .map((identity) => identity.id) ??
+                                []
+                              ).filter((key) => colors?.[key]);
+                              return ids.length > 1
+                                ? t("nativeCoverageMap.urlOverlap", {
+                                    id,
+                                    code,
+                                  })
+                                : colors?.[ids[0]];
+                            })()
+                          : bins.find((bin) => unit.identity_count <= bin.to)
+                              ?.color;
                   return (
                     <path
                       key={code}
@@ -370,7 +491,7 @@ export function NativeCoverageMap({
                       fill={fill}
                       stroke={small ? fill : undefined}
                       data-small={small || undefined}
-                      data-empty={unit.identity_count === 0 || undefined}
+                      data-empty={isEmpty || undefined}
                       className="native-territory"
                       ref={(element) => {
                         if (element) paths.current.set(code, element);

@@ -201,6 +201,14 @@ so existing confirmed WCVP links and applied native ranges stay valid without re
 To see the reference sources Florabase supports, what each one is used for, how it is reached, and
 its licence, open **Settings** → **Data sources** in the left rail.
 
+When a botanical identity is linked to Kew WCVP, Florabase also shows Kew's read-only synonyms on
+**Overview** under **Synonyms & former names** (collapsed to the first five, with **Show all**) and
+the countries where Kew lists the species as introduced in a separate **Introduced in** list and
+patterned layer on the identity's native-range map. Searching for any Kew synonym (such as
+*Lycopersicon esculentum* for tomato) finds the identity in global search, the Identities directory,
+and Enrichment. Everything comes from the local WCVP snapshot; identities linked earlier pick up
+the data at the next WCVP refresh (**Refresh all sources**).
+
 <!-- TODO(DOC-04 screenshot): Settings Data sources screen showing the Sources in use table -->
 
 ## Where the operator sets it up

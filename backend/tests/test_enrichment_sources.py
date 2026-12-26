@@ -132,6 +132,7 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     database.get.side_effect = lambda model, _id, **_k: links[model.__name__]
     context = _context(database)
     monkeypatch.setattr(range_service, "range_gap", lambda *_a: None)
+    monkeypatch.setattr(registry.kew_data, "sync_wcvp_kew_data", lambda *_a, **_k: True)
     profile: list[object] = []
     monkeypatch.setattr(
         registry,

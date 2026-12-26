@@ -406,7 +406,6 @@
   "identityReconciliationPanel.unresolved": "Unresolved",
   "identityReconciliationPanel.updatingSynonym": "Updating synonym…",
   "identityReconciliationPanel.valueValue2SourceSourceProvider": "{value} · {value2} · Source: {source_provider}{value3}",
-  "identityReconciliationPanel.valueWithSourceProvider": "{value} · Source: {source_provider}{value2}",
   "identityRecordMedia.imageSource": "Image source",
   "identityRecordMedia.imagesFromLinkedRecordsCould": "Images from {failed, plural, one {# linked item} other {# linked items}} could not load.",
   "identityRecordMedia.loadingImagesFromLinkedRecords": "Loading images from linked items…",
@@ -515,5 +514,16 @@
   "names.saveSynonym": "Save",
   "names.synonymPlaceholder": "Scientific name",
   "names.tradeName": "Trade name",
-  "names.tradeNamePlaceholder": "Optional commercial designation"
+  "names.tradeNamePlaceholder": "Optional commercial designation",
+  "names.fromKew": "From Kew (WCVP)",
+  "names.fromKewSpecies": "From Kew (WCVP, species {taxon})",
+  "names.showAllSynonyms": "Show all ({count})",
+  "names.showFewerSynonyms": "Show fewer",
+  "names.kewAttribution": "Source: Royal Botanic Gardens, Kew (WCVP v{version}, CC BY 3.0)",
+  "names.kewSynonymMatch": "Kew synonym: {name}",
+  "identityNativeRange.introducedIn": "Introduced in ({count})",
+  "identityNativeRange.introducedUnplaced": "Also listed by Kew (areas spanning countries): {areas}",
+  "identityNativeRange.showAllIntroduced": "Show all ({count})",
+  "identityNativeRange.showFewerIntroduced": "Show fewer",
+  "identityNativeRange.kewAttribution": "Source: Royal Botanic Gardens, Kew (WCVP v{version}, CC BY 3.0)"
 }

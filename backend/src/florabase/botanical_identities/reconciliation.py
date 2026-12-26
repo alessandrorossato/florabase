@@ -887,7 +887,10 @@ def inspect_reconciliation(
     former_rows = list(
         database.scalars(
             select(BotanicalIdentityName)
-            .where(BotanicalIdentityName.botanical_identity_id == identity.id)
+            .where(
+                BotanicalIdentityName.botanical_identity_id == identity.id,
+                BotanicalIdentityName.status_kind != "source_synonym",
+            )
             .order_by(
                 BotanicalIdentityName.effective_from.asc(),
                 BotanicalIdentityName.id.asc(),
@@ -1587,7 +1590,10 @@ def merge_duplicate_identity(
     dup_former_names = list(
         database.scalars(
             select(BotanicalIdentityName)
-            .where(BotanicalIdentityName.botanical_identity_id == duplicate.id)
+            .where(
+                BotanicalIdentityName.botanical_identity_id == duplicate.id,
+                BotanicalIdentityName.status_kind != "source_synonym",
+            )
             .order_by(
                 BotanicalIdentityName.effective_from.asc(),
                 BotanicalIdentityName.id.asc(),
@@ -1599,7 +1605,8 @@ def merge_duplicate_identity(
     }
     for row in database.scalars(
         select(BotanicalIdentityName).where(
-            BotanicalIdentityName.botanical_identity_id == survivor.id
+            BotanicalIdentityName.botanical_identity_id == survivor.id,
+            BotanicalIdentityName.status_kind != "source_synonym",
         )
     ):
         surv_existing_name_keys.add(
