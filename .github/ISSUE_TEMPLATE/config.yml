@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/alessandrorossato/florabase/blob/main/SECURITY.md
+    about: Never in a public issue. Follow the private reporting steps in SECURITY.md.
+  - name: Installation guide
+    url: https://github.com/alessandrorossato/florabase/blob/main/docs/operate/installation.md
+    about: Setup, upgrades, backups and the troubleshooting table.
