@@ -3,7 +3,7 @@
 
 `build` runs on each native platform and keeps its loopback registry; `join` puts both platform
 manifests under one index in another loopback registry and prints the `postgresql` block for
-`release/inputs.json`. Nothing leaves the machine. Two separate runs must print the same block.
+`release/inputs.json`. Nothing is published. Two separate runs must print the same block.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from typing import Any
 from beta_release import (
     DIGEST,
     REGISTRY_IMAGE,
+    check_postgres_dockerfile,
     inputs,
     local_postgres_identity,
     read,
@@ -49,10 +50,20 @@ def capture_inputs(root: Path) -> dict[str, Any]:
     pg = locked["postgresql"]
     if versions[0] == pg["version"]:
         return inputs(root)
-    for source in (pg["upstream"], pg["converter"]):
-        if f"\nFROM {source['reference']}" not in dockerfile:
-            raise ValueError("PostgreSQL Dockerfile differs from the pinned base images")
-    return {**locked, "postgresql": {**pg, "version": versions[0]}}
+    pg = {**pg, "version": versions[0]}
+    check_postgres_dockerfile(root, pg)
+    return {**locked, "postgresql": pg}
+
+
+def recipe(locked: dict[str, Any], tree: str) -> dict[str, Any]:
+    """Everything that decides the digests: equal for both platforms, and at the join."""
+    pg = locked["postgresql"]
+    return {
+        "version": pg["version"],
+        "source_date_epoch": pg["source_date_epoch"],
+        "buildkit": locked["buildkit"],
+        "context_tree": tree,
+    }
 
 
 def context_tree(root: Path) -> str:
@@ -79,23 +90,22 @@ def build(root: Path, platform: str, output: Path) -> dict[str, Any]:
     )
     identity = {
         "platform": platform,
-        "version": locked["postgresql"]["version"],
-        "context_tree": tree,
+        "recipe": recipe(locked, tree),
         "platform_digest": built["platform_digest"],
     }
     (output / "capture.json").write_text(json.dumps(identity, indent=2) + "\n")
     return identity
 
 
-def checked_captures(captures: list[Path], version: str, tree: str) -> dict[str, dict[str, Any]]:
-    """Exactly one capture per platform, all of the same version and build context."""
+def checked_captures(captures: list[Path], expected: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Exactly one capture per platform, all built from the same recipe."""
     found: dict[str, dict[str, Any]] = {}
     for directory in captures:
         identity = read(directory / "capture.json")
         platform = identity.get("platform")
         if platform not in PLATFORMS or platform in found:
             raise ValueError(f"unexpected or repeated platform capture: {platform}")
-        if identity.get("version") != version or identity.get("context_tree") != tree:
+        if identity.get("recipe") != expected:
             raise ValueError(f"{platform} was captured from another version or build context")
         if not DIGEST.fullmatch(str(identity.get("platform_digest"))):
             raise ValueError(f"{platform} capture has no valid digest")
@@ -140,8 +150,9 @@ def base_platforms(source: dict[str, Any]) -> dict[str, Any]:
 
 
 def join(root: Path, captures: list[Path]) -> dict[str, Any]:
-    pg = capture_inputs(root)["postgresql"]
-    found = checked_captures(captures, pg["version"], context_tree(root))
+    locked = capture_inputs(root)
+    pg = locked["postgresql"]
+    found = checked_captures(captures, recipe(locked, context_tree(root)))
     digests = {platform: identity["platform_digest"] for platform, identity in found.items()}
     owner = Owner.disposable("verification-build", root)
     registry = owner.project + "-registry"
@@ -179,7 +190,7 @@ def join(root: Path, captures: list[Path]) -> dict[str, Any]:
 
 def report(root: Path, identity: dict[str, Any]) -> None:
     pg = read(root / "release/inputs.json")["postgresql"]
-    if identity["version"] != pg["version"] or identity["platform"] != pg["platform"]:
+    if identity["recipe"]["version"] != pg["version"] or identity["platform"] != pg["platform"]:
         print("POSTGRES_CAPTURED: no pin to compare with yet")
     elif identity["platform_digest"] == pg["platform_digest"]:
         print("POSTGRES_IDENTITY_REPRODUCED")
@@ -203,6 +214,8 @@ def main() -> None:
         report(args.root, identity)
         return
     fragment = join(args.root, args.captures)
+    if fragment["version"] == read(args.root / "release/inputs.json")["postgresql"]["version"]:
+        print("TRIAL ONLY: a pinned version is never pinned again; move postgres/ to the next .N.")
     print("POSTGRES_PIN_FRAGMENT (postgresql in release/inputs.json):")
     print(json.dumps(fragment, indent=2))
 

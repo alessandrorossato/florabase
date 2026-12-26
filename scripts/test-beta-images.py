@@ -2410,6 +2410,7 @@ class RegistryPreflightTests(unittest.TestCase):
             "rehearse-beta-release.py",
             "beta_release.py",
             "beta-release-checks.py",
+            "postgres_capture.py",
             "release-tools.py",
             "smoke-beta-images.py",
             "disposable_workflow.py",
@@ -3029,13 +3030,12 @@ class SharedPublicationTests(unittest.TestCase):
             with self.subTest(described=described, platform=platform):
                 self.assertIs(beta_release.same_platform(described, platform), expected)
 
-    def capture(self, root: Path, platform: str, **changes: str) -> Path:
+    def capture(self, root: Path, platform: str, **changes: Any) -> Path:
         directory = root / platform.replace("/", "-")
         directory.mkdir(exist_ok=True)
         identity = {
             "platform": platform,
-            "version": "19.0-alpine3.25-florabase.2",
-            "context_tree": "tree",
+            "recipe": {"version": "19.0-alpine3.25-florabase.2"},
             "platform_digest": "sha256:" + ("a" if platform == "linux/amd64" else "b") * 64,
             **changes,
         }
@@ -3043,24 +3043,24 @@ class SharedPublicationTests(unittest.TestCase):
         return directory
 
     def test_postgres_captures_must_cover_both_platforms_of_one_context(self) -> None:
-        version = "19.0-alpine3.25-florabase.2"
+        recipe = {"version": "19.0-alpine3.25-florabase.2"}
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             arm = self.capture(root, "linux/arm64")
             amd = self.capture(root, "linux/amd64")
-            checked = postgres_capture.checked_captures([arm, amd], version, "tree")
+            checked = postgres_capture.checked_captures([arm, amd], recipe)
             self.assertEqual(list(checked), ["linux/amd64", "linux/arm64"])
             for captures, message in (
                 ([amd], "every platform"),
                 ([amd, amd], "repeated"),
             ):
                 with self.assertRaisesRegex(ValueError, message):
-                    postgres_capture.checked_captures(captures, version, "tree")
+                    postgres_capture.checked_captures(captures, recipe)
             with self.assertRaisesRegex(ValueError, "build context"):
-                postgres_capture.checked_captures([amd, arm], version, "other")
+                postgres_capture.checked_captures([amd, arm], {**recipe, "buildkit": "other"})
             self.capture(root, "linux/arm64", platform_digest="latest")
             with self.assertRaisesRegex(ValueError, "no valid digest"):
-                postgres_capture.checked_captures([amd, arm], version, "tree")
+                postgres_capture.checked_captures([amd, arm], recipe)
 
     def test_postgres_join_prints_a_pin_block_in_canonical_order(self) -> None:
         pg = json.loads((ROOT / "release/inputs.json").read_text())["postgresql"]
@@ -3084,11 +3084,12 @@ class SharedPublicationTests(unittest.TestCase):
                     return index(source["platform_digest"], arm, source["index_digest"])
             return inspected
 
+        recipe = postgres_capture.recipe(inputs(ROOT), "tree")
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             captures = [
-                self.capture(root, "linux/arm64", version=pg["version"]),
-                self.capture(root, "linux/amd64", version=pg["version"]),
+                self.capture(root, "linux/arm64", recipe=recipe),
+                self.capture(root, "linux/amd64", recipe=recipe),
             ]
             with (
                 patch.object(postgres_capture, "context_tree", return_value="tree"),

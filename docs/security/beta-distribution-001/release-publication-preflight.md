@@ -64,7 +64,9 @@ jobs run `scripts/postgres_capture.py build`, and a last job joins their platfor
 index in a loopback registry and prints the `postgresql` block for `release/inputs.json`. It reads the
 version from `postgres/Dockerfile`, so a new `.N` is committed there first. Nothing is published. Run
 the workflow twice on the same commit: both blocks must be equal, and any later change under
-`postgres/` needs a new capture. The published pin stays amd64 only until such a block is committed.
+`postgres/` needs a new capture. A block for the version already pinned is a trial only: that version is
+never pinned again. The manifest and its checks still expect one amd64 digest, so a block with both
+platforms goes in together with the change that teaches them the second one.
 
 ## Output and checkpoints
 

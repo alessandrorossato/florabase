@@ -387,6 +387,28 @@ def check_platform(policy: dict[str, Any]) -> None:
         )
 
 
+def check_postgres_dockerfile(root: Path, pg: dict[str, Any]) -> None:
+    postgres_dockerfile = (root / "postgres/Dockerfile").read_text()
+    upstream = pg["upstream"]
+    converter = pg["converter"]
+    if (
+        postgres_dockerfile.count("\nFROM ") != 2
+        or f"\nFROM {converter['reference']} AS pg18\n" not in postgres_dockerfile
+        or f"\nFROM {upstream['reference']}\n" not in postgres_dockerfile
+        or f'org.opencontainers.image.base.digest="{upstream["index_digest"]}"'
+        not in postgres_dockerfile
+        or f'org.opencontainers.image.version="{pg["version"]}"' not in postgres_dockerfile
+        or f'io.florabase.postgres.converter.name="{converter["repository"]}:{converter["version"]}"'
+        not in postgres_dockerfile
+        or f'io.florabase.postgres.converter.digest="{converter["index_digest"]}"'
+        not in postgres_dockerfile
+        or "ARG " in postgres_dockerfile
+        # Users added by package scripts get the SOURCE_DATE_EPOCH day, not the build day.
+        or f"-v fixed={pg['source_date_epoch'] // 86400} " not in postgres_dockerfile
+    ):
+        raise ValueError("PostgreSQL Dockerfile differs from the pinned derived identity")
+
+
 def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
     value = read(root / "release/inputs.json")
     version = value["version"]
@@ -437,25 +459,7 @@ def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
     if not DIGEST.fullmatch(value["scanner"].split("@")[-1]):
         raise ValueError("invalid pinned release input")
     validate_postgres_identity(pg)
-    postgres_dockerfile = (root / "postgres/Dockerfile").read_text()
-    upstream = pg["upstream"]
-    converter = pg["converter"]
-    if (
-        postgres_dockerfile.count("\nFROM ") != 2
-        or f"\nFROM {converter['reference']} AS pg18\n" not in postgres_dockerfile
-        or f"\nFROM {upstream['reference']}\n" not in postgres_dockerfile
-        or f'org.opencontainers.image.base.digest="{upstream["index_digest"]}"'
-        not in postgres_dockerfile
-        or f'org.opencontainers.image.version="{pg["version"]}"' not in postgres_dockerfile
-        or f'io.florabase.postgres.converter.name="{converter["repository"]}:{converter["version"]}"'
-        not in postgres_dockerfile
-        or f'io.florabase.postgres.converter.digest="{converter["index_digest"]}"'
-        not in postgres_dockerfile
-        or "ARG " in postgres_dockerfile
-        # Users added by package scripts get the SOURCE_DATE_EPOCH day, not the build day.
-        or f"-v fixed={pg['source_date_epoch'] // 86400} " not in postgres_dockerfile
-    ):
-        raise ValueError("PostgreSQL Dockerfile differs from the pinned derived identity")
+    check_postgres_dockerfile(root, pg)
     if publication:
         check_platform(read(root / "release/platform.json"))
     return value

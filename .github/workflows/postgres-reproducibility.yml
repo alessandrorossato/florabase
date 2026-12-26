@@ -36,6 +36,7 @@ jobs:
   # two separate runs of the same commit must print the same block before it is written down.
   capture:
     name: capture (${{ matrix.architecture }})
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
