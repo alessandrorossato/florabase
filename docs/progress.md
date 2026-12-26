@@ -2,6 +2,45 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), and milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Kew WCVP synonyms and introduced countries (`ENRICHMENT-011`, `feat/enrichment-011`)
+
+- Implemented local Kew WCVP synonyms (`status = 'Synonym'` only) and introduced countries on
+  botanical identities without an Alembic migration or WCVP index rebuild.
+- Backend: added `WcvpSource.synonyms_by_accepted_ids` (single scan per batch), shared Python and
+  SQL active-link read guard (`native_range_enrichment/kew_data.py`), atomic replacement of
+  `source_synonym` rows and `enrichment_source_states.details["introduced_ranges"]` across
+  `WcvpLocalSource.run`, `PUT /link`, taxonomy recheck (single and bulk), and catalog bulk add
+  (with one-scan preload, release-match guard, and preservation across `record_state`,
+  `set_accepted_areas`, and scheduled markers). Added read-only
+  `GET /api/v1/botanical-identities/{id}/native-range-enrichment/kew-data` (species names before
+  infraspecific ranks, identity's own name and owner names excluded) and
+  `GET /api/v1/botanical-identities/kew-synonym-matches?q=` (`%`/`_` escaped). Kept unfiltered
+  `GET /botanical-identities`, `GET /synonyms`, `inspect_reconciliation`, CSV export, full data
+  export, and `merge_duplicate_identity` free of `source_synonym` rows; owner's synonyms win in
+  both orders; global search and Enrichment search gate Kew synonyms by the active-link SQL guard.
+- Frontend: added collapsible read-only "From Kew (WCVP)" list on Overview, debounced directory
+  search unioning client filter with `kew-synonym-matches` ("Kew synonym: ..."), separate
+  "Introduced in" list in native-range views, and diagonal-stripe patterned introduced and
+  native+introduced fills + legend on the identity map (Explore > Geography remains native-only).
+  Removed the unused `source_synonym` block, its test, and its unused i18n key from
+  `IdentityReconciliationPanel`. Added `kew-data` to offline read cache (`OFFLINE_ONLY`).
+- Docs & backlog: registered `ENRICHMENT-011` (`best-effort`, `implemented`) in `docs/features.json`
+  next to `ENRICHMENT-010`, `docs/release/scope-v1.json`, and `docs/release/scope-v1.md`; updated
+  `docs/features/explore/native-range-enrichment.md`, `docs/user-guide/reference-data.md`, and
+  `CHANGELOG.md`.
+- Checks: `ruff check src tests` pass; `ruff format --check src tests` pass; `mypy src` pass (311
+  files); focused backend unit tests pass (38 passed); PostgreSQL integration tests pass
+  (`test_kew_synonyms_and_introduced.py` 2 passed; `test_data_export.py`, `test_search.py`,
+  `test_golden_dataset.py` 54 passed); `make api-check` and `make doc-links` pass; frontend
+  `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, and 7 focused Vitest suites (65 tests) pass.
+  Browser QA on a per-worktree UAT instance with real WCVP v16 data verified *Solanum lycopersicum*
+  (62 synonyms, 78 introduced countries, 12 unplaced; directory search for `Lycopersicon esculentum`)
+  and *Rosa canina* (1,050 synonyms, 9 introduced countries including Russia native+introduced overlap)
+  at 390, 1024, and 1440 px in light and dark themes; UAT instance retired cleanly.
+- Not run here: full canonical `make feature-verify` / FULL gate (reserved for Claude's independent
+  review and batch run); cold-page-cache save measurement (dropping host page cache would affect
+  other running instances; warm UAT saves measured 404.7 ms for tomato and 569.9 ms for *Rosa canina*).
+
 ## 2026-12-26 — Batch `beta18-e`: PostgreSQL 19 with automatic conversion from 18
 
 - Source, on main after PR #333: `feat/postgres-19-final` (`feat/postgres-19` and the corrections from its review).
