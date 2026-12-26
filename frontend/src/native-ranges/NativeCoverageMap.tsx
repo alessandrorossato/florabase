@@ -6,7 +6,10 @@ import { MapLegend } from "../maps/MapLegend";
 import { TerritoryLayer } from "../maps/TerritoryLayer";
 import { TaskDialog } from "../components/TaskDialog";
 import { BotanicalName } from "../components/ReferenceUI";
-import { TerritoryInspector } from "./TerritoryInspector";
+import {
+  TerritoryInspector,
+  type InspectedTerritory,
+} from "./TerritoryInspector";
 import type { Filters, RangeIdentity, Territory } from "./api";
 import { coverageScale } from "./coverageScale";
 import { mapCoverage, type Geometry } from "./geometry";
@@ -160,8 +163,15 @@ export function NativeCoverageMap({
     (introducedTerritories ?? []).map((item) => [item.source_code, item]),
   );
   const existingCodes = new Set(territories.map((unit) => unit.source_code));
-  const displayed = [
-    ...territories,
+  const displayed: InspectedTerritory[] = [
+    ...territories.map((unit) =>
+      selected && introducedByCode.has(unit.source_code)
+        ? {
+            ...unit,
+            coverage_label: t("nativeCoverageMap.nativeAndIntroducedCoverage"),
+          }
+        : unit,
+    ),
     ...(introducedTerritories ?? [])
       .filter((item) => !existingCodes.has(item.source_code))
       .map((item) => ({
@@ -170,6 +180,7 @@ export function NativeCoverageMap({
         name: item.name,
         identity_count: 0,
         identity_ids: [] as string[],
+        coverage_label: t("nativeCoverageMap.introducedCoverage"),
       })),
     ...inspectedCodes
       .filter((code) => !existingCodes.has(code) && !introducedByCode.has(code))
@@ -634,12 +645,16 @@ export function NativeCoverageMap({
           >
             <strong>{preview.name}</strong>
             <span>
-              {preview.identity_count}{" "}
-              {contributors
-                ? t("nativeCoverageMap.selectedSpecies")
-                : t("nativeCoverageMap.representedIdentities2", {
-                    count: preview.identity_count,
-                  })}
+              {preview.coverage_label ?? (
+                <>
+                  {preview.identity_count}{" "}
+                  {contributors
+                    ? t("nativeCoverageMap.selectedSpecies")
+                    : t("nativeCoverageMap.representedIdentities2", {
+                        count: preview.identity_count,
+                      })}
+                </>
+              )}
             </span>
             {contributors?.[preview.id] && (
               <small>

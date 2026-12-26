@@ -402,7 +402,7 @@ def test_python_and_sql_read_guard_parity(database_connection: Connection) -> No
                     .join(WcvpLink, WcvpLink.identity_id == BotanicalIdentity.id)
                     .where(
                         BotanicalIdentity.id == ident.id,
-                        kew_data.active_wcvp_link_sql_clause(session),
+                        kew_data.active_wcvp_link_sql_clause(),
                     )
                 )
             )
@@ -418,7 +418,7 @@ def test_python_and_sql_read_guard_parity(database_connection: Connection) -> No
                     )
                     .where(
                         BotanicalIdentityName.id == syn.id,
-                        kew_data.active_wcvp_synonym_sql_clause(session),
+                        kew_data.active_wcvp_synonym_sql_clause(),
                     )
                 )
             )
@@ -442,7 +442,7 @@ def test_python_and_sql_read_guard_parity(database_connection: Connection) -> No
                 .join(WcvpLink, WcvpLink.identity_id == BotanicalIdentity.id)
                 .where(
                     BotanicalIdentity.id == first_ident.id,
-                    kew_data.active_wcvp_link_sql_clause(session),
+                    kew_data.active_wcvp_link_sql_clause(),
                 )
             )
             is None
@@ -728,6 +728,13 @@ def test_full_kew_lifecycle_search_owner_wins_merge_export(
         cabbage_link.source = v15_meta
         session.flush()
         assert kew_data.sync_wcvp_kew_data(session, cabbage.id, wcvp) is False
+
+        # 9b. The same release installed again (new download time) still counts as the same.
+        reinstalled = SourceMetadata.for_release("16", "2026-01-01T00:00:00+00:00")
+        cabbage_link.source = reinstalled.model_dump(mode="json")
+        session.flush()
+        assert kew_data.preload_synonyms_for_identities(session, [cabbage.id], wcvp)
+        assert kew_data.sync_wcvp_kew_data(session, cabbage.id, wcvp) is True
 
         # 10. WCVP missing/unavailable: record_state preserves introduced_ranges
         cabbage_meta = SourceMetadata.for_release("16", "2026-06-04T00:00:00+00:00")

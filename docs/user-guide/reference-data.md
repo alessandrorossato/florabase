@@ -207,7 +207,8 @@ the countries where Kew lists the species as introduced in a separate **Introduc
 patterned layer on the identity's native-range map. Searching for any Kew synonym (such as
 *Lycopersicon esculentum* for tomato) finds the identity in global search, the Identities directory,
 and Enrichment. Everything comes from the local WCVP snapshot; identities linked earlier pick up
-the data at the next WCVP refresh (**Refresh all sources**).
+the data at the next WCVP refresh (**Refresh all sources**). A link confirmed on an older Kew release
+stays as it is and shows none of this until you confirm it again on the installed release.
 
 <!-- TODO(DOC-04 screenshot): Settings Data sources screen showing the Sources in use table -->
 

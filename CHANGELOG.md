@@ -37,8 +37,8 @@ refuses older databases and leaves them as they are.
   the Identities directory, or Enrichment. The identity's native-range section and map also show a
   separate **Introduced in** list and a patterned second colour on the map (with **Explore →
   Geography** kept native-only). Everything runs locally from the installed WCVP index; identities
-  already linked pick up the new data at the next WCVP refresh (**Refresh all sources** covers
-  everything).
+  already linked to the installed Kew release pick up the new data at the next WCVP refresh
+  (**Refresh all sources**); links confirmed on an older Kew release need to be confirmed again.
 - **Guided tour for first sign-in and the public demo (`TOUR-001`):** new self-hosted installations
   show a short 11-step guided tour on first sign-in that highlights **Record** and the workspace
   navigation, introduces an example section, enrichment, sourcing, the schedule, printed labels and

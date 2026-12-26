@@ -1207,7 +1207,7 @@ def search_kew_synonym_matches(
         )
         .where(
             BotanicalIdentity.merged_into_id.is_(None),
-            active_wcvp_synonym_sql_clause(database),
+            active_wcvp_synonym_sql_clause(),
             BotanicalIdentityName.scientific_name.ilike(pattern, escape="\\"),
         )
         .order_by(BotanicalIdentity.id.asc(), BotanicalIdentityName.scientific_name.asc())

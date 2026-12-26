@@ -557,7 +557,7 @@ def search(
 
         active_name_visibility = or_(
             BotanicalIdentityName.status_kind != "source_synonym",
-            active_wcvp_synonym_sql_clause(database),
+            active_wcvp_synonym_sql_clause(),
         )
         former_context = (
             select(

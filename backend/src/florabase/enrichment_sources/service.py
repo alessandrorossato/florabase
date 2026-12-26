@@ -1236,7 +1236,7 @@ def list_enrichment_identities(
                         BotanicalIdentityName.botanical_identity_id == BotanicalIdentity.id,
                         or_(
                             BotanicalIdentityName.status_kind != "source_synonym",
-                            active_wcvp_synonym_sql_clause(database),
+                            active_wcvp_synonym_sql_clause(),
                         ),
                         or_(
                             BotanicalIdentityName.scientific_name.ilike(pattern, escape="\\"),

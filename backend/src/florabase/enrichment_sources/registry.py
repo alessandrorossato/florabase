@@ -245,16 +245,17 @@ class WcvpLocalSource:
             except (EnrichmentConflictError, EnrichmentNotFoundError) as error:
                 database.rollback()
                 return SourceResult("needs_review", "native_range_review", str(error)[:500])
-        try:
-            kew_data.sync_wcvp_kew_data(
-                database,
-                identity_id,
-                wcvp,
-                preloaded_synonyms=context.preloaded_wcvp_synonyms,
-            )
-            database.commit()
-        except WcvpUnavailable:
-            database.rollback()
+            # A link made above already stored its Kew data; a second scan doubles the wait.
+            try:
+                kew_data.sync_wcvp_kew_data(
+                    database,
+                    identity_id,
+                    wcvp,
+                    preloaded_synonyms=context.preloaded_wcvp_synonyms,
+                )
+                database.commit()
+            except WcvpUnavailable:
+                database.rollback()
         try:
             with database.begin_nested():
                 apply_wcvp_origin_distribution_if_empty(

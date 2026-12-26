@@ -64,6 +64,12 @@
   (62 synonyms, 78 introduced countries, 12 unplaced; directory search for `Lycopersicon esculentum`)
   and *Rosa canina* (1,050 synonyms, 9 introduced countries including Russia native+introduced overlap)
   at 390, 1024, and 1440 px in light and dark themes; UAT instance retired cleanly.
+- Independent review (`fix/enrichment-011-review`): the source switch is now read inside the SQL guard, so
+  global search runs no extra query (two query-count tests had failed); both new GET routes are classified for
+  the public demo; a WCVP file installed again from the same release still counts as the same release; a new
+  link scans the WCVP file once, not twice; an identity refresh locks its row; the map tooltip and territory
+  list name introduced coverage instead of "0 identities"; a species with only unplaced introduced areas shows
+  them. Unit tests with mocked links were adapted.
 - Not run here: full canonical `make feature-verify` / FULL gate (reserved for Claude's independent
   review and batch run); cold-page-cache save measurement (dropping host page cache would affect
   other running instances; warm UAT saves measured 404.7 ms for tomato and 569.9 ms for *Rosa canina*).

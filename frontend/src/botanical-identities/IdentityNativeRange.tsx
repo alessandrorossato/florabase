@@ -122,7 +122,10 @@ export function IdentityNativeRange({ id }: { id: string }) {
   const unplacedIntroduced = kewData?.available
     ? (kewData.unplaced_introduced_areas ?? [])
     : [];
-  const hasAnyCoverage = data.total > 0 || introducedCountries.length > 0;
+  const hasAnyCoverage =
+    data.total > 0 ||
+    introducedCountries.length > 0 ||
+    unplacedIntroduced.length > 0;
   return (
     <section
       className="native-ranges identity-native-preview"
@@ -154,7 +157,9 @@ export function IdentityNativeRange({ id }: { id: string }) {
               retry={retry}
             />
           </MapWorkspace>
-          {data.total > 0 && (
+          {data.total === 0 ? (
+            <p>{t("identityNativeRange.noStructuredNativeRangeIs")}</p>
+          ) : (
             <>
               <h4>{t("identityNativeRange.recordedAreas")}</h4>
               <ul>

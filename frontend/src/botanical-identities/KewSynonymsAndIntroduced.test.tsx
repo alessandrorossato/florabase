@@ -268,7 +268,7 @@ test("Directory search unions client filter with kew-synonym-matches and shows K
   });
 });
 
-test("NativeCoverageMap renders patterned introduced fill, overlap pattern, and legend only when introducedTerritories is passed", () => {
+test("NativeCoverageMap renders patterned introduced fill, overlap pattern, and legend only when introducedTerritories is passed", async () => {
   const geometry: Geometry = {
     source: "test",
     version: "1",
@@ -314,4 +314,10 @@ test("NativeCoverageMap renders patterned introduced fill, overlap pattern, and 
     name: "Spain: native and introduced (Kew WCVP, Canary Is.)",
   });
   expect(spain.getAttribute("fill")).toMatch(/^url\(#.*-native-introduced\)$/);
+
+  // The tooltip names the coverage instead of "0 represented identities".
+  await userEvent.hover(austria);
+  const tooltip = screen.getByRole("tooltip");
+  expect(tooltip).toHaveTextContent("Introduced (Kew WCVP)");
+  expect(tooltip).not.toHaveTextContent("represented identities");
 });

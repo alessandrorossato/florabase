@@ -14,9 +14,10 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import ValidationError
-from sqlalchemy import ColumnElement, and_, delete, exists, false, func, or_, select
+from sqlalchemy import ColumnElement, and_, delete, exists, func, or_, select
 from sqlalchemy.orm import Session
 
+from florabase.application_settings.model import ApplicationSettings
 from florabase.botanical_identities.model import BotanicalIdentity, BotanicalIdentityName
 from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.state import (
@@ -52,6 +53,8 @@ from florabase.native_range_enrichment.source import (
 )
 from florabase.taxonomy.staleness import name_key
 
+# Column length of BotanicalIdentityName; one over-long Kew row must not fail a save.
+_MAX_NAME_LENGTH = 255
 _PLACED_MAPPINGS = frozenset({"equivalent", "part_of_country"})
 _INFRASPECIFIC_MARKERS = frozenset(
     {
@@ -134,18 +137,23 @@ def is_active_wcvp_link_for_identity(
 
 
 def active_wcvp_link_sql_clause(
-    database: Session,
     *,
     identity_model: Any = BotanicalIdentity,
     link_model: Any = WcvpLink,
-    wcvp_disabled: bool | None = None,
 ) -> ColumnElement[bool]:
-    """SQL read guard matching ``is_active_wcvp_link_for_identity``."""
-    if wcvp_disabled is None:
-        wcvp_disabled = "wcvp" in disabled_keys(database)
-    if wcvp_disabled:
-        return false()
+    """SQL read guard matching ``is_active_wcvp_link_for_identity``.
+
+    The owner's source switch is read inside the clause, so a search needs no extra query.
+    """
     return and_(
+        ~exists(
+            select(1)
+            .select_from(ApplicationSettings)
+            .where(
+                ApplicationSettings.id == 1,
+                ApplicationSettings.disabled_enrichment_sources.contains(["wcvp"]),
+            )
+        ),
         link_model.identity_id == identity_model.id,
         func.jsonb_typeof(link_model.source) == "object",
         func.jsonb_typeof(link_model.source["version"]) == "string",
@@ -175,17 +183,11 @@ def active_wcvp_link_sql_clause(
 
 
 def active_wcvp_synonym_sql_clause(
-    database: Session,
     *,
     identity_model: Any = BotanicalIdentity,
     name_model: Any = BotanicalIdentityName,
-    wcvp_disabled: bool | None = None,
 ) -> ColumnElement[bool]:
     """SQL predicate for a ``BotanicalIdentityName`` row being an active Kew synonym."""
-    if wcvp_disabled is None:
-        wcvp_disabled = "wcvp" in disabled_keys(database)
-    if wcvp_disabled:
-        return false()
     return and_(
         name_model.status_kind == "source_synonym",
         name_model.source_provider == "wcvp",
@@ -194,12 +196,7 @@ def active_wcvp_synonym_sql_clause(
             select(1)
             .select_from(WcvpLink)
             .where(
-                active_wcvp_link_sql_clause(
-                    database,
-                    identity_model=identity_model,
-                    link_model=WcvpLink,
-                    wcvp_disabled=False,
-                ),
+                active_wcvp_link_sql_clause(identity_model=identity_model, link_model=WcvpLink),
                 WcvpLink.external_id == name_model.accepted_source_taxon_id,
                 WcvpLink.source["version"].astext == name_model.source_version,
             )
@@ -208,15 +205,24 @@ def active_wcvp_synonym_sql_clause(
 
 
 # ---------------------------------------------------------------------------
-# Release check, sync, and clear
+# Release check and sync
 # ---------------------------------------------------------------------------
 
 
+def _same_release(stored: object, metadata: SourceMetadata) -> bool:
+    """Same provider, release and archive. When it was downloaded does not matter: installing the
+    same release again must not leave every existing link without Kew data."""
+    if not isinstance(stored, Mapping):
+        return False
+    present = metadata.model_dump(mode="json")
+    return {**stored, "retrieved_at": None} == {**present, "retrieved_at": None}
+
+
 def link_matches_source(link: WcvpLink, source: WcvpSource) -> bool:
-    """True iff ``link`` matches the exact release metadata and taxon in ``source``."""
+    """True iff ``link`` was made from the release in ``source`` and its taxon is unchanged."""
     try:
         metadata = source.metadata()
-        if link.source != metadata.model_dump(mode="json"):
+        if not _same_release(link.source, metadata):
             return False
         taxon = source.taxon(link.external_id)
         if link.taxon != taxon.model_dump(mode="json"):
@@ -276,18 +282,6 @@ def _build_introduced_payload(
     }
 
 
-def clear_wcvp_kew_data(database: Session, identity_id: UUID) -> None:
-    """Remove stored Kew ``source_synonym`` rows and ``introduced_ranges`` for an identity."""
-    database.execute(
-        delete(BotanicalIdentityName).where(
-            BotanicalIdentityName.botanical_identity_id == identity_id,
-            BotanicalIdentityName.status_kind == "source_synonym",
-            BotanicalIdentityName.source_provider == "wcvp",
-        )
-    )
-    set_introduced_ranges(database, identity_id, None)
-
-
 def sync_wcvp_kew_data(
     database: Session,
     identity_id: UUID,
@@ -300,7 +294,10 @@ def sync_wcvp_kew_data(
     Refuses to mix releases: if the stored link's ``source`` or ``taxon`` differs from ``source``,
     writes nothing and preserves existing stored data.
     """
-    identity = database.get(BotanicalIdentity, identity_id, populate_existing=True)
+    # The lock keeps two refreshes of one identity from both inserting the same rows.
+    identity = database.get(
+        BotanicalIdentity, identity_id, populate_existing=True, with_for_update=True
+    )
     link = database.get(WcvpLink, identity_id, populate_existing=True)
     if (
         identity is None
@@ -335,6 +332,8 @@ def sync_wcvp_kew_data(
             syn_key = name_key(syn.name)
             if not syn_key or syn_key == accepted_name_key or syn_key in seen_keys:
                 continue
+            if len(syn.name) > _MAX_NAME_LENGTH:
+                continue
             seen_keys.add(syn_key)
             database.add(
                 BotanicalIdentityName(
@@ -342,7 +341,7 @@ def sync_wcvp_kew_data(
                     scientific_name=syn.name,
                     cultivar_name=None,
                     common_name=None,
-                    authorship=syn.authorship or None,
+                    authorship=syn.authorship[:_MAX_NAME_LENGTH] or None,
                     status_kind="source_synonym",
                     source_provider="wcvp",
                     source_version=metadata.version,
@@ -371,9 +370,10 @@ def preload_synonyms_for_identities(
     except SourceUnavailableError:
         return {}
     links = list(database.scalars(select(WcvpLink).where(WcvpLink.identity_id.in_(identity_ids))))
-    meta_dump = metadata.model_dump(mode="json")
     external_ids = [
-        link.external_id for link in links if link.source == meta_dump and link.external_id
+        link.external_id
+        for link in links
+        if link.external_id and _same_release(link.source, metadata)
     ]
     if not external_ids:
         return {}
