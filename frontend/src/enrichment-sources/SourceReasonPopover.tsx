@@ -203,11 +203,18 @@ export function SourceReasonPopover({
         </a>
       );
     }
-    if (action.kind === "open_native_range") {
+    if (
+      action.kind === "open_native_range" ||
+      action.kind === "open_wcvp_review"
+    ) {
+      const part =
+        action.kind === "open_wcvp_review"
+          ? "native-range&review=wcvp"
+          : "native-range";
       return (
         <a
           className="enrichment-popover__link"
-          href={`#/identities/${encodeURIComponent(identityId)}?tab=${readOnly ? "native-range" : "edit&part=native-range"}`}
+          href={`#/identities/${encodeURIComponent(identityId)}?tab=${readOnly ? "native-range" : `edit&part=${part}`}`}
           onClick={close}
         >
           {action.label}

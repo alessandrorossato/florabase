@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), and milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-26 — Native ranges: names that WCVP lists more than once
+
+- Cause: WCVP gave up on any name with more than one record (`wcvp_homonym_ambiguity`), even with one accepted
+  record, while WFO already chose it. `accepted_wcvp_homonym` applies the same rule when name and author agree
+  with the linked WFO taxon. In WCVP v16, 11,547 repeated names have one accepted record and 33,014 have none.
+- The review button opened the WFO recheck, which had nothing to offer. It now opens the native range editor with
+  the name filled in and searched (`open_wcvp_review`, `?tab=edit&part=native-range&review=wcvp`).
+- `GET .../native-range-enrichment/taxa` returns `link_target`, the accepted taxon to confirm, so results that are
+  not accepted can be chosen. Only names without an accepted target stay disabled, with the reason.
+- A link confirmed by hand now closes the stored review. No migration.
+
 ## 2026-12-26 — Batch `beta19-b`: new navigation, and plant articles that fill themselves
 
 - Second beta.19 batch, two sources: `feat/beta19-navigation` (`SHELL-NAV-001`, buttons on phones, the database

@@ -81,6 +81,21 @@ def _sources(tmp_path: Path) -> tuple[WfoSource, WcvpSource]:
             "reviewed": "Y",
         }
     ]
+    # One accepted record and a later homonym that Kew points elsewhere.
+    wcvp_rows += [
+        wcvp_rows[0]
+        | {
+            "plant_name_id": ident,
+            "taxon_name": "Acer autopick",
+            "taxon_authors": author,
+            "taxon_status": status,
+            "accepted_plant_name_id": accepted,
+        }
+        for ident, author, status, accepted in (
+            ("3002", "L.", "Accepted", "3002"),
+            ("3003", "Mill.", "Illegitimate", "3001"),
+        )
+    ]
     wcvp_path = tmp_path / "wcvp_v16.sqlite"
     build_wcvp_index(
         wcvp_path,
@@ -152,6 +167,10 @@ def test_create_runs_local_sources_and_applies_safe_rules(
     # Homonyms with one accepted name: the accepted one is chosen.
     pick = _create(write, "Acer autopick")
     assert _states(read, pick)["wfo"]["status"] == "linked"
+    # The same in WCVP, also for a cultivar.
+    pick_cultivar = _create(write, "Acer autopick", "Lemon Drop")
+    for identity_id in (pick, pick_cultivar):
+        assert _states(read, identity_id)["wcvp"]["status"] == "linked"
 
     # Two accepted homonyms stay for review with a plain reason; WCVP waits for WFO.
     twin = _create(write, "Acer autotwin")
@@ -172,6 +191,10 @@ def test_create_runs_local_sources_and_applies_safe_rules(
         assert links[pick] == SP_PICK
         assert twin not in links
         assert session.get(WcvpLink, plain) is not None
+        for identity_id in (pick, pick_cultivar):
+            wcvp_link = session.get(WcvpLink, UUID(identity_id))
+            assert wcvp_link is not None
+            assert wcvp_link.external_id == "3002"
 
         # Needs review in Taxonomy shows the stored plain reason.
         reasons = _stored_wfo_reasons(session, [UUID(twin), UUID(plain)])

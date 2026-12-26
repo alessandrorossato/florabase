@@ -29446,6 +29446,78 @@
         "title": "TaxonCandidate",
         "type": "object"
       },
+      "TaxonMatch": {
+        "additionalProperties": false,
+        "description": "A search result. Never stored: ``Taxon`` is the frozen evidence of a confirmed link.",
+        "properties": {
+          "accepted_id": {
+            "title": "Accepted Id",
+            "type": "string"
+          },
+          "accepted_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Name"
+          },
+          "authorship": {
+            "title": "Authorship",
+            "type": "string"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "link_target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Taxon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The accepted taxon to confirm for this name: itself, or the one Kew gives."
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "powo_id": {
+            "title": "Powo Id",
+            "type": "string"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "string"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "external_id",
+          "name",
+          "authorship",
+          "rank",
+          "status",
+          "accepted_id",
+          "powo_id",
+          "reviewed"
+        ],
+        "title": "TaxonMatch",
+        "type": "object"
+      },
       "TaxonSearchResponse": {
         "properties": {
           "candidates": {
@@ -38450,7 +38522,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Taxon"
+                    "$ref": "#/components/schemas/TaxonMatch"
                   },
                   "title": "Response Searchwcvptaxa",
                   "type": "array"

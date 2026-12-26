@@ -2,12 +2,13 @@ import json
 import sqlite3
 from pathlib import Path
 from typing import Any
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 from sqlalchemy import Connection, select
 from sqlalchemy.orm import Session
 
+from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.state import SourceResult, record_state
 from florabase.main import app
 from florabase.native_range_enrichment.api import source_dependency
@@ -297,3 +298,35 @@ def test_areas_follow_changes_by_hand_in_the_enrichment_list(
     assert reason() == "CZE"
     unknown = {"key": "XXX", "accepted": True}
     assert request("PUT", path + "/areas", headers=headers, body=unknown)[0] == 404
+
+
+def test_confirming_a_name_by_hand_closes_the_review(
+    authenticated_browser: tuple[str, str],
+    identity_id: object,
+    source: WcvpSource,
+    database_connection: Connection,
+) -> None:
+    cookie, csrf = authenticated_browser
+    headers = {"cookie": cookie, "origin": "https://florabase.example", "x-csrf-token": csrf}
+    app.dependency_overrides[source_dependency] = lambda: source
+    path = f"/api/v1/botanical-identities/{identity_id}/native-range-enrichment"
+    key = (UUID(str(identity_id)), "wcvp")
+    with Session(bind=database_connection, join_transaction_mode="create_savepoint") as session:
+        record_state(
+            session, key[0], "wcvp", SourceResult("needs_review", "wcvp_homonym_ambiguity", "2")
+        )
+        session.commit()
+    code, _, taxa = request("GET", path + "/taxa?q=Fixture", headers={"cookie": cookie})
+    assert code == 200
+    assert {item["external_id"]: item["link_target"]["external_id"] for item in taxa}["100"] == (
+        "100"
+    )
+    body = {"external_id": "100", "checksum": RELEASES[DEFAULT_VERSION].checksum}
+    code, _, link = request("PUT", path + "/link", headers=headers, body=body)
+    assert code == 200
+    assert "link_target" not in link["taxon"]
+    with Session(bind=database_connection, join_transaction_mode="create_savepoint") as session:
+        state = session.get(EnrichmentSourceState, key)
+        assert state is not None
+        assert state.status == "linked"
+        assert state.reason_code != "wcvp_homonym_ambiguity"

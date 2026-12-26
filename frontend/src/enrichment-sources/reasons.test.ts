@@ -54,6 +54,20 @@ describe("enrichment reason mapping completeness", () => {
       })?.kind,
     ).toBe("open_wfo_review");
 
+    // The WFO link is fine here: its review would have nothing to offer.
+    for (const reasonCode of [
+      "wcvp_homonym_ambiguity",
+      "wcvp_synonym_ineligible",
+      "wcvp_no_match",
+      "wcvp_status_unplaced",
+      "cross_source_accepted_name_conflict",
+      "native_range_review",
+    ])
+      expect(
+        reasonAction({ sourceKey: "wcvp", status: "needs_review", reasonCode })
+          ?.kind,
+      ).toBe("open_wcvp_review");
+
     expect(
       reasonAction({
         sourceKey: "wfo",

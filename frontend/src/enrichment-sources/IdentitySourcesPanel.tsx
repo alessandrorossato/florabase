@@ -130,6 +130,7 @@ export function IdentitySourcesPanel({
   onOpenWfoReview,
   onOpenGbifReview,
   onReviewRange,
+  onReviewWcvp,
   onEditName,
   refreshKey = "",
   contributions = null,
@@ -147,6 +148,8 @@ export function IdentitySourcesPanel({
   onOpenGbifReview?: () => void;
   /** Opens the native range editor, where the open areas are listed. */
   onReviewRange?: () => void;
+  /** Opens the native range editor with the Kew name search already started. */
+  onReviewWcvp?: () => void;
   onEditName?: (suggestion?: NameSuggestion | null) => void;
   /** Reads the sources again when it changes, without losing what is open below. */
   refreshKey?: string;
@@ -365,12 +368,14 @@ export function IdentitySourcesPanel({
       }
       return null;
     }
-    if (!readOnly && onReviewRange) {
+    const openRange =
+      action.kind === "open_wcvp_review" ? onReviewWcvp : onReviewRange;
+    if (!readOnly && openRange) {
       return (
         <button
           type="button"
           className="button--secondary identity-sources__reason-action"
-          onClick={onReviewRange}
+          onClick={openRange}
         >
           {action.label}
         </button>

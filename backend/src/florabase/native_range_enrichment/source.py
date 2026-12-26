@@ -190,6 +190,15 @@ class Taxon(BaseModel):
         )
 
 
+class TaxonMatch(Taxon):
+    """A search result. Never stored: ``Taxon`` is the frozen evidence of a confirmed link."""
+
+    link_target: Taxon | None = Field(
+        default=None,
+        description="The accepted taxon to confirm for this name: itself, or the one Kew gives.",
+    )
+
+
 class TaxonProfileFacts(BaseModel):
     """On-demand WCVP profile facts read from the local index; never copied into wcvp_links."""
 
@@ -437,7 +446,7 @@ class WcvpSource:
         except (OSError, sqlite3.Error, ValueError) as error:
             raise SourceUnavailableError("The WCVP snapshot is unavailable or invalid.") from error
 
-    def search(self, query: str) -> list[Taxon]:
+    def search(self, query: str) -> list[TaxonMatch]:
         # Literal indexed prefix search. No fuzzy match or implicit link.
         prefix = (
             query.strip().casefold().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -452,8 +461,19 @@ class WcvpSource:
                     "ORDER BY t.search_name, t.external_id LIMIT 25",
                     (prefix + "%",),
                 ).fetchall()
-                return [
+                taxa = [
                     Taxon.model_validate({k: row[k] for k in Taxon.model_fields}) for row in rows
+                ]
+                accepted = self._fetch_accepted_taxa(connection, taxa)
+                return [
+                    TaxonMatch(
+                        **taxon.model_dump(),
+                        link_target=target
+                        if (target := accepted.get(taxon.accepted_id)) is not None
+                        and target.eligible
+                        else None,
+                    )
+                    for taxon in taxa
                 ]
         except (OSError, sqlite3.Error, ValueError) as error:
             raise SourceUnavailableError("The WCVP snapshot cannot be searched.") from error

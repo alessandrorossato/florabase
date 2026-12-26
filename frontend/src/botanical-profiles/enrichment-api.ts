@@ -9,7 +9,7 @@ function versionQuery(version: WcvpVersion) {
 }
 
 export type SourceStatus = components["schemas"]["SourceStatus"];
-export type WcvpTaxon = components["schemas"]["Taxon"];
+export type WcvpTaxon = components["schemas"]["TaxonMatch"];
 export type RangeArea = components["schemas"]["RangeArea"];
 export type RangeProposal = components["schemas"]["ProposalResponse"];
 export type KewIdentityDataResponse =
@@ -100,7 +100,7 @@ export function searchWcvpTaxa(
 }
 export function confirmWcvpTaxon(
   identity: string,
-  taxon: WcvpTaxon,
+  taxon: Pick<WcvpTaxon, "external_id">,
   checksum: string,
   csrf: string,
   capability: ProtectedRequestCapability,

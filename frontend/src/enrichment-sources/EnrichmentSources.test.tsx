@@ -601,6 +601,43 @@ describe("IdentitySourcesPanel", () => {
     ).toBeVisible();
   });
 
+  it("opens the Kew name choice when WCVP has several names", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          identity_id: "id-1",
+          species_level: false,
+          online_pending: false,
+          sources: [
+            state({
+              key: "wcvp",
+              status: "needs_review",
+              reason_code: "wcvp_homonym_ambiguity",
+            }),
+          ],
+        } satisfies IdentitySources),
+      ),
+    );
+    const onReviewWcvp = vi.fn();
+    const onOpenWfoReview = vi.fn();
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-1"
+        csrfToken="csrf-test-token"
+        onChanged={vi.fn()}
+        onOpenWfoReview={onOpenWfoReview}
+        onReviewWcvp={onReviewWcvp}
+      />,
+    );
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByRole("button", { name: "Choose the Kew name" }),
+      );
+    expect(onReviewWcvp).toHaveBeenCalledOnce();
+    expect(onOpenWfoReview).not.toHaveBeenCalled();
+  });
+
   it("opens the GBIF review in place", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(() =>
       Promise.resolve(

@@ -19,7 +19,10 @@ from sqlalchemy.orm import Session
 from florabase.auth.dependencies import AuthenticatedActor
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_matching import discover_and_classify
-from florabase.botanical_matching.classifier import is_synthetic_golden_candidate
+from florabase.botanical_matching.classifier import (
+    accepted_wcvp_homonym,
+    is_synthetic_golden_candidate,
+)
 from florabase.botanical_matching.discovery import (
     _gbif_link_input,
     _wcvp_link_input,
@@ -565,8 +568,11 @@ def _relaxed_wfo_candidate(match: IdentityMatchResult) -> CandidateEvidence | No
     return candidate
 
 
-def _relaxed_wcvp_candidate(match: IdentityMatchResult) -> CandidateEvidence | None:
-    """Cultivars link to their exact accepted species in WCVP just like WFO (ENRICHMENT-008)."""
+def _relaxed_wcvp_candidate(
+    match: IdentityMatchResult, wfo_taxon: WfoTaxon | None
+) -> CandidateEvidence | None:
+    """Same rules as WFO: a cultivar links to its exact accepted species (ENRICHMENT-008), and
+    among exact homonyms the single accepted name wins when it is the linked WFO taxon."""
     v16 = match.wcvp_v16
     if match.disagreements:
         return None
@@ -582,7 +588,7 @@ def _relaxed_wcvp_candidate(match: IdentityMatchResult) -> CandidateEvidence | N
         and not is_synthetic_golden_candidate(candidate)
     ):
         return candidate
-    return None
+    return accepted_wcvp_homonym(match, wfo_taxon)
 
 
 def _excluded_sources(database: Session, identity_ids: Sequence[UUID]) -> set[tuple[UUID, str]]:
@@ -785,7 +791,9 @@ def preview_recheck(
                     and not match.disagreements
                 )
                 if not can_link_wcvp:
-                    relaxed_wcvp = _relaxed_wcvp_candidate(match)
+                    relaxed_wcvp = _relaxed_wcvp_candidate(
+                        match, wfo_nodes.get(wfo_link.external_id)
+                    )
                     if relaxed_wcvp is not None:
                         cand = relaxed_wcvp
                         can_link_wcvp = True
@@ -981,7 +989,7 @@ def _count_wcvp_follow_ups(
             and cand is not None
             and not is_synthetic_golden_candidate(cand)
             and not res.disagreements
-        ):
+        ) or accepted_wcvp_homonym(res, unique_resolved[wid][0]) is not None:
             count += 1
     return count
 

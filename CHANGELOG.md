@@ -45,6 +45,12 @@ to know.
   (including values that already begin with an apostrophe before one of those signs, while ordinary
   leading apostrophes like `'Borlotto'` stay untouched). The CSV format guide now documents all
   eight kinds, `shipping_cost`, `IMPORT-003` columns, and all six Location usage scopes.
+- **Native ranges when Kew lists a name more than once:** Florabase now links the one accepted name by itself
+  when it is the plant already linked in World Flora Online, and fills the native range. For plants already
+  waiting under **Needs attention**, use **Refresh all sources**. When you still have to choose, **Choose the
+  Kew name** opens the search with the plant's name filled in and the results ready. A result that is not an
+  accepted name can now be chosen: it links the accepted name Kew gives. Hybrids are found without typing the
+  × sign, and confirming a name shows its places at once.
 - **Buttons on phones:** the light or dark choice uses icons and no longer wraps, **Field capture** links
   look like buttons again, and small touch targets are larger.
 - **Today no longer goes blank after an update:** on a device where What's New, the guided tour and the

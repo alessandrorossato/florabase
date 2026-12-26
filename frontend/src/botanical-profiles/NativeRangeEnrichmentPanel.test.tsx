@@ -32,6 +32,7 @@ const taxon = {
   powo_id: "",
   reviewed: "Y",
 };
+const second = { ...taxon, external_id: "102", accepted_id: "102" };
 const source = {
   provider: "kew_wcvp",
   version: "16",
@@ -183,9 +184,9 @@ function setup(
       if (path.includes("/taxa?"))
         return Promise.resolve(
           json([
-            taxon,
-            { ...taxon, external_id: "101", status: "Synonym" },
-            { ...taxon, external_id: "102", accepted_id: "102" },
+            { ...taxon, link_target: taxon },
+            { ...taxon, external_id: "101", status: "Unplaced" },
+            { ...second, link_target: second },
           ]),
         );
       if (path.endsWith("/link")) return Promise.resolve(json(link));
@@ -260,7 +261,9 @@ test("exact taxon selection distinguishes duplicates and synonym and requires co
     false,
   );
   await user.click(screen.getByRole("button", { name: "Confirm this taxon" }));
-  await screen.findByText(/WCVP taxon confirmed/);
+  await screen.findByText(/Kew name confirmed/);
+  // The places to review follow at once, without another button.
+  expect(screen.getByRole("checkbox", { name: /ADD: Bolivia/ })).toBeChecked();
   const call = fetch.mock.calls.find(([, init]) => init?.method === "PUT");
   expect(JSON.parse(requestBody(call?.[1]?.body))).toEqual({
     external_id: "102",
@@ -408,7 +411,7 @@ test("defaults to v16 and requires an explicit choice and confirmation when swit
         );
       if (url.pathname.endsWith("/taxa")) {
         expect(url.searchParams.get("version")).toBe("15");
-        return Promise.resolve(json([taxon]));
+        return Promise.resolve(json([{ ...taxon, link_target: taxon }]));
       }
       if (url.pathname.endsWith("/link")) {
         expect(selectedSource.version).toBe("15");
@@ -457,9 +460,6 @@ test("defaults to v16 and requires an explicit choice and confirmation when swit
   await user.click(await screen.findByRole("radio"));
   expect(screen.getByText(/, WCVP v15 · 100/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Confirm this taxon" }));
-  await user.click(
-    await screen.findByRole("button", { name: "Retrieve source proposal" }),
-  );
   expect(await screen.findByText(/Frozen Kew WCVP v15/)).toBeInTheDocument();
   const writes = fetch.mock.calls.filter(
     ([, init]) => init?.method === "PUT" || init?.method === "POST",
@@ -546,4 +546,82 @@ test("preparing WCVP v16 source displays background preparation notice without m
   expect(notice).toBeVisible();
   expect(notice).toHaveTextContent(/Recorded ranges remain usable/);
   expect(notice).not.toHaveTextContent(/Ask your installation operator/);
+});
+
+function setupNames(taxa: unknown[], props: { scientificName: string }) {
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation((input, init) => {
+      const path = requestUrl(input);
+      if (path.endsWith("/source"))
+        return Promise.resolve(json({ available: true, source, link: null }));
+      if (path.includes("/taxa?")) return Promise.resolve(json(taxa));
+      if (path.endsWith("/link")) return Promise.resolve(json(link));
+      if (path.endsWith("/proposals"))
+        return Promise.resolve(json(init?.method === "POST" ? proposal : []));
+      throw new Error(`Unexpected request ${path}`);
+    });
+  renderPanel({ identityId, startOpen: true, onApplied: vi.fn(), ...props });
+  return { fetch, user: userEvent.setup() };
+}
+
+test("opens on the plant's name, searched, with its one accepted record chosen", async () => {
+  const other = { ...taxon, external_id: "900", name: "Other species" };
+  const { fetch } = setupNames(
+    [
+      { ...taxon, link_target: taxon },
+      {
+        ...taxon,
+        external_id: "101",
+        status: "Illegitimate",
+        link_target: other,
+      },
+    ],
+    { scientificName: "Fixture species" },
+  );
+  const choices = await screen.findAllByRole("radio");
+  expect(screen.getByLabelText(/WCVP scientific name/)).toHaveValue(
+    "Fixture species",
+  );
+  expect(choices[0]).toBeChecked();
+  expect(choices[1]).toBeEnabled();
+  expect(
+    screen.getByRole("button", { name: "Confirm this taxon" }),
+  ).toBeVisible();
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(
+    false,
+  );
+});
+
+test("a name that Kew does not accept links the accepted one", async () => {
+  const accepted = { ...taxon, external_id: "900", name: "Other species" };
+  const { fetch, user } = setupNames(
+    [
+      {
+        ...taxon,
+        external_id: "101",
+        status: "Synonym",
+        link_target: accepted,
+      },
+    ],
+    { scientificName: "Fixture species" },
+  );
+  expect(await screen.findByRole("radio")).toBeChecked();
+  expect(
+    screen.getByText(/links the accepted name: Other species/),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Confirm this taxon" }));
+  await screen.findByText(/Kew name confirmed/);
+  const call = fetch.mock.calls.find(([, init]) => init?.method === "PUT");
+  expect(JSON.parse(requestBody(call?.[1]?.body))).toMatchObject({
+    external_id: "900",
+  });
+});
+
+test("says what to do when no result can be linked", async () => {
+  setupNames([{ ...taxon, status: "Unplaced", link_target: null }], {
+    scientificName: "Fixture species",
+  });
+  expect(await screen.findByRole("radio")).toBeDisabled();
+  expect(screen.getByText(/None of these can be linked/)).toBeVisible();
 });

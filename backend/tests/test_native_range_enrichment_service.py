@@ -742,3 +742,26 @@ def test_a_place_can_be_selected_only_once() -> None:
     place_id = uuid7()
     with pytest.raises(ValidationError, match="only once"):
         ApplyWrite(selected_place_ids=[place_id, place_id])
+
+
+def test_a_link_confirmed_by_hand_answers_the_open_review(monkeypatch: pytest.MonkeyPatch) -> None:
+    record = identity()
+    state = SimpleNamespace(
+        status="needs_review",
+        reason_code="wcvp_homonym_ambiguity",
+        reason="4 homonyms",
+        excluded=False,
+        checked_at=None,
+    )
+    database = Database(record)
+    monkeypatch.setattr(database, "get", lambda *_args, **_kwargs: state)
+    monkeypatch.setattr(service, "range_gap", lambda *_args: ("native_range_unplaced", "Ukraine"))
+    service.sync_link_state(as_session(database), record.id, as_source(None))
+    assert (state.status, state.reason_code) == ("linked", "native_range_unplaced")
+    assert state.checked_at is not None
+
+    state.status, state.excluded = "needs_review", True
+    service.sync_link_state(as_session(database), record.id, as_source(None))
+    assert state.status == "needs_review"  # a source left out on purpose stays as it is
+    monkeypatch.setattr(database, "get", lambda *_args, **_kwargs: None)
+    service.sync_link_state(as_session(database), record.id, as_source(None))

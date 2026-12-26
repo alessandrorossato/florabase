@@ -36,6 +36,7 @@ from florabase.taxonomy.source import (
 )
 from florabase.taxonomy.source import (
     WfoCandidate,
+    WfoTaxon,
 )
 
 _HIGH_LEVEL_RANKS = frozenset(
@@ -743,3 +744,45 @@ def combine_identity_outcomes(
         disagreements=disagreements,
         existing_gbif_link=gbif_link,
     )
+
+
+def accepted_wcvp_homonym(
+    match: IdentityMatchResult, wfo_taxon: WfoTaxon | None
+) -> CandidateEvidence | None:
+    """The one accepted name among exact WCVP homonyms, when the WFO taxon is the same plant.
+
+    The other homonyms are later or misused names that Kew itself points elsewhere. ``wfo_taxon``
+    is the taxon already linked or selected: its name and author must agree, because the two
+    sources may accept different homonyms.
+    """
+    v16 = match.wcvp_v16
+    if (
+        wfo_taxon is None
+        or wfo_taxon.taxonomic_status != "accepted"
+        or v16.outcome != "ambiguous"
+        or not set(v16.reason_codes) <= {"homonym_ambiguity", "authorship_advisory_disambiguation"}
+    ):
+        return None
+    accepted = [item for item in v16.candidates if item.provider_eligible]
+    if len(accepted) != 1:
+        return None
+    candidate = accepted[0]
+    if (
+        candidate.match_basis != "exact_literal"
+        or candidate.authorship_relation == "mismatch"
+        or is_synthetic_golden_candidate(candidate)
+        or v16.advisory_authorship_candidate_id not in {None, candidate.external_id}
+        or semantic_comparison_key(wfo_taxon.scientific_name)
+        != semantic_comparison_key(candidate.scientific_name)
+        or compare_authorship(wfo_taxon.authorship, candidate.authorship) == "mismatch"
+    ):
+        return None
+    # An ambiguous match carries no selected name, so conflicts were not looked for yet.
+    settled = combine_identity_outcomes(
+        identity=match.identity,
+        normalized=match.normalized,
+        wfo=match.wfo,
+        wcvp_v16=v16.model_copy(update={"selected_candidate": candidate}),
+        wcvp_v15=match.wcvp_v15,
+    )
+    return None if settled.disagreements else candidate

@@ -78,9 +78,15 @@ type MutationState =
 
 export function BotanicalNativeRangeManager({
   identityId,
+  scientificName,
+  reviewWcvp = false,
   onEditStateChange,
 }: {
   identityId: string;
+  /** Fills the Kew name search. */
+  scientificName?: string;
+  /** Start with the Kew name search open. */
+  reviewWcvp?: boolean;
   onEditStateChange?: (dirty: boolean, pending: boolean) => void;
 }) {
   const auth = useAuth();
@@ -283,6 +289,8 @@ export function BotanicalNativeRangeManager({
       <NativeRangeEnrichmentPanel
         key={identityId}
         identityId={identityId}
+        scientificName={scientificName}
+        startOpen={reviewWcvp}
         onApplied={() => {
           setLoad({ status: "loading" });
           setAttempt((value) => value + 1);

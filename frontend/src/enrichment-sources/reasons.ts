@@ -96,6 +96,7 @@ export type ReasonActionKind =
   | "open_gbif_review"
   | "edit_name"
   | "open_native_range"
+  | "open_wcvp_review"
   | "review_photo"
   | "none";
 
@@ -324,7 +325,6 @@ const DATA_SOURCES_CODES: ReadonlySet<KnownReasonCode> = new Set([
 ]);
 
 const EDIT_NAME_CODES: ReadonlySet<KnownReasonCode> = new Set([
-  "wcvp_no_match",
   "provider_taxon_not_found",
   "inline_cultivar_syntax",
   "inline_authorship_advisory",
@@ -336,6 +336,23 @@ const GBIF_REVIEW_CODES: ReadonlySet<KnownReasonCode> = new Set([
   "non_plantae_match",
   "fuzzy_match",
   "synonym_or_unaccepted",
+]);
+
+/** WFO is linked; what is missing is the Kew name, which only the native range editor can link. */
+const WCVP_REVIEW_CODES: ReadonlySet<KnownReasonCode> = new Set([
+  "wcvp_no_match",
+  "wcvp_homonym_ambiguity",
+  "wcvp_synonym_ineligible",
+  "wcvp_rank_ineligible",
+  "wcvp_accepted_id_mismatch",
+  "wcvp_status_ineligible",
+  "wcvp_review_required",
+  "wcvp_version_conflict",
+  "cross_source_accepted_name_conflict",
+  "cross_source_status_divergence",
+  "cross_source_formatting_difference",
+  "cross_source_conflict",
+  "native_range_review",
 ]);
 
 const NO_ACTION_CODES: ReadonlySet<KnownReasonCode> = new Set([
@@ -379,6 +396,10 @@ export function reasonAction(params: {
 
   if (code && DATA_SOURCES_CODES.has(code)) {
     return { kind: "open_data_sources", label: t("action.openDataSources") };
+  }
+
+  if (sourceKey === "wcvp" && code && WCVP_REVIEW_CODES.has(code)) {
+    return { kind: "open_wcvp_review", label: t("action.reviewWcvp") };
   }
 
   if (code === "native_range_review") {
