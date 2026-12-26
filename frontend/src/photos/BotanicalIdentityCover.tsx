@@ -80,8 +80,14 @@ const externalErrorSpec: FormErrorSpec = {
     unsupported_media_type: "image_url",
     empty_attachment: "image_url",
     attachment_too_large: "image_url",
+    media_type_mismatch: "image_url",
+    animated_image_not_supported: "image_url",
   },
-  codeMessages: { ...coverErrorSpec.codeMessages, invalid_image: badAddress },
+  codeMessages: {
+    ...coverErrorSpec.codeMessages,
+    invalid_image: badAddress,
+    media_type_mismatch: t("botanicalIdentityCover.siteMislabelsImage"),
+  },
 };
 
 export function BotanicalIdentityCover({
@@ -258,6 +264,7 @@ export function BotanicalIdentityCover({
   /** Store the image of an older cover that was saved as a link only. */
   async function copyCover(mediaAssetId: string) {
     setPending(true);
+    setError(null);
     try {
       await saveLocalCopy(mediaAssetId, csrfToken, capability);
       setNotice(t("botanicalIdentityCover.coverImageWasSavedWith"));

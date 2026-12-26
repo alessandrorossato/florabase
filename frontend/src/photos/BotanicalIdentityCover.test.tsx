@@ -141,9 +141,12 @@ test.each([false, true])(
   async (featured) => {
     const assetId = "01900000-0000-7000-8000-000000000603";
     let saved = false;
+    let attempts = 0;
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const path = input as string;
       if (path.endsWith("/save-local-copy")) {
+        attempts += 1;
+        if (attempts === 1) return Promise.resolve(json({}, 502));
         saved = true;
         return Promise.resolve(json({ id: assetId }));
       }
@@ -176,6 +179,10 @@ test.each([false, true])(
       ),
     ).toBeVisible();
     expect(screen.queryByRole("img")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save local copy" }));
+    expect(
+      await screen.findByText(/could not save a local copy.*still only a link/),
+    ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Save local copy" }));
     expect(
       (

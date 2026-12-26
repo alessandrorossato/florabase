@@ -1,5 +1,6 @@
 """A cover from an address is saved together with its image, or not at all."""
 
+from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
 
@@ -76,8 +77,22 @@ def test_a_dead_or_unreadable_image_changes_nothing(
 
         # The image arrived but the database refused: the new files go away too.
         monkeypatch.setattr(copies, "fetch_image", lambda *_: (stream.getvalue(), "image/png"))
+        commit = db.commit
+
+        def fail_last_commit(*, applied: bool) -> Callable[[], None]:
+            calls = iter((True, False))
+
+            def run() -> None:
+                before_download = next(calls)
+                if before_download or applied:
+                    commit()
+                if not before_download:
+                    raise RuntimeError("offline")
+
+            return run
+
         with monkeypatch.context() as patch:
-            patch.setattr(db, "commit", lambda: (_ for _ in ()).throw(RuntimeError("offline")))
+            patch.setattr(db, "commit", fail_last_commit(applied=False))
             with pytest.raises(CollectionPhotoError):
                 set_external_identity_cover(db, storage, identity_id, cover_write("late"))
 
@@ -86,3 +101,11 @@ def test_a_dead_or_unreadable_image_changes_nothing(
         current = read_identity_cover(db, identity_id)
         assert current is not None
         assert current.media_asset_id == saved.media_asset_id
+
+        # Saved, but the answer was lost: the image must not be deleted.
+        with monkeypatch.context() as patch:
+            patch.setattr(db, "commit", fail_last_commit(applied=True))
+            with pytest.raises(CollectionPhotoError):
+                set_external_identity_cover(db, storage, identity_id, cover_write("lost"))
+        assert counts() == (before[0] + 1, before[1] + 1)
+        assert len(files()) == 2 * len(kept)

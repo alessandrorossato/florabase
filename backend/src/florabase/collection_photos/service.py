@@ -528,9 +528,10 @@ def set_external_identity_cover(
     stored = None
     if payload.save_local_copy:
         require_botanical_identity(database, botanical_identity_id)
+        database.commit()  # No transaction, and no lock of the session row, during the download.
         stored = storage.store_upload(fetch_upload(storage, payload.image_url))
-    asset = None
-    attachment = None
+    asset_id: UUID | None = None
+    attachment: Attachment | None = None
     try:
         require_botanical_identity(database, botanical_identity_id, lock=True)
         row = get_identity_cover(database, botanical_identity_id, lock=True)
@@ -558,10 +559,15 @@ def set_external_identity_cover(
         database.commit()
     except Exception as error:
         database.rollback()
-        if stored is not None:
+        # The commit may have reached the database although its answer was lost: files of a saved
+        # asset stay. If this check fails too, an orphan file is better than a lost image.
+        if stored is not None and (
+            asset_id is None
+            or database.scalar(select(MediaAsset.id).where(MediaAsset.id == asset_id)) is None
+        ):
             with suppress(AttachmentStorageError):
                 storage.delete_file(stored.storage_key)
-            if asset is not None:
+            if asset_id is not None:
                 with suppress(AttachmentStorageError):
                     delete_thumbnail(
                         storage, MediaAsset(id=asset_id), Attachment(sha256=stored.sha256)

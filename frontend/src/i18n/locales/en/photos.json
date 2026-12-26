@@ -46,6 +46,7 @@
   "botanicalIdentityCover.savingLocalCopy": "Saving local copy…",
   "botanicalIdentityCover.setCoverImage": "Set cover image",
   "botanicalIdentityCover.setIdentityCover": "Set identity cover",
+  "botanicalIdentityCover.siteMislabelsImage": "The site gives the wrong file type for this image. Download it and use Upload local image.",
   "botanicalIdentityCover.source": "Source",
   "botanicalIdentityCover.sourcePageUrl": "Source/page URL",
   "botanicalIdentityCover.stillOnlyALink": "This cover is still only a link. Save a local copy to show it.",
