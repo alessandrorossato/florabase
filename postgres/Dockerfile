@@ -47,7 +47,7 @@ RUN cp /etc/shadow /tmp/shadow.before \
     && grep -q '^source /usr/local/bin/docker-entrypoint.sh$' /usr/local/bin/docker-ensure-initdb.sh
 LABEL org.opencontainers.image.title="Florabase PostgreSQL" \
     org.opencontainers.image.description="Official postgres:19.0-alpine3.25 without gosu, with PG 18.7 converter; runs only as 70:70" \
-    org.opencontainers.image.version="19.0-alpine3.25-florabase.3" \
+    org.opencontainers.image.version="19.0-alpine3.25-florabase.4" \
     org.opencontainers.image.source="https://github.com/alessandrorossato/florabase" \
     org.opencontainers.image.licenses="PostgreSQL AND AGPL-3.0-or-later" \
     org.opencontainers.image.base.name="docker.io/library/postgres:19.0-alpine3.25" \
