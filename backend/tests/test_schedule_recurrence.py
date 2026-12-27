@@ -536,6 +536,11 @@ def test_schedule_service_routine_unit_paths(monkeypatch: pytest.MonkeyPatch) ->
             db, today=date(2026, 1, 1), due_from=date(2026, 1, 1), due_to=date(2028, 1, 1)
         )
     assert big_err.value.code == "schedule_date_range_too_large"
+    with pytest.raises(service.ScheduleError) as far_err:
+        service.list_expected(
+            db, today=date(2026, 1, 1), due_from=date(2035, 1, 1), due_to=date(2035, 1, 31)
+        )
+    assert far_err.value.code == "schedule_date_range_too_far"
     with pytest.raises(service.ScheduleError) as tgt_err:
         service.list_expected(
             db,

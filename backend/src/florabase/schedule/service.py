@@ -33,6 +33,7 @@ from florabase.locations.model import Location
 from florabase.plants.model import Plant, PlantGroup
 from florabase.schedule.model import TARGETS, ScheduledActivity, ScheduleRoutine
 from florabase.schedule.recurrence import (
+    MAX_EXPECTED_HORIZON_DAYS,
     MAX_EXPECTED_PER_ROUTINE,
     MAX_EXPECTED_RANGE_DAYS,
     MAX_EXPECTED_TOTAL,
@@ -650,9 +651,7 @@ def complete_with_outcome(
     _planned(activity, payload.expected_version)
 
     explicit_done = (
-        payload.completed_on
-        or (payload.event.occurred_on if payload.event else None)
-        or today
+        payload.completed_on or (payload.event.occurred_on if payload.event else None) or today
     )
     day_done = explicit_done or datetime.now(UTC).date()
     logged_event_count = 0
@@ -1208,6 +1207,15 @@ def list_expected(
         raise ScheduleError(
             "schedule_date_range_too_large",
             f"Expected dates can be queried for at most {MAX_EXPECTED_RANGE_DAYS} days at once",
+            422,
+        )
+    max_due_from = date.fromordinal(
+        min(today.toordinal() + MAX_EXPECTED_HORIZON_DAYS, date.max.toordinal())
+    )
+    if due_from > max_due_from:
+        raise ScheduleError(
+            "schedule_date_range_too_far",
+            f"Expected dates can be queried at most {MAX_EXPECTED_HORIZON_DAYS} days ahead",
             422,
         )
     if target_id and (not target_kind or len(target_kind) != 1):

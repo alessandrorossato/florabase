@@ -109,6 +109,54 @@
       "expected": "2026-05-31"
     },
     {
+      "name": "monthly_from_done_late_keeps_done_day",
+      "every": 1,
+      "unit": "month",
+      "counts_from": "done",
+      "months": null,
+      "ends_on": null,
+      "anchor_day": 1,
+      "planned_for": "2027-02-01",
+      "done_on": "2027-02-28",
+      "expected": "2027-03-28"
+    },
+    {
+      "name": "monthly_from_done_mid_month_keeps_done_day",
+      "every": 1,
+      "unit": "month",
+      "counts_from": "done",
+      "months": null,
+      "ends_on": null,
+      "anchor_day": 31,
+      "planned_for": "2026-02-28",
+      "done_on": "2026-02-15",
+      "expected": "2026-03-15"
+    },
+    {
+      "name": "yearly_from_done_late_keeps_done_day",
+      "every": 1,
+      "unit": "year",
+      "counts_from": "done",
+      "months": null,
+      "ends_on": null,
+      "anchor_day": 1,
+      "planned_for": "2027-02-01",
+      "done_on": "2027-02-28",
+      "expected": "2028-02-28"
+    },
+    {
+      "name": "yearly_from_done_month_end_restores_larger_anchor",
+      "every": 1,
+      "unit": "year",
+      "counts_from": "done",
+      "months": null,
+      "ends_on": null,
+      "anchor_day": 29,
+      "planned_for": "2027-02-28",
+      "done_on": "2027-02-28",
+      "expected": "2028-02-29"
+    },
+    {
       "name": "yearly_leap_day_to_non_leap",
       "every": 1,
       "unit": "year",
@@ -262,6 +310,21 @@
       "range_from": "2026-10-01",
       "range_to": "2027-04-30",
       "expected": ["2027-03-01", "2027-03-15"]
+    },
+    {
+      "name": "done_mode_monthly_late_shifts_from_today_day",
+      "every": 1,
+      "unit": "month",
+      "counts_from": "done",
+      "months": null,
+      "ends_on": null,
+      "anchor_day": 1,
+      "open_due_on": "2027-02-01",
+      "open_planned_for": "2027-02-01",
+      "today": "2027-02-28",
+      "range_from": "2027-03-01",
+      "range_to": "2027-05-31",
+      "expected": ["2027-03-28", "2027-04-28", "2027-05-28"]
     }
   ]
 }

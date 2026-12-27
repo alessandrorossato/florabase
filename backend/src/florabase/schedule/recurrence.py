@@ -14,6 +14,7 @@ RoutineCountsFrom = Literal["done", "planned"]
 MAX_EXPECTED_PER_ROUTINE = 64
 MAX_EXPECTED_TOTAL = 500
 MAX_EXPECTED_RANGE_DAYS = 400
+MAX_EXPECTED_HORIZON_DAYS = 730
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,13 @@ def _advance_planned_unrestricted(
     return candidate
 
 
+def _effective_done_day(done_on: date, anchor_day: int) -> int:
+    last_day = calendar.monthrange(done_on.year, done_on.month)[1]
+    if done_on.day == last_day and anchor_day > done_on.day:
+        return anchor_day
+    return done_on.day
+
+
 def next_occurrence(
     *,
     every: int,
@@ -109,7 +117,10 @@ def next_occurrence(
     allowed = _normalize_months(months)
 
     if counts_from == "done":
-        candidate = _add_interval(done_on, every, unit, anchor_day)
+        effective_anchor = (
+            _effective_done_day(done_on, anchor_day) if unit in ("month", "year") else anchor_day
+        )
+        candidate = _add_interval(done_on, every, unit, effective_anchor)
         if candidate is None:
             return None
         candidate = _snap_to_allowed_month(candidate, allowed)
@@ -175,6 +186,25 @@ def expected_occurrences(
         planned_for=open_planned_for,
         done_on=simulated_done,
     )
+
+    if (
+        candidate is not None
+        and candidate < range_from
+        and _normalize_months(rule.months) is None
+        and range_from > date.min
+    ):
+        jump_anchor = (
+            _effective_done_day(candidate, rule.anchor_day)
+            if rule.counts_from == "done" and rule.unit in ("month", "year")
+            else rule.anchor_day
+        )
+        candidate = _advance_planned_unrestricted(
+            candidate,
+            date.fromordinal(range_from.toordinal() - 1),
+            rule.every,
+            rule.unit,
+            jump_anchor,
+        )
 
     results: list[date] = []
     capped = False
