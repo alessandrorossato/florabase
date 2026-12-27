@@ -412,6 +412,7 @@ functional batch, with these requirements:
 | 2026-12-26 | ENRICHMENT-002 | Proposed class `best-effort` instead of `post-1.0`: About fetches and refreshes articles by itself, at most 50 species a day, with pauses between requests; off with online sources off; no migration. | Owner request 2026-12-26 | Proposed (awaiting operator confirmation) |
 | 2026-12-26 | SHELL-NAV-001 | Proposed class `best-effort`: every screen is reached without the More list; Sourcing pages move into Collection, and "You and this app" (`#/you`) opens from the person button; UI only, no migration or API change. | Owner choice 2026-12-26 | Proposed (awaiting operator confirmation) |
 | 2026-12-26 | MULTIARCH-002 | Proposed class `best-effort`: releases hold `linux/amd64` and `linux/arm64` images, each built and tested natively and joined under one index. The official installation stays `linux/amd64` (decision 3). A release for `linux/amd64` alone remains possible. | Owner request for beta.19 | Proposed (awaiting operator confirmation) |
+| 2026-12-27 | TAXONOMY-007 | Proposed class `best-effort`: reading pages for each order, family and genus of the owner's identities (`#/taxonomy/<wfo-id>`) with full Wikipedia articles (via Wikidata `P7715`, migration `20261227_0069`) and a How the levels work guide (`#/taxonomy/levels`); no new navigation item. | Owner scope decision 2026-12-27 for beta.20 | Proposed (awaiting operator confirmation) |
 
 ## History
 
