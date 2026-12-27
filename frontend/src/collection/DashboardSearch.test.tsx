@@ -902,12 +902,27 @@ test("logout-failed retains Dashboard search UI, suspends background reads, and 
     expect(searches()).toHaveLength(1);
   }, BUSY_MACHINE);
 
-  await user.click(screen.getByRole("button", { name: "Sign out" }));
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Workspaces" })).getByRole(
+      "link",
+      { name: "Account" },
+    ),
+  );
+  await user.click(await screen.findByRole("button", { name: "Sign out" }));
   expect(
     await screen.findByRole("button", { name: "Stay signed in" }, BUSY_MACHINE),
   ).toBeVisible();
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Workspaces" })).getByRole(
+      "link",
+      { name: "Today" },
+    ),
+  );
+  const retainedSearchBox = await screen.findByRole("searchbox", {
+    name: "Search your collection",
+  });
 
-  fireEvent.change(searchBox, { target: { value: "basilx" } });
+  fireEvent.change(retainedSearchBox, { target: { value: "basilx" } });
   // Longer than the pause before a search is sent, so a search that was not held back shows.
   await new Promise((resolve) => setTimeout(resolve, 400));
   expect(searches()).toHaveLength(1);

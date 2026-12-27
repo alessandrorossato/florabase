@@ -523,41 +523,46 @@ test("restores an existing session and recovers CSRF without a password", async 
       return jsonResponse({ csrf_token: "fresh-csrf" });
     return jsonResponse({ status: "ok" });
   });
+  const user = userEvent.setup();
   render(<App />);
 
-  expect(
-    await screen.findByText("Signed in as Florabase Owner"),
-  ).toBeInTheDocument();
-  const sidebar = screen.getByRole("complementary", {
+  const sidebar = await screen.findByRole("complementary", {
     name: "Application sidebar",
   });
   expect(within(sidebar).getByText("Florabase")).toBeInTheDocument();
   expect(
     within(sidebar).queryByRole("heading", { name: "Florabase" }),
   ).not.toBeInTheDocument();
-  expect(
-    within(sidebar).getByRole("button", { name: "Sign out" }),
-  ).toBeInTheDocument();
-  const footer = sidebar.querySelector(".wb-panel__footer");
-  expect(footer).toContainElement(
-    within(sidebar).getByRole("radiogroup", { name: "Appearance" }),
+  expect(sidebar.querySelector(".wb-panel__footer")).toBeNull();
+  const rail = within(sidebar).getByRole("navigation", { name: "Workspaces" });
+  const accountLink = within(rail).getByRole("link", { name: "Account" });
+  expect(accountLink).toHaveAttribute("href", "#/you");
+  expect(within(rail).getByRole("link", { name: "Settings" })).toHaveAttribute(
+    "href",
+    "#/settings-overview",
   );
-  expect(footer).toContainElement(
-    within(sidebar).getByRole("button", { name: "Sign out" }),
-  );
-  expect(
-    within(
-      within(sidebar).getByRole("navigation", { name: "Workspaces" }),
-    ).getByRole("link", { name: "Settings" }),
-  ).toHaveAttribute("href", "#/settings-overview");
   expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   expect(calls.slice(0, 2)).toEqual([
     "GET /api/v1/auth/session",
     "POST /api/v1/auth/csrf",
   ]);
+  // Signed-in name, theme and sign-out are reached via Account in the rail (#/you).
+  await user.click(accountLink);
+  expect(
+    await screen.findByText("Signed in as Florabase Owner"),
+  ).toBeInTheDocument();
+  const main = screen.getByRole("main", { name: "Workspace content" });
+  expect(
+    within(main).getByRole("radiogroup", { name: "Appearance" }),
+  ).toBeInTheDocument();
+  expect(
+    within(main).getByRole("button", { name: "Sign out" }),
+  ).toBeInTheDocument();
+  await user.click(within(main).getByRole("radio", { name: "Dark" }));
+  expect(document.documentElement).toHaveAttribute("data-appearance", "dark");
 });
 
-test("desktop rail opens workspaces; the panel hides and reopens without remounting the workspace", async () => {
+test("desktop rail opens workspaces; the panel hides and reopens on inner pages without remounting the workspace", async () => {
   window.history.replaceState(null, "", "#/dashboard");
   mockFetch((path) => {
     if (path.endsWith("/session")) return jsonResponse(session);
@@ -581,21 +586,32 @@ test("desktop rail opens workspaces; the panel hides and reopens without remount
       "aria-current",
       "page",
     );
-    // A rail item is a link: it opens that workspace's home and the panel follows it.
+    // A rail item opens that workspace's overview, which has no side panel.
     const explore = within(rail).getByRole("link", { name: "Explore" });
     await user.click(explore);
     expect(window.location.hash).toBe("#/explore");
-    const home = await screen.findByRole("heading", {
+    await screen.findByRole("heading", {
       name: "Explore",
       level: 1,
     });
     expect(dashboard).not.toBeInTheDocument();
     expect(explore).toHaveAttribute("aria-current", "page");
+    expect(shell).toHaveClass("wb-shell--collapsed");
     expect(
-      within(
-        screen.getByRole("navigation", { name: "Primary navigation" }),
-      ).getByRole("link", { name: "Botanical identities" }),
-    ).toHaveAttribute("href", "#/identities");
+      within(sidebar).queryByRole("button", { name: "Show panel" }),
+    ).toBeNull();
+    // Opening an inner page shows the side panel.
+    await user.click(
+      within(workspace).getAllByRole("link", {
+        name: /^Botanical identities/,
+      })[0],
+    );
+    expect(window.location.hash).toBe("#/identities");
+    const identitiesHeading = await screen.findByRole("heading", {
+      name: "Botanical identities",
+      level: 1,
+    });
+    expect(shell).not.toHaveClass("wb-shell--collapsed");
     // Hiding the panel keeps the workspace mounted and returns focus to the rail item.
     await user.click(
       within(sidebar).getByRole("button", { name: "Hide panel" }),
@@ -610,17 +626,17 @@ test("desktop rail opens workspaces; the panel hides and reopens without remount
     expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
       "true",
     );
-    // Following the rail item again reopens the panel on the same, still mounted page. A late
-    // render on a loaded runner can move focus, so activate the rail item itself and wait.
-    explore.focus();
-    await user.keyboard("{Enter}");
+    // Show panel in the rail reopens the panel on the same, still mounted page.
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Show panel" }),
+    );
     await waitFor(() => {
       expect(shell).not.toHaveClass("wb-shell--collapsed");
     });
-    expect(window.location.hash).toBe("#/explore");
-    expect(screen.getByRole("heading", { name: "Explore", level: 1 })).toBe(
-      home,
-    );
+    expect(window.location.hash).toBe("#/identities");
+    expect(
+      screen.getByRole("heading", { name: "Botanical identities", level: 1 }),
+    ).toBe(identitiesHeading);
     await user.click(
       within(sidebar).getByRole("button", { name: "Hide panel" }),
     );
@@ -677,7 +693,7 @@ test("keyboard login succeeds, clears the password, and stores no token", async 
   await user.type(password, "correct horse battery staple{Enter}");
 
   expect(
-    await screen.findByText("Signed in as Florabase Owner"),
+    await screen.findByRole("complementary", { name: "Application sidebar" }),
   ).toBeInTheDocument();
   const storedKeys = Array.from(
     { length: localStorage.length },
@@ -807,6 +823,11 @@ test("logout sends in-memory CSRF and clears authenticated UI", async () => {
   const user = userEvent.setup();
   render(<App />);
 
+  await user.click(
+    within(
+      await screen.findByRole("navigation", { name: "Workspaces" }),
+    ).getByRole("link", { name: "Account" }),
+  );
   await user.click(await screen.findByRole("button", { name: "Sign out" }));
   expect(
     await screen.findByRole("button", { name: "Sign in" }),
@@ -838,6 +859,11 @@ test("an already-expired logout safely clears local authenticated state", async 
   const user = userEvent.setup();
   render(<App />);
 
+  await user.click(
+    within(
+      await screen.findByRole("navigation", { name: "Workspaces" }),
+    ).getByRole("link", { name: "Account" }),
+  );
   await user.click(await screen.findByRole("button", { name: "Sign out" }));
   expect(
     await screen.findByRole("button", { name: "Sign in" }),
@@ -856,6 +882,11 @@ test("logout network failure retains explicit session state and actions", async 
   const user = userEvent.setup();
   render(<App />);
 
+  await user.click(
+    within(
+      await screen.findByRole("navigation", { name: "Workspaces" }),
+    ).getByRole("link", { name: "Account" }),
+  );
   await user.click(await screen.findByRole("button", { name: "Sign out" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     /server session may still be active/i,
@@ -3674,7 +3705,14 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     within(rail)
       .getAllByRole("link")
       .map((tab) => tab.querySelector(".wb-tab__label")?.textContent),
-  ).toEqual(["Today", "Collection", "Activity", "Explore", "Settings"]);
+  ).toEqual([
+    "Today",
+    "Collection",
+    "Activity",
+    "Explore",
+    "Account",
+    "Settings",
+  ]);
   expect(within(nav).queryByText("Maps")).not.toBeInTheDocument();
   const destinations = [
     "Today",
@@ -3892,8 +3930,8 @@ test.each(["invalid", "{}", "null"])(
   "Workbench tolerates a malformed panel preference %s",
   async (stored) => {
     localStorage.setItem("florabase.workbench.panel-collapsed.v1", stored);
-    // Today never shows the panel, so the preference is read on another page.
-    window.history.replaceState(null, "", "#/explore");
+    // Today and overview pages never show the panel, so the preference is read on an inner page.
+    window.history.replaceState(null, "", "#/identities");
     try {
       mockFetch((path) =>
         path.endsWith("/session")
