@@ -74,10 +74,10 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261226_0068",
+          "schema_revision": "20261227_0069",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "4c857538ac90878c7e3af44e40736bbde645f7bb1460f63dd2eaf843caa4e469",
+          "canonical_sha256": "2dc8d656c35c56aa883a3ab9165322394c2ba9abe414128e57cedfb7db0770c4",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
@@ -92,7 +92,7 @@
             },
             "application_settings": {
               "rows": 1,
-              "sha256": "38ead2d6f8fc5b712248c91d26ef5378999c08b5a64b6251730eb2ec5adfc32a"
+              "sha256": "33f51af15bc7061c331a975054a4af22d8cade58c3d5dbf0bd94c631a05b7577"
             },
             "attachments": {
               "rows": 3,
@@ -282,9 +282,13 @@
               "rows": 3,
               "sha256": "4dfc09fdc95d1ca5826195dd2c58818c940c44dd09469b322712e7ab02942db0"
             },
+            "schedule_routines": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
             "scheduled_activities": {
               "rows": 10,
-              "sha256": "4c25204160b8011d34ababd10b8e1c67321d7c4124dcf48764e3b2fbb4b3c769"
+              "sha256": "3b5d69418ed676e0174d69897d82776288a3a0bb416b959535705e6b17cdb4b6"
             },
             "seed_lots": {
               "rows": 31,
@@ -462,10 +466,10 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261226_0068",
+          "schema_revision": "20261227_0069",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "c9bb1991ff28b30d2e78d3fa8b2fd4e2285c9472b479b312a48e1a8d8439d7c3",
+          "canonical_sha256": "92fe813df12412b256a0e112a3ca12b0cfeb627a7af7c90d79766e264d11440f",
           "media_files": 34,
           "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
           "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
@@ -480,7 +484,7 @@
             },
             "application_settings": {
               "rows": 1,
-              "sha256": "38ead2d6f8fc5b712248c91d26ef5378999c08b5a64b6251730eb2ec5adfc32a"
+              "sha256": "33f51af15bc7061c331a975054a4af22d8cade58c3d5dbf0bd94c631a05b7577"
             },
             "attachments": {
               "rows": 32,
@@ -670,9 +674,13 @@
               "rows": 20,
               "sha256": "57423349725e090ca65e01c8977896c36105ba5f8acc80711a8bc01a187ec089"
             },
+            "schedule_routines": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
             "scheduled_activities": {
               "rows": 69,
-              "sha256": "ae74f59ed878f27ae1cefa914d196c356fc90545a0bcb9aa19a0c851c8e60dc0"
+              "sha256": "2c2ede514cce4b4b78e7c18bd34ae59bc43caaff3765cac8f1375d38e05414a9"
             },
             "seed_lots": {
               "rows": 429,

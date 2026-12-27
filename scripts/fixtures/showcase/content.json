@@ -329,6 +329,12 @@
   {"key": "d-22", "activity": "repot", "title": "Split the living stones pot?", "target": ["groups", "g-lith"], "due": "+45d"},
   {"key": "d-done-1", "activity": "water", "title": "Water the snake plant", "target": ["plants", "p-snake"], "due": "-8d", "status": "completed"},
   {"key": "d-done-2", "activity": "inspect", "title": "Olive cuttings: clean the tray", "target": ["locations", "prop"], "due": "-13d", "status": "completed"},
-  {"key": "d-done-3", "activity": "check_rooting", "title": "Pothos box, first look", "target": ["attempts", "t-poth-2"], "due": "-29d", "status": "completed"}
+  {"key": "d-done-3", "activity": "check_rooting", "title": "Pothos box, first look", "target": ["attempts", "t-poth-2"], "due": "-29d", "status": "completed"},
+  {"key": "r-01", "activity": "water", "title": "Water greenhouse bench", "target": ["locations", "greenhouse"], "due": "+0d", "notes": "Check soil moisture first", "routine": {"every": 4, "unit": "day", "counts_from": "done"}},
+  {"key": "r-02", "activity": "fertilize", "title": "Feed the monstera", "target": ["plants", "p-mon"], "due": "+2d", "notes": "Half dose, liquid", "routine": {"every": 2, "unit": "week", "counts_from": "done", "months": [3, 4, 5, 6, 7, 8, 9, 10]}},
+  {"key": "r-03", "activity": "inspect", "title": "Inspect hibiscus for pests", "target": ["plants", "p-hib"], "due": "+1d", "notes": "Undersides of the leaves", "routine": {"every": 1, "unit": "week", "counts_from": "planned"}},
+  {"key": "r-04", "activity": "water", "title": "Water African violets", "target": ["plants", "p-viol"], "due": "-1d", "notes": "Bottom water with lukewarm rainwater", "routine": {"every": 5, "unit": "day", "counts_from": "done"}},
+  {"key": "r-05", "activity": "prune", "title": "Trim dead fronds", "target": ["locations", "bog"], "due": "+10d", "routine": {"every": 1, "unit": "month", "counts_from": "planned"}},
+  {"key": "r-06", "activity": "treat", "title": "Preventive neem spray", "target": ["plants", "p-poth"], "due": "+7d", "notes": "Evening only, out of direct sun", "routine": {"every": 3, "unit": "week", "counts_from": "done", "months": [4, 5, 6, 7, 8, 9]}, "paused": true}
  ]
 }
