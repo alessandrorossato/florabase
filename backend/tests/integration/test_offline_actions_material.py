@@ -320,7 +320,7 @@ def test_move_decision_table_outcomes_and_refusals(
     )
     assert body["move_records"][0]["status"] == "already_there"
 
-    # 6. Mixed selection: movable + already_there + third place + inactive + missing -> partly_applied.
+    # 6. Mixed: movable + already_there + third place + inactive + missing -> partly_applied.
     status, _, body = _send(
         authenticated_browser,
         {
@@ -350,8 +350,10 @@ def test_move_decision_table_outcomes_and_refusals(
     database.expire_all()
     moved_plant = database.get(Plant, p_move.id)
     third_plant = database.get(Plant, p_third.id)
-    assert moved_plant is not None and moved_plant.location_id == loc_b.id
-    assert third_plant is not None and third_plant.location_id == loc_c.id
+    assert moved_plant is not None
+    assert moved_plant.location_id == loc_b.id
+    assert third_plant is not None
+    assert third_plant.location_id == loc_c.id
 
 
 def test_move_100_records_with_one_doubtful_and_a_to_b_to_c_in_order(
@@ -415,7 +417,8 @@ def test_move_100_records_with_one_doubtful_and_a_to_b_to_c_in_order(
     assert (status, second["outcome"]) == (200, "applied")
     database.expire_all()
     moved_zero = database.get(Plant, plants[0].id)
-    assert moved_zero is not None and moved_zero.location_id == loc_c.id
+    assert moved_zero is not None
+    assert moved_zero.location_id == loc_c.id
 
 
 def test_sowing_create_and_refusals_and_replay(
@@ -458,16 +461,14 @@ def test_sowing_create_and_refusals_and_replay(
         assert _count(database, OfflineAction) == 0
 
     # Valid sowing_create returns sowing_id and preserves sowing_date.
-    action = {
-        "type": "sowing_create",
-        "sowing": {
-            "seed_lot_id": str(lot.id),
-            "label": "Tray 1",
-            "sowing_date": DAY,
-            "location_id": str(good_loc.id),
-            "quantity": {"kind": "seed_count", "value": "20", "is_approximate": False},
-        },
+    sowing_data: dict[str, Any] = {
+        "seed_lot_id": str(lot.id),
+        "label": "Tray 1",
+        "sowing_date": DAY,
+        "location_id": str(good_loc.id),
+        "quantity": {"kind": "seed_count", "value": "20", "is_approximate": False},
     }
+    action: dict[str, Any] = {"type": "sowing_create", "sowing": sowing_data}
     status, headers, first = _send(authenticated_browser, action, key)
     assert status == 200, first
     assert "idempotency-replayed" not in headers
@@ -485,7 +486,7 @@ def test_sowing_create_and_refusals_and_replay(
     # Same key with different payload is refused.
     status, _, conflict = _send(
         authenticated_browser,
-        {"type": "sowing_create", "sowing": {**action["sowing"], "label": "Tray 2"}},
+        {"type": "sowing_create", "sowing": {**sowing_data, "label": "Tray 2"}},
         key,
     )
     assert (status, conflict["detail"]["code"]) == (409, "idempotency_key_conflict")
@@ -493,9 +494,10 @@ def test_sowing_create_and_refusals_and_replay(
     # A second sowing from the same seed lot succeeds without conflict.
     status, _, second = _send(
         authenticated_browser,
-        {"type": "sowing_create", "sowing": {**action["sowing"], "label": "Tray 2"}},
+        {"type": "sowing_create", "sowing": {**sowing_data, "label": "Tray 2"}},
     )
-    assert status == 200 and second["sowing_id"] != first["sowing_id"]
+    assert status == 200
+    assert second["sowing_id"] != first["sowing_id"]
 
     database.expire_all()
     stored = database.get(Sowing, UUID(first["sowing_id"]))
@@ -606,9 +608,9 @@ def test_germination_add_table_and_replay(
     ) == (409, "observation_date_exists", 6, first["observation_id"], "2026-12-15")
     database.expire_all()
     obs = database.get(GerminationObservation, UUID(first["observation_id"]))
-    assert obs is not None and obs.newly_germinated_count == 6 and obs.observed_on == date(
-        2026, 12, 15
-    )
+    assert obs is not None
+    assert obs.newly_germinated_count == 6
+    assert obs.observed_on == date(2026, 12, 15)
 
     # 5. Total above exact seed count -> 409 observations_exceed_seeds with counts.
     status, _, over = _send(
