@@ -13,6 +13,10 @@ to know.
   release. Florabase still writes and checks a backup of the database before changing it, and undoes everything
   if a step fails. If the database is too old, the log names the release to go through first.
 - **Shorter side panel and Account in the rail (`SHELL-NAV-002`):** on computers and tablets, workspace **Overview** pages (Collection, Activity, Explore, Settings) and **Account** (`#/you`) no longer repeat links in a side panel; inner pages keep a narrower, shorter side panel with Search, the workspace name and a **Hide panel** icon button, and section links, with **Show panel** in the rail whenever hidden. **Account** sits in the rail just above **Settings** and opens **You and this app** for the signed-in name, light/dark **Appearance**, and **Sign out**.
+- **The Journal is easier to use.** The same care given to several plants on one day is one row, such as "Watered 4
+  plants", that opens into its entries. A menu on every entry edits it, plans a follow-up, opens its record or
+  deletes it, and one action undoes a whole bulk care. Diary and Everything can be limited to dates, and a line at
+  the top records a note, care or a photo at once. In the Android app the dates need a server with this release.
 
 ## v0.1.0-beta.19 — 2026-12-27
 

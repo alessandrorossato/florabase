@@ -2,6 +2,20 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-27 — `JOURNAL-TIMELINE-002`: actions, care groups and dates in the Journal
+
+- On `feat/journal-timeline-002` (Neon), `-2` and `-3` (reviews) from main `fb488edd`; no migration.
+- `GET /api/v1/history` returns `batch_id` on Events and accepts `occurred_from` and `occurred_to`, applied before count and
+  pages. A month or a year counts as its whole period; an entry without a date uses its UTC recorded day.
+- The Journal groups the same care of one day on the loaded page, reuses the entry form of the record Journal, and
+  keeps date ranges in the address but out of Saved Views. Earlier `year` links work as before.
+- First review: dates work on the offline copy, a group counts plants and not entries, the undo text says that it covers
+  the whole batch, and the focus moves to the result message. Second review: the server announces the dates as
+  the `history-dates` capability, because an older server ignores them and an Android app would show every entry.
+- Left open: the date chip shows an ISO date, Everything still has the Year filter beside Dates, a From after To gives an
+  empty list without a reason, and a separate watering joins the group and hides its undo.
+- Not covered: a real Android phone. `JOURNAL-TIMELINE-002` is `best-effort`; for operator review.
+
 ## 2026-12-27 — Batch `beta20-b`: updates that skip releases, a shorter side panel
 
 - Second beta.20 batch from main `fb488edd`: `feat/shell-nav-002`, and `feat/multi-release-upgrade-2`, which contains it
