@@ -394,24 +394,18 @@ describe("DemoExperience", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("hides sign-out, create actions and owner-only settings in WorkbenchShell demo mode", () => {
+  it("hides create actions and owner-only settings in WorkbenchShell demo mode while keeping Account (#/you)", () => {
     render(
       <WorkbenchShell
         section="settings"
         hash="#/settings"
-        signedInAs="Demo visitor"
-        signingOut={false}
-        signOutDisabled
         demoReadOnly
-        onSignOut={vi.fn()}
         onNavigate={vi.fn()}
       >
         <main>Demo body</main>
       </WorkbenchShell>,
     );
 
-    expect(screen.getByText("Demo visitor (read-only)")).toBeInTheDocument();
-    expect(screen.queryByText(/Signed in as/i)).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Sign out/i }),
     ).not.toBeInTheDocument();
@@ -422,12 +416,20 @@ describe("DemoExperience", () => {
       screen.queryByRole("button", { name: /New record/i }),
     ).not.toBeInTheDocument();
 
-    // Owner-only settings links are hidden while safe links remain visible.
+    const railNav = screen.getByRole("navigation", { name: "Workspaces" });
     expect(
-      screen.queryByRole("link", { name: "Account" }),
+      within(railNav).getByRole("link", { name: "Account" }),
+    ).toHaveAttribute("href", "#/you");
+
+    // Owner-only settings links are hidden in the panel while safe links remain visible.
+    const panelNav = screen.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+    expect(
+      within(panelNav).queryByRole("link", { name: "Account" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "Import / Export" }),
+      within(panelNav).queryByRole("link", { name: "Import / Export" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "QR destination" }),
@@ -442,7 +444,7 @@ describe("DemoExperience", () => {
       "Printing and labels",
       "Import and export",
     ])
-      expect(screen.queryByText(group)).not.toBeInTheDocument();
+      expect(within(panelNav).queryByText(group)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Help" })).toBeInTheDocument();
   });
 

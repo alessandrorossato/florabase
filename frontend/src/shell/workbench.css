@@ -32,7 +32,7 @@
 
   .application-shell.wb-shell {
     --wb-rail: 5rem;
-    --wb-panel: 17rem;
+    --wb-panel: 14rem;
     --sidebar-width: calc(var(--wb-rail) + var(--wb-panel));
   }
   .application-shell.wb-shell--collapsed {
@@ -131,48 +131,52 @@
   .wb-shell--collapsed .wb-rail__search {
     display: flex;
   }
-  /* UI-POLISH-004: collapsing the panel must not move the rail. The search button floats in
-   the free space just above Settings (always the last tab, 3.5rem tall) instead of being
-   inserted above Record. On short windows that space is too small, so it follows the tabs. */
-  @media (min-width: 48.0625rem) and (min-height: 36rem) {
+  /* UI-POLISH-004 / SHELL-NAV-002: collapsing the panel must not move the rail. Search and
+   Show panel float in the free space above Account and Settings (two 3.5rem utility items at
+   the bottom of the rail). On short windows that space is too small, so they follow the tabs. */
+  @media (min-width: 48.0625rem) and (min-height: 40rem) {
     .wb-shell .wb-rail {
       position: relative;
     }
     .wb-shell--collapsed .wb-rail:not(:has(.wb-connection)) .wb-rail__search {
       position: absolute;
       inset-inline: var(--space-2);
-      inset-block-end: calc(var(--space-3) + 3.5rem + var(--space-1));
+      inset-block-end: calc(var(--space-3) + 7rem + 2 * var(--space-1));
     }
     /* "Show panel" floats above Search in the same free space. */
     .wb-shell .wb-rail:not(:has(.wb-connection)) .wb-rail__show {
       position: absolute;
       inset-inline: var(--space-2);
       inset-block-end: calc(
-        var(--space-3) + 3.5rem + var(--control-height-touch) + 2 *
-          var(--space-1)
+        var(--space-3) + 7rem + var(--control-height-touch) + 3 * var(--space-1)
       );
     }
-    .wb-shell .wb-tab--utility {
+    .wb-shell .wb-tab--utility,
+    .wb-shell .wb-tab--utility + .wb-tab {
       block-size: 3.5rem;
     }
   }
   /* With the connection indicator under Settings the same space starts at a taller window. */
-  @media (min-width: 48.0625rem) and (min-height: 40rem) {
+  @media (min-width: 48.0625rem) and (min-height: 44rem) {
     .wb-shell--collapsed .wb-rail:has(.wb-connection) .wb-rail__search {
       position: absolute;
       inset-inline: var(--space-2);
-      inset-block-end: calc(var(--space-3) + 7rem + 2 * var(--space-1));
+      inset-block-end: calc(var(--space-3) + 10.5rem + 3 * var(--space-1));
     }
     .wb-shell .wb-rail:has(.wb-connection) .wb-rail__show {
       position: absolute;
       inset-inline: var(--space-2);
       inset-block-end: calc(
-        var(--space-3) + 7rem + var(--control-height-touch) + 3 * var(--space-1)
+        var(--space-3) + 10.5rem + var(--control-height-touch) + 4 *
+          var(--space-1)
       );
+    }
+    .wb-shell .wb-connection__button {
+      block-size: 3.5rem;
     }
   }
   /* A shorter window, such as a phone held sideways: the rail scrolls, nothing overlaps. */
-  @media (min-width: 48.0625rem) and (max-height: 39.99rem) {
+  @media (min-width: 48.0625rem) and (max-height: 43.99rem) {
     .wb-shell .wb-rail {
       overflow-y: auto;
       scrollbar-width: thin;
@@ -190,7 +194,7 @@
       inset-inline-start: calc(var(--wb-rail) + var(--space-3));
     }
   }
-  /* Tablet only (SHELL-NAV-001): opens the panel that starts closed there. */
+  /* Rail button that reopens the panel when hidden on computer or tablet (SHELL-NAV-002). */
   .wb-shell .wb-rail__show {
     white-space: normal;
   }
@@ -285,7 +289,7 @@
     display: flex;
     flex-direction: column;
     min-block-size: 0;
-    padding: var(--space-4) var(--space-3) var(--space-3);
+    padding: var(--space-3);
     overflow-y: auto;
     color: var(--text);
     background: var(--surface);
@@ -369,28 +373,33 @@
     white-space: nowrap;
   }
   .wb-shell .wb-panel__header {
-    margin: var(--space-6) var(--space-2) var(--space-3);
-  }
-  .wb-shell .wb-panel__eyebrow {
-    margin: 0;
-    color: var(--text-muted);
-    font: var(--type-eyebrow);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin: var(--space-3) var(--space-1) var(--space-2);
   }
   .wb-shell .wb-panel__title {
-    margin: var(--space-1) 0 var(--space-1);
+    margin: 0;
     color: var(--text);
     font-family: var(--font-botanical);
-    font-size: 1.625rem;
+    font-size: 1.375rem;
     font-weight: 500;
-    line-height: 1.1;
+    line-height: 1.15;
     letter-spacing: -0.01em;
   }
-  .wb-panel__summary {
-    margin: 0;
+  .wb-shell .wb-collapse {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.25rem;
+    min-block-size: 2.25rem;
+    padding: 0;
     color: var(--text-muted);
-    font: var(--type-small);
+  }
+  .wb-shell .wb-collapse:hover {
+    color: var(--text);
   }
   .wb-shell .wb-links,
   .wb-shell .wb-sublinks {
@@ -410,9 +419,9 @@
   .wb-shell .wb-link {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    min-block-size: var(--control-height);
-    padding: 0 var(--space-3);
+    gap: var(--space-2);
+    min-block-size: 2.25rem;
+    padding: 0 var(--space-2);
     color: var(--text);
     background: transparent;
     border: 0;
@@ -425,18 +434,28 @@
   }
   .wb-shell .wb-sublinks {
     margin: 2px 0 var(--space-1);
-    padding-inline-start: 2.25rem;
+    padding-inline-start: 2rem;
     min-inline-size: 0;
   }
   .wb-shell .wb-sublink {
     display: flex;
     align-items: center;
-    min-block-size: var(--control-height-compact);
-    padding: 0 var(--space-3);
+    min-block-size: 2rem;
+    padding: 0 var(--space-2);
     color: var(--text-muted);
     border-radius: var(--radius-small);
     font: var(--type-small);
     text-decoration: none;
+  }
+  @media (pointer: coarse) {
+    .wb-shell .wb-link,
+    .wb-shell .wb-sublink {
+      min-block-size: var(--control-height-touch);
+    }
+    .wb-shell .wb-collapse {
+      min-inline-size: var(--control-height-touch);
+      min-block-size: var(--control-height-touch);
+    }
   }
   .wb-shell :is(.wb-link, .wb-sublink):hover {
     color: var(--text);
@@ -452,14 +471,8 @@
   .wb-shell .wb-sublink[aria-current="page"] {
     font-weight: 600;
   }
-  /* Recent: a quieter link group below the sections. */
-  .wb-group {
-    margin-block-start: var(--space-4);
-    padding-block-start: var(--space-3);
-    border-block-start: 1px solid var(--border);
-  }
   .wb-group__title {
-    margin: 0 var(--space-3) var(--space-1);
+    margin: 0 var(--space-2) var(--space-1);
     color: var(--text-muted);
     font: var(--type-eyebrow);
     letter-spacing: 0.08em;
@@ -468,85 +481,6 @@
   /* Collection and Settings show their pages by group; the phone strip keeps one line of links. */
   .wb-link-group {
     margin-block-start: var(--space-3);
-  }
-  .wb-group ul {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .wb-group li {
-    min-inline-size: 0;
-  }
-  .wb-group a {
-    display: grid;
-    align-content: center;
-    min-block-size: var(--control-height-compact);
-    padding: var(--space-1) var(--space-3);
-    color: var(--text);
-    border-radius: var(--radius-small);
-    text-decoration: none;
-  }
-  .wb-group a:hover {
-    background: var(--surface-hover);
-  }
-  .wb-group__more {
-    min-block-size: var(--control-height-compact);
-    margin: var(--space-1) 0 0;
-    padding: 0 var(--space-3);
-    color: var(--primary);
-    font: var(--type-small);
-    font-weight: 600;
-  }
-  .wb-group__name {
-    overflow: hidden;
-    font: var(--type-small);
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .wb-group__detail {
-    overflow: hidden;
-    color: var(--text-muted);
-    font: var(--type-label);
-    font-weight: 400;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .wb-shell .wb-panel__footer {
-    display: grid;
-    gap: var(--space-2);
-    margin-block-start: auto;
-    padding: var(--space-3) var(--space-2) 0;
-    border-block-start: 1px solid var(--border);
-  }
-  .wb-account {
-    margin: 0;
-    color: var(--text-muted);
-    font: var(--type-small);
-  }
-  .wb-account strong {
-    color: var(--text);
-    font-weight: 600;
-  }
-  .wb-panel__footer-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .wb-panel__footer-actions > *,
-  .wb-panel__footer-actions .control-icon-button__label {
-    white-space: nowrap;
-    overflow-wrap: normal;
-  }
-  .wb-shell .wb-collapse {
-    margin-inline-start: auto;
-  }
-  .wb-shell .wb-sign-out {
-    inline-size: 100%;
   }
 
   /* Create menu popover (portalled to body, so not under .wb-shell). */
@@ -691,11 +625,10 @@
     white-space: nowrap;
   }
 
-  /* Tablet: a narrower panel keeps content width close to the previous sidebar. */
+  /* Tablet: a slightly narrower rail leaves more room for content. */
   @media (min-width: 48.01rem) and (max-width: 75rem) {
     .application-shell.wb-shell {
       --wb-rail: 4.75rem;
-      --wb-panel: 15rem;
     }
   }
 
@@ -803,8 +736,6 @@
     }
     .wb-shell .wb-panel__tools,
     .wb-shell .wb-panel__header,
-    .wb-shell .wb-panel__footer,
-    .wb-shell .wb-panel .wb-group,
     .wb-shell .wb-sections .wb-sublinks {
       display: none;
     }

@@ -24,8 +24,8 @@ When you open your Florabase web address in a browser, the sign-in screen appear
 <!-- TODO(DOC-04 screenshot): Sign-in screen, empty form, highlight Login name, Password and Sign in button -->
 
 Once signed in, Florabase opens on **Today**. Your session stays active in the browser until you
-click **Sign out** in the bottom-left panel footer of any page except **Today** and **Record** (on a phone, tap the person button at the top
-right, then **Sign out**).
+open **Account** in the left rail (or tap the person button at the top right on a phone) and click
+**Sign out**.
 
 ## How the app is laid out
 
@@ -76,12 +76,16 @@ Florabase uses a workspace layout called the **Workbench**:
 
     Each setting says where it applies: **This browser**, **This device** (Android app), **This
     server** (everyone who uses it), or **Your account**.
-- **You and this app** (the person button at the top right on a phone; on a tablet the first link in
-  **Settings**): whether the app is connected, what waits to be sent, light or dark, reminders in the
-  Android app, all settings, help and **Sign out**. A number on the button counts entries waiting to
-  be sent, and a small sign on it means there is no connection.
-- **Side panel**: beside the rail on a computer. On a tablet it starts closed: **Show panel** in the
-  rail opens it and **Hide panel** closes it.
+- **Account** (`You and this app`, just above **Settings** in the rail on a computer or tablet, or
+  the person button at the top right on a phone): who is signed in, whether the app is connected,
+  what waits to be sent, light or dark **Appearance**, reminders in the Android app, **All
+  settings**, **Help** and **Sign out**. On a phone, a number on the button counts entries waiting
+  to be sent and a small sign on it means there is no connection; on a computer or tablet the
+  connection indicator sits below **Settings** in the rail.
+- **Side panel**: beside the rail on inner pages (not on **Today**, **Record**, **Account**,
+  record detail pages, or workspace **Overview** pages). Use the **Hide panel** button beside the
+  workspace name to close it and **Show panel** in the rail to open it again; on a tablet it starts
+  closed.
 - **Quick actions in the rail and panel**:
   - **+ Record** (in the rail on desktop, the bottom bar centre button on mobile, or press `N`):
     opens **What do you want to record?** (`#/record`), the single entry point for new material

@@ -7,7 +7,6 @@ import {
   lazy,
   Suspense,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -18,7 +17,6 @@ import {
 import { useAppearance } from "../appearance/theme";
 import { Icon } from "../components/Icon";
 import { isFreshDirectoryNavigation } from "../components/recordNavigation";
-import { ThemeControl } from "../components/ThemeControl";
 import { useMediaQuery } from "../components/useMediaQuery";
 import { TABLET_QUERY } from "../components/usePhoneWidth";
 import { CommandPalette } from "./CommandPalette";
@@ -30,7 +28,6 @@ import { requestNativeScan } from "../mobile/scanRequest";
 import { syncSystemBars } from "../mobile/systemBars";
 import {
   currentLink,
-  destinationOfHash,
   isRecordSection,
   isWorkspaceHome,
   phoneBarWorkspaces,
@@ -38,6 +35,7 @@ import {
   workspaceOf,
   workspaces,
   visibleWorkspace,
+  youPage,
   type Destination,
   type Section,
   type Workspace,
@@ -193,83 +191,17 @@ function WorkspaceLinks({
   );
 }
 
-/** A labelled list of plain links (Recent) inside the panel. */
-function LinkGroup({
-  label,
-  items,
-  follow,
-  limit,
-  moreLabel,
-}: {
-  label: string;
-  items: { key: string; href: string; name: string; detail?: string }[];
-  follow: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
-  /** Show this many, then a disclosure for the rest (accounts with many items). */
-  limit?: number;
-  moreLabel?: (count: number) => string;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const listId = useId();
-  if (!items.length) return null;
-  const capped = limit !== undefined && items.length > limit;
-  const shown = capped && !expanded ? items.slice(0, limit) : items;
-  return (
-    <nav className="wb-group" aria-label={label}>
-      <p className="wb-group__title" aria-hidden="true">
-        {label}
-      </p>
-      <ul id={listId}>
-        {shown.map((item) => (
-          <li key={item.key}>
-            <a
-              href={item.href}
-              onClick={(event) => {
-                follow(event, item.href);
-              }}
-            >
-              <span className="wb-group__name">{item.name}</span>
-              {item.detail && (
-                <span className="wb-group__detail">{item.detail}</span>
-              )}
-            </a>
-          </li>
-        ))}
-      </ul>
-      {capped && (
-        <button
-          type="button"
-          className="button--quiet wb-group__more"
-          aria-expanded={expanded}
-          aria-controls={listId}
-          onClick={() => {
-            setExpanded((value) => !value);
-          }}
-        >
-          {expanded
-            ? t("workbenchShell.showFewer")
-            : (moreLabel?.(items.length) ??
-              t("workbenchShell.showAll", { length: String(items.length) }))}
-        </button>
-      )}
-    </nav>
-  );
-}
-
 /**
  * Florabase Next Workbench shell. A rail of workspaces (navigation links: each opens its
- * workspace's page) and a context panel with global tools, the current workspace's sections
- * and the account. Below 48rem the rail becomes a header with a section strip plus a bottom
- * bar of workspaces. Routes, history and the page content are owned by App.
+ * workspace's page) and a context panel with search and the current workspace's sections.
+ * Below 48rem the rail becomes a header with a section strip plus a bottom bar of workspaces.
+ * Routes, history and the page content are owned by App.
  */
 export function WorkbenchShell({
   section,
   hash,
   page = { section, hash },
-  signedInAs,
-  signingOut,
-  signOutDisabled = false,
   demoReadOnly = false,
-  onSignOut,
   onNavigate,
   connection,
   children,
@@ -278,11 +210,7 @@ export function WorkbenchShell({
   hash: string;
   /** The page still on screen while the one in the address loads (ASYNC-STATE-001). */
   page?: { section: Section; hash: string };
-  signedInAs: string;
-  signingOut: boolean;
-  signOutDisabled?: boolean;
   demoReadOnly?: boolean;
-  onSignOut: () => void;
   onNavigate: (href: string) => void;
   connection?: Connection;
   children: ReactNode;
@@ -297,35 +225,15 @@ export function WorkbenchShell({
   );
   const hasPanel = !(
     page.section === "dashboard" ||
+    isWorkspaceHome(page.section) ||
+    page.section === "settings-overview" ||
+    page.section === "you" ||
     isRecordSection(page.section) ||
     recordPagePattern.test(page.hash)
   );
   const pageHash = page.hash;
   const collapsed = !hasPanel || (tablet ? !tabletOpen : storedCollapsed);
   const savedViews = useSavedViewLinks();
-  // Recently opened section-level destinations in this session (never records,
-  // never stored). Updated while rendering when the route changes.
-  const [recentState, setRecentState] = useState<{
-    hash: string;
-    items: { label: string; href: string }[];
-  }>({ hash: "", items: [] });
-  if (recentState.hash !== hash) {
-    const entry = destinationOfHash(hash);
-    setRecentState({
-      hash,
-      items: entry
-        ? [
-            { label: entry.label, href: entry.href },
-            ...recentState.items.filter((item) => item.href !== entry.href),
-          ].slice(0, 6)
-        : recentState.items,
-    });
-  }
-  const currentHref = destinationOfHash(hash)?.href;
-  const recent = recentState.items
-    .filter((item) => item.href !== currentHref)
-    .slice(0, 4)
-    .map((item) => ({ key: item.href, href: item.href, name: item.label }));
   const [paletteOpen, setPaletteOpen] = useState(false);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const railSearch = useRef<HTMLButtonElement>(null);
@@ -570,7 +478,8 @@ export function WorkbenchShell({
 
   /** The button that opened the panel goes away, so the panel's current link takes the focus. */
   function showPanel() {
-    setTabletOpen(true);
+    if (tablet) setTabletOpen(true);
+    else setCollapsed(false);
     window.setTimeout(() => {
       const links = strip.current;
       (
@@ -590,15 +499,12 @@ export function WorkbenchShell({
   );
   /** "page" on the workspace's own page, "true" on one of its other pages (UX-01). */
   const currentOf = (id: WorkspaceId) =>
-    !placed || id !== routeWorkspace.id
+    !placed || section === "you" || id !== routeWorkspace.id
       ? undefined
       : pageOfHash(hash) === workspaceHref(id)
         ? ("page" as const)
         : true;
   const visiblePanel = visibleWorkspace(panel, demoReadOnly);
-  const accountLabel = demoReadOnly
-    ? `${signedInAs} (read-only)`
-    : t("workbenchShell.signedInAs", { signedInAs });
   // Phone bar: Today, Collection, Record, Activity and Explore; Settings is behind the person button.
   const barWorkspaces = workspaces.filter((workspace) =>
     phoneBarWorkspaces.includes(workspace.id),
@@ -687,30 +593,41 @@ export function WorkbenchShell({
               const href = workspaceHref(workspace.id);
               const current = currentOf(workspace.id);
               return (
-                <a
-                  key={workspace.id}
-                  ref={(element) => {
-                    railLinks.current[workspace.id] = element;
-                  }}
-                  href={href}
-                  aria-current={current}
-                  className={`wb-tab${current ? " wb-tab--here" : ""}${workspace.id === "settings" ? " wb-tab--utility" : ""}`}
-                  onClick={(event) => {
-                    if (!plainClick(event)) return;
-                    // Today never shows the panel, so it leaves the preference alone; on a
-                    // tablet only "Show panel" opens it.
-                    if (workspace.id !== "today" && !tablet)
-                      setCollapsed(false);
-                    follow(event, href);
-                  }}
-                >
-                  <Icon name={workspace.icon} shell />
-                  <span className="wb-tab__label">{workspace.label}</span>
-                </a>
+                <Fragment key={workspace.id}>
+                  {workspace.id === "settings" && (
+                    <a
+                      href={youPage.href}
+                      aria-current={section === "you" ? "page" : undefined}
+                      className={`wb-tab wb-tab--utility${section === "you" ? " wb-tab--here" : ""}`}
+                      onClick={(event) => {
+                        follow(event, youPage.href);
+                      }}
+                    >
+                      <Icon name={youPage.icon} shell />
+                      <span className="wb-tab__label">
+                        {t("navigation.account")}
+                      </span>
+                    </a>
+                  )}
+                  <a
+                    ref={(element) => {
+                      railLinks.current[workspace.id] = element;
+                    }}
+                    href={href}
+                    aria-current={current}
+                    className={`wb-tab${current ? " wb-tab--here" : ""}`}
+                    onClick={(event) => {
+                      follow(event, href);
+                    }}
+                  >
+                    <Icon name={workspace.icon} shell />
+                    <span className="wb-tab__label">{workspace.label}</span>
+                  </a>
+                </Fragment>
               );
             })}
           </nav>
-          {/* After the tabs in reading order; drawn just above Settings (workbench.css). */}
+          {/* After the tabs in reading order; drawn just above Account and Settings (workbench.css). */}
           <button
             type="button"
             ref={railSearch}
@@ -722,7 +639,7 @@ export function WorkbenchShell({
           >
             <Icon name="search" shell />
           </button>
-          {tablet && hasPanel && collapsed && (
+          {hasPanel && collapsed && (
             <button
               type="button"
               className="wb-rail__show"
@@ -788,9 +705,15 @@ export function WorkbenchShell({
             </button>
           </div>
           <header className="wb-panel__header">
-            <p className="wb-panel__eyebrow">{t("workbenchShell.youAreIn")}</p>
             <p className="wb-panel__title">{panel.label}</p>
-            <p className="wb-panel__summary">{panel.summary}</p>
+            <button
+              type="button"
+              className="button--quiet wb-collapse"
+              aria-label={t("workbenchShell.hidePanel")}
+              onClick={hidePanel}
+            >
+              <Icon name="panel-close" />
+            </button>
           </header>
           <nav
             ref={strip}
@@ -804,36 +727,6 @@ export function WorkbenchShell({
               follow={follow}
             />
           </nav>
-          <LinkGroup
-            label={t("workbenchShell.recent")}
-            items={recent}
-            follow={follow}
-          />
-          <footer className="wb-panel__footer">
-            <p className="wb-account">{accountLabel}</p>
-            <div className="wb-panel__footer-actions">
-              <ThemeControl />
-              <button
-                type="button"
-                className="button--quiet wb-collapse"
-                onClick={hidePanel}
-              >
-                {t("workbenchShell.hidePanel")}
-              </button>
-            </div>
-            {!demoReadOnly && (
-              <button
-                type="button"
-                className="button--secondary wb-sign-out"
-                disabled={signingOut || signOutDisabled}
-                onClick={onSignOut}
-              >
-                {signingOut
-                  ? t("workbenchShell.signingOut")
-                  : t("workbenchShell.signOut")}
-              </button>
-            )}
-          </footer>
         </div>
       </aside>
 
