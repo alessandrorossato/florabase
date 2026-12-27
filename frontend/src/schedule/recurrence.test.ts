@@ -39,33 +39,27 @@ interface ExpectedCase {
   expected: string[];
 }
 
-const fixturesPath = resolve(
-  __dirname,
-  "../../../backend/tests/fixtures/schedule/recurrence_cases.json",
-);
+const fixturesPath = resolve(__dirname, "./recurrence_cases.json");
 const cases = JSON.parse(readFileSync(fixturesPath, "utf-8")) as {
   next_occurrence: NextCase[];
   expected_occurrences: ExpectedCase[];
 };
 
 describe("schedule recurrence (shared fixture table with backend)", () => {
-  it.each(cases.next_occurrence)(
-    "nextOccurrence: $name",
-    (c: NextCase) => {
-      expect(
-        nextOccurrence({
-          every: c.every,
-          unit: c.unit,
-          counts_from: c.counts_from,
-          months: c.months,
-          ends_on: c.ends_on,
-          anchor_day: c.anchor_day,
-          planned_for: c.planned_for,
-          done_on: c.done_on,
-        }),
-      ).toBe(c.expected);
-    },
-  );
+  it.each(cases.next_occurrence)("nextOccurrence: $name", (c: NextCase) => {
+    expect(
+      nextOccurrence({
+        every: c.every,
+        unit: c.unit,
+        counts_from: c.counts_from,
+        months: c.months,
+        ends_on: c.ends_on,
+        anchor_day: c.anchor_day,
+        planned_for: c.planned_for,
+        done_on: c.done_on,
+      }),
+    ).toBe(c.expected);
+  });
 
   it.each(cases.expected_occurrences)(
     "expectedOccurrences: $name",

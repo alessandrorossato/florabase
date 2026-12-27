@@ -32,6 +32,7 @@ import { ScheduleTargetPicker } from "./ScheduleTargetPicker";
 import { UnifiedTargetPicker } from "./UnifiedTargetPicker";
 import {
   activityLabels,
+  compatibleEventKinds,
   localDay,
   targetHref,
   targetLabels,
@@ -52,34 +53,6 @@ export interface ScheduleDialogState {
   key?: string;
 }
 
-const BETA19_EVENT_KINDS: Partial<Record<ActivityKind, ScheduleEvent["kind"][]>> =
-  {
-    repot: ["repotting"],
-    move: ["movement"],
-    inspect: ["observation"],
-    follow_up: ["observation", "other"],
-  };
-
-const ALL_EVENT_KINDS: Partial<Record<ActivityKind, ScheduleEvent["kind"][]>> = {
-  water: ["watering"],
-  fertilize: ["feeding"],
-  repot: ["repotting"],
-  prune: ["pruning"],
-  treat: ["treatment"],
-  move: ["movement"],
-  inspect: ["observation"],
-  follow_up: ["observation", "other"],
-};
-
-const LOCATION_CARE_KINDS: Partial<
-  Record<ActivityKind, ScheduleEvent["kind"]>
-> = {
-  water: "watering",
-  fertilize: "feeding",
-  prune: "pruning",
-  treat: "treatment",
-};
-
 const ORDERED_ACTIVITY_KINDS: ActivityKind[] = [
   "water",
   "fertilize",
@@ -99,25 +72,6 @@ const BETA19_ACTIVITY_KINDS: ActivityKind[] = ORDERED_ACTIVITY_KINDS.filter(
 );
 
 const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
-
-export function compatibleEventKinds(
-  item: Activity | null,
-  supportsRoutines: boolean,
-  lookOnly: boolean,
-): ScheduleEvent["kind"][] {
-  if (!item?.target || item.target.lifecycle !== "active") return [];
-  if (item.target.kind === "plant" || item.target.kind === "plant_group") {
-    const map = supportsRoutines ? ALL_EVENT_KINDS : BETA19_EVENT_KINDS;
-    return (map[item.activity_kind] ?? []).filter(
-      (kind) => !lookOnly || kind !== "movement",
-    );
-  }
-  if (supportsRoutines && item.target.kind === "location") {
-    const locKind = LOCATION_CARE_KINDS[item.activity_kind];
-    return locKind ? [locKind] : [];
-  }
-  return [];
-}
 
 function sameMonthSet(
   a: readonly number[] | null | undefined,
@@ -208,9 +162,7 @@ export function ActivityDialog({
     existingRoutine?.counts_from ?? "done",
   );
   const [months, setMonths] = useState<number[]>(() =>
-    existingRoutine?.months
-      ? [...existingRoutine.months]
-      : [...ALL_MONTHS],
+    existingRoutine?.months ? [...existingRoutine.months] : [...ALL_MONTHS],
   );
   const [hasEndDate, setHasEndDate] = useState(
     Boolean(existingRoutine?.ends_on),
@@ -369,7 +321,9 @@ export function ActivityDialog({
               const trimmedTitle = title.trim();
               const basePayload: ScheduleWrite = {
                 activity_kind: kind,
-                title: trimmedTitle || (supportsRoutines ? null : activityLabels[kind]),
+                title:
+                  trimmedTitle ||
+                  (supportsRoutines ? null : activityLabels[kind]),
                 due_on: due,
                 notes: notes.trim() || null,
                 target: activeTarget
@@ -462,8 +416,15 @@ export function ActivityDialog({
                   </div>
 
                   <div className="schedule-plan-section">
-                    <label className="schedule-plan-label" htmlFor="schedule-when-input">
+                    <label
+                      className="schedule-plan-label"
+                      htmlFor="schedule-when-input"
+                    >
                       {t("scheduleScreen.when")}
+                      <span className="sr-only">
+                        {" "}
+                        ({t("scheduleScreen.dueDate")})
+                      </span>
                     </label>
                     <div className="schedule-when-row">
                       <input
@@ -558,7 +519,7 @@ export function ActivityDialog({
                             />
                           </label>
                           <select
-                            aria-label="Repeat unit"
+                            aria-label={t("scheduleScreen.repeatUnit")}
                             value={unit}
                             onChange={(e) => {
                               setUnit(e.target.value as RoutineUnit);
@@ -626,9 +587,12 @@ export function ActivityDialog({
                           >
                             {ALL_MONTHS.map((m) => {
                               const active = months.includes(m);
-                              const label = formatDate(new Date(2026, m - 1, 1), {
-                                month: "short",
-                              });
+                              const label = formatDate(
+                                new Date(2026, m - 1, 1),
+                                {
+                                  month: "short",
+                                },
+                              );
                               return (
                                 <button
                                   key={m}
@@ -720,9 +684,12 @@ export function ActivityDialog({
                     <input
                       maxLength={255}
                       value={title}
-                      placeholder={t("scheduleScreen.optionalTitlePlaceholder", {
-                        kind: activityLabels[kind],
-                      })}
+                      placeholder={t(
+                        "scheduleScreen.optionalTitlePlaceholder",
+                        {
+                          kind: activityLabels[kind],
+                        },
+                      )}
                       onChange={(e) => {
                         setTitle(e.target.value);
                       }}

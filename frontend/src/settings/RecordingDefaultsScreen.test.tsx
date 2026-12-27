@@ -90,7 +90,7 @@ test("Activity group saves schedule Done default and growing season months", asy
   const user = userEvent.setup();
   show();
   const toggle = await screen.findByRole("checkbox", {
-    name: /Record in Journal on Done/i,
+    name: /Log in Journal on Done/i,
   });
   expect(toggle).toBeChecked();
   await user.click(toggle);
@@ -210,7 +210,7 @@ test("the read-only demo cannot change them", async () => {
   expect(await currency()).toBeDisabled();
   expect(await template()).toBeDisabled();
   expect(
-    screen.getByRole("checkbox", { name: /Record in Journal on Done/i }),
+    screen.getByRole("checkbox", { name: /Log in Journal on Done/i }),
   ).toBeDisabled();
   expect(screen.queryByRole("button", { name: /^Save /i })).toBeNull();
   for (const chip of screen.getAllByRole("button")) {

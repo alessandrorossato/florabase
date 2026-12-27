@@ -78,8 +78,7 @@ function civilFromDays(z: number): CivilDate {
       365,
   );
   const y = yoe + era * 400;
-  const doy =
-    doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
   const mp = Math.floor((5 * doy + 2) / 153);
   const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
   const m = mp + (mp < 10 ? 3 : -9);
@@ -153,9 +152,7 @@ function snapToAllowedMonth(
   }
   const nextYear = candidate.year + 1;
   if (nextYear > MAX_YEAR) return null;
-  const firstMonth = sorted[0];
-  if (firstMonth === undefined) return null;
-  return { year: nextYear, month: firstMonth, day: 1 };
+  return { year: nextYear, month: sorted[0], day: 1 };
 }
 
 function compareCivil(a: CivilDate, b: CivilDate): number {
@@ -176,7 +173,11 @@ function advancePlannedUnrestricted(
   }
   if (unit === "day" || unit === "week") {
     const step = unit === "day" ? every : every * 7;
-    const pOrd = daysFromCivil(plannedFor.year, plannedFor.month, plannedFor.day);
+    const pOrd = daysFromCivil(
+      plannedFor.year,
+      plannedFor.month,
+      plannedFor.day,
+    );
     const dOrd = daysFromCivil(doneOn.year, doneOn.month, doneOn.day);
     const steps = Math.floor((dOrd - pOrd) / step) + 1;
     const ord = pOrd + steps * step;
@@ -221,7 +222,12 @@ export function nextOccurrence(params: {
       params.unit === "month" || params.unit === "year"
         ? effectiveDoneDay(doneOn, params.anchor_day)
         : params.anchor_day;
-    let candidate = addInterval(doneOn, params.every, params.unit, effectiveAnchor);
+    let candidate = addInterval(
+      doneOn,
+      params.every,
+      params.unit,
+      effectiveAnchor,
+    );
     if (!candidate) return null;
     candidate = snapToAllowedMonth(candidate, allowed);
     if (!candidate) return null;
@@ -244,7 +250,12 @@ export function nextOccurrence(params: {
 
   let current = plannedFor;
   for (;;) {
-    const stepped = addInterval(current, params.every, params.unit, params.anchor_day);
+    const stepped = addInterval(
+      current,
+      params.every,
+      params.unit,
+      params.anchor_day,
+    );
     if (!stepped) return null;
     const candidate = snapToAllowedMonth(stepped, allowed);
     if (!candidate) return null;
@@ -363,11 +374,7 @@ export function formatRoutineRhythm(rule: {
     (m, i) => i === 0 || m === (sorted[i - 1] ?? 0) + 1,
   );
   if (contiguous && sorted.length >= 2) {
-    const first = sorted[0];
-    const last = sorted.at(-1);
-    if (first !== undefined && last !== undefined) {
-      return `${base} · ${shortMonth(first)}–${shortMonth(last)}`;
-    }
+    return `${base} · ${shortMonth(sorted[0])}–${shortMonth(sorted[sorted.length - 1])}`;
   }
   return `${base} · ${sorted.map(shortMonth).join(", ")}`;
 }

@@ -20,7 +20,7 @@ import {
   activityPageTitles,
 } from "../events/activityPageMeta";
 import "../events/activity.css";
-import { ScheduleNavigation, weekStripDays } from "./ScheduleNavigation";
+import { ScheduleNavigation } from "./ScheduleNavigation";
 import { ScheduleCalendar } from "./ScheduleCalendar";
 import {
   ScheduleActivityRow,
@@ -42,12 +42,12 @@ import {
   writeActivity,
   type Activity,
   type RoutineSummary,
-  type ScheduleCompleteResponse,
+  type ScheduleCompleteResult,
   type ScheduleEvent,
   type ScheduleExpectedOccurrence,
   type SchedulePage,
 } from "./api";
-import { monthDays } from "./calendar";
+import { monthDays, weekStripDays } from "./calendar";
 import { useLookOnly } from "../components/lookOnly";
 import { newIdempotencyKey } from "../field-capture/api";
 import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
@@ -60,13 +60,10 @@ import {
   addDaysIso,
   formatShortDay,
 } from "./recurrence";
-import {
-  ActivityDialog,
-  compatibleEventKinds,
-  type ScheduleDialogState,
-} from "./ScheduleFormDialog";
+import { ActivityDialog, type ScheduleDialogState } from "./ScheduleFormDialog";
 import {
   activityLabels,
+  compatibleEventKinds,
   defaultState,
   localDay,
   readScheduleState,
@@ -125,9 +122,9 @@ function EmptyScheduleList({
     state.window !== "all" ||
     state.activity_kind.length ||
     state.target_kind.length ||
-    state.target_id ||
-    state.routine_id ||
-    state.q,
+    Boolean(state.target_id) ||
+    Boolean(state.routine_id) ||
+    Boolean(state.q),
   );
   const [baseline, setBaseline] = useState<{
     hash: string;
@@ -175,7 +172,7 @@ function savedNotice(saved: Activity): string {
 }
 
 function buildCompletionFeedback(
-  done: ScheduleCompleteResponse,
+  done: ScheduleCompleteResult,
   supportsRoutines: boolean,
 ): CompletionFeedback {
   const workflowLink =
@@ -183,7 +180,7 @@ function buildCompletionFeedback(
       ? {
           href: targetHref(done.target),
           label: t("scheduleScreen.recordInWorkflow", {
-            record: done.target.label,
+            item: done.target.label,
           }),
         }
       : undefined;
@@ -533,12 +530,14 @@ export function ScheduleScreen() {
                   title: item.title,
                 })
               : saved.status === "waiting"
-                ? tOffline("queue.savedLocally", { label: item.title })
-                : savedNotice({
-                    ...item,
-                    status: "completed",
-                    linked_event_id: saved.result?.event_ids[0] ?? null,
-                  }),
+                ? tOffline("queue.waiting")
+                : saved.status === "attention"
+                  ? tOffline("queue.attention")
+                  : savedNotice({
+                      ...item,
+                      status: "completed",
+                      linked_event_id: saved.result?.event_ids[0] ?? null,
+                    }),
         });
       } else {
         const done = await transitionActivity(
@@ -557,9 +556,7 @@ export function ScheduleScreen() {
       if (e instanceof ApiError && e.status === 401) expire();
       else
         setFeedback({
-          message: lookOnly
-            ? tOffline("queue.saveFailed")
-            : apiErrorMessage(e),
+          message: lookOnly ? tOffline("queue.saveFailed") : apiErrorMessage(e),
         });
     } finally {
       setBusy(false);
@@ -743,7 +740,7 @@ export function ScheduleScreen() {
     <div
       className="schedule-view-segmented"
       role="group"
-      aria-label="Schedule view"
+      aria-label={t("scheduleScreen.scheduleView")}
     >
       <button
         type="button"
@@ -815,13 +812,21 @@ export function ScheduleScreen() {
     state.status.length < 3 &&
     (!supportsRoutines || !isDefaultPlannedOnly);
 
-  const filterKindLabels = supportsRoutines
-    ? activityLabels
-    : Object.fromEntries(
-        Object.entries(activityLabels).filter(
-          ([k]) => k !== "prune" && k !== "treat",
-        ),
-      );
+  const beta19KindLabels = {
+    repot: activityLabels.repot,
+    water: activityLabels.water,
+    fertilize: activityLabels.fertilize,
+    move: activityLabels.move,
+    check_germination: activityLabels.check_germination,
+    check_rooting: activityLabels.check_rooting,
+    inspect: activityLabels.inspect,
+    harvest: activityLabels.harvest,
+    follow_up: activityLabels.follow_up,
+  } as const;
+  type Beta19Kind = keyof typeof beta19KindLabels;
+  const maxKindCount = supportsRoutines
+    ? Object.keys(activityLabels).length
+    : Object.keys(beta19KindLabels).length;
 
   return (
     <PageFrame
@@ -905,7 +910,7 @@ export function ScheduleScreen() {
                 ]
               : []),
             ...(state.activity_kind.length > 0 &&
-            state.activity_kind.length < Object.keys(filterKindLabels).length
+            state.activity_kind.length < maxKindCount
               ? [
                   {
                     label: t("scheduleScreen.activityKind"),
@@ -977,14 +982,27 @@ export function ScheduleScreen() {
               ))}
             </select>
           </label>
-          <ActivityChoices
-            title={t("scheduleScreen.activityKind")}
-            labels={filterKindLabels}
-            selected={state.activity_kind}
-            onChange={(activity_kind) => {
-              update({ ...state, activity_kind });
-            }}
-          />
+          {supportsRoutines ? (
+            <ActivityChoices
+              title={t("scheduleScreen.activityKind")}
+              labels={activityLabels}
+              selected={state.activity_kind}
+              onChange={(activity_kind) => {
+                update({ ...state, activity_kind });
+              }}
+            />
+          ) : (
+            <ActivityChoices
+              title={t("scheduleScreen.activityKind")}
+              labels={beta19KindLabels}
+              selected={state.activity_kind.filter(
+                (k): k is Beta19Kind => k !== "prune" && k !== "treat",
+              )}
+              onChange={(activity_kind) => {
+                update({ ...state, activity_kind });
+              }}
+            />
+          )}
           <ActivityChoices
             title={t("scheduleScreen.targetType")}
             labels={targetLabels}
@@ -1149,7 +1167,9 @@ export function ScheduleScreen() {
                 <div className="schedule-group__header">
                   {!supportsRoutines && isLate && <Icon name="clock" />}
                   {!supportsRoutines &&
-                    heading === t("scheduleScreen.today") && <Icon name="sun" />}
+                    heading === t("scheduleScreen.today") && (
+                      <Icon name="sun" />
+                    )}
                   <h2>{heading}</h2>
                   <span className="schedule-group__count">
                     {supportsRoutines
@@ -1290,15 +1310,15 @@ export function ScheduleScreen() {
                             title: targetItem.title,
                           })
                         : saved.status === "waiting"
-                          ? tOffline("queue.savedLocally", {
-                              label: targetItem.title,
-                            })
-                          : savedNotice({
-                              ...targetItem,
-                              status: "completed",
-                              linked_event_id:
-                                saved.result?.event_ids[0] ?? null,
-                            }),
+                          ? tOffline("queue.waiting")
+                          : saved.status === "attention"
+                            ? tOffline("queue.attention")
+                            : savedNotice({
+                                ...targetItem,
+                                status: "completed",
+                                linked_event_id:
+                                  saved.result?.event_ids[0] ?? null,
+                              }),
                   };
                 }
                 const res = completedOn

@@ -3590,6 +3590,16 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     if (path.endsWith("/health")) return jsonResponse({ status: "ok" });
     if (path.startsWith("/api/v1/orders?"))
       return jsonResponse({ items: [], total: 0, offset: 0, limit: 50 });
+    if (path.startsWith("/api/v1/schedule/routines"))
+      return jsonResponse({
+        items: [],
+        total: 0,
+        offset: 0,
+        limit: 100,
+        today: "2026-10-10",
+      });
+    if (path.startsWith("/api/v1/schedule/expected"))
+      return jsonResponse({ items: [], capped: false, today: "2026-10-10" });
     if (path.startsWith("/api/v1/schedule?"))
       return jsonResponse({
         items: [],
@@ -3691,6 +3701,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Spending",
     "Journal",
     "Schedule",
+    "Routines",
     "Botanical identities",
     "Taxonomy",
     "Enrichment",
@@ -3715,9 +3726,9 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Overview",
     ...destinations.slice(1, 12),
     "Overview",
-    ...destinations.slice(12, 14),
+    ...destinations.slice(12, 15),
     "Overview",
-    ...destinations.slice(14),
+    ...destinations.slice(15),
   ];
   expect(reachable).toEqual(panelLinks);
   await user.click(within(rail).getByRole("link", { name: "Today" }));
@@ -3783,6 +3794,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "sourcing",
     "events",
     "schedule",
+    "routines",
     "identities",
     "taxonomy",
     "enrichment",
@@ -3803,6 +3815,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Collection",
     "Collection",
     "Collection",
+    "Activity",
     "Activity",
     "Activity",
     "Explore",

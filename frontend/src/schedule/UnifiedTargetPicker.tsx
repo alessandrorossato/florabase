@@ -50,39 +50,40 @@ export function UnifiedTargetPicker({
   useEffect(() => {
     if (!searching || !authorized) return;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      setLoading(true);
-      setFailed(false);
-      void Promise.all(
-        ALL_TARGET_KINDS.map((kind) =>
-          listTargets(kind, q.trim(), 0, capability, controller.signal).then(
-            (page) => page.items.slice(0, 6),
+    const timer = window.setTimeout(
+      () => {
+        setLoading(true);
+        setFailed(false);
+        void Promise.all(
+          ALL_TARGET_KINDS.map((kind) =>
+            listTargets(kind, q.trim(), 0, capability, controller.signal).then(
+              (page) => page.items.slice(0, 6),
+            ),
           ),
-        ),
-      )
-        .then((groups) => {
-          if (controller.signal.aborted) return;
-          const active = groups
-            .flat()
-            .filter(
-              (item) =>
-                item.lifecycle === null ||
-                item.lifecycle === undefined ||
-                item.lifecycle === "active",
-            );
-          setResults(active.slice(0, 24));
-          setLoading(false);
-        })
-        .catch((err: unknown) => {
-          if (controller.signal.aborted || isExpectedAuthCancellation(err))
-            return;
-          if (err instanceof ApiError && err.status === 401) sessionExpired();
-          else {
-            setFailed(true);
+        )
+          .then((groups) => {
+            if (controller.signal.aborted) return;
+            const active = groups
+              .flat()
+              .filter(
+                (item) =>
+                  item.lifecycle === null || item.lifecycle === "active",
+              );
+            setResults(active.slice(0, 24));
             setLoading(false);
-          }
-        });
-    }, q.trim() ? 150 : 0);
+          })
+          .catch((err: unknown) => {
+            if (controller.signal.aborted || isExpectedAuthCancellation(err))
+              return;
+            if (err instanceof ApiError && err.status === 401) sessionExpired();
+            else {
+              setFailed(true);
+              setLoading(false);
+            }
+          });
+      },
+      q.trim() ? 150 : 0,
+    );
 
     return () => {
       window.clearTimeout(timer);

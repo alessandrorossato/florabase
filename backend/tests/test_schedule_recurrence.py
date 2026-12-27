@@ -15,6 +15,18 @@ CASES_PATH = Path(__file__).parent / "fixtures" / "schedule" / "recurrence_cases
 CASES: dict[str, list[dict[str, Any]]] = json.loads(CASES_PATH.read_text(encoding="utf-8"))
 
 
+def test_shared_recurrence_cases_match_frontend_copy() -> None:
+    frontend_copy = (
+        Path(__file__).resolve().parents[2]
+        / "frontend"
+        / "src"
+        / "schedule"
+        / "recurrence_cases.json"
+    )
+    if frontend_copy.is_file():
+        assert frontend_copy.read_text(encoding="utf-8") == CASES_PATH.read_text(encoding="utf-8")
+
+
 def _d(value: str | None) -> date | None:
     return date.fromisoformat(value) if value is not None else None
 

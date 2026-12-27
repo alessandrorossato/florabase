@@ -1,4 +1,4 @@
-import type { Activity } from "./api";
+import type { Activity, ScheduleEvent } from "./api";
 import { localDay, validDay, validMonth } from "./calendar";
 import { formatShortDay } from "./recurrence";
 import { getT } from "../i18n";
@@ -70,8 +70,7 @@ export const defaultState: ScheduleState = {
   routine_id: "",
   q: "",
 };
-const UUID_RE =
-  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+const UUID_RE = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 export function readScheduleState(hash = window.location.hash): ScheduleState {
   const [path, query = ""] = hash.split("?", 2);
   const p = new URLSearchParams(path.startsWith("#/schedule") ? query : "");
@@ -202,4 +201,53 @@ export function formatDueInWords(item: Activity, today: string): string {
     weekday: true,
     yearIfDifferentFrom: today,
   });
+}
+
+const BETA19_EVENT_KINDS: Partial<
+  Record<ActivityKind, ScheduleEvent["kind"][]>
+> = {
+  repot: ["repotting"],
+  move: ["movement"],
+  inspect: ["observation"],
+  follow_up: ["observation", "other"],
+};
+
+const ALL_EVENT_KINDS: Partial<Record<ActivityKind, ScheduleEvent["kind"][]>> =
+  {
+    water: ["watering"],
+    fertilize: ["feeding"],
+    repot: ["repotting"],
+    prune: ["pruning"],
+    treat: ["treatment"],
+    move: ["movement"],
+    inspect: ["observation"],
+    follow_up: ["observation", "other"],
+  };
+
+const LOCATION_CARE_KINDS: Partial<
+  Record<ActivityKind, ScheduleEvent["kind"]>
+> = {
+  water: "watering",
+  fertilize: "feeding",
+  prune: "pruning",
+  treat: "treatment",
+};
+
+export function compatibleEventKinds(
+  item: Activity | null,
+  supportsRoutines: boolean,
+  lookOnly: boolean,
+): ScheduleEvent["kind"][] {
+  if (item?.target?.lifecycle !== "active") return [];
+  if (item.target.kind === "plant" || item.target.kind === "plant_group") {
+    const map = supportsRoutines ? ALL_EVENT_KINDS : BETA19_EVENT_KINDS;
+    return (map[item.activity_kind] ?? []).filter(
+      (kind) => !lookOnly || kind !== "movement",
+    );
+  }
+  if (supportsRoutines && item.target.kind === "location") {
+    const locKind = LOCATION_CARE_KINDS[item.activity_kind];
+    return locKind ? [locKind] : [];
+  }
+  return [];
 }

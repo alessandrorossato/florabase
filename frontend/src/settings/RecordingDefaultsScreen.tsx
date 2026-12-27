@@ -460,10 +460,7 @@ export function RecordingDefaultsScreen() {
       >
         {({ settings, next }) => (
           <>
-            <SettingsGroup
-              title={t("recordingDefaultsScreen.title")}
-              hideTitle
-            >
+            <SettingsGroup title={t("recordingDefaultsScreen.title")} hideTitle>
               <CurrencyRow
                 value={settings.default_currency ?? null}
                 readOnly={readOnly}
@@ -479,7 +476,7 @@ export function RecordingDefaultsScreen() {
             {supportsRoutines && (
               <SettingsGroup title={t("recordingDefaultsScreen.activityGroup")}>
                 <DoneRecordsJournalRow
-                  value={settings.schedule_done_records_journal ?? true}
+                  value={settings.schedule_done_records_journal}
                   readOnly={readOnly}
                   onSaved={replace}
                 />

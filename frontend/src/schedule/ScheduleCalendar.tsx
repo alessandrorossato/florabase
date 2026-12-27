@@ -8,11 +8,7 @@ import {
   LoadingState,
   StatusBadge,
 } from "../components/WorkspaceUI";
-import type {
-  Activity,
-  ScheduleExpectedOccurrence,
-  SchedulePage,
-} from "./api";
+import type { Activity, ScheduleExpectedOccurrence, SchedulePage } from "./api";
 import { formatRoutineRhythm } from "./recurrence";
 import {
   calendarDate,
@@ -114,10 +110,8 @@ export function ScheduleCalendar({
     list.push(occ);
     expectedByDay.set(occ.expected_on, list);
   }
-  function openRoutine(routineId: string) {
-    if (onOpenRoutine) onOpenRoutine(routineId);
-    else window.location.hash = `#/routines?routine=${encodeURIComponent(routineId)}`;
-  }
+  const routineHref = (routineId: string) =>
+    `#/routines?routine=${encodeURIComponent(routineId)}`;
   const leading = (calendarDate(`${state.month}-01`).getDay() + 6) % 7;
   const slots = Array<string | null>(leading).fill(null).concat(days);
   while (slots.length % 7) slots.push(null);
@@ -209,15 +203,18 @@ export function ScheduleCalendar({
                         })}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      className="button--quiet"
-                      onClick={() => {
-                        openRoutine(occ.routine_id);
+                    <a
+                      className="button-link button--quiet"
+                      href={routineHref(occ.routine_id)}
+                      onClick={(event) => {
+                        if (onOpenRoutine) {
+                          event.preventDefault();
+                          onOpenRoutine(occ.routine_id);
+                        }
                       }}
                     >
                       {t("scheduleScreen.openRoutine")}
-                    </button>
+                    </a>
                   </li>
                 ))}
               </ul>
@@ -403,23 +400,26 @@ export function ScheduleCalendar({
                             </li>
                           ))}
                           {expectedItems.slice(0, expectedSlots).map((occ) => (
-                            <li key={`exp:${occ.routine_id}:${occ.expected_on}`}>
-                              <button
-                                type="button"
+                            <li
+                              key={`exp:${occ.routine_id}:${occ.expected_on}`}
+                            >
+                              <a
+                                href={routineHref(occ.routine_id)}
                                 className="schedule-cell-activity schedule-cell-activity--expected"
                                 aria-label={t("scheduleScreen.expectedOn", {
                                   date: occ.expected_on,
                                   rhythm: formatRoutineRhythm(occ.routine),
                                 })}
-                                onClick={() => {
-                                  openRoutine(occ.routine_id);
+                                onClick={(event) => {
+                                  if (onOpenRoutine) {
+                                    event.preventDefault();
+                                    onOpenRoutine(occ.routine_id);
+                                  }
                                 }}
                               >
                                 <strong>{occ.title}</strong>
-                                <span>
-                                  {formatRoutineRhythm(occ.routine)}
-                                </span>
-                              </button>
+                                <span>{formatRoutineRhythm(occ.routine)}</span>
+                              </a>
                             </li>
                           ))}
                         </ol>

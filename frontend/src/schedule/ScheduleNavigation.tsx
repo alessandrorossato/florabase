@@ -1,31 +1,17 @@
 import type { ReactNode } from "react";
 import { useServerCapability } from "../mobile/capabilities";
-import { calendarDate, dayLabel, monthLabel, shiftMonth } from "./calendar";
-import { addDaysIso } from "./recurrence";
+import {
+  calendarDate,
+  dayLabel,
+  monthLabel,
+  shiftMonth,
+  weekStripDays,
+} from "./calendar";
 import { localDay, type ScheduleState } from "./state";
 import { getT } from "../i18n";
 import { scheduleCatalog } from "../i18n/catalogs/schedule";
 import { formatDate } from "../i18n/format";
 const t = getT(scheduleCatalog);
-
-/** Returns the 7 days shown in the week strip (starting from today by default). */
-export function weekStripDays(state: ScheduleState, today: string): string[] {
-  const selected =
-    state.date || (today.startsWith(state.month) ? today : `${state.month}-01`);
-  const endOfCurrentWeek = addDaysIso(today, 6) ?? today;
-  const start =
-    !state.date && today.startsWith(state.month)
-      ? today
-      : selected >= today && selected <= endOfCurrentWeek
-        ? today
-        : selected;
-  const base = calendarDate(start);
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(base);
-    d.setDate(d.getDate() + i);
-    return localDay(d);
-  }).filter((date) => /^(?!0000)\d{4}-/.test(date));
-}
 
 export function ScheduleNavigation({
   state,
@@ -106,8 +92,7 @@ export function ScheduleNavigation({
                     aria-pressed={state.date === date}
                     aria-current={date === today ? "date" : undefined}
                     onClick={() => {
-                      if (state.date === date)
-                        onChange({ ...state, date: "" });
+                      if (state.date === date) onChange({ ...state, date: "" });
                       else choose(date);
                     }}
                   >

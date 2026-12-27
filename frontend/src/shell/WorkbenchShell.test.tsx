@@ -123,6 +123,7 @@ test("the navigation model lists every page exactly once", () => {
       "locations",
       "events",
       "schedule",
+      "routines",
       "identities",
       "taxonomy",
       "enrichment",

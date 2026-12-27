@@ -10,7 +10,7 @@ import { Icon } from "../components/Icon";
 import { PageFrame } from "../components/PageFrame";
 import { FormActions, OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
-import { EmptyState, StatusBadge } from "../components/WorkspaceUI";
+import { StatusBadge } from "../components/WorkspaceUI";
 import { LoadingRegion, TimelineSkeleton } from "../components/async/Skeleton";
 import { useLookOnly } from "../components/lookOnly";
 import { activityEyebrow } from "../events/activityPageMeta";
@@ -116,7 +116,6 @@ export function RoutinesScreen() {
   useEffect(() => {
     if (!authorized || !supportsRoutines) return;
     const c = new AbortController();
-    setLoadError(false);
     void listRoutines(
       {
         state: stateFilter.length === 3 ? undefined : stateFilter,
@@ -128,7 +127,10 @@ export function RoutinesScreen() {
       c.signal,
     )
       .then((res) => {
-        if (!c.signal.aborted) setPage(res);
+        if (!c.signal.aborted) {
+          setLoadError(false);
+          setPage(res);
+        }
       })
       .catch((err: unknown) => {
         if (c.signal.aborted || isExpectedAuthCancellation(err)) return;
@@ -138,7 +140,15 @@ export function RoutinesScreen() {
     return () => {
       c.abort();
     };
-  }, [authorized, supportsRoutines, stateFilter, q, attempt, capability, expire]);
+  }, [
+    authorized,
+    supportsRoutines,
+    stateFilter,
+    q,
+    attempt,
+    capability,
+    expire,
+  ]);
 
   const grouped = useMemo(() => {
     const items = page?.items ?? [];
@@ -270,7 +280,11 @@ export function RoutinesScreen() {
               }}
             />
           </div>
-          <div className="routines-state-chips" role="group" aria-label="State">
+          <div
+            className="routines-state-chips"
+            role="group"
+            aria-label={t("routines.stateFilter")}
+          >
             {(["active", "paused", "ended"] as const).map((s) => {
               const active = stateFilter.includes(s);
               const label =
@@ -346,7 +360,7 @@ export function RoutinesScreen() {
           <TimelineSkeleton />
         </LoadingRegion>
       ) : grouped.length === 0 ? (
-        <EmptyState>
+        <div className="schedule-list-empty" role="status">
           <p>
             {q.trim() ? t("routines.emptyFiltered") : t("routines.emptyTitle")}
           </p>
@@ -368,7 +382,7 @@ export function RoutinesScreen() {
               {t("routines.newRoutine")}
             </button>
           )}
-        </EmptyState>
+        </div>
       ) : (
         grouped.map(([heading, items]) => (
           <section
@@ -386,7 +400,10 @@ export function RoutinesScreen() {
               {items.map((routine) => (
                 <li key={routine.id}>
                   <div className="routine-row">
-                    <span className="schedule-row__kind-icon" aria-hidden="true">
+                    <span
+                      className="schedule-row__kind-icon"
+                      aria-hidden="true"
+                    >
                       <Icon name={activityIcons[routine.activity_kind]} />
                     </span>
                     <div className="routine-row__body">
@@ -467,40 +484,36 @@ export function RoutinesScreen() {
                         })}
                       >
                         <nav className="schedule-row-menu">
-                          {owner &&
-                            !lookOnly &&
-                            routine.next_activity && (
-                              <ActionButton
-                                icon="edit"
-                                type="button"
-                                onClick={() => {
-                                  if (routine.next_activity) {
-                                    setError("");
-                                    setDialog({
-                                      action: "edit",
-                                      item: routine.next_activity,
-                                      target: routine.next_activity.target,
-                                    });
-                                  }
-                                }}
-                              >
-                                {t("routines.edit")}
-                              </ActionButton>
-                            )}
-                          {owner &&
-                            !lookOnly &&
-                            routine.state !== "ended" && (
-                              <button
-                                type="button"
-                                className="schedule-cancel-action"
-                                onClick={() => {
-                                  setStopTarget(routine);
-                                  setStopKeepOpen(false);
-                                }}
-                              >
-                                {t("routines.stopRepeating")}
-                              </button>
-                            )}
+                          {owner && !lookOnly && routine.next_activity && (
+                            <ActionButton
+                              icon="edit"
+                              type="button"
+                              onClick={() => {
+                                if (routine.next_activity) {
+                                  setError("");
+                                  setDialog({
+                                    action: "edit",
+                                    item: routine.next_activity,
+                                    target: routine.next_activity.target,
+                                  });
+                                }
+                              }}
+                            >
+                              {t("routines.edit")}
+                            </ActionButton>
+                          )}
+                          {owner && !lookOnly && routine.state !== "ended" && (
+                            <button
+                              type="button"
+                              className="schedule-cancel-action"
+                              onClick={() => {
+                                setStopTarget(routine);
+                                setStopKeepOpen(false);
+                              }}
+                            >
+                              {t("routines.stopRepeating")}
+                            </button>
+                          )}
                           <a
                             className="schedule-row-menu__link"
                             href={`#/schedule?routine_id=${encodeURIComponent(routine.id)}&status=planned&status=completed&status=cancelled`}
@@ -539,7 +552,12 @@ export function RoutinesScreen() {
           onSave={(payload) => {
             setBusy(true);
             setError("");
-            void writeActivity(dialog.item?.id ?? null, payload, csrf, capability)
+            void writeActivity(
+              dialog.item?.id ?? null,
+              payload,
+              csrf,
+              capability,
+            )
               .then(() => {
                 setDialog(null);
                 setAttempt((a) => a + 1);

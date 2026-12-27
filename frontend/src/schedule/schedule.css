@@ -279,7 +279,7 @@
     padding: 2px;
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
-    background: var(--surface-subtle, var(--surface));
+    background: var(--surface-subtle);
   }
   .schedule-view-segmented__btn,
   .schedule-segmented__btn {
@@ -296,7 +296,7 @@
   .schedule-view-segmented__btn--active,
   .schedule-segmented__btn--active {
     background: var(--primary);
-    color: var(--on-primary, #fff);
+    color: var(--on-primary);
   }
 
   .schedule-strip-row {
@@ -425,7 +425,7 @@
   .schedule-done-circle--checked {
     border-color: var(--primary);
     background: var(--primary);
-    color: var(--on-primary, #fff);
+    color: var(--on-primary);
   }
   .schedule-row__kind-icon {
     display: inline-flex;
@@ -721,7 +721,7 @@
     padding: var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
-    background: var(--surface-subtle, var(--surface));
+    background: var(--surface-subtle);
   }
   .schedule-repeat-header {
     display: flex;

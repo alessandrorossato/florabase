@@ -452,10 +452,14 @@ async function scheduleRoutines(
     if (states.length && !states.includes(String(row.state))) return false;
     if (kinds.length && !kinds.includes(String(row.activity_kind)))
       return false;
-    const tgt = row.target as { kind?: string; id?: string; label?: string } | null;
+    const tgt = row.target as {
+      kind?: string;
+      id?: string;
+      label?: string;
+    } | null;
     if (targetKinds.length && (!tgt || !targetKinds.includes(String(tgt.kind))))
       return false;
-    if (targetId && (!tgt || tgt.id !== targetId)) return false;
+    if (targetId && tgt?.id !== targetId) return false;
     if (needle) {
       const hay = [row.title, row.notes, tgt?.label]
         .filter((v): v is string => typeof v === "string")

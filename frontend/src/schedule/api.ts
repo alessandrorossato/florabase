@@ -21,6 +21,16 @@ const t = getT(scheduleCatalog);
 export type Activity = components["schemas"]["ScheduleResponse"];
 export type ScheduleCompleteResponse =
   components["schemas"]["ScheduleCompleteResponse"];
+export type ScheduleCompleteResult = Activity &
+  Partial<
+    Pick<
+      ScheduleCompleteResponse,
+      | "next_activity"
+      | "logged_event_count"
+      | "location_empty"
+      | "routine_ended_reason"
+    >
+  >;
 export type SchedulePage = components["schemas"]["SchedulePage"];
 export type ScheduleExpectedOccurrence =
   components["schemas"]["ScheduleExpectedOccurrence"];
@@ -157,7 +167,7 @@ export function transitionActivity(
   capability: ProtectedRequestCapability,
   event: ScheduleEvent | null = null,
   completedOn?: string,
-): Promise<ScheduleCompleteResponse> {
+): Promise<ScheduleCompleteResult> {
   const supportsRoutines = hasServerCapability("schedule-routines");
   const body: Record<string, unknown> = { expected_version: item.version };
   if (action === "complete") {
@@ -166,7 +176,7 @@ export function transitionActivity(
       body.completed_on = completedOn;
     }
   }
-  return requestJson<ScheduleCompleteResponse>(
+  return requestJson<ScheduleCompleteResult>(
     `/api/v1/schedule/${item.id}/${action}?today=${localDay()}`,
     mutation("POST", body, csrf, capability),
   ).then((activity) => {

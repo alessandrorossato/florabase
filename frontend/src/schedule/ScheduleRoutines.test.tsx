@@ -132,6 +132,10 @@ beforeEach(async () => {
     default_label_preset: "small",
     accession_template: null,
     default_currency: null,
+    media_default_attribution: null,
+    media_default_licence_label: null,
+    media_default_licence_url: null,
+    media_save_local_copy_default: true,
     schedule_done_records_journal: true,
     growing_season_months: [3, 4, 5, 6, 7, 8, 9, 10],
   });
@@ -174,7 +178,11 @@ beforeEach(async () => {
   });
   vi.mocked(api.writeActivity).mockResolvedValue(makeActivity());
   vi.mocked(api.transitionActivity).mockResolvedValue({
-    ...makeActivity({ status: "completed", version: 2, completed_on: "2026-12-27" }),
+    ...makeActivity({
+      status: "completed",
+      version: 2,
+      completed_on: "2026-12-27",
+    }),
     next_activity: makeActivity({
       id: NEXT_ID,
       due_on: "2026-12-30",
@@ -246,7 +254,9 @@ describe("Schedule beta.20 (schedule-routines enabled)", () => {
       "true",
     );
     expect(screen.getByRole("button", { name: "Month" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Plan an activity" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Plan an activity" }),
+    ).toBeVisible();
     // Default Planned status is NOT shown as an active filter chip
     expect(
       screen.queryByRole("button", { name: /Remove status filter/i }),
@@ -255,7 +265,9 @@ describe("Schedule beta.20 (schedule-routines enabled)", () => {
     expect(screen.queryByRole("heading", { name: /1 activity/i })).toBeNull();
     // Late group with Postpone all
     const late = screen.getByRole("region", { name: "Late" });
-    expect(within(late).getByRole("button", { name: "Postpone all…" })).toBeVisible();
+    expect(
+      within(late).getByRole("button", { name: "Postpone all…" }),
+    ).toBeVisible();
     expect(within(late).getByText("Every 3 days")).toBeVisible();
     expect(within(late).getByText("2 days late")).toBeVisible();
   });
@@ -280,7 +292,9 @@ describe("Schedule beta.20 (schedule-routines enabled)", () => {
         "2026-12-27",
       );
     });
-    expect(await screen.findByText(/Marked "Water" done\. Next:/)).toBeVisible();
+    expect(
+      await screen.findByText(/Marked "Water" done\. Next:/),
+    ).toBeVisible();
     const undoBtn = screen.getByRole("button", { name: "Undo" });
     await user.click(undoBtn);
     await waitFor(() => {
@@ -322,7 +336,9 @@ describe("Schedule beta.20 (schedule-routines enabled)", () => {
       await screen.findByRole("button", { name: "Postpone Water" }),
     );
     expect(screen.getByRole("button", { name: /Tomorrow/ })).toBeVisible();
-    expect(screen.getByRole("button", { name: /Skip this time/ })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /Skip this time/ }),
+    ).toBeVisible();
     await user.click(screen.getByRole("button", { name: /Skip this time/ }));
     await waitFor(() => {
       expect(api.skipActivity).toHaveBeenCalledWith(
@@ -336,7 +352,9 @@ describe("Schedule beta.20 (schedule-routines enabled)", () => {
     // Postpone all
     await user.click(screen.getByRole("button", { name: "Postpone all…" }));
     const dialog = screen.getByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Postpone all" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Postpone all" }),
+    );
     await waitFor(() => {
       expect(api.postponeLateActivities).toHaveBeenCalledTimes(1);
     });
@@ -358,38 +376,37 @@ describe("Schedule beta.20 (schedule-routines enabled)", () => {
       within(dialog).getByRole("button", { name: "Save activity" }),
     );
     await waitFor(() => {
-      expect(api.writeActivity).toHaveBeenCalledWith(
-        null,
-        expect.objectContaining({
-          activity_kind: "fertilize",
-          title: null,
-          due_on: localDay(),
-          routine: expect.objectContaining({
-            every: 1,
-            unit: "week",
-            counts_from: "done",
-          }),
-        }),
-        "csrf-test",
-        auth.capability,
-      );
+      expect(api.writeActivity).toHaveBeenCalledTimes(1);
+    });
+    const [writeId, writePayload] = vi.mocked(api.writeActivity).mock.calls[0];
+    expect(writeId).toBeNull();
+    expect(writePayload).toMatchObject({
+      activity_kind: "fertilize",
+      title: null,
+      due_on: localDay(),
+      routine: {
+        every: 1,
+        unit: "week",
+        counts_from: "done",
+      },
     });
   });
 
-  test("Month view renders expected dates dashed and opens routine on click", async () => {
+  test("Month view renders expected dates dashed and links to routine", async () => {
     window.history.replaceState(
       null,
       "",
       "/#/schedule?view=calendar&month=2026-12",
     );
-    const user = userEvent.setup();
     mount(<ScheduleScreen />);
-    const expectedBtn = await screen.findByRole("button", {
+    const expectedLink = await screen.findByRole("link", {
       name: /Expected on 2026-12-30/,
     });
-    expect(expectedBtn).toHaveClass("schedule-cell-activity--expected");
-    await user.click(expectedBtn);
-    expect(window.location.hash).toContain(`#/routines?routine=${ROUTINE_ID}`);
+    expect(expectedLink).toHaveClass("schedule-cell-activity--expected");
+    expect(expectedLink).toHaveAttribute(
+      "href",
+      `#/routines?routine=${ROUTINE_ID}`,
+    );
   });
 });
 

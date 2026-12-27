@@ -240,9 +240,10 @@ export function ScheduleActivityRow({
             {(item.status === "completed" || done) && <Icon name="check" />}
           </span>
         )}
-        <span className="schedule-row__kind-icon" aria-hidden="true">
-          <Icon name={activityIcons[item.activity_kind]} />
-        </span>
+        <ActionIcon
+          name={activityIcons[item.activity_kind]}
+          outlined={item.status !== "completed"}
+        />
       </div>
 
       <div className="schedule-row__body">
@@ -265,7 +266,7 @@ export function ScheduleActivityRow({
             </a>
           )}
         </div>
-        {(item.routine || item.notes) && (
+        {(Boolean(item.routine) || Boolean(item.notes)) && (
           <p className="schedule-row__meta">
             {item.routine && (
               <span className="schedule-row__rhythm">
