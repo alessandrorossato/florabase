@@ -466,6 +466,41 @@ describe("Schedule beta.20 (schedule-routines enabled)", () => {
     );
   });
 
+  test("Change details starts from the note written with the first completion", async () => {
+    const user = userEvent.setup();
+    mount(<ScheduleScreen />);
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for Water" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /Done on another day/ }),
+    );
+    const notes = () =>
+      within(screen.getByRole("dialog")).getByLabelText("Journal entry notes");
+    await user.type(notes(), "Dry down to the roots");
+    vi.mocked(api.transitionActivity).mockResolvedValueOnce({
+      ...makeActivity({
+        status: "completed",
+        version: 2,
+        completed_on: "2026-12-27",
+        linked_event_id: PLANT_ID,
+      }),
+      next_activity: null,
+      logged_event_count: 1,
+      location_empty: false,
+      routine_ended_reason: null,
+    });
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: /^Mark done/,
+      }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Change details" }),
+    );
+    expect(notes()).toHaveValue("Dry down to the roots");
+  });
+
   test("the week strip and Postpone all count what other pages of the list hold", async () => {
     vi.mocked(api.listSchedule).mockResolvedValue({
       items: [makeActivity()],

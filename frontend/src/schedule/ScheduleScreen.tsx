@@ -92,6 +92,8 @@ interface CompletionFeedback {
   message: string;
   failed?: boolean;
   completed?: Activity;
+  /** The Journal entry sent with it, for "Change details". */
+  recorded?: ScheduleEvent | null;
   workflowLink?: { href: string; label: string };
 }
 
@@ -663,8 +665,8 @@ export function ScheduleScreen() {
         : null;
     if (keep && (lookOnly || !supportsRoutines)) return keep();
     return completeOrKeep(
-      async () =>
-        buildCompletionFeedback(
+      async () => ({
+        ...buildCompletionFeedback(
           await transitionActivity(
             item,
             "complete",
@@ -675,6 +677,8 @@ export function ScheduleScreen() {
           ),
           supportsRoutines,
         ),
+        recorded: event,
+      }),
       keep,
     );
   }
@@ -1225,6 +1229,7 @@ export function ScheduleScreen() {
                         item: feedback.completed,
                         target: feedback.completed.target,
                         key: newIdempotencyKey(),
+                        recorded: feedback.recorded,
                       });
                     }
                   }}

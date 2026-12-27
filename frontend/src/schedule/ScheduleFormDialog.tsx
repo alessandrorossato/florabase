@@ -52,6 +52,8 @@ export interface ScheduleDialogState {
   defaultRepeats?: boolean;
   /** One for each opened dialog, so that a completion is recorded once. */
   key?: string;
+  /** "Change details" starts from the Journal entry recorded with the first completion. */
+  recorded?: ScheduleEvent | null;
 }
 
 const ORDERED_ACTIVITY_KINDS: ActivityKind[] = [
@@ -188,12 +190,12 @@ export function ActivityDialog({
           : true),
   );
   const [eventKind, setEventKind] = useState<ScheduleEvent["kind"]>(
-    possible[0] ?? "observation",
+    dialog.recorded?.kind ?? possible[0] ?? "observation",
   );
   const [actual, setActual] = useState(
     changing ? (item.completed_on ?? today) : today,
   );
-  const [eventNotes, setEventNotes] = useState("");
+  const [eventNotes, setEventNotes] = useState(dialog.recorded?.notes ?? "");
   const [destination, setDestination] = useState("");
 
   const activeTarget = supportsRoutines
