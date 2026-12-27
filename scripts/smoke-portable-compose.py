@@ -45,13 +45,31 @@ FOLDER_SETUP = (
     "chown 10001:10001 /bind/data/media /bind/data/state /bind/backup/pre-upgrade && "
     "chmod 0700 /bind/data/media /bind/backup/pre-upgrade && chmod 0755 /bind/data/state"
 )
+SMOKE_REVISION_1 = "29991230_9998"
 SMOKE_REVISION = "29991231_9999"
-SMOKE_MIGRATION = '''"""Smoke-only upgrade step; it fails while the sentinel table exists."""
+SMOKE_MIGRATION_1 = '''"""Smoke-only first upgrade step; must roll back when step 2 fails."""
 
 from alembic import op
 
 revision = "{revision}"
 down_revision = "{head}"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    op.execute("CREATE TABLE smoke_upgrade_step1 (id integer)")
+
+
+def downgrade() -> None:
+    op.execute("DROP TABLE smoke_upgrade_step1")
+'''
+SMOKE_MIGRATION = '''"""Smoke-only second upgrade step; fails while the sentinel table exists."""
+
+from alembic import op
+
+revision = "{revision}"
+down_revision = "{parent}"
 branch_labels = None
 depends_on = None
 
@@ -63,6 +81,22 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute("DROP TABLE smoke_upgrade")
 '''
+# Published v0.1.0-beta.18 images by exact digest (docs/release/evidence/beta-18-publication.md).
+BETA18_REVISION = "20261224_0066"
+BETA18_IMAGES = {
+    "db": (
+        "ghcr.io/alessandrorossato/florabase-postgres"
+        "@sha256:eb10d824ea196683c17b6c6771d1a270ca57183d2ec8d905c41f01515a8a1b1f"
+    ),
+    "backend": (
+        "ghcr.io/alessandrorossato/florabase-backend"
+        "@sha256:ec47141a191e713aada064850cfa54915d83f4405d4876e79eb40aaf96c4ae87"
+    ),
+    "frontend": (
+        "ghcr.io/alessandrorossato/florabase-frontend"
+        "@sha256:2fa7e2aa3a3ee68d207cbeed6bb9b26d1b402a3e6d769b1933fbe7da885239b2"
+    ),
+}
 
 
 def require(condition: bool, message: str) -> None:
@@ -538,15 +572,28 @@ def require_media(stack: Stack, password: str, path: str, original: bytes, opera
 
 
 def build_upgrade_image(backend_image: str, head: str, tag: str, work: Path) -> None:
-    """A test-only image one migration ahead that declares this release head as its previous."""
+    """A test-only image two migrations ahead that declares this release head as its floor."""
     work.mkdir()
-    (work / f"{SMOKE_REVISION}_smoke_upgrade.py").write_text(
-        SMOKE_MIGRATION.format(revision=SMOKE_REVISION, head=head)
+    (work / f"{SMOKE_REVISION_1}_smoke_upgrade_step1.py").write_text(
+        SMOKE_MIGRATION_1.format(revision=SMOKE_REVISION_1, head=head)
     )
-    (work / "release-upgrade-from.json").write_text(json.dumps({"alembic_head": head}) + "\n")
+    (work / f"{SMOKE_REVISION}_smoke_upgrade.py").write_text(
+        SMOKE_MIGRATION.format(revision=SMOKE_REVISION, parent=SMOKE_REVISION_1)
+    )
+    (work / "release-upgrade-from.json").write_text(
+        json.dumps(
+            {
+                "version": "0.1.0-beta.19",
+                "alembic_head": head,
+                "oldest_supported": {"version": "0.1.0-beta.18", "alembic_head": head},
+            }
+        )
+        + "\n"
+    )
     (work / "Dockerfile").write_text(
         f"FROM {backend_image}\n"
-        # The release pipeline runs under umask 077; the image user must still read both files.
+        # The release pipeline runs under umask 077; the image user must still read all files.
+        f"COPY --chmod=0644 {SMOKE_REVISION_1}_smoke_upgrade_step1.py /app/alembic/versions/\n"
         f"COPY --chmod=0644 {SMOKE_REVISION}_smoke_upgrade.py /app/alembic/versions/\n"
         "COPY --chmod=0644 release-upgrade-from.json /app/alembic/release-upgrade-from.json\n"
     )
@@ -654,6 +701,59 @@ def verify_beta7_layout_upgrade(beta7: Stack, head: str, images: dict[str, str])
     require_media(beta7, password, path, original, "beta.7 upgrade")
 
 
+def verify_beta18_multi_release_upgrade(
+    root: Path,
+    compose: Path,
+    prefix: str,
+    images: dict[str, str],
+    head: str,
+    cleanup: ExitStack,
+) -> None:
+    """Upgrade a published v0.1.0-beta.18 installation directly to the candidate (skipping beta.19)."""
+    platform_result = run(["docker", "version", "--format", "{{.Server.Os}}/{{.Server.Arch}}"])
+    require(platform_result.returncode == 0, "could not query native Docker platform")
+    platform = platform_result.stdout.decode().strip()
+    if platform != "linux/amd64":
+        print(
+            f"Skipping published v0.1.0-beta.18 -> candidate upgrade smoke on {platform}: "
+            "published v0.1.0-beta.18 images exist for linux/amd64 only.",
+            flush=True,
+        )
+        return
+    for name, ref in BETA18_IMAGES.items():
+        pulled = run(["docker", "pull", "--quiet", ref])
+        require(
+            pulled.returncode == 0,
+            f"failed to pull published v0.1.0-beta.18 {name} image {ref}",
+        )
+    beta18 = Stack(root / "beta18", compose, prefix, BETA18_IMAGES)
+    beta18.setup_folders()
+    beta18.assert_no_resources()
+    cleanup.callback(beta18.close)
+    print(f"Disposable project {beta18.project}, folders under {beta18.root}", flush=True)
+    password = secrets.token_hex(24)
+    beta18.owner_login = OWNER
+    beta18.owner_password = password
+    beta18.deploy()
+    require_revision(beta18, BETA18_REVISION.encode(), "published beta.18 init")
+    original = png(31, 41, 59)
+    asset = beta18.login(password).upload(original, "beta18-multi-upgrade")
+    path = str(asset["content_url"])
+    beta18.owner_login = None
+    beta18.owner_password = None
+    beta18.compose("stop")
+    beta18.images = dict(images)
+    beta18.deploy()
+    require_revision(beta18, head.encode(), "published beta.18 -> candidate upgrade")
+    if head != BETA18_REVISION:
+        dumps = beta18.dumps()
+        require(
+            len(dumps) == 1 and dumps[0].startswith(f"florabase-{BETA18_REVISION}-to-{head}-"),
+            f"published beta.18 -> candidate upgrade: unexpected dumps {dumps!r}",
+        )
+    require_media(beta18, password, path, original, "published beta.18 -> candidate upgrade")
+
+
 def smoke(
     source: Stack,
     restore: Stack,
@@ -741,7 +841,7 @@ def smoke(
         failure="differs from image head",
         check="backend exact-head serve guard",
     )
-    source.refuse("backend", "neither image head", "unknown database revision")
+    source.refuse("backend", "is not known to this image", "unknown database revision")
     source.compose("start", "db")
     source.sql(f"UPDATE alembic_version SET version_num = '{head}'")
     source.deploy()
@@ -754,7 +854,7 @@ def smoke(
     media = source.backend(*ARTIFACTS, "archive")
     require(bool(media), "media backup: missing attachment archive")
 
-    # Upgrades to an image one migration ahead.
+    # Upgrades to an image two migrations ahead; fail the second migration once to prove rollback.
     original_backend = source.images["backend"]
     source.images["backend"] = upgrade_tag
     saved_backup = source.backup_dir
@@ -776,14 +876,21 @@ def smoke(
     source.compose("up", "-d", "--wait", "db")
     require_revision(source, head.encode(), "refused upgrade")
     source.sql("CREATE TABLE smoke_upgrade (sentinel int)")
-    source.refuse("backend", "SQLSTATE 42P07", "failed upgrade")
+    source.refuse("backend", "SQLSTATE 42P07", "failed 2-step upgrade")
     failed = source.dumps()
-    require(len(failed) == 1 and failed[0].startswith(f"florabase-{head}-to-"), "failed: no dump")
+    require(
+        len(failed) == 1 and failed[0].startswith(f"florabase-{head}-to-{SMOKE_REVISION}-"),
+        "failed: no dump",
+    )
     # A subsequent restart while upgrade-failed.env exists refuses cleanly with ZERO new dumps.
     source.refuse("backend", "remove state/upgrade-failed.env", "failed upgrade latch on restart")
     require(source.dumps() == failed, "failed upgrade restart wrote duplicate pre-upgrade dumps")
     source.compose("start", "db")
-    require_revision(source, head.encode(), "failed upgrade rollback")
+    require_revision(source, head.encode(), "failed 2-step upgrade rollback")
+    require(
+        source.sql("SELECT to_regclass('public.smoke_upgrade_step1')") == b"",
+        "failed 2-step upgrade did not roll back migration 1",
+    )
     source.backend(
         "python",
         "-m",
@@ -795,13 +902,17 @@ def smoke(
     source.sql("DROP TABLE smoke_upgrade")
     source.owner(f"rm -f {UPGRADE_FAILED}")
     source.deploy()
-    require_revision(source, SMOKE_REVISION.encode(), "upgrade")
+    require_revision(source, SMOKE_REVISION.encode(), "2-step upgrade")
+    require(
+        source.sql("SELECT to_regclass('public.smoke_upgrade_step1')") == b"smoke_upgrade_step1",
+        "2-step upgrade did not apply migration 1",
+    )
     require(len(source.dumps()) == 2, "upgrade: expected a second verified dump")
     require_media(source, password, path, original, "upgrade")
 
     # An older image refuses the newer database, and nothing starts.
     source.images["backend"] = original_backend
-    source.refuse("backend", "neither image head", "newer database revision")
+    source.refuse("backend", "is not known to this image", "newer database revision")
 
     # Beta.7 layout -> minimal compose.yaml upgrade proof.
     verify_beta7_layout_upgrade(beta7, head, images)
@@ -894,11 +1005,14 @@ def main() -> None:
             print(f"Disposable project {stack.project}, folders under {stack.root}", flush=True)
             stacks.append(stack)
         smoke(stacks[0], stacks[1], stacks[2], images, args.alembic_head, upgrade_tag)
+        verify_beta18_multi_release_upgrade(
+            root, compose, prefix, images, args.alembic_head, cleanup
+        )
     print(
         "compose.yaml smoke passed (deployable :latest 3-service install, auto-created folder "
         "refusal, placeholder password refusal, ownership guards, mountinfo nesting, retry, UTC, "
-        "owner, redeploy, backup/upgrade, failed-upgrade latch, newer refusal, beta.7 upgrade, "
-        "isolated restore)"
+        "owner, redeploy, 2-step backup/upgrade, failed-upgrade latch and rollback, newer refusal, "
+        "beta.7 upgrade, published beta.18 -> candidate upgrade, isolated restore)"
     )
 
 

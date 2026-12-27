@@ -1374,6 +1374,26 @@
       "status": "implemented"
     },
     {
+      "id": "JOURNAL-TIMELINE-002",
+      "category": "collection",
+      "description": "An actionable Journal timeline: same-day care grouping, entry actions (edit, follow-up, open, delete, bulk undo), date range filtering, and a quick-record line",
+      "acceptance_criteria": [
+        "Within one day on the loaded page, entries of the same care kind (watering, feeding, pruning, treatment, repotting) with the same note, same date basis, no own photo, no measurement/stage context, and no operation status collapse into one row with record links (first six plus Show all) and expand to individual entries with their own actions; the total still counts entries",
+        "Each entry's More menu offers Edit, Plan a follow-up (#/schedule?target_kind=...&target_id=...&action=create for every Schedule-supported target kind), Open the record, and Delete according to EventJournal's existing edit/delete rules, reusing one shared EventEntryDialog with unchanged conflict refusals, confirmation, scroll offset, and focus restoration",
+        "GET /api/v1/history exposes batch_id on Event entries so a care group from one bulk care batch can be undone via undo_bulk_care, while unbatched or mixed groups are deleted one entry at a time",
+        "GET /api/v1/history accepts occurred_from and occurred_to before count and page with inclusive partial-date period overlap and recorded-day fallback; Diary and Everything offer All dates, This month, Last 3 months, This year, and Choose dates in the URL while preserving legacy year links and Saved Views without adding date ranges to Saved Views",
+        "A top quick line ('What happened today?' with Note, Watered, Fertilized, Repotted, Photo) opens existing #/record?flow=journal, bulk care, and field capture flows with the kind preselected, respects offline, field-capture capability, and read-only demo, and stays one compact row on phones"
+      ],
+      "dependencies": [
+        "JOURNAL-TIMELINE-001",
+        "CARE-BULK-001",
+        "SCHEDULE-001",
+        "ENTRY-FLOW-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "DASHBOARD-001",
       "category": "dashboard",
       "description": "Add collection dashboards and summary statistics",
@@ -3810,8 +3830,8 @@
         "The release attaches one attested image-only compose.yaml with immutable digests; it replaces deploy/portable/portable-compose.yaml and the build-based root baseline, and the controller bundle is withdrawn",
         "A disposable smoke deploys the attached file with docker compose up -d on a new empty data directory and a separate backup directory, with no other host command, and reaches a healthy stack where the owner can sign in",
         "Data-directory guard: a missing path fails; a non-empty directory without the installation marker, a marker with a missing or empty database directory, and a marker whose PostgreSQL major version or system identifier differs are each refused before PostgreSQL starts; the marker is written atomically only after cluster and schema exist",
-        "migrate initializes an empty database, leaves an at-head database unchanged, and refuses newer, unknown or older-than-previous-release revisions so that nothing starts; it holds an advisory lock against concurrent runs",
-        "Before upgrading from the exact previous release head, migrate writes a named pg_dump to the required separate backup directory and verifies it with pg_restore --list; a missing or unwritable backup directory or an unverifiable dump refuses before any migration; after a failed or interrupted upgrade the backend refuses to start and the dump restores",
+        "migrate initializes an empty database, leaves an at-head database unchanged, and refuses older-than-oldest-supported, unknown, unversioned or multi-head revisions so that nothing starts; it holds an advisory lock against concurrent runs",
+        "Before upgrading from any single revision in the image's migration history back to the declared oldest_supported revision, migrate writes a named pg_dump (from the revision found) to the required separate backup directory and verifies it with pg_restore --list; a missing or unwritable backup directory or an unverifiable dump refuses before any migration; after a failed or interrupted upgrade the backend refuses to start and the dump restores",
         "The backend process never migrates and keeps its exact-head guard on every start",
         "FLORABASE_OWNER_LOGIN and FLORABASE_OWNER_PASSWORD create the owner only when no user exists, under the ADR 0005 single-owner constraint; a database with users, including a restored one, never gets a new owner; one variable alone or a password failing policy refuses before creation; captured logs of every service never contain the password",
         "An isolated restore of a paired database and media backup into a fresh data directory and distinct project reaches a healthy stack with the same records and media digests",
@@ -3968,12 +3988,12 @@
     {
       "id": "UX-TODAY-001",
       "category": "ux",
-      "description": "Work-first Today (approved Variant A, Operational): planned work grouped by Schedule window ahead of supporting content, reversing the DASHBOARD-001 photo-first layout (audit finding UX-003)",
+      "description": "Work-first Today (approved Variant A, Operational): planned work grouped by Schedule window ahead of supporting content, reversing the DASHBOARD-001 photo-first layout (audit finding UX-003). Desktop single-screen layout, collection strip, Record choice subset, To review links, and empty states are superseded by TODAY-FIT-001.",
       "acceptance_criteria": [
-        "DOM order equals visual order at every width: summary, Next work, Recent activity, Record, Collection snapshot, To review, photos; no CSS reordering",
+        "DOM order equals visual order at every width: summary, Next work, Recent activity, Record, Collection snapshot, To review, photos; no CSS reordering (desktop three-column layout and collection strip superseded by TODAY-FIT-001)",
         "The dashboard response adds bounded overdue, due-today and next-seven-days lists that share the day, planned-status filter and window boundaries of the existing counts; the upcoming field and its meaning are unchanged",
         "Each window shows its rows with a calendar-day relative age, states when it is capped and links to the full list in Schedule",
-        "Today renders no placeholder image: one line with a link to Plants when no sampled Plant has a loadable image, otherwise only Plants with an image",
+        "Today renders no placeholder image: one line with a link to Plants when no sampled Plant has a loadable image, otherwise only Plants with an image (superseded by UI-POLISH-002)",
         "Search, Filters, Saved views, Schedule, Journal, History and count links, and loading, error and retry states are preserved",
         "The first work row is visible without scrolling at 390 by 844"
       ],
@@ -3982,6 +4002,24 @@
         "SCHEDULE-UX-001"
       ],
       "priority": "P1",
+      "status": "implemented"
+    },
+    {
+      "id": "TODAY-FIT-001",
+      "category": "ux",
+      "description": "Single-screen Today (layout A): on desktop viewports >= 75rem wide and >= 40rem high, Today fits the viewport height without page or panel scrolling, replaces the lede and stacked metrics with a full-width five-link strip and three-column grid (Next work, Recent activity, Record above To review), measures whole-row fit, and provides guided empty states including brand-new collection onboarding",
+      "acceptance_criteria": [
+        "At >= 75rem wide and >= 40rem high, Today fills 100dvh with no page or panel scroll (scoped to Today being shown so active search scrolls normally); below either limit the page scrolls normally and nothing is cut, and phone order and phone features stay unchanged",
+        "Header drops the description line and today-lede; a full-width strip shows Plants, Plant groups, Seed lots, Sowings, and Species with muted zeros and accessible context descriptions; three columns render Next work, Recent activity, and Record above To review in DOM order",
+        "Next work and Recent activity render only whole rows that fit via a ResizeObserver hook (recomputed on resize, data, or font changes), never show a group heading without a row, and never leave hidden rows focusable; Next work keeps the overdue explanation as the Overdue counter's accessible description",
+        "Record shows 6 choices (4 or 2 when height is tight, so that To review stays whole) ordered by topRecentChoiceIds then core defaults without duplicates and respecting requiresFieldCapture, with All {n} choices linking to #/record; To review shows only non-zero links (or Nothing to review) and omits zero-germinated and with-germination counts",
+        "Empty states cover Nothing planned (with Sow seeds prompt when active seed lots exist without active sowings, and existing later-work message), No activity yet, and brand-new collection onboarding (Start your collection with three cards, hiding To review, not shown while loading, failed, or offline), respecting EmptyState writes rules",
+        "Loading skeletons at final geometry, error and stale notices, outbox strip, midnight day key, cached revisit, light and dark tokens, i18n, and heading order are preserved"
+      ],
+      "dependencies": [
+        "UX-TODAY-001"
+      ],
+      "priority": "P2",
       "status": "implemented"
     },
     {
@@ -5171,6 +5209,23 @@
         "ORDER-002",
         "TOUR-001",
         "OFFLINE-READ-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "SHELL-NAV-002",
+      "category": "ui",
+      "description": "No side panel on Overview pages, a shorter side panel elsewhere, Account in the rail above Settings, and Show panel on desktop",
+      "acceptance_criteria": [
+        "Collection, Activity, Explore and Settings overviews (and Account #/you) have no side panel and no Show panel button, leaving the stored open/closed choice unchanged",
+        "Inner pages keep a 14rem side panel with only Search, the workspace name with a Hide panel icon button, and workspace links with group titles (2.25rem rows with a mouse, touch height with a coarse pointer, overflow-y: auto safety net)",
+        "Account sits in the rail just above Settings with the person icon, opens #/you with aria-current='page', and You and this app provides the signed-in name, theme, and sign-out (disabled with busy label while signing out, hidden with read-only shown in demo)",
+        "When hidden on an inner page, Show panel appears in the rail on desktop as on tablet, with focus moving to the rail item on hide and to the current panel link on show",
+        "Search, Show panel, Account, Settings and the connection indicator never overlap or shift the rail when the panel opens or closes, and the side panel fits without vertical scroll at 1852x930, 1366x768 and 1280x720"
+      ],
+      "dependencies": [
+        "SHELL-NAV-001"
       ],
       "priority": "P2",
       "status": "implemented"

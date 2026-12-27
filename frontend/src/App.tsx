@@ -864,11 +864,7 @@ function ApplicationShell({
           ? { section: route.section, hash: shownHash() || "#/dashboard" }
           : undefined
       }
-      signedInAs={signedInAs}
-      signingOut={signingOut}
-      signOutDisabled={signOutDisabled}
       demoReadOnly={demoReadOnly}
-      onSignOut={signOut}
       onNavigate={navigateTo}
       connection={connection}
     >

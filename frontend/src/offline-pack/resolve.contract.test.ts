@@ -250,6 +250,12 @@ describe.skipIf(!OFFLINE_CONTRACT_URL)(
         ),
         ...["2024", "2025", "2026"].map((year) => `${history}&year=${year}`),
         ...[
+          "occurred_from=2026-01-01",
+          "occurred_to=2025-12-31",
+          "occurred_from=2025-02-28&occurred_to=2025-06-15",
+          "occurred_from=2026-06-30&occurred_to=2026-07-01",
+        ].map((range) => `${history}&${range}`),
+        ...[
           "golden",
           "Rooted",
           "stored material",

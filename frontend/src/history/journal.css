@@ -1,4 +1,44 @@
 @layer features {
+  .journal-quick-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    margin-block-end: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+  }
+  .journal-quick-line__prompt {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-muted);
+    font: var(--type-body);
+  }
+  .journal-quick-line__prompt svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+    flex-shrink: 0;
+  }
+  .journal-quick-line__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .journal-quick-line__action {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: 2.25rem;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-large);
+    font: var(--type-small);
+    white-space: nowrap;
+  }
   .journal-bar {
     display: flex;
     flex-wrap: wrap;
@@ -7,13 +47,55 @@
     gap: var(--space-2) var(--space-4);
     margin-block-end: var(--space-4);
   }
+  .journal-bar__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
   .journal-bar .segmented-control button {
     min-inline-size: 7rem;
+  }
+  .journal-dates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .journal-dates select {
+    min-inline-size: 9.5rem;
+  }
+  .journal-dates__range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .journal-dates__field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .journal-dates__field input[type="date"] {
+    inline-size: auto;
   }
   .journal-bar .directory-results {
     margin: 0;
     padding: 0;
     border: 0;
+  }
+  .journal-notice {
+    margin-block-end: var(--space-4);
+  }
+  .journal-notice > p {
+    margin: 0;
+  }
+  .journal-notice__kept {
+    margin: var(--space-2) 0 0;
+    padding-inline-start: var(--space-4);
+    font: var(--type-small);
   }
   .journal-days {
     display: grid;
@@ -36,7 +118,7 @@
   }
   .journal-entry {
     display: grid;
-    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto auto;
     gap: var(--space-3);
     align-items: start;
     margin: 0;
@@ -83,6 +165,7 @@
   .journal-entry__meta {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     margin: 0;
     padding: 0;
     color: var(--text-muted);
@@ -96,7 +179,24 @@
   .journal-entry__species {
     font-style: italic;
   }
+  .journal-entry__menu {
+    grid-column: 4;
+    justify-self: end;
+  }
+  .journal-entry__menu .overflow-menu-trigger {
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    padding: var(--space-1);
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-muted);
+  }
+  .journal-entry__menu .overflow-menu-trigger:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
   .journal-entry__photo {
+    grid-column: 3;
     display: block;
     inline-size: 9rem;
     block-size: 6.75rem;
@@ -115,16 +215,126 @@
     block-size: 100%;
     object-fit: cover;
   }
+  .journal-group__summary {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .journal-group__names {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    padding: 0;
+    font: var(--type-small);
+    list-style: none;
+  }
+  .journal-group__toggle {
+    min-block-size: auto;
+    padding: 0;
+    font: var(--type-small);
+  }
+  .journal-group__entries {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-block-start: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--surface-subtle);
+    list-style: none;
+  }
+  .journal-group__entries .journal-entry {
+    padding-inline-start: var(--space-8);
+  }
   @media (max-width: 48rem) {
+    .journal-quick-line {
+      padding: var(--space-1) var(--space-2);
+      margin-block-end: var(--space-2);
+    }
+    .journal-quick-line__prompt {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .journal-quick-line__actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      inline-size: 100%;
+      gap: var(--space-1);
+    }
+    .journal-quick-line__action {
+      flex-direction: column;
+      justify-content: center;
+      gap: var(--space-1);
+      min-inline-size: 0;
+      min-block-size: var(--control-height-touch);
+      padding: var(--space-1);
+      border-radius: var(--radius-small);
+      font: var(--type-label);
+      text-align: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .journal-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      margin-block-end: var(--space-2);
+      gap: var(--space-2);
+    }
+    .journal-bar__controls {
+      display: contents;
+    }
     .journal-bar .segmented-control {
+      grid-column: 1 / -1;
       display: grid;
       inline-size: 100%;
     }
+    .journal-dates {
+      grid-column: 1;
+      inline-size: 100%;
+    }
+    .journal-dates select {
+      inline-size: 100%;
+      min-inline-size: 0;
+    }
+    .journal-bar .directory-results {
+      grid-column: 2;
+      font: var(--type-small);
+      white-space: nowrap;
+    }
+    .journal-dates__range {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      inline-size: 100%;
+    }
+    .journal-dates__field {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .journal-dates__field input[type="date"] {
+      inline-size: 100%;
+    }
+    .journal-days {
+      gap: var(--space-3);
+    }
+    .activity-page .journal-days h2 {
+      margin-block-end: var(--space-1);
+    }
     .journal-entry {
-      padding-inline: var(--space-3);
+      grid-template-columns: 2.25rem minmax(0, 1fr) auto auto;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-3);
+    }
+    .journal-group__entries .journal-entry {
+      padding-inline-start: var(--space-4);
     }
     .journal-entry__photo:not(.journal-entry__photo--record) {
       grid-column: 2 / -1;
+      grid-row: 2;
       inline-size: 100%;
       max-inline-size: 20rem;
       block-size: auto;

@@ -3860,7 +3860,17 @@ class UpgradeFromGuardTests(unittest.TestCase):
             'revision: str = "20261205_0055"\ndown_revision: str | None = "20261129_0054"\n'
         )
         (root / "backend/alembic/release-upgrade-from.json").write_text(
-            json.dumps({"version": "0.1.0-beta.12", "alembic_head": "20261129_0054"}) + "\n"
+            json.dumps(
+                {
+                    "version": "0.1.0-beta.12",
+                    "alembic_head": "20261129_0054",
+                    "oldest_supported": {
+                        "version": "0.1.0-beta.10",
+                        "alembic_head": "20261110_0002",
+                    },
+                }
+            )
+            + "\n"
         )
         git("add", ".")
         git("commit", "-m", "beta.13 prep")
@@ -3877,6 +3887,11 @@ class UpgradeFromGuardTests(unittest.TestCase):
                     "version": "0.1.0-beta.12",
                     "tag": "v0.1.0-beta.12",
                     "alembic_head": "20261129_0054",
+                    "oldest_supported": {
+                        "version": "0.1.0-beta.10",
+                        "tag": "v0.1.0-beta.10",
+                        "alembic_head": "20261110_0002",
+                    },
                 },
             )
 
@@ -3895,16 +3910,37 @@ class UpgradeFromGuardTests(unittest.TestCase):
 
             # Numeric ordering: for 0.1.0-beta.11, newest tag below is beta.10 (not beta.9).
             (root / "backend/alembic/release-upgrade-from.json").write_text(
-                json.dumps({"version": "0.1.0-beta.10", "alembic_head": "20261110_0002"}) + "\n"
+                json.dumps(
+                    {
+                        "version": "0.1.0-beta.10",
+                        "alembic_head": "20261110_0002",
+                        "oldest_supported": {
+                            "version": "0.1.0-beta.10",
+                            "alembic_head": "20261110_0002",
+                        },
+                    }
+                )
+                + "\n"
             )
             self.assertEqual(
                 beta_release.require_upgrade_from(root, "0.1.0-beta.11")["tag"],
                 "v0.1.0-beta.10",
             )
 
-            # 1.0.0-rc.1 compares against the newest published beta tag below it (beta.13).
+            # 1.0.0-rc.1 compares against the newest published beta tag below it (beta.13),
+            # including when oldest_supported equals that tag and matches the current head (squash).
             (root / "backend/alembic/release-upgrade-from.json").write_text(
-                json.dumps({"version": "0.1.0-beta.13", "alembic_head": "20261205_0055"}) + "\n"
+                json.dumps(
+                    {
+                        "version": "0.1.0-beta.13",
+                        "alembic_head": "20261205_0055",
+                        "oldest_supported": {
+                            "version": "0.1.0-beta.13",
+                            "alembic_head": "20261205_0055",
+                        },
+                    }
+                )
+                + "\n"
             )
             self.assertEqual(
                 beta_release.require_upgrade_from(root, "1.0.0-rc.1")["tag"],
@@ -3918,16 +3954,128 @@ class UpgradeFromGuardTests(unittest.TestCase):
             upgrade_file = root / "backend/alembic/release-upgrade-from.json"
 
             upgrade_file.write_text(
-                json.dumps({"version": "0.1.0-beta.6", "alembic_head": "20261110_0047"}) + "\n"
+                json.dumps(
+                    {
+                        "version": "0.1.0-beta.6",
+                        "alembic_head": "20261110_0047",
+                        "oldest_supported": {
+                            "version": "0.1.0-beta.10",
+                            "alembic_head": "20261110_0002",
+                        },
+                    }
+                )
+                + "\n"
             )
             with self.assertRaisesRegex(ValueError, "does not match previous release tag"):
                 beta_release.require_upgrade_from(root, "0.1.0-beta.13")
 
             upgrade_file.write_text(
-                json.dumps({"version": "0.1.0-beta.12", "alembic_head": "20261110_0002"}) + "\n"
+                json.dumps(
+                    {
+                        "version": "0.1.0-beta.12",
+                        "alembic_head": "20261110_0002",
+                        "oldest_supported": {
+                            "version": "0.1.0-beta.10",
+                            "alembic_head": "20261110_0002",
+                        },
+                    }
+                )
+                + "\n"
             )
             with self.assertRaisesRegex(ValueError, "does not match Alembic head"):
                 beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+
+            # Missing or invalid oldest_supported fails closed.
+            for payload, pattern in (
+                (
+                    {"version": "0.1.0-beta.12", "alembic_head": "20261129_0054"},
+                    "missing oldest_supported",
+                ),
+                (
+                    {
+                        "version": "0.1.0-beta.12",
+                        "alembic_head": "20261129_0054",
+                        "oldest_supported": {
+                            "version": "0.1.0-beta.13",
+                            "alembic_head": "20261205_0055",
+                        },
+                    },
+                    "newer than previous release tag",
+                ),
+                (
+                    {
+                        "version": "0.1.0-beta.12",
+                        "alembic_head": "20261129_0054",
+                        "oldest_supported": {
+                            "version": "0.1.0-beta.11",
+                            "alembic_head": "20261110_0002",
+                        },
+                    },
+                    "oldest_supported tag 'v0.1.0-beta.11' does not exist",
+                ),
+                (
+                    {
+                        "version": "0.1.0-beta.12",
+                        "alembic_head": "20261129_0054",
+                        "oldest_supported": {
+                            "version": "0.1.0-beta.10",
+                            "alembic_head": "20261129_0054",
+                        },
+                    },
+                    "oldest_supported.alembic_head '20261129_0054' does not match Alembic head",
+                ),
+            ):
+                with self.subTest(pattern=pattern):
+                    upgrade_file.write_text(json.dumps(payload) + "\n")
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+
+            # After a squash, a revision no longer in checkout history is rejected as oldest.
+            versions = root / "backend/alembic/versions"
+            for old_file in list(versions.glob("*.py")):
+                old_file.unlink()
+            (versions / "20261129_0054_squashed.py").write_text(
+                'revision: str = "20261129_0054"\ndown_revision: str | None = None\n'
+            )
+            (versions / "20261205_0055_field_captures.py").write_text(
+                'revision: str = "20261205_0055"\ndown_revision: str | None = "20261129_0054"\n'
+            )
+            upgrade_file.write_text(
+                json.dumps(
+                    {
+                        "version": "0.1.0-beta.12",
+                        "alembic_head": "20261129_0054",
+                        "oldest_supported": {
+                            "version": "0.1.0-beta.10",
+                            "alembic_head": "20261110_0002",
+                        },
+                    }
+                )
+                + "\n"
+            )
+            with self.assertRaisesRegex(ValueError, "not an ancestor of current Alembic head"):
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+
+            # Changing oldest_supported to the squashed root succeeds.
+            upgrade_file.write_text(
+                json.dumps(
+                    {
+                        "version": "0.1.0-beta.12",
+                        "alembic_head": "20261129_0054",
+                        "oldest_supported": {
+                            "version": "0.1.0-beta.12",
+                            "alembic_head": "20261129_0054",
+                        },
+                    }
+                )
+                + "\n"
+            )
+            self.assertEqual(
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")["oldest_supported"][
+                    "alembic_head"
+                ],
+                "20261129_0054",
+            )
 
             upgrade_file.unlink()
             with self.assertRaisesRegex(ValueError, "missing upgrade-from declaration"):
@@ -4184,7 +4332,17 @@ class ReleaseSemverAndSetVersionTests(unittest.TestCase):
             )
             upgrade_path = root / "backend/alembic/release-upgrade-from.json"
             upgrade_path.write_text(
-                json.dumps({"version": "0.1.0-beta.12", "alembic_head": "20261129_0054"}) + "\n"
+                json.dumps(
+                    {
+                        "version": "0.1.0-beta.12",
+                        "alembic_head": "20261129_0054",
+                        "oldest_supported": {
+                            "version": "1.0.0",
+                            "alembic_head": "20261213_0060",
+                        },
+                    }
+                )
+                + "\n"
             )
             git("add", ".")
             git("commit", "-m", "v1.0.0")
@@ -4207,9 +4365,10 @@ class ReleaseSemverAndSetVersionTests(unittest.TestCase):
             self.assertIn("make api-generate", proc.stdout)
             self.assertIn('"version": "1.0.0"', proc.stdout)
             self.assertIn('"alembic_head": "20261213_0060"', proc.stdout)
+            self.assertIn('"oldest_supported"', proc.stdout)
             self.assertEqual(json.loads(upgrade_path.read_text())["version"], "0.1.0-beta.12")
 
-            # With --write-upgrade-from, writes release-upgrade-from.json matching require_upgrade_from.
+            # With --write-upgrade-from, writes release-upgrade-from.json preserving oldest_supported.
             subprocess.run(
                 [
                     sys.executable,
@@ -4226,12 +4385,26 @@ class ReleaseSemverAndSetVersionTests(unittest.TestCase):
             )
             self.assertEqual(
                 json.loads(upgrade_path.read_text()),
-                {"version": "1.0.0", "alembic_head": "20261213_0060"},
+                {
+                    "version": "1.0.0",
+                    "alembic_head": "20261213_0060",
+                    "oldest_supported": {
+                        "version": "1.0.0",
+                        "alembic_head": "20261213_0060",
+                    },
+                },
             )
             self.assertEqual(
                 beta_release.require_upgrade_from(root, "1.0.1-rc.1")["tag"],
                 "v1.0.0",
             )
+
+            # Without oldest_supported, --write-upgrade-from fails closed.
+            upgrade_path.write_text(
+                json.dumps({"version": "1.0.0", "alembic_head": "20261213_0060"}) + "\n"
+            )
+            with self.assertRaisesRegex(ValueError, "missing oldest_supported"):
+                beta_release.set_version(root, "1.0.1", write_upgrade_from=True)
 
 
 class LocalBuildxTests(unittest.TestCase):

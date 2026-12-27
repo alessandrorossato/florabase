@@ -1,0 +1,59 @@
+{
+  "base": "fb488edd0feb4639a6c6697b4d45a5a0036d987d",
+  "bootstrap": "fb488edd0feb4639a6c6697b4d45a5a0036d987d",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta20-b",
+  "reconciliation": {
+    "docs/progress.md": "Batch milestone with the combined result, the open test observation and the class for operator review."
+  },
+  "sources": [
+    {
+      "base": "fb488edd0feb4639a6c6697b4d45a5a0036d987d",
+      "branch": "feat/shell-nav-002",
+      "claim": "cf6863f05fc9",
+      "commits": [
+        "43e0a622150ab6c958b2c17f4785a3699c47c159"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "SHELL-NAV-002",
+      "merge": "c39585001013252b6b447bfe9aff232fcb8f08f8",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "43e0a622150ab6c958b2c17f4785a3699c47c159",
+      "writer": "agy-shell-nav-002"
+    },
+    {
+      "base": "fb488edd0feb4639a6c6697b4d45a5a0036d987d",
+      "branch": "feat/multi-release-upgrade-2",
+      "claim": "7fe5a02a315a",
+      "commits": [
+        "9b4c5093f7e32043f11d3548320a67793ba51518",
+        "a1b0f2d83c0f9caa87b4b20e49dee3c238a83061",
+        "8ae8be9b48fe8677c52844ab2c7dc887b8a8ebe3",
+        "b18153b3a00cdf1f99e7e4d716eed2a1afa9ede8",
+        "12f26846debcd228b71b0f25745749909bfce282",
+        "16e6372b7b001f40143e31c60b5ec38c9b647ddb",
+        "6e01b7a3e5d9eb18f7839b9c7f2443dc86484b82",
+        "76f3e81d191340c510851da79adbd0c27f88f53d",
+        "26602d2cdcb8063c3ac75b5066b8335be6f0a112",
+        "3686f88b9b810e757db5719f1d0bc29cddcc9053",
+        "43e0a622150ab6c958b2c17f4785a3699c47c159",
+        "e65900806cebb878b34d2f3e4ecc8c03513179e1",
+        "61dafa52a56733f68c7b6dba9a5fff7e54013bae"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "INSTALL-UPGRADE-001",
+      "merge": "712397b764de4e10ad227ddf107ecdbe60bc287a",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "61dafa52a56733f68c7b6dba9a5fff7e54013bae",
+      "writer": "claude-multi-upgrade"
+    }
+  ],
+  "summary": "Updates that skip releases, and a shorter side panel",
+  "version": 1
+}

@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -24,6 +25,8 @@ def read_history(
     category: Annotated[list[HistoryCategory] | None, Query(max_length=6)] = None,
     subject_kind: Annotated[list[HistorySubjectKind] | None, Query(max_length=9)] = None,
     year: Annotated[int | None, Query(ge=1, le=9999)] = None,
+    occurred_from: Annotated[date | None, Query()] = None,
+    occurred_to: Annotated[date | None, Query()] = None,
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     q: Annotated[str, Query(max_length=200)] = "",
@@ -35,6 +38,8 @@ def read_history(
         categories=tuple(dict.fromkeys(category or [])),
         subject_kind=tuple(dict.fromkeys(subject_kind or [])),
         year=year,
+        occurred_from=occurred_from,
+        occurred_to=occurred_to,
         offset=offset,
         limit=limit,
         q=q,

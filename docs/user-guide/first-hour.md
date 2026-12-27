@@ -16,21 +16,19 @@ that group, and reverse an operation.
    **Print labels** and **Import / Export**, ending with quick links to **Add your first
    species** or **Import a spreadsheet**. You can skip it anytime or start it again later from
    **Settings → Help**. When you finish or close it, Florabase asks once whether to turn on online
-   enrichment. On an empty database, every counter starts at `0`:
-   - **Next work** shows **Overdue** (`0`), **Due today** (`0`), and **Next 7 days** (`0`), with the
-     message: *"No planned activities. Schedule work when your collection needs it."*
-   - **Recent activity** shows: *"No recent activity. Journal observations and recorded operations
-     will appear here."*
-   - **Record** lists quick shortcuts for daily tasks (**Add Journal entry**, **Record harvest**,
-     **Record sowing**, **Take or add cuttings**, **Move plants / groups**, **Complete scheduled
-     work**, and **Schedule activity**).
-   - **Collection snapshot** shows `0` for **Individual Plants**, **Plant groups**, **Seed lots**,
-     **Sowings**, and **Botanical identities**.
-   - **To review** lists helpful follow-up checks (all `0` at the start) and links to **Sowings**,
-     **Seeds**, and **Botanical identities**.
-4. To create your first item, click **+ Record** (or press `N`) and pick **Just add a species**,
-   click **Botanical identities** at the bottom of **To review**, or select **Explore** →
-   **Botanical identities** in the left rail.
+   enrichment. On a brand-new database, the full-width collection strip across the top shows `0` for
+   **Plants**, **Plant groups**, **Seed lots**, **Sowings**, and **Species**:
+   - **Start your collection** replaces the empty work and activity panels with three starting
+     cards: **I got seeds**, **I got a plant**, and **I have a spreadsheet** (Import and export).
+   - **Record** lists six quick shortcuts (most-used first, with **All 13 choices** opening the full
+     **Record** hub).
+   - Once you add your first record, **Today** switches to its three-column daily view: **Next
+     work** (with **Overdue**, **Due today**, and **Next 7 days**), **Recent activity**, and
+     **Record** above **To review** (which lists only non-zero follow-up checks, or *"Nothing to
+     review."*).
+4. To create your first item, pick a card in **Start your collection**, click **+ Record** (or
+   press `N`) and choose **Just add a species**, or select **Explore** → **Botanical identities** in
+   the left rail.
 
 <!-- TODO(DOC-04 screenshot): Today screen on a fresh database, zero state, highlight Collection snapshot, To review and + New menu -->
 

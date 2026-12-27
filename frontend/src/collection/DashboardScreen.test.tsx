@@ -10,13 +10,15 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ReactElement } from "react";
 import { AuthContext, type AuthContextValue } from "../auth/context";
+import * as capabilities from "../mobile/capabilities";
 import { OfflineReading } from "../shell/OfflineReading";
 import { acquireTestAuth } from "../test/auth";
 import { DashboardOverview, DashboardScreen } from "./DashboardScreen";
 import { emptyOverview, journalFixture } from "./dashboardFixtures";
 import type { DashboardResponse } from "./api";
+import { clearDashboardCache } from "./api";
 import { ApiError } from "../auth/api";
-import { getRecordChoices } from "../record/choices";
+import { currentRecordScope, recordChoiceUsage } from "../record/storage";
 import type { Activity } from "../schedule/api";
 import { localDay } from "../schedule/state";
 
@@ -29,6 +31,10 @@ vi.mock("./api", async (importOriginal) => ({
 }));
 function mountOverview(ui = <DashboardOverview />) {
   return render(<AuthContext.Provider value={auth}>{ui}</AuthContext.Provider>);
+}
+/** The panels exist while loading too; only loaded data puts a number beside Plants. */
+async function loaded() {
+  await screen.findByRole("link", { name: /^Plants: \d/ });
 }
 function renderWithAuth(ui: ReactElement) {
   const result = render(
@@ -44,6 +50,8 @@ function renderWithAuth(ui: ReactElement) {
   };
 }
 beforeEach(async () => {
+  window.localStorage.clear();
+  clearDashboardCache();
   auth = { ...(await acquireTestAuth()).auth, sessionExpired: expired };
   vi.spyOn(globalThis, "fetch").mockImplementation(() =>
     Promise.resolve(
@@ -63,33 +71,113 @@ const empty: DashboardResponse = {
   recent_events: [],
   overview: emptyOverview,
 };
+const withOnePlant: DashboardResponse = {
+  ...empty,
+  counts: {
+    ...empty.counts,
+    active_plants: 1,
+    botanical_identities: 1,
+  },
+  overview: {
+    ...emptyOverview,
+    current_identities: 1,
+    identities_with_wfo: 1,
+    identities_with_profile: 1,
+  },
+};
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   vi.restoreAllMocks();
 });
 
-test("empty collection preserves all operational areas and uses the local calendar day", async () => {
+test("brand new collection replaces Next work and Recent activity with Start your collection and hides To review", async () => {
   get.mockResolvedValue(empty);
-  mountOverview();
+  mountOverview(<DashboardScreen />);
+  const start = await screen.findByRole("region", {
+    name: "Start your collection",
+  });
   expect(
-    await screen.findByRole("heading", { name: "Collection snapshot" }),
-  ).toBeInTheDocument();
-  for (const name of ["Next work", "Recent activity"])
-    expect(screen.getByRole("heading", { name })).toBeInTheDocument();
-  expect(await screen.findByText(/No planned activities/)).toBeInTheDocument();
-  expect(screen.getByText(/No recent activity/)).toBeInTheDocument();
+    within(start).getByRole("link", { name: /I got seeds/ }),
+  ).toHaveAttribute("href", "#/record?flow=got-seeds");
+  expect(
+    within(start).getByRole("link", { name: /I got a plant/ }),
+  ).toHaveAttribute("href", "#/record?flow=got-plant");
+  expect(
+    within(start).getByRole("link", { name: /I have a spreadsheet/ }),
+  ).toHaveAttribute("href", "#/import-export");
+  expect(
+    screen.queryByRole("heading", { name: "Next work" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Recent activity" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "To review" }),
+  ).not.toBeInTheDocument();
   expect(get).toHaveBeenCalledWith(
     auth.capability,
     expect.any(AbortSignal),
     localDay(),
   );
   expect(get).toHaveBeenCalledTimes(1);
+  expectHeadingOrder();
+});
+
+test("non-empty collection without work or activity shows helpful empty states and uses local calendar day", async () => {
+  get.mockResolvedValue(withOnePlant);
+  mountOverview();
+  await loaded();
+  const strip = screen.getByRole("region", {
+    name: "Collection snapshot",
+  });
+  expect(
+    within(strip).getByRole("link", { name: "Plants: 1" }),
+  ).toHaveAttribute("href", "#/plants?type=plant");
+  for (const name of ["Next work", "Recent activity", "Record", "To review"])
+    expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+  const work = screen.getByRole("region", { name: "Next work" });
+  expect(
+    within(work).getByRole("heading", { name: "Nothing planned" }),
+  ).toBeInTheDocument();
+  expect(
+    within(work).getByRole("link", { name: "Schedule work" }),
+  ).toHaveAttribute("href", "#/schedule?action=create");
+  expect(
+    within(work).getByRole("link", { name: "Open Schedule" }),
+  ).toHaveAttribute("href", "#/schedule");
+
+  const recent = screen.getByRole("region", { name: "Recent activity" });
+  expect(
+    within(recent).getByRole("heading", { name: "No activity yet" }),
+  ).toBeInTheDocument();
+  expect(
+    within(recent).getByRole("link", { name: "Write a note" }),
+  ).toHaveAttribute("href", "#/record?flow=journal");
+
+  expect(screen.getByText("Nothing to review.")).toBeInTheDocument();
   for (const name of ["Propagation", "Sourcing", "Botanical coverage"])
     expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
 });
 
-test("offline Today keeps the Record choices, disabled; the public demo has none", async () => {
+test("seed lots without active sowings prompts Sow seeds in Next work", async () => {
+  get.mockResolvedValue({
+    ...empty,
+    counts: { ...empty.counts, active_seed_lots: 104, active_sowings: 0 },
+  });
+  mountOverview();
+  await loaded();
+  const work = screen.getByRole("region", { name: "Next work" });
+  expect(
+    within(work).getByText("You have 104 seed lots and no sowings under way."),
+  ).toBeInTheDocument();
+  expect(within(work).getByRole("link", { name: "Sow seeds" })).toHaveAttribute(
+    "href",
+    "#/record?flow=sowed",
+  );
+});
+
+test("offline Today keeps standard panels and disabled Record choices; public demo hides Record and write actions", async () => {
   get.mockResolvedValue(empty);
   const { auth: owner, session } = await acquireTestAuth();
   auth = {
@@ -102,29 +190,62 @@ test("offline Today keeps the Record choices, disabled; the public demo has none
       <DashboardOverview />
     </OfflineReading>,
   );
-  const choices = await screen.findByRole("list", { name: "Record choices" });
+  await loaded();
+  // Offline never shows the brand-new onboarding panel.
+  expect(
+    screen.getByRole("heading", { name: "Next work" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Start your collection" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Schedule work" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Write a note" }),
+  ).not.toBeInTheDocument();
+
+  const choices = screen.getByRole("list", { name: "Record choices" });
   const tiles = within(choices).getAllByRole("button");
-  expect(tiles.length).toBeGreaterThan(0);
+  expect(tiles).toHaveLength(6);
   for (const tile of tiles) expect(tile).toBeDisabled();
   expect(within(choices).queryByRole("link")).toBeNull();
   cleanup();
 
+  // Public demo with data hides Record and write empty-state actions.
+  get.mockResolvedValue(withOnePlant);
   auth = (await acquireTestAuth({ session: { demo_readonly: true } })).auth;
   mountOverview();
-  await screen.findByRole("heading", { name: "Collection snapshot" });
+  await loaded();
   expect(screen.queryByRole("list", { name: "Record choices" })).toBeNull();
+  expect(
+    screen.queryByRole("link", { name: "Schedule work" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Write a note" }),
+  ).not.toBeInTheDocument();
+  cleanup();
+
+  // Public demo with an empty collection hides write onboarding cards.
+  get.mockResolvedValue(empty);
+  mountOverview();
+  const start = await screen.findByRole("region", {
+    name: "Start your collection",
+  });
+  expect(within(start).queryByRole("link")).toBeNull();
 });
 
 test("Today keeps one h1 and never skips a heading level (UX-44)", async () => {
-  get.mockResolvedValue(empty);
+  get.mockResolvedValue(withOnePlant);
   mountOverview(<DashboardScreen />);
+  await loaded();
   expect(
-    await screen.findByRole("heading", { name: "Collection snapshot" }),
+    screen.getByRole("heading", { name: "Next work" }),
   ).toBeInTheDocument();
   expectHeadingOrder();
 });
 
-test("loading, recoverable failure and retry never manufacture zero metrics", async () => {
+test("loading, recoverable failure and retry never manufacture zero metrics or show brand-new onboarding", async () => {
   let reject!: (e: Error) => void;
   get
     .mockImplementationOnce(
@@ -133,18 +254,24 @@ test("loading, recoverable failure and retry never manufacture zero metrics", as
           reject = no;
         }),
     )
-    .mockResolvedValueOnce(empty);
+    .mockResolvedValueOnce(withOnePlant);
   const user = userEvent.setup();
   mountOverview();
   expect(screen.getByRole("status")).toHaveTextContent("Loading");
   expect(
-    screen.queryByRole("link", { name: "Individual Plants: 0" }),
+    screen.queryByRole("heading", { name: "Start your collection" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "Plants: 0" }),
   ).not.toBeInTheDocument();
   reject(new Error("Offline"));
   expect(await screen.findByRole("alert")).toHaveTextContent("could not load");
+  expect(
+    screen.queryByRole("heading", { name: "Start your collection" }),
+  ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Retry" }));
   expect(
-    await screen.findByRole("link", { name: "Individual Plants: 0" }),
+    await screen.findByRole("link", { name: "Plants: 1" }),
   ).toBeInTheDocument();
 });
 
@@ -195,21 +322,26 @@ test("Journal, History, partial dates, reversal and planned work remain distingu
     },
   });
   mountOverview();
-  await screen.findByRole("heading", { name: "Collection snapshot" });
-  const recent = await screen.findByRole("region", { name: "Recent activity" });
+  await loaded();
+  const recent = screen.getByRole("region", { name: "Recent activity" });
   expect(within(recent).getByText("Journal")).toBeInTheDocument();
   expect(within(recent).getByText("Collection change")).toBeInTheDocument();
   expect(within(recent).getByText("2024")).toBeInTheDocument();
   expect(within(recent).getByText(/Recorded .*UTC/)).toBeInTheDocument();
   expect(within(recent).getByText("Reversed")).toBeInTheDocument();
   expect(within(recent).queryByText("Inspect leaves")).not.toBeInTheDocument();
+  const work = screen.getByRole("region", { name: "Next work" });
+  expect(
+    within(work).getByRole("link", { name: "All 4 in Schedule" }),
+  ).toHaveAttribute("href", "#/schedule");
   expect(screen.getByRole("link", { name: "Inspect leaves" })).toHaveAttribute(
     "href",
     "#/schedule/plan",
   );
-  expect(screen.getByRole("link", { name: "Overdue: 1" })).toHaveAttribute(
-    "href",
-    "#/schedule?window=overdue",
+  const overdueLink = screen.getByRole("link", { name: "Overdue: 1" });
+  expect(overdueLink).toHaveAttribute("href", "#/schedule?window=overdue");
+  expect(overdueLink).toHaveAccessibleDescription(
+    /Overdue is derived from the due date/,
   );
   expect(
     screen.queryByRole("heading", { name: "Propagation" }),
@@ -232,95 +364,101 @@ function storedPhoto(index: number) {
   } satisfies NonNullable<DashboardResponse["photos"]>[number];
 }
 
-test("authoritative KPI units retain their destinations and Today shows no photo section", async () => {
+test("strip metrics keep destinations, accessible descriptions, muted zeros, and no photo section", async () => {
   get.mockResolvedValue({
     ...empty,
     counts: {
       ...empty.counts,
       active_plants: 17,
-      active_plant_groups: 7,
+      active_plant_groups: 0,
       active_seed_lots: 40,
       active_sowings: 12,
+    },
+    overview: {
+      ...emptyOverview,
+      current_identities: 5,
     },
     photos: [storedPhoto(1)],
   });
   mountOverview();
-  expect(
-    await screen.findByRole("link", { name: "Individual Plants: 17" }),
-  ).toHaveAttribute("href", "#/plants?type=plant");
-  expect(screen.getByRole("link", { name: "Plant groups: 7" })).toHaveAttribute(
-    "href",
-    "#/plants?type=group",
+  const plantsLink = await screen.findByRole("link", { name: "Plants: 17" });
+  expect(plantsLink).toHaveAttribute("href", "#/plants?type=plant");
+  expect(plantsLink).toHaveAccessibleDescription("Active individual plants");
+
+  const groupsLink = screen.getByRole("link", { name: "Plant groups: 0" });
+  expect(groupsLink).toHaveAttribute("href", "#/plants?type=group");
+  expect(groupsLink).toHaveAccessibleDescription(
+    "Active groups, not plant totals",
   );
+  expect(groupsLink.querySelector(".today-strip__value--zero")).not.toBeNull();
+
   expect(screen.getByRole("link", { name: "Seed lots: 40" })).toHaveAttribute(
     "href",
     "#/seeds",
+  );
+  expect(screen.getByRole("link", { name: "Sowings: 12" })).toHaveAttribute(
+    "href",
+    "#/sowings",
+  );
+  expect(screen.getByRole("link", { name: "Species: 5" })).toHaveAttribute(
+    "href",
+    "#/species-distribution?scope=current",
   );
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(
     screen.queryByRole("heading", { name: "Plants in your collection" }),
   ).not.toBeInTheDocument();
-  expect(screen.queryByText(/Add photos in Plants/)).not.toBeInTheDocument();
 });
 
-test("Today composes its summary only from returned counts and states every source", async () => {
+test("To review shows only non-zero links, omits zero/recorded germination counts, and links to filters or lists", async () => {
   get.mockResolvedValue({
     ...empty,
     counts: { ...empty.counts, active_plants: 1, active_seed_lots: 7 },
     overview: {
       ...emptyOverview,
-      overdue: 1,
-      due_today: 2,
       current_identities: 5,
       identities_with_profile: 4,
-      identities_with_wfo: 0,
+      identities_with_wfo: 2,
       sowings_unknown_germination: 3,
       sowings_zero_germination: 1,
       sowings_with_germination: 2,
-      purchase_packets_without_order: 6,
+      purchase_packets_without_order: 0,
     },
   });
   mountOverview();
-  expect(
-    await screen.findByText(
-      "1 overdue and 2 due today in the Schedule. You hold 1 active Plant, 0 Plant groups, 7 seed lots and 0 active sowings.",
-    ),
-  ).toBeInTheDocument();
-  expect(screen.getByText("Planned in Schedule")).toBeInTheDocument();
-  expect(
-    screen.getByText("Journal entries and collection changes, latest first"),
-  ).toBeInTheDocument();
-  // Always visible (UX-TODAY-001): the former Data quality disclosure is gone.
+  await loaded();
   const records = screen.getByRole("region", { name: "To review" });
   expect(records.querySelector("details")).toBeNull();
-  expect(records).toHaveTextContent(
-    "Derived counts of your current collection. Prompts to review, not tasks or conclusions.",
-  );
-  for (const [term, value] of [
-    ["Active sowings without a germination count", "3"],
-    ["Active sowings with zero germinated recorded", "1"],
-    ["Active sowings with germination recorded", "2"],
-    ["Purchased seed lots without an Order link", "6"],
-    ["Current species with reference knowledge", "4 of 5"],
-    ["Current species with a confirmed WFO link", "0 of 5"],
-  ]) {
-    const row = within(records).getByText(term).closest("div");
-    expect(row).toHaveTextContent(`${term}${value}`);
-  }
-  expect(records).toHaveTextContent("A zero count is recorded, not a failure.");
-  expect(
-    screen.getByText(/Overdue is derived from the due date/),
-  ).toBeInTheDocument();
-});
 
-test("an empty Schedule says so instead of manufacturing work", async () => {
-  get.mockResolvedValue(empty);
-  mountOverview();
   expect(
-    await screen.findByText(
-      "Nothing is overdue or due today in the Schedule. You hold 0 active Plants, 0 Plant groups, 0 seed lots and 0 active sowings.",
-    ),
-  ).toBeInTheDocument();
+    within(records).getByRole("link", {
+      name: /Sowings without a germination count\s*3/,
+    }),
+  ).toHaveAttribute("href", "#/sowings");
+  expect(
+    within(records).getByRole("link", {
+      name: /Species without a confirmed WFO link\s*3/,
+    }),
+  ).toHaveAttribute(
+    "href",
+    "#/taxonomy?scope=current&status=unlinked&panel=unresolved",
+  );
+  expect(
+    within(records).getByRole("link", {
+      name: /Species without reference knowledge\s*1/,
+    }),
+  ).toHaveAttribute("href", "#/identities");
+
+  // Zero count is hidden; zero-germinated and with-germination counts leave Today.
+  expect(
+    within(records).queryByText(/Purchased seed lots without an Order/),
+  ).toBeNull();
+  expect(
+    within(records).queryByText(/Active sowings with zero germinated/),
+  ).toBeNull();
+  expect(
+    within(records).queryByText(/Active sowings with germination recorded/),
+  ).toBeNull();
 });
 
 function activity(id: string, due_on: string, extra: Partial<Activity> = {}) {
@@ -343,23 +481,13 @@ function activity(id: string, due_on: string, extra: Partial<Activity> = {}) {
   } satisfies Activity;
 }
 
-test("sections follow the work-first order in the DOM, which is also the visual order", async () => {
-  get.mockResolvedValue({ ...empty, photos: [storedPhoto(1)] });
-  const { container } = renderWithAuth(<DashboardOverview />);
-  await screen.findByRole("heading", { name: "Next work" });
+test("sections follow the work-first DOM order matching visual order", async () => {
+  get.mockResolvedValue({ ...withOnePlant, photos: [storedPhoto(1)] });
+  renderWithAuth(<DashboardOverview />);
+  await loaded();
   expect(
     screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
-  ).toEqual([
-    "Next work",
-    "Recent activity",
-    "Record",
-    "Collection snapshot",
-    "To review",
-  ]);
-  await screen.findByText(/^Nothing is overdue/);
-  expect(container.querySelector(".today")?.firstElementChild).toHaveClass(
-    "today-lede",
-  );
+  ).toEqual(["Next work", "Recent activity", "Record", "To review"]);
 });
 
 test("planned work is grouped by window with calendar-day ages, caps and links to the full list", async () => {
@@ -427,10 +555,13 @@ test("planned work is grouped by window with calendar-day ages, caps and links t
   expect(within(next).queryByText("Work old")).toBeNull();
 });
 
-test("planned work beyond the three windows is acknowledged, not shown as an empty Schedule", async () => {
+test("planned work beyond the three windows keeps the later-work message", async () => {
   get.mockResolvedValue({
-    ...empty,
-    overview: { ...emptyOverview, upcoming: [activity("far", "2026-12-01")] },
+    ...withOnePlant,
+    overview: {
+      ...withOnePlant.overview,
+      upcoming: [activity("far", "2026-12-01")],
+    },
   });
   mountOverview();
   expect(
@@ -439,44 +570,68 @@ test("planned work beyond the three windows is acknowledged, not shown as an emp
   expect(screen.queryByText("Work far")).toBeNull();
 });
 
-test("Record renders the shared Record choice grid and links to #/record", async () => {
-  get.mockResolvedValue(empty);
+test("Record shows 6 choices in recent-then-default order, respects requiresFieldCapture, and links to #/record", async () => {
+  get.mockResolvedValue(withOnePlant);
+  const scope = currentRecordScope(auth.state);
+  recordChoiceUsage(scope, "harvested", 1000);
+  recordChoiceUsage(scope, "harvested", 2000);
+  recordChoiceUsage(scope, "wild-capture", 3000);
+  recordChoiceUsage(scope, "journal", 4000);
+
+  // With field-capture enabled (default): wild-capture is allowed, total is 13.
   mountOverview();
   const list = within(
     await screen.findByRole("list", { name: "Record choices" }),
   );
-  for (const choice of getRecordChoices()) {
-    expect(list.getByRole("link", { name: choice.label })).toHaveAttribute(
-      "href",
-      choice.href,
-    );
-  }
-  expect(screen.getByRole("link", { name: "Open all" })).toHaveAttribute(
+  const links = list.getAllByRole("link");
+  expect(links.map((a) => a.getAttribute("data-choice-id"))).toEqual([
+    "harvested",
+    "journal",
+    "wild-capture",
+    "sowed",
+    "got-seeds",
+    "got-plant",
+  ]);
+  expect(screen.getByRole("link", { name: "All 13 choices" })).toHaveAttribute(
     "href",
     "#/record",
   );
-  expect(
-    await screen.findByRole("link", { name: "Species: 0" }),
-  ).toHaveAttribute("href", "#/species-distribution?scope=current");
+  cleanup();
+
+  // Without field-capture capability: wild-capture is excluded and count drops to 12.
+  vi.spyOn(capabilities, "useServerCapability").mockReturnValue(false);
+  mountOverview();
+  const filteredList = within(
+    await screen.findByRole("list", { name: "Record choices" }),
+  );
+  const filteredLinks = filteredList.getAllByRole("link");
+  expect(filteredLinks.map((a) => a.getAttribute("data-choice-id"))).toEqual([
+    "harvested",
+    "journal",
+    "sowed",
+    "got-seeds",
+    "got-plant",
+    "moved",
+  ]);
+  expect(screen.getByRole("link", { name: "All 12 choices" })).toHaveAttribute(
+    "href",
+    "#/record",
+  );
 });
 
 test("a revisit paints the last summary at once and a failed quiet re-read keeps it", async () => {
-  get.mockResolvedValue(empty);
+  get.mockResolvedValue(withOnePlant);
   mountOverview();
   expect(
-    await screen.findByRole("heading", { name: "Collection snapshot" }),
+    await screen.findByRole("link", { name: "Plants: 1" }),
   ).toBeInTheDocument();
   cleanup();
   get.mockRejectedValue(new Error("offline"));
   mountOverview();
-  expect(
-    screen.getByRole("heading", { name: "Collection snapshot" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Plants: 1" })).toBeInTheDocument();
   await waitFor(() => {
     expect(get).toHaveBeenCalledTimes(2);
   });
-  expect(
-    screen.getByRole("heading", { name: "Collection snapshot" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Plants: 1" })).toBeInTheDocument();
   expect(screen.queryByText(/could not load Today/i)).toBeNull();
 });

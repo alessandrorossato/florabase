@@ -121,3 +121,14 @@ their replacements land; git history keeps them.
   while generating its stacks from `compose.dev.yaml`.
 - The `v0.1.0-beta.6` manual procedure stays valid for that release. The first release with the new
   `compose.yaml` is the next beta.
+
+## Amendment (2026-12-27): multi-release upgrade floor
+
+Point 3 originally accepted only the exact previous release head declared in
+`backend/alembic/release-upgrade-from.json`. From `v0.1.0-beta.20` onward, `release_schema deploy`
+accepts any single database revision that is an ancestor of the image head and not older than the
+`oldest_supported` release and revision declared in `backend/alembic/release-upgrade-from.json`
+(initially `v0.1.0-beta.18`, revision `20261224_0066`). Before upgrading in a single PostgreSQL
+transaction (settling deferred constraint triggers between migrations), it takes the same verified
+pre-upgrade dump named from the revision actually found in the database. Older, unknown,
+unversioned, or multi-head revisions are still refused without changing the database.

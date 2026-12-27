@@ -8349,6 +8349,8 @@ export interface components {
         HistoryCategory: "event" | "propagation" | "germination" | "harvest" | "material" | "schedule";
         /** HistoryEntry */
         HistoryEntry: {
+            /** Batch Id */
+            batch_id?: string | null;
             category: components["schemas"]["HistoryCategory"];
             /** Context */
             context: string;
@@ -14244,7 +14246,7 @@ export interface components {
             /** Api Version */
             api_version: number;
             /** Capabilities */
-            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "identity-cover-copy" | "media-hide" | "offline-actions" | "offline-details" | "taxon-pages" | "demo-readonly")[];
+            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "history-dates" | "identity-cover-copy" | "media-hide" | "offline-actions" | "offline-details" | "taxon-pages" | "demo-readonly")[];
             /** Min Client Version */
             min_client_version: string;
             runtime_config: components["schemas"]["RuntimeConfigResponse"];
@@ -24167,6 +24169,8 @@ export interface operations {
                 category?: components["schemas"]["HistoryCategory"][] | null;
                 subject_kind?: components["schemas"]["HistorySubjectKind"][] | null;
                 year?: number | null;
+                occurred_from?: string | null;
+                occurred_to?: string | null;
                 offset?: number;
                 limit?: number;
                 q?: string;

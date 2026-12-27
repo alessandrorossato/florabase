@@ -143,7 +143,7 @@ test("Dashboard keeps its counts, actions, and chronological Event context", asy
   for (const [name, count] of [
     ["Seed lots", "2"],
     ["Sowings", "1"],
-    ["Individual Plants", "3"],
+    ["Plants", "3"],
     ["Plant groups", "1"],
   ]) {
     expect(
@@ -235,7 +235,7 @@ test("Dashboard search replaces overview, groups results, and restores the norma
   const user = userEvent.setup();
   render(<App />);
   expect(
-    await screen.findByRole("heading", { name: "Collection snapshot" }),
+    await screen.findByRole("region", { name: "Collection snapshot" }),
   ).toBeInTheDocument();
   expect(screen.queryByRole("navigation", { name: "Create" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Browse Plants" })).toBeNull();
@@ -245,7 +245,7 @@ test("Dashboard search replaces overview, groups results, and restores the norma
   );
   expect(window.location.hash).toContain("q=acmella");
   expect(
-    screen.queryByRole("heading", { name: "Collection snapshot" }),
+    screen.queryByRole("region", { name: "Collection snapshot" }),
   ).toBeNull();
   const results = screen.getByRole("region", { name: "Search results" });
   expect(
@@ -275,7 +275,7 @@ test("Dashboard search replaces overview, groups results, and restores the norma
   await user.click(screen.getByRole("button", { name: /Back to Dashboard/ }));
   expect(window.location.hash).toBe("#/dashboard");
   expect(
-    await screen.findByRole("heading", { name: "Collection snapshot" }),
+    await screen.findByRole("region", { name: "Collection snapshot" }),
   ).toBeInTheDocument();
   window.history.back();
   await waitFor(() => {
@@ -291,7 +291,7 @@ test("Dashboard search replaces overview, groups results, and restores the norma
     expect(window.location.hash).toBe("#/dashboard");
   });
   expect(
-    await screen.findByRole("heading", { name: "Collection snapshot" }),
+    await screen.findByRole("region", { name: "Collection snapshot" }),
   ).toBeInTheDocument();
   window.history.replaceState(null, "", "#/dashboard?q=acmella");
   window.dispatchEvent(new PopStateEvent("popstate"));
@@ -310,7 +310,7 @@ test("filters work without query text and active chips can be removed", async ()
   );
   const user = userEvent.setup();
   render(<App />);
-  await screen.findByRole("heading", { name: "Collection snapshot" });
+  await screen.findByRole("region", { name: "Collection snapshot" });
   await user.click(screen.getByRole("button", { name: "Filters" }));
   const panel = screen.getByRole("dialog", { name: "Search filters" });
   await user.click(within(panel).getByRole("checkbox", { name: "Plants" }));
@@ -340,7 +340,7 @@ test("filters work without query text and active chips can be removed", async ()
   await user.click(screen.getByRole("button", { name: /Remove Plants/ }));
   expect(window.location.hash).toBe("#/dashboard");
   expect(
-    await screen.findByRole("heading", { name: "Collection snapshot" }),
+    await screen.findByRole("region", { name: "Collection snapshot" }),
   ).toBeInTheDocument();
 });
 
@@ -444,7 +444,7 @@ test("a slower response for an old query cannot replace the current results", as
 
   const user = userEvent.setup();
   render(<App />);
-  await screen.findByRole("heading", { name: "Collection snapshot" });
+  await screen.findByRole("region", { name: "Collection snapshot" });
   const input = screen.getByRole("searchbox", {
     name: "Search your collection",
   });
@@ -578,7 +578,7 @@ test("Harvest kind offers occurrence year and restores mixed kinds through brows
   );
   const user = userEvent.setup();
   render(<App />);
-  await screen.findByRole("heading", { name: "Collection snapshot" });
+  await screen.findByRole("region", { name: "Collection snapshot" });
   await user.click(screen.getByRole("button", { name: "Filters" }));
   const panel = screen.getByRole("dialog", { name: "Search filters" });
   await user.click(within(panel).getByRole("checkbox", { name: "Harvests" }));
@@ -902,12 +902,27 @@ test("logout-failed retains Dashboard search UI, suspends background reads, and 
     expect(searches()).toHaveLength(1);
   }, BUSY_MACHINE);
 
-  await user.click(screen.getByRole("button", { name: "Sign out" }));
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Workspaces" })).getByRole(
+      "link",
+      { name: "Account" },
+    ),
+  );
+  await user.click(await screen.findByRole("button", { name: "Sign out" }));
   expect(
     await screen.findByRole("button", { name: "Stay signed in" }, BUSY_MACHINE),
   ).toBeVisible();
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Workspaces" })).getByRole(
+      "link",
+      { name: "Today" },
+    ),
+  );
+  const retainedSearchBox = await screen.findByRole("searchbox", {
+    name: "Search your collection",
+  });
 
-  fireEvent.change(searchBox, { target: { value: "basilx" } });
+  fireEvent.change(retainedSearchBox, { target: { value: "basilx" } });
   // Longer than the pause before a search is sent, so a search that was not held back shows.
   await new Promise((resolve) => setTimeout(resolve, 400));
   expect(searches()).toHaveLength(1);

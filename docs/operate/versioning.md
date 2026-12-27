@@ -32,7 +32,11 @@ protected release workflow. A tag alone does not establish that a GitHub Release
 From 1.0.0 onward, within the 1.x series:
 
 - **Database upgrades.** A database created by any 1.x release can be upgraded forward by the
-  documented procedure in the [installation guide](installation.md#upgrade).
+  documented procedure in the [installation guide](installation.md#upgrade). The start-up guard
+  accepts any single revision in the image's migration history back to the `oldest_supported`
+  release declared in `backend/alembic/release-upgrade-from.json`, takes a verified pre-upgrade
+  dump named from the revision found, and upgrades to head in one transaction; older, unknown or
+  multi-head databases are refused without changing the database.
 - **Backups.** A paired database and media backup made by the documented procedure can be
   restored by it.
 - **CSV.** The documented [CSV import and export](../features/tools/import-export.md) columns keep their meaning.

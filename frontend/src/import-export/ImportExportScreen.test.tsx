@@ -476,8 +476,14 @@ test("protected CSV downloads preserve BOM/CRLF bytes, filename*, enforce single
   expect(exampleBtn).toBeDisabled();
   expect(downloadSignal?.aborted).toBe(false);
 
-  // Sign out / session invalidation aborts the in-flight download signal cleanly.
-  await user.click(screen.getByRole("button", { name: "Sign out" }));
+  // Sign out / leaving the screen aborts the in-flight download signal cleanly.
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Workspaces" })).getByRole(
+      "link",
+      { name: "Account" },
+    ),
+  );
+  await user.click(await screen.findByRole("button", { name: "Sign out" }));
   await waitFor(() => {
     expect(downloadSignal?.aborted).toBe(true);
   });
