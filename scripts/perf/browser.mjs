@@ -191,7 +191,7 @@ try {
       .getByRole("heading", { name: "Today", exact: true })
       .waitFor({ timeout: 15000 });
     await page
-      .getByRole("heading", { name: "Collection snapshot", exact: true })
+      .getByRole("region", { name: "Collection snapshot", exact: true })
       .waitFor({ timeout: 15000 });
   }
 

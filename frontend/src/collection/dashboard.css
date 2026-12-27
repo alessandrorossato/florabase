@@ -196,4 +196,43 @@
   .application-shell:has(.workspace--dashboard) > .app-content {
     padding-block: var(--space-4);
   }
+
+  /* TODAY-FIT-001: fixed single-screen shell on desktop viewports >= 75rem wide and >= 40rem high,
+   scoped strictly to Today being shown (active search unmounts .today and scrolls normally). */
+  @media (min-width: 75rem) and (min-height: 40rem) {
+    .app-root:has(.workspace--dashboard .today) {
+      block-size: 100dvh;
+      min-block-size: 0;
+      overflow: hidden;
+    }
+    .application-shell:has(.workspace--dashboard .today) {
+      height: 100dvh;
+      block-size: 100dvh;
+      min-block-size: 0;
+      align-items: stretch;
+      overflow: hidden;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .application-shell:has(.workspace--dashboard .today) > .app-content {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      block-size: 100%;
+      min-block-size: 0;
+      overflow: hidden;
+      box-sizing: border-box;
+      padding-block: var(--space-3);
+    }
+    .app-content > .workspace--dashboard.ui-page:has(.today) {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-block-size: 0;
+      overflow: hidden;
+    }
+    .app-content .workspace--dashboard:has(.today) .page-header {
+      flex: 0 0 auto;
+      margin: 0 0 var(--space-3);
+    }
+  }
 }
