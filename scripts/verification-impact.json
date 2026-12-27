@@ -60,6 +60,8 @@
   ],
   "full_tests": [
     "backend/tests/integration/test_autogenerate_checks.py",
+    "backend/tests/integration/test_model_schema_alignment.py",
+    "backend/tests/test_alembic_env_models.py",
     "backend/tests/integration/test_database.py",
     "backend/tests/integration/test_golden_comprehensive.py",
     "backend/tests/integration/test_golden_dataset.py",
