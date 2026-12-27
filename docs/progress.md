@@ -2,6 +2,19 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-27 — Batch `beta20-a`: dependency updates, models that match the database
+
+- First beta.20 batch from main `730c59ac`: `fix/deps-2026-12f` and `fix/model-schema-alignment-2`. No migration, and
+  nothing a user notices, so `CHANGELOG.md` has no entry.
+- Dependency sweep 2026-12f, for Dependabot PRs #335, #336, #337 and #347 (which replaced #338): the digests of
+  the Python development image and the nginx image, Vite 8.4.6, plugin-react 6.4.0, typescript-eslint 8.77.0,
+  Stylelint 18.3.0, Capacitor 9.2.1 and four of its plugins 9.0.3. Details in the
+  [baseline](develop/dependency-maintenance-baseline.md#dependabot-sweep-2026-12f).
+- Independent review: image digests and the new npm packages match the registries, and no new package has an
+  install script. The implementer (Neon) reports that `make mobile-android-debug` and the local release rehearsal
+  passed on the source branch before Stylelint was added.
+- Not covered: a real Android phone and a real ARM host.
+
 ## 2026-12-27 — SQLAlchemy models match the migrated database
 
 - On `fix/model-schema-alignment` (Neon) and `fix/model-schema-alignment-2` (review) from main `fd8b8560`; no migration

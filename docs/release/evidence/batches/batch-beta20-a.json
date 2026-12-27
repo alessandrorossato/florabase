@@ -1,0 +1,59 @@
+{
+  "base": "730c59ac8a78447ddaaea35c7e3d14a05236a960",
+  "bootstrap": "730c59ac8a78447ddaaea35c7e3d14a05236a960",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta20-a",
+  "reconciliation": {
+    "docs/progress.md": "Batch milestone with the combined result and the dependency sweep, whose text the source left for the batch."
+  },
+  "sources": [
+    {
+      "base": "730c59ac8a78447ddaaea35c7e3d14a05236a960",
+      "branch": "fix/deps-2026-12f",
+      "claim": "ac5bdab5ba70",
+      "commits": [
+        "68a595f408091e5884cc73a98944745337be0b8c",
+        "1e10418d10ed8473e349e7f44d4c9391031ab271",
+        "b1fbd676a03313996de56aaff9a879f55966c722",
+        "e2dc9aac361326f1592dde4e1f7b3e214327752c",
+        "375037a52e53482aedd3365167450194d44a3971",
+        "bf06ae58ff0e72f226b834c8f124a25deda1cd40",
+        "64af1371e0609096b02fb4d43f58461bcd5ae914"
+      ],
+      "evidence": [
+        "docs/develop/dependency-maintenance-baseline.md"
+      ],
+      "id": "DEPS-2026-1227",
+      "merge": "671457be393f1ccf287ecc806b8b262b9f52e9d0",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "64af1371e0609096b02fb4d43f58461bcd5ae914",
+      "writer": "neon-deps-2026-12f"
+    },
+    {
+      "base": "730c59ac8a78447ddaaea35c7e3d14a05236a960",
+      "branch": "fix/model-schema-alignment-2",
+      "claim": "a3c39242eea2",
+      "commits": [
+        "c97348b55aede7a6900f9d2b713a159f62b4329d",
+        "3900ffd35880bcb4c281a6899d2c6133ee4519b9",
+        "53e830e2d66c49580f9e10f37d01159f6b8cdd90",
+        "c64680d492bbeb0d8c543de752b8bedd162a5299",
+        "f8078d079dbdc3511afbe669bf10dd4339b1d35e",
+        "35f3a9581bd1fe95ae4f43aafd2233b8a09e43db",
+        "99c5e79b00527842f52c646b097c4eebc7b3fa07"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "MODEL-SCHEMA-001",
+      "merge": "283a71f3a46c241824305fc59bd0afbf9dd53978",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "99c5e79b00527842f52c646b097c4eebc7b3fa07",
+      "writer": "claude-batch20-a"
+    }
+  ],
+  "summary": "Dependency updates, and models that match the database",
+  "version": 1
+}
