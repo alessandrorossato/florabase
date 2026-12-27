@@ -46,7 +46,7 @@
   "group.treatment": "Treated {target}",
   "group.undoBulkCare": "Undo bulk care",
   "group.undoConfirmAction": "Undo bulk care",
-  "group.undoConfirmDescription": "This removes the unmodified entries logged together in this batch. Entries that were edited, have photos, or are linked to a completed scheduled activity will be kept.",
+  "group.undoConfirmDescription": "This removes every entry saved by that action, also those not shown on this page or hidden by a filter. Entries that were edited, have photos, or are linked to a completed scheduled activity will be kept.",
   "group.undoConfirmTitle": "Undo this bulk care batch?",
   "group.undoDone": "Removed {deleted, plural, one {# entry} other {# entries}} from this batch.",
   "group.undoFailed": "Florabase could not undo this bulk care batch.",

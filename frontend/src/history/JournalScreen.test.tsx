@@ -24,6 +24,7 @@ import { acquireTestAuth } from "../test/auth";
 import * as api from "./api";
 import { JournalScreen } from "./JournalScreen";
 import {
+  careGroupHeading,
   dayGroups,
   dayHeading,
   entryText,
@@ -502,7 +503,12 @@ test("same-day care entries group on the loaded page, show Show all past six, an
       notes: null,
       context: "Stage: In flower",
     }),
-    entry({ key: "e", subtype: "watering", notes: null }),
+    entry({
+      key: "e",
+      subtype: "watering",
+      notes: null,
+      primary: { kind: "plant", id: other, label: "Hoya" },
+    }),
   ]);
   // Only b and e group together; a (own photo), c (status), d (context) stay separate.
   expect(mixed.map((row) => row.type)).toEqual([
@@ -511,6 +517,32 @@ test("same-day care entries group on the loaded page, show Show all past six, an
     "entry",
     "entry",
   ]);
+});
+
+test("a plant watered twice in a day counts once in the group, and alone makes no group", () => {
+  const watering = (key: string, plantId: string, label: string) =>
+    entry({
+      key,
+      subtype: "watering",
+      notes: null,
+      primary: { kind: "plant", id: plantId, label },
+    });
+  const [group] = groupDayEntries([
+    watering("a", id, "Basil"),
+    watering("b", other, "Hoya"),
+    watering("c", id, "Basil"),
+  ]);
+  if (group.type !== "care_group") throw new Error("expected a group");
+  expect(careGroupHeading(group.kind, group.records)).toBe("Watered 2 plants");
+  expect(group.records.map(({ key }) => key)).toEqual(["a", "b"]);
+  expect(group.entries.map(({ key }) => key)).toEqual(["a", "b", "c"]);
+
+  expect(
+    groupDayEntries([
+      watering("a", id, "Basil"),
+      watering("b", id, "Basil"),
+    ]).map(({ type }) => type),
+  ).toEqual(["entry", "entry"]);
 });
 
 test("editing inside an expanded care group saves via shared form and keeps page offset", async () => {
@@ -701,8 +733,16 @@ test("bulk care group can be undone via undoBulkCare; unbatched group cannot", a
     screen.getByRole("button", { name: "More actions for Watered 2 plants" }),
   );
   await user.click(screen.getByRole("menuitem", { name: "Undo bulk care" }));
+  expect(
+    screen.getByText(/also those not shown on this page or hidden by a filter/),
+  ).toBeVisible();
+  vi.mocked(api.getHistory).mockResolvedValue(response([]));
   await user.click(screen.getByRole("button", { name: "Undo bulk care" }));
-  await screen.findByText("Removed 2 entries from this batch.");
+  const notice = await screen.findByText("Removed 2 entries from this batch.");
+  // The group and its menu are gone, so the keyboard continues from the message.
+  await waitFor(() => {
+    expect(notice.closest(".journal-notice")).toHaveFocus();
+  });
   expect(bulkCareApi.undoBulkCare).toHaveBeenCalledWith(
     batchId,
     "csrf",

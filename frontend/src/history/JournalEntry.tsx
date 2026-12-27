@@ -271,11 +271,11 @@ export function JournalCareGroup({
 }) {
   const [expanded, setExpanded] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const heading = careGroupHeading(group.kind, group.entries);
-  const hasOverflow = group.entries.length > maxCollapsedNames;
-  const visibleEntries = hasOverflow
-    ? group.entries.slice(0, maxCollapsedNames)
-    : group.entries;
+  const heading = careGroupHeading(group.kind, group.records);
+  const hasOverflow = group.records.length > maxCollapsedNames;
+  const visibleRecords = hasOverflow
+    ? group.records.slice(0, maxCollapsedNames)
+    : group.records;
   const batchId = group.batchId;
   const canUndo = actions.canWrite && Boolean(batchId);
   const menuLabel = t("entry.moreActions", { label: heading });
@@ -297,7 +297,7 @@ export function JournalCareGroup({
           )}
           {!expanded && (
             <ul className="journal-group__names">
-              {visibleEntries.map((item) => (
+              {visibleRecords.map((item) => (
                 <li key={item.key}>
                   <a href={historyHref(item.primary, item.source_kind)}>
                     {item.primary.label}

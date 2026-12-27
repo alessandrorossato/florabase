@@ -154,6 +154,8 @@ export interface CareGroupRow {
   notes: string | null;
   dateBasis: HistoryEntry["date_basis"];
   entries: HistoryEntry[];
+  /** Each record once, also when it has two entries that day. */
+  records: HistoryEntry[];
   /** Present only when every entry in the group came from the same bulk care batch. */
   batchId: string | null;
 }
@@ -203,8 +205,14 @@ export function groupDayEntries(entries: HistoryEntry[]): DayRow[] {
       continue;
     }
     const grouped = buckets.get(slot.bucketKey) ?? [];
-    if (grouped.length < 2) {
-      if (grouped[0]) rows.push({ type: "entry", entry: grouped[0] });
+    const records = grouped.filter(
+      (item, index) =>
+        grouped.findIndex(({ primary }) => primary.id === item.primary.id) ===
+        index,
+    );
+    // The same care twice on one plant is two facts, not two plants.
+    if (records.length < 2) {
+      for (const entry of grouped) rows.push({ type: "entry", entry });
       continue;
     }
     const first = grouped[0];
@@ -220,6 +228,7 @@ export function groupDayEntries(entries: HistoryEntry[]): DayRow[] {
       notes: first.notes ?? null,
       dateBasis: first.date_basis,
       entries: grouped,
+      records,
       batchId: sharedBatch,
     });
   }
@@ -228,11 +237,11 @@ export function groupDayEntries(entries: HistoryEntry[]): DayRow[] {
 
 export function careGroupHeading(
   kind: CareGroupKind,
-  entries: HistoryEntry[],
+  records: HistoryEntry[],
 ): string {
-  const count = entries.length;
-  const allPlants = entries.every((entry) => entry.primary.kind === "plant");
-  const allGroups = entries.every(
+  const count = records.length;
+  const allPlants = records.every((entry) => entry.primary.kind === "plant");
+  const allGroups = records.every(
     (entry) => entry.primary.kind === "plant_group",
   );
   const target = allPlants

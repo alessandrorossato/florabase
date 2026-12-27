@@ -166,6 +166,8 @@ export function JournalScreen() {
 
   const triggersRef = useRef<Map<string, HTMLButtonElement>>(new Map());
   const pendingFocusKeyRef = useRef<string | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const removedRef = useRef(false);
   const editAbortRef = useRef<AbortController | null>(null);
 
   const registerTrigger = useCallback(
@@ -239,6 +241,14 @@ export function JournalScreen() {
       restoreFocusToKey(key);
     }
   }, [result, attempt, offset, editState, restoreFocusToKey]);
+
+  // The removed row took its focused menu button with it: continue from the message.
+  useEffect(() => {
+    if (!removedRef.current || result?.attempt !== attempt) return;
+    removedRef.current = false;
+    if (!document.activeElement || document.activeElement === document.body)
+      noticeRef.current?.focus();
+  }, [result, attempt]);
 
   function update(next: JournalState, typing = false) {
     const hash = journalHash(next);
@@ -314,6 +324,7 @@ export function JournalScreen() {
       setDeleting(null);
       setDeletePending(false);
       setNotice({ tone: "success", message: t("entry.deleted") });
+      removedRef.current = true;
       setAttempt((value) => value + 1);
     } catch (error: unknown) {
       setDeletePending(false);
@@ -354,6 +365,7 @@ export function JournalScreen() {
         message,
         kept: summary.kept.length ? summary.kept : undefined,
       });
+      removedRef.current = true;
       setAttempt((value) => value + 1);
     } catch (error: unknown) {
       setUndoPending(false);
@@ -699,6 +711,8 @@ export function JournalScreen() {
 
       {notice && (
         <div
+          ref={noticeRef}
+          tabIndex={-1}
           className={`notice notice--${notice.tone} journal-notice`}
           role={notice.tone === "error" ? "alert" : "status"}
         >
