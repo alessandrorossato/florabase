@@ -32,6 +32,10 @@ vi.mock("./api", async (importOriginal) => ({
 function mountOverview(ui = <DashboardOverview />) {
   return render(<AuthContext.Provider value={auth}>{ui}</AuthContext.Provider>);
 }
+/** The panels exist while loading too; only loaded data puts a number beside Plants. */
+async function loaded() {
+  await screen.findByRole("link", { name: /^Plants: \d/ });
+}
 function renderWithAuth(ui: ReactElement) {
   const result = render(
     <AuthContext.Provider value={auth}>{ui}</AuthContext.Provider>,
@@ -123,7 +127,8 @@ test("brand new collection replaces Next work and Recent activity with Start you
 test("non-empty collection without work or activity shows helpful empty states and uses local calendar day", async () => {
   get.mockResolvedValue(withOnePlant);
   mountOverview();
-  const strip = await screen.findByRole("region", {
+  await loaded();
+  const strip = screen.getByRole("region", {
     name: "Collection snapshot",
   });
   expect(
@@ -161,7 +166,8 @@ test("seed lots without active sowings prompts Sow seeds in Next work", async ()
     counts: { ...empty.counts, active_seed_lots: 104, active_sowings: 0 },
   });
   mountOverview();
-  const work = await screen.findByRole("region", { name: "Next work" });
+  await loaded();
+  const work = screen.getByRole("region", { name: "Next work" });
   expect(
     within(work).getByText("You have 104 seed lots and no sowings under way."),
   ).toBeInTheDocument();
@@ -184,9 +190,10 @@ test("offline Today keeps standard panels and disabled Record choices; public de
       <DashboardOverview />
     </OfflineReading>,
   );
+  await loaded();
   // Offline never shows the brand-new onboarding panel.
   expect(
-    await screen.findByRole("heading", { name: "Next work" }),
+    screen.getByRole("heading", { name: "Next work" }),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole("heading", { name: "Start your collection" }),
@@ -209,7 +216,7 @@ test("offline Today keeps standard panels and disabled Record choices; public de
   get.mockResolvedValue(withOnePlant);
   auth = (await acquireTestAuth({ session: { demo_readonly: true } })).auth;
   mountOverview();
-  await screen.findByRole("region", { name: "Collection snapshot" });
+  await loaded();
   expect(screen.queryByRole("list", { name: "Record choices" })).toBeNull();
   expect(
     screen.queryByRole("link", { name: "Schedule work" }),
@@ -231,8 +238,9 @@ test("offline Today keeps standard panels and disabled Record choices; public de
 test("Today keeps one h1 and never skips a heading level (UX-44)", async () => {
   get.mockResolvedValue(withOnePlant);
   mountOverview(<DashboardScreen />);
+  await loaded();
   expect(
-    await screen.findByRole("heading", { name: "Next work" }),
+    screen.getByRole("heading", { name: "Next work" }),
   ).toBeInTheDocument();
   expectHeadingOrder();
 });
@@ -314,8 +322,8 @@ test("Journal, History, partial dates, reversal and planned work remain distingu
     },
   });
   mountOverview();
-  await screen.findByRole("region", { name: "Collection snapshot" });
-  const recent = await screen.findByRole("region", { name: "Recent activity" });
+  await loaded();
+  const recent = screen.getByRole("region", { name: "Recent activity" });
   expect(within(recent).getByText("Journal")).toBeInTheDocument();
   expect(within(recent).getByText("Collection change")).toBeInTheDocument();
   expect(within(recent).getByText("2024")).toBeInTheDocument();
@@ -418,7 +426,8 @@ test("To review shows only non-zero links, omits zero/recorded germination count
     },
   });
   mountOverview();
-  const records = await screen.findByRole("region", { name: "To review" });
+  await loaded();
+  const records = screen.getByRole("region", { name: "To review" });
   expect(records.querySelector("details")).toBeNull();
 
   expect(
@@ -475,7 +484,7 @@ function activity(id: string, due_on: string, extra: Partial<Activity> = {}) {
 test("sections follow the work-first DOM order matching visual order", async () => {
   get.mockResolvedValue({ ...withOnePlant, photos: [storedPhoto(1)] });
   renderWithAuth(<DashboardOverview />);
-  await screen.findByRole("heading", { name: "Next work" });
+  await loaded();
   expect(
     screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
   ).toEqual(["Next work", "Recent activity", "Record", "To review"]);
