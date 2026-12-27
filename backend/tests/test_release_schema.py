@@ -11,15 +11,34 @@ from sqlalchemy.exc import ProgrammingError
 
 from florabase.db import release_schema
 
-HEAD = "image_head"
-PREVIOUS = "previous_head"
+HEAD = "20261226_0068"
+MIDDLE = "20261226_0067"
+PREVIOUS = "20261224_0066"
+OLDER = "20261224_0065"
+OLDEST_FLOOR = release_schema.UpgradeFloor(version="0.1.0-beta.18", alembic_head=PREVIOUS)
+
+
+def _mock_iterate_revisions(chain: list[str]) -> MagicMock:
+    def iterate(upper: str, lower: str) -> list[SimpleNamespace]:
+        if lower == "base":
+            return [SimpleNamespace(revision=rev) for rev in reversed(chain)]
+        upper_index = chain.index(upper)
+        lower_index = chain.index(lower)
+        return [
+            SimpleNamespace(revision=rev)
+            for rev in reversed(chain[lower_index + 1 : upper_index + 1])
+        ]
+
+    return MagicMock(side_effect=iterate)
 
 
 @pytest.fixture
 def schema(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    chain = [OLDER, PREVIOUS, MIDDLE, HEAD]
     scripts = MagicMock()
     scripts.get_heads.return_value = [HEAD]
-    scripts.walk_revisions.return_value = [SimpleNamespace(revision=PREVIOUS)]
+    scripts.walk_revisions.return_value = [SimpleNamespace(revision=rev) for rev in reversed(chain)]
+    scripts.iterate_revisions = _mock_iterate_revisions(chain)
     monkeypatch.setattr(
         "florabase.db.release_schema.ScriptDirectory.from_config", lambda _: scripts
     )
@@ -197,7 +216,7 @@ def marked(state: Path, **override: str) -> Path:
 def deploy(
     schema: SimpleNamespace,
     state: Path,
-    previous: str | None = PREVIOUS,
+    oldest: release_schema.UpgradeFloor | None = OLDEST_FLOOR,
     dump: MagicMock | None = None,
 ) -> MagicMock:
     dump = dump or MagicMock(side_effect=lambda directory, name: directory / name)
@@ -205,7 +224,7 @@ def deploy(
         MagicMock(attributes={}),
         schema.scripts,
         HEAD,
-        previous,
+        oldest,
         state_dir=state,
         backup_dir=state,
         dump=dump,
@@ -235,7 +254,11 @@ def test_deploy_keeps_an_at_head_database_unchanged(
     cluster(schema, user_objects=True)
     before = marked(tmp_path).joinpath(release_schema.MARKER_NAME).read_text()
 
-    dump = deploy(schema, tmp_path, previous=HEAD)
+    dump = deploy(
+        schema,
+        tmp_path,
+        oldest=release_schema.UpgradeFloor(version="0.1.0-beta.19", alembic_head=HEAD),
+    )
 
     dump.assert_not_called()
     schema.upgrade.assert_not_called()
@@ -283,8 +306,12 @@ def test_deploy_refuses_the_upgrade_when_the_backup_fails(
         ((HEAD,), None, "no installation marker"),
         ((HEAD,), {"FLORABASE_PG_SYSTEM_ID": "1"}, "does not match"),
         ((HEAD,), {"FLORABASE_PG_MAJOR": "17"}, "does not match"),
-        (("foreign",), {}, "neither image head"),
-        (("newer",), {}, "neither image head"),
+        ((OLDER,), {}, r"older than the oldest release.*install v0\.1\.0-beta\.18 first"),
+        (("foreign",), {}, "not known to this image"),
+        (("20991231_9999",), {}, "probably comes from a newer release"),
+        (("20261225_0066",), {}, "not known to this image"),
+        ((PREVIOUS, MIDDLE), {}, "multiple revisions"),
+        ((), {}, "without a schema revision"),
     ],
 )
 def test_deploy_refuses_unknown_states_without_changes(
@@ -386,16 +413,26 @@ def test_failed_dump_leaves_no_partial_file(
     assert list(tmp_path.iterdir()) == []
 
 
-def test_previous_release_head_declaration(tmp_path: Path) -> None:
-    assert release_schema.previous_release_head(tmp_path / "absent.json") is None
+def test_oldest_supported_release_declaration(tmp_path: Path) -> None:
+    assert release_schema.oldest_supported_release(tmp_path / "absent.json") is None
     declared = Path(__file__).parents[1] / "alembic/release-upgrade-from.json"
-    assert (
-        release_schema.previous_release_head(declared)
-        == json.loads(declared.read_text())["alembic_head"]
+    expected = json.loads(declared.read_text())["oldest_supported"]
+    assert release_schema.oldest_supported_release(declared) == release_schema.UpgradeFloor(
+        version=expected["version"],
+        alembic_head=expected["alembic_head"],
     )
-    (tmp_path / "bad.json").write_text('{"alembic_head": "../x"}')
-    with pytest.raises(release_schema.SchemaError, match="malformed"):
-        release_schema.previous_release_head(tmp_path / "bad.json")
+    for bad in (
+        "{}",
+        '{"alembic_head": "20261224_0066"}',
+        '{"oldest_supported": "20261224_0066"}',
+        '{"oldest_supported": {"version": "0.1.0-beta.18"}}',
+        '{"oldest_supported": {"version": "bad version", "alembic_head": "20261224_0066"}}',
+        '{"oldest_supported": {"version": "0.1.0-beta.18", "alembic_head": "../x"}}',
+    ):
+        bad_path = tmp_path / "bad.json"
+        bad_path.write_text(bad)
+        with pytest.raises(release_schema.SchemaError, match="malformed"):
+            release_schema.oldest_supported_release(bad_path)
 
 
 def test_deploy_resumes_a_pending_first_installation_at_head(
@@ -489,7 +526,7 @@ def test_deploy_refuses_non_private_backup_mode_when_strict(
             MagicMock(attributes={}),
             schema.scripts,
             HEAD,
-            PREVIOUS,
+            OLDEST_FLOOR,
             state_dir=state,
             backup_dir=backup,
             strict_backup_permissions=True,
@@ -544,7 +581,7 @@ def test_deploy_refuses_non_empty_media_without_marker(
             MagicMock(attributes={}),
             schema.scripts,
             HEAD,
-            PREVIOUS,
+            OLDEST_FLOOR,
             state_dir=state,
             backup_dir=backup,
             media_dir=media,
@@ -563,7 +600,7 @@ def test_deploy_refuses_missing_or_unwritable_backup_dir_before_connecting(
             MagicMock(attributes={}),
             schema.scripts,
             HEAD,
-            PREVIOUS,
+            OLDEST_FLOOR,
             state_dir=state,
             backup_dir=tmp_path / "missing-backup",
         )
@@ -933,6 +970,7 @@ def test_all_release_schema_actions_report_validation_errors_without_input(
         monkeypatch.setattr(release_schema, "_require_writable_dir", lambda *_, **__: None)
         monkeypatch.setattr(release_schema, "check_upgrade_failed", lambda *_: None)
         monkeypatch.setattr(release_schema, "read_marker", lambda *_: None)
+        monkeypatch.setattr(release_schema, "oldest_supported_release", lambda *_: None)
         monkeypatch.setattr(release_schema, "STATE_DIR", Path("/tmp"))
         monkeypatch.setattr(release_schema, "MEDIA_DIR", None)
     get_readiness_engine.cache_clear()
@@ -976,7 +1014,11 @@ def test_deploy_transitions_pg18_marker_to_pg19_when_converted_from_matches(
     _cluster_pg19(schema, system_id=new_id, converted_from=f"18:{old_id}")
     marked(tmp_path)
 
-    dump = deploy(schema, tmp_path, previous=HEAD)
+    dump = deploy(
+        schema,
+        tmp_path,
+        oldest=release_schema.UpgradeFloor(version="0.1.0-beta.19", alembic_head=HEAD),
+    )
 
     dump.assert_not_called()
     schema.upgrade.assert_not_called()
@@ -1007,7 +1049,11 @@ def test_deploy_marker_transition_is_repeatable_after_crash_between_writes(
         (tmp_path / release_schema.MARKER_NAME).read_text()
     )
 
-    deploy(schema, tmp_path, previous=HEAD)
+    deploy(
+        schema,
+        tmp_path,
+        oldest=release_schema.UpgradeFloor(version="0.1.0-beta.19", alembic_head=HEAD),
+    )
 
     updated = release_schema.read_marker(tmp_path)
     assert updated == {
@@ -1039,7 +1085,11 @@ def test_deploy_refuses_pg19_marker_mismatch_without_valid_converted_from(
     before = (tmp_path / release_schema.MARKER_NAME).read_text()
 
     with pytest.raises(release_schema.SchemaError, match="does not match"):
-        deploy(schema, tmp_path, previous=HEAD)
+        deploy(
+            schema,
+            tmp_path,
+            oldest=release_schema.UpgradeFloor(version="0.1.0-beta.19", alembic_head=HEAD),
+        )
 
     assert (tmp_path / release_schema.MARKER_NAME).read_text() == before
     assert not (tmp_path / release_schema.MARKER_PG18_BACKUP_NAME).exists()
@@ -1054,8 +1104,84 @@ def test_deploy_leaves_pg18_marker_untouched_when_schema_check_refuses(
     marked(tmp_path)
     before = (tmp_path / release_schema.MARKER_NAME).read_text()
 
-    with pytest.raises(release_schema.SchemaError, match="neither image head"):
-        deploy(schema, tmp_path, previous=HEAD)
+    with pytest.raises(release_schema.SchemaError, match="not known to this image"):
+        deploy(
+            schema,
+            tmp_path,
+            oldest=release_schema.UpgradeFloor(version="0.1.0-beta.19", alembic_head=HEAD),
+        )
 
     assert (tmp_path / release_schema.MARKER_NAME).read_text() == before
     assert not (tmp_path / release_schema.MARKER_PG18_BACKUP_NAME).exists()
+
+
+def test_deploy_refuses_invalid_oldest_declaration_before_connecting_or_pending(
+    schema: SimpleNamespace, tmp_path: Path
+) -> None:
+    bad_floor = release_schema.UpgradeFloor(version="0.1.0-beta.1", alembic_head="not_in_history")
+    with pytest.raises(release_schema.SchemaError, match="upgrade declaration is invalid"):
+        deploy(schema, tmp_path, oldest=bad_floor)
+    schema.engine.begin.assert_not_called()
+    assert not (tmp_path / release_schema.PENDING_NAME).exists()
+
+
+def test_deploy_names_dump_and_failed_latch_from_actual_intermediate_revision(
+    schema: SimpleNamespace, tmp_path: Path
+) -> None:
+    cluster(schema, user_objects=True)
+    schema.current.return_value = (MIDDLE,)
+    schema.upgrade.side_effect = ProgrammingError("boom", None, DuplicateTable("dup"))
+    marked(tmp_path)
+    dump = MagicMock(side_effect=lambda directory, name: directory / name)
+
+    with pytest.raises(ProgrammingError):
+        deploy(schema, tmp_path, dump=dump)
+
+    dump_name = dump.call_args.args[1]
+    assert dump_name.startswith(f"florabase-{MIDDLE}-to-{HEAD}-")
+    latch = (tmp_path / release_schema.UPGRADE_FAILED_NAME).read_text()
+    assert f"FLORABASE_UPGRADE_FROM={MIDDLE}\n" in latch
+    assert f"FLORABASE_UPGRADE_TO={HEAD}\n" in latch
+
+
+def test_deploy_post_squash_unknown_older_revision_names_oldest_release(
+    schema: SimpleNamespace, tmp_path: Path
+) -> None:
+    squashed = [PREVIOUS, HEAD]
+    schema.scripts.iterate_revisions = _mock_iterate_revisions(squashed)
+    cluster(schema, user_objects=True)
+    schema.current.return_value = (OLDER,)
+    marked(tmp_path)
+
+    with pytest.raises(
+        release_schema.SchemaError,
+        match=(
+            r"not in this image's migration history and appears older than v0\.1\.0-beta\.18"
+            r".*install v0\.1\.0-beta\.18 first.*nothing was changed"
+        ),
+    ):
+        deploy(schema, tmp_path)
+    schema.upgrade.assert_not_called()
+
+
+def test_deploy_upgrades_converted_pg18_database_at_oldest_then_replaces_marker(
+    schema: SimpleNamespace, tmp_path: Path
+) -> None:
+    old_id = IDENTITY["FLORABASE_PG_SYSTEM_ID"]
+    new_id = "9910579520300167999"
+    _cluster_pg19(schema, system_id=new_id, converted_from=f"18:{old_id}")
+    schema.current.side_effect = [(PREVIOUS,), (HEAD,)]
+    marked(tmp_path)
+
+    dump = deploy(schema, tmp_path)
+
+    dump.assert_called_once()
+    assert dump.call_args.args[1].startswith(f"florabase-{PREVIOUS}-to-{HEAD}-")
+    schema.upgrade.assert_called_once()
+    updated = release_schema.read_marker(tmp_path)
+    assert updated == {
+        "FLORABASE_INSTALLATION_ID": "ab12",
+        "FLORABASE_PG_MAJOR": "19",
+        "FLORABASE_PG_SYSTEM_ID": new_id,
+    }
+    assert (tmp_path / release_schema.MARKER_PG18_BACKUP_NAME).is_file()

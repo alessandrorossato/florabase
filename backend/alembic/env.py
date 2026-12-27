@@ -1,6 +1,7 @@
 from logging.config import fileConfig
 
-from sqlalchemy import Connection, engine_from_config, pool
+from alembic.runtime.migration import MigrationContext
+from sqlalchemy import Connection, engine_from_config, pool, text
 
 from alembic import context
 from florabase.acquisitions.model import AccessionSequence, Acquisition
@@ -156,11 +157,23 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def _settle_deferred_constraints(
+    ctx: MigrationContext,
+    _step: object,
+    _heads: object,
+    _run_args: object,
+) -> None:
+    if ctx.connection is not None:
+        ctx.connection.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+        ctx.connection.execute(text("SET CONSTRAINTS ALL DEFERRED"))
+
+
 def migrate_connection(connection: Connection) -> None:
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
         autogenerate_plugins=autogenerate_plugins,
+        on_version_apply=_settle_deferred_constraints,
     )
     with context.begin_transaction():
         context.run_migrations()
