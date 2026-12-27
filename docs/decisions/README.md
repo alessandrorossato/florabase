@@ -31,3 +31,4 @@
 - [ADR 0027: Species articles kept apart from the profile](0027-species-articles.md)
 - [ADR 0028: PostgreSQL 19 with automatic 18-to-19 conversion](0028-postgresql-19-automatic-conversion.md)
 - [ADR 0029: The whole collection on the phone, and actions recorded without a connection](0029-offline-copy-and-actions.md)
+- [ADR 0030: Offline moves, sowings and germination counts](0030-offline-moves-sowings-germination.md)
