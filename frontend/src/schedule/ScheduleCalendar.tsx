@@ -8,7 +8,12 @@ import {
   LoadingState,
   StatusBadge,
 } from "../components/WorkspaceUI";
-import type { Activity, SchedulePage } from "./api";
+import type {
+  Activity,
+  ScheduleExpectedOccurrence,
+  SchedulePage,
+} from "./api";
+import { formatRoutineRhythm } from "./recurrence";
 import {
   calendarDate,
   dayLabel,
@@ -46,25 +51,31 @@ export function ScheduleCalendar({
   viewSwitcher,
   navigation,
   page,
+  expected = [],
   error,
   today,
   owner,
   onChange,
   onRetry,
   onAction,
+  onPostponeDate,
   onCreate,
+  onOpenRoutine,
 }: {
   state: ScheduleState;
   viewSwitcher?: ReactNode;
   navigation?: ReactNode;
   page: SchedulePage | null;
+  expected?: readonly ScheduleExpectedOccurrence[];
   error: boolean;
   today: string;
   owner: boolean;
   onChange: (state: ScheduleState) => void;
   onRetry: () => void;
   onAction: (action: ActivityAction, item: Activity) => void;
+  onPostponeDate?: (item: Activity, dueOn: string) => void;
   onCreate: (day: string) => void;
+  onOpenRoutine?: (routineId: string) => void;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   // Phones (M8 final, D2): the selected day's panel appears only once a day is chosen and
@@ -97,6 +108,16 @@ export function ScheduleCalendar({
     items.push(item);
     byDay.set(item.due_on, items);
   }
+  const expectedByDay = new Map<string, ScheduleExpectedOccurrence[]>();
+  for (const occ of expected) {
+    const list = expectedByDay.get(occ.expected_on) ?? [];
+    list.push(occ);
+    expectedByDay.set(occ.expected_on, list);
+  }
+  function openRoutine(routineId: string) {
+    if (onOpenRoutine) onOpenRoutine(routineId);
+    else window.location.hash = `#/routines?routine=${encodeURIComponent(routineId)}`;
+  }
   const leading = (calendarDate(`${state.month}-01`).getDay() + 6) % 7;
   const slots = Array<string | null>(leading).fill(null).concat(days);
   while (slots.length % 7) slots.push(null);
@@ -127,6 +148,7 @@ export function ScheduleCalendar({
   }
   function detail() {
     const items = byDay.get(selected) ?? [];
+    const expectedItems = expectedByDay.get(selected) ?? [];
     return (
       <>
         {owner && (
@@ -148,19 +170,59 @@ export function ScheduleCalendar({
           <LoadingState>
             {t("scheduleCalendar.loadingScheduledActivities")}
           </LoadingState>
-        ) : items.length ? (
-          <ol className="schedule-list">
-            {items.map((item) => (
-              <li key={item.id}>
-                <ScheduleActivityRow
-                  item={item}
-                  owner={owner}
-                  today={today}
-                  onAction={onAction}
-                />
-              </li>
-            ))}
-          </ol>
+        ) : items.length || expectedItems.length ? (
+          <>
+            {items.length > 0 && (
+              <ol className="schedule-list">
+                {items.map((item) => (
+                  <li key={item.id}>
+                    <ScheduleActivityRow
+                      item={item}
+                      owner={owner}
+                      today={today}
+                      onAction={onAction}
+                      onPostponeDate={onPostponeDate}
+                    />
+                  </li>
+                ))}
+              </ol>
+            )}
+            {expectedItems.length > 0 && (
+              <ul className="schedule-expected-list">
+                {expectedItems.map((occ) => (
+                  <li
+                    key={`${occ.routine_id}:${occ.expected_on}`}
+                    className="schedule-expected-item"
+                  >
+                    <div>
+                      <strong>{occ.title}</strong>
+                      {occ.target && (
+                        <span>
+                          {" · "}
+                          <ScheduleTargetLabel target={occ.target} />
+                        </span>
+                      )}
+                      <p className="schedule-row-context">
+                        {t("scheduleScreen.expectedOn", {
+                          date: occ.expected_on,
+                          rhythm: formatRoutineRhythm(occ.routine),
+                        })}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="button--quiet"
+                      onClick={() => {
+                        openRoutine(occ.routine_id);
+                      }}
+                    >
+                      {t("scheduleScreen.openRoutine")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         ) : (
           <EmptyState>
             {t("scheduleCalendar.noActivitiesMatchTheFilters")}
@@ -275,6 +337,8 @@ export function ScheduleCalendar({
             <tr key={i}>
               {week.map((day, j) => {
                 const items = day ? (byDay.get(day) ?? []) : [];
+                const expectedItems = day ? (expectedByDay.get(day) ?? []) : [];
+                const expectedSlots = Math.max(0, 2 - items.length);
                 return (
                   <td
                     key={day ?? `blank-${String(j)}`}
@@ -335,6 +399,26 @@ export function ScheduleCalendar({
                                     {activityState(item, today)}
                                   </StatusBadge>
                                 )}
+                              </button>
+                            </li>
+                          ))}
+                          {expectedItems.slice(0, expectedSlots).map((occ) => (
+                            <li key={`exp:${occ.routine_id}:${occ.expected_on}`}>
+                              <button
+                                type="button"
+                                className="schedule-cell-activity schedule-cell-activity--expected"
+                                aria-label={t("scheduleScreen.expectedOn", {
+                                  date: occ.expected_on,
+                                  rhythm: formatRoutineRhythm(occ.routine),
+                                })}
+                                onClick={() => {
+                                  openRoutine(occ.routine_id);
+                                }}
+                              >
+                                <strong>{occ.title}</strong>
+                                <span>
+                                  {formatRoutineRhythm(occ.routine)}
+                                </span>
                               </button>
                             </li>
                           ))}

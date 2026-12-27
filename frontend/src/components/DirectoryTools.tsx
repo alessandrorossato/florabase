@@ -19,6 +19,7 @@ export interface ActiveDirectoryFilter {
 /** Existing directory state stays with the page; this owns only the filter surface. */
 export function DirectoryTools({
   name,
+  leading,
   search,
   presentation,
   sort,
@@ -32,6 +33,8 @@ export function DirectoryTools({
   stableFilterSummary = false,
 }: {
   name: string;
+  /** Optional leading control at the start of the toolbar row (e.g. Agenda/Month or Diary/Everything). */
+  leading?: ReactNode;
   search?: ReactNode;
   presentation?: ReactNode;
   sort?: ReactNode;
@@ -63,6 +66,7 @@ export function DirectoryTools({
         role="group"
         aria-label={t("directoryTools.toolbar", { name })}
       >
+        {leading}
         {search}
         {phoneSheet && (
           <ActionButton

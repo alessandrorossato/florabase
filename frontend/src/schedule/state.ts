@@ -1,5 +1,6 @@
 import type { Activity } from "./api";
 import { localDay, validDay, validMonth } from "./calendar";
+import { formatShortDay } from "./recurrence";
 import { getT } from "../i18n";
 import { scheduleCatalog } from "../i18n/catalogs/schedule";
 const t = getT(scheduleCatalog);
@@ -54,6 +55,7 @@ export interface ScheduleState {
   activity_kind: ActivityKind[];
   target_kind: TargetKind[];
   target_id: string;
+  routine_id?: string;
   q: string;
 }
 export const defaultState: ScheduleState = {
@@ -65,8 +67,11 @@ export const defaultState: ScheduleState = {
   activity_kind: [],
   target_kind: [],
   target_id: "",
+  routine_id: "",
   q: "",
 };
+const UUID_RE =
+  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 export function readScheduleState(hash = window.location.hash): ScheduleState {
   const [path, query = ""] = hash.split("?", 2);
   const p = new URLSearchParams(path.startsWith("#/schedule") ? query : "");
@@ -79,6 +84,7 @@ export function readScheduleState(hash = window.location.hash): ScheduleState {
   const window = p.get("window") ?? "all";
 
   const id = p.get("target_id") ?? "";
+  const routineId = p.get("routine_id") ?? "";
   const month = p.get("month") ?? "";
   const selected = p.get("date") ?? "";
   const period = validMonth(month) ? month : localDay().slice(0, 7);
@@ -95,11 +101,8 @@ export function readScheduleState(hash = window.location.hash): ScheduleState {
       (kind) => p.getAll("activity_kind").includes(kind),
     ),
     target_kind: targets,
-    target_id:
-      targets.length === 1 &&
-      /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(id)
-        ? id.toLowerCase()
-        : "",
+    target_id: targets.length === 1 && UUID_RE.test(id) ? id.toLowerCase() : "",
+    routine_id: UUID_RE.test(routineId) ? routineId.toLowerCase() : "",
     q: (p.get("q") ?? "").trim().slice(0, 200),
   };
 }
@@ -120,6 +123,7 @@ export function scheduleParams(state: ScheduleState): URLSearchParams {
     p.append("target_kind", kind);
   if (state.target_kind.length === 1 && state.target_id)
     p.set("target_id", state.target_id);
+  if (state.routine_id) p.set("routine_id", state.routine_id);
   if (state.q.trim()) p.set("q", state.q.trim());
   return p;
 }
@@ -184,4 +188,18 @@ export function activityTone(item: Activity, today: string): string {
   if (item.status !== "planned") return item.status;
   if (item.due_on < today) return "overdue";
   return item.due_on === today ? "today" : "upcoming";
+}
+
+/** Due date written in words for the redesigned Schedule row (mockup image 2). */
+export function formatDueInWords(item: Activity, today: string): string {
+  if (item.status !== "planned") {
+    return formatShortDay(item.due_on, { yearIfDifferentFrom: today });
+  }
+  const days = dayDistance(today, item.due_on);
+  if (days < 0) return t("scheduleScreen.daysLate", { count: -days });
+  if (days === 0) return t("scheduleScreen.today");
+  return formatShortDay(item.due_on, {
+    weekday: true,
+    yearIfDifferentFrom: today,
+  });
 }
