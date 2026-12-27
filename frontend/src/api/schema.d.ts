@@ -12664,6 +12664,8 @@ export interface components {
         };
         /** RoutineResume */
         RoutineResume: {
+            /** Anchor Day */
+            anchor_day?: number | null;
             /** Expected Version */
             expected_version: number;
             /**
@@ -12703,6 +12705,11 @@ export interface components {
              * @default false
              */
             keep_open_activity: boolean;
+        };
+        /** RoutineStopResponse */
+        RoutineStopResponse: {
+            kept_activity?: components["schemas"]["ScheduleResponse"] | null;
+            routine?: components["schemas"]["RoutineListItem"] | null;
         };
         /** RoutineSummary */
         RoutineSummary: {
@@ -14690,7 +14697,7 @@ export interface components {
             /** Api Version */
             api_version: number;
             /** Capabilities */
-            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "identity-cover-copy" | "media-hide" | "offline-actions" | "offline-details" | "demo-readonly")[];
+            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "identity-cover-copy" | "media-hide" | "offline-actions" | "offline-details" | "schedule-routines" | "demo-readonly")[];
             /** Min Client Version */
             min_client_version: string;
             runtime_config: components["schemas"]["RuntimeConfigResponse"];
@@ -29832,7 +29839,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RoutineListItem"];
+                    "application/json": components["schemas"]["RoutineStopResponse"];
                 };
             };
             /** @description Validation Error */

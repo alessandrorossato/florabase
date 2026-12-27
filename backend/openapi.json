@@ -24351,6 +24351,19 @@
       "RoutineResume": {
         "additionalProperties": false,
         "properties": {
+          "anchor_day": {
+            "anyOf": [
+              {
+                "maximum": 31.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor Day"
+          },
           "expected_version": {
             "minimum": 1.0,
             "title": "Expected Version",
@@ -24462,6 +24475,32 @@
           "expected_version"
         ],
         "title": "RoutineStop",
+        "type": "object"
+      },
+      "RoutineStopResponse": {
+        "properties": {
+          "kept_activity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "routine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutineListItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "RoutineStopResponse",
         "type": "object"
       },
       "RoutineSummary": {
@@ -30982,6 +31021,7 @@
                 "media-hide",
                 "offline-actions",
                 "offline-details",
+                "schedule-routines",
                 "demo-readonly"
               ],
               "type": "string"
@@ -57570,7 +57610,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RoutineListItem"
+                  "$ref": "#/components/schemas/RoutineStopResponse"
                 }
               }
             },
