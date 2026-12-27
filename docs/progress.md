@@ -2,6 +2,13 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-27 — v0.1.0-beta.19 publication record
+
+- On `docs/beta-19-publication` from main `730c59ac` (writer `claude-beta19`; docs only).
+  [evidence/beta-19-publication.md](release/evidence/beta-19-publication.md) records the tag, run `52081579163`, the
+  Release assets, GHCR digests for both platforms, attestations, APK run `52083952579` and the upgrade of disposable
+  installations with the published images. `release/scope-v1.md` names `v0.1.0-beta.19` as the current baseline.
+
 ## 2026-12-26 — v0.1.0-beta.19 release preparation
 
 - On `docs/prepare-beta-19` from main `fd8b8560` (writer `claude-beta19`; no migration). Every version surface moves
