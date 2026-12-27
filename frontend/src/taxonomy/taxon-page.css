@@ -5,11 +5,6 @@
     gap: var(--space-5);
   }
 
-  .taxon-page__title--italic,
-  .taxon-name--italic {
-    font-style: italic;
-  }
-
   .taxon-path-strip {
     display: flex;
     flex-wrap: wrap;
@@ -198,6 +193,12 @@
     margin: 0;
     max-width: 62ch;
     color: var(--text-muted);
+  }
+
+  /* After the names above: their font shorthand resets the style. */
+  .taxon-page__title--italic,
+  .taxon-name--italic {
+    font-style: italic;
   }
 
   /* Levels guide page */

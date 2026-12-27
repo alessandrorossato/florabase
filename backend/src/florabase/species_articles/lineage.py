@@ -17,6 +17,7 @@ from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.enrichment_sources.online_client import OnlineHttpClient, run_async
 from florabase.species_articles.fetch import ArticleNotUsableError, article_url, parse_page_stamp
 from florabase.species_articles.model import TaxonSummary
+from florabase.species_articles.parser import without_lost_sounds
 from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.schemas import TaxonomyEvidence
 from florabase.taxonomy.source import WfoTaxon
@@ -31,10 +32,6 @@ _SUMMARY_LOCK = (1179406162, 10)
 
 WFO_ID_RE = re.compile(r"^wfo-[0-9]{10}$")
 _ITEM_RE = re.compile(r"^Q[1-9][0-9]*$")
-# What is left of a pronunciation once Wikipedia has dropped its sounds: "( or )", "()".
-_EMPTY_BRACKETS_RE = re.compile(r"\s*\((?:\s|or|o|,|;)*\)")
-# "(, from Latin …": the extract lost a pronunciation there.
-_BRACKET_START_RE = re.compile(r"\([\s,;]+")
 _SENTENCE_END_RE = re.compile(r"(\S+)[.!?](?=\s+[^\s\W\d_]|\s*$)")
 
 
@@ -71,8 +68,7 @@ def opening_sentences(text: str) -> str:
 
     Botanical text is full of dots that end nothing: "Tourn. ex L.", "F. carica".
     """
-    clean = " ".join(_EMPTY_BRACKETS_RE.sub("", text).split())
-    clean = _BRACKET_START_RE.sub("(", clean)
+    clean = without_lost_sounds(" ".join(text.split()))
     ends: list[int] = []
     for match in _SENTENCE_END_RE.finditer(clean):
         before = clean[: match.end()]
