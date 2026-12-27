@@ -112,12 +112,18 @@ def test_move_from_seen_evaluates_each_record_and_applies_valid_moves(
     p_move, s_move, p_same, p_third, p_dead, p_gone = (uuid7() for _ in range(6))
 
     records = {
-        ("plant", p_move): (SimpleNamespace(id=p_move, location_id=loc_a, lifecycle="active"), "P1"),
+        ("plant", p_move): (
+            SimpleNamespace(id=p_move, location_id=loc_a, lifecycle="active"),
+            "P1",
+        ),
         ("seed_lot", s_move): (
             SimpleNamespace(id=s_move, location_id=loc_a, lifecycle="active"),
             "S1",
         ),
-        ("plant", p_same): (SimpleNamespace(id=p_same, location_id=loc_b, lifecycle="active"), "P2"),
+        ("plant", p_same): (
+            SimpleNamespace(id=p_same, location_id=loc_b, lifecycle="active"),
+            "P2",
+        ),
         ("plant", p_third): (
             SimpleNamespace(id=p_third, location_id=loc_c, lifecycle="active"),
             "P3",
