@@ -1132,3 +1132,109 @@ def test_concurrent_browser_and_offline_completion_no_deadlock(database_engine: 
                 )
             db.execute(delete(User).where(User.id == user_id))
             db.commit()
+
+
+def test_history_uses_completed_on_day_and_location_batch_text(
+    database_connection: Connection,
+) -> None:
+    from florabase.history.schemas import HistoryCategory
+    from florabase.history.service import list_history
+
+    with Session(bind=database_connection, join_transaction_mode="create_savepoint") as db:
+        loc = Location(name="History greenhouse")
+        db.add(loc)
+        db.flush()
+        _seed_plant(db, label="History fern", location=loc)
+
+        # Completed on Monday 2026-12-21, synced/recorded days later (now)
+        act = service.create(
+            db,
+            ScheduleWrite(
+                activity_kind="water",
+                title="Water history greenhouse",
+                due_on=date(2026, 12, 21),
+                target=ScheduleTarget(kind="location", id=loc.id),
+            ),
+        )
+        done = service.complete_with_outcome(
+            db,
+            act.id,
+            ScheduleComplete(
+                expected_version=act.version,
+                completed_on=date(2026, 12, 21),
+                event=ScheduleEvent(kind="watering", occurred_on=date(2026, 12, 21)),
+            ),
+            today=TODAY,
+        )
+        assert done.activity.linked_batch_id is not None
+
+        page = list_history(
+            db, categories=(HistoryCategory.SCHEDULE,), q="Water history greenhouse"
+        )
+        assert page.total == 1
+        entry = page.items[0]
+        assert entry.occurred_on is not None
+        assert (entry.occurred_on.year, entry.occurred_on.month, entry.occurred_on.day) == (
+            2026,
+            12,
+            21,
+        )
+        assert "location" in entry.context.lower()
+        assert "without a Journal occurrence" not in entry.context
+
+
+def test_routine_search_matches_target_names_and_sql_stats(
+    database_connection: Connection,
+) -> None:
+    with Session(bind=database_connection, join_transaction_mode="create_savepoint") as db:
+        loc = Location(name="Solarium Bench North")
+        db.add(loc)
+        db.flush()
+        plant = _seed_plant(db, label="Citrus Meyer #9", location=loc)
+
+        plant_act = service.create(
+            db,
+            ScheduleWrite(
+                activity_kind="fertilize",
+                due_on=TODAY,
+                target=ScheduleTarget(kind="plant", id=plant.id),
+                routine=RoutineRuleWrite(every=2, unit="week", counts_from="done"),
+            ),
+        )
+        loc_act = service.create(
+            db,
+            ScheduleWrite(
+                activity_kind="water",
+                due_on=TODAY,
+                target=ScheduleTarget(kind="location", id=loc.id),
+                routine=RoutineRuleWrite(every=3, unit="day", counts_from="done"),
+            ),
+        )
+        # Complete plant routine twice so SQL aggregation computes count=2 and max(completed_on)
+        c1 = service.complete_with_outcome(
+            db,
+            plant_act.id,
+            ScheduleComplete(expected_version=plant_act.version, completed_on=date(2026, 12, 10)),
+            today=TODAY,
+        )
+        assert c1.next_activity is not None
+        service.complete_with_outcome(
+            db,
+            c1.next_activity.id,
+            ScheduleComplete(
+                expected_version=c1.next_activity.version, completed_on=date(2026, 12, 24)
+            ),
+            today=TODAY,
+        )
+
+        # Search by plant label
+        by_plant = service.list_routines(db, today=TODAY, q="Citrus Meyer")
+        assert [item.id for item in by_plant.items] == [plant_act.routine_id]
+        assert by_plant.items[0].completed_count == 2
+        assert by_plant.items[0].last_done_on == date(2026, 12, 24)
+
+        # Search by location name
+        by_loc = service.list_routines(db, today=TODAY, q="Solarium Bench")
+        assert [item.id for item in by_loc.items] == [loc_act.routine_id]
+        assert by_loc.items[0].completed_count == 0
+        assert by_loc.items[0].last_done_on is None

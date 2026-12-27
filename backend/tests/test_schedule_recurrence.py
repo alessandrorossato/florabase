@@ -855,7 +855,8 @@ def test_schedule_service_undo_and_render_unit_paths(monkeypatch: pytest.MonkeyP
         completed_on=date(2026, 12, 27),
         next_activity_id=open_a.id,
     )
-    db.scalars.return_value = [open_a, past_a]
+    db.execute.return_value.all.return_value = [(r2.id, 1, date(2026, 12, 27))]
+    db.scalars.return_value = [open_a]
     monkeypatch.setattr(service, "_batch_targets", lambda *_a, **_k: {})
     monkeypatch.setattr(
         service, "_batch_routines", lambda *_a, **_k: {r2.id: service._routine_summary(r2)}

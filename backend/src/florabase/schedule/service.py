@@ -4,7 +4,8 @@ from hashlib import sha256
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, case, desc, func, or_, select
+from sqlalchemy import ColumnElement, Date, case, desc, func, or_, select
+from sqlalchemy import cast as sa_cast
 from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity, BotanicalIdentityCommonName
@@ -1106,49 +1107,67 @@ def _render_routines(
     if not routines:
         return []
     routine_ids = [r.id for r in routines]
-    all_acts = list(
-        database.scalars(
-            select(ScheduledActivity)
-            .where(ScheduledActivity.routine_id.in_(routine_ids))
-            .order_by(desc(ScheduledActivity.created_at), desc(ScheduledActivity.id))
-        )
+    done_day_expr = func.coalesce(
+        ScheduledActivity.completed_on,
+        sa_cast(func.timezone("UTC", ScheduledActivity.completed_at), Date),
     )
-    open_by_routine: dict[UUID, ScheduledActivity] = {}
-    latest_by_routine: dict[UUID, ScheduledActivity] = {}
+    stats_rows = database.execute(
+        select(
+            ScheduledActivity.routine_id,
+            func.count().label("completed_count"),
+            func.max(done_day_expr).label("last_done_on"),
+        )
+        .where(
+            ScheduledActivity.routine_id.in_(routine_ids),
+            ScheduledActivity.status == "completed",
+        )
+        .group_by(ScheduledActivity.routine_id)
+    ).all()
     last_done_by_routine: dict[UUID, date] = {}
     completed_count_by_routine: dict[UUID, int] = dict.fromkeys(routine_ids, 0)
+    for rid, count_val, last_done in stats_rows:
+        if rid is None:
+            continue
+        completed_count_by_routine[rid] = int(count_val or 0)
+        if last_done is not None:
+            last_done_by_routine[rid] = last_done
 
-    for act in all_acts:
-        assert act.routine_id is not None
-        rid = act.routine_id
-        if rid not in latest_by_routine:
-            latest_by_routine[rid] = act
-        if act.status == "planned" and rid not in open_by_routine:
-            open_by_routine[rid] = act
-        if act.status == "completed":
-            completed_count_by_routine[rid] += 1
-            done_day = act.completed_on or (
-                act.completed_at.astimezone(UTC).date() if act.completed_at else None
+    rep_subq = (
+        select(
+            ScheduledActivity.id.label("rep_id"),
+            func.row_number()
+            .over(
+                partition_by=ScheduledActivity.routine_id,
+                order_by=(
+                    case((ScheduledActivity.status == "planned", 0), else_=1),
+                    desc(ScheduledActivity.created_at),
+                    desc(ScheduledActivity.id),
+                ),
             )
-            if done_day is not None and (
-                rid not in last_done_by_routine or done_day > last_done_by_routine[rid]
-            ):
-                last_done_by_routine[rid] = done_day
-
-    rep_acts = [open_by_routine.get(r.id) or latest_by_routine.get(r.id) for r in routines]
-    non_null_reps = [a for a in rep_acts if a is not None]
-    targets = _batch_targets(database, non_null_reps)
-    open_rendered = {
-        resp.id: resp for resp in responses(database, list(open_by_routine.values()), today)
-    }
+            .label("rn"),
+        )
+        .where(ScheduledActivity.routine_id.in_(routine_ids))
+        .subquery()
+    )
+    rep_acts = list(
+        database.scalars(
+            select(ScheduledActivity)
+            .join(rep_subq, rep_subq.c.rep_id == ScheduledActivity.id)
+            .where(rep_subq.c.rn == 1)
+        )
+    )
+    rep_by_routine = {act.routine_id: act for act in rep_acts if act.routine_id is not None}
+    open_acts = [act for act in rep_acts if act.status == "planned"]
+    targets = _batch_targets(database, rep_acts)
+    open_rendered = {resp.id: resp for resp in responses(database, open_acts, today)}
 
     items: list[RoutineListItem] = []
     for routine in routines:
-        rep = open_by_routine.get(routine.id) or latest_by_routine.get(routine.id)
+        rep = rep_by_routine.get(routine.id)
         if rep is None:
             continue
         ref = target_reference(rep)
-        open_act = open_by_routine.get(routine.id)
+        open_act = rep if rep.status == "planned" else None
         items.append(
             RoutineListItem(
                 id=routine.id,
@@ -1242,6 +1261,7 @@ def list_routines(
             or_(
                 rep_act.title.icontains(needle, autoescape=True),
                 rep_act.notes.icontains(needle, autoescape=True),
+                *_activity_target_matches_query(rep_act, needle),
             )
         )
 
@@ -1525,6 +1545,23 @@ def _target_matches(model: Any, label: Any, needle: str) -> ColumnElement[bool]:
     else:
         named = model.botanical_identity_id.in_(identities)
     return or_(own, named)
+
+
+def _target_label_column(model: Any) -> Any:
+    if model is BotanicalIdentity:
+        return BotanicalIdentity.scientific_name
+    if model is Location:
+        return Location.name
+    return model.label
+
+
+def _activity_target_matches_query(activity_model: Any, needle: str) -> list[Any]:
+    return [
+        getattr(activity_model, f"{kind}_id").in_(
+            select(model.id).where(_target_matches(model, _target_label_column(model), needle))
+        )
+        for kind, model in MODELS.items()
+    ]
 
 
 def target_choices(
