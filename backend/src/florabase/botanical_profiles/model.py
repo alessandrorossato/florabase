@@ -46,6 +46,26 @@ _FIELD_CHECK_SQL = (
 
 class BotanicalProfile(Base):
     __tablename__ = "botanical_profiles"
+    __table_args__ = tuple(
+        constraint
+        for field in PROFILE_FIELDS
+        for constraint in (
+            CheckConstraint(
+                f"{field} IS NULL OR char_length({field}) BETWEEN 1 AND "
+                f"{MAX_PROFILE_SECTION_LENGTH}",
+                name=f"ck_botanical_profiles_{field}_length",
+            ),
+            CheckConstraint(
+                f"{field} IS NULL OR {field} !~ '^[[:space:]]|[[:space:]]$'",
+                name=f"ck_botanical_profiles_{field}_trimmed",
+            ),
+            CheckConstraint(
+                f"{field} IS NULL OR "
+                f"regexp_replace({field}, E'[\\n\\t]', '', 'g') !~ '[[:cntrl:]]'",
+                name=f"ck_botanical_profiles_{field}_no_control",
+            ),
+        )
+    )
 
     botanical_identity_id: Mapped[UUID] = mapped_column(
         Uuid(),

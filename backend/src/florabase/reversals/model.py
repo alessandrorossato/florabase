@@ -275,16 +275,16 @@ class OperationReceipt(Base):
     kind: Mapped[str] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(16), default=OperationStatus.APPLIED.value)
     seed_lot_id: Mapped[UUID | None] = mapped_column(
-        Uuid(), ForeignKey("seed_lots.id", ondelete="RESTRICT"), nullable=True
+        Uuid(), ForeignKey("seed_lots.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     sowing_id: Mapped[UUID | None] = mapped_column(
-        Uuid(), ForeignKey("sowings.id", ondelete="RESTRICT"), nullable=True
+        Uuid(), ForeignKey("sowings.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     plant_id: Mapped[UUID | None] = mapped_column(
-        Uuid(), ForeignKey("plants.id", ondelete="RESTRICT"), nullable=True
+        Uuid(), ForeignKey("plants.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     plant_group_id: Mapped[UUID | None] = mapped_column(
-        Uuid(), ForeignKey("plant_groups.id", ondelete="RESTRICT"), nullable=True
+        Uuid(), ForeignKey("plant_groups.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     event_id: Mapped[UUID | None] = mapped_column(
         Uuid(), ForeignKey("events.id", ondelete="RESTRICT"), nullable=True, unique=True

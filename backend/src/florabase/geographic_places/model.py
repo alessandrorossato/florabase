@@ -1,7 +1,17 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid7
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Uuid
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    Uuid,
+    literal_column,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from florabase.db.base import Base
@@ -43,6 +53,18 @@ class GeographicPlace(Base):
             "(place_kind = 'custom' AND source_name IS NULL AND source_version IS NULL "
             "AND source_code_type IS NULL AND source_code IS NULL)",
             name="ck_geographic_places_source_metadata",
+        ),
+        UniqueConstraint(
+            "source_name",
+            "source_code_type",
+            "source_code",
+            name="uq_geographic_places_source_identifier",
+        ),
+        Index(
+            "uq_geographic_places_one_root",
+            literal_column("(parent_id IS NULL)"),
+            unique=True,
+            postgresql_where=text("parent_id IS NULL"),
         ),
     )
 
