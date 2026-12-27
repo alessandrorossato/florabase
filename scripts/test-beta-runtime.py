@@ -612,7 +612,7 @@ class MobileReleaseContract(unittest.TestCase):
         self.assertIn("@capacitor/local-notifications", mobile_deps)
         self.assertIn("@capacitor/share", mobile_deps)
         # MOBILE-UX-001: status bar theme sync and light haptics (MIT, no Google Play Services).
-        self.assertEqual(mobile_deps.get("@capacitor/status-bar"), "9.0.2")
+        self.assertEqual(mobile_deps.get("@capacitor/status-bar"), "9.0.3")
         self.assertEqual(mobile_deps.get("@capacitor/haptics"), "9.0.0")
 
         # Target 37 makes Android 17 block a LAN server without ACCESS_LOCAL_NETWORK
