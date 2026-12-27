@@ -226,61 +226,53 @@ operation, **Reverse / Undo** on that operation is usually better because it giv
 operation used; to retire a record but keep its history, update its **Lifecycle status** (for
 example, `Discarded` or `Dead`).
 
-## Scheduling and completing activities
+## Scheduling, routines, and completing activities
 
-Use **Schedule** (`Activity` → **Schedule**) to plan upcoming care tasks and reminders.
+Use **Schedule** (`Activity` → **Schedule**) to plan upcoming care tasks and reminders, and
+**Routines** (`Activity` → **Routines**) to manage recurring care rhythms.
 
-### Schedule an activity
+### Plan an activity or routine
 
 1. Open **Activity** → **Schedule** in the left rail (or click **Schedule activity** on **Today**, or
-   click **Schedule activity** on a record's **Overview** tab).
-2. Click **+ Schedule activity**.
-3. In the **Schedule activity** dialog:
-   - **Title** (required): enter a short description, for example `Check roots and pot on`.
-   - **Activity kind**: choose `Repot`, `Water`, `Fertilize`, `Move / relocate`,
-     `Check germination`, `Check rooting`, `Inspect`, `Harvest`, or `General follow-up`.
-   - **Due date** (required): enter the date the task is due (`YYYY-MM-DD`). Pick today's date (or
-     a date within the next 7 days) so you can see it immediately on **Today**.
-   - **Target type**: keep `Whole collection / no specific record` for a general chore, or choose
-     `Botanical identity`, `Seed lot`, `Sowing`, `Plant`, `Plant group`, `Location`,
-     `Vegetative lot`, or `Rooting attempt` and select the target record.
-   - **Planning notes** (optional): add any extra instructions.
+   on a record's **Overview** tab).
+2. Click **+ Plan** (or **+ New routine** on **Activity** → **Routines**).
+3. In the **Plan an activity** dialog:
+   - **What**: choose an activity chip (`Water`, `Fertilize`, `Repot`, `Prune`, `Treat`, `Move`,
+     `Inspect`, `Check germination`, `Check rooting`, `Harvest`, or `General follow-up`).
+   - **For**: keep **Whole collection** or click **Change** to search across all plants, groups,
+     locations, sowings, cuttings, seed lots, and botanical identities in one box.
+   - **When**: pick a date or tap **Today**, **Tomorrow**, or **In a week**.
+   - **Repeat**: leave on **Once** or switch to **Repeats** to set an interval (days, weeks, months,
+     or years), whether it counts from the day you do it or the planned schedule, optional active
+     months (**All year**, your **Growing season** from Settings, or chosen months), and an
+     optional end date. A preview line shows the next dates as you edit.
+   - **Notes** and optional **Title** (leave title blank to use the activity kind's name).
 4. Click **Save activity**.
 
-<!-- TODO(DOC-04 screenshot): Schedule activity dialog, filled in with Title, Activity kind, Due date and a target Plant, highlight Save activity -->
+### Quick Done, Undo, Postpone, and Routines
 
-### See the scheduled activity on Today
+- **One-tap Done:** click the round check button on any planned row to mark it done for today.
+  Care and inspection activities automatically add the matching Journal entry (including watering,
+  feeding, pruning, and treatment for individual plants, groups, or all current plants in a
+  **Location**). You can change this default and your **Growing season** months under **Settings**
+  → **Recording defaults** → **Activity**.
+- **Undo:** right after tapping Done (or inside a completed activity's details), click **Undo** to
+  reopen the activity and remove the auto-created Journal entry and next occurrence. Florabase
+  refuses Undo with a clear reason if the entry was edited, has photos, or the next activity was
+  already changed.
+- **Done on another day:** open the row's **⋯** menu and choose **Done on another day…**.
+- **Postpone and Skip:** click the clock button on a row to postpone to **Tomorrow**, **In 3 days**,
+  **Next week**, or **Pick a date…** (or **Skip this time** for a routine). For late items, click
+  **Postpone all…** in the **Late** group header to move them together without changing routine
+  rhythms.
+- **Month view:** switch between **Agenda** and **Month** in the toolbar. Expected future dates of
+  routines appear dashed in the week strip and month grid; clicking one opens its routine.
+- **Routines (`Activity` → `Routines`):** group your recurring care by **Activity** or by **Place**,
+  see last done and next due dates, **Pause** or **Resume** a routine, **Stop repeating** (keeping
+  or cancelling the next planned item), or open **Show history**.
 
-1. Click **Today** in the left rail.
-2. Look at the **Next work** panel:
-   - The counter for **Due today** (or **Overdue** / **Next 7 days**, depending on the due date you
-     chose) has increased.
-   - Your planned activity is listed directly under **Next work**, showing its title, kind, due
-     status, and target record link.
-
-> **Tip:** In **Activity** → **Schedule**, you can switch between the list view and the monthly grid
-> at any time by clicking **Calendar** (or **Agenda** to return to the list), or open **Activity** →
-> **Calendar** directly from the left navigation panel.
-
-### Complete the activity and check Today again
-
-1. From **Today**, click **Open Schedule** in the **Next work** panel (or click **Complete scheduled
-   work** under **Record**).
-2. On the row for your scheduled activity, click **Complete**.
-3. In the **Complete activity** dialog, choose how to finish the task:
-   - **Complete without a Journal Event**: marks the scheduled item `Completed` right away (click
-     **Complete without Event**).
-   - **Record what happened in Journal** (available when the target is an active **Plant** or
-     **Plant group** and the activity kind maps to a Journal event such as `Repot`,
-     `Move / relocate`, `Inspect`, or `General follow-up`): records a linked Journal entry at the
-     same time. Confirm the **Event kind**, **Actual occurrence date** (and destination **Location**
-     if it is a movement), add optional **Event notes**, and click **Complete and record Event**.
-4. Click **Today** in the left rail:
-   - In **Next work**, the due counter decreases and the completed item is no longer listed as due.
-   - If you chose **Record what happened in Journal**, the new entry appears under **Recent
-     activity**.
-
-<!-- TODO(DOC-04 screenshot): Complete activity dialog showing Complete without a Journal Event and Record what happened in Journal options -->
+> **Tip:** Without a connection, tapping Done queues the completion as usual and notes that the next
+> routine date appears after synchronising. **Routines** stays readable offline.
 
 ## Locations and moving records
 
