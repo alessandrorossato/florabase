@@ -30022,6 +30022,7 @@
                 "media-hide",
                 "offline-actions",
                 "offline-details",
+                "taxon-pages",
                 "demo-readonly"
               ],
               "type": "string"

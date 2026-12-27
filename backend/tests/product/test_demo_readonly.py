@@ -195,6 +195,7 @@ def test_demo_readonly_neutral_session_empty_devices_and_thumbnail_headers(tmp_p
             "media-hide",
             "offline-actions",
             "offline-details",
+            "taxon-pages",
             "demo-readonly",
         ]
 

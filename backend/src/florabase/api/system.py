@@ -19,6 +19,7 @@ ServerCapability = Literal[
     "media-hide",
     "offline-actions",
     "offline-details",
+    "taxon-pages",
     "demo-readonly",
 ]
 SERVER_CAPABILITIES: tuple[ServerCapability, ...] = (
@@ -29,6 +30,7 @@ SERVER_CAPABILITIES: tuple[ServerCapability, ...] = (
     "media-hide",
     "offline-actions",
     "offline-details",
+    "taxon-pages",
 )
 
 
