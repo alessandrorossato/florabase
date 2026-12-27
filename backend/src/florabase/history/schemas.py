@@ -78,6 +78,7 @@ class HistoryEntry(BaseModel):
     # Whether the photo belongs to the entry itself or is the record's primary photo.
     photo: PrimaryPhotoResponse | None = None
     photo_of: Literal["entry", "record"] | None = None
+    batch_id: UUID | None = None
 
 
 class HistoryResponse(BaseModel):

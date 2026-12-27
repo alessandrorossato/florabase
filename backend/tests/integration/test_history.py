@@ -851,3 +851,192 @@ def test_diary_scope_entry_types_notes_and_photos(db: Session) -> None:
     assert (record.photo_of, record.photo.photo_id) == ("record", links[0].id)
     assert rows[observation.id].photo is None
     assert rows[observation.id].photo_of is None
+
+
+def test_date_range_overlap_and_batch_id_exposure(db: Session) -> None:
+    from uuid import uuid7
+
+    plant, group, _ = fixtures(db)
+    batch_id = uuid7()
+
+    # Exact day inside range, with bulk care batch_id.
+    in_day = create_event(
+        db,
+        "plant",
+        plant.id,
+        EventCreate.model_validate(
+            {
+                "kind": "watering",
+                "occurred_on": {"precision": "day", "year": 2026, "month": 6, "day": 15},
+            }
+        ),
+        batch_id=batch_id,
+    )
+    in_day_group = create_event(
+        db,
+        "plant_group",
+        group.id,
+        EventCreate.model_validate(
+            {
+                "kind": "watering",
+                "occurred_on": {"precision": "day", "year": 2026, "month": 6, "day": 15},
+            }
+        ),
+        batch_id=batch_id,
+    )
+    # Month precision overlapping start and end of range.
+    may_partial = create_event(
+        db,
+        "plant",
+        plant.id,
+        EventCreate.model_validate(
+            {
+                "kind": "observation",
+                "occurred_on": {"precision": "month", "year": 2026, "month": 5},
+                "notes": "May bloom",
+            }
+        ),
+    )
+    july_partial = create_event(
+        db,
+        "plant",
+        plant.id,
+        EventCreate.model_validate(
+            {
+                "kind": "observation",
+                "occurred_on": {"precision": "month", "year": 2026, "month": 7},
+                "notes": "July growth",
+            }
+        ),
+    )
+    # Year precision covering 2026 and 2025.
+    year_2026 = create_event(
+        db,
+        "plant",
+        plant.id,
+        EventCreate.model_validate(
+            {
+                "kind": "repotting",
+                "occurred_on": {"precision": "year", "year": 2026},
+            }
+        ),
+    )
+    year_2025 = create_event(
+        db,
+        "plant",
+        plant.id,
+        EventCreate.model_validate(
+            {
+                "kind": "repotting",
+                "occurred_on": {"precision": "year", "year": 2025},
+            }
+        ),
+    )
+    # Undated event falls back to its UTC recorded day.
+    undated_in = create_event(
+        db,
+        "plant",
+        plant.id,
+        EventCreate.model_validate({"kind": "observation", "notes": "Undated inside"}),
+    )
+    undated_in.created_at = datetime(2026, 6, 20, 9, 0, tzinfo=UTC)
+    undated_out = create_event(
+        db,
+        "plant",
+        plant.id,
+        EventCreate.model_validate({"kind": "observation", "notes": "Undated outside"}),
+    )
+    undated_out.created_at = datetime(2026, 8, 1, 9, 0, tzinfo=UTC)
+    # Leap year February month precision check.
+    feb_leap = create_event(
+        db,
+        "plant",
+        plant.id,
+        EventCreate.model_validate(
+            {
+                "kind": "observation",
+                "occurred_on": {"precision": "month", "year": 2024, "month": 2},
+                "notes": "Leap Feb",
+            }
+        ),
+    )
+    db.flush()
+
+    # batch_id is exposed on bulk-care events and None on ordinary events.
+    all_rows = {row.source_id: row for row in list_history(db, scope=Scope.DIARY).items}
+    assert all_rows[in_day.id].batch_id == batch_id
+    assert all_rows[in_day_group.id].batch_id == batch_id
+    assert all_rows[may_partial.id].batch_id is None
+
+    # Range [2026-06-01, 2026-06-30]: excludes May and July partials, includes June day, 2026 year,
+    # and undated_in (recorded 2026-06-20).
+    june = list_history(
+        db,
+        scope=Scope.DIARY,
+        occurred_from=date(2026, 6, 1),
+        occurred_to=date(2026, 6, 30),
+    )
+    assert june.total == 4
+    assert {row.source_id for row in june.items} == {
+        in_day.id,
+        in_day_group.id,
+        year_2026.id,
+        undated_in.id,
+    }
+
+    # Partial dates overlapping at BOTH ends: [2026-05-31, 2026-07-01] includes May & July partials.
+    overlapping = list_history(
+        db,
+        scope=Scope.DIARY,
+        occurred_from=date(2026, 5, 31),
+        occurred_to=date(2026, 7, 1),
+    )
+    assert overlapping.total == 6
+    assert {row.source_id for row in overlapping.items} == {
+        in_day.id,
+        in_day_group.id,
+        may_partial.id,
+        july_partial.id,
+        year_2026.id,
+        undated_in.id,
+    }
+
+    # Filtering happens before count and pagination.
+    paged = list_history(
+        db,
+        scope=Scope.DIARY,
+        occurred_from=date(2026, 5, 31),
+        occurred_to=date(2026, 7, 1),
+        offset=2,
+        limit=2,
+    )
+    assert paged.total == 6
+    assert len(paged.items) == 2
+
+    # Leap-year February month ends on Feb 29 (not Feb 28) and excludes March 1.
+    feb_29 = list_history(
+        db,
+        scope=Scope.DIARY,
+        occurred_from=date(2024, 2, 29),
+        occurred_to=date(2024, 2, 29),
+    )
+    assert {row.source_id for row in feb_29.items} == {feb_leap.id}
+    mar_1 = list_history(
+        db,
+        scope=Scope.DIARY,
+        occurred_from=date(2024, 3, 1),
+        occurred_to=date(2024, 3, 1),
+    )
+    assert mar_1.total == 0
+
+    # Year 2025 partial overlaps Dec 31, 2025 but not Jan 1, 2026.
+    end_2025 = list_history(
+        db,
+        scope=Scope.DIARY,
+        occurred_from=date(2025, 12, 31),
+        occurred_to=date(2025, 12, 31),
+    )
+    assert {row.source_id for row in end_2025.items} == {year_2025.id}
+    # Legacy year filter still works.
+    only_2025 = list_history(db, scope=Scope.ALL, year=2025)
+    assert {row.source_id for row in only_2025.items} == {year_2025.id}

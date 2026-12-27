@@ -4,7 +4,12 @@ import { RecordTabs } from "../components/detail";
 import { ApiError, isExpectedAuthCancellation, requestJson } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { BulkCareDialog, BulkCareSuccessNotice } from "../bulk/BulkCare";
-import type { CareResult, BulkCareRecordReference } from "../bulk/careApi";
+import {
+  bulkCareKindLabels,
+  type BulkCareEventKind,
+  type CareResult,
+  type BulkCareRecordReference,
+} from "../bulk/careApi";
 import {
   EmptyState,
   ErrorState,
@@ -13,7 +18,7 @@ import {
 import { useIdentityNames } from "../components/recordPresentation";
 import { foldSearchText } from "../botanical-identities/names";
 import { CrossDialog } from "../crosses/CrossDialog";
-import { entryHref } from "../events/entryRequest";
+import { entryHref, entryRequestKind } from "../events/entryRequest";
 import { MoveDialog } from "../move/MoveDialog";
 import type { MoveTarget } from "../move/api";
 import { listPlantGroups, listPlants } from "../plants/api";
@@ -404,6 +409,12 @@ export function ParentPickerFlow({
     }
   }
 
+  const requestedKind = flow === "journal" ? entryRequestKind() : null;
+  const bulkInitialKind: BulkCareEventKind | undefined =
+    requestedKind && requestedKind in bulkCareKindLabels
+      ? (requestedKind as BulkCareEventKind)
+      : undefined;
+
   function handleJournalContinue() {
     if (selectedItems.length === 0) return;
     onRecorded?.();
@@ -413,7 +424,7 @@ export function ParentPickerFlow({
         only.kind === "plant_group"
           ? `#/plant-groups/${only.id}`
           : `#/plants/${only.id}`;
-      onNavigate(entryHref(`${base}?tab=activity`));
+      onNavigate(entryHref(`${base}?tab=activity`, requestedKind));
       return;
     }
     setBulkCareOpen(true);
@@ -625,6 +636,7 @@ export function ParentPickerFlow({
       {bulkCareOpen && bulkCareTargets.length > 0 && (
         <BulkCareDialog
           targets={{ mode: "records", records: bulkCareTargets }}
+          initialKind={bulkInitialKind}
           onClose={() => {
             setBulkCareOpen(false);
           }}

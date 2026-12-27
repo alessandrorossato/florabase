@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 from unittest.mock import MagicMock, patch
 from uuid import uuid7
@@ -72,6 +72,8 @@ def test_empty_page_total_and_api_filter_forwarding() -> None:
                 [HistoryCategory.EVENT, HistoryCategory.EVENT],
                 [HistorySubjectKind.PLANT],
                 2026,
+                date(2026, 6, 1),
+                date(2026, 6, 30),
                 0,
                 100,
             )
@@ -82,6 +84,8 @@ def test_empty_page_total_and_api_filter_forwarding() -> None:
             categories=(HistoryCategory.EVENT,),
             subject_kind=(HistorySubjectKind.PLANT,),
             year=2026,
+            occurred_from=date(2026, 6, 1),
+            occurred_to=date(2026, 6, 30),
             offset=0,
             limit=100,
             q="",

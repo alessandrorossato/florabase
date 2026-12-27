@@ -81,10 +81,12 @@ function extractApiError(failure: unknown): {
 
 export function BulkCareDialog({
   targets,
+  initialKind = "watering",
   onClose,
   onSuccess,
 }: {
   targets: BulkCareDialogTargets;
+  initialKind?: BulkCareEventKind;
   onClose: () => void;
   onSuccess: (result: CareResult) => void;
 }) {
@@ -101,7 +103,7 @@ export function BulkCareDialog({
   const formRef = useRef<HTMLFormElement>(null);
   const controller = useRef<AbortController | null>(null);
 
-  const [kind, setKind] = useState<BulkCareEventKind>("watering");
+  const [kind, setKind] = useState<BulkCareEventKind>(initialKind);
   const [occurredOn, setOccurredOn] = useState<PartialDate | null>(() =>
     todayPartialDate(),
   );

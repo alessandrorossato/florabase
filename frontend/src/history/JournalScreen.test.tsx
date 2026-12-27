@@ -12,15 +12,45 @@ import { ApiError } from "../auth/api";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import * as saved from "../saved-views/api";
 import { savedViewHash } from "../saved-views/state";
+import * as bulkCareApi from "../bulk/careApi";
+import * as eventsApi from "../events/api";
+import { LookOnlyContext } from "../components/lookOnly";
+import {
+  FieldOutboxContext,
+  type OutboxContextValue,
+} from "../field-capture/outbox/context";
+import * as capabilities from "../mobile/capabilities";
 import { acquireTestAuth } from "../test/auth";
 import * as api from "./api";
 import { JournalScreen } from "./JournalScreen";
-import { dayGroups, dayHeading, entryText } from "./journalPresentation";
+import {
+  careGroupHeading,
+  dayGroups,
+  dayHeading,
+  entryText,
+  groupDayEntries,
+} from "./journalPresentation";
+import {
+  journalHash,
+  journalParams,
+  readJournalState,
+  savedJournalState,
+} from "./journalState";
 import { historyHash, parseHistoryState, readHistoryState } from "./state";
 
 vi.mock("./api", async (original) => ({
   ...(await original<typeof import("./api")>()),
   getHistory: vi.fn(),
+}));
+vi.mock("../events/api", async (original) => ({
+  ...(await original<typeof import("../events/api")>()),
+  getEvent: vi.fn(),
+  updateEvent: vi.fn(),
+  deleteEvent: vi.fn(),
+}));
+vi.mock("../bulk/careApi", async (original) => ({
+  ...(await original<typeof import("../bulk/careApi")>()),
+  undoBulkCare: vi.fn(),
 }));
 vi.mock("../saved-views/api", () => ({
   listSavedViews: vi.fn(),
@@ -57,6 +87,7 @@ function entry(overrides: Partial<api.HistoryEntry> = {}): api.HistoryEntry {
     },
     photo: null,
     photo_of: null,
+    batch_id: null,
     ...overrides,
   };
 }
@@ -200,7 +231,7 @@ test("filters, year validation and paging in Everything", async () => {
   );
   const user = userEvent.setup();
   open("#/history");
-  await screen.findByText("1 of 101 items");
+  await screen.findByText("1 of 101 entries");
   await user.click(screen.getByRole("button", { name: "Older" }));
   await screen.findByText("Page 2");
   expect(lastRequest().offset).toBe(50);
@@ -425,4 +456,447 @@ test("canonical Everything state ignores invalid URL values and rejects transien
   expect(savedViewHash("history", 1, { category: ["bad"] })).toBeNull();
   expect(savedViewHash("history", 2, { year: 2026 })).toBeNull();
   expect(savedViewHash("history", 1, {})).toBeNull();
+});
+
+test("same-day care entries group on the loaded page, show Show all past six, and keep entry counts", async () => {
+  const user = userEvent.setup();
+  const batchId = "01900000-0000-7000-8000-000000000099";
+  const watered = Array.from({ length: 7 }, (_, i) =>
+    entry({
+      key: `event:01900000-0000-7000-8000-00000000001${String(i)}`,
+      source_id: `01900000-0000-7000-8000-00000000001${String(i)}`,
+      subtype: "watering",
+      title: "Watering",
+      notes: null,
+      batch_id: batchId,
+      primary: {
+        kind: "plant",
+        id: `01900000-0000-7000-8000-00000000002${String(i)}`,
+        label: `Hoya #${String(i + 1)}`,
+      },
+    }),
+  );
+  // Across a page boundary: total is 9 entries, page 1 has 7.
+  vi.mocked(api.getHistory).mockResolvedValueOnce(response(watered, 9, 0));
+  open("#/events");
+  await screen.findByText("Watered 7 plants");
+  expect(screen.getByText("7 of 9 entries")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Hoya #1" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Hoya #6" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Hoya #7" })).toBeNull();
+
+  // Clicking "Show all" opens the group to show all 7 individual entries with their own actions.
+  await user.click(screen.getByRole("button", { name: "Show all" }));
+  expect(screen.getByRole("link", { name: "Hoya #7" })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "More actions for Hoya #7" }),
+  ).toBeVisible();
+
+  // Non-groupable entries: own photo, measurement/context, or different status stay separate.
+  const mixed = groupDayEntries([
+    entry({ key: "a", subtype: "watering", notes: null, photo_of: "entry" }),
+    entry({ key: "b", subtype: "watering", notes: null, photo_of: "record" }),
+    entry({ key: "c", subtype: "watering", notes: null, status: "applied" }),
+    entry({
+      key: "d",
+      subtype: "watering",
+      notes: null,
+      context: "Stage: In flower",
+    }),
+    entry({
+      key: "e",
+      subtype: "watering",
+      notes: null,
+      primary: { kind: "plant", id: other, label: "Hoya" },
+    }),
+  ]);
+  // Only b and e group together; a (own photo), c (status), d (context) stay separate.
+  expect(mixed.map((row) => row.type)).toEqual([
+    "entry",
+    "care_group",
+    "entry",
+    "entry",
+  ]);
+});
+
+test("a plant watered twice in a day counts once in the group, and alone makes no group", () => {
+  const watering = (key: string, plantId: string, label: string) =>
+    entry({
+      key,
+      subtype: "watering",
+      notes: null,
+      primary: { kind: "plant", id: plantId, label },
+    });
+  const [group] = groupDayEntries([
+    watering("a", id, "Basil"),
+    watering("b", other, "Hoya"),
+    watering("c", id, "Basil"),
+  ]);
+  if (group.type !== "care_group") throw new Error("expected a group");
+  expect(careGroupHeading(group.kind, group.records)).toBe("Watered 2 plants");
+  expect(group.records.map(({ key }) => key)).toEqual(["a", "b"]);
+  expect(group.entries.map(({ key }) => key)).toEqual(["a", "b", "c"]);
+
+  expect(
+    groupDayEntries([
+      watering("a", id, "Basil"),
+      watering("b", id, "Basil"),
+    ]).map(({ type }) => type),
+  ).toEqual(["entry", "entry"]);
+});
+
+test("editing inside an expanded care group saves via shared form and keeps page offset", async () => {
+  const user = userEvent.setup();
+  const id1 = "01900000-0000-7000-8000-000000000011";
+  const id2 = "01900000-0000-7000-8000-000000000012";
+  const page2 = [
+    entry({
+      key: `event:${id1}`,
+      source_id: id1,
+      subtype: "watering",
+      title: "Watering",
+      notes: null,
+      primary: { kind: "plant", id: id1, label: "Hoya #1" },
+    }),
+    entry({
+      key: `event:${id2}`,
+      source_id: id2,
+      subtype: "watering",
+      title: "Watering",
+      notes: null,
+      primary: { kind: "plant", id: id2, label: "Hoya #2" },
+    }),
+  ];
+  vi.mocked(api.getHistory)
+    .mockResolvedValueOnce(response([entry()], 60, 0))
+    .mockResolvedValue(response(page2, 60, 50));
+
+  const fullEvent: eventsApi.EventResponse = {
+    id: id1,
+    target: {
+      type: "plant",
+      id: id1,
+      label: "Hoya #1",
+      lifecycle: "active",
+      primary_photo: null,
+      botanical_identity: {
+        id: other,
+        display_label: "Hoya carnosa",
+      },
+    },
+    kind: "watering",
+    occurred_on: { precision: "day", year: 2026, month: 10, day: 7 },
+    notes: null,
+    destination_location_id: null,
+    destination_location: null,
+    recipient: null,
+    resulting_plant_id: null,
+    resulting_plant: null,
+    measurement: null,
+    measurement_corrections: [],
+    phenology: null,
+    harvest_id: null,
+    harvest_title: null,
+    harvest_primary_photo: null,
+    operation_kind: null,
+    operation_status: null,
+    created_at: "2026-10-07T12:00:00Z",
+    updated_at: "2026-10-07T12:00:00Z",
+  };
+  vi.mocked(eventsApi.getEvent).mockResolvedValue(fullEvent);
+  vi.mocked(eventsApi.updateEvent).mockResolvedValue({
+    ...fullEvent,
+    notes: "Rainwater only",
+  });
+
+  open("#/events");
+  await screen.findByText("New leaves after the rain");
+  await user.click(screen.getByRole("button", { name: "Older" }));
+  await screen.findByText("Watered 2 plants");
+  expect(lastRequest().offset).toBe(50);
+
+  await user.click(screen.getByRole("button", { name: "Show entries" }));
+  await user.click(
+    screen.getByRole("button", { name: "More actions for Hoya #1" }),
+  );
+  await user.click(screen.getByRole("menuitem", { name: "Edit entry" }));
+  const notesField = await screen.findByLabelText("Notes");
+  await user.type(notesField, "Rainwater only");
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+  await screen.findByText("Journal entry changes were saved.");
+  expect(eventsApi.updateEvent).toHaveBeenCalledWith(
+    id1,
+    expect.objectContaining({ kind: "watering", notes: "Rainwater only" }),
+    "csrf",
+    auth.capability,
+  );
+  // Reload stayed on page 2 (offset 50).
+  expect(lastRequest().offset).toBe(50);
+});
+
+test("entry menu shows Edit, Plan a follow-up, Open, Delete according to entry rules and handles conflicts", async () => {
+  const user = userEvent.setup();
+  const harvestEntry = entry({
+    key: `harvest:${other}`,
+    category: "harvest",
+    source_kind: "harvest",
+    source_id: other,
+    subtype: "harvest",
+    title: "Harvest recorded",
+    notes: null,
+    primary: { kind: "harvest", id: other, label: "Autumn pods" },
+  });
+  vi.mocked(api.getHistory).mockResolvedValue(
+    response([entry(), harvestEntry]),
+  );
+  vi.mocked(eventsApi.deleteEvent).mockRejectedValueOnce(
+    new ApiError(409, null, {
+      detail: {
+        code: "event_retained_by_schedule",
+        message: "Linked to schedule",
+      },
+    }),
+  );
+
+  open("#/history");
+  await screen.findByText("New leaves after the rain");
+
+  // Ordinary plant Event has Edit, Plan a follow-up, Open the plant, Delete.
+  await user.click(
+    screen.getByRole("button", { name: "More actions for Basil mother plant" }),
+  );
+  expect(screen.getByRole("menuitem", { name: "Edit entry" })).toBeVisible();
+  expect(
+    screen.getByRole("menuitem", { name: "Plan a follow-up" }),
+  ).toHaveAttribute(
+    "href",
+    `#/schedule?target_kind=plant&target_id=${id}&action=create`,
+  );
+  expect(
+    screen.getByRole("menuitem", { name: "Open the plant" }),
+  ).toHaveAttribute("href", `#/plants/${id}?tab=events`);
+
+  // Delete shows ConfirmDialog and translates 409 conflict refusal.
+  await user.click(screen.getByRole("menuitem", { name: "Delete entry" }));
+  await user.click(screen.getByRole("button", { name: "Delete entry" }));
+  await screen.findByText(/completed scheduled activity/i);
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+  // Harvest fact has no Edit, no Delete, no Plan a follow-up (harvest is not a Schedule target),
+  // and keeps its link to the Harvest page.
+  await user.click(
+    screen.getByRole("button", { name: "More actions for Autumn pods" }),
+  );
+  expect(screen.queryByRole("menuitem", { name: "Edit entry" })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "Delete entry" })).toBeNull();
+  expect(
+    screen.queryByRole("menuitem", { name: "Plan a follow-up" }),
+  ).toBeNull();
+  expect(
+    screen.getByRole("menuitem", { name: "Open the harvest" }),
+  ).toHaveAttribute("href", `#/harvests/${other}`);
+});
+
+test("bulk care group can be undone via undoBulkCare; unbatched group cannot", async () => {
+  const user = userEvent.setup();
+  const batchId = "01900000-0000-7000-8000-000000000088";
+  const batched = [
+    entry({
+      key: "event:1",
+      source_id: "01900000-0000-7000-8000-000000000001",
+      subtype: "watering",
+      notes: null,
+      batch_id: batchId,
+      primary: { kind: "plant", id: id, label: "Plant A" },
+    }),
+    entry({
+      key: "event:2",
+      source_id: "01900000-0000-7000-8000-000000000002",
+      subtype: "watering",
+      notes: null,
+      batch_id: batchId,
+      primary: { kind: "plant", id: other, label: "Plant B" },
+    }),
+  ];
+  vi.mocked(api.getHistory).mockResolvedValue(response(batched));
+  vi.mocked(bulkCareApi.undoBulkCare).mockResolvedValue({
+    batch_id: batchId,
+    deleted_count: 2,
+    kept_count: 0,
+    kept: [],
+  });
+
+  open("#/events");
+  await screen.findByText("Watered 2 plants");
+  await user.click(
+    screen.getByRole("button", { name: "More actions for Watered 2 plants" }),
+  );
+  await user.click(screen.getByRole("menuitem", { name: "Undo bulk care" }));
+  expect(
+    screen.getByText(/also those not shown on this page or hidden by a filter/),
+  ).toBeVisible();
+  vi.mocked(api.getHistory).mockResolvedValue(response([]));
+  await user.click(screen.getByRole("button", { name: "Undo bulk care" }));
+  const notice = await screen.findByText("Removed 2 entries from this batch.");
+  // The group and its menu are gone, so the keyboard continues from the message.
+  await waitFor(() => {
+    expect(notice.closest(".journal-notice")).toHaveFocus();
+  });
+  expect(bulkCareApi.undoBulkCare).toHaveBeenCalledWith(
+    batchId,
+    "csrf",
+    auth.capability,
+  );
+});
+
+test("dates filter works in Diary and Everything, preserves legacy year, and stays out of saved views", async () => {
+  const user = userEvent.setup();
+  open("#/history?year=2024");
+  await screen.findByText("New leaves after the rain");
+
+  const dateSelect = screen.getByLabelText("Dates");
+  expect(dateSelect).toHaveValue("year:2024");
+  expect(lastRequest().query).toBe("year=2024");
+
+  // Switch to custom date range; URL stores from/to, API gets occurred_from/occurred_to,
+  // and savedJournalState omits date ranges.
+  await user.selectOptions(dateSelect, "custom");
+  fireEvent.change(screen.getByLabelText("From"), {
+    target: { value: "2026-06-01" },
+  });
+  fireEvent.change(screen.getByLabelText("To"), {
+    target: { value: "2026-06-30" },
+  });
+  await waitFor(() => {
+    expect(lastRequest().query).toBe(
+      "occurred_from=2026-06-01&occurred_to=2026-06-30",
+    );
+  });
+  expect(window.location.hash).toBe("#/history?from=2026-06-01&to=2026-06-30");
+
+  // State round-trip and saved view exclusion checks.
+  const parsed = readJournalState("#/events?dates=this_month&q=hoya");
+  expect(parsed).toMatchObject({
+    scope: "diary",
+    q: "hoya",
+    datePreset: "this_month",
+  });
+  expect(journalHash(parsed)).toBe("#/events?q=hoya&dates=this_month");
+  expect(savedJournalState(parsed)).toEqual({ q: "hoya" });
+  expect(journalParams(parsed, "2026-02-15").toString()).toBe(
+    "scope=diary&q=hoya&occurred_from=2026-02-01&occurred_to=2026-02-28",
+  );
+});
+
+test("a server without Journal dates gets no date control and no date request", async () => {
+  const capSpy = vi
+    .spyOn(capabilities, "useServerCapability")
+    .mockImplementation((name) => name !== "history-dates");
+  open("#/events?dates=this_month&q=hoya");
+  await screen.findByText("New leaves after the rain");
+  expect(screen.queryByLabelText("Dates")).toBeNull();
+  expect(lastRequest().query).toBe("scope=diary&q=hoya");
+  capSpy.mockRestore();
+});
+
+test("quick line respects field-capture capability, read-only demo, and offline mode", async () => {
+  // Normal mode with field-capture enabled: all 5 links visible.
+  open("#/events");
+  await screen.findByText("New leaves after the rain");
+  expect(screen.getByText("What happened today?")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Note" })).toHaveAttribute(
+    "href",
+    "#/record?flow=journal&kind=observation",
+  );
+  expect(screen.getByRole("link", { name: "Watered" })).toHaveAttribute(
+    "href",
+    "#/record?flow=journal&kind=watering",
+  );
+  expect(screen.getByRole("link", { name: "Fertilized" })).toHaveAttribute(
+    "href",
+    "#/record?flow=journal&kind=feeding",
+  );
+  expect(screen.getByRole("link", { name: "Repotted" })).toHaveAttribute(
+    "href",
+    "#/record?flow=journal&kind=repotting",
+  );
+  expect(screen.getByRole("link", { name: "Photo" })).toHaveAttribute(
+    "href",
+    "#/field-capture",
+  );
+  cleanup();
+
+  // Without field-capture capability: Photo is hidden, the other 4 stay.
+  const capSpy = vi
+    .spyOn(capabilities, "useServerCapability")
+    .mockImplementation((name) => name !== "field-capture");
+  window.history.replaceState(null, "", "/#/events");
+  render(
+    <AuthContext.Provider value={auth}>
+      <JournalScreen />
+    </AuthContext.Provider>,
+  );
+  await screen.findByText("New leaves after the rain");
+  expect(screen.getByRole("link", { name: "Watered" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Photo" })).toBeNull();
+  capSpy.mockRestore();
+  cleanup();
+
+  // Offline mode (LookOnlyProvider + offline action saver): quick line works, Edit/Delete hidden.
+  const user = userEvent.setup();
+  const offlineOutbox = {
+    scope: { serverUrl: "http://localhost", userId: id },
+    entries: [],
+    waitingCount: 0,
+    waitingDraftCount: 0,
+    needsAttentionCount: 0,
+    flushing: false,
+    pausedForAuth: false,
+    storageUnavailable: false,
+    enqueueCapture: vi.fn(),
+    enqueueDraft: vi.fn(),
+    updateEntryForRetry: vi.fn(),
+    saveAction: vi.fn(),
+    replaceAction: vi.fn(),
+    discardAction: vi.fn(),
+    settleAction: vi.fn(),
+    discardEntry: vi.fn(),
+    sendNow: vi.fn(),
+    retryEntry: vi.fn(),
+    getEntryWithPhoto: vi.fn(),
+    refresh: vi.fn(),
+  } satisfies OutboxContextValue;
+  window.history.replaceState(null, "", "/#/events");
+  render(
+    <AuthContext.Provider value={auth}>
+      <LookOnlyContext.Provider value={true}>
+        <FieldOutboxContext.Provider value={offlineOutbox}>
+          <JournalScreen />
+        </FieldOutboxContext.Provider>
+      </LookOnlyContext.Provider>
+    </AuthContext.Provider>,
+  );
+  await screen.findByText("New leaves after the rain");
+  expect(screen.getByRole("link", { name: "Watered" })).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "More actions for Basil mother plant" }),
+  );
+  expect(screen.queryByRole("menuitem", { name: "Edit entry" })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "Delete entry" })).toBeNull();
+  cleanup();
+
+  // Read-only demo: quick line hidden.
+  const demoAuth = await acquireTestAuth({
+    session: { user_id: id, demo_readonly: true },
+    csrfToken: "csrf",
+  });
+  window.history.replaceState(null, "", "/#/events");
+  render(
+    <AuthContext.Provider value={{ ...demoAuth.auth, sessionExpired }}>
+      <JournalScreen />
+    </AuthContext.Provider>,
+  );
+  await screen.findByText("New leaves after the rain");
+  expect(screen.queryByText("What happened today?")).toBeNull();
 });

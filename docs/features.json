@@ -1374,6 +1374,26 @@
       "status": "implemented"
     },
     {
+      "id": "JOURNAL-TIMELINE-002",
+      "category": "collection",
+      "description": "An actionable Journal timeline: same-day care grouping, entry actions (edit, follow-up, open, delete, bulk undo), date range filtering, and a quick-record line",
+      "acceptance_criteria": [
+        "Within one day on the loaded page, entries of the same care kind (watering, feeding, pruning, treatment, repotting) with the same note, same date basis, no own photo, no measurement/stage context, and no operation status collapse into one row with record links (first six plus Show all) and expand to individual entries with their own actions; the total still counts entries",
+        "Each entry's More menu offers Edit, Plan a follow-up (#/schedule?target_kind=...&target_id=...&action=create for every Schedule-supported target kind), Open the record, and Delete according to EventJournal's existing edit/delete rules, reusing one shared EventEntryDialog with unchanged conflict refusals, confirmation, scroll offset, and focus restoration",
+        "GET /api/v1/history exposes batch_id on Event entries so a care group from one bulk care batch can be undone via undo_bulk_care, while unbatched or mixed groups are deleted one entry at a time",
+        "GET /api/v1/history accepts occurred_from and occurred_to before count and page with inclusive partial-date period overlap and recorded-day fallback; Diary and Everything offer All dates, This month, Last 3 months, This year, and Choose dates in the URL while preserving legacy year links and Saved Views without adding date ranges to Saved Views",
+        "A top quick line ('What happened today?' with Note, Watered, Fertilized, Repotted, Photo) opens existing #/record?flow=journal, bulk care, and field capture flows with the kind preselected, respects offline, field-capture capability, and read-only demo, and stays one compact row on phones"
+      ],
+      "dependencies": [
+        "JOURNAL-TIMELINE-001",
+        "CARE-BULK-001",
+        "SCHEDULE-001",
+        "ENTRY-FLOW-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "DASHBOARD-001",
       "category": "dashboard",
       "description": "Add collection dashboards and summary statistics",
