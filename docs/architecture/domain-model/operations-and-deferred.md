@@ -181,16 +181,26 @@ it does not expand History or purchasing to Plants/general inventory.
 
 ## Scheduled collection activities — SCHEDULE-001
 
-ScheduledActivity is an explicit future intention with a concrete `due_on` day, bounded kind,
-title/notes, optional exact Identity/SeedLot/Sowing/Plant/PlantGroup/Location reference and version.
+ScheduledActivity is an explicit future intention with a concrete `due_on` day, bounded kind
+(including `prune` and `treat`), title/notes, optional exact Identity/SeedLot/Sowing/Plant/
+PlantGroup/Location/VegetativeLot/PropagationAttempt reference, and version.
 It remains a planning record when completed or cancelled. `overdue` derives from planned status
 and a due day before the displayed current calendar day. Overdue does not mean occurred; completed
-Schedule does not necessarily mean Event. No background mutation, recurrence or delivery exists.
+Schedule does not necessarily mean Event. No background scheduler or automatic completion exists.
+
+Recurring care (`SCHEDULE-003`, [ADR 0030](../../decisions/0030-schedule-routines.md)) adds a
+separate `schedule_routines` table storing only rhythm rules (`every`, `unit`, `counts_from`,
+`months`, `ends_on`, `anchor_day`, `state`, `version`). Title, kind, notes, and target stay on
+`scheduled_activities`; a partial unique index enforces at most one open planned activity per
+routine. Expected later dates are projected on read without creating rows.
 
 References are restrictive and retained in all statuses. Lifecycle changes preserve links and show
-the current target lifecycle; existing intentions can be edited/rescheduled/closed after retirement.
-New work requires a current target. Hard deletion cannot orphan retained planning evidence.
-Completion without Event is always possible. Explicit compatible Plant/PlantGroup Events are created
-with actual full occurrence day through the existing Event service, in the same transaction. Exact
-completion retry returns the same durable link; changed completion details and stale writes conflict.
+the current target lifecycle; existing intentions can be edited/rescheduled/closed after retirement
+(closing a routine activity on an inactive target ends the routine). New work requires a current
+target. Hard deletion cannot orphan retained planning evidence; cascade deletion of a target cleans
+up or ends affected routines. Completion without Event is always possible. Explicit compatible
+Plant/PlantGroup Events and Location subtree care batches (`linked_batch_id`) are created with an
+actual full occurrence day in the same transaction. Exact completion retry returns the same durable
+link; changed completion details and stale writes conflict; safe undo reopens an activity only when
+its next activity and linked Journal entries are untouched.
 See [Schedule contract](../../features/activity/schedule.md) for dates, supported kinds and lifecycle policy.

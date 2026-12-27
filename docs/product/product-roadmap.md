@@ -63,7 +63,7 @@ IDs. The theme numbers are those of the earlier roadmap.
 
 | Order | Theme | Existing increment anchor |
 | --- | --- | --- |
-| 7 | Recurring care plans | Builds on SCHEDULE-001/002 |
+| 7 | Recurring care plans | Moved pre-1.0 (2026-12-27): `SCHEDULE-003` (`best-effort`), [ADR 0030](../decisions/0030-schedule-routines.md) |
 | 8 | Plant health / issue workflow | Reuses Journal, Schedule and History |
 | 9 | Contextual entity timelines | Reuses HISTORY-001 semantics |
 | 10 | QR labels + mobile quick capture | Partly delivered (MOBILE-005, FIELD-CAPTURE-001); LABEL-001 baseline |
@@ -77,13 +77,11 @@ additional summaries are not part of 1.0.
 
 ### 7. Recurring care
 
-Schedule currently represents concrete future work. Plan recurrence as a separate rule/template
-that generates or schedules concrete ScheduledActivity occurrences: fertilize every N days,
-germination checks, periodic inspections and watering cadence.
-
-Acceptance direction: define generation boundaries, edits/cancellation and completed-occurrence
-retention; distinguish each concrete intention from the rule. Do not redefine ScheduledActivity as
-recurrence itself or turn Florabase into a generic task manager.
+Moved from post-1.0 to pre-1.0 by owner decision on 27 December 2026 as `SCHEDULE-003`
+(`best-effort`; see [ADR 0030](../decisions/0030-schedule-routines.md) and
+[Schedule contract](../features/activity/schedule.md)). Recurrence is modelled as a separate
+`schedule_routines` rule table with at most one open planned `ScheduledActivity` per routine,
+pure next-date calculation, safe undo, and no background jobs.
 
 ### 8. Plant health / issue workflow
 

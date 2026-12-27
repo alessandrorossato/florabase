@@ -154,6 +154,7 @@
     "PHYLOGENY-001": "post-1.0",
     "SCHEDULE-001": "baseline",
     "SCHEDULE-002": "baseline",
+    "SCHEDULE-003": "best-effort",
     "INFRA-MAINT-001": "tooling",
     "ACTIVITY-001": "baseline",
     "IA-FREEZE-001": "baseline",

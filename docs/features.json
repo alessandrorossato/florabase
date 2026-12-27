@@ -2572,6 +2572,26 @@
       "status": "verified"
     },
     {
+      "id": "SCHEDULE-003",
+      "category": "activity",
+      "description": "Recurring scheduled activities as separate routines, Routines management, one-tap completion with undo, postpone, Location bulk care and schedule defaults",
+      "acceptance_criteria": [
+        "Separate schedule_routines table with partial unique index enforcing at most one planned activity per routine, pure next-date calculation for done/planned, month ends, leap years, season boundaries and end dates, and no background jobs",
+        "Versioned atomic transitions for complete (with water/fertilize/prune/treat Journal mapping and Location subtree bulk care), skip, single and batch postpone, pause/resume/stop, plain-cancel refusal on routines, safe undo reusing undo_bulk_care checks, and offline completed_on with device-offset fallback",
+        "Paged Routines API, bounded projected expected-occurrences API separate from real activities, and application_settings defaults (schedule_done_records_journal, growing_season_months) with omitted-field compatibility",
+        "Updated Schedule form, Agenda/Month views with expected dots, Routines page (#/routines), Settings Activity group, Today/record rhythm display and mobile 390x844 first-screen visibility",
+        "Export registry, cascade deletion routine cleanup, golden dataset pins, showcase routines, ADR 0030, migration 0069 guarded downgrade and real PostgreSQL concurrency/offline/undo/migration integration tests"
+      ],
+      "dependencies": [
+        "SCHEDULE-002",
+        "SCHEDULE-UX-002",
+        "CARE-BULK-001",
+        "OFFLINE-ACTIONS-001"
+      ],
+      "priority": "P2",
+      "status": "in_progress"
+    },
+    {
       "id": "INFRA-MAINT-001",
       "category": "infrastructure",
       "description": "Persistent delivered UAT lifecycle and explicit Dependabot dependency deferrals",
