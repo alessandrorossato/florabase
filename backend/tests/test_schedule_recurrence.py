@@ -451,9 +451,21 @@ def test_schedule_service_routine_unit_paths(monkeypatch: pytest.MonkeyPatch) ->
     assert summary.every == 2
     assert summary.months == [3, 4]
     service._update_routine_rule(
-        r, RoutineRuleWrite(every=1, unit="month", counts_from="done"), date(2026, 4, 10), now
+        r,
+        RoutineRuleWrite(every=1, unit="month", counts_from="done"),
+        date(2026, 4, 10),
+        now,
+        due_changed=True,
     )
     assert r.version == 2
+    assert r.anchor_day == 10
+    service._update_routine_rule(
+        r,
+        RoutineRuleWrite(every=2, unit="month", counts_from="done"),
+        date(2026, 4, 15),
+        now,
+        due_changed=False,
+    )
     assert r.anchor_day == 10
 
     # postpone & postpone_late stale

@@ -807,3 +807,123 @@ def test_migration_0069_downgrade_refused_when_populated_and_clean_when_empty(
     # Clean downgrade & re-upgrade when empty
     command.downgrade(alembic_cfg, "20261226_0068")
     command.upgrade(alembic_cfg, "head")
+
+
+def test_edit_preserves_planned_for_and_anchor_day_rules(
+    database_connection: Connection,
+) -> None:
+    with Session(bind=database_connection, join_transaction_mode="create_savepoint") as db:
+        # Point 2: postponed fixed weekly routine, editing notes only keeps planned_for intact
+        act = service.create(
+            db,
+            ScheduleWrite(
+                activity_kind="water",
+                due_on=date(2027, 1, 4),
+                routine=RoutineRuleWrite(every=1, unit="week", counts_from="planned"),
+            ),
+        )
+        postponed = service.postpone(
+            db, act.id, SchedulePostpone(expected_version=act.version, due_on=date(2027, 1, 7))
+        )
+        assert postponed.planned_for == date(2027, 1, 4)
+
+        # Edit note without routine in request (beta.19 style)
+        edited_no_routine = service.update(
+            db,
+            postponed.id,
+            ScheduleUpdate(
+                activity_kind="water",
+                due_on=date(2027, 1, 7),
+                notes="Updated note",
+                expected_version=postponed.version,
+            ),
+        )
+        assert edited_no_routine.planned_for == date(2027, 1, 4)
+
+        # Edit note with routine in request, same due_on
+        edited_with_routine = service.update(
+            db,
+            edited_no_routine.id,
+            ScheduleUpdate(
+                activity_kind="water",
+                due_on=date(2027, 1, 7),
+                notes="Updated again",
+                expected_version=edited_no_routine.version,
+                routine=RoutineRuleWrite(every=1, unit="week", counts_from="planned"),
+            ),
+        )
+        assert edited_with_routine.planned_for == date(2027, 1, 4)
+
+        # Point 3: anchor_day=31 preserved when editing on Feb 28 without changing due_on
+        jan_act = service.create(
+            db,
+            ScheduleWrite(
+                activity_kind="fertilize",
+                due_on=date(2026, 1, 31),
+                routine=RoutineRuleWrite(every=1, unit="month", counts_from="planned"),
+            ),
+        )
+        assert jan_act.routine_id is not None
+        feb_outcome = service.complete_with_outcome(
+            db,
+            jan_act.id,
+            ScheduleComplete(expected_version=jan_act.version, completed_on=date(2026, 1, 31)),
+            today=date(2026, 1, 31),
+        )
+        assert feb_outcome.next_activity is not None
+        feb_act = feb_outcome.next_activity
+        assert feb_act.due_on == date(2026, 2, 28)
+
+        # Edit on Feb 28 with routine (no anchor_day sent) and same due_on -> keeps anchor_day=31
+        feb_edited = service.update(
+            db,
+            feb_act.id,
+            ScheduleUpdate(
+                activity_kind="fertilize",
+                due_on=date(2026, 2, 28),
+                notes="Half dose",
+                expected_version=feb_act.version,
+                routine=RoutineRuleWrite(every=1, unit="month", counts_from="planned"),
+            ),
+        )
+        assert service.require_routine(db, jan_act.routine_id).anchor_day == 31
+
+        # Changing due_on without routine (beta.19) updates anchor_day and planned_for
+        moved = service.update(
+            db,
+            feb_edited.id,
+            ScheduleUpdate(
+                activity_kind="fertilize",
+                due_on=date(2026, 2, 12),
+                notes="Half dose",
+                expected_version=feb_edited.version,
+            ),
+        )
+        assert moved.planned_for == date(2026, 2, 12)
+        assert service.require_routine(db, jan_act.routine_id).anchor_day == 12
+
+        # Resuming on another day updates anchor_day to the resumed date's day
+        r_now = service.require_routine(db, jan_act.routine_id)
+        paused = service.pause_routine(db, r_now.id, r_now.version)
+        resumed = service.resume_routine(
+            db,
+            paused.id,
+            RoutineResume(expected_version=paused.version, next_due_on=date(2026, 4, 10)),
+        )
+        assert resumed.anchor_day == 10
+
+
+def test_skip_does_not_go_back_in_time(database_connection: Connection) -> None:
+    with Session(bind=database_connection, join_transaction_mode="create_savepoint") as db:
+        act = service.create(
+            db,
+            ScheduleWrite(
+                activity_kind="water",
+                due_on=date(2026, 1, 20),
+                routine=RoutineRuleWrite(every=3, unit="day", counts_from="done"),
+            ),
+        )
+        # Skipping on Jan 10 an activity due Jan 20 every 3 days -> Jan 23, not Jan 13
+        outcome = service.skip_with_outcome(db, act.id, act.version, today=date(2026, 1, 10))
+        assert outcome.next_activity is not None
+        assert outcome.next_activity.due_on == date(2026, 1, 23)

@@ -292,6 +292,7 @@ class RoutinePage(BaseModel):
 
 class RoutineResume(ScheduleVersion):
     next_due_on: CalendarDay
+    anchor_day: int | None = Field(default=None, ge=1, le=31)
 
 
 class RoutineStop(ScheduleVersion):

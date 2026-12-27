@@ -354,14 +354,22 @@ def _new_routine(rule: RoutineRuleWrite, due_on: date, now: datetime) -> Schedul
 
 
 def _update_routine_rule(
-    routine: ScheduleRoutine, rule: RoutineRuleWrite, due_on: date, now: datetime
+    routine: ScheduleRoutine,
+    rule: RoutineRuleWrite,
+    due_on: date,
+    now: datetime,
+    *,
+    due_changed: bool,
 ) -> None:
     routine.every = rule.every
     routine.unit = rule.unit
     routine.counts_from = rule.counts_from
     routine.months = list(rule.months) if rule.months is not None else None
     routine.ends_on = rule.ends_on
-    routine.anchor_day = rule.anchor_day if rule.anchor_day is not None else due_on.day
+    if rule.anchor_day is not None:
+        routine.anchor_day = rule.anchor_day
+    elif due_changed:
+        routine.anchor_day = due_on.day
     routine.version += 1
     routine.updated_at = now
 
@@ -400,17 +408,22 @@ def update(database: Session, identifier: UUID, payload: ScheduleUpdate) -> Sche
     routine, activity = _lock_routine_and_activity(database, identifier)
     _planned(activity, payload.expected_version)
     now = datetime.now(UTC)
+    due_changed = payload.due_on != activity.due_on
     _assign(database, activity, payload)
     if "routine" in payload.model_fields_set:
         if payload.routine is not None:
             if routine is not None:
-                _update_routine_rule(routine, payload.routine, payload.due_on, now)
+                _update_routine_rule(
+                    routine, payload.routine, payload.due_on, now, due_changed=due_changed
+                )
+                if due_changed or activity.planned_for is None:
+                    activity.planned_for = payload.due_on
             else:
                 routine = _new_routine(payload.routine, payload.due_on, now)
                 database.add(routine)
                 database.flush()
                 activity.routine_id = routine.id
-            activity.planned_for = payload.due_on
+                activity.planned_for = payload.due_on
         elif routine is not None:
             # Switching a routine's open activity to "Once" keeps the activity standalone
             # and ends the routine without deleting its history.
@@ -419,9 +432,12 @@ def update(database: Session, identifier: UUID, payload: ScheduleUpdate) -> Sche
             routine.state = "ended"
             routine.version += 1
             routine.updated_at = now
-    elif routine is not None:
-        # Clients that omit routine fields keep the routine intact.
+    elif routine is not None and due_changed:
+        # Omitted routine keeps the rule intact; update rhythm only when due_on changed.
         activity.planned_for = payload.due_on
+        routine.anchor_day = payload.due_on.day
+        routine.version += 1
+        routine.updated_at = now
     _changed(activity, now=now)
     database.flush()
     return activity
@@ -574,7 +590,7 @@ def skip_with_outcome(
     _changed(activity, now=now)
     database.flush()
     next_act, ended_reason = _spawn_next_for_routine(
-        database, routine, activity, done_on=today, now=now
+        database, routine, activity, done_on=max(today, activity.due_on), now=now
     )
     if next_act is not None:
         activity.next_activity_id = next_act.id
@@ -985,6 +1001,9 @@ def resume_routine(database: Session, routine_id: UUID, payload: RoutineResume) 
         setattr(next_act, f"{kind}_id", getattr(latest, f"{kind}_id"))
     database.add(next_act)
     routine.state = "active"
+    routine.anchor_day = (
+        payload.anchor_day if payload.anchor_day is not None else payload.next_due_on.day
+    )
     routine.version += 1
     routine.updated_at = now
     database.flush()
