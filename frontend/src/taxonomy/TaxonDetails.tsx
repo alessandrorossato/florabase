@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { ActionButton } from "../components/Action";
+import { ActionButton, ActionLink } from "../components/Action";
+import { useServerCapability } from "../mobile/capabilities";
 import type { Identity, Node, Tree } from "./api";
 import { identitySubset } from "./facets";
 import { IdentityList } from "./IdentityList";
 import type { TaxonomyState } from "./state";
+import { taxonHash } from "./taxaApi";
 import { getT } from "../i18n";
 import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
 const t = getT(taxonomyCatalog);
+
+const READABLE_RANKS = new Set(["order", "family", "genus"]);
 
 const subsets = [
   ["represented", t("taxonDetails.all")],
@@ -38,6 +42,7 @@ export function TaxonDetails({
   /** Show only one branch; an empty id shows the whole tree again. */
   focusBranch: (id: string) => void;
 }) {
+  const hasTaxonPages = useServerCapability("taxon-pages");
   const [subset, setSubset] =
     useState<(typeof subsets)[number][0]>("represented");
   const rows = identitySubset(identities, subset);
@@ -106,6 +111,17 @@ export function TaxonDetails({
       </section>
       {selected && (
         <>
+          {hasTaxonPages && READABLE_RANKS.has(selected.taxon.rank) && (
+            <ActionLink
+              variant="secondary"
+              icon="document"
+              href={taxonHash(selected.taxon.source_taxon_id)}
+            >
+              {t("taxonDetails.readAbout", {
+                name: selected.taxon.scientific_name,
+              })}
+            </ActionLink>
+          )}
           <ActionButton
             variant="secondary"
             onClick={() => {

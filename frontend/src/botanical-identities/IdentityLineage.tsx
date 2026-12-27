@@ -1,5 +1,7 @@
 import { getT } from "../i18n";
 import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
+import { useServerCapability } from "../mobile/capabilities";
+import { taxonHash } from "../taxonomy/taxaApi";
 import type { LineageTaxon } from "./aboutApi";
 import { ABOUT_LINEAGE } from "./aboutGroups";
 
@@ -24,6 +26,7 @@ export function IdentityLineage({
   lineage: LineageTaxon[];
   language: string | undefined;
 }) {
+  const hasTaxonPages = useServerCapability("taxon-pages");
   const credited = lineage.flatMap((taxon) => taxon.summaries).at(0);
   const external = { target: "_blank", rel: "noreferrer" } as const;
   return (
@@ -45,15 +48,28 @@ export function IdentityLineage({
                 <span className="identity-about__meta">
                   {rankLabel(taxon.rank)}
                 </span>{" "}
-                <span
-                  className={
-                    taxon.rank === "genus"
-                      ? "identity-about__taxon identity-about__taxon--genus"
-                      : "identity-about__taxon"
-                  }
-                >
-                  {taxon.scientific_name}
-                </span>
+                {hasTaxonPages && taxon.wfo_id ? (
+                  <a
+                    href={taxonHash(taxon.wfo_id)}
+                    className={
+                      taxon.rank === "genus"
+                        ? "identity-about__taxon identity-about__taxon--genus"
+                        : "identity-about__taxon"
+                    }
+                  >
+                    {taxon.scientific_name}
+                  </a>
+                ) : (
+                  <span
+                    className={
+                      taxon.rank === "genus"
+                        ? "identity-about__taxon identity-about__taxon--genus"
+                        : "identity-about__taxon"
+                    }
+                  >
+                    {taxon.scientific_name}
+                  </span>
+                )}
               </dt>
               <dd>
                 {summary ? (

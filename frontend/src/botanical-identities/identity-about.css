@@ -34,81 +34,6 @@
     margin: 0 0 var(--space-3);
   }
 
-  .identity-about__introduction {
-    scroll-margin-top: calc(var(--wb-obscured-top) + var(--space-4));
-  }
-
-  .identity-about__article .identity-about__introduction p:first-child {
-    font: var(--type-h3);
-    font-weight: 400;
-  }
-
-  .identity-about__group {
-    clear: both;
-    margin-top: var(--space-6);
-    padding-top: var(--space-5);
-    border-top: 1px solid var(--border);
-  }
-
-  .identity-about__group h2 {
-    margin: 0 0 var(--space-3);
-    font: var(--type-h2);
-    scroll-margin-top: calc(var(--wb-obscured-top) + var(--space-4));
-  }
-
-  .identity-about__group h3 {
-    margin: var(--space-5) 0 var(--space-2);
-    font: var(--type-h3);
-  }
-
-  .identity-about__group h4 {
-    margin: var(--space-4) 0 var(--space-1);
-    font: var(--type-strong);
-  }
-
-  .identity-about__article .identity-about__caution {
-    display: flex;
-    gap: var(--space-2);
-    align-items: center;
-    max-width: none;
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--warning-border);
-    border-radius: var(--radius-small);
-    background: var(--warning-subtle);
-    color: var(--warning-text);
-    font: var(--type-small);
-  }
-
-  .identity-about__caution svg {
-    flex: none;
-  }
-
-  .identity-about__more {
-    min-height: var(--control-height-touch);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--primary);
-    font: var(--type-strong);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-
-  .identity-about__disclosure {
-    border-top: 1px solid var(--border);
-  }
-
-  .identity-about__disclosure:first-child {
-    border-top: 0;
-  }
-
-  .identity-about__disclosure > summary {
-    min-height: var(--control-height-touch);
-    padding: var(--space-3) 0;
-    font: var(--type-strong);
-    cursor: pointer;
-  }
-
   .identity-about__figure {
     float: right;
     width: min(18rem, 40%);
@@ -159,27 +84,6 @@
     white-space: pre-wrap;
   }
 
-  .identity-about__contents {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .identity-about__contents button {
-    width: 100%;
-    min-height: 2.25rem;
-    padding: var(--space-1) 0;
-    border: 0;
-    background: none;
-    color: var(--primary);
-    font: var(--type-body);
-    text-align: start;
-  }
-
-  .identity-about__contents button:hover {
-    text-decoration: underline;
-  }
-
   .identity-about__empty {
     padding: var(--space-5);
     border: 1px dashed var(--border-strong);
@@ -210,73 +114,6 @@
 
   .identity-about__check p {
     margin: 0;
-  }
-
-  .identity-about__jump {
-    display: none;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-1) var(--space-2);
-    font: var(--type-label);
-  }
-
-  .identity-about__jump label {
-    grid-column: 1 / -1;
-  }
-
-  .identity-about__languages {
-    display: grid;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .identity-about__language-switch {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    align-items: center;
-    min-width: 0;
-  }
-
-  .identity-about__language-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: var(--control-height);
-    max-width: 100%;
-    padding: var(--space-1) var(--space-3);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-small);
-    background: var(--surface);
-    color: var(--text);
-    font: var(--type-small);
-    font-weight: 500;
-    cursor: pointer;
-  }
-
-  .identity-about__language-button:hover:not([aria-disabled]):not(
-      [aria-pressed="true"]
-    ) {
-    background: var(--surface-hover);
-  }
-
-  .identity-about__language-button[aria-pressed="true"] {
-    border-color: var(--primary);
-    background: var(--primary-subtle);
-    color: var(--primary);
-    font-weight: 600;
-  }
-
-  .identity-about__language-button[aria-disabled] {
-    color: var(--text-muted);
-    cursor: not-allowed;
-  }
-
-  .identity-about__languages p {
-    margin: 0;
-  }
-
-  .identity-about__languages p:empty {
-    display: none;
   }
 
   .identity-about__lineage h2 {
@@ -311,14 +148,6 @@
   @media (max-width: 64rem) {
     .identity-about {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .identity-about__jump {
-      display: grid;
-    }
-
-    .identity-about__box--contents {
-      display: none;
     }
   }
 

@@ -1,0 +1,325 @@
+@layer features {
+  .taxon-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .taxon-page__title--italic,
+  .taxon-name--italic {
+    font-style: italic;
+  }
+
+  .taxon-path-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--space-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .taxon-path-strip__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .taxon-path-strip__sep {
+    color: var(--text-muted);
+    font: var(--type-small);
+    user-select: none;
+  }
+
+  .taxon-path-strip__card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 9rem;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  a.taxon-path-strip__card:hover {
+    border-color: var(--primary);
+    background: var(--surface-hover);
+  }
+
+  .taxon-path-strip__card--current {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  .taxon-path-strip__card--current .taxon-path-strip__rank {
+    color: color-mix(in srgb, currentColor 80%, transparent);
+  }
+
+  .taxon-path-strip__card--next {
+    border-style: dashed;
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+  }
+
+  .taxon-path-strip__rank {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+
+  .taxon-path-strip__name {
+    font: var(--type-strong);
+  }
+
+  .taxon-page__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+    gap: var(--space-6);
+    align-items: start;
+  }
+
+  .taxon-page__main,
+  .taxon-page__side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .taxon-page__what-is {
+    border-color: transparent;
+    background: var(--primary-subtle);
+  }
+
+  .taxon-page__what-is p {
+    max-width: 68ch;
+  }
+
+  .taxon-page__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0;
+  }
+
+  .taxon-page__list-item {
+    border-top: 1px solid var(--border);
+  }
+
+  .taxon-page__list-item:first-child {
+    border-top: 0;
+  }
+
+  .taxon-page__list-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .taxon-page__list-link:hover .taxon-page__list-name {
+    text-decoration: underline;
+  }
+
+  .taxon-page__list-text {
+    display: grid;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  .taxon-page__list-name {
+    color: var(--primary);
+    font: var(--type-strong);
+    overflow-wrap: anywhere;
+  }
+
+  .taxon-page__list-sub {
+    color: var(--text-muted);
+    font: var(--type-small);
+    overflow-wrap: anywhere;
+  }
+
+  .taxon-page__list-arrow {
+    color: var(--text-muted);
+    flex: none;
+  }
+
+  .taxon-page__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+    margin-top: var(--space-3);
+  }
+
+  .taxon-page__status {
+    margin: var(--space-2) 0 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+
+  .taxon-page__status:empty {
+    display: none;
+  }
+
+  .taxon-page__skeleton {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .taxon-page__state {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+    padding: var(--space-6);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+  }
+
+  .taxon-page__state h2 {
+    margin: 0;
+    font: var(--type-h2);
+  }
+
+  .taxon-page__state p {
+    margin: 0;
+    max-width: 62ch;
+    color: var(--text-muted);
+  }
+
+  /* Levels guide page */
+  .levels-page {
+    display: grid;
+    gap: var(--space-6);
+  }
+
+  .levels-page__card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .levels-page__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .levels-page__row {
+    display: grid;
+    grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr) minmax(
+        10rem,
+        15rem
+      );
+    gap: var(--space-4);
+    align-items: baseline;
+    padding: var(--space-5);
+    border-top: 1px solid var(--border);
+  }
+
+  .levels-page__row:first-child {
+    border-top: 0;
+  }
+
+  .levels-page__level {
+    font: var(--type-strong);
+  }
+
+  .levels-page__meaning {
+    margin: 0;
+    color: var(--text);
+  }
+
+  .levels-page__example {
+    font: var(--type-strong);
+    overflow-wrap: anywhere;
+  }
+
+  .levels-page__example a {
+    color: var(--primary);
+  }
+
+  .levels-page__note {
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+    max-width: 68ch;
+  }
+
+  .levels-page__other {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .levels-page__other h2 {
+    margin: 0;
+    font: var(--type-h2);
+  }
+
+  .levels-page__other-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+  }
+
+  .levels-page__other-item {
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+  }
+
+  .levels-page__other-item dt {
+    font: var(--type-strong);
+    margin: 0 0 var(--space-1);
+  }
+
+  .levels-page__other-item dd {
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+
+  @media (max-width: 64rem) {
+    .taxon-page__layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 48rem) {
+    .taxon-path-strip {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .taxon-path-strip__sep {
+      display: none;
+    }
+
+    .taxon-path-strip__card {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .levels-page__row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+      padding: var(--space-4);
+    }
+  }
+}

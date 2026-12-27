@@ -754,6 +754,38 @@ test("ENRICHMENT-009 explains order, family and genus in the language being read
   expect(
     screen.getByRole("button", { name: "Where it belongs" }),
   ).toBeInTheDocument();
+  expect(
+    within(section).getByRole("link", { name: "Ericales" }),
+  ).toHaveAttribute("href", "#/taxonomy/wfo-9000000100");
+  expect(
+    within(section).getByRole("link", { name: "Ericaceae" }),
+  ).toHaveAttribute("href", "#/taxonomy/wfo-7000000215");
+  expect(
+    within(section).getByRole("link", { name: "Arbutus" }),
+  ).toHaveAttribute("href", "#/taxonomy/wfo-4000002821");
+});
+
+test("TAXONOMY-007 renders beta.19 cached lineage without wfo_id as plain text", async () => {
+  vi.mocked(getIdentityAbout).mockResolvedValue(
+    about({
+      lineage: [
+        {
+          rank: "family",
+          scientific_name: "Ericaceae",
+          asked: true,
+          summaries: [],
+        } as unknown as About["lineage"][number],
+      ],
+    }),
+  );
+  show();
+  const section = await screen.findByRole("region", {
+    name: "Where it belongs",
+  });
+  expect(within(section).getByText("Ericaceae")).toBeInTheDocument();
+  expect(
+    within(section).queryByRole("link", { name: "Ericaceae" }),
+  ).not.toBeInTheDocument();
 });
 
 test("ENRICHMENT-009 keeps a note saved while an article is on its way", async () => {

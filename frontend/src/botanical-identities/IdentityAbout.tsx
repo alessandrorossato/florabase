@@ -1,25 +1,23 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import {
+  ArticleContentsList,
+  ArticleContentsSelect,
+} from "../articles/ArticleContents";
+import { articleContentsOf } from "../articles/articleGroups";
+import { ArticleSourceBox } from "../articles/ArticleSourceBox";
 import { AsyncBoundary } from "../components/async/AsyncBoundary";
 import { Skeleton, SkeletonText } from "../components/async/Skeleton";
 import { useAsyncResource } from "../components/async/useAsyncResource";
 import { getT, languageName } from "../i18n";
 import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
-import { formatDate } from "../i18n/format";
 import {
   articlesOf,
   getIdentityAbout,
   type IdentityAbout as About,
-  type SpeciesArticle,
 } from "./aboutApi";
 import type { BotanicalIdentityResponse } from "./api";
-import {
-  ABOUT_EMPTY,
-  ABOUT_LINEAGE,
-  ABOUT_START,
-  groupAnchor,
-  groupTitle,
-} from "./aboutGroups";
+import { ABOUT_EMPTY, ABOUT_LINEAGE, ABOUT_START } from "./aboutGroups";
 import { IdentityAboutArticle } from "./IdentityAboutArticle";
 import { IdentityAboutFigure } from "./IdentityAboutFigure";
 import { IdentityArticleCheck } from "./IdentityArticleCheck";
@@ -30,138 +28,6 @@ import { IdentityNotes } from "./IdentityNotes";
 import "./identity-about.css";
 
 const t = getT(identityAboutCatalog);
-
-/** The router owns the address hash, so these jumps scroll the page themselves. */
-function scrollTo(id: string): HTMLElement | null {
-  const target = document.getElementById(id);
-  if (typeof target?.scrollIntoView === "function")
-    target.scrollIntoView({ block: "start" });
-  return target;
-}
-
-interface Entry {
-  id: string;
-  label: string;
-}
-
-function contentsOf(article: SpeciesArticle, lineage: boolean): Entry[] {
-  return [
-    { id: ABOUT_START, label: t("contents.introduction") },
-    ...article.groups.map((group) => ({
-      id: groupAnchor(group.key),
-      label: groupTitle(group.key),
-    })),
-    ...(lineage ? [{ id: ABOUT_LINEAGE, label: t("lineage.heading") }] : []),
-  ];
-}
-
-/** Narrow screens: the contents above the article. The CSS shows this one or the list. */
-function ContentsSelect({ entries }: { entries: Entry[] }) {
-  const id = useId();
-  const [chosen, setChosen] = useState(ABOUT_START);
-  // Another article can lack the chosen section.
-  const target = entries.some((entry) => entry.id === chosen)
-    ? chosen
-    : ABOUT_START;
-  return (
-    <form
-      className="identity-about__jump"
-      onSubmit={(event) => {
-        event.preventDefault();
-        scrollTo(target)?.focus({ preventScroll: true });
-      }}
-    >
-      <label htmlFor={id}>{t("contents.heading")}</label>
-      <select
-        id={id}
-        value={target}
-        onChange={(event) => {
-          setChosen(event.target.value);
-        }}
-      >
-        {entries.map((entry) => (
-          <option key={entry.id} value={entry.id}>
-            {entry.label}
-          </option>
-        ))}
-      </select>
-      <button className="button--secondary" type="submit">
-        {t("contents.go")}
-      </button>
-    </form>
-  );
-}
-
-function ContentsList({ entries }: { entries: Entry[] }) {
-  const id = useId();
-  return (
-    <nav
-      className="identity-about__box identity-about__box--contents"
-      aria-labelledby={id}
-    >
-      <h2 id={id}>{t("contents.heading")}</h2>
-      <ul className="identity-about__contents">
-        {entries.map((entry) => (
-          <li key={entry.id}>
-            <button
-              type="button"
-              onClick={() => {
-                scrollTo(entry.id)?.focus({ preventScroll: true });
-              }}
-            >
-              {entry.label}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
-function SourceBox({
-  article,
-  children,
-}: {
-  article: SpeciesArticle;
-  children: ReactNode;
-}) {
-  const id = useId();
-  const external = { target: "_blank", rel: "noreferrer" } as const;
-  return (
-    <section className="identity-about__box" aria-labelledby={id}>
-      <h2 id={id}>{t("source.heading")}</h2>
-      <p>
-        {t.rich("source.text", {
-          title: article.title,
-          language: article.language.toUpperCase(),
-          licence: article.licence_label,
-          articleLink: (chunks) => (
-            <a href={article.source_url} {...external}>
-              {chunks}
-            </a>
-          ),
-          authorsLink: (chunks) => (
-            <a href={`${article.source_url}?action=history`} {...external}>
-              {chunks}
-            </a>
-          ),
-          licenceLink: (chunks) => (
-            <a href={article.licence_url} {...external}>
-              {chunks}
-            </a>
-          ),
-        })}
-      </p>
-      <p className="identity-about__meta">
-        {t("source.version", {
-          version: formatDate(new Date(article.revision_at)),
-          saved: formatDate(new Date(article.retrieved_at)),
-        })}
-      </p>
-      {children}
-    </section>
-  );
-}
 
 function AboutPage({
   about,
@@ -179,7 +45,12 @@ function AboutPage({
   const article =
     saved.find((item) => item.language === language) ?? about.article;
   const lineage = about.lineage.length > 0;
-  const entries = article ? contentsOf(article, lineage) : [];
+  const entries = article
+    ? articleContentsOf(
+        article,
+        lineage ? [{ id: ABOUT_LINEAGE, label: t("lineage.heading") }] : [],
+      )
+    : [];
   const contents = entries.length > 2;
   const editable = !identity.merged_into_id;
   // Requests outlive the render that started them, so their answers look here.
@@ -267,7 +138,7 @@ function AboutPage({
             onChosen={onLanguage}
           />
         )}
-        {contents && <ContentsSelect entries={entries} />}
+        {contents && <ArticleContentsSelect entries={entries} />}
         {article ? (
           <IdentityAboutArticle
             key={article.source_url}
@@ -301,7 +172,7 @@ function AboutPage({
         )}
       </div>
       <div className="identity-about__side">
-        {contents && <ContentsList entries={entries} />}
+        {contents && <ArticleContentsList entries={entries} />}
         <IdentityNotes
           identityId={identity.id}
           notes={about.notes}
@@ -309,7 +180,9 @@ function AboutPage({
           editable={editable}
           onAbout={onAbout}
         />
-        {article && <SourceBox article={article}>{actions}</SourceBox>}
+        {article && (
+          <ArticleSourceBox article={article}>{actions}</ArticleSourceBox>
+        )}
       </div>
     </div>
   );
