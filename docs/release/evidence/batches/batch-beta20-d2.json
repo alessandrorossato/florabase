@@ -3,6 +3,15 @@
   "bootstrap": "f826d8ffd226e531471014a82cdf373991bd189a",
   "bootstrap_commits": [],
   "branch": "ci/batch-beta20-d2",
+  "correction": {
+    "paths": [
+      "docs/progress.md",
+      "scripts/golden_dataset.py"
+    ],
+    "provenance_head": "466f8244e41c64d58fdbe58e2a7cd51faf925108",
+    "reason": "The PostgreSQL 18 to 19 conversion check runs the golden dataset script inside the beta.17 image, whose completion request has no completed_on field.",
+    "supersedes": "466f8244e41c64d58fdbe58e2a7cd51faf925108"
+  },
   "reconciliation": {
     "docs/progress.md": "Batch milestone with the combined result, the migrations and the class for operator review."
   },

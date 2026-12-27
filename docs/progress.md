@@ -9,6 +9,9 @@
 - Implemented by Neon, each reviewed separately with corrections by the reviewer; the corrections were then read again
   here, which found the note lost by **Change details**.
 - Replaces `ci/batch-beta20-d`, never pushed, whose FULL stopped on unit coverage.
+- Correction on the open PR 352: its first GitHub rehearsal failed because `scripts/golden_dataset.py` read
+  `completed_on`, which the beta.17 image that runs it does not have. The conversion from beta.17 was then run locally
+  with images built from this batch.
 - Both identifiers are `best-effort`; for operator review.
 
 ## 2026-12-27 — `SCHEDULE-003`: activities that repeat, Routines, a quicker Schedule
