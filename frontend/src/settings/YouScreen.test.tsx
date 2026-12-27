@@ -94,8 +94,15 @@ test("the owner sees the connection, the theme, the way to Settings and sign out
     ),
   ).toHaveLength(3);
   expect(linkTargets()).toEqual(["#/settings-overview", "#/help"]);
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  expect(document.documentElement).toHaveAttribute("data-appearance", "dark");
   await user.click(screen.getByRole("button", { name: "Sign out" }));
   expect(onSignOut).toHaveBeenCalledOnce();
+});
+
+test("signing out disables the You page Sign out button with a busy label", () => {
+  show({ signingOut: true });
+  expect(screen.getByRole("button", { name: "Signing out…" })).toBeDisabled();
 });
 
 test("Reminders is offered in the Android app only", () => {

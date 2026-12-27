@@ -272,17 +272,10 @@
   "workbenchShell.mobilePrimaryNavigation": "Mobile primary navigation",
   "workbenchShell.pressBackAgainToExit": "Press Back again to leave Florabase",
   "workbenchShell.primaryNavigation": "Primary navigation",
-  "workbenchShell.recent": "Recent",
   "workbenchShell.record": "Record",
   "workbenchShell.scanLabel": "Scan label",
   "workbenchShell.search": "Search",
   "workbenchShell.searchAndCommands": "Search and commands",
-  "workbenchShell.showAll": "Show all {length}",
-  "workbenchShell.showFewer": "Show fewer",
   "workbenchShell.showPanel": "Show panel",
-  "workbenchShell.signOut": "Sign out",
-  "workbenchShell.signedInAs": "Signed in as {signedInAs}",
-  "workbenchShell.signingOut": "Signing out…",
-  "workbenchShell.workspaces": "Workspaces",
-  "workbenchShell.youAreIn": "You are in"
+  "workbenchShell.workspaces": "Workspaces"
 }

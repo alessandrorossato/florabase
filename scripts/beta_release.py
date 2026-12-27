@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import IO, Any
 
-from disposable_workflow import migration_head
+from disposable_workflow import migration_ancestors, migration_head
 from workflow_resources import Disposable, Owner, ResourceError
 
 DIGEST = re.compile(r"sha256:[a-f0-9]{64}")
@@ -166,8 +166,22 @@ def expected_upgrade_from(root: Path, version: str) -> dict[str, str]:
     }
 
 
-def require_upgrade_from(root: Path, version: str) -> dict[str, str]:
-    """Fail closed unless backend/alembic/release-upgrade-from.json matches the newest release tag below version."""
+def _checkout_alembic_ancestors(root: Path) -> tuple[str, set[str]]:
+    versions_dir = root / "backend/alembic/versions"
+    paths = sorted(
+        p for p in versions_dir.glob("*.py") if p.is_file() and not p.name.startswith("__")
+    )
+    if not paths:
+        raise ValueError("no Alembic migrations found in backend/alembic/versions")
+    sources = [(str(p.relative_to(root)), p.read_text(encoding="utf-8")) for p in paths]
+    try:
+        return migration_ancestors(sources)
+    except (ResourceError, SyntaxError, ValueError) as error:
+        raise ValueError(f"failed to resolve Alembic history in checkout: {error}") from None
+
+
+def require_upgrade_from(root: Path, version: str) -> dict[str, Any]:
+    """Fail closed unless backend/alembic/release-upgrade-from.json matches previous tag and oldest_supported."""
     expected = expected_upgrade_from(root, version)
     previous_version = expected["version"]
     previous_tag = expected["tag"]
@@ -191,7 +205,53 @@ def require_upgrade_from(root: Path, version: str) -> dict[str, str]:
             f"{UPGRADE_FROM_FILE} alembic_head {declared_head!r} does not match "
             f"Alembic head {expected_head!r} at {previous_tag}"
         )
-    return expected
+    oldest = declared.get("oldest_supported")
+    if not isinstance(oldest, dict):
+        raise ValueError(f"{UPGRADE_FROM_FILE} is missing oldest_supported object")
+    oldest_version = oldest.get("version")
+    oldest_head = oldest.get("alembic_head")
+    if not isinstance(oldest_version, str) or not RELEASE_VERSION.fullmatch(oldest_version):
+        raise ValueError(
+            f"{UPGRADE_FROM_FILE} oldest_supported.version {oldest_version!r} is invalid"
+        )
+    if not isinstance(oldest_head, str) or not re.fullmatch(r"[A-Za-z0-9_]+", oldest_head):
+        raise ValueError(
+            f"{UPGRADE_FROM_FILE} oldest_supported.alembic_head {oldest_head!r} is invalid"
+        )
+    if _release_version_key(oldest_version) > _release_version_key(previous_version):
+        raise ValueError(
+            f"{UPGRADE_FROM_FILE} oldest_supported.version {oldest_version!r} is newer than "
+            f"previous release tag {previous_version!r} ({previous_tag})"
+        )
+    oldest_tag = f"v{oldest_version}"
+    tag_check = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", "--quiet", f"refs/tags/{oldest_tag}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if tag_check.returncode != 0:
+        raise ValueError(f"{UPGRADE_FROM_FILE} oldest_supported tag {oldest_tag!r} does not exist")
+    oldest_tag_head = _tag_alembic_head(root, oldest_tag)
+    if oldest_head != oldest_tag_head:
+        raise ValueError(
+            f"{UPGRADE_FROM_FILE} oldest_supported.alembic_head {oldest_head!r} does not match "
+            f"Alembic head {oldest_tag_head!r} at {oldest_tag}"
+        )
+    checkout_head, ancestors = _checkout_alembic_ancestors(root)
+    if oldest_head not in ancestors:
+        raise ValueError(
+            f"{UPGRADE_FROM_FILE} oldest_supported.alembic_head {oldest_head!r} is not an "
+            f"ancestor of current Alembic head {checkout_head!r}"
+        )
+    return {
+        **expected,
+        "oldest_supported": {
+            "version": oldest_version,
+            "tag": oldest_tag,
+            "alembic_head": oldest_head,
+        },
+    }
 
 
 def _replace_pyproject_version(text: str, version: str) -> str:
@@ -328,15 +388,33 @@ def set_version(
             path.write_text(content)
             written.append(rel)
 
-    upgrade_from_payload = (
-        {"version": upgrade_from_info["version"], "alembic_head": upgrade_from_info["alembic_head"]}
+    upgrade_path = root / UPGRADE_FROM_FILE
+    existing_oldest: dict[str, str] | None = None
+    if upgrade_path.is_file():
+        existing_upgrade = read(upgrade_path)
+        raw_oldest = existing_upgrade.get("oldest_supported")
+        if isinstance(raw_oldest, dict):
+            o_ver = raw_oldest.get("version")
+            o_head = raw_oldest.get("alembic_head")
+            if isinstance(o_ver, str) and isinstance(o_head, str):
+                existing_oldest = {"version": o_ver, "alembic_head": o_head}
+
+    upgrade_from_payload: dict[str, Any] | None = (
+        {
+            "version": upgrade_from_info["version"],
+            "alembic_head": upgrade_from_info["alembic_head"],
+            **({"oldest_supported": existing_oldest} if existing_oldest is not None else {}),
+        }
         if upgrade_from_info is not None
         else None
     )
     upgrade_from_written = False
     if write_upgrade_from:
         assert upgrade_from_payload is not None
-        upgrade_path = root / UPGRADE_FROM_FILE
+        if existing_oldest is None:
+            raise ValueError(
+                f"{UPGRADE_FROM_FILE} is missing oldest_supported; cannot write upgrade-from"
+            )
         upgrade_content = json.dumps(upgrade_from_payload, indent=2) + "\n"
         if not upgrade_path.is_file() or upgrade_path.read_text() != upgrade_content:
             upgrade_path.parent.mkdir(parents=True, exist_ok=True)

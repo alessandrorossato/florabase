@@ -489,8 +489,14 @@ test("cross-user login (Scenario H) synchronously destroys prior owner tree with
   expect(
     screen.queryByText(/Alice secret botanical specimen/),
   ).not.toBeInTheDocument();
-  expect(await screen.findByText(/Signed in as Bob/i)).toBeInTheDocument();
   expect(await screen.findAllByText(/Bob specimen/i)).not.toHaveLength(0);
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Workspaces" })).getByRole(
+      "link",
+      { name: "Account" },
+    ),
+  );
+  expect(await screen.findByText(/Signed in as Bob/i)).toBeInTheDocument();
 });
 
 test("explicit Discard unsaved changes and sign out destroys retained tree cleanly", async () => {

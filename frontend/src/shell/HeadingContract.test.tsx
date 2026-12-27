@@ -20,14 +20,7 @@ describe("Heading contract (R1): exactly one h1 per routed page, shell brand is 
     content: React.ReactNode,
   ) {
     return render(
-      <WorkbenchShell
-        section={section}
-        hash={hash}
-        signedInAs="tester"
-        signingOut={false}
-        onSignOut={vi.fn()}
-        onNavigate={vi.fn()}
-      >
+      <WorkbenchShell section={section} hash={hash} onNavigate={vi.fn()}>
         <main>{content}</main>
       </WorkbenchShell>,
     );
