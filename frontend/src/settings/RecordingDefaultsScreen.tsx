@@ -9,6 +9,9 @@ import {
 import { useAuth } from "../auth/context";
 import { AsyncBoundary } from "../components/async/AsyncBoundary";
 import { useAsyncResource } from "../components/async/useAsyncResource";
+import { useServerCapability } from "../mobile/capabilities";
+import { DEFAULT_GROWING_SEASON_MONTHS } from "../schedule/recurrence";
+import { formatDate } from "../i18n/format";
 import {
   getApplicationSettings,
   updateApplicationSettings,
@@ -305,9 +308,127 @@ function TemplateRow({
   );
 }
 
+const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+
+function DoneRecordsJournalRow({
+  value,
+  readOnly,
+  onSaved,
+}: {
+  value: boolean;
+  readOnly: boolean;
+  onSaved: (value: RecordingDefaults) => void;
+}) {
+  const { pending, saved, error, save } = useSettingSave(onSaved);
+  return (
+    <SettingRow
+      label={t("recordingDefaultsScreen.doneRecordsJournal")}
+      description={t("recordingDefaultsScreen.doneRecordsJournalHelp")}
+      scope="server"
+      error={error}
+      status={saved && t("recordingDefaultsScreen.doneRecordsJournalSaved")}
+    >
+      {(control) => (
+        <label className="setting-row__toggle">
+          <input
+            {...control}
+            type="checkbox"
+            checked={value}
+            disabled={pending || readOnly}
+            onChange={(event) => {
+              void save(
+                { schedule_done_records_journal: event.currentTarget.checked },
+                t("recordingDefaultsScreen.couldNotSave"),
+              );
+            }}
+          />
+          <span>{t("recordingDefaultsScreen.doneRecordsJournalToggle")}</span>
+        </label>
+      )}
+    </SettingRow>
+  );
+}
+
+function GrowingSeasonRow({
+  value,
+  readOnly,
+  onSaved,
+}: {
+  value: readonly number[];
+  readOnly: boolean;
+  onSaved: (value: RecordingDefaults) => void;
+}) {
+  const [selected, setSelected] = useState<number[]>(() => [...value]);
+  const { pending, saved, error, save, refuse, edited } =
+    useSettingSave(onSaved);
+  const toggleMonth = (month: number) => {
+    edited();
+    setSelected((current) =>
+      current.includes(month)
+        ? current.filter((m) => m !== month)
+        : [...current, month].sort((a, b) => a - b),
+    );
+  };
+  return (
+    <SettingRow
+      label={t("recordingDefaultsScreen.growingSeason")}
+      description={t("recordingDefaultsScreen.growingSeasonHelp")}
+      scope="server"
+      error={error}
+      status={saved && t("recordingDefaultsScreen.growingSeasonSaved")}
+    >
+      {() => (
+        <RowForm
+          pending={pending}
+          readOnly={readOnly}
+          saveLabel={t("recordingDefaultsScreen.saveGrowingSeason")}
+          onSubmit={() => {
+            if (selected.length === 0) {
+              refuse(t("recordingDefaultsScreen.growingSeasonNeedOne"));
+              return;
+            }
+            void save(
+              { growing_season_months: selected },
+              t("recordingDefaultsScreen.growingSeasonNeedOne"),
+            );
+          }}
+        >
+          <div
+            className="setting-month-chips"
+            role="group"
+            aria-label={t("recordingDefaultsScreen.growingSeason")}
+          >
+            {ALL_MONTHS.map((month) => {
+              const active = selected.includes(month);
+              const label = formatDate(new Date(2026, month - 1, 1), {
+                month: "short",
+              });
+              return (
+                <button
+                  key={month}
+                  type="button"
+                  className={`setting-month-chip${active ? " setting-month-chip--active" : ""}`}
+                  aria-pressed={active}
+                  disabled={pending || readOnly}
+                  onClick={() => {
+                    toggleMonth(month);
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </RowForm>
+      )}
+    </SettingRow>
+  );
+}
+
 /** Settings → Recording defaults: what the server fills in on new records (ORDER-002). */
 export function RecordingDefaultsScreen() {
   const auth = useAuth();
+  const supportsRoutines = useServerCapability("schedule-routines");
   const readOnly =
     auth.state.status === "authenticated" && auth.state.session.demo_readonly;
   const { state, reload, replace } = useAsyncResource<RecordingDefaults>({
@@ -326,16 +447,23 @@ export function RecordingDefaultsScreen() {
       titleId="recording-defaults-heading"
       description={t("recordingDefaultsScreen.description")}
     >
-      <SettingsGroup title={t("recordingDefaultsScreen.title")} hideTitle>
-        <AsyncBoundary
-          state={state}
-          onRetry={reload}
-          loadingLabel={t("recordingDefaultsScreen.loading")}
-          skeleton={<SettingRowsSkeleton rows={2} />}
-          errorMessage={t("recordingDefaultsScreen.couldNotLoad")}
-        >
-          {({ settings, next }) => (
-            <>
+      <AsyncBoundary
+        state={state}
+        onRetry={reload}
+        loadingLabel={t("recordingDefaultsScreen.loading")}
+        skeleton={
+          <SettingsGroup title={t("recordingDefaultsScreen.title")} hideTitle>
+            <SettingRowsSkeleton rows={2} />
+          </SettingsGroup>
+        }
+        errorMessage={t("recordingDefaultsScreen.couldNotLoad")}
+      >
+        {({ settings, next }) => (
+          <>
+            <SettingsGroup
+              title={t("recordingDefaultsScreen.title")}
+              hideTitle
+            >
               <CurrencyRow
                 value={settings.default_currency ?? null}
                 readOnly={readOnly}
@@ -347,10 +475,27 @@ export function RecordingDefaultsScreen() {
                 readOnly={readOnly}
                 onSaved={replace}
               />
-            </>
-          )}
-        </AsyncBoundary>
-      </SettingsGroup>
+            </SettingsGroup>
+            {supportsRoutines && (
+              <SettingsGroup title={t("recordingDefaultsScreen.activityGroup")}>
+                <DoneRecordsJournalRow
+                  value={settings.schedule_done_records_journal ?? true}
+                  readOnly={readOnly}
+                  onSaved={replace}
+                />
+                <GrowingSeasonRow
+                  value={
+                    settings.growing_season_months ??
+                    DEFAULT_GROWING_SEASON_MONTHS
+                  }
+                  readOnly={readOnly}
+                  onSaved={replace}
+                />
+              </SettingsGroup>
+            )}
+          </>
+        )}
+      </AsyncBoundary>
     </SettingsPage>
   );
 }

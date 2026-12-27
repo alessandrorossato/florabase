@@ -82,8 +82,29 @@ test("both defaults say they apply to this server", async () => {
       .getAllByRole("option")
       .map((option) => option.textContent),
   ).toEqual(["None", "EUR", "USD", "GBP", "CHF", "Other…"]);
-  expect(screen.getAllByText("This server")).toHaveLength(2);
+  expect(screen.getAllByText("This server")).toHaveLength(4);
   expect(screen.getByText("Next number: 2026-0042")).toBeVisible();
+});
+
+test("Activity group saves schedule Done default and growing season months", async () => {
+  const user = userEvent.setup();
+  show();
+  const toggle = await screen.findByRole("checkbox", {
+    name: /Record in Journal on Done/i,
+  });
+  expect(toggle).toBeChecked();
+  await user.click(toggle);
+  expect(await screen.findByText("Done behaviour saved.")).toBeVisible();
+  expect(puts[0]).toMatchObject({ schedule_done_records_journal: false });
+
+  const novChip = screen.getByRole("button", { name: "Nov" });
+  expect(novChip).toHaveAttribute("aria-pressed", "false");
+  await user.click(novChip);
+  await user.click(save("growing season"));
+  expect(await screen.findByText("Growing season saved.")).toBeVisible();
+  expect(puts[1]).toMatchObject({
+    growing_season_months: [3, 4, 5, 6, 7, 8, 9, 10, 11],
+  });
 });
 
 test("a common currency is saved without touching the other settings", async () => {
@@ -188,5 +209,11 @@ test("the read-only demo cannot change them", async () => {
   show();
   expect(await currency()).toBeDisabled();
   expect(await template()).toBeDisabled();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(
+    screen.getByRole("checkbox", { name: /Record in Journal on Done/i }),
+  ).toBeDisabled();
+  expect(screen.queryByRole("button", { name: /^Save /i })).toBeNull();
+  for (const chip of screen.getAllByRole("button")) {
+    expect(chip).toBeDisabled();
+  }
 });
