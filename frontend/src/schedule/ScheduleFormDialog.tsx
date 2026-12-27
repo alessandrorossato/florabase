@@ -190,7 +190,7 @@ export function ActivityDialog({
           : true),
   );
   const [eventKind, setEventKind] = useState<ScheduleEvent["kind"]>(
-    dialog.recorded?.kind ?? possible[0] ?? "observation",
+    dialog.recorded?.kind ?? possible.at(0) ?? "observation",
   );
   const [actual, setActual] = useState(
     changing ? (item.completed_on ?? today) : today,
