@@ -105,9 +105,11 @@ class TaxonSummary(Base):
 class TaxonArticle(Base):
     """The full Wikipedia article of an order, family or genus in one language (TAXONOMY-007).
 
-    A row without ``article_id`` says that Wikipedia was asked and has no usable article in that
-    language. ``orphaned_since`` starts a grace window once no identity references the taxon, so
-    correcting a WFO link does not force a re-download while unused rows are still cleaned up.
+    ``retrieved_at`` is when this text (or confirmed "no article") was saved; NULL means only a
+    failed attempt has run so far. ``checked_at`` is the last finished attempt (success, no
+    article, or failure, excluding rate limits) and ``last_error`` names a failure so the round
+    waits 7 days before trying again while moving on to other taxa. ``orphaned_since`` starts a
+    grace window once no identity references the taxon.
     """
 
     __tablename__ = "taxon_articles"
@@ -115,6 +117,18 @@ class TaxonArticle(Base):
         CheckConstraint("wfo_id ~ '^wfo-[0-9]{10}$'", name="ck_taxon_articles_wfo_id"),
         CheckConstraint("language ~ '^[a-z]{2,3}$'", name="ck_taxon_articles_language"),
         CheckConstraint("btrim(scientific_name) <> ''", name="ck_taxon_articles_scientific_name"),
+        CheckConstraint(
+            "retrieved_at IS NOT NULL OR last_error IS NOT NULL",
+            name="ck_taxon_articles_attempt",
+        ),
+        CheckConstraint(
+            "article_id IS NULL OR retrieved_at IS NOT NULL",
+            name="ck_taxon_articles_article_retrieved",
+        ),
+        CheckConstraint(
+            "last_error IS NULL OR btrim(last_error) <> ''",
+            name="ck_taxon_articles_last_error",
+        ),
     )
 
     wfo_id: Mapped[str] = mapped_column(String(14), primary_key=True)
@@ -126,7 +140,9 @@ class TaxonArticle(Base):
         index=True,
     )
     scientific_name: Mapped[str] = mapped_column(String(1000), nullable=False)
-    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    retrieved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_error: Mapped[str | None] = mapped_column(String(64), nullable=True)
     orphaned_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

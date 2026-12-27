@@ -220,6 +220,7 @@ def test_get_taxon_detail_assembles_hierarchy_articles_and_summaries(
         article_id=en_article.id,
         scientific_name="Solanaceae",
         retrieved_at=now,
+        checked_at=now,
     )
     it_link = TaxonArticle(
         wfo_id=FAMILY_ID,
@@ -227,6 +228,7 @@ def test_get_taxon_detail_assembles_hierarchy_articles_and_summaries(
         article_id=it_article.id,
         scientific_name="Solanaceae",
         retrieved_at=now,
+        checked_at=now,
     )
     summary = TaxonSummary(
         wfo_id=FAMILY_ID,
@@ -300,6 +302,7 @@ def test_fetch_taxon_articles_branches(monkeypatch: pytest.MonkeyPatch) -> None:
             article_id=uuid7(),
             scientific_name="Solanaceae",
             retrieved_at=now,
+            checked_at=now,
         )
     ]
     out = fetch_taxon_articles(
@@ -326,6 +329,12 @@ def test_fetch_taxon_articles_branches(monkeypatch: pytest.MonkeyPatch) -> None:
     assert rl.rate_limited is True
     assert rl.answered is False
 
+    failed_records: list[str] = []
+    monkeypatch.setattr(
+        taxa,
+        "_record_taxon_failure",
+        lambda *_a, **_k: failed_records.append(str(_a[4])),
+    )
     monkeypatch.setattr(
         lineage,
         "titles_by_taxon",
@@ -338,19 +347,20 @@ def test_fetch_taxon_articles_branches(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     assert unavail.answered is False
     assert unavail.unavailable_error is not None
+    assert failed_records == ["connection_error"]
 
-    # No title when an article was already saved: automatic touches link, manual records unusable.
+    # No title when an article was already saved: records failure without removing article.
     saved_row = TaxonArticle(
         wfo_id=FAMILY_ID,
         language="en",
         article_id=uuid7(),
         scientific_name="Solanaceae",
         retrieved_at=now - timedelta(days=100),
+        checked_at=now - timedelta(days=100),
     )
     db.scalars.return_value = [saved_row]
     monkeypatch.setattr(lineage, "titles_by_taxon", lambda *_a, **_k: {})
-    touched: list[str] = []
-    monkeypatch.setattr(taxa, "_touch_taxon_link", lambda *_a, **_k: touched.append("touched"))
+    failed_records.clear()
     auto_no_title = fetch_taxon_articles(
         db,
         client,
@@ -361,8 +371,8 @@ def test_fetch_taxon_articles_branches(monkeypatch: pytest.MonkeyPatch) -> None:
         max_age=timedelta(days=90),
         manual=False,
     )
-    assert auto_no_title.answered is True
-    assert touched == ["touched"]
+    assert auto_no_title.answered is False
+    assert failed_records == ["article_not_found"]
 
     manual_no_title = fetch_taxon_articles(
         db,
@@ -473,17 +483,33 @@ def test_put_taxon_article_errors_and_success(monkeypatch: pytest.MonkeyPatch) -
     with pytest.raises(TaxonNotFoundError):
         put_taxon_article(db, source, client, "wfo-9999999999", None, host_interval_seconds=0.0)
 
-    monkeypatch.setattr(taxa, "_wikipedia_status", lambda _db: "online_disabled")
+    monkeypatch.setattr(taxa, "online_enrichment_enabled", lambda _db: False)
+    monkeypatch.setattr(taxa, "disabled_keys", lambda _db: set())
     with pytest.raises(TaxonArticleError) as exc1:
         put_taxon_article(db, source, client, FAMILY_ID, None, host_interval_seconds=0.0)
     assert exc1.value.code == "online_disabled"
+    assert "Online enrichment" in exc1.value.message
 
-    monkeypatch.setattr(taxa, "_wikipedia_status", lambda _db: "source_disabled")
+    monkeypatch.setattr(taxa, "online_enrichment_enabled", lambda _db: True)
+    monkeypatch.setattr(taxa, "disabled_keys", lambda _db: {"wikipedia"})
     with pytest.raises(TaxonArticleError) as exc2:
         put_taxon_article(db, source, client, FAMILY_ID, None, host_interval_seconds=0.0)
     assert exc2.value.code == "online_disabled"
+    assert "Wikipedia is turned off" in exc2.value.message
 
-    monkeypatch.setattr(taxa, "_wikipedia_status", lambda _db: "ready")
+    monkeypatch.setattr(taxa, "disabled_keys", lambda _db: {"wikidata"})
+    with pytest.raises(TaxonArticleError) as exc2b:
+        put_taxon_article(db, source, client, FAMILY_ID, None, host_interval_seconds=0.0)
+    assert exc2b.value.code == "online_disabled"
+    assert "Wikidata is turned off" in exc2b.value.message
+
+    monkeypatch.setattr(taxa, "disabled_keys", lambda _db: {"wikipedia", "wikidata"})
+    with pytest.raises(TaxonArticleError) as exc2c:
+        put_taxon_article(db, source, client, FAMILY_ID, None, host_interval_seconds=0.0)
+    assert exc2c.value.code == "online_disabled"
+    assert "Wikipedia and Wikidata are turned off" in exc2c.value.message
+
+    monkeypatch.setattr(taxa, "disabled_keys", lambda _db: set())
     monkeypatch.setattr(taxa, "online_enrichment_languages", lambda _db: ["en"])
     with pytest.raises(TaxonArticleError) as exc3:
         put_taxon_article(db, source, client, FAMILY_ID, "de", host_interval_seconds=0.0)
@@ -775,18 +801,18 @@ def test_next_due_taxon_ordering_and_unavailable_wfo(monkeypatch: pytest.MonkeyP
     )
     monkeypatch.setattr(article_round, "online_enrichment_languages", lambda _db: ["en"])
     cast(MagicMock, db).execute.return_value = [
-        (ORDER_ID, 1, now - timedelta(days=10)),
-        (FAMILY_ID, 1, now - timedelta(days=100)),
-        (SIBLING_FAMILY_ID, 1, now - timedelta(days=5)),
+        (ORDER_ID, "en", now - timedelta(days=10), now - timedelta(days=10), None),
+        (FAMILY_ID, "en", now - timedelta(days=100), now - timedelta(days=100), None),
+        (SIBLING_FAMILY_ID, "en", now - timedelta(days=5), now - timedelta(days=5), None),
     ]
     due = article_round.next_due_taxon(db, MagicMock(), now=now)
     assert due == DueTaxon(GENUS_ID, "Solanum")
 
     cast(MagicMock, db).execute.return_value = [
-        (ORDER_ID, 1, now - timedelta(days=10)),
-        (FAMILY_ID, 1, now - timedelta(days=100)),
-        (SIBLING_FAMILY_ID, 1, now - timedelta(days=5)),
-        (GENUS_ID, 1, now - timedelta(days=5)),
+        (ORDER_ID, "en", now - timedelta(days=10), now - timedelta(days=10), None),
+        (FAMILY_ID, "en", now - timedelta(days=100), now - timedelta(days=100), None),
+        (SIBLING_FAMILY_ID, "en", now - timedelta(days=5), now - timedelta(days=5), None),
+        (GENUS_ID, "en", now - timedelta(days=5), now - timedelta(days=5), None),
     ]
     assert article_round.next_due_taxon(db, MagicMock(), now=now) == DueTaxon(
         FAMILY_ID, "Solanaceae"

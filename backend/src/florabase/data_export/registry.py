@@ -101,7 +101,14 @@ TABLES: tuple[ExportTable, ...] = (
     ExportTable("species_articles", {"lead": _ARTICLE_TEXT, "sections": _ARTICLE_TEXT}),
     ExportTable("identity_articles"),
     ExportTable("taxon_summaries", {"text": _ARTICLE_TEXT}),
-    ExportTable("taxon_articles", {"orphaned_since": "internal cleanup bookkeeping"}),
+    ExportTable(
+        "taxon_articles",
+        {
+            "orphaned_since": "internal cleanup bookkeeping",
+            "checked_at": "internal retry bookkeeping",
+            "last_error": "internal retry bookkeeping",
+        },
+    ),
     ExportTable("identity_notes"),
 )
 

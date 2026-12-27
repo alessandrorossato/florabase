@@ -716,7 +716,9 @@
  ],
  "taxon_articles": [
   "article_id",
+  "checked_at",
   "language",
+  "last_error",
   "orphaned_since",
   "retrieved_at",
   "scientific_name",

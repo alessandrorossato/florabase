@@ -95,9 +95,13 @@ def _mark_taxa_checked(connection: Connection, *, age_days: int = 0) -> None:
     for wfo_id, name in ((online.FAMILY, "Sapindaceae"), (online.GENUS, "Acer")):
         about._sql(
             connection,
-            "INSERT INTO taxon_articles (wfo_id, language, scientific_name, retrieved_at) "
-            f"VALUES ('{wfo_id}', 'en', '{name}', now() - interval '{age_days}d') "
-            "ON CONFLICT (wfo_id, language) DO UPDATE SET retrieved_at = EXCLUDED.retrieved_at",
+            "INSERT INTO taxon_articles "
+            "(wfo_id, language, scientific_name, retrieved_at, checked_at) "
+            f"VALUES ('{wfo_id}', 'en', '{name}', "
+            f"now() - interval '{age_days}d', now() - interval '{age_days}d') "
+            "ON CONFLICT (wfo_id, language) DO UPDATE SET "
+            "retrieved_at = EXCLUDED.retrieved_at, checked_at = EXCLUDED.checked_at, "
+            "last_error = NULL",
         )
 
 
@@ -117,7 +121,11 @@ def _age(connection: Connection, days: int) -> None:
     about._sql(
         connection, f"UPDATE enrichment_source_states SET checked_at = now() - interval '{days}d'"
     )
-    about._sql(connection, f"UPDATE taxon_articles SET retrieved_at = now() - interval '{days}d'")
+    about._sql(
+        connection,
+        f"UPDATE taxon_articles SET retrieved_at = now() - interval '{days}d', "
+        f"checked_at = now() - interval '{days}d'",
+    )
 
 
 def test_a_species_from_before_gets_its_article_without_being_asked(
@@ -407,7 +415,8 @@ def test_taxa_and_species_share_daily_limit_90d_refresh_and_rate_limit_rest(
 
     about._sql(
         database_connection,
-        f"UPDATE taxon_articles SET retrieved_at = now() - interval '91d' "
+        f"UPDATE taxon_articles SET retrieved_at = now() - interval '91d', "
+        f"checked_at = now() - interval '91d' "
         f"WHERE wfo_id = '{online.GENUS}'",
     )
     about._sql(
@@ -424,7 +433,8 @@ def test_taxa_and_species_share_daily_limit_90d_refresh_and_rate_limit_rest(
     # stops BOTH species and taxa across restarts.
     about._sql(
         database_connection,
-        f"UPDATE taxon_articles SET retrieved_at = now() - interval '91d' "
+        f"UPDATE taxon_articles SET retrieved_at = now() - interval '91d', "
+        f"checked_at = now() - interval '91d' "
         f"WHERE wfo_id = '{online.GENUS}'",
     )
     about._sql(

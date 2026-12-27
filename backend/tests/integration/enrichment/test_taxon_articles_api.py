@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 from uuid import uuid7
 
 import httpx
@@ -131,6 +132,7 @@ class _TaxonWikipedia:
         }
         self.wikidata_failure: httpx.Response | None = None
         self.wikipedia_failure: httpx.Response | None = None
+        self.title_failures: dict[tuple[str, str], httpx.Response] = {}
 
     def transport(self) -> httpx.MockTransport:
         def handler(req: httpx.Request) -> httpx.Response:
@@ -174,6 +176,8 @@ class _TaxonWikipedia:
                     return self.wikipedia_failure
                 lang = req.url.host.split(".")[0]
                 title = params["titles"]
+                if (lang, title) in self.title_failures:
+                    return self.title_failures[lang, title]
                 found = self.pages.get((lang, title))
                 if found is None:
                     return httpx.Response(
@@ -325,6 +329,7 @@ def test_delete_unread_keeps_articles_referenced_by_taxon_articles(
                 article_id=taxon_only_id,
                 scientific_name="Solanaceae",
                 retrieved_at=now,
+                checked_at=now,
             )
         )
         db.add(
@@ -334,6 +339,7 @@ def test_delete_unread_keeps_articles_referenced_by_taxon_articles(
                 article_id=shared_id,
                 scientific_name="Solanum",
                 retrieved_at=now,
+                checked_at=now,
             )
         )
         db.add(
@@ -734,8 +740,8 @@ def test_migration_0069_up_down_constraints_and_metadata_alignment(
         connection.execute(
             text(
                 "INSERT INTO taxon_articles "
-                "(wfo_id, language, article_id, scientific_name, retrieved_at) "
-                "VALUES (:wfo, 'en', :art, 'Solanaceae', :now)"
+                "(wfo_id, language, article_id, scientific_name, retrieved_at, checked_at) "
+                "VALUES (:wfo, 'en', :art, 'Solanaceae', :now, :now)"
             ),
             {"wfo": FAMILY_SOLANACEAE, "art": art_id, "now": now},
         )
@@ -770,17 +776,198 @@ def test_migration_0069_up_down_constraints_and_metadata_alignment(
         )
         assert compare_metadata(context, Base.metadata) == []
 
-    # Check constraints reject bad wfo_id, language, and blank scientific_name.
-    for bad_wfo, bad_lang, bad_name in (
-        ("bad-id", "en", "Solanaceae"),
-        (FAMILY_SOLANACEAE, "EN", "Solanaceae"),
-        (FAMILY_SOLANACEAE, "en", "   "),
+    # Check constraints reject bad wfo_id, language, blank name, and invalid attempt states.
+    for bad_wfo, bad_lang, bad_name, bad_ret, bad_err in (
+        ("bad-id", "en", "Solanaceae", now, None),
+        (FAMILY_SOLANACEAE, "EN", "Solanaceae", now, None),
+        (FAMILY_SOLANACEAE, "en", "   ", now, None),
+        (FAMILY_SOLANACEAE, "en", "Solanaceae", None, None),
+        (FAMILY_SOLANACEAE, "en", "Solanaceae", None, "   "),
     ):
         with pytest.raises(IntegrityError), database_engine.begin() as connection:
             connection.execute(
                 text(
-                    "INSERT INTO taxon_articles (wfo_id, language, scientific_name, retrieved_at) "
-                    "VALUES (:wfo, :lang, :name, :now)"
+                    "INSERT INTO taxon_articles "
+                    "(wfo_id, language, scientific_name, retrieved_at, checked_at, last_error) "
+                    "VALUES (:wfo, :lang, :name, :ret, :now, :err)"
                 ),
-                {"wfo": bad_wfo, "lang": bad_lang, "name": bad_name, "now": now},
+                {
+                    "wfo": bad_wfo,
+                    "lang": bad_lang,
+                    "name": bad_name,
+                    "ret": bad_ret,
+                    "now": now,
+                    "err": bad_err,
+                },
             )
+
+
+def test_failing_taxon_does_not_block_others_and_counts_against_budget(
+    database_connection: Connection,
+    browser: _Browser,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failing taxon waits 7d, counts in budget, and isolates languages."""
+    from functools import partial
+
+    from florabase.enrichment_sources import article_round, service
+    from florabase.enrichment_sources.article_round import (
+        IDLE_SECONDS,
+        PAUSE_SECONDS,
+        ArticleRound,
+        next_due_taxon,
+    )
+
+    wfo = _build_rich_wfo(tmp_path)
+    wiki = _TaxonWikipedia()
+    wiki.pages["en", "Solanales"] = (27490, "Solanales is an order of plants.", False)
+
+    @contextmanager
+    def bg_session() -> Iterator[Session]:
+        with Session(bind=database_connection, join_transaction_mode="create_savepoint") as session:
+            yield session
+            session.commit()
+
+    monkeypatch.setattr(
+        service,
+        "submit_taxon_article_background",
+        partial(
+            service.submit_taxon_article_background,
+            online_transport=wiki.transport(),
+            request_delay_seconds=0.0,
+        ),
+    )
+    # No species due in this test so ArticleRound exercises taxa directly.
+    monkeypatch.setattr(article_round, "next_due", lambda *_a, **_k: None)
+    service.allow_automatic_lookups()
+
+    with _taxa_env(database_connection, wfo, wiki):
+        tomato = _create_identity(browser, "Solanum lycopersicum", common_name="Tomato")
+        _confirm_wfo(browser, tomato, wfo, SP_LYCOPERSICUM)
+        browser.call(
+            "PUT", "/enrichment-sources/online", {"enabled": True, "languages": ["en"]}, 200
+        )
+
+        step = ArticleRound(bg_session, lambda: (wfo, MagicMock())).step
+
+        # Case 1: First lookup fails for Solanaceae only (alphabetically first among the 3 taxa).
+        wiki.title_failures["en", "Solanaceae"] = httpx.Response(400)
+        assert step() == IDLE_SECONDS
+
+        # Failed first lookup is NOT "no article": asked_languages stays empty.
+        solanaceae = browser.call("GET", f"/taxa/{FAMILY_SOLANACEAE}")
+        assert solanaceae["article"] is None
+        assert solanaceae["asked_languages"] == []
+
+        # Failed attempt counts towards the 50/24h budget!
+        monkeypatch.setattr(article_round, "SPECIES_PER_DAY", 1)
+        with Session(bind=database_connection) as db:
+            assert next_due_taxon(db, wfo, now=datetime.now(UTC)) is None
+        monkeypatch.setattr(article_round, "SPECIES_PER_DAY", 50)
+
+        # Next rounds move on to Solanales and Solanum instead of getting stuck on Solanaceae!
+        assert step() == PAUSE_SECONDS
+        assert step() == PAUSE_SECONDS
+        assert step() == IDLE_SECONDS
+        assert browser.call("GET", f"/taxa/{ORDER_SOLANALES}")["article"]["title"] == "Solanales"
+        assert browser.call("GET", f"/taxa/{GENUS_SOLANUM}")["article"]["title"] == "Solanum"
+
+        # Owner's button still works during the 7-day retry window and clears the failure.
+        wiki.title_failures.clear()
+        manual_ok = browser.call("PUT", f"/taxa/{FAMILY_SOLANACEAE}/article", {}, 200)
+        assert manual_ok["article"]["title"] == "Solanaceae"
+        assert manual_ok["asked_languages"] == ["en"]
+        assert (
+            database_connection.scalar(
+                text(
+                    "SELECT last_error FROM taxon_articles WHERE wfo_id = :wfo AND language = 'en'"
+                ),
+                {"wfo": FAMILY_SOLANACEAE},
+            )
+            is None
+        )
+
+        # Case 2: Saved article renewal fails after 90 days; article & retrieved_at stay intact,
+        # and the round moves on to another 90-day-old taxon (Solanum).
+        old_stamp = datetime.now(UTC) - timedelta(days=95)
+        database_connection.execute(
+            text(
+                "UPDATE taxon_articles SET retrieved_at = :old, checked_at = :old "
+                "WHERE wfo_id IN (:fam, :gen)"
+            ),
+            {"old": old_stamp, "fam": FAMILY_SOLANACEAE, "gen": GENUS_SOLANUM},
+        )
+        database_connection.execute(
+            text("UPDATE species_articles SET retrieved_at = :old"), {"old": old_stamp}
+        )
+        wiki.pages["en", "Solanaceae"] = (27491, "Solanaceae may refer to:", True)
+        assert step() == IDLE_SECONDS
+
+        # Solanaceae kept its saved article and original retrieved_at.
+        kept_ret, kept_err = database_connection.execute(
+            text(
+                "SELECT retrieved_at, last_error FROM taxon_articles "
+                "WHERE wfo_id = :wfo AND language = 'en'"
+            ),
+            {"wfo": FAMILY_SOLANACEAE},
+        ).one()
+        assert abs((kept_ret - old_stamp).total_seconds()) < 1
+        assert kept_err == "disambiguation_page"
+        assert browser.call("GET", f"/taxa/{FAMILY_SOLANACEAE}")["article"]["title"] == "Solanaceae"
+
+        # Next step refreshes Solanum instead of looping on Solanaceae.
+        assert step() == PAUSE_SECONDS
+        assert step() == IDLE_SECONDS
+
+        # Multi-language: with ["en", "it"], failing "it" does not hold back or repeat "en".
+        browser.call(
+            "PUT",
+            "/enrichment-sources/online",
+            {"enabled": True, "languages": ["en", "it"]},
+            200,
+        )
+        database_connection.execute(text("DELETE FROM taxon_articles"))
+        wiki.pages["en", "Solanaceae"] = (
+            27491,
+            "Solanaceae is a family.\n\n== Uses ==\nCrops.",
+            False,
+        )
+        wiki.title_failures["it", "Solanaceae"] = httpx.Response(503)
+        assert step() == IDLE_SECONDS
+
+        partial_fam = browser.call("GET", f"/taxa/{FAMILY_SOLANACEAE}")
+        assert partial_fam["article"]["language"] == "en"
+        assert partial_fam["asked_languages"] == ["en"]
+
+        # After 8 days, ONLY "it" is retried (not "en").
+        eight_days_ago = datetime.now(UTC) - timedelta(days=8)
+        database_connection.execute(
+            text(
+                "UPDATE taxon_articles SET checked_at = :old "
+                "WHERE wfo_id = :wfo AND language = 'it'"
+            ),
+            {"old": eight_days_ago, "wfo": FAMILY_SOLANACEAE},
+        )
+        # Mark other taxa freshly checked so Solanaceae is picked next.
+        for wfo_id, name in ((ORDER_SOLANALES, "Solanales"), (GENUS_SOLANUM, "Solanum")):
+            for lang in ("en", "it"):
+                database_connection.execute(
+                    text(
+                        "INSERT INTO taxon_articles "
+                        "(wfo_id, language, scientific_name, retrieved_at, checked_at) "
+                        "VALUES (:wfo, :lang, :name, now(), now()) "
+                        "ON CONFLICT (wfo_id, language) DO UPDATE SET checked_at = now()"
+                    ),
+                    {"wfo": wfo_id, "lang": lang, "name": name},
+                )
+        wiki.title_failures.clear()
+        calls_before = len(wiki.calls)
+        assert step() == PAUSE_SECONDS
+        wiki_hosts = [
+            req.url.host
+            for req in wiki.calls[calls_before:]
+            if req.url.host.endswith("wikipedia.org")
+        ]
+        assert wiki_hosts == ["it.wikipedia.org"]
+        assert browser.call("GET", f"/taxa/{FAMILY_SOLANACEAE}")["asked_languages"] == ["en", "it"]

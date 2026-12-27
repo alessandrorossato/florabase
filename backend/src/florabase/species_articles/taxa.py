@@ -142,7 +142,8 @@ def get_taxon_detail(database: Session, source: WfoSource, wfo_id: str) -> Taxon
         ).all()
     )
     rows.sort(key=lambda pair: order.get(pair[0].language, len(order)))
-    asked_languages = [link.language for link, _ in rows]
+    # A failed first lookup leaves retrieved_at NULL, so it is not reported as "no article".
+    asked_languages = [link.language for link, _ in rows if link.retrieved_at is not None]
     articles: list[TaxonArticleResponse] = [
         taxon_article_response(article) for _, article in rows if article is not None
     ]
@@ -221,11 +222,13 @@ def _save_taxon_link(
     *,
     retrieved_at: datetime,
 ) -> None:
-    """Upsert one taxon_articles row; the caller holds ``lock_articles``."""
+    """Upsert one taxon_articles row after a clean answer; the caller holds ``lock_articles``."""
     values = {
         "article_id": article_id,
         "scientific_name": scientific_name,
         "retrieved_at": retrieved_at,
+        "checked_at": retrieved_at,
+        "last_error": None,
         "orphaned_since": None,
     }
     database.execute(
@@ -238,22 +241,37 @@ def _save_taxon_link(
     _delete_unread(database)
 
 
-def _touch_taxon_link(
+def _record_taxon_failure(
     database: Session,
     wfo_id: str,
     language: str,
     scientific_name: str,
+    error_code: str,
     *,
-    retrieved_at: datetime,
+    checked_at: datetime,
 ) -> None:
-    """Refresh ``retrieved_at`` without touching an already-saved ``article_id``."""
+    """Record a failed attempt without removing or advancing any already-saved article."""
+    clean_code = (error_code or "lookup_failed").strip()[:64] or "lookup_failed"
     database.execute(
-        update(TaxonArticle)
-        .where(TaxonArticle.wfo_id == wfo_id, TaxonArticle.language == language)
+        insert(TaxonArticle)
         .values(
+            wfo_id=wfo_id,
+            language=language,
+            article_id=None,
             scientific_name=scientific_name,
-            retrieved_at=retrieved_at,
+            retrieved_at=None,
+            checked_at=checked_at,
+            last_error=clean_code,
             orphaned_since=None,
+        )
+        .on_conflict_do_update(
+            index_elements=[TaxonArticle.wfo_id, TaxonArticle.language],
+            set_={
+                "scientific_name": scientific_name,
+                "checked_at": checked_at,
+                "last_error": clean_code,
+                "orphaned_since": None,
+            },
         )
     )
 
@@ -312,12 +330,14 @@ def fetch_taxon_articles(
     *,
     host_interval_seconds: float,
     max_age: timedelta | None,
+    retry_after: timedelta | None = None,
     manual: bool = False,
 ) -> TaxonFetchOutcome:
     """Fetch full Wikipedia articles for one WFO taxon via Wikidata P7715 only.
 
     Never searches Wikipedia by name, holds no DB lock across HTTP calls, and never removes a
-    saved article on failure.
+    saved article on failure. Every finished non-rate-limit attempt records ``checked_at`` (and
+    ``last_error`` on failure) without moving ``retrieved_at`` forward on failure.
     """
     target_languages = _unique_languages(languages)
     if not target_languages or not WFO_ID_RE.match(wfo_id):
@@ -332,13 +352,19 @@ def fetch_taxon_articles(
         )
     }
     now = datetime.now(UTC)
-    if max_age is not None:
-        cutoff = now - max_age
-        to_fetch = [
-            language
-            for language in target_languages
-            if language not in existing or existing[language].retrieved_at <= cutoff
-        ]
+    if max_age is not None and not manual:
+        fresh_cutoff = now - max_age
+        retry_cutoff = now - (retry_after if retry_after is not None else max_age)
+        to_fetch = []
+        for language in target_languages:
+            row = existing.get(language)
+            if row is None:
+                to_fetch.append(language)
+            elif row.last_error is not None:
+                if row.checked_at <= retry_cutoff:
+                    to_fetch.append(language)
+            elif row.checked_at <= fresh_cutoff:
+                to_fetch.append(language)
         if not to_fetch:
             return TaxonFetchOutcome(answered=True)
     else:
@@ -351,6 +377,12 @@ def fetch_taxon_articles(
     except OnlineRateLimitedError as error:
         return TaxonFetchOutcome(answered=False, rate_limited=True, unavailable_error=error)
     except OnlineSourceUnavailableError as error:
+        failed_at = datetime.now(UTC)
+        for language in to_fetch:
+            _record_taxon_failure(
+                database, wfo_id, language, scientific_name, error.code, checked_at=failed_at
+            )
+        database.commit()
         return TaxonFetchOutcome(answered=False, unavailable_error=error)
 
     found_titles = titles_map.get(wfo_id, {})
@@ -373,12 +405,17 @@ def fetch_taxon_articles(
                 )
                 database.commit()
                 recorded_any = True
-            elif not manual:
-                # Keep the saved text; advance retrieved_at so the automatic round waits 90 days.
-                _touch_taxon_link(database, wfo_id, language, scientific_name, retrieved_at=moment)
-                database.commit()
-                recorded_any = True
             else:
+                # Keep the saved text and its retrieved_at; record failure so the round waits 7d.
+                _record_taxon_failure(
+                    database,
+                    wfo_id,
+                    language,
+                    scientific_name,
+                    "article_not_found",
+                    checked_at=moment,
+                )
+                database.commit()
                 first_unusable = first_unusable or ArticleNotUsableError(
                     "article_not_found", "Wikidata names no article in this language."
                 )
@@ -411,10 +448,28 @@ def fetch_taxon_articles(
                 recorded_any=recorded_any,
             )
         except OnlineSourceUnavailableError as error:
+            _record_taxon_failure(
+                database,
+                wfo_id,
+                language,
+                scientific_name,
+                error.code,
+                checked_at=datetime.now(UTC),
+            )
+            database.commit()
             first_unavailable = first_unavailable or error
             continue
         except ArticleNotUsableError as error:
             if error.code == "invalid_response" or had_article:
+                _record_taxon_failure(
+                    database,
+                    wfo_id,
+                    language,
+                    scientific_name,
+                    error.code,
+                    checked_at=datetime.now(UTC),
+                )
+                database.commit()
                 first_unusable = first_unusable or error
                 continue
             lock_articles(database)
@@ -432,7 +487,7 @@ def fetch_taxon_articles(
         saved_any = True
         recorded_any = True
 
-    answered = first_unavailable is None and (first_unusable is None or recorded_any)
+    answered = first_unavailable is None and first_unusable is None
     return TaxonFetchOutcome(
         answered=answered,
         unavailable_error=first_unavailable,
@@ -459,14 +514,23 @@ def put_taxon_article(
     if taxon is None:
         raise TaxonNotFoundError("No plant in your collection belongs to this group.")
 
-    status = _wikipedia_status(database)
-    if status == "online_disabled":
+    if not online_enrichment_enabled(database):
         raise TaxonArticleError(
             "online_disabled", "Online enrichment is turned off in Settings, Data sources."
         )
-    if status == "source_disabled":
+    disabled = disabled_keys(database)
+    if "wikipedia" in disabled and "wikidata" in disabled:
+        raise TaxonArticleError(
+            "online_disabled",
+            "Wikipedia and Wikidata are turned off in Settings, Data sources.",
+        )
+    if "wikipedia" in disabled:
         raise TaxonArticleError(
             "online_disabled", "Wikipedia is turned off in Settings, Data sources."
+        )
+    if "wikidata" in disabled:
+        raise TaxonArticleError(
+            "online_disabled", "Wikidata is turned off in Settings, Data sources."
         )
 
     configured = _unique_languages(online_enrichment_languages(database))

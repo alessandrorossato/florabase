@@ -29,8 +29,7 @@ WIKIDATA_API_URL = "https://www.wikidata.org/w/api.php"
 # Always taken after the article lock, or alone.
 _SUMMARY_LOCK = (1179406162, 10)
 
-_WFO_ID_RE = re.compile(r"^wfo-[0-9]{10}$")
-WFO_ID_RE = _WFO_ID_RE
+WFO_ID_RE = re.compile(r"^wfo-[0-9]{10}$")
 _ITEM_RE = re.compile(r"^Q[1-9][0-9]*$")
 # What is left of a pronunciation once Wikipedia has dropped its sounds: "( or )", "()".
 _EMPTY_BRACKETS_RE = re.compile(r"\s*\((?:\s|or|o|,|;)*\)")
@@ -105,7 +104,7 @@ def _claimed_wfo_ids(entity: Mapping[str, object]) -> set[str]:
     return found
 
 
-def _titles_by_taxon(
+def titles_by_taxon(
     client: OnlineHttpClient, wfo_ids: Sequence[str], languages: Sequence[str]
 ) -> dict[str, dict[str, str]]:
     """Wikipedia titles per WFO id and language; a taxon with two items has none."""
@@ -163,9 +162,6 @@ def _titles_by_taxon(
                 if isinstance(link, dict) and isinstance(link.get("title"), str)
             }
     return titles
-
-
-titles_by_taxon = _titles_by_taxon
 
 
 def _openings(
@@ -232,11 +228,11 @@ def fetch_openings(
     names = {
         taxon.source_taxon_id: taxon.scientific_name
         for taxon in taxa
-        if _WFO_ID_RE.match(taxon.source_taxon_id)
+        if WFO_ID_RE.match(taxon.source_taxon_id)
     }
     if not names:
         return []
-    titles = _titles_by_taxon(client, list(names), languages)
+    titles = titles_by_taxon(client, list(names), languages)
     result: list[TaxonOpening] = []
     for language in languages:
         wanted = {

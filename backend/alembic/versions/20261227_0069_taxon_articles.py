@@ -23,7 +23,9 @@ def upgrade() -> None:
         sa.Column("language", sa.String(length=3), primary_key=True),
         sa.Column("article_id", sa.Uuid(), nullable=True),
         sa.Column("scientific_name", sa.String(length=1000), nullable=False),
-        sa.Column("retrieved_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("retrieved_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("checked_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("last_error", sa.String(length=64), nullable=True),
         sa.Column("orphaned_since", sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(
             ["article_id"],
@@ -35,6 +37,18 @@ def upgrade() -> None:
         sa.CheckConstraint("language ~ '^[a-z]{2,3}$'", name="ck_taxon_articles_language"),
         sa.CheckConstraint(
             "btrim(scientific_name) <> ''", name="ck_taxon_articles_scientific_name"
+        ),
+        sa.CheckConstraint(
+            "retrieved_at IS NOT NULL OR last_error IS NOT NULL",
+            name="ck_taxon_articles_attempt",
+        ),
+        sa.CheckConstraint(
+            "article_id IS NULL OR retrieved_at IS NOT NULL",
+            name="ck_taxon_articles_article_retrieved",
+        ),
+        sa.CheckConstraint(
+            "last_error IS NULL OR btrim(last_error) <> ''",
+            name="ck_taxon_articles_last_error",
         ),
     )
     op.create_index("ix_taxon_articles_article_id", "taxon_articles", ["article_id"])

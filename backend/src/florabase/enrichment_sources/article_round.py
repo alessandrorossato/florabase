@@ -80,7 +80,7 @@ def _daily_budget_used(database: Session, *, now: datetime) -> int:
     taxa_checked = (
         database.scalar(
             select(func.count(func.distinct(TaxonArticle.wfo_id))).where(
-                TaxonArticle.retrieved_at > since
+                TaxonArticle.checked_at > since
             )
         )
         or 0
@@ -197,33 +197,52 @@ def next_due_taxon(database: Session, source: WfoSource, *, now: datetime) -> Du
     languages = list(dict.fromkeys(online_enrichment_languages(database)))
     if not languages:
         return None
-    stats: dict[str, tuple[int, datetime | None]] = {}
-    for wfo_id, count, oldest in database.execute(
+    rows_by_taxon: dict[str, dict[str, tuple[datetime | None, datetime, str | None]]] = {}
+    for wfo_id, language, retrieved_at, checked_at, last_error in database.execute(
         select(
             TaxonArticle.wfo_id,
-            func.count(),
-            func.min(TaxonArticle.retrieved_at),
-        )
-        .where(
+            TaxonArticle.language,
+            TaxonArticle.retrieved_at,
+            TaxonArticle.checked_at,
+            TaxonArticle.last_error,
+        ).where(
             TaxonArticle.wfo_id.in_(list(hierarchy.taxa)),
             TaxonArticle.language.in_(languages),
         )
-        .group_by(TaxonArticle.wfo_id)
     ):
-        stats[wfo_id] = (int(count), oldest)
+        rows_by_taxon.setdefault(wfo_id, {})[language] = (retrieved_at, checked_at, last_error)
 
-    cutoff = now - CHECK_AGAIN_AFTER
+    fresh_cutoff = now - CHECK_AGAIN_AFTER
+    retry_cutoff = now - RETRY_AFTER
     due: list[tuple[int, int, datetime, str, str, str]] = []
     for wfo_id, taxon in hierarchy.taxa.items():
-        count, oldest = stats.get(wfo_id, (0, None))
-        missing_language = count < len(languages)
-        if not missing_language and (oldest is None or oldest > cutoff):
+        per_lang = rows_by_taxon.get(wfo_id, {})
+        due_missing = False
+        due_checked: list[datetime | None] = []
+        for language in languages:
+            entry = per_lang.get(language)
+            if entry is None:
+                due_missing = True
+                due_checked.append(None)
+                continue
+            retrieved_at, checked_at, last_error = entry
+            cutoff = retry_cutoff if last_error is not None else fresh_cutoff
+            if checked_at <= cutoff:
+                if retrieved_at is None:
+                    due_missing = True
+                due_checked.append(checked_at)
+        if not due_checked:
             continue
+        never_checked = any(stamp is None for stamp in due_checked)
+        oldest_checked = min(
+            (stamp for stamp in due_checked if stamp is not None),
+            default=datetime.min.replace(tzinfo=UTC),
+        )
         due.append(
             (
-                0 if missing_language else 1,
-                0 if oldest is None else 1,
-                oldest or datetime.min.replace(tzinfo=UTC),
+                0 if due_missing else 1,
+                0 if never_checked else 1,
+                oldest_checked,
                 taxon.scientific_name.casefold(),
                 wfo_id,
                 taxon.scientific_name,
@@ -322,6 +341,7 @@ class ArticleRound:
             due_taxon.scientific_name,
             session_factory=self._session_factory,
             article_max_age=CHECK_AGAIN_AFTER,
+            retry_after=RETRY_AFTER,
         )
         if taxon_job is None:
             return PAUSE_SECONDS

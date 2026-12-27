@@ -652,6 +652,7 @@ def _run_serialized_taxon_job(
     request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
     session_factory: SessionFactory = default_background_session,
     article_max_age: timedelta | None = None,
+    retry_after: timedelta | None = None,
 ) -> bool:
     """Fetch one taxon's articles on the shared serial online worker; honour Retry-After."""
     resolved_settings = settings or get_settings()
@@ -678,6 +679,7 @@ def _run_serialized_taxon_job(
                         languages,
                         host_interval_seconds=request_delay_seconds * WIKIPEDIA_DELAY_FACTOR,
                         max_age=article_max_age,
+                        retry_after=retry_after,
                         manual=False,
                     )
                     if not outcome.rate_limited:
@@ -709,6 +711,7 @@ def submit_taxon_article_background(
     request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
     session_factory: SessionFactory = default_background_session,
     article_max_age: timedelta | None = None,
+    retry_after: timedelta | None = None,
 ) -> Future[bool] | None:
     """Submit one automatic taxon article lookup to the process-wide serial online worker."""
     with _ONLINE_QUEUE_LOCK:
@@ -727,6 +730,7 @@ def submit_taxon_article_background(
                 request_delay_seconds=request_delay_seconds,
                 session_factory=session_factory,
                 article_max_age=article_max_age,
+                retry_after=retry_after,
             )
         except Exception:
             _PENDING_TAXON_IDS.discard(wfo_id)
