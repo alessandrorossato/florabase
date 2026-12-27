@@ -641,6 +641,28 @@ def test_schedule_service_routine_unit_paths(monkeypatch: pytest.MonkeyPatch) ->
     assert created_r.planned_for == date(2026, 12, 27)
     assert service._render_routines(db, [], date(2026, 12, 27)) == []
 
+    # Point 9: lock_routine_and_activity takes lineage lock before routine and activity locks
+    call_order: list[str] = []
+    rid_lock = uuid7()
+    aid_lock = uuid7()
+    db_lock = MagicMock()
+    db_lock.scalar.return_value = rid_lock
+    monkeypatch.setattr(
+        service, "lock_lineage_writes", lambda *_a, **_k: call_order.append("lineage")
+    )
+    monkeypatch.setattr(
+        service,
+        "require_routine",
+        lambda *_a, **_k: call_order.append("routine") or _routine(id=rid_lock),
+    )
+    monkeypatch.setattr(
+        service,
+        "require_activity",
+        lambda *_a, **_k: call_order.append("activity") or _act(id=aid_lock, routine_id=rid_lock),
+    )
+    service.lock_routine_and_activity(db_lock, aid_lock, lock_lineage_if_repeating=True)
+    assert call_order == ["lineage", "routine", "activity"]
+
 
 def test_schedule_service_undo_and_render_unit_paths(monkeypatch: pytest.MonkeyPatch) -> None:
     from datetime import UTC, datetime, timedelta

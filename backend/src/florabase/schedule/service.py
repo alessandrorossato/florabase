@@ -299,21 +299,28 @@ def require_routine(database: Session, identifier: UUID, *, lock: bool = False) 
 
 
 def _lock_routine_and_activity(
-    database: Session, activity_id: UUID
+    database: Session, activity_id: UUID, *, lock_lineage_if_repeating: bool = False
 ) -> tuple[ScheduleRoutine | None, ScheduledActivity]:
-    """Always lock routine before activity to guarantee a deadlock-free lock order."""
+    """Always lock lineage (when repeating), then routine, then activity to prevent deadlocks."""
     routine_id = database.scalar(
         select(ScheduledActivity.routine_id).where(ScheduledActivity.id == activity_id)
     )
+    if lock_lineage_if_repeating and routine_id is not None:
+        lock_lineage_writes(database)
     routine = require_routine(database, routine_id, lock=True) if routine_id is not None else None
     activity = require_activity(database, activity_id, lock=True)
     if activity.routine_id != routine_id:
+        if lock_lineage_if_repeating and routine_id is None and activity.routine_id is not None:
+            lock_lineage_writes(database)
         routine = (
             require_routine(database, activity.routine_id, lock=True)
             if activity.routine_id is not None
             else None
         )
     return routine, activity
+
+
+lock_routine_and_activity = _lock_routine_and_activity
 
 
 def read(database: Session, identifier: UUID, today: date) -> ScheduleResponse:
@@ -567,7 +574,9 @@ def _spawn_next_for_routine(
 def skip_with_outcome(
     database: Session, identifier: UUID, version: int, *, today: date
 ) -> CompleteOutcome:
-    routine, activity = _lock_routine_and_activity(database, identifier)
+    routine, activity = _lock_routine_and_activity(
+        database, identifier, lock_lineage_if_repeating=True
+    )
     if routine is None:
         raise ScheduleError(
             "schedule_not_recurring", "Only activities belonging to a routine can be skipped"
@@ -669,7 +678,9 @@ def complete_with_outcome(
     *,
     today: date | None = None,
 ) -> CompleteOutcome:
-    routine, activity = _lock_routine_and_activity(database, identifier)
+    routine, activity = _lock_routine_and_activity(
+        database, identifier, lock_lineage_if_repeating=True
+    )
     fingerprint = completion_fingerprint(payload)
     if activity.status == "completed" and activity.completion_fingerprint == fingerprint:
         return _reconstruct_complete_outcome(database, activity, routine, payload)

@@ -33,7 +33,12 @@ from florabase.offline_actions.schemas import (
     SkippedRecord,
 )
 from florabase.schedule.schemas import ScheduleComplete, ScheduleEvent
-from florabase.schedule.service import ScheduleError, complete, require_activity, target_reference
+from florabase.schedule.service import (
+    ScheduleError,
+    complete,
+    lock_routine_and_activity,
+    target_reference,
+)
 
 OFFLINE_ACTION_LOCK_NS = 1_330_005_059
 # Longer than the 180 days a device session can live, so a key outlives any phone that holds it.
@@ -149,7 +154,9 @@ def _schedule_complete(
     recorded_at: datetime,
 ) -> OfflineActionResponse:
     try:
-        activity = require_activity(database, action.activity_id, lock=True)
+        _, activity = lock_routine_and_activity(
+            database, action.activity_id, lock_lineage_if_repeating=True
+        )
     except ScheduleError as error:
         raise OfflineActionError(
             410, "activity_gone", "The planned activity was deleted."

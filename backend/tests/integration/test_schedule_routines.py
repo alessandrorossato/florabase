@@ -3,7 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta, timezone
 from threading import Barrier
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 from alembic.config import Config
@@ -1036,3 +1036,99 @@ def test_undo_succeeds_after_journal_already_undid_location_batch_and_refuses_da
         assert reopened.status == "planned"
         assert reopened.linked_batch_id is None
         assert reopened.next_activity_id is None
+
+
+def test_concurrent_browser_and_offline_completion_no_deadlock(database_engine: Engine) -> None:
+    """Point 1 & 9: concurrent browser + offline completion on a routine must never deadlock."""
+    from florabase.auth.model import User
+    from florabase.offline_actions.model import OfflineAction
+
+    with Session(bind=database_engine) as db:
+        owner = bootstrap_owner(db, "deadlock-owner", "CorrectHorseBattery1!", "Deadlock Owner")
+        user_id = owner.id
+        db.commit()
+
+    created_routine_ids: list[UUID] = []
+    try:
+        for iteration in range(20):
+            with Session(bind=database_engine) as db:
+                act = service.create(
+                    db,
+                    ScheduleWrite(
+                        activity_kind="water",
+                        title=f"Race water {iteration}",
+                        due_on=TODAY,
+                        routine=RoutineRuleWrite(every=3, unit="day", counts_from="done"),
+                    ),
+                )
+                activity_id = act.id
+                version = act.version
+                assert act.routine_id is not None
+                created_routine_ids.append(act.routine_id)
+                db.commit()
+
+            barrier = Barrier(2)
+
+            def browser_worker(
+                aid: UUID = activity_id, ver: int = version, sync: Barrier = barrier
+            ) -> str:
+                with Session(bind=database_engine) as db:
+                    sync.wait()
+                    try:
+                        service.complete(
+                            db,
+                            aid,
+                            ScheduleComplete(expected_version=ver, completed_on=TODAY),
+                            today=TODAY,
+                        )
+                        db.commit()
+                        return "browser_ok"
+                    except service.ScheduleError as error:
+                        db.rollback()
+                        return error.code
+
+            def offline_worker(
+                aid: UUID = activity_id, idx: int = iteration, sync: Barrier = barrier
+            ) -> str:
+                with Session(bind=database_engine) as db:
+                    sync.wait()
+                    ans = submit_offline_action(
+                        db,
+                        user_id,
+                        f"deadlock-race-{idx}-{uuid7()}",
+                        OfflineActionRequest(
+                            recorded_at=datetime(2026, 12, 27, 10, 0, tzinfo=UTC),
+                            action=ScheduleCompleteAction(
+                                type="schedule_complete",
+                                activity_id=aid,
+                                seen_target=None,
+                            ),
+                        ),
+                    )
+                    db.commit()
+                    return ans.outcome
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                f_browser = pool.submit(browser_worker)
+                f_offline = pool.submit(offline_worker)
+                browser_res = f_browser.result()
+                offline_res = f_offline.result()
+
+            assert (browser_res, offline_res) in {
+                ("browser_ok", "already_done"),
+                ("schedule_stale", "applied"),
+            }
+    finally:
+        with Session(bind=database_engine) as db:
+            db.execute(delete(OfflineAction).where(OfflineAction.user_id == user_id))
+            if created_routine_ids:
+                db.execute(
+                    delete(ScheduledActivity).where(
+                        ScheduledActivity.routine_id.in_(created_routine_ids)
+                    )
+                )
+                db.execute(
+                    delete(ScheduleRoutine).where(ScheduleRoutine.id.in_(created_routine_ids))
+                )
+            db.execute(delete(User).where(User.id == user_id))
+            db.commit()

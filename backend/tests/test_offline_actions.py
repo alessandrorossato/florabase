@@ -183,7 +183,7 @@ def test_schedule_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
         completed.append(payload)
         return SimpleNamespace(linked_event_id=uuid7() if payload.event else None)
 
-    monkeypatch.setattr(service, "require_activity", lambda *_a, **_k: activity)
+    monkeypatch.setattr(service, "lock_routine_and_activity", lambda *_a, **_k: (None, activity))
     monkeypatch.setattr(service, "target_reference", lambda _activity: target)
     monkeypatch.setattr(service, "complete", complete)
     event = {"kind": "observation", "occurred_on": "2026-12-20", "notes": " buds "}
@@ -208,7 +208,7 @@ def test_schedule_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     activity.status = "planned"
     monkeypatch.setattr(service, "complete", stop)
     assert (refusal(done()).status, refusal(done()).code) == (409, "schedule_target_inactive")
-    monkeypatch.setattr(service, "require_activity", stop)
+    monkeypatch.setattr(service, "lock_routine_and_activity", stop)
     assert (refusal(done()).status, refusal(done()).code) == (410, "activity_gone")
 
 
