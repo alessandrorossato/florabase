@@ -157,6 +157,23 @@ Florabase shortened them and left out pictures, tables and notes.
 | *Streptocarpus ionanthus* | [Streptocarpus ionanthus](https://en.wikipedia.org/wiki/Streptocarpus_ionanthus) | [1315367187](https://en.wikipedia.org/w/index.php?oldid=1315367187) |
 | *Vitis vinifera* | [Vitis vinifera](https://en.wikipedia.org/wiki/Vitis_vinifera) | [1393007991](https://en.wikipedia.org/w/index.php?oldid=1393007991) |
 
+Full shortened articles for featured orders, families and genera:
+
+| Taxon | Article | Version |
+| --- | --- | --- |
+| *Solanales* | [Solanales](https://en.wikipedia.org/wiki/Solanales) | [1386360935](https://en.wikipedia.org/w/index.php?oldid=1386360935) |
+| *Solanaceae* | [Solanaceae](https://en.wikipedia.org/wiki/Solanaceae) | [1393147144](https://en.wikipedia.org/w/index.php?oldid=1393147144) |
+| *Solanum* | [Solanum](https://en.wikipedia.org/wiki/Solanum) | [1392254831](https://en.wikipedia.org/w/index.php?oldid=1392254831) |
+| *Capsicum* | [Capsicum](https://en.wikipedia.org/wiki/Capsicum) | [1391242983](https://en.wikipedia.org/w/index.php?oldid=1391242983) |
+| *Lamiales* | [Lamiales](https://en.wikipedia.org/wiki/Lamiales) | [1390576624](https://en.wikipedia.org/w/index.php?oldid=1390576624) |
+| *Lamiaceae* | [Lamiaceae](https://en.wikipedia.org/wiki/Lamiaceae) | [1380253727](https://en.wikipedia.org/w/index.php?oldid=1380253727) |
+| *Salvia* | [Salvia](https://en.wikipedia.org/wiki/Salvia) | [1385998708](https://en.wikipedia.org/w/index.php?oldid=1385998708) |
+| *Oleaceae* | [Oleaceae](https://en.wikipedia.org/wiki/Oleaceae) | [1354727131](https://en.wikipedia.org/w/index.php?oldid=1354727131) |
+| *Caryophyllales* | [Caryophyllales](https://en.wikipedia.org/wiki/Caryophyllales) | [1356188181](https://en.wikipedia.org/w/index.php?oldid=1356188181) |
+| *Cactaceae* | [Cactus](https://en.wikipedia.org/wiki/Cactus) | [1393336352](https://en.wikipedia.org/w/index.php?oldid=1393336352) |
+| *Araceae* | [Araceae](https://en.wikipedia.org/wiki/Araceae) | [1389590993](https://en.wikipedia.org/w/index.php?oldid=1389590993) |
+| *Monstera* | [Monstera](https://en.wikipedia.org/wiki/Monstera) | [1380240519](https://en.wikipedia.org/w/index.php?oldid=1380240519) |
+
 The first sentences about each order, family and genus:
 
 | Taxon | Article | Version |

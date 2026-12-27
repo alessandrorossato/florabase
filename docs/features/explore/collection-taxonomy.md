@@ -94,8 +94,27 @@ identifier, release and every source rank are under **Source details**. Closing 
 selection. Back restores both. On a phone the details open in a bottom sheet, from a tap
 or from a link that names a taxon; a new search does not reopen a closed sheet.
 
-The **More** menu holds Recheck all, Browse catalogue and the source release, licence and checksum. A
-source that is missing, preparing or broken is still reported on the page.
+The **More** menu holds Recheck all, Browse catalogue, **How the levels work** (`#/taxonomy/levels`)
+and the source release, licence and checksum. A source that is missing, preparing or broken is still
+reported on the page.
+
+### Taxon reading pages and levels guide (`TAXONOMY-007`)
+
+Every accepted **order**, **family** and **genus** on the valid confirmed WFO classification path of
+the owner's active (non-merged) botanical identities has a reading page at `#/taxonomy/<wfo-id>`,
+backed by `GET /api/v1/taxa/{wfo_id}` and `PUT /api/v1/taxa/{wfo_id}/article` (internal API,
+advertised to native Android clients via the `taxon-pages` capability in `/api/v1/system/info`).
+The page shows the classification path, the saved Wikipedia article by topic (fetched via Wikidata
+P7715 by the automatic round or on demand by the owner, never on read), a short "What is a …?"
+explanation, the owner's groups below and beside it, and WFO/Wikipedia attribution. Opened pages are
+cached for offline reading.
+
+Entry points are **Read about \<name\>** in the Taxonomy details panel and phone sheet, the taxon
+names in **Where it belongs** on a species' **About** tab, and **How the levels work** in the
+Taxonomy **More** menu. No new top-level navigation item is added; **Taxonomy** stays active in the
+side panel. `#/taxonomy/levels` explains order, family, genus, species and cultivar with an example
+from the collection (or a fixed example when empty or offline) plus shorter notes on subfamily,
+tribe, subspecies, variety, form and hybrid.
 
 BotanicalIdentity
 shows a read-only full source breadcrumb and View in Taxonomy navigation. Related in my collection

@@ -12,12 +12,16 @@ The decisions are in [ADR 0027](../../decisions/0027-species-articles.md); the o
 | `species_articles` | One Wikipedia article: language, title, URL, revision, plain text, licence, retrieval time |
 | `identity_articles` | Which article an identity reads, one per language, and the name and Wikidata item it was linked for; no item means the owner picked it |
 | `taxon_summaries` | The first one or two sentences about an order, family or genus, one per WFO id and language; empty when Wikipedia has no article |
+| `taxon_articles` | Links an order, family or genus (by WFO id and language) to a shared `species_articles` row for `#/taxonomy/<wfo-id>`, with `checked_at`, `last_error` and `orphaned_since` retry/cleanup tracking (`TAXONOMY-007`) |
 | `identity_notes` | The owner's plain text, up to 20,000 characters, one per identity |
 
 `backend/src/florabase/species_articles/` owns them: `fetch.py` reads an article through the shared
 online client, `parser.py` and `rules.py` split it into sections, clean editorial marks and group
-sections by heading and article language, `service.py` saves, links, merges and deletes,
-`choice.py` handles the owner's own choice, `lineage.py` order, family and genus.
+sections by heading and article language, `service.py` saves, links, merges and deletes (preserving
+articles referenced by either `identity_articles` or `taxon_articles`),
+`choice.py` handles the owner's own choice, `lineage.py` order, family and genus summaries, and
+`taxa.py` order/family/genus reading pages (`GET /api/v1/taxa/{wfo_id}` and
+`PUT /api/v1/taxa/{wfo_id}/article`).
 
 ## Grouping rules
 
@@ -112,7 +116,13 @@ showcase makes no request, and in the public demo both `PUT` paths are refused.
 
 ## Interface
 
-`frontend/src/botanical-identities/IdentityAbout.tsx` builds the tab. Source text is rendered as text
+Shared reading components live in `frontend/src/articles/` (`ArticleReader.tsx`,
+`ArticleContents.tsx`, `ArticleLanguageSwitch.tsx`, `ArticleSourceBox.tsx`) and are used by both
+`frontend/src/botanical-identities/IdentityAbout.tsx` and
+`frontend/src/taxonomy/TaxonScreen.tsx`. In **Where it belongs** (`IdentityLineage.tsx`), each
+order, family and genus links to `#/taxonomy/<wfo-id>` when `wfo_id` is present and the server
+advertises `taxon-pages` (native apps against older servers or beta.19 cached copies render plain
+text). Source text is rendered as text
 nodes with the article's `lang` and `dir="auto"`. When at least two languages are available to the
 viewer (saved languages only for read-only sessions), `IdentityArticleLanguages.tsx` shows an
 **Article language** switch in setting order with `aria-pressed`; saved languages open immediately

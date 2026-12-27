@@ -87,6 +87,7 @@
   ],
   "product_frontend_prefixes": [
     "frontend/src/components/",
+    "frontend/src/articles/",
     "frontend/src/auth/",
     "frontend/src/App.tsx",
     "frontend/src/main.tsx",

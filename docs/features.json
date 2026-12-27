@@ -2495,7 +2495,7 @@
         "ENRICHMENT-010"
       ],
       "priority": "P2",
-      "status": "in_progress"
+      "status": "implemented"
     },
     {
       "id": "IDENTITY-USAGE-001",
