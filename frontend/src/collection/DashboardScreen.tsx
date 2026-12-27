@@ -63,6 +63,7 @@ import {
   targetHref,
   targetLabels,
 } from "../schedule/state";
+import { formatRoutineRhythm } from "../schedule/recurrence";
 import {
   cachedDashboard,
   getDashboard,
@@ -657,6 +658,12 @@ export function DashboardOverview() {
                             </>
                           ) : (
                             t("dashboardScreen.collectionWideNotTiedTo")
+                          )}
+                          {item.routine && (
+                            <>
+                              {" · "}
+                              <span>{formatRoutineRhythm(item.routine)}</span>
+                            </>
                           )}
                         </p>
                       </div>

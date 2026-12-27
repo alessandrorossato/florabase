@@ -166,6 +166,13 @@ const ScheduleScreen = lazy(() =>
   }),
 );
 
+const RoutinesScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./schedule/RoutinesScreen");
+    return { default: module.RoutinesScreen };
+  }),
+);
+
 const JournalScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./history/JournalScreen");
@@ -518,6 +525,7 @@ function currentRoute(): Route {
     "harvests",
     "events",
     "schedule",
+    "routines",
     "taxonomy",
     "enrichment",
     "identities",
@@ -1118,6 +1126,8 @@ function ApplicationShell({
                     />
                   ) : route.section === "schedule" ? (
                     <ScheduleScreen />
+                  ) : route.section === "routines" ? (
+                    <RoutinesScreen />
                   ) : route.section === "events" ? (
                     <JournalScreen />
                   ) : route.section === "taxonomy" ? (

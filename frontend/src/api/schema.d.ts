@@ -3848,6 +3848,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/schedule/expected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Expected */
+        get: operations["listExpectedScheduleOccurrences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule/postpone-late": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Postpone Late */
+        post: operations["postponeLateScheduledActivities"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Routines */
+        get: operations["listScheduleRoutines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule/routines/{routine_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Routine */
+        get: operations["getScheduleRoutine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule/routines/{routine_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause Routine */
+        post: operations["pauseScheduleRoutine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule/routines/{routine_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Routine */
+        post: operations["resumeScheduleRoutine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule/routines/{routine_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Routine */
+        post: operations["stopScheduleRoutine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schedule/targets/{kind}": {
         parameters: {
             query?: never;
@@ -3928,6 +4047,57 @@ export interface paths {
         put?: never;
         /** Complete */
         post: operations["completeScheduledActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule/{identifier}/postpone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Postpone */
+        post: operations["postponeScheduledActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule/{identifier}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip */
+        post: operations["skipScheduledActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schedule/{identifier}/undo-complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Complete */
+        post: operations["undoCompleteScheduledActivity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5148,6 +5318,8 @@ export interface components {
              * @enum {string}
              */
             default_label_preset: "small" | "medium" | "large";
+            /** Growing Season Months */
+            growing_season_months?: number[];
             /** Media Default Attribution */
             media_default_attribution: string | null;
             /** Media Default Licence Label */
@@ -5158,6 +5330,11 @@ export interface components {
             media_save_local_copy_default: boolean;
             /** Public Qr Base Url */
             public_qr_base_url: string | null;
+            /**
+             * Schedule Done Records Journal
+             * @default true
+             */
+            schedule_done_records_journal: boolean;
         };
         /** ApplyWrite */
         ApplyWrite: {
@@ -10155,7 +10332,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "observation" | "repotting" | "other";
+            kind: "observation" | "repotting" | "watering" | "feeding" | "pruning" | "treatment" | "other";
             /** Notes */
             notes?: string | null;
             /**
@@ -12449,6 +12626,162 @@ export interface components {
              */
             stage: "callus" | "root_initials" | "rooted" | "loss" | "inspection";
         };
+        /** RoutineListItem */
+        RoutineListItem: {
+            /**
+             * Activity Kind
+             * @enum {string}
+             */
+            activity_kind: "repot" | "water" | "fertilize" | "prune" | "treat" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up";
+            /** Anchor Day */
+            anchor_day: number;
+            /** Completed Count */
+            completed_count: number;
+            /**
+             * Counts From
+             * @enum {string}
+             */
+            counts_from: "done" | "planned";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ends On */
+            ends_on: string | null;
+            /** Every */
+            every: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Done On */
+            last_done_on: string | null;
+            /** Months */
+            months: number[] | null;
+            next_activity: components["schemas"]["ScheduleResponse"] | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "active" | "paused" | "ended";
+            target: components["schemas"]["ScheduleTargetResponse"] | null;
+            /** Title */
+            title: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "day" | "week" | "month" | "year";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** RoutinePage */
+        RoutinePage: {
+            /** Items */
+            items: components["schemas"]["RoutineListItem"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Total */
+            total: number;
+        };
+        /** RoutineResume */
+        RoutineResume: {
+            /** Anchor Day */
+            anchor_day?: number | null;
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * Next Due On
+             * Format: date
+             */
+            next_due_on: string;
+        };
+        /** RoutineRuleWrite */
+        RoutineRuleWrite: {
+            /** Anchor Day */
+            anchor_day?: number | null;
+            /**
+             * Counts From
+             * @default done
+             * @enum {string}
+             */
+            counts_from: "done" | "planned";
+            /** Ends On */
+            ends_on?: string | null;
+            /** Every */
+            every: number;
+            /** Months */
+            months?: number[] | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "day" | "week" | "month" | "year";
+        };
+        /** RoutineStop */
+        RoutineStop: {
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * Keep Open Activity
+             * @default false
+             */
+            keep_open_activity: boolean;
+        };
+        /** RoutineStopResponse */
+        RoutineStopResponse: {
+            kept_activity?: components["schemas"]["ScheduleResponse"] | null;
+            routine?: components["schemas"]["RoutineListItem"] | null;
+        };
+        /** RoutineSummary */
+        RoutineSummary: {
+            /** Anchor Day */
+            anchor_day: number;
+            /**
+             * Counts From
+             * @enum {string}
+             */
+            counts_from: "done" | "planned";
+            /** Ends On */
+            ends_on: string | null;
+            /** Every */
+            every: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Months */
+            months: number[] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "active" | "paused" | "ended";
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "day" | "week" | "month" | "year";
+            /** Version */
+            version: number;
+        };
         /** RuntimeConfigResponse */
         RuntimeConfigResponse: {
             /** Map Attribution */
@@ -12528,6 +12861,8 @@ export interface components {
         };
         /** ScheduleComplete */
         ScheduleComplete: {
+            /** Completed On */
+            completed_on?: string | null;
             event?: components["schemas"]["ScheduleEvent"] | null;
             /** Expected Version */
             expected_version: number;
@@ -12539,6 +12874,8 @@ export interface components {
              * Format: uuid
              */
             activity_id: string;
+            /** Completed On */
+            completed_on?: string | null;
             event?: components["schemas"]["OfflineScheduleEvent"] | null;
             seen_target: components["schemas"]["ScheduleTarget"] | null;
             /**
@@ -12546,6 +12883,76 @@ export interface components {
              * @enum {string}
              */
             type: "schedule_complete";
+        };
+        /** ScheduleCompleteResponse */
+        ScheduleCompleteResponse: {
+            /**
+             * Activity Kind
+             * @enum {string}
+             */
+            activity_kind: "repot" | "water" | "fertilize" | "prune" | "treat" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up";
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Completed At */
+            completed_at: string | null;
+            /** Completed On */
+            completed_on?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Linked Batch Id */
+            linked_batch_id?: string | null;
+            /** Linked Event Id */
+            linked_event_id: string | null;
+            /**
+             * Location Empty
+             * @default false
+             */
+            location_empty: boolean;
+            /**
+             * Logged Event Count
+             * @default 0
+             */
+            logged_event_count: number;
+            next_activity?: components["schemas"]["ScheduleResponse"] | null;
+            /** Next Activity Id */
+            next_activity_id?: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Overdue */
+            overdue: boolean;
+            /** Planned For */
+            planned_for?: string | null;
+            routine?: components["schemas"]["RoutineSummary"] | null;
+            /** Routine Ended Reason */
+            routine_ended_reason?: ("ends_on_reached" | "max_date_reached" | "target_inactive") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "completed" | "cancelled";
+            target: components["schemas"]["ScheduleTargetResponse"] | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
         };
         /** ScheduleEvent */
         ScheduleEvent: {
@@ -12555,7 +12962,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "observation" | "repotting" | "movement" | "other";
+            kind: "observation" | "repotting" | "movement" | "watering" | "feeding" | "pruning" | "treatment" | "other";
             /** Notes */
             notes?: string | null;
             /**
@@ -12563,6 +12970,42 @@ export interface components {
              * Format: date
              */
             occurred_on: string;
+        };
+        /** ScheduleExpectedOccurrence */
+        ScheduleExpectedOccurrence: {
+            /**
+             * Activity Kind
+             * @enum {string}
+             */
+            activity_kind: "repot" | "water" | "fertilize" | "prune" | "treat" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up";
+            /**
+             * Expected On
+             * Format: date
+             */
+            expected_on: string;
+            /** Notes */
+            notes: string | null;
+            routine: components["schemas"]["RoutineSummary"];
+            /**
+             * Routine Id
+             * Format: uuid
+             */
+            routine_id: string;
+            target: components["schemas"]["ScheduleTargetResponse"] | null;
+            /** Title */
+            title: string;
+        };
+        /** ScheduleExpectedPage */
+        ScheduleExpectedPage: {
+            /** Capped */
+            capped: boolean;
+            /** Items */
+            items: components["schemas"]["ScheduleExpectedOccurrence"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** SchedulePage */
         SchedulePage: {
@@ -12584,17 +13027,54 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** SchedulePostpone */
+        SchedulePostpone: {
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Expected Version */
+            expected_version: number;
+        };
+        /** SchedulePostponeBatch */
+        SchedulePostponeBatch: {
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Items */
+            items: components["schemas"]["SchedulePostponeItem"][];
+        };
+        /** SchedulePostponeBatchResponse */
+        SchedulePostponeBatchResponse: {
+            /** Items */
+            items: components["schemas"]["ScheduleResponse"][];
+        };
+        /** SchedulePostponeItem */
+        SchedulePostponeItem: {
+            /** Expected Version */
+            expected_version: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** ScheduleResponse */
         ScheduleResponse: {
             /**
              * Activity Kind
              * @enum {string}
              */
-            activity_kind: "repot" | "water" | "fertilize" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up";
+            activity_kind: "repot" | "water" | "fertilize" | "prune" | "treat" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up";
             /** Cancelled At */
             cancelled_at: string | null;
             /** Completed At */
             completed_at: string | null;
+            /** Completed On */
+            completed_on?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -12610,12 +13090,19 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Linked Batch Id */
+            linked_batch_id?: string | null;
             /** Linked Event Id */
             linked_event_id: string | null;
+            /** Next Activity Id */
+            next_activity_id?: string | null;
             /** Notes */
             notes: string | null;
             /** Overdue */
             overdue: boolean;
+            /** Planned For */
+            planned_for?: string | null;
+            routine?: components["schemas"]["RoutineSummary"] | null;
             /**
              * Status
              * @enum {string}
@@ -12679,7 +13166,7 @@ export interface components {
              * Activity Kind
              * @enum {string}
              */
-            activity_kind: "repot" | "water" | "fertilize" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up";
+            activity_kind: "repot" | "water" | "fertilize" | "prune" | "treat" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up";
             /**
              * Due On
              * Format: date
@@ -12689,9 +13176,10 @@ export interface components {
             expected_version: number;
             /** Notes */
             notes?: string | null;
+            routine?: components["schemas"]["RoutineRuleWrite"] | null;
             target?: components["schemas"]["ScheduleTarget"] | null;
             /** Title */
-            title: string;
+            title?: string | null;
         };
         /** ScheduleVersion */
         ScheduleVersion: {
@@ -12704,7 +13192,7 @@ export interface components {
              * Activity Kind
              * @enum {string}
              */
-            activity_kind: "repot" | "water" | "fertilize" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up";
+            activity_kind: "repot" | "water" | "fertilize" | "prune" | "treat" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up";
             /**
              * Due On
              * Format: date
@@ -12712,9 +13200,10 @@ export interface components {
             due_on: string;
             /** Notes */
             notes?: string | null;
+            routine?: components["schemas"]["RoutineRuleWrite"] | null;
             target?: components["schemas"]["ScheduleTarget"] | null;
             /** Title */
-            title: string;
+            title?: string | null;
         };
         /** SearchGroup */
         SearchGroup: {
@@ -14246,7 +14735,7 @@ export interface components {
             /** Api Version */
             api_version: number;
             /** Capabilities */
-            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "history-dates" | "identity-cover-copy" | "media-hide" | "offline-actions" | "offline-details" | "taxon-pages" | "demo-readonly")[];
+            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "history-dates" | "identity-cover-copy" | "media-hide" | "offline-actions" | "offline-details" | "taxon-pages" | "schedule-routines" | "demo-readonly")[];
             /** Min Client Version */
             min_client_version: string;
             runtime_config: components["schemas"]["RuntimeConfigResponse"];
@@ -29105,9 +29594,10 @@ export interface operations {
                 today?: string | null;
                 status?: ("planned" | "completed" | "cancelled")[] | null;
                 window?: "all" | "overdue" | "today" | "next_seven_days" | "later";
-                activity_kind?: ("repot" | "water" | "fertilize" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up")[] | null;
+                activity_kind?: ("repot" | "water" | "fertilize" | "prune" | "treat" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up")[] | null;
                 target_kind?: ("botanical_identity" | "seed_lot" | "sowing" | "plant" | "plant_group" | "location" | "vegetative_lot" | "propagation_attempt")[] | null;
                 target_id?: string | null;
+                routine_id?: string | null;
                 q?: string;
                 offset?: number;
                 limit?: number;
@@ -29176,6 +29666,340 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    listExpectedScheduleOccurrences: {
+        parameters: {
+            query: {
+                /** @description Inclusive range start */
+                due_from: string;
+                /** @description Inclusive range end */
+                due_to: string;
+                /** @description Calendar day for overdue. Defaults to UTC; browser supplies its local day. */
+                today?: string | null;
+                activity_kind?: ("repot" | "water" | "fertilize" | "prune" | "treat" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up")[] | null;
+                target_kind?: ("botanical_identity" | "seed_lot" | "sowing" | "plant" | "plant_group" | "location" | "vegetative_lot" | "propagation_attempt")[] | null;
+                target_id?: string | null;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleExpectedPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    postponeLateScheduledActivities: {
+        parameters: {
+            query?: {
+                /** @description Calendar day for overdue. Defaults to UTC; browser supplies its local day. */
+                today?: string | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePostponeBatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulePostponeBatchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    listScheduleRoutines: {
+        parameters: {
+            query?: {
+                /** @description Calendar day for overdue. Defaults to UTC; browser supplies its local day. */
+                today?: string | null;
+                state?: ("active" | "paused" | "ended")[] | null;
+                activity_kind?: ("repot" | "water" | "fertilize" | "prune" | "treat" | "move" | "check_germination" | "check_rooting" | "inspect" | "harvest" | "follow_up")[] | null;
+                target_kind?: ("botanical_identity" | "seed_lot" | "sowing" | "plant" | "plant_group" | "location" | "vegetative_lot" | "propagation_attempt")[] | null;
+                target_id?: string | null;
+                q?: string;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutinePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    getScheduleRoutine: {
+        parameters: {
+            query?: {
+                /** @description Calendar day for overdue. Defaults to UTC; browser supplies its local day. */
+                today?: string | null;
+            };
+            header?: never;
+            path: {
+                routine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineListItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    pauseScheduleRoutine: {
+        parameters: {
+            query?: {
+                /** @description Calendar day for overdue. Defaults to UTC; browser supplies its local day. */
+                today?: string | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                routine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineListItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    resumeScheduleRoutine: {
+        parameters: {
+            query?: {
+                /** @description Calendar day for overdue. Defaults to UTC; browser supplies its local day. */
+                today?: string | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                routine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineResume"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineListItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    stopScheduleRoutine: {
+        parameters: {
+            query?: {
+                /** @description Calendar day for overdue. Defaults to UTC; browser supplies its local day. */
+                today?: string | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                routine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineStop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineStopResponse"];
                 };
             };
             /** @description Validation Error */
@@ -29441,6 +30265,153 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ScheduleComplete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleCompleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    postponeScheduledActivity: {
+        parameters: {
+            query?: {
+                /** @description Calendar day for overdue. Defaults to UTC; browser supplies its local day. */
+                today?: string | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePostpone"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    skipScheduledActivity: {
+        parameters: {
+            query?: {
+                /** @description Calendar day for overdue. Defaults to UTC; browser supplies its local day. */
+                today?: string | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleCompleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    undoCompleteScheduledActivity: {
+        parameters: {
+            query?: {
+                /** @description Calendar day for overdue. Defaults to UTC; browser supplies its local day. */
+                today?: string | null;
+            };
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleVersion"];
             };
         };
         responses: {

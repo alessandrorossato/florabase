@@ -20,6 +20,7 @@ export const sectionDescriptions: Partial<Record<string, string>> = {
   locations: t("sectionDescriptions.whereMaterialIsKeptBeds"),
   events: t("sectionDescriptions.careAndObservationsRecordedIn"),
   schedule: t("sectionDescriptions.plannedWorkAndItsCalendar"),
+  routines: t("sectionDescriptions.recurringCareAndChecks"),
   identities: t("sectionDescriptions.speciesAndCultivarsWithProfiles"),
   taxonomy: t("sectionDescriptions.familiesAndGeneraRepresentedIn"),
   enrichment: t("sectionDescriptions.enrichmentStatusAndReview"),

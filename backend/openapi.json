@@ -1366,6 +1366,13 @@
             "title": "Default Label Preset",
             "type": "string"
           },
+          "growing_season_months": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Growing Season Months",
+            "type": "array"
+          },
           "media_default_attribution": {
             "anyOf": [
               {
@@ -1416,6 +1423,11 @@
               }
             ],
             "title": "Public Qr Base Url"
+          },
+          "schedule_done_records_journal": {
+            "default": true,
+            "title": "Schedule Done Records Journal",
+            "type": "boolean"
           }
         },
         "required": [
@@ -16508,6 +16520,10 @@
             "enum": [
               "observation",
               "repotting",
+              "watering",
+              "feeding",
+              "pruning",
+              "treatment",
               "other"
             ],
             "title": "Kind",
@@ -24138,6 +24154,459 @@
         "title": "RootingObservationWrite",
         "type": "object"
       },
+      "RoutineListItem": {
+        "properties": {
+          "activity_kind": {
+            "enum": [
+              "repot",
+              "water",
+              "fertilize",
+              "prune",
+              "treat",
+              "move",
+              "check_germination",
+              "check_rooting",
+              "inspect",
+              "harvest",
+              "follow_up"
+            ],
+            "title": "Activity Kind",
+            "type": "string"
+          },
+          "anchor_day": {
+            "title": "Anchor Day",
+            "type": "integer"
+          },
+          "completed_count": {
+            "title": "Completed Count",
+            "type": "integer"
+          },
+          "counts_from": {
+            "enum": [
+              "done",
+              "planned"
+            ],
+            "title": "Counts From",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "every": {
+            "title": "Every",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_done_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Done On"
+          },
+          "months": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "next_activity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "paused",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleTargetResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "every",
+          "unit",
+          "counts_from",
+          "months",
+          "ends_on",
+          "anchor_day",
+          "state",
+          "version",
+          "created_at",
+          "updated_at",
+          "activity_kind",
+          "title",
+          "notes",
+          "target",
+          "last_done_on",
+          "next_activity",
+          "completed_count"
+        ],
+        "title": "RoutineListItem",
+        "type": "object"
+      },
+      "RoutinePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoutineListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit",
+          "today"
+        ],
+        "title": "RoutinePage",
+        "type": "object"
+      },
+      "RoutineResume": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor_day": {
+            "anyOf": [
+              {
+                "maximum": 31.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor Day"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "next_due_on": {
+            "format": "date",
+            "title": "Next Due On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "next_due_on"
+        ],
+        "title": "RoutineResume",
+        "type": "object"
+      },
+      "RoutineRuleWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor_day": {
+            "anyOf": [
+              {
+                "maximum": 31.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor Day"
+          },
+          "counts_from": {
+            "default": "done",
+            "enum": [
+              "done",
+              "planned"
+            ],
+            "title": "Counts From",
+            "type": "string"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "every": {
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Every",
+            "type": "integer"
+          },
+          "months": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "unit": {
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "every",
+          "unit"
+        ],
+        "title": "RoutineRuleWrite",
+        "type": "object"
+      },
+      "RoutineStop": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "keep_open_activity": {
+            "default": false,
+            "title": "Keep Open Activity",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "title": "RoutineStop",
+        "type": "object"
+      },
+      "RoutineStopResponse": {
+        "properties": {
+          "kept_activity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "routine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutineListItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "RoutineStopResponse",
+        "type": "object"
+      },
+      "RoutineSummary": {
+        "properties": {
+          "anchor_day": {
+            "title": "Anchor Day",
+            "type": "integer"
+          },
+          "counts_from": {
+            "enum": [
+              "done",
+              "planned"
+            ],
+            "title": "Counts From",
+            "type": "string"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "every": {
+            "title": "Every",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "months": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "paused",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "every",
+          "unit",
+          "counts_from",
+          "months",
+          "ends_on",
+          "anchor_day",
+          "state",
+          "version"
+        ],
+        "title": "RoutineSummary",
+        "type": "object"
+      },
       "RuntimeConfigResponse": {
         "properties": {
           "map_attribution": {
@@ -24339,6 +24808,18 @@
       "ScheduleComplete": {
         "additionalProperties": false,
         "properties": {
+          "completed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed On"
+          },
           "event": {
             "anyOf": [
               {
@@ -24368,6 +24849,18 @@
             "format": "uuid",
             "title": "Activity Id",
             "type": "string"
+          },
+          "completed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed On"
           },
           "event": {
             "anyOf": [
@@ -24403,6 +24896,237 @@
         "title": "ScheduleCompleteAction",
         "type": "object"
       },
+      "ScheduleCompleteResponse": {
+        "properties": {
+          "activity_kind": {
+            "enum": [
+              "repot",
+              "water",
+              "fertilize",
+              "prune",
+              "treat",
+              "move",
+              "check_germination",
+              "check_rooting",
+              "inspect",
+              "harvest",
+              "follow_up"
+            ],
+            "title": "Activity Kind",
+            "type": "string"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "completed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed On"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "linked_batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Batch Id"
+          },
+          "linked_event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Event Id"
+          },
+          "location_empty": {
+            "default": false,
+            "title": "Location Empty",
+            "type": "boolean"
+          },
+          "logged_event_count": {
+            "default": 0,
+            "title": "Logged Event Count",
+            "type": "integer"
+          },
+          "next_activity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_activity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Activity Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "planned_for": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned For"
+          },
+          "routine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutineSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "routine_ended_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ends_on_reached",
+                  "max_date_reached",
+                  "target_inactive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Routine Ended Reason"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "completed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleTargetResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "activity_kind",
+          "title",
+          "due_on",
+          "target",
+          "notes",
+          "status",
+          "version",
+          "overdue",
+          "linked_event_id",
+          "created_at",
+          "updated_at",
+          "completed_at",
+          "cancelled_at"
+        ],
+        "title": "ScheduleCompleteResponse",
+        "type": "object"
+      },
       "ScheduleEvent": {
         "additionalProperties": false,
         "properties": {
@@ -24423,6 +25147,10 @@
               "observation",
               "repotting",
               "movement",
+              "watering",
+              "feeding",
+              "pruning",
+              "treatment",
               "other"
             ],
             "title": "Kind",
@@ -24451,6 +25179,103 @@
           "occurred_on"
         ],
         "title": "ScheduleEvent",
+        "type": "object"
+      },
+      "ScheduleExpectedOccurrence": {
+        "properties": {
+          "activity_kind": {
+            "enum": [
+              "repot",
+              "water",
+              "fertilize",
+              "prune",
+              "treat",
+              "move",
+              "check_germination",
+              "check_rooting",
+              "inspect",
+              "harvest",
+              "follow_up"
+            ],
+            "title": "Activity Kind",
+            "type": "string"
+          },
+          "expected_on": {
+            "format": "date",
+            "title": "Expected On",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "routine": {
+            "$ref": "#/components/schemas/RoutineSummary"
+          },
+          "routine_id": {
+            "format": "uuid",
+            "title": "Routine Id",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleTargetResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "routine_id",
+          "expected_on",
+          "activity_kind",
+          "title",
+          "notes",
+          "target",
+          "routine"
+        ],
+        "title": "ScheduleExpectedOccurrence",
+        "type": "object"
+      },
+      "ScheduleExpectedPage": {
+        "properties": {
+          "capped": {
+            "title": "Capped",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleExpectedOccurrence"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "capped",
+          "today"
+        ],
+        "title": "ScheduleExpectedPage",
         "type": "object"
       },
       "SchedulePage": {
@@ -24500,6 +25325,89 @@
         "title": "SchedulePage",
         "type": "object"
       },
+      "SchedulePostpone": {
+        "additionalProperties": false,
+        "properties": {
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version",
+          "due_on"
+        ],
+        "title": "SchedulePostpone",
+        "type": "object"
+      },
+      "SchedulePostponeBatch": {
+        "additionalProperties": false,
+        "properties": {
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SchedulePostponeItem"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "due_on"
+        ],
+        "title": "SchedulePostponeBatch",
+        "type": "object"
+      },
+      "SchedulePostponeBatchResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SchedulePostponeBatchResponse",
+        "type": "object"
+      },
+      "SchedulePostponeItem": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_version"
+        ],
+        "title": "SchedulePostponeItem",
+        "type": "object"
+      },
       "ScheduleResponse": {
         "properties": {
           "activity_kind": {
@@ -24507,6 +25415,8 @@
               "repot",
               "water",
               "fertilize",
+              "prune",
+              "treat",
               "move",
               "check_germination",
               "check_rooting",
@@ -24541,6 +25451,18 @@
             ],
             "title": "Completed At"
           },
+          "completed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed On"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -24556,6 +25478,18 @@
             "title": "Id",
             "type": "string"
           },
+          "linked_batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Batch Id"
+          },
           "linked_event_id": {
             "anyOf": [
               {
@@ -24567,6 +25501,18 @@
               }
             ],
             "title": "Linked Event Id"
+          },
+          "next_activity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Activity Id"
           },
           "notes": {
             "anyOf": [
@@ -24582,6 +25528,28 @@
           "overdue": {
             "title": "Overdue",
             "type": "boolean"
+          },
+          "planned_for": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned For"
+          },
+          "routine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutineSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "enum": [
@@ -24763,6 +25731,8 @@
               "repot",
               "water",
               "fertilize",
+              "prune",
+              "treat",
               "move",
               "check_germination",
               "check_rooting",
@@ -24795,6 +25765,16 @@
             ],
             "title": "Notes"
           },
+          "routine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutineRuleWrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "target": {
             "anyOf": [
               {
@@ -24806,15 +25786,21 @@
             ]
           },
           "title": {
-            "maxLength": 255,
-            "minLength": 1,
-            "title": "Title",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "required": [
           "activity_kind",
-          "title",
           "due_on",
           "expected_version"
         ],
@@ -24844,6 +25830,8 @@
               "repot",
               "water",
               "fertilize",
+              "prune",
+              "treat",
               "move",
               "check_germination",
               "check_rooting",
@@ -24871,6 +25859,16 @@
             ],
             "title": "Notes"
           },
+          "routine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutineRuleWrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "target": {
             "anyOf": [
               {
@@ -24882,15 +25880,21 @@
             ]
           },
           "title": {
-            "maxLength": 255,
-            "minLength": 1,
-            "title": "Title",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "required": [
           "activity_kind",
-          "title",
           "due_on"
         ],
         "title": "ScheduleWrite",
@@ -30036,6 +31040,7 @@
                 "offline-actions",
                 "offline-details",
                 "taxon-pages",
+                "schedule-routines",
                 "demo-readonly"
               ],
               "type": "string"
@@ -55899,6 +56904,8 @@
                       "repot",
                       "water",
                       "fertilize",
+                      "prune",
+                      "treat",
                       "move",
                       "check_germination",
                       "check_rooting",
@@ -55908,7 +56915,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 8,
+                  "maxItems": 11,
                   "type": "array"
                 },
                 {
@@ -55938,7 +56945,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 6,
+                  "maxItems": 8,
                   "type": "array"
                 },
                 {
@@ -55963,6 +56970,23 @@
                 }
               ],
               "title": "Target Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "routine_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Routine Id"
             }
           },
           {
@@ -56159,6 +57183,846 @@
           }
         },
         "summary": "Create",
+        "tags": [
+          "schedule"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/schedule/expected": {
+      "get": {
+        "operationId": "listExpectedScheduleOccurrences",
+        "parameters": [
+          {
+            "description": "Inclusive range start",
+            "in": "query",
+            "name": "due_from",
+            "required": true,
+            "schema": {
+              "description": "Inclusive range start",
+              "format": "date",
+              "title": "Due From",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive range end",
+            "in": "query",
+            "name": "due_to",
+            "required": true,
+            "schema": {
+              "description": "Inclusive range end",
+              "format": "date",
+              "title": "Due To",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+              "title": "Today"
+            }
+          },
+          {
+            "in": "query",
+            "name": "activity_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "repot",
+                      "water",
+                      "fertilize",
+                      "prune",
+                      "treat",
+                      "move",
+                      "check_germination",
+                      "check_rooting",
+                      "inspect",
+                      "harvest",
+                      "follow_up"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 11,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Activity Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "botanical_identity",
+                      "seed_lot",
+                      "sowing",
+                      "plant",
+                      "plant_group",
+                      "location",
+                      "vegetative_lot",
+                      "propagation_attempt"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleExpectedPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Expected",
+        "tags": [
+          "schedule"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/schedule/postpone-late": {
+      "post": {
+        "operationId": "postponeLateScheduledActivities",
+        "parameters": [
+          {
+            "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+              "title": "Today"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulePostponeBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulePostponeBatchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Postpone Late",
+        "tags": [
+          "schedule"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/schedule/routines": {
+      "get": {
+        "operationId": "listScheduleRoutines",
+        "parameters": [
+          {
+            "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+              "title": "Today"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "active",
+                      "paused",
+                      "ended"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "activity_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "repot",
+                      "water",
+                      "fertilize",
+                      "prune",
+                      "treat",
+                      "move",
+                      "check_germination",
+                      "check_rooting",
+                      "inspect",
+                      "harvest",
+                      "follow_up"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 11,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Activity Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "botanical_identity",
+                      "seed_lot",
+                      "sowing",
+                      "plant",
+                      "plant_group",
+                      "location",
+                      "vegetative_lot",
+                      "propagation_attempt"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutinePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Routines",
+        "tags": [
+          "schedule"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/schedule/routines/{routine_id}": {
+      "get": {
+        "operationId": "getScheduleRoutine",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routine_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Routine Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+              "title": "Today"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutineListItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read Routine",
+        "tags": [
+          "schedule"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/schedule/routines/{routine_id}/pause": {
+      "post": {
+        "operationId": "pauseScheduleRoutine",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routine_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Routine Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+              "title": "Today"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutineListItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Pause Routine",
+        "tags": [
+          "schedule"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/schedule/routines/{routine_id}/resume": {
+      "post": {
+        "operationId": "resumeScheduleRoutine",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routine_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Routine Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+              "title": "Today"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutineResume"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutineListItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Resume Routine",
+        "tags": [
+          "schedule"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/schedule/routines/{routine_id}/stop": {
+      "post": {
+        "operationId": "stopScheduleRoutine",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "routine_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Routine Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+              "title": "Today"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutineStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutineStopResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Stop Routine",
         "tags": [
           "schedule"
         ],
@@ -56670,7 +58534,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ScheduleResponse"
+                  "$ref": "#/components/schemas/ScheduleCompleteResponse"
                 }
               }
             },
@@ -56698,6 +58562,303 @@
           }
         },
         "summary": "Complete",
+        "tags": [
+          "schedule"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/schedule/{identifier}/postpone": {
+      "post": {
+        "operationId": "postponeScheduledActivity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identifier",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+              "title": "Today"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulePostpone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Postpone",
+        "tags": [
+          "schedule"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/schedule/{identifier}/skip": {
+      "post": {
+        "operationId": "skipScheduledActivity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identifier",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+              "title": "Today"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleCompleteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Skip",
+        "tags": [
+          "schedule"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/schedule/{identifier}/undo-complete": {
+      "post": {
+        "operationId": "undoCompleteScheduledActivity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identifier",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Calendar day for overdue. Defaults to UTC; browser supplies its local day.",
+              "title": "Today"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Undo Complete",
         "tags": [
           "schedule"
         ],

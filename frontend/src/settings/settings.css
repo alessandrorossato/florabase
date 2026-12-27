@@ -507,4 +507,33 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
+  .setting-row__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font: var(--type-body);
+    cursor: pointer;
+  }
+  .setting-month-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .setting-month-chip {
+    min-inline-size: 2.75rem;
+    min-block-size: 2rem;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-muted);
+    font: var(--type-small);
+    cursor: pointer;
+  }
+  .setting-month-chip--active {
+    border-color: var(--primary);
+    background: var(--primary-subtle);
+    color: var(--primary);
+    font-weight: 600;
+  }
 }

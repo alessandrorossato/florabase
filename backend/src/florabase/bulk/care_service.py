@@ -303,6 +303,16 @@ def log_care_for_records(database: Session, payload: BulkCarePreviewRequest) -> 
     return _log_rows(database, _resolve_preview(database, payload, lock=True))
 
 
+def log_care_for_location_if_any(
+    database: Session, payload: BulkCarePreviewRequest
+) -> LoggedCare | None:
+    """Log care for all active records in a location subtree, or return None if empty."""
+    preview = _resolve_preview(database, payload, lock=True)
+    if preview.log_count == 0:
+        return None
+    return _log_rows(database, preview)
+
+
 def apply_bulk_care(database: Session, payload: BulkCareApplyRequest) -> BulkCareApplyResponse:
     preview = _resolve_preview(database, payload, lock=True)
     if not hmac.compare_digest(preview.target_signature, payload.target_signature):

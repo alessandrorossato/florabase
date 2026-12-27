@@ -21,6 +21,7 @@ ServerCapability = Literal[
     "offline-actions",
     "offline-details",
     "taxon-pages",
+    "schedule-routines",
     "demo-readonly",
 ]
 SERVER_CAPABILITIES: tuple[ServerCapability, ...] = (
@@ -33,6 +34,7 @@ SERVER_CAPABILITIES: tuple[ServerCapability, ...] = (
     "offline-actions",
     "offline-details",
     "taxon-pages",
+    "schedule-routines",
 )
 
 

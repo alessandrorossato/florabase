@@ -15,6 +15,7 @@ export type Section =
   | "harvests"
   | "events"
   | "schedule"
+  | "routines"
   | "taxonomy"
   | "enrichment"
   | "lineage"
@@ -241,6 +242,7 @@ export const workspaces: Workspace[] = [
             pathOf(hash) === "/schedule" && param(hash, "view") === "calendar",
         },
       ]),
+      destination("routines", t("navigation.routines")),
     ],
   },
   {

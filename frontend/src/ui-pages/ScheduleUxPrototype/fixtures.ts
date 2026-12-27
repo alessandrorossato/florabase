@@ -354,10 +354,11 @@ export class FixtureSchedule {
       item.completed_at = "2026-10-30T10:00:00Z";
       this.completions.set(item.id, fingerprint);
     } else {
+      const title = (payload.title ?? activityLabels[payload.activity_kind]).trim();
       if (
         !validDay(payload.due_on) ||
-        !payload.title.trim() ||
-        payload.title.length > 255 ||
+        !title ||
+        title.length > 255 ||
         !(payload.activity_kind in activityLabels)
       )
         return failure("Use a valid title, kind and complete due day.", 422);
@@ -379,13 +380,13 @@ export class FixtureSchedule {
         item ??
         activity(
           this.nextId++,
-          payload.title,
+          title,
           payload.due_on,
           payload.activity_kind,
           ref ?? null,
         );
       Object.assign(saved, {
-        title: payload.title.trim(),
+        title,
         activity_kind: payload.activity_kind,
         due_on: payload.due_on,
         notes: payload.notes?.trim() ? payload.notes.trim() : null,

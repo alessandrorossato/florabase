@@ -89,6 +89,7 @@ TABLES: tuple[ExportTable, ...] = (
     ExportTable("harvest_material_inventory"),
     ExportTable("harvest_material_dispositions"),
     ExportTable("harvest_seed_lot_conversions"),
+    ExportTable("schedule_routines"),
     ExportTable("scheduled_activities"),
     ExportTable("saved_views", {"owner_id": _OWNER}),
     ExportTable("attachments", {"storage_key": "internal storage path"}),

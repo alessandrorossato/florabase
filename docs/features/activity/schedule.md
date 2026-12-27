@@ -1,6 +1,6 @@
 # Scheduled collection activities — SCHEDULE-001
 
-> Summary: Concrete scheduled collection activities in List and Month Calendar views (SCHEDULE-001/002).
+> Summary: Concrete scheduled collection activities, recurring routines, and Agenda/Month views (SCHEDULE-001/002/003).
 
 Schedule (`#/schedule`, under Activity) stores explicit **future intention**. Journal stores
 operator-recorded occurrences, and its Everything scope projects all recorded facts (called History
@@ -177,3 +177,40 @@ remains available outside the displayed month/day and preserves other active fil
 Existing dialogs, ownership, terminal transitions and actual Event contracts are unchanged.
 Week remains a development-only prototype. [Operator UAT handoff](../../design/schedule-ux/README.md)
 records real persistence checks, isolated Review access, visual evidence and the pending FULL gate.
+
+## Recurring routines and quicker Schedule (SCHEDULE-003)
+
+Recurring care is modelled in a separate `schedule_routines` table
+([ADR 0030](../../decisions/0030-schedule-routines.md)) with at most one planned
+`scheduled_activities` row per routine (enforced by partial unique index
+`uq_scheduled_activities_routine_planned`), no pre-generated rows, and no background job.
+Title, kind, notes, and target live only on the activities; closing an open activity copies them
+to the next occurrence, so edits to the open activity automatically carry forward.
+
+- **Kinds and Journal mapping:** adds `prune` (`pruning`) and `treat` (`treatment`), and maps
+  `water` → `watering` and `fertilize` → `feeding`. For a `location` target with any of those four
+  kinds, completion logs care across all current plants and plant groups in the location subtree via
+  `bulk/care_service.py` (cap 500, single `batch_id` saved on `linked_batch_id`). An empty location
+  completes without entries and reports `location_empty: true`.
+- **Recurrence rules:** pure calculation (`backend/src/florabase/schedule/recurrence.py` and
+  `frontend/src/schedule/recurrence.ts`, verified against the shared fixture table
+  `recurrence_cases.json`). `done` counts from the day done (keeping the done day for months/years,
+  restoring a larger `anchor_day` only from month-end); `planned` advances `planned_for` until
+  after the day done without making up missed dates. Out-of-season dates snap to the 1st of the
+  next allowed month; exceeding `ends_on` or `9999-12-31` (or closing on an inactive target) ends
+  the routine without creating a next activity.
+- **Actions:** `POST /postpone`, `POST /postpone-late` (all-or-nothing with versions),
+  `POST /skip` (counts from `max(today, due_on)`), `POST /undo-complete` (reopens activity,
+  removes unedited linked event/batch and untouched next activity; refuses with a reason if edited,
+  photographed, referenced, movement, or next activity changed), `GET /expected` (computed future
+  dates, horizon- and range-bounded, never counted as real activities), and `/routines` list,
+  detail, `pause`, `resume`, and `stop` (deleting an orphan routine if detaching leaves zero
+  activities).
+- **Server capability and settings:** advertised as `schedule-routines` in
+  `GET /api/v1/system/info`. Clients talking to older servers (beta.19) hide routines, `prune` /
+  `treat`, postpone/skip/undo, expected dates, and the two Activity settings
+  (`schedule_done_records_journal` and `growing_season_months` on `application_settings`).
+- **Workspace:** Agenda/Month segmented control in `ActivityTools`, week strip starting from today
+  with solid planned and dashed expected dots, one-tap Done with immediate Undo, Postpone popover,
+  Late group **Postpone all…**, dashed non-completable expected dates in Month view, and the
+  **Routines** page (`#/routines`, read-only offline).

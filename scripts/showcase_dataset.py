@@ -624,22 +624,29 @@ class Builder:
     def schedule(self) -> None:
         for row in self.content["schedule"]:
             kind, key = row["target"]
-            created = self.call(
-                "POST",
-                "/schedule",
-                {
-                    "activity_kind": row["activity"],
-                    "title": row["title"],
-                    "due_on": plan.day(row["due"], self.anchor).isoformat(),
-                    "target": {"kind": TARGETS[kind], "id": self.ids[key]},
-                },
-            )
+            body: Record = {
+                "activity_kind": row["activity"],
+                "title": row["title"],
+                "due_on": plan.day(row["due"], self.anchor).isoformat(),
+                "target": {"kind": TARGETS[kind], "id": self.ids[key]},
+            }
+            if row.get("notes"):
+                body["notes"] = row["notes"]
+            if row.get("routine"):
+                body["routine"] = row["routine"]
+            created = self.call("POST", "/schedule", body)
             self.ids[row["key"]] = created["id"]
             if row.get("status") == "completed":
                 self.call(
                     "POST",
                     f"/schedule/{created['id']}/complete",
                     {"expected_version": created["version"]},
+                )
+            elif row.get("paused") and created.get("routine"):
+                self.call(
+                    "POST",
+                    f"/schedule/routines/{created['routine']['id']}/pause",
+                    {"expected_version": created["routine"]["version"]},
                 )
 
     # Photos -------------------------------------------------------------------------------------

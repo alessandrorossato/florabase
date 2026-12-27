@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from florabase.bulk.care_schemas import BulkCarePreviewRequest, BulkCareRecordTargets
 from florabase.bulk.care_service import BulkCareError, log_care_for_records
+from florabase.events.model import Event
 from florabase.events.service import (
     EventDomainConflictError,
     EventReferenceNotFoundError,
@@ -32,7 +33,12 @@ from florabase.offline_actions.schemas import (
     SkippedRecord,
 )
 from florabase.schedule.schemas import ScheduleComplete, ScheduleEvent
-from florabase.schedule.service import ScheduleError, complete, require_activity, target_reference
+from florabase.schedule.service import (
+    ScheduleError,
+    complete,
+    lock_routine_and_activity,
+    target_reference,
+)
 
 OFFLINE_ACTION_LOCK_NS = 1_330_005_059
 # Longer than the 180 days a device session can live, so a key outlives any phone that holds it.
@@ -142,10 +148,15 @@ def _care(database: Session, identifier: UUID, action: CareAction) -> OfflineAct
 
 
 def _schedule_complete(
-    database: Session, identifier: UUID, action: ScheduleCompleteAction
+    database: Session,
+    identifier: UUID,
+    action: ScheduleCompleteAction,
+    recorded_at: datetime,
 ) -> OfflineActionResponse:
     try:
-        activity = require_activity(database, action.activity_id, lock=True)
+        _, activity = lock_routine_and_activity(
+            database, action.activity_id, lock_lineage_if_repeating=True
+        )
     except ScheduleError as error:
         raise OfflineActionError(
             410, "activity_gone", "The planned activity was deleted."
@@ -177,20 +188,40 @@ def _schedule_complete(
         if action.event
         else None
     )
+    # When omitted (beta.19 app), use the event's date or the calendar day of recorded_at
+    # in the offset the device sent — never the day of synchronisation.
+    day_done = (
+        action.completed_on
+        if action.completed_on is not None
+        else (action.event.occurred_on if action.event is not None else recorded_at.date())
+    )
     try:
         # A new date or title does not undo work already done, so the present version is used.
         completed = complete(
             database,
             activity.id,
-            ScheduleComplete(expected_version=activity.version, event=event),
+            ScheduleComplete(
+                expected_version=activity.version,
+                completed_on=day_done,
+                event=event,
+            ),
         )
     except ScheduleError as error:
         raise OfflineActionError(409, error.code, error.message) from error
+    event_ids: list[UUID] = []
+    batch_id = getattr(completed, "linked_batch_id", None)
+    if completed.linked_event_id is not None:
+        event_ids = [completed.linked_event_id]
+    elif batch_id is not None:
+        event_ids = list(
+            database.scalars(select(Event.id).where(Event.batch_id == batch_id).order_by(Event.id))
+        )
     return OfflineActionResponse(
         id=identifier,
         type="schedule_complete",
         outcome="applied",
-        event_ids=[completed.linked_event_id] if completed.linked_event_id else [],
+        event_ids=event_ids,
+        batch_id=batch_id,
     )
 
 
@@ -218,7 +249,7 @@ def submit(
     elif isinstance(action, CareAction):
         answer = _care(database, identifier, action)
     else:
-        answer = _schedule_complete(database, identifier, action)
+        answer = _schedule_complete(database, identifier, action, payload.recorded_at)
 
     database.add(
         OfflineAction(
