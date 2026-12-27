@@ -310,10 +310,12 @@ class CollectionPrimaryPhoto(Base):
                 "supplier_id",
                 "vegetative_lot_id",
                 "propagation_attempt_id",
-                "local_collection_photo_id",
-                "external_image_reference_id",
             )
         ],
+        UniqueConstraint("local_collection_photo_id", name="uq_collection_primary_photos_local_id"),
+        UniqueConstraint(
+            "external_image_reference_id", name="uq_collection_primary_photos_external_id"
+        ),
         *[
             ForeignKeyConstraint(
                 [source, target],
@@ -379,6 +381,10 @@ class BotanicalIdentityCoverImage(AssetMetadataMixin, Base):
         CheckConstraint(
             "source_mode IN ('local', 'external')",
             name="ck_botanical_identity_cover_images_source_mode",
+        ),
+        Index(
+            "ix_botanical_identity_cover_images_botanical_identity_id",
+            "botanical_identity_id",
         ),
     )
     id: Mapped[UUID] = mapped_column(Uuid(), primary_key=True, default=uuid7)

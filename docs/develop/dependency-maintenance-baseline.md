@@ -226,12 +226,12 @@ weekly run for compatible updates. Closure alone never substitutes for the sourc
 | pnpm / TypeScript                 | 11.19.0 / 5.9.3          |
 | React / React DOM                 | 19.2.8 / 19.2.8          |
 | React / DOM declarations          | 19.2.18 / 19.2.5         |
-| Vite / plugin-react               | 8.3.4 / 6.1.2            |
-| ESLint / typescript-eslint        | 10.12.0 / 8.71.1         |
+| Vite / plugin-react               | 8.4.6 / 6.4.0            |
+| ESLint / typescript-eslint        | 10.17.0 / 8.77.0         |
 | react-refresh / Prettier          | 0.5.7 / 3.9.9            |
 | jsdom / Node declarations         | 30.0.1 / 24.13.3         |
 | Leaflet declarations / user-event | 1.9.22 / 14.6.7 (PR #86) |
-| Python image / supported Python   | 3.14.7 / `>=3.14,<3.15`  |
+| Python image / supported Python   | 3.14.11 / `>=3.14,<3.15` |
 | FastAPI / Uvicorn                 | 0.162.0 / 0.54.0         |
 | SQLAlchemy / Alembic              | 2.0.57 / 1.20.1          |
 | psycopg / binary                  | 3.3.8 / 3.3.8            |
@@ -491,3 +491,44 @@ On `fix/deps-2026-12d` from `origin/main` `874a2f26` (no product change, no migr
   Trivy does not inspect copied binaries, the converter version and digest are pinned in
   `release/inputs.json` and `postgres/Dockerfile` labels and must follow upstream 18.x security
   releases alongside 19.x.
+
+## Dependabot sweep 2026-12f
+
+Folded Dependabot PRs #335, #336, #337, and #347 (which replaced #338) on `fix/deps-2026-12f` from
+`origin/main` `730c59ac` (v0.1.0-beta.19; no product change, no migration, no feature ID). All
+`.github/dependabot.yml` deferrals remain untouched.
+
+- **Python development base (`backend/Dockerfile`, PR #335):** `python:3.14-slim-bookworm` in
+  `development-builder` moves from `sha256:516b51cb9db2ef061e465c803e50f64361b82cefd91e525b889b967b83e83527`
+  to the multi-platform OCI index digest
+  `sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85` (`linux/amd64` and
+  `linux/arm64/v8`, Python `3.14.11`). Both `python:3.14-alpine3.25` stages (`builder`, `runtime`)
+  stay on `sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193` (still current).
+- **nginx runtime base (`frontend/Dockerfile` and `release/inputs.json`, PR #336):**
+  `nginx/nginx-unprivileged:1.30.9-alpine3.24-slim` moves from
+  `sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f` to the multi-platform
+  OCI index digest `sha256:68069c02fe0c6c463c156022a2f082488504adef547c2423e94e01e1d92646fd`
+  (`linux/amd64` and `linux/arm64`) on the stable 1.30 line. All exact `apk` pins in
+  `frontend/Dockerfile` continue to install cleanly on Alpine `3.24.4`.
+- **Frontend toolchain (`frontend/package.json` and `frontend/pnpm-lock.yaml`, PR #347):** `vite`
+  `8.4.4 → 8.4.6` (pulls `rolldown` `1.5.1 → 1.6.0` + platform bindings, `@oxc-project/types`
+  `0.163.0 → 0.164.0`, `@rolldown/pluginutils@1.1.2`), `@vitejs/plugin-react` `6.3.1 → 6.4.0`,
+  `typescript-eslint` `8.76.0 → 8.77.0` (with its 10 sibling `@typescript-eslint/*` packages), and
+  `stylelint` `18.2.0 → 18.3.0`. Backend lockfiles (`backend/requirements*.lock`) were
+  unchanged by `make dependency-update`. Removed the unused `quality?: number` property from the
+  `convertToBlob` fake parameter type in `frontend/src/photos/resizePhoto.test.ts` to satisfy the
+  new `@typescript-eslint/no-unused-destructure-type-properties` rule without disabling it. The
+  production `dist/` output keeps the same 344 files (total `6,970,463 → 6,966,726` bytes,
+  `-3,737` bytes) and the `no-parser.js` alias in `frontend/vite.config.ts` still excludes
+  `@formatjs/icu-messageformat-parser` from the browser bundle.
+- **Android shell (`mobile/package.json`, `mobile/pnpm-lock.yaml`, and
+  `mobile/android/capacitor.settings.gradle`, PR #337):** `@capacitor/core`, `@capacitor/android`,
+  and `@capacitor/cli` `9.2.0 → 9.2.1`; `@capacitor/app`, `@capacitor/preferences`,
+  `@capacitor/share`, and `@capacitor/status-bar` `9.0.2 → 9.0.3` (`filesystem`, `haptics`, and
+  `local-notifications` unchanged). Lockfile regenerated with the pinned Node `24.24.0` / pnpm
+  `11.19.0` toolchain and `mobile/android/capacitor.settings.gradle` regenerated via
+  `make mobile-sync`. Capacitor 9.2.1's native HTTP bridge base64 encoding for binary request bodies
+  does not affect Florabase: `mobile/capacitor.config.ts` does not enable `CapacitorHttp` fetch/XHR
+  patching, only `frontend/src/mobile/healthProbe.ts` calls `CapacitorHttp` (unauthenticated `GET`
+  probes with no request body), and all photo uploads use standard browser/WebView `fetch` with
+  `FormData`.
