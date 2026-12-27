@@ -765,7 +765,7 @@ def test_schedule_service_undo_and_render_unit_paths(monkeypatch: pytest.MonkeyP
         service.undo_complete(db, done_ev.id, 2)
     assert err.value.code == "schedule_undo_event_has_photos"
 
-    # 5. undo linked batch missing / blocked / success
+    # 5. undo linked batch already removed / blocked / success
     batch_id = uuid7()
     done_batch = _act(linked_batch_id=batch_id)
     monkeypatch.setattr(service, "_lock_routine_and_activity", lambda *_a, **_k: (None, done_batch))
@@ -774,10 +774,12 @@ def test_schedule_service_undo_and_render_unit_paths(monkeypatch: pytest.MonkeyP
         "undo_bulk_care",
         lambda *_a, **_k: (_ for _ in ()).throw(BulkCareError("batch_not_found", "gone")),
     )
-    with pytest.raises(service.ScheduleError) as err:
-        service.undo_complete(db, done_batch.id, 2)
-    assert err.value.code == "schedule_undo_event_missing"
+    reopened_empty_batch = service.undo_complete(db, done_batch.id, 2)
+    assert reopened_empty_batch.status == "planned"
+    assert reopened_empty_batch.linked_batch_id is None
 
+    done_batch = _act(linked_batch_id=batch_id)
+    monkeypatch.setattr(service, "_lock_routine_and_activity", lambda *_a, **_k: (None, done_batch))
     monkeypatch.setattr(
         service,
         "undo_bulk_care",
@@ -795,6 +797,24 @@ def test_schedule_service_undo_and_render_unit_paths(monkeypatch: pytest.MonkeyP
     reopened = service.undo_complete(db, done_batch.id, 2)
     assert reopened.status == "planned"
     assert reopened.linked_batch_id is None
+
+    # 5b. completed_on mismatch with event.occurred_on refused
+    mismatch_act = _act(status="planned", version=1, completed_at=None, completion_fingerprint=None)
+    monkeypatch.setattr(
+        service, "_lock_routine_and_activity", lambda *_a, **_k: (None, mismatch_act)
+    )
+    with pytest.raises(service.ScheduleError) as mismatch_err:
+        service.complete_with_outcome(
+            db,
+            mismatch_act.id,
+            ScheduleComplete(
+                expected_version=1,
+                completed_on=date(2026, 1, 20),
+                event=ScheduleEvent(kind="watering", occurred_on=date(2026, 1, 18)),
+            ),
+        )
+    assert mismatch_err.value.code == "schedule_completed_on_mismatch"
+    assert mismatch_err.value.status == 422
 
     # 6. _render_routines & _reconstruct_complete_outcome & complete_response
     r2 = _routine()

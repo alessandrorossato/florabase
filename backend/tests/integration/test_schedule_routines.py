@@ -979,3 +979,60 @@ def test_skip_does_not_go_back_in_time(database_connection: Connection) -> None:
         outcome = service.skip_with_outcome(db, act.id, act.version, today=date(2026, 1, 10))
         assert outcome.next_activity is not None
         assert outcome.next_activity.due_on == date(2026, 1, 23)
+
+
+def test_undo_succeeds_after_journal_already_undid_location_batch_and_refuses_date_mismatch(
+    database_connection: Connection,
+) -> None:
+    from florabase.bulk.care_service import undo_bulk_care
+
+    with Session(bind=database_connection, join_transaction_mode="create_savepoint") as db:
+        loc = Location(name="Undo batch house")
+        db.add(loc)
+        db.flush()
+        _seed_plant(db, label="Batch plant", location=loc)
+        act = service.create(
+            db,
+            ScheduleWrite(
+                activity_kind="water",
+                due_on=TODAY,
+                target=ScheduleTarget(kind="location", id=loc.id),
+                routine=RoutineRuleWrite(every=3, unit="day", counts_from="done"),
+            ),
+        )
+        # Point 12: mismatched completed_on vs event.occurred_on refused
+        with pytest.raises(service.ScheduleError) as mismatch:
+            service.complete_with_outcome(
+                db,
+                act.id,
+                ScheduleComplete(
+                    expected_version=act.version,
+                    completed_on=date(2026, 12, 20),
+                    event=ScheduleEvent(kind="watering", occurred_on=date(2026, 12, 18)),
+                ),
+                today=TODAY,
+            )
+        assert mismatch.value.code == "schedule_completed_on_mismatch"
+        assert mismatch.value.status == 422
+
+        # Complete normally with location care batch
+        done = service.complete_with_outcome(
+            db,
+            act.id,
+            ScheduleComplete(
+                expected_version=act.version,
+                event=ScheduleEvent(kind="watering", occurred_on=TODAY),
+            ),
+            today=TODAY,
+        )
+        assert done.activity.linked_batch_id is not None
+        assert done.activity.completed_on == TODAY
+
+        # Undo the care batch directly in Journal first
+        undo_bulk_care(db, done.activity.linked_batch_id)
+
+        # Point 7: undo_complete still succeeds and reopens the activity
+        reopened = service.undo_complete(db, done.activity.id, done.activity.version)
+        assert reopened.status == "planned"
+        assert reopened.linked_batch_id is None
+        assert reopened.next_activity_id is None

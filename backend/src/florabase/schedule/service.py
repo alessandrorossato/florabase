@@ -675,6 +675,17 @@ def complete_with_outcome(
         return _reconstruct_complete_outcome(database, activity, routine, payload)
     _planned(activity, payload.expected_version)
 
+    if (
+        payload.completed_on is not None
+        and payload.event is not None
+        and payload.completed_on != payload.event.occurred_on
+    ):
+        raise ScheduleError(
+            "schedule_completed_on_mismatch",
+            "The completion day and the Journal entry date must match",
+            422,
+        )
+
     explicit_done = (
         payload.completed_on or (payload.event.occurred_on if payload.event else None) or today
     )
@@ -885,16 +896,15 @@ def undo_complete(database: Session, identifier: UUID, expected_version: int) ->
                 try:
                     batch_result = undo_bulk_care(database, activity.linked_batch_id)
                 except BulkCareError as error:
-                    raise ScheduleError(
-                        "schedule_undo_event_missing",
-                        "Cannot undo because the linked Journal entries were already removed",
-                    ) from error
-                if batch_result.kept_count > 0:
-                    raise ScheduleError(
-                        "schedule_undo_batch_blocked",
-                        "Cannot undo because one or more Journal entries from this completion "
-                        "were edited, have photos, or are used elsewhere",
-                    )
+                    if error.code != "batch_not_found":
+                        raise ScheduleError("schedule_undo_batch_blocked", error.message) from error
+                else:
+                    if batch_result.kept_count > 0:
+                        raise ScheduleError(
+                            "schedule_undo_batch_blocked",
+                            "Cannot undo because one or more Journal entries from this completion "
+                            "were edited, have photos, or are used elsewhere",
+                        )
                 activity.linked_batch_id = None
 
             if next_act is not None:
