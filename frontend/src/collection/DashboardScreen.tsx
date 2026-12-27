@@ -71,7 +71,7 @@ import {
   type DashboardResponse,
 } from "./api";
 import { useDashboardSearch } from "./DashboardSearch";
-import { useFitChoiceLimit, useFitMode, useFitRows } from "./useFitRows";
+import { useFitMode, useFitRows, useFitSide } from "./useFitRows";
 import { useLocalDay } from "./useLocalDay";
 import "./dashboard.css";
 import "./today.css";
@@ -81,6 +81,9 @@ import { dateTimeFormat } from "../i18n/format";
 const t = getT(collectionCatalog);
 const tNative = getT(mobileNativeCatalog);
 const tOffline = getT(offlineActionsCatalog);
+
+/** Today's Record choices at most; useFitSide hides some of them when the height is tight. */
+const TODAY_CHOICE_LIMIT = 6;
 
 const DEFAULT_TODAY_CHOICE_IDS: readonly RecordChoiceId[] = [
   "sowed",
@@ -112,7 +115,6 @@ function relativeAge(item: Activity, today: string) {
 function selectTodayRecordChoices(
   visibleChoices: readonly RecordChoice[],
   scope: string,
-  limit: number,
 ): RecordChoice[] {
   const byId = new Map(visibleChoices.map((choice) => [choice.id, choice]));
   const allowedIds = new Set(byId.keys());
@@ -128,7 +130,7 @@ function selectTodayRecordChoices(
     if (!choice) continue;
     seen.add(id);
     selected.push(choice);
-    if (selected.length >= limit) break;
+    if (selected.length >= TODAY_CHOICE_LIMIT) break;
   }
   return selected;
 }
@@ -239,7 +241,8 @@ export function DashboardOverview() {
   const desktopFit = fitMode && !phone;
   const hasFieldCapture = useServerCapability("field-capture");
   const storageScope = currentRecordScope(auth.state);
-  const [usageVersion, setUsageVersion] = useState(0);
+  // Recording a use changes the order kept in localStorage: render again to show it.
+  const [, setUsageVersion] = useState(0);
   const [confirmComplete, setConfirmComplete] = useState<Activity | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
@@ -369,7 +372,11 @@ export function DashboardOverview() {
   const recentDepsKey = `${state.status}:${(data?.recent_activity ?? [])
     .map((entry) => entry.key)
     .join(",")}`;
-  const sideDepsKey = `${state.status}:${isBrandNew ? "new" : "std"}:${reviewItems
+  const todayChoices = selectTodayRecordChoices(
+    allVisibleChoices,
+    storageScope,
+  );
+  const sideDepsKey = `${todayChoices.map((choice) => choice.id).join(",")}:${state.status}:${isBrandNew ? "new" : "std"}:${reviewItems
     .map((item) => `${item.key}:${String(item.count)}`)
     .join(
       ",",
@@ -377,16 +384,7 @@ export function DashboardOverview() {
 
   const shownWorkCounts = useFitRows(workBodyRef, desktopFit, workDepsKey);
   useFitRows(recentBodyRef, desktopFit, recentDepsKey);
-  const recordChoiceLimit = useFitChoiceLimit(sideRef, desktopFit, sideDepsKey);
-
-  const todayChoices = selectTodayRecordChoices(
-    allVisibleChoices,
-    storageScope,
-    recordChoiceLimit,
-  );
-  // usageVersion triggers a re-render after recordChoiceUsage so localStorage order updates.
-  const _usageTick = usageVersion;
-  if (_usageTick < 0) return null;
+  useFitSide(sideRef, desktopFit, sideDepsKey);
 
   async function handleConfirmComplete() {
     if (!confirmComplete || completing || (!csrfToken && !saveAction)) return;
@@ -869,7 +867,7 @@ export function DashboardOverview() {
       className="today-panel today-quality"
       aria-labelledby="data-quality-title"
     >
-      <div className="today-quality__inner" data-fit-content="true">
+      <div className="today-quality__inner">
         <header className="today-panel__header">
           <h2 id="data-quality-title">{t("dashboardScreen.toReview")}</h2>
         </header>
@@ -882,7 +880,7 @@ export function DashboardOverview() {
         ) : reviewItems.length > 0 ? (
           <ul className="today-review-list">
             {reviewItems.map((item) => (
-              <li key={item.key}>
+              <li key={item.key} data-fit-review="true">
                 <a className="today-review-link" href={item.href}>
                   <span className="today-review-link__label">{item.label}</span>
                   <strong className="today-review-link__count">

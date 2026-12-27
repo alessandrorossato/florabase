@@ -14,7 +14,7 @@
   **Next work**, **Recent activity**, and **Record** above **To review**.
 - Added `frontend/src/collection/useFitRows.ts` (`ResizeObserver` + `document.fonts`) to hide non-fitting
   rows and orphan work-group headings (`hidden` + `display: none`, never focusable; all rows rendered
-  without layout in jsdom) and to step **Record** from 6 to 4 choices when side-column height is tight.
+  without layout in jsdom) and to step **Record** from 6 to 4 to 2 choices when side-column height is tight.
 - **Record** orders `topRecentChoiceIds` first then core defaults without duplicates and respecting
   `requiresFieldCapture`, with **All {n} choices** showing the real visible count; **To review** shows
   only non-zero links (linking unlinked species to `#/taxonomy?scope=current&status=unlinked&panel=unresolved`)
@@ -27,6 +27,11 @@
 - Verified with focused frontend tests (7 files, 60 tests), `pnpm format:check`, `pnpm lint`, `pnpm typecheck`,
   `pnpm build`, and headless Chromium checks across 28 viewport/dataset/theme/search combinations (`1852×930`,
   `1440×900`, `1366×768`, `1280×720`, `1100×800`, `1366×600`, `390×844`).
+- Independent review on `feat/today-fit-001-2`, joined with main `a5544ab7`. Corrected here: with little data the
+  columns stopped at their content and left the rest of the screen empty (1852×930, seed lots only); **To review** was
+  cut, its last links focusable but out of sight, on 640 to 700 px high windows and under the "Could not refresh"
+  notice. The side column is now fitted in one pass (`useFitSide`), four labels are shorter, and
+  `useFitRows.test.tsx` covers the fitting.
 ## 2026-12-27 — Batch `beta20-b`: updates that skip releases, a shorter side panel
 
 - Second beta.20 batch from main `fb488edd`: `feat/shell-nav-002`, and `feat/multi-release-upgrade-2`, which contains it

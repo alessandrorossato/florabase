@@ -165,60 +165,51 @@ export function useFitRows(
   return shownCounts;
 }
 
+/** Whether a side panel, or the column itself, holds more than it can show. */
+function sideOverflows(side: HTMLElement): boolean {
+  if (side.scrollHeight > side.clientHeight + 1) return true;
+  return Array.from(
+    side.querySelectorAll<HTMLElement>(":scope > .today-panel"),
+  ).some((panel) => panel.scrollHeight > panel.clientHeight + 1);
+}
+
+/** Record keeps at least this many choices, whatever the height. */
+const MIN_RECORD_CHOICES = 2;
+
 /**
- * Steps Today's Record choices down from 6 to 4 when the side column height is too tight
- * for 6 choices plus To review without clipping, and back to 6 when space grows again.
+ * Fits the side column (Record above To review): hides Record choices two at a time from the
+ * end, 6 to 4 to 2, until To review shows whole. Only when that is not enough, for example with
+ * a notice above on a very short window, it hides To review rows from the end, so that no link
+ * is ever cut or focusable while out of sight. Every pass starts from the full column.
  */
-export function useFitChoiceLimit(
+export function useFitSide(
   sideRef: RefObject<HTMLElement | null>,
   enabled: boolean,
   depsKey: string,
-): 4 | 6 {
-  const [limit, setLimit] = useState<4 | 6>(6);
-
+): void {
   useLayoutEffect(() => {
     const side = sideRef.current;
-    if (!side || !enabled || side.clientHeight === 0) {
-      return;
-    }
+    if (!side) return;
 
     const measure = () => {
-      if (side.clientHeight === 0) return;
-      const panels = Array.from(
-        side.querySelectorAll<HTMLElement>(":scope > .today-panel"),
+      const choices = Array.from(
+        side.querySelectorAll<HTMLElement>(".record-grid__item"),
       );
-      const overflows =
-        side.scrollHeight > side.clientHeight + 1 ||
-        panels.some((panel) => panel.scrollHeight > panel.clientHeight + 1);
+      const reviews = Array.from(
+        side.querySelectorAll<HTMLElement>("[data-fit-review]"),
+      );
+      for (const item of [...choices, ...reviews]) item.hidden = false;
+      if (!enabled || side.clientHeight === 0) return;
 
-      if (overflows) {
-        if (limit !== 4) setLimit(4);
-        return;
+      let shown = choices.length;
+      while (shown > MIN_RECORD_CHOICES && sideOverflows(side)) {
+        const next = Math.max(MIN_RECORD_CHOICES, shown - 2);
+        for (const choice of choices.slice(next, shown)) choice.hidden = true;
+        shown = next;
       }
-
-      if (limit === 4) {
-        const lastPanel = panels.at(-1);
-        const tile = side.querySelector<HTMLElement>(".record-grid__item");
-        const tileHeight = tile ? tile.getBoundingClientRect().height : 48;
-        const neededForTwo = (tileHeight + 8) * 2 + 8;
-        let spare = side.clientHeight - side.scrollHeight;
-        if (lastPanel) {
-          const inner =
-            lastPanel.querySelector<HTMLElement>("[data-fit-content]");
-          if (inner) {
-            const panelStyle = window.getComputedStyle(lastPanel);
-            const padBottom = parseFloat(panelStyle.paddingBottom) || 0;
-            const panelInnerBottom =
-              lastPanel.getBoundingClientRect().bottom - padBottom;
-            spare = Math.max(
-              spare,
-              panelInnerBottom - inner.getBoundingClientRect().bottom,
-            );
-          }
-        }
-        if (spare >= neededForTwo) {
-          setLimit(6);
-        }
+      for (const review of reviews.reverse()) {
+        if (!sideOverflows(side)) break;
+        review.hidden = true;
       }
     };
 
@@ -233,7 +224,5 @@ export function useFitChoiceLimit(
       stopFonts();
       observer.disconnect();
     };
-  }, [sideRef, enabled, depsKey, limit]);
-
-  return enabled ? limit : 6;
+  }, [sideRef, enabled, depsKey]);
 }

@@ -423,12 +423,12 @@ test("To review shows only non-zero links, omits zero/recorded germination count
 
   expect(
     within(records).getByRole("link", {
-      name: /Active sowings without a germination count\s*3/,
+      name: /Sowings without a germination count\s*3/,
     }),
   ).toHaveAttribute("href", "#/sowings");
   expect(
     within(records).getByRole("link", {
-      name: /Current species without a confirmed WFO link\s*3/,
+      name: /Species without a confirmed WFO link\s*3/,
     }),
   ).toHaveAttribute(
     "href",
@@ -436,13 +436,13 @@ test("To review shows only non-zero links, omits zero/recorded germination count
   );
   expect(
     within(records).getByRole("link", {
-      name: /Current species without reference knowledge\s*1/,
+      name: /Species without reference knowledge\s*1/,
     }),
   ).toHaveAttribute("href", "#/identities");
 
   // Zero count is hidden; zero-germinated and with-germination counts leave Today.
   expect(
-    within(records).queryByText(/Purchased seed lots without an Order link/),
+    within(records).queryByText(/Purchased seed lots without an Order/),
   ).toBeNull();
   expect(
     within(records).queryByText(/Active sowings with zero germinated/),
