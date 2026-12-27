@@ -25,6 +25,19 @@ class ApplicationSettingsValue(BaseModel):
     accession_template: str | None = Field(default=None, max_length=ACCESSION_MAX)
     # ORDER-002: server-wide ISO 4217 currency code pre-filled on new Orders.
     default_currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    # SCHEDULE-003: one-tap Done records a Journal entry when eligible; Growing season preset.
+    schedule_done_records_journal: bool = True
+    growing_season_months: list[int] = Field(default_factory=lambda: [3, 4, 5, 6, 7, 8, 9, 10])
+
+    @field_validator("growing_season_months")
+    @classmethod
+    def validate_growing_season_months(cls, value: list[int]) -> list[int]:
+        if not value:
+            raise ValueError("Choose at least one month for the growing season")
+        unique = sorted(set(value))
+        if any(month < 1 or month > 12 for month in unique):
+            raise ValueError("Months must be between 1 and 12")
+        return unique
 
     @field_validator("default_currency", mode="before")
     @classmethod

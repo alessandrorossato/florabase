@@ -33,6 +33,10 @@ def read(actor: Reader, database: Database) -> ApplicationSettingsValue:
             "media_default_licence_url": row.media_default_licence_url if row else None,
             "accession_template": row.accession_template if row else None,
             "default_currency": row.default_currency if row else None,
+            "schedule_done_records_journal": (row.schedule_done_records_journal if row else True),
+            "growing_season_months": (
+                list(row.growing_season_months) if row else [3, 4, 5, 6, 7, 8, 9, 10]
+            ),
         }
     )
 
@@ -50,6 +54,10 @@ def save(
         del updates["accession_template"]
     if "default_currency" not in payload.model_fields_set:
         del updates["default_currency"]
+    if "schedule_done_records_journal" not in payload.model_fields_set:
+        del updates["schedule_done_records_journal"]
+    if "growing_season_months" not in payload.model_fields_set:
+        del updates["growing_season_months"]
     database.execute(
         insert(ApplicationSettings)
         .values(id=1, **values)

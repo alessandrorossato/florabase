@@ -10,6 +10,8 @@ export const activityLabels = {
   repot: t("state.repot"),
   water: t("state.water"),
   fertilize: t("state.fertilize"),
+  prune: t("state.prune"),
+  treat: t("state.treat"),
   move: t("state.moveRelocate"),
   check_germination: t("state.checkGermination"),
   check_rooting: t("state.checkRooting"),

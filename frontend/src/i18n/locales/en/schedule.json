@@ -156,11 +156,13 @@
   "state.plannedOverdue": "Planned · Overdue",
   "state.plant": "Plant",
   "state.plantGroup": "Plant group",
+  "state.prune": "Prune",
   "state.repot": "Repot",
   "state.rootingAttempt": "Rooting attempt",
   "state.seedLot": "Seed lot",
   "state.sowing": "Sowing",
   "state.today": "Today",
+  "state.treat": "Treat",
   "state.vegetativeLot": "Vegetative lot",
   "state.water": "Water"
 }
