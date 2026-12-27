@@ -74,10 +74,10 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261226_0068",
+          "schema_revision": "20261227_0069",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "4c857538ac90878c7e3af44e40736bbde645f7bb1460f63dd2eaf843caa4e469",
+          "canonical_sha256": "63b3276aaf61cf4123855c3ebebebf973b048daa54ca72e77eb405dcfbafd352",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
@@ -302,6 +302,10 @@
               "rows": 7,
               "sha256": "703e67f3bb20aec1b8a53ad3418af4293458c9f94e16395513bba13a25c70685"
             },
+            "taxon_articles": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
             "taxon_summaries": {
               "rows": 0,
               "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -462,10 +466,10 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261226_0068",
+          "schema_revision": "20261227_0069",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "c9bb1991ff28b30d2e78d3fa8b2fd4e2285c9472b479b312a48e1a8d8439d7c3",
+          "canonical_sha256": "ee768765952c09584b4dc51c831b00328b4d20724fe6a79c3714a8156b733e73",
           "media_files": 34,
           "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
           "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
@@ -689,6 +693,10 @@
             "suppliers": {
               "rows": 24,
               "sha256": "fbd5178ecc8c0860421e719796e834005b6f632ab142bbe666a913064ce8802a"
+            },
+            "taxon_articles": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "taxon_summaries": {
               "rows": 0,
