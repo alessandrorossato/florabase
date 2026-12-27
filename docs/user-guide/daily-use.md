@@ -274,6 +274,8 @@ Use **Schedule** (`Activity` → **Schedule**) to plan upcoming care tasks and r
   refuses Undo with a clear reason if the entry was edited, has photos, or the next activity was
   already changed.
 - **Done on another day:** open the row's **⋯** menu and choose **Done on another day…**.
+- **Change details:** the message shown after Done also offers **Change details**, to correct the day,
+  the notes, or what goes to Journal without undoing first.
 - **Postpone and Skip:** click the clock button on a row to postpone to **Tomorrow**, **In 3 days**,
   **Next week**, or **Pick a date…** (or **Skip this time** for a routine). For late items, click
   **Postpone all…** in the **Late** group header to move them together without changing routine

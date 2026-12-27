@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import { marks } from "../cache/epoch";
 import { requestPersistentStorageBestEffort } from "../field-capture/outbox/db";
+import { hasServerCapability } from "../mobile/capabilities";
 import { localDay } from "../schedule/state";
 import { readCollection } from "./contents";
 import { updatePhotos } from "./photos";
@@ -216,6 +217,7 @@ async function updateRecords(
       },
       generation.keep,
       localDay(),
+      hasServerCapability("schedule-routines"),
     );
     signal.throwIfAborted();
     return await generation.finish();

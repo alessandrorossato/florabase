@@ -29,6 +29,7 @@ import {
 vi.mock("./api", () => ({
   listSchedule: vi.fn(),
   listCalendar: vi.fn(),
+  listPlanned: vi.fn(),
   listExpected: vi.fn(),
   getActivity: vi.fn(),
   getTarget: vi.fn(),

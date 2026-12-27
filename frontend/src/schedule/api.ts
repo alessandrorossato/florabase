@@ -84,15 +84,45 @@ export function getActivity(
 }
 
 /** Only the visible month, through the existing capped and ordered list API. */
-export async function listCalendar(
+export function listCalendar(
   state: ScheduleState,
   capability: ProtectedRequestCapability,
   signal?: AbortSignal,
 ): Promise<SchedulePage> {
   const days = monthDays(state.month);
+  return listWhole(
+    state,
+    { from: days[0], to: days.at(-1) },
+    capability,
+    signal,
+  );
+}
+
+/** Every planned activity of a period (or of one date window), whatever page the list shows. */
+export async function listPlanned(
+  state: ScheduleState,
+  asked: { from?: string; to?: string; window?: ScheduleState["window"] },
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+): Promise<Activity[]> {
+  const { items } = await listWhole(
+    { ...state, status: ["planned"], window: asked.window ?? "all" },
+    asked,
+    capability,
+    signal,
+  );
+  return items;
+}
+
+async function listWhole(
+  state: ScheduleState,
+  { from, to }: { from?: string; to?: string },
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+): Promise<SchedulePage> {
   const p = scheduleParams(state);
-  p.set("due_from", days[0] ?? "");
-  p.set("due_to", days.at(-1) ?? "");
+  if (from) p.set("due_from", from);
+  if (to) p.set("due_to", to);
   p.set("today", localDay());
   p.set("limit", "100");
   const items: Activity[] = [];

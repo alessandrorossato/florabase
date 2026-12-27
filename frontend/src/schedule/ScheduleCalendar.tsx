@@ -9,7 +9,7 @@ import {
   StatusBadge,
 } from "../components/WorkspaceUI";
 import type { Activity, ScheduleExpectedOccurrence, SchedulePage } from "./api";
-import { formatRoutineRhythm } from "./recurrence";
+import { formatRoutineRhythm, formatShortDay } from "./recurrence";
 import {
   calendarDate,
   dayLabel,
@@ -41,6 +41,15 @@ const weekdays = [
   t("scheduleCalendar.saturday"),
   t("scheduleCalendar.sunday"),
 ];
+
+/** "Water" alone does not say what to water: without its own title, the cell adds the record. */
+function cellTitle(
+  item: Pick<Activity, "title" | "activity_kind" | "target">,
+): string {
+  return item.target && item.title === activityLabels[item.activity_kind]
+    ? `${item.title} · ${item.target.label}`
+    : item.title;
+}
 
 export function ScheduleCalendar({
   state,
@@ -198,7 +207,9 @@ export function ScheduleCalendar({
                       )}
                       <p className="schedule-row-context">
                         {t("scheduleScreen.expectedOn", {
-                          date: occ.expected_on,
+                          date: formatShortDay(occ.expected_on, {
+                            weekday: true,
+                          }),
                           rhythm: formatRoutineRhythm(occ.routine),
                         })}
                       </p>
@@ -336,6 +347,9 @@ export function ScheduleCalendar({
                 const items = day ? (byDay.get(day) ?? []) : [];
                 const expectedItems = day ? (expectedByDay.get(day) ?? []) : [];
                 const expectedSlots = Math.max(0, 2 - items.length);
+                const hidden =
+                  Math.max(0, items.length - 2) +
+                  Math.max(0, expectedItems.length - expectedSlots);
                 return (
                   <td
                     key={day ?? `blank-${String(j)}`}
@@ -349,7 +363,7 @@ export function ScheduleCalendar({
                           data-day={day}
                           aria-pressed={day === selected}
                           aria-current={day === today ? "date" : undefined}
-                          aria-label={`${dayLabel(day)}${day === today ? t("scheduleCalendar.todaySuffix") : ""}${page ? t("scheduleCalendar.activities", { count: items.length, value: state.status.length === 1 ? state.status[0] : "scheduled" }) : ""}`}
+                          aria-label={`${dayLabel(day)}${day === today ? t("scheduleCalendar.todaySuffix") : ""}${page ? t("scheduleCalendar.activities", { count: items.length, value: state.status.length === 1 ? state.status[0] : "scheduled" }) : ""}${expectedItems.length ? t("scheduleCalendar.expectedCount", { count: expectedItems.length }) : ""}`}
                           onClick={() => {
                             select(day);
                           }}
@@ -381,7 +395,7 @@ export function ScheduleCalendar({
                                   onAction("inspect", item);
                                 }}
                               >
-                                <strong>{item.title}</strong>
+                                <strong>{cellTitle(item)}</strong>
                                 <span>
                                   {activityLabels[item.activity_kind]} ·{" "}
                                   {item.target ? (
@@ -406,10 +420,7 @@ export function ScheduleCalendar({
                               <a
                                 href={routineHref(occ.routine_id)}
                                 className="schedule-cell-activity schedule-cell-activity--expected"
-                                aria-label={t("scheduleScreen.expectedOn", {
-                                  date: occ.expected_on,
-                                  rhythm: formatRoutineRhythm(occ.routine),
-                                })}
+                                aria-label={`${occ.title}${occ.target ? `, ${occ.target.label}` : ""}. ${t("scheduleScreen.expectedOn", { date: formatShortDay(occ.expected_on, { weekday: true }), rhythm: formatRoutineRhythm(occ.routine) })}`}
                                 onClick={(event) => {
                                   if (onOpenRoutine) {
                                     event.preventDefault();
@@ -417,18 +428,18 @@ export function ScheduleCalendar({
                                   }
                                 }}
                               >
-                                <strong>{occ.title}</strong>
+                                <strong>{cellTitle(occ)}</strong>
                                 <span>{formatRoutineRhythm(occ.routine)}</span>
                               </a>
                             </li>
                           ))}
                         </ol>
-                        {items.length > 2 && (
+                        {hidden > 0 && (
                           <button
                             type="button"
                             className="link-button schedule-day-more"
                             aria-label={t("scheduleCalendar.moreActivitiesOn", {
-                              count: items.length - 2,
+                              count: hidden,
                               dayLabel: dayLabel(day),
                             })}
                             onClick={() => {
@@ -436,7 +447,7 @@ export function ScheduleCalendar({
                             }}
                           >
                             {t("scheduleCalendar.more", {
-                              value: String(items.length - 2),
+                              value: String(hidden),
                             })}
                           </button>
                         )}

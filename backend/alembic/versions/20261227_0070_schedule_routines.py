@@ -1,7 +1,7 @@
 """Add schedule routines, new schedule kinds, batch care link and schedule settings (SCHEDULE-003).
 
-Revision ID: 20261227_0069
-Revises: 20261226_0068
+Revision ID: 20261227_0070
+Revises: 20261227_0069
 """
 
 from collections.abc import Sequence
@@ -11,8 +11,8 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision: str = "20261227_0069"
-down_revision: str | None = "20261226_0068"
+revision: str = "20261227_0070"
+down_revision: str | None = "20261227_0069"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

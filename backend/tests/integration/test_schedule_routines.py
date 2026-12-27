@@ -831,7 +831,7 @@ def test_expected_occurrences_and_settings_api(
         assert gone2.status_code == 404
 
 
-def test_migration_0069_downgrade_refused_when_populated_and_clean_when_empty(
+def test_migration_0070_downgrade_refused_when_populated_and_clean_when_empty(
     database_engine: Engine,
 ) -> None:
     alembic_cfg = Config("alembic.ini")
@@ -849,7 +849,7 @@ def test_migration_0069_downgrade_refused_when_populated_and_clean_when_empty(
 
     try:
         with pytest.raises((DBAPIError, IntegrityError)):
-            command.downgrade(alembic_cfg, "20261226_0068")
+            command.downgrade(alembic_cfg, "20261227_0069")
     finally:
         with Session(bind=database_engine) as db:
             db.execute(delete(ScheduledActivity).where(ScheduledActivity.routine_id == routine_id))
@@ -857,7 +857,7 @@ def test_migration_0069_downgrade_refused_when_populated_and_clean_when_empty(
             db.commit()
 
     # Clean downgrade & re-upgrade when empty
-    command.downgrade(alembic_cfg, "20261226_0068")
+    command.downgrade(alembic_cfg, "20261227_0069")
     command.upgrade(alembic_cfg, "head")
 
 

@@ -398,6 +398,7 @@ export function DashboardOverview() {
           completionKey,
           confirmComplete,
           null,
+          localDay(),
         );
         if (status === "waiting") {
           lightHaptic();

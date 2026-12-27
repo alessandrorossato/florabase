@@ -370,13 +370,25 @@ export function formatRoutineRhythm(rule: {
   const sorted = [...months].sort((a, b) => a - b);
   const shortMonth = (m: number) =>
     formatDate(new Date(2026, m - 1, 1), { month: "short" });
-  const contiguous = sorted.every(
-    (m, i) => i === 0 || m === (sorted[i - 1] ?? 0) + 1,
-  );
-  if (contiguous && sorted.length >= 2) {
-    return `${base} · ${shortMonth(sorted[0])}–${shortMonth(sorted[sorted.length - 1])}`;
+  // Runs of months, also across the new year: "Mar–Oct, Dec", "Nov–Feb".
+  const runs: number[][] = [];
+  for (const month of sorted) {
+    const run = runs.at(-1);
+    if (run?.at(-1) === month - 1) run.push(month);
+    else runs.push([month]);
   }
-  return `${base} · ${sorted.map(shortMonth).join(", ")}`;
+  const first = runs[0];
+  const last = runs.at(-1);
+  if (last && runs.length > 1 && first[0] === 1 && last.at(-1) === 12) {
+    last.push(...first);
+    runs.shift();
+  }
+  const named = runs.map((run) =>
+    run.length > 2
+      ? `${shortMonth(run[0])}–${shortMonth(run[run.length - 1])}`
+      : run.map(shortMonth).join(", "),
+  );
+  return `${base} · ${named.join(", ")}`;
 }
 
 /** Preview up to `count` next occurrence dates assuming the first activity is done on time. */

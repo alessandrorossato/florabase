@@ -1,5 +1,4 @@
 import type { components } from "../api/schema";
-import { hasServerCapability } from "../mobile/capabilities";
 
 /** What the phone keeps (OFFLINE-PACK-001): these lists, a few single answers and the details. */
 export type DetailKind =
@@ -104,6 +103,8 @@ export async function readCollection(
   read: Read,
   keep: Keep,
   day: string,
+  /** An older server has no routines, and answers their list with an error. */
+  hasRoutines = true,
 ): Promise<void> {
   await keep("dashboard", await read(`/api/v1/dashboard?today=${day}`));
   await keep(
@@ -113,12 +114,7 @@ export async function readCollection(
   for (const name of WHOLE_LISTS)
     await keep(name, await read(`/api/v1/${name}`));
   for (const { name, query } of PAGED_LISTS) {
-    if (
-      name === "schedule/routines" &&
-      !hasServerCapability("schedule-routines")
-    ) {
-      continue;
-    }
+    if (name === "schedule/routines" && !hasRoutines) continue;
     await keep(
       name,
       await readPages(

@@ -48,6 +48,23 @@
   .activity-page .page-tools > .directory-tools {
     flex: 1 1 100%;
   }
+  .activity-page .page-tools > .routines-toolbar {
+    flex: 1 1 100%;
+  }
+  /* Phone: the view switch and the main action, then search and filters. */
+  .activity-page
+    .directory-tools--phone
+    > :is(.directory-search, .directory-tools__phone-filter) {
+    order: 1;
+  }
+  .activity-page .directory-tools--phone > .directory-search.directory-search {
+    flex: 1 1 8rem;
+  }
+  .activity-page
+    .directory-tools--phone
+    > :last-child:not(.directory-tools__phone-filter) {
+    margin-inline-start: auto;
+  }
   .activity-page
     .page-tools
     > :is(.directory-context, .directory-filter-summary) {

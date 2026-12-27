@@ -53,7 +53,7 @@ On 27 December 2026 the owner moved recurring care from post-1.0 into pre-1.0 (`
 
 - `scheduled_activities` remains the single source of concrete planning evidence and History
   completion projections.
-- Migration `20261227_0069` adds `schedule_routines`, routine/batch/date columns on
+- Migration `20261227_0070` adds `schedule_routines`, routine/batch/date columns on
   `scheduled_activities`, `prune`/`treat` kinds, and `schedule_done_records_journal` /
   `growing_season_months` on `application_settings`. Downgrade is refused under an exclusive lock
   if any routines or SCHEDULE-003 rows exist.

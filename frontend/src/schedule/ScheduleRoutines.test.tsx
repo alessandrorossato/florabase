@@ -1,5 +1,6 @@
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -9,6 +10,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiError } from "../auth/api";
 import { AuthContext, type AuthContextValue } from "../auth/context";
+import {
+  applyServerCapabilities,
+  resetServerCapabilities,
+} from "../mobile/capabilities";
+import * as runtime from "../mobile/runtime";
+import * as offlineActions from "../offline-actions/useActions";
+import { allDestinations } from "../shell/navigation";
 import * as settingsApi from "../settings/api";
 import { acquireTestAuth } from "../test/auth";
 import * as api from "./api";
@@ -19,6 +27,7 @@ import { localDay } from "./state";
 vi.mock("./api", () => ({
   listSchedule: vi.fn(),
   listCalendar: vi.fn(),
+  listPlanned: vi.fn(),
   listExpected: vi.fn(),
   getActivity: vi.fn(),
   getTarget: vi.fn(),
@@ -392,6 +401,128 @@ describe("Schedule beta.20 (schedule-routines enabled)", () => {
     });
   });
 
+  test("a failed Done is an alert, and a lost connection keeps the activity on the device", async () => {
+    vi.mocked(api.transitionActivity).mockRejectedValueOnce(
+      new ApiError(409, null, {
+        detail: { code: "schedule_conflict", message: "It changed meanwhile" },
+      }),
+    );
+    const user = userEvent.setup();
+    const save = vi.fn().mockResolvedValue({ status: "waiting" });
+    vi.spyOn(offlineActions, "useActionSaver").mockReturnValue(save);
+    mount(<ScheduleScreen />);
+    const done = await screen.findByRole("button", { name: "Mark Water done" });
+    await user.click(done);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "It changed meanwhile",
+    );
+    expect(save).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    vi.mocked(api.transitionActivity).mockRejectedValueOnce(
+      new TypeError("Failed to fetch"),
+    );
+    await user.click(done);
+    expect(
+      await screen.findByText(/The next date appears after synchronising/),
+    ).toBeVisible();
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: expect.objectContaining({
+          activity_id: ACT_ID,
+          completed_on: "2026-12-27",
+        }) as unknown,
+      }),
+    );
+  });
+
+  test("Change details records the completion again with another day", async () => {
+    const user = userEvent.setup();
+    mount(<ScheduleScreen />);
+    await user.click(
+      await screen.findByRole("button", { name: "Mark Water done" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Change details" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    const date = within(dialog).getByLabelText(/Actual/i);
+    expect(date).toHaveValue("2026-12-27");
+    fireEvent.change(date, { target: { value: "2026-12-26" } });
+    await user.click(
+      within(dialog).getByRole("button", { name: /^Mark done/ }),
+    );
+    await waitFor(() => {
+      expect(api.undoCompleteActivity).toHaveBeenCalledTimes(1);
+    });
+    expect(api.transitionActivity).toHaveBeenLastCalledWith(
+      expect.objectContaining({ version: 3, status: "planned" }),
+      "complete",
+      "csrf-test",
+      auth.capability,
+      null,
+      "2026-12-26",
+    );
+  });
+
+  test("the week strip and Postpone all count what other pages of the list hold", async () => {
+    vi.mocked(api.listSchedule).mockResolvedValue({
+      items: [makeActivity()],
+      total: 60,
+      offset: 0,
+      limit: 50,
+      today: "2026-12-27",
+      overdue_count: 60,
+      today_count: 0,
+    });
+    const today = localDay();
+    vi.mocked(api.listPlanned).mockImplementation((_state, asked) =>
+      Promise.resolve(
+        asked.window === "overdue"
+          ? [makeActivity(), makeActivity({ id: NEXT_ID })]
+          : [
+              makeActivity({ due_on: today }),
+              makeActivity({ id: NEXT_ID, due_on: today }),
+            ],
+      ),
+    );
+    const user = userEvent.setup();
+    mount(<ScheduleScreen />);
+    expect(
+      await screen.findByRole("button", { name: /, 2 planned/ }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Postpone all…" }));
+    expect(await screen.findByText(/Move all 2 late activities/)).toBeVisible();
+  });
+
+  test("the interval can be emptied and typed again, and Enter in the record search does not save", async () => {
+    const user = userEvent.setup();
+    mount(<ScheduleScreen />);
+    await user.click(
+      await screen.findByRole("button", { name: "Plan an activity" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Repeats" }));
+    const every = within(dialog).getByRole("spinbutton", { name: "Every" });
+    await user.clear(every);
+    await user.type(every, "3");
+    expect(every).toHaveValue(3);
+    await user.click(within(dialog).getByRole("button", { name: "Change" }));
+    await user.type(within(dialog).getByRole("searchbox"), "citrus{Enter}");
+    expect(api.writeActivity).not.toHaveBeenCalled();
+    await user.click(
+      (
+        await within(dialog).findAllByRole("button", {
+          name: /^Citrus limon #1/,
+        })
+      )[0],
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Change" }),
+    ).toHaveFocus();
+  });
+
   test("Month view renders expected dates dashed and links to routine", async () => {
     window.history.replaceState(
       null,
@@ -400,7 +531,7 @@ describe("Schedule beta.20 (schedule-routines enabled)", () => {
     );
     mount(<ScheduleScreen />);
     const expectedLink = await screen.findByRole("link", {
-      name: /Expected on 2026-12-30/,
+      name: /^Water, Citrus limon #1\. Expected on/,
     });
     expect(expectedLink).toHaveClass("schedule-cell-activity--expected");
     expect(expectedLink).toHaveAttribute(
@@ -411,6 +542,76 @@ describe("Schedule beta.20 (schedule-routines enabled)", () => {
 });
 
 describe("RoutinesScreen (#/routines)", () => {
+  test("a link to one routine finds it on a later page, also when it ended", async () => {
+    window.history.replaceState(null, "", `/#/routines?routine=${ROUTINE_ID}`);
+    vi.mocked(api.listRoutines).mockImplementation((_filters, offset) =>
+      Promise.resolve({
+        items: offset
+          ? [makeRoutine({ state: "ended", next_activity: null })]
+          : [makeRoutine({ id: NEXT_ID, title: "Other" })],
+        total: 2,
+        offset: offset ?? 0,
+        limit: 100,
+        today: "2026-12-27",
+      }),
+    );
+    mount(<RoutinesScreen />);
+    const row = (
+      await screen.findByText("Water", { selector: "strong" })
+    ).closest("li");
+    expect(row).toHaveFocus();
+    expect(api.listRoutines).toHaveBeenCalledWith(
+      expect.objectContaining({ state: undefined }),
+      1,
+      100,
+      auth.capability,
+      expect.anything(),
+    );
+  });
+
+  test("a refused Stop is explained inside its dialog", async () => {
+    vi.mocked(api.stopRoutine).mockRejectedValueOnce(
+      new ApiError(409, null, {
+        detail: { code: "schedule_conflict", message: "It changed meanwhile" },
+      }),
+    );
+    const user = userEvent.setup();
+    mount(<RoutinesScreen />);
+    await user.click(
+      await screen.findByRole("button", { name: /actions for water/i }),
+    );
+    await user.click(screen.getByRole("button", { name: "Stop repeating" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Stop repeating" }),
+    );
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "It changed meanwhile",
+    );
+  });
+
+  test("an older server has no Routines page to offer", async () => {
+    vi.spyOn(runtime, "isNativeShell").mockReturnValue(true);
+    applyServerCapabilities({
+      serverVersion: "0.1.0-beta.19",
+      capabilities: ["device-auth"],
+    });
+    try {
+      mount(<RoutinesScreen />);
+      expect(
+        await screen.findByText(/need a newer version of the Florabase server/),
+      ).toBeVisible();
+      expect(api.listRoutines).not.toHaveBeenCalled();
+      expect(allDestinations().map(({ href }) => href)).not.toContain(
+        "#/routines",
+      );
+    } finally {
+      resetServerCapabilities();
+    }
+    vi.mocked(runtime.isNativeShell).mockReturnValue(false);
+    expect(allDestinations().map(({ href }) => href)).toContain("#/routines");
+  });
+
   test("groups by Activity or Place, pauses, and shows history link", async () => {
     const user = userEvent.setup();
     mount(<RoutinesScreen />);

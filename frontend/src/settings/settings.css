@@ -507,13 +507,6 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
-  .setting-row__toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    font: var(--type-body);
-    cursor: pointer;
-  }
   .setting-month-chips {
     display: flex;
     flex-wrap: wrap;

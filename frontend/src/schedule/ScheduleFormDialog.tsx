@@ -4,6 +4,7 @@ import { Icon } from "../components/Icon";
 import { FormActions } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { useLookOnly } from "../components/lookOnly";
+import { eventLabels } from "../events/eventData";
 import { activityIcons } from "../events/eventIcons";
 import { getT } from "../i18n";
 import { scheduleCatalog } from "../i18n/catalogs/schedule";
@@ -154,7 +155,11 @@ export function ActivityDialog({
   const [repeats, setRepeats] = useState(
     Boolean(existingRoutine) || Boolean(dialog.defaultRepeats),
   );
-  const [every, setEvery] = useState(existingRoutine?.every ?? 1);
+  // Kept as typed, so that the field can be emptied before another number.
+  const [everyText, setEveryText] = useState(
+    String(existingRoutine?.every ?? 1),
+  );
+  const every = Math.trunc(Number(everyText)) || 0;
   const [unit, setUnit] = useState<RoutineUnit>(
     existingRoutine?.unit ?? "week",
   );
@@ -171,15 +176,23 @@ export function ActivityDialog({
 
   // Complete dialog state
   const possible = compatibleEventKinds(item, supportsRoutines, lookOnly);
+  // "Change details" opens a completion that already happened, with what was recorded.
+  const changing = dialog.action === "complete" && item?.status === "completed";
   const [recordEvent, setRecordEvent] = useState(
     dialog.action === "complete" &&
       possible.length > 0 &&
-      (supportsRoutines ? defaultRecordJournal : true),
+      (changing
+        ? Boolean(item.linked_event_id) || Boolean(item.linked_batch_id)
+        : supportsRoutines
+          ? defaultRecordJournal
+          : true),
   );
   const [eventKind, setEventKind] = useState<ScheduleEvent["kind"]>(
     possible[0] ?? "observation",
   );
-  const [actual, setActual] = useState(today);
+  const [actual, setActual] = useState(
+    changing ? (item.completed_on ?? today) : today,
+  );
   const [eventNotes, setEventNotes] = useState("");
   const [destination, setDestination] = useState("");
 
@@ -197,7 +210,7 @@ export function ActivityDialog({
     activeTarget?.kind ?? "",
     activeTarget?.id ?? "",
     repeats,
-    every,
+    everyText,
     unit,
     countsFrom,
     months,
@@ -259,7 +272,9 @@ export function ActivityDialog({
       : dialog.action === "edit"
         ? t("scheduleScreen.editRescheduleActivity")
         : dialog.action === "complete"
-          ? t("scheduleScreen.completeActivity")
+          ? changing
+            ? t("scheduleScreen.changeDetails")
+            : t("scheduleScreen.completeActivity")
           : dialog.action === "cancel"
             ? item?.routine && supportsRoutines
               ? t("scheduleScreen.cancelRoutineTitle")
@@ -288,7 +303,7 @@ export function ActivityDialog({
           (existingRoutine.ends_on ?? null)
       : true;
     const rule: RoutineRuleWrite = {
-      every: Math.max(1, Math.min(999, Math.trunc(every) || 1)),
+      every: Math.max(1, Math.min(999, every)),
       unit,
       counts_from: countsFrom,
       months: normalizedMonths,
@@ -474,13 +489,12 @@ export function ActivityDialog({
                         {t("scheduleScreen.repeat")}
                       </span>
                       <div
-                        className="schedule-segmented"
+                        className="segmented-control"
                         role="group"
                         aria-label={t("scheduleScreen.repeat")}
                       >
                         <button
                           type="button"
-                          className={`schedule-segmented__btn${!repeats ? " schedule-segmented__btn--active" : ""}`}
                           aria-pressed={!repeats}
                           onClick={() => {
                             setRepeats(false);
@@ -490,7 +504,6 @@ export function ActivityDialog({
                         </button>
                         <button
                           type="button"
-                          className={`schedule-segmented__btn${repeats ? " schedule-segmented__btn--active" : ""}`}
                           aria-pressed={repeats}
                           onClick={() => {
                             setRepeats(true);
@@ -510,11 +523,11 @@ export function ActivityDialog({
                               type="number"
                               min={1}
                               max={999}
-                              value={every}
+                              required
+                              value={everyText}
                               aria-label={t("scheduleScreen.every")}
                               onChange={(e) => {
-                                const n = Number(e.target.value);
-                                setEvery(Number.isFinite(n) && n >= 1 ? n : 1);
+                                setEveryText(e.target.value);
                               }}
                             />
                           </label>
@@ -653,7 +666,13 @@ export function ActivityDialog({
                           {previewDates.length > 0
                             ? t("scheduleScreen.repeatPreview", {
                                 dates: `${previewDates
-                                  .map((d) => formatShortDay(d))
+                                  .map((d, i) =>
+                                    // The year where it changes: 28 Dec, 28 Dec 2027.
+                                    formatShortDay(d, {
+                                      yearIfDifferentFrom:
+                                        previewDates[i - 1] ?? today,
+                                    }),
+                                  )
                                   .join(", ")}…`,
                               })
                             : t("scheduleScreen.repeatPreviewNone")}
@@ -794,11 +813,16 @@ export function ActivityDialog({
               <>
                 <p>
                   <strong>{item?.title}</strong> {t("scheduleScreen.due")}{" "}
-                  {item?.due_on}
+                  {item && supportsRoutines
+                    ? formatShortDay(item.due_on, {
+                        weekday: true,
+                        yearIfDifferentFrom: today,
+                      })
+                    : item?.due_on}
                 </p>
                 {item?.routine && supportsRoutines && (
                   <p className="schedule-rhythm-line">
-                    <Icon name="refresh" />{" "}
+                    <Icon name="repeat" />{" "}
                     <span>{formatRoutineRhythm(item.routine)}</span>
                   </p>
                 )}
@@ -910,7 +934,7 @@ export function ActivityDialog({
                 ) : dialog.action === "cancel" ? (
                   <p>{t("scheduleScreen.cancelThisPlannedActivity")}</p>
                 ) : (
-                  <fieldset disabled={busy}>
+                  <fieldset disabled={busy} className="schedule-plan-fields">
                     {supportsRoutines && (
                       <label className="field">
                         <FieldLabel as="span" required>
@@ -931,7 +955,7 @@ export function ActivityDialog({
                         <p>
                           {t("scheduleScreen.completionAddsToJournalByDefault")}
                         </p>
-                        <label>
+                        <label className="schedule-check">
                           <input
                             type="radio"
                             name="completion"
@@ -942,7 +966,7 @@ export function ActivityDialog({
                           />{" "}
                           {t("scheduleScreen.markDoneAndAddToJournal")}
                         </label>
-                        <label>
+                        <label className="schedule-check">
                           <input
                             type="radio"
                             name="completion"
@@ -971,7 +995,7 @@ export function ActivityDialog({
                           >
                             {possible.map((k) => (
                               <option key={k} value={k}>
-                                {k}
+                                {eventLabels[k]}
                               </option>
                             ))}
                           </select>

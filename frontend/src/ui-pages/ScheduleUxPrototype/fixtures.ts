@@ -354,7 +354,9 @@ export class FixtureSchedule {
       item.completed_at = "2026-10-30T10:00:00Z";
       this.completions.set(item.id, fingerprint);
     } else {
-      const title = (payload.title ?? activityLabels[payload.activity_kind]).trim();
+      const title = (
+        payload.title ?? activityLabels[payload.activity_kind]
+      ).trim();
       if (
         !validDay(payload.due_on) ||
         !title ||

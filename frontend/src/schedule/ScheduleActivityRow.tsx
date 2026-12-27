@@ -270,7 +270,7 @@ export function ScheduleActivityRow({
           <p className="schedule-row__meta">
             {item.routine && (
               <span className="schedule-row__rhythm">
-                <Icon name="refresh" />
+                <Icon name="repeat" />
                 <span>{formatRoutineRhythm(item.routine)}</span>
               </span>
             )}
@@ -392,7 +392,9 @@ export function ScheduleActivityRow({
                         {skipNextDate && (
                           <span className="schedule-postpone-menu__hint">
                             {t("scheduleActivityRow.skipNext", {
-                              date: formatShortDay(skipNextDate),
+                              date: formatShortDay(skipNextDate, {
+                                yearIfDifferentFrom: today,
+                              }),
                             })}
                           </span>
                         )}

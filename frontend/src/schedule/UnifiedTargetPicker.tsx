@@ -42,6 +42,7 @@ export function UnifiedTargetPicker({
     auth.state.status === "authenticated" && capability.isAuthorized();
   const inputId = useId();
   const [searching, setSearching] = useState(false);
+  const [returned, setReturned] = useState(false);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Target[]>([]);
   const [loading, setLoading] = useState(false);
@@ -69,7 +70,7 @@ export function UnifiedTargetPicker({
                 (item) =>
                   item.lifecycle === null || item.lifecycle === "active",
               );
-            setResults(active.slice(0, 24));
+            setResults(active);
             setLoading(false);
           })
           .catch((err: unknown) => {
@@ -118,7 +119,10 @@ export function UnifiedTargetPicker({
           type="button"
           className="button--quiet"
           disabled={disabled}
+          // After a choice the focus comes back here, not to the start of the page.
+          autoFocus={returned}
           onClick={() => {
+            setReturned(true);
             setSearching(true);
             setQ("");
           }}
@@ -148,6 +152,10 @@ export function UnifiedTargetPicker({
           onChange={(e) => {
             setQ(e.target.value);
           }}
+          onKeyDown={(e) => {
+            // Enter searches; it must not save the form around this field.
+            if (e.key === "Enter") e.preventDefault();
+          }}
         />
         <button
           type="button"
@@ -160,10 +168,11 @@ export function UnifiedTargetPicker({
           {t("scheduleScreen.cancel")}
         </button>
       </div>
-      <ul className="unified-target-picker__list" role="listbox">
+      <ul className="unified-target-picker__list">
         <li>
           <button
             type="button"
+            aria-pressed={value === null}
             className={`unified-target-picker__option${value === null ? " unified-target-picker__option--selected" : ""}`}
             onClick={() => {
               onChange(null);
@@ -189,6 +198,7 @@ export function UnifiedTargetPicker({
             <li key={`${item.kind}:${item.id}`}>
               <button
                 type="button"
+                aria-pressed={value?.kind === item.kind && value.id === item.id}
                 className={`unified-target-picker__option${
                   value?.kind === item.kind && value.id === item.id
                     ? " unified-target-picker__option--selected"

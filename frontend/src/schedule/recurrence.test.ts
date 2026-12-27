@@ -114,3 +114,13 @@ describe("schedule recurrence (shared fixture table with backend)", () => {
     expect(preview).toEqual(["2026-02-28", "2026-03-31", "2026-04-30"]);
   });
 });
+
+it("a rhythm names its months as short runs, also across the new year", () => {
+  const every = (months: number[]) =>
+    formatRoutineRhythm({ every: 1, unit: "week", months });
+  expect(every([3, 4, 5, 6, 7, 8, 9, 10, 12])).toBe(
+    "Every week · Mar–Oct, Dec",
+  );
+  expect(every([1, 2, 11, 12])).toBe("Every week · Nov–Feb");
+  expect(every([6, 7])).toBe("Every week · Jun, Jul");
+});

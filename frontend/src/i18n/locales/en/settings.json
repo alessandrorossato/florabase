@@ -220,7 +220,6 @@
   "recordingDefaultsScreen.doneRecordsJournal": "Log in Journal on Done",
   "recordingDefaultsScreen.doneRecordsJournalHelp": "When you tap Done on a scheduled care or inspection activity, automatically add the matching Journal entry.",
   "recordingDefaultsScreen.doneRecordsJournalSaved": "Done behaviour saved.",
-  "recordingDefaultsScreen.doneRecordsJournalToggle": "Log matching Journal entry when tapping Done",
   "recordingDefaultsScreen.example": "Example: {example}",
   "recordingDefaultsScreen.growingSeason": "Growing season",
   "recordingDefaultsScreen.growingSeasonHelp": "Offered as one choice when setting up a seasonal routine. Changing it never modifies existing routines.",

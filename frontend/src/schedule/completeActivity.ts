@@ -1,4 +1,5 @@
 import type { OfflineActionResult } from "../offline-actions/api";
+import { isUndecided } from "../offline-actions/answers";
 import type { SaveActionInput, SavedAction } from "../offline-actions/save";
 import { hasServerCapability } from "../mobile/capabilities";
 import type { Activity, ScheduleEvent } from "./api";
@@ -22,6 +23,23 @@ export function canQueueEvent(event: ScheduleEvent | null): boolean {
     return false;
   }
   return true;
+}
+
+/**
+ * Asks the server directly, so that the answer carries the next date of a routine. When the
+ * connection drops halfway nobody knows whether it arrived: the activity is then kept on this
+ * device and sent again (OFFLINE-ACTIONS-001). The server does not complete it twice.
+ */
+export async function completeOrKeep<T>(
+  ask: () => Promise<T>,
+  keep: (() => Promise<T>) | null,
+): Promise<T> {
+  try {
+    return await ask();
+  } catch (error: unknown) {
+    if (keep && isUndecided(error, false)) return keep();
+    throw error;
+  }
 }
 
 /** Marks an activity as done by the way that also works without a connection. */

@@ -20,6 +20,7 @@ import {
 import {
   SettingRow,
   SettingRowsSkeleton,
+  SettingToggle,
   SettingsGroup,
   SettingsPage,
 } from "./SettingsPage";
@@ -322,6 +323,7 @@ function DoneRecordsJournalRow({
   const { pending, saved, error, save } = useSettingSave(onSaved);
   return (
     <SettingRow
+      layout="toggle"
       label={t("recordingDefaultsScreen.doneRecordsJournal")}
       description={t("recordingDefaultsScreen.doneRecordsJournalHelp")}
       scope="server"
@@ -329,21 +331,17 @@ function DoneRecordsJournalRow({
       status={saved && t("recordingDefaultsScreen.doneRecordsJournalSaved")}
     >
       {(control) => (
-        <label className="setting-row__toggle">
-          <input
-            {...control}
-            type="checkbox"
-            checked={value}
-            disabled={pending || readOnly}
-            onChange={(event) => {
-              void save(
-                { schedule_done_records_journal: event.currentTarget.checked },
-                t("recordingDefaultsScreen.couldNotSave"),
-              );
-            }}
-          />
-          <span>{t("recordingDefaultsScreen.doneRecordsJournalToggle")}</span>
-        </label>
+        <SettingToggle
+          control={control}
+          checked={value}
+          disabled={pending || readOnly}
+          onChange={(checked) => {
+            void save(
+              { schedule_done_records_journal: checked },
+              t("recordingDefaultsScreen.couldNotSave"),
+            );
+          }}
+        />
       )}
     </SettingRow>
   );

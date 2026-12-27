@@ -2,7 +2,7 @@ import { Icon } from "../components/Icon";
 import { isLeavingPage } from "../shell/shownPage";
 import { LoadingRegion, TimelineSkeleton } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   activeCsrfToken,
   ApiError,
@@ -32,6 +32,7 @@ import {
   getTarget,
   listCalendar,
   listExpected,
+  listPlanned,
   listSchedule,
   postponeActivity,
   postponeLateActivities,
@@ -52,7 +53,11 @@ import { useLookOnly } from "../components/lookOnly";
 import { newIdempotencyKey } from "../field-capture/api";
 import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import { useActionSaver } from "../offline-actions/useActions";
-import { canQueueEvent, completeActivity } from "./completeActivity";
+import {
+  canQueueEvent,
+  completeActivity,
+  completeOrKeep,
+} from "./completeActivity";
 import { useServerCapability } from "../mobile/capabilities";
 import { getApplicationSettings } from "../settings/api";
 import {
@@ -85,9 +90,13 @@ export { ActivityDialog } from "./ScheduleFormDialog";
 
 interface CompletionFeedback {
   message: string;
+  failed?: boolean;
   completed?: Activity;
   workflowLink?: { href: string; label: string };
 }
+
+/** The server moves at most this many late activities in one request. */
+const POSTPONE_LIMIT = 200;
 
 const WORKFLOW_RECORD_KINDS = new Set<ActivityKind>([
   "check_germination",
@@ -201,7 +210,9 @@ function buildCompletionFeedback(
     return {
       message: t("scheduleScreen.completedNextNotice", {
         title: done.title,
-        date: formatShortDay(done.next_activity.due_on),
+        date: formatShortDay(done.next_activity.due_on, {
+          yearIfDifferentFrom: localDay(),
+        }),
       }),
       completed: done,
       workflowLink,
@@ -238,9 +249,14 @@ export function ScheduleScreen() {
     page: SchedulePage | null;
     failures: number;
   } | null>(null);
-  const [expectedItems, setExpectedItems] = useState<
-    ScheduleExpectedOccurrence[]
-  >([]);
+  const [expected, setExpected] = useState<{
+    range: string;
+    items: ScheduleExpectedOccurrence[];
+  } | null>(null);
+  const [week, setWeek] = useState<{
+    range: string;
+    items: Activity[];
+  } | null>(null);
   const [doneRecordsJournal, setDoneRecordsJournal] = useState(true);
   const [growingSeasonMonths, setGrowingSeasonMonths] = useState<
     readonly number[]
@@ -249,12 +265,14 @@ export function ScheduleScreen() {
   const [dialog, setDialog] = useState<ScheduleDialogState | null>(null);
   const [postponeTarget, setPostponeTarget] = useState<Activity | null>(null);
   const [postponeDate, setPostponeDate] = useState("");
-  const [postponeAllOpen, setPostponeAllOpen] = useState(false);
+  /** Every late activity to move, also those on other pages of the list. */
+  const [lateToPostpone, setLateToPostpone] = useState<Activity[] | null>(null);
   const [postponeAllDate, setPostponeAllDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState<CompletionFeedback | null>(null);
   const [day, setDay] = useState(localDay);
+  const feedbackRef = useRef<HTMLDivElement>(null);
   const csrf = activeCsrfToken(auth.state);
   const owner =
     auth.state.status === "authenticated" && auth.state.session.owner;
@@ -346,32 +364,91 @@ export function ScheduleScreen() {
     };
   }, [queryHash, offset, key, attempt, expire, authorized, capability]);
 
-  // Fetch expected routine dates for the visible week strip or month grid
+  // The days on screen: the week strip or the month grid, when planned work is shown.
+  const visibleDays =
+    supportsRoutines &&
+    (!state.status.length || state.status.includes("planned"))
+      ? state.view === "calendar"
+        ? monthDays(state.month)
+        : weekStripDays(state, day)
+      : [];
+  const rangeFrom = visibleDays[0] ?? "";
+  const rangeTo = visibleDays.at(-1) ?? "";
+  const rangeKey = rangeFrom ? `${queryHash} ${rangeFrom} ${rangeTo}` : "";
+  const expectedItems = useMemo(
+    () => (rangeKey && expected?.range === rangeKey ? expected.items : []),
+    [expected, rangeKey],
+  );
+
+  // Expected routine dates for the visible days
   useEffect(() => {
-    if (!authorized || !supportsRoutines) return;
-    const queryState = readScheduleState(queryHash);
-    const includesPlanned =
-      queryState.status.length === 0 || queryState.status.includes("planned");
-    if (!includesPlanned) return;
-    const rangeDays =
-      queryState.view === "calendar"
-        ? monthDays(queryState.month)
-        : weekStripDays(queryState, day);
-    const dueFrom = rangeDays[0];
-    const dueTo = rangeDays.at(-1);
-    if (!dueFrom || !dueTo) return;
+    if (!authorized || !rangeKey) return;
     const c = new AbortController();
-    void listExpected(queryState, dueFrom, dueTo, capability, c.signal)
+    void listExpected(
+      readScheduleState(queryHash),
+      rangeFrom,
+      rangeTo,
+      capability,
+      c.signal,
+    )
       .then((res) => {
-        if (!c.signal.aborted) setExpectedItems(res.items);
+        if (!c.signal.aborted)
+          setExpected({ range: rangeKey, items: res.items });
       })
       .catch(() => {
-        if (!c.signal.aborted) setExpectedItems([]);
+        if (!c.signal.aborted) setExpected(null);
       });
     return () => {
       c.abort();
     };
-  }, [authorized, supportsRoutines, queryHash, day, attempt, capability]);
+  }, [
+    authorized,
+    rangeKey,
+    rangeFrom,
+    rangeTo,
+    queryHash,
+    attempt,
+    capability,
+  ]);
+
+  // The list shows one page, one day or one window, while the strip counts its whole week.
+  const listHoldsWeek =
+    page !== null &&
+    page !== undefined &&
+    page.total <= page.items.length &&
+    !state.date &&
+    state.window === "all";
+  const countsWeek = Boolean(
+    rangeKey && state.view === "list" && page && !listHoldsWeek,
+  );
+  useEffect(() => {
+    if (!authorized || !countsWeek) return;
+    const c = new AbortController();
+    void listPlanned(
+      readScheduleState(queryHash),
+      { from: rangeFrom, to: rangeTo },
+      capability,
+      c.signal,
+    )
+      .then((items) => {
+        if (!c.signal.aborted) setWeek({ range: rangeKey, items });
+      })
+      .catch(() => {
+        if (!c.signal.aborted) setWeek(null);
+      });
+    return () => {
+      c.abort();
+    };
+  }, [
+    authorized,
+    countsWeek,
+    rangeKey,
+    rangeFrom,
+    rangeTo,
+    queryHash,
+    attempt,
+    capability,
+  ]);
 
   const route = useCallback(() => {
     setState((previous) => {
@@ -402,6 +479,7 @@ export function ScheduleScreen() {
           else
             setFeedback({
               message: t("scheduleScreen.couldNotLoadThisScheduled"),
+              failed: true,
             });
         });
     } else if (p.get("action") === "create") {
@@ -423,6 +501,7 @@ export function ScheduleScreen() {
             else
               setFeedback({
                 message: t("scheduleScreen.theSelectedTargetCouldNot"),
+                failed: true,
               });
           });
       else setDialog({ action: "create", item: null, target: null });
@@ -512,121 +591,178 @@ export function ScheduleScreen() {
           }
         : null;
 
+    await run(async () => {
+      setFeedback(
+        await complete(item, autoEvent, projectionDay, newIdempotencyKey()),
+      );
+      setAttempt((a) => a + 1);
+      // The row leaves the list, so the message with Undo takes the focus.
+      requestAnimationFrame(() => {
+        feedbackRef.current?.focus();
+      });
+    });
+  }
+
+  /** Says a failure where the person is: in the open dialog, otherwise above the list. */
+  async function run(work: () => Promise<void>, inDialog = false) {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
-      if (saveAction && canQueueEvent(autoEvent) && lookOnly) {
-        const saved = await completeActivity(
-          saveAction,
-          newIdempotencyKey(),
-          item,
-          autoEvent,
-          projectionDay,
-        );
-        setFeedback({
-          message:
-            saved.status === "waiting" && item.routine
-              ? t("scheduleScreen.completedOfflineNextNotice", {
-                  title: item.title,
-                })
-              : saved.status === "waiting"
-                ? tOffline("queue.waiting")
-                : saved.status === "attention"
-                  ? tOffline("queue.attention")
-                  : savedNotice({
-                      ...item,
-                      status: "completed",
-                      linked_event_id: saved.result?.event_ids[0] ?? null,
-                    }),
-        });
-      } else {
-        const done = await transitionActivity(
-          item,
-          "complete",
-          csrf,
-          capability,
-          autoEvent,
-          projectionDay,
-        );
-        setFeedback(buildCompletionFeedback(done, supportsRoutines));
-      }
-      setAttempt((a) => a + 1);
+      await work();
     } catch (e) {
       if (isExpectedAuthCancellation(e)) return;
       if (e instanceof ApiError && e.status === 401) expire();
-      else
-        setFeedback({
-          message: lookOnly ? tOffline("queue.saveFailed") : apiErrorMessage(e),
-        });
+      else {
+        const message = lookOnly
+          ? tOffline("queue.saveFailed")
+          : apiErrorMessage(e);
+        if (inDialog) setError(message);
+        else setFeedback({ message, failed: true });
+      }
     } finally {
       setBusy(false);
     }
   }
 
+  /** The one way this page marks an activity done, with or without a connection. */
+  async function complete(
+    item: Activity,
+    event: ScheduleEvent | null,
+    completedOn: string | undefined,
+    idempotencyKey: string,
+  ): Promise<CompletionFeedback> {
+    const keep =
+      saveAction && canQueueEvent(event)
+        ? async (): Promise<CompletionFeedback> => {
+            const saved = await completeActivity(
+              saveAction,
+              idempotencyKey,
+              item,
+              event,
+              completedOn,
+            );
+            if (saved.status === "waiting")
+              return {
+                message: item.routine
+                  ? t("scheduleScreen.completedOfflineNextNotice", {
+                      title: item.title,
+                    })
+                  : tOffline("queue.waiting"),
+              };
+            if (saved.status === "attention")
+              return { message: tOffline("queue.attention"), failed: true };
+            return {
+              message: savedNotice({
+                ...item,
+                status: "completed",
+                linked_event_id: saved.result?.event_ids[0] ?? null,
+              }),
+            };
+          }
+        : null;
+    if (keep && (lookOnly || !supportsRoutines)) return keep();
+    return completeOrKeep(
+      async () =>
+        buildCompletionFeedback(
+          await transitionActivity(
+            item,
+            "complete",
+            csrf,
+            capability,
+            event,
+            ...(completedOn ? [completedOn] : []),
+          ),
+          supportsRoutines,
+        ),
+      keep,
+    );
+  }
+
   async function handlePostpone(item: Activity, dueOn: string) {
-    setBusy(true);
-    try {
+    await run(async () => {
       await postponeActivity(item, dueOn, csrf, capability);
       setPostponeTarget(null);
       setFeedback({
         message: t("scheduleScreen.postponedNotice", {
           title: item.title,
-          date: formatShortDay(dueOn, { weekday: true }),
+          date: formatShortDay(dueOn, {
+            weekday: true,
+            yearIfDifferentFrom: localDay(),
+          }),
         }),
       });
       setAttempt((a) => a + 1);
-    } catch (e) {
-      if (isExpectedAuthCancellation(e)) return;
-      if (e instanceof ApiError && e.status === 401) expire();
-      else setFeedback({ message: apiErrorMessage(e) });
-    } finally {
-      setBusy(false);
-    }
+    }, postponeTarget !== null);
+  }
+
+  async function openPostponeAll() {
+    await run(async () => {
+      const items =
+        page && page.total <= page.items.length
+          ? lateItems
+          : await listPlanned(
+              state,
+              {
+                window: "overdue",
+                from: state.date || undefined,
+                to: state.date || undefined,
+              },
+              capability,
+            );
+      setPostponeAllDate(addDaysIso(projectionDay, 1) ?? projectionDay);
+      setLateToPostpone(items.slice(0, POSTPONE_LIMIT));
+    });
+  }
+
+  async function handlePostponeAll(items: readonly Activity[]) {
+    await run(async () => {
+      const res = await postponeLateActivities(
+        items,
+        postponeAllDate,
+        csrf,
+        capability,
+      );
+      setLateToPostpone(null);
+      setFeedback({
+        message: t("scheduleScreen.postponedAllNotice", {
+          count: res.items.length,
+          date: formatShortDay(postponeAllDate, {
+            weekday: true,
+            yearIfDifferentFrom: localDay(),
+          }),
+        }),
+      });
+      setAttempt((a) => a + 1);
+    }, true);
   }
 
   async function handleSkip(item: Activity) {
-    setBusy(true);
-    setError("");
-    try {
+    await run(async () => {
       const res = await skipActivity(item, csrf, capability);
-      close();
+      if (dialog) close();
       setFeedback({
         message: res.next_activity
           ? t("scheduleScreen.skippedNextNotice", {
               title: item.title,
-              date: formatShortDay(res.next_activity.due_on),
+              date: formatShortDay(res.next_activity.due_on, {
+                yearIfDifferentFrom: localDay(),
+              }),
             })
           : t("scheduleScreen.skippedEndedNotice", { title: item.title }),
       });
       setAttempt((a) => a + 1);
-    } catch (e) {
-      if (isExpectedAuthCancellation(e)) return;
-      if (e instanceof ApiError && e.status === 401) expire();
-      else setError(apiErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    }, dialog !== null);
   }
 
   async function handleStopRoutine(routine: RoutineSummary, keepOpen: boolean) {
-    setBusy(true);
-    setError("");
-    try {
+    await run(async () => {
       await stopRoutine(routine, keepOpen, csrf, capability);
+      const title = dialog?.item?.title ?? "";
       close();
-      setFeedback({
-        message: t("routines.stoppedNotice", {
-          title: dialog?.item?.title ?? "",
-        }),
-      });
+      setFeedback({ message: t("routines.stoppedNotice", { title }) });
       setAttempt((a) => a + 1);
-    } catch (e) {
-      if (isExpectedAuthCancellation(e)) return;
-      if (e instanceof ApiError && e.status === 401) expire();
-      else setError(apiErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    }, true);
   }
 
   async function handleUndo(completed: Activity) {
@@ -648,6 +784,7 @@ export function ScheduleScreen() {
         else
           setFeedback({
             message: t("scheduleScreen.undoFailed", { reason }),
+            failed: true,
           });
       }
     } finally {
@@ -661,6 +798,7 @@ export function ScheduleScreen() {
       return;
     }
     if (action === "postpone_pick") {
+      setError("");
       setPostponeTarget(item);
       setPostponeDate(addDaysIso(projectionDay, 1) ?? projectionDay);
       return;
@@ -688,6 +826,8 @@ export function ScheduleScreen() {
         item,
         target: item.target,
         action: item.status === "planned" ? dialog.action : "inspect",
+        // A new key opens the form again with the current values.
+        key: newIdempotencyKey(),
       });
       setError("");
       setAttempt((a) => a + 1);
@@ -738,30 +878,24 @@ export function ScheduleScreen() {
 
   const segmentedViewSwitcher = (
     <div
-      className="schedule-view-segmented"
+      className="segmented-control"
       role="group"
       aria-label={t("scheduleScreen.scheduleView")}
     >
-      <button
-        type="button"
-        className={`schedule-view-segmented__btn${state.view === "list" ? " schedule-view-segmented__btn--active" : ""}`}
-        aria-pressed={state.view === "list"}
-        onClick={() => {
-          if (state.view !== "list") update({ ...state, view: "list" });
-        }}
-      >
-        {t("scheduleScreen.agenda")}
-      </button>
-      <button
-        type="button"
-        className={`schedule-view-segmented__btn${state.view === "calendar" ? " schedule-view-segmented__btn--active" : ""}`}
-        aria-pressed={state.view === "calendar"}
-        onClick={() => {
-          if (state.view !== "calendar") update({ ...state, view: "calendar" });
-        }}
-      >
-        {t("scheduleScreen.month")}
-      </button>
+      {(["list", "calendar"] as const).map((view) => (
+        <button
+          key={view}
+          type="button"
+          aria-pressed={state.view === view}
+          onClick={() => {
+            if (state.view !== view) update({ ...state, view });
+          }}
+        >
+          {view === "list"
+            ? t("scheduleScreen.agenda")
+            : t("scheduleScreen.month")}
+        </button>
+      ))}
     </div>
   );
 
@@ -781,13 +915,18 @@ export function ScheduleScreen() {
 
   const plannedCounts = useMemo(() => {
     const map = new Map<string, number>();
-    for (const item of page?.items ?? []) {
+    const counted = countsWeek
+      ? week?.range === rangeKey
+        ? week.items
+        : []
+      : (page?.items ?? []);
+    for (const item of counted) {
       if (item.status === "planned") {
         map.set(item.due_on, (map.get(item.due_on) ?? 0) + 1);
       }
     }
     return map;
-  }, [page]);
+  }, [page, countsWeek, week, rangeKey]);
 
   const expectedCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -1054,7 +1193,12 @@ export function ScheduleScreen() {
         <h2>{t("scheduleScreen.activities", { count: page.total })}</h2>
       )}
       {feedback && (
-        <div className="schedule-feedback-banner" role="status">
+        <div
+          ref={feedbackRef}
+          tabIndex={-1}
+          className={`schedule-feedback-banner${feedback.failed ? " schedule-feedback-banner--failed" : ""}`}
+          role={feedback.failed ? "alert" : "status"}
+        >
           <span>{feedback.message}</span>
           <div className="schedule-feedback-banner__actions">
             {feedback.completed && supportsRoutines && !lookOnly && owner && (
@@ -1077,9 +1221,10 @@ export function ScheduleScreen() {
                     if (feedback.completed) {
                       setError("");
                       setDialog({
-                        action: "inspect",
+                        action: "complete",
                         item: feedback.completed,
                         target: feedback.completed.target,
+                        key: newIdempotencyKey(),
                       });
                     }
                   }}
@@ -1096,6 +1241,15 @@ export function ScheduleScreen() {
                 {feedback.workflowLink.label}
               </a>
             )}
+            <button
+              type="button"
+              className="button--quiet"
+              onClick={() => {
+                setFeedback(null);
+              }}
+            >
+              {t("scheduleScreen.dismiss")}
+            </button>
           </div>
         </div>
       )}
@@ -1182,11 +1336,9 @@ export function ScheduleScreen() {
                     <button
                       type="button"
                       className="button--quiet schedule-group__action"
+                      disabled={busy}
                       onClick={() => {
-                        setPostponeAllDate(
-                          addDaysIso(projectionDay, 1) ?? projectionDay,
-                        );
-                        setPostponeAllOpen(true);
+                        void openPostponeAll();
                       }}
                     >
                       {t("scheduleScreen.postponeAll")}
@@ -1254,7 +1406,10 @@ export function ScheduleScreen() {
       )}
       {dialog && (
         <ActivityDialog
-          key={`${dialog.action}:${dialog.item?.id ?? "new"}:${String(dialog.item?.version ?? 0)}`}
+          key={
+            dialog.key ??
+            `${dialog.action}:${dialog.item?.id ?? "new"}:${String(dialog.item?.version ?? 0)}`
+          }
           dialog={dialog}
           busy={busy}
           error={error}
@@ -1287,60 +1442,35 @@ export function ScheduleScreen() {
           onTransition={(event, completedOn) => {
             if (dialog.item && dialog.action !== "inspect") {
               const targetItem = dialog.item;
-              const action = dialog.action === "cancel" ? "cancel" : "complete";
               const keyForSave = dialog.key ?? newIdempotencyKey();
-              void save(async () => {
-                if (
-                  action === "complete" &&
-                  saveAction &&
-                  canQueueEvent(event) &&
-                  lookOnly
-                ) {
-                  const saved = await completeActivity(
-                    saveAction,
-                    keyForSave,
-                    targetItem,
-                    event,
-                    completedOn,
-                  );
-                  return {
-                    message:
-                      saved.status === "waiting" && targetItem.routine
-                        ? t("scheduleScreen.completedOfflineNextNotice", {
-                            title: targetItem.title,
-                          })
-                        : saved.status === "waiting"
-                          ? tOffline("queue.waiting")
-                          : saved.status === "attention"
-                            ? tOffline("queue.attention")
-                            : savedNotice({
-                                ...targetItem,
-                                status: "completed",
-                                linked_event_id:
-                                  saved.result?.event_ids[0] ?? null,
-                              }),
-                  };
-                }
-                const res = completedOn
-                  ? await transitionActivity(
+              if (dialog.action === "cancel")
+                void save(async () => ({
+                  message: savedNotice(
+                    await transitionActivity(
                       targetItem,
-                      action,
+                      "cancel",
                       csrf,
                       capability,
                       event,
-                      completedOn,
-                    )
-                  : await transitionActivity(
+                    ),
+                  ),
+                }));
+              else
+                void save(async () => {
+                  let current = targetItem;
+                  if (targetItem.status === "completed") {
+                    // Change details: the first completion goes, then this one takes its place.
+                    current = await undoCompleteActivity(
                       targetItem,
-                      action,
                       csrf,
                       capability,
-                      event,
                     );
-                return action === "complete"
-                  ? buildCompletionFeedback(res, supportsRoutines)
-                  : { message: savedNotice(res) };
-              });
+                    setFeedback(null);
+                    setDialog({ ...dialog, item: current });
+                    setAttempt((a) => a + 1);
+                  }
+                  return complete(current, event, completedOn, keyForSave);
+                });
             }
           }}
         />
@@ -1369,6 +1499,11 @@ export function ScheduleScreen() {
                 title: postponeTarget.title,
               })}
             </h3>
+            {error && (
+              <p role="alert" className="schedule-dialog-error">
+                {error}
+              </p>
+            )}
             <label className="field">
               {t("scheduleScreen.newDate")}
               <input
@@ -1398,53 +1533,30 @@ export function ScheduleScreen() {
           </form>
         </TaskDialog>
       )}
-      {postponeAllOpen && (
+      {lateToPostpone && (
         <TaskDialog
           title={t("scheduleScreen.postponeAllTitle")}
           className="schedule-postpone-dialog"
           dismissOnBackdrop
           onClose={() => {
-            if (!busy) setPostponeAllOpen(false);
+            if (!busy) setLateToPostpone(null);
           }}
         >
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!busy && postponeAllDate && lateItems.length > 0) {
-                setBusy(true);
-                void postponeLateActivities(
-                  lateItems,
-                  postponeAllDate,
-                  csrf,
-                  capability,
-                )
-                  .then((res) => {
-                    setPostponeAllOpen(false);
-                    setFeedback({
-                      message: t("scheduleScreen.postponedAllNotice", {
-                        count: res.items.length,
-                        date: formatShortDay(postponeAllDate, {
-                          weekday: true,
-                        }),
-                      }),
-                    });
-                    setAttempt((a) => a + 1);
-                  })
-                  .catch((err: unknown) => {
-                    if (isExpectedAuthCancellation(err)) return;
-                    if (err instanceof ApiError && err.status === 401) expire();
-                    else setFeedback({ message: apiErrorMessage(err) });
-                  })
-                  .finally(() => {
-                    setBusy(false);
-                  });
-              }
+              void handlePostponeAll(lateToPostpone);
             }}
           >
             <h3>{t("scheduleScreen.postponeAllTitle")}</h3>
+            {error && (
+              <p role="alert" className="schedule-dialog-error">
+                {error}
+              </p>
+            )}
             <p>
               {t("scheduleScreen.postponeAllHelp", {
-                count: lateItems.length,
+                count: lateToPostpone.length,
               })}
             </p>
             <label className="field">
@@ -1464,14 +1576,16 @@ export function ScheduleScreen() {
                 className="button--secondary"
                 disabled={busy}
                 onClick={() => {
-                  setPostponeAllOpen(false);
+                  setLateToPostpone(null);
                 }}
               >
                 {t("scheduleScreen.cancel")}
               </button>
               <button
                 type="submit"
-                disabled={busy || !postponeAllDate || lateItems.length === 0}
+                disabled={
+                  busy || !postponeAllDate || lateToPostpone.length === 0
+                }
               >
                 {t("scheduleScreen.postponeAllButton")}
               </button>

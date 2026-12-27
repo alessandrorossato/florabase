@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   activeCsrfToken,
   ApiError,
@@ -12,6 +12,7 @@ import { FormActions, OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { StatusBadge } from "../components/WorkspaceUI";
 import { LoadingRegion, TimelineSkeleton } from "../components/async/Skeleton";
+import { isLeavingPage } from "../shell/shownPage";
 import { useLookOnly } from "../components/lookOnly";
 import { activityEyebrow } from "../events/activityPageMeta";
 import { activityIcons } from "../events/eventIcons";
@@ -44,6 +45,16 @@ const t = getT(scheduleCatalog);
 
 type GroupMode = "activity" | "place";
 
+const PAGE = 100;
+
+/** The routine a link asks for (#/routines?routine=...). */
+function askedRoutine(): string {
+  const [path, query = ""] = window.location.hash.split("?", 2);
+  return path === "#/routines"
+    ? (new URLSearchParams(query).get("routine") ?? "").toLowerCase()
+    : "";
+}
+
 function apiErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     const body = error.body as { detail?: { message?: string } } | undefined;
@@ -65,13 +76,17 @@ export function RoutinesScreen() {
 
   const [groupMode, setGroupMode] = useState<GroupMode>("activity");
   const [q, setQ] = useState("");
-  const [stateFilter, setStateFilter] = useState<RoutineState[]>([
-    "active",
-    "paused",
-  ]);
+  const [asked, setAsked] = useState(askedRoutine);
+  const askedRow = useRef<HTMLLIElement>(null);
+  const shownRoutine = useRef("");
+  const [stateFilter, setStateFilter] = useState<RoutineState[]>(
+    // A linked routine may have ended meanwhile.
+    asked ? ["active", "paused", "ended"] : ["active", "paused"],
+  );
   const [page, setPage] = useState<RoutinePage | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [pages, setPages] = useState(1);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -116,16 +131,31 @@ export function RoutinesScreen() {
   useEffect(() => {
     if (!authorized || !supportsRoutines) return;
     const c = new AbortController();
-    void listRoutines(
-      {
-        state: stateFilter.length === 3 ? undefined : stateFilter,
-        q,
-      },
-      0,
-      100,
-      capability,
-      c.signal,
-    )
+    const filters = {
+      state: stateFilter.length === 3 ? undefined : stateFilter,
+      q,
+    };
+    void (async () => {
+      const first = await listRoutines(filters, 0, PAGE, capability, c.signal);
+      const items = [...first.items];
+      // After "Show more", or until the routine a link asks for is on screen.
+      while (
+        items.length < first.total &&
+        (items.length < pages * PAGE ||
+          (asked && !q && !items.some((item) => item.id === asked)))
+      ) {
+        const next = await listRoutines(
+          filters,
+          items.length,
+          PAGE,
+          capability,
+          c.signal,
+        );
+        if (!next.items.length) break;
+        items.push(...next.items);
+      }
+      return { ...first, items };
+    })()
       .then((res) => {
         if (!c.signal.aborted) {
           setLoadError(false);
@@ -145,10 +175,34 @@ export function RoutinesScreen() {
     supportsRoutines,
     stateFilter,
     q,
+    pages,
+    asked,
     attempt,
     capability,
     expire,
   ]);
+
+  // A link to one routine moves to it once.
+  useEffect(() => {
+    if (!page || !asked || shownRoutine.current === asked || !askedRow.current)
+      return;
+    shownRoutine.current = asked;
+    askedRow.current.focus({ preventScroll: true });
+    askedRow.current.scrollIntoView({ block: "center" });
+  }, [page, asked]);
+
+  useEffect(() => {
+    const sync = () => {
+      const next = askedRoutine();
+      if (isLeavingPage() || !next) return;
+      setAsked(next);
+      setStateFilter(["active", "paused", "ended"]);
+    };
+    window.addEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+    };
+  }, []);
 
   const grouped = useMemo(() => {
     const items = page?.items ?? [];
@@ -192,7 +246,7 @@ export function RoutinesScreen() {
       setNotice(
         t("routines.resumedNotice", {
           title: resumeTarget.title,
-          date: formatShortDay(resumeDate),
+          date: formatShortDay(resumeDate, { yearIfDifferentFrom: today }),
         }),
       );
       setResumeTarget(null);
@@ -233,6 +287,21 @@ export function RoutinesScreen() {
     });
   };
 
+  if (!supportsRoutines)
+    return (
+      <PageFrame
+        className="schedule-workspace routines-workspace activity-page"
+        titleId="routines-title"
+        eyebrow={activityEyebrow}
+        title={t("routines.title")}
+        description={t("routines.description")}
+      >
+        <p className="notice" role="status">
+          {t("routines.needsUpdate")}
+        </p>
+      </PageFrame>
+    );
+
   return (
     <PageFrame
       className="schedule-workspace routines-workspace activity-page"
@@ -243,30 +312,24 @@ export function RoutinesScreen() {
       tools={
         <div className="routines-toolbar">
           <div
-            className="schedule-view-segmented"
+            className="segmented-control"
             role="group"
             aria-label={t("routines.groupBy")}
           >
-            <button
-              type="button"
-              className={`schedule-view-segmented__btn${groupMode === "activity" ? " schedule-view-segmented__btn--active" : ""}`}
-              aria-pressed={groupMode === "activity"}
-              onClick={() => {
-                setGroupMode("activity");
-              }}
-            >
-              {t("routines.groupByActivity")}
-            </button>
-            <button
-              type="button"
-              className={`schedule-view-segmented__btn${groupMode === "place" ? " schedule-view-segmented__btn--active" : ""}`}
-              aria-pressed={groupMode === "place"}
-              onClick={() => {
-                setGroupMode("place");
-              }}
-            >
-              {t("routines.groupByPlace")}
-            </button>
+            {(["activity", "place"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={groupMode === mode}
+                onClick={() => {
+                  setGroupMode(mode);
+                }}
+              >
+                {mode === "activity"
+                  ? t("routines.groupByActivity")
+                  : t("routines.groupByPlace")}
+              </button>
+            ))}
           </div>
           <div className="routines-search">
             <input
@@ -308,7 +371,7 @@ export function RoutinesScreen() {
               );
             })}
           </div>
-          {owner && !lookOnly && supportsRoutines && (
+          {owner && !lookOnly && (
             <button
               type="button"
               className="button--primary"
@@ -338,7 +401,7 @@ export function RoutinesScreen() {
           <span>{notice}</span>
         </div>
       )}
-      {error && (
+      {error && !dialog && !resumeTarget && !stopTarget && (
         <div role="alert" className="schedule-dialog-error">
           <p>{error}</p>
         </div>
@@ -398,7 +461,14 @@ export function RoutinesScreen() {
             </div>
             <ol className="schedule-list">
               {items.map((routine) => (
-                <li key={routine.id}>
+                <li
+                  key={routine.id}
+                  ref={routine.id === asked ? askedRow : undefined}
+                  tabIndex={routine.id === asked ? -1 : undefined}
+                  className={
+                    routine.id === asked ? "routine-row--asked" : undefined
+                  }
+                >
                   <div className="routine-row">
                     <span
                       className="schedule-row__kind-icon"
@@ -427,7 +497,7 @@ export function RoutinesScreen() {
                       </div>
                       <p className="schedule-row__meta">
                         <span className="schedule-row__rhythm">
-                          <Icon name="refresh" />
+                          <Icon name="repeat" />
                           <span>{formatRoutineRhythm(routine)}</span>
                         </span>
                         <span>
@@ -470,6 +540,7 @@ export function RoutinesScreen() {
                           className="button--secondary"
                           disabled={busy}
                           onClick={() => {
+                            setError("");
                             setResumeTarget(routine);
                             setResumeDate(today);
                           }}
@@ -507,6 +578,7 @@ export function RoutinesScreen() {
                               type="button"
                               className="schedule-cancel-action"
                               onClick={() => {
+                                setError("");
                                 setStopTarget(routine);
                                 setStopKeepOpen(false);
                               }}
@@ -529,6 +601,17 @@ export function RoutinesScreen() {
             </ol>
           </section>
         ))
+      )}
+      {page && !loadError && page.items.length < page.total && (
+        <button
+          type="button"
+          className="button--secondary"
+          onClick={() => {
+            setPages(Math.ceil(page.items.length / PAGE) + 1);
+          }}
+        >
+          {t("routines.showMore")}
+        </button>
       )}
 
       {dialog && (
@@ -580,7 +663,9 @@ export function RoutinesScreen() {
           className="schedule-postpone-dialog"
           dismissOnBackdrop
           onClose={() => {
-            if (!busy) setResumeTarget(null);
+            if (busy) return;
+            setResumeTarget(null);
+            setError("");
           }}
         >
           <form
@@ -590,6 +675,11 @@ export function RoutinesScreen() {
             }}
           >
             <h3>{t("routines.resumeTitle", { title: resumeTarget.title })}</h3>
+            {error && (
+              <p role="alert" className="schedule-dialog-error">
+                {error}
+              </p>
+            )}
             <label className="field">
               {t("routines.resumeNextDate")}
               <input
@@ -608,6 +698,7 @@ export function RoutinesScreen() {
                 disabled={busy}
                 onClick={() => {
                   setResumeTarget(null);
+                  setError("");
                 }}
               >
                 {t("scheduleScreen.cancel")}
@@ -626,7 +717,9 @@ export function RoutinesScreen() {
           className="schedule-postpone-dialog"
           dismissOnBackdrop
           onClose={() => {
-            if (!busy) setStopTarget(null);
+            if (busy) return;
+            setStopTarget(null);
+            setError("");
           }}
         >
           <form
@@ -636,8 +729,13 @@ export function RoutinesScreen() {
             }}
           >
             <h3>{t("routines.stopTitle", { title: stopTarget.title })}</h3>
+            {error && (
+              <p role="alert" className="schedule-dialog-error">
+                {error}
+              </p>
+            )}
             {stopTarget.next_activity && (
-              <label className="setting-row__toggle">
+              <label className="schedule-check">
                 <input
                   type="checkbox"
                   checked={stopKeepOpen}
@@ -655,6 +753,7 @@ export function RoutinesScreen() {
                 disabled={busy}
                 onClick={() => {
                   setStopTarget(null);
+                  setError("");
                 }}
               >
                 {t("scheduleScreen.cancel")}

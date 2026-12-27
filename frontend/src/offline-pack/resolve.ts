@@ -427,57 +427,109 @@ async function scheduleRoutines(
   pack: PackReader,
   params: URLSearchParams,
 ): Promise<unknown> {
+  const today = params.get("today");
+  const rows = await pack.list("schedule/routines");
   if (
+    !today ||
+    !rows ||
     !only(
       params,
-      "today",
-      "state",
-      "activity_kind",
-      "target_kind",
-      "target_id",
-      "q",
-      "offset",
-      "limit",
+      ...["today", "state", "activity_kind", "target_kind", "target_id"],
+      ...["q", "offset", "limit"],
     )
   )
     return undefined;
-  const rows = await pack.list("schedule/routines");
-  if (!rows) return undefined;
   const states = params.getAll("state");
   const kinds = params.getAll("activity_kind");
-  const targetKinds = params.getAll("target_kind");
+  const targets = params.getAll("target_kind");
   const targetId = params.get("target_id");
-  const needle = (params.get("q") ?? "").trim().toLowerCase();
-  const filtered = rows.filter((row) => {
-    if (states.length && !states.includes(String(row.state))) return false;
-    if (kinds.length && !kinds.includes(String(row.activity_kind)))
-      return false;
-    const tgt = row.target as {
-      kind?: string;
-      id?: string;
-      label?: string;
-    } | null;
-    if (targetKinds.length && (!tgt || !targetKinds.includes(String(tgt.kind))))
-      return false;
-    if (targetId && tgt?.id !== targetId) return false;
-    if (needle) {
-      const hay = [row.title, row.notes, tgt?.label]
-        .filter((v): v is string => typeof v === "string")
-        .join(" ")
-        .toLowerCase();
-      if (!hay.includes(needle)) return false;
-    }
-    return true;
-  });
-  const offset = count(params, "offset", 0);
-  const limit = count(params, "limit", 50);
+  const q = params.get("q") ?? "";
+  const named = q.trim() ? await identitiesNamed(pack, q) : null;
+  const matching: Row[] = [];
+  for (const row of rows) {
+    const target = row.target as { kind: string; id: string } | null;
+    if (
+      (!states.length || states.includes(row.state as string)) &&
+      (!kinds.length || kinds.includes(row.activity_kind as string)) &&
+      (!targets.length || (target !== null && targets.includes(target.kind))) &&
+      (!targetId || target?.id === targetId) &&
+      (!named ||
+        contains(q, row.title, row.notes) ||
+        (target !== null && (await targetNamed(pack, target, q, named))))
+    )
+      matching.push(row);
+  }
+  const page = totalled(matching, params, 50) as { items: Row[] };
   return {
-    items: filtered.slice(offset, offset + limit),
-    total: filtered.length,
-    offset,
-    limit,
-    today: params.get("today") ?? "",
+    ...page,
+    items: page.items.map((row) => ({
+      ...row,
+      next_activity: row.next_activity
+        ? adaptToDay(row.next_activity, today)
+        : null,
+    })),
+    today,
   };
+}
+
+/** Identities whose botanical name or any common name contains the text. */
+async function identitiesNamed(
+  pack: PackReader,
+  q: string,
+): Promise<ReadonlySet<string>> {
+  const rows = (await pack.list("botanical-identities")) ?? [];
+  return new Set(
+    rows
+      .filter((row) =>
+        contains(
+          q,
+          row.scientific_name,
+          row.cultivar_name,
+          row.common_name,
+          ...((row.common_names as { name: string }[] | undefined) ?? []).map(
+            ({ name }) => name,
+          ),
+        ),
+      )
+      .map(({ id }) => id),
+  );
+}
+
+/** Where a schedulable record is kept, and the lot that carries its identity, if another does. */
+const TARGET_LISTS: Record<
+  string,
+  { list: ListName; lots?: { list: ListName; key: string } }
+> = {
+  plant: { list: "plants" },
+  plant_group: { list: "plant-groups" },
+  seed_lot: { list: "seed-lots" },
+  vegetative_lot: { list: "vegetative-lots" },
+  sowing: { list: "sowings", lots: { list: "seed-lots", key: "seed_lot_id" } },
+  propagation_attempt: {
+    list: "propagation-attempts",
+    lots: { list: "vegetative-lots", key: "vegetative_lot_id" },
+  },
+};
+
+/** A record matches by its own label or by the names of its botanical identity. */
+async function targetNamed(
+  pack: PackReader,
+  target: { kind: string; id: string; label?: string },
+  q: string,
+  named: ReadonlySet<string>,
+): Promise<boolean> {
+  if (target.kind === "botanical_identity") return named.has(target.id);
+  const kept = TARGET_LISTS[target.kind] as
+    (typeof TARGET_LISTS)[string] | undefined;
+  if (!kept) return contains(q, target.label);
+  const row = (await pack.list(kept.list))?.find(({ id }) => id === target.id);
+  if (contains(q, row?.label)) return true;
+  const carrier = kept.lots
+    ? (await pack.list(kept.lots.list))?.find(
+        ({ id }) => id === row?.[kept.lots?.key ?? ""],
+      )
+    : row;
+  return named.has(String(carrier?.botanical_identity_id));
 }
 
 async function schedule(
@@ -492,7 +544,7 @@ async function schedule(
     !only(
       params,
       ...["status", "window", "activity_kind", "target_kind", "target_id"],
-      ...["q", "due_from", "due_to", "today", "offset", "limit"],
+      ...["routine_id", "q", "due_from", "due_to", "today", "offset", "limit"],
     )
   )
     return undefined;
@@ -500,6 +552,7 @@ async function schedule(
   const kinds = params.getAll("activity_kind");
   const targets = params.getAll("target_kind");
   const targetId = params.get("target_id");
+  const routineId = params.get("routine_id");
   const [from, to] = [params.get("due_from"), params.get("due_to")];
   const q = params.get("q") ?? "";
   const week = dayAfter(today, 7);
@@ -514,6 +567,8 @@ async function schedule(
       (!kinds.length || kinds.includes(row.activity_kind as string)) &&
       (!targets.length || (target !== null && targets.includes(target.kind))) &&
       (!targetId || target?.id === targetId) &&
+      (!routineId ||
+        (row.routine as { id: string } | null)?.id === routineId) &&
       (!from || due >= from) &&
       (!to || due <= to) &&
       (!q.trim() || contains(q, row.title, row.notes)) &&
