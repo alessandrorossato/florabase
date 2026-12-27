@@ -217,11 +217,11 @@ function appendDateHashParams(hash: string, state: JournalState): string {
 }
 
 export function journalHash(state: JournalState): string {
+  const saved = savedJournalState(state);
   const base =
     state.scope === "all"
       ? historyHash(state)
-      : ((savedJournalState(state) &&
-          savedViewHash("events", 1, savedJournalState(state)!)) ??
+      : ((saved && savedViewHash("events", 1, saved)) ??
         `#/${directoryRoutes.events}`);
   return appendDateHashParams(base, state);
 }

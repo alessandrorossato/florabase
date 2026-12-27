@@ -241,8 +241,19 @@ export function careGroupHeading(
     ? t("group.plants", { count })
     : allGroups
       ? t("group.plantGroups", { count })
-      : t("group.records", { count });
-  return t(`group.${kind}`, { target });
+      : t("group.items", { count });
+  switch (kind) {
+    case "watering":
+      return t("group.watering", { target });
+    case "feeding":
+      return t("group.feeding", { target });
+    case "pruning":
+      return t("group.pruning", { target });
+    case "treatment":
+      return t("group.treatment", { target });
+    case "repotting":
+      return t("group.repotting", { target });
+  }
 }
 
 /** Matches EventJournal's own editability rule (Harvest-owned Events are already suppressed in History). */

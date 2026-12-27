@@ -24,11 +24,8 @@ import {
 } from "../bulk/careApi";
 import { ActivityChoices } from "../events/ActivityFilters";
 import { ActivityTools } from "../events/ActivityTools";
-import {
-  EventDialog,
-  EventEntryDialog,
-  eventDeleteErrorMessage,
-} from "../events/EventEntryDialog";
+import { EventDialog, EventEntryDialog } from "../events/EventEntryDialog";
+import { eventDeleteErrorMessage } from "../events/eventErrors";
 import {
   activityEyebrow,
   activityPageTitles,
@@ -874,7 +871,7 @@ export function JournalScreen() {
           targetId={editState.entry.primary.id}
           targetLabel={editState.entry.primary.label}
           locations={editState.locations}
-          onSaved={async () => {
+          onSaved={() => {
             setEditState(null);
             setNotice({ tone: "success", message: t("entry.saved") });
             setAttempt((value) => value + 1);

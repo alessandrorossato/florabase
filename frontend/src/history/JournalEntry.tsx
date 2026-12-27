@@ -276,7 +276,8 @@ export function JournalCareGroup({
   const visibleEntries = hasOverflow
     ? group.entries.slice(0, maxCollapsedNames)
     : group.entries;
-  const canUndo = actions.canWrite && Boolean(group.batchId);
+  const batchId = group.batchId;
+  const canUndo = actions.canWrite && Boolean(batchId);
   const menuLabel = t("entry.moreActions", { label: heading });
 
   return (
@@ -355,7 +356,7 @@ export function JournalCareGroup({
               >
                 {expanded ? t("group.hideEntries") : t("group.showEntries")}
               </button>
-              {canUndo && group.batchId && (
+              {canUndo && batchId && (
                 <>
                   <hr className="record-actions__divider" />
                   <button
@@ -363,7 +364,7 @@ export function JournalCareGroup({
                     role="menuitem"
                     className="record-actions__item record-actions__item--danger"
                     onClick={() => {
-                      onUndoBatch(group.batchId!, group, triggerRef.current);
+                      onUndoBatch(batchId, group, triggerRef.current);
                     }}
                   >
                     {t("group.undoBulkCare")}

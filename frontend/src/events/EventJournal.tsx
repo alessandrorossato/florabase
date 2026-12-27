@@ -44,11 +44,8 @@ import {
   entryRequestKind,
   hasEntryRequest,
 } from "./entryRequest";
-import {
-  EventDialog,
-  EventEntryDialog,
-  eventDeleteErrorMessage,
-} from "./EventEntryDialog";
+import { EventDialog, EventEntryDialog } from "./EventEntryDialog";
+import { eventDeleteErrorMessage } from "./eventErrors";
 import { useJournalReader } from "./journalReader";
 import { precisionGroups } from "../timeline/almanac";
 import { getT } from "../i18n";

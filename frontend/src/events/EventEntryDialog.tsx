@@ -136,22 +136,6 @@ function formFrom(event: EventResponse): EventFormState {
   };
 }
 
-export function eventDeleteErrorMessage(error: unknown): string {
-  const conflict = extractApiConflictDetail(error);
-  if (!conflict) return t("eventJournal.florabaseCouldNotDeleteThis");
-  if (conflict.code === "harvest_event_owned")
-    return t("eventJournal.thisEntryCannotBeDeletedHarvest");
-  if (conflict.code === "operation_event_requires_undo")
-    return t("eventJournal.thisEntryCannotBeDeletedOperation");
-  if (conflict.code === "event_retained_by_schedule")
-    return t("eventJournal.thisEntryCannotBeDeletedSchedule");
-  if (conflict.code === "event_has_photos")
-    return (
-      conflict.message ?? t("eventJournal.thisEntryCannotBeDeletedPhotos")
-    );
-  return conflict.message ?? t("eventJournal.thisEntryCannotBeDeleted");
-}
-
 export function EventDialog({
   title,
   onClose,
@@ -200,7 +184,10 @@ export function EventEntryDialog({
   onMove?: () => void;
   onTransfer?: (trigger: HTMLButtonElement | null) => void;
   harvestHref?: string;
-  onSaved: (result: { creating: boolean; waiting: boolean }) => Promise<void>;
+  onSaved: (result: {
+    creating: boolean;
+    waiting: boolean;
+  }) => Promise<void> | void;
   onClose: () => void;
 }) {
   const auth = useAuth();
@@ -363,11 +350,10 @@ export function EventEntryDialog({
         message:
           error instanceof ApiError && error.status === 422
             ? t("eventJournal.checkTheEntryDetailsAnd")
-            : conflict?.message
-              ? conflict.message
-              : lookOnly
+            : (conflict?.message ??
+              (lookOnly
                 ? tOffline("queue.saveFailed")
-                : t("eventJournal.florabaseCouldNotSaveOr"),
+                : t("eventJournal.florabaseCouldNotSaveOr"))),
       });
     }
   }

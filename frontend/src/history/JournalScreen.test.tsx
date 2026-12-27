@@ -544,9 +544,6 @@ test("editing inside an expanded care group saves via shared form and keeps page
       primary_photo: null,
       botanical_identity: {
         id: other,
-        scientific_name: "Hoya carnosa",
-        cultivar_name: null,
-        common_name: null,
         display_label: "Hoya carnosa",
       },
     },
@@ -790,7 +787,7 @@ test("quick line respects field-capture capability, read-only demo, and offline 
   // Offline mode (LookOnlyProvider + offline action saver): quick line works, Edit/Delete hidden.
   const user = userEvent.setup();
   const offlineOutbox = {
-    scope: { serverOrigin: "http://localhost", userId: id },
+    scope: { serverUrl: "http://localhost", userId: id },
     entries: [],
     waitingCount: 0,
     waitingDraftCount: 0,
