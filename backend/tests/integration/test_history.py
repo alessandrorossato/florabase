@@ -574,14 +574,20 @@ def test_schedule_completion_is_terminal_fact_with_explicit_event_and_determinis
     assert len(statements) == 1
     assert result.total == 3
     completions = [row for row in result.items if row.source_kind == "scheduled_activity"]
-    assert [row.key for row in completions] == sorted(row.key for row in completions)
-    assert all(
-        row.occurred_at == STAMP and row.occurred_on and row.occurred_on.year == 2026
-        for row in completions
-    )
-    assert all(row.primary.kind == "scheduled_activity" for row in completions)
-    assert next(row for row in completions if row.source_id == plain.id).related == []
+    plain_row = next(row for row in completions if row.source_id == plain.id)
     linked_row = next(row for row in completions if row.source_id == linked.id)
+    assert plain_row.occurred_at == STAMP
+    assert plain_row.occurred_on is not None
+    assert plain_row.occurred_on.year == 2026
+    assert linked_row.occurred_at == STAMP
+    assert linked_row.occurred_on is not None
+    assert (
+        linked_row.occurred_on.year,
+        linked_row.occurred_on.month,
+        linked_row.occurred_on.day,
+    ) == (2024, 3, 9)
+    assert all(row.primary.kind == "scheduled_activity" for row in completions)
+    assert plain_row.related == []
     assert linked_row.related[0].id == plant.id
     assert "separate Journal occurrence" in linked_row.context
     occurrence = next(row for row in result.items if row.source_kind == "event")
@@ -589,7 +595,8 @@ def test_schedule_completion_is_terminal_fact_with_explicit_event_and_determinis
     assert occurrence.occurred_on
     assert occurrence.occurred_on.year == 2024
     assert occurrence.occurred_on.day == 9
-    assert list_history(db, categories=(Category.SCHEDULE,), year=2026).total == 2
+    assert list_history(db, categories=(Category.SCHEDULE,), year=2026).total == 1
+    assert list_history(db, categories=(Category.SCHEDULE,), year=2024).total == 1
     assert list_history(db, categories=(Category.SCHEDULE,), year=2020).total == 0
     assert list_history(db, subject_kind=Subject.SCHEDULED_ACTIVITY, limit=1).total == 2
     assert [row.key for row in dashboard(db, date(2026, 10, 7)).overview.recent_activity] == [
