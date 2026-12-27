@@ -40,8 +40,8 @@ def base_revision(base: str) -> str:
     )
 
 
-def migration_head(sources: list[tuple[str, str]]) -> str:
-    revisions: set[str] = set()
+def migration_graph(sources: list[tuple[str, str]]) -> tuple[str, dict[str, tuple[str, ...]]]:
+    revisions: dict[str, tuple[str, ...]] = {}
     referenced: set[str] = set()
     for path, source in sources:
         values: dict[str, Any] = {}
@@ -61,13 +61,38 @@ def migration_head(sources: list[tuple[str, str]]) -> str:
         revision = values.get("revision")
         if not isinstance(revision, str) or not all(c.isalnum() or c == "_" for c in revision):
             raise ResourceError(f"invalid literal migration revision: {path}")
-        revisions.add(revision)
         parent = values.get("down_revision")
-        referenced.update([parent] if isinstance(parent, str) else parent or [])
-    heads = sorted(revisions - referenced)
+        parents = (
+            (parent,)
+            if isinstance(parent, str)
+            else tuple(parent)
+            if isinstance(parent, (list, tuple))
+            else ()
+        )
+        revisions[revision] = parents
+        referenced.update(parents)
+    heads = sorted(set(revisions) - referenced)
     if len(heads) != 1:
         raise ResourceError(f"expected one migration head, found {heads}")
-    return heads[0]
+    return heads[0], revisions
+
+
+def migration_head(sources: list[tuple[str, str]]) -> str:
+    head, _ = migration_graph(sources)
+    return head
+
+
+def migration_ancestors(sources: list[tuple[str, str]]) -> tuple[str, set[str]]:
+    head, revisions = migration_graph(sources)
+    ancestors: set[str] = set()
+    stack = [head]
+    while stack:
+        current = stack.pop()
+        if current in ancestors or current not in revisions:
+            continue
+        ancestors.add(current)
+        stack.extend(revisions[current])
+    return head, ancestors
 
 
 def expected_migration_evidence(base: str) -> dict[str, Any]:

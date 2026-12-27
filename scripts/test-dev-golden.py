@@ -68,6 +68,8 @@ class DevGoldenTests(unittest.TestCase):
                 ),
                 patch.object(golden, "dev_golden_pending", return_value=pending),
                 patch.object(golden, "machine_lock", side_effect=lambda *_: nullcontext()),
+                # Real slots would fail this test while two FULL gates run on the machine.
+                patch.object(golden, "full_capacity", side_effect=lambda *_: nullcontext()),
                 patch.object(golden, "DevGolden") as target,
             ):
                 self.assertEqual(golden.main(), 0)

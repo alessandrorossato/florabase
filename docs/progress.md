@@ -2,6 +2,22 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-27 — Updates that skip releases
+
+- On `feat/multi-release-upgrade` (Neon) and `feat/multi-release-upgrade-2` (review) from main `730c59ac`; no migration.
+  `backend/alembic/release-upgrade-from.json` now also declares `oldest_supported` (`0.1.0-beta.18`, revision
+  `20261224_0066`, shared with beta.17). `release_schema deploy` accepts any revision from there to the image head,
+  names the dump after the revision it found, and upgrades in one transaction (ADR 0008 amendment).
+- `alembic/env.py` settles deferred constraints after each migration: without it, a migration that updates rows and a
+  later one that alters the same table fail with "pending trigger events" in a single transaction.
+- The release check requires the oldest release to have a tag, the same Alembic head as that tag, and a place in the
+  current history. `make release-set-version` keeps the value: **change it by hand at the migration squash**.
+- Independent review: the 16 upgrade tests on PostgreSQL 19 repeated, also joined with batch `beta20-a`; without the
+  hook and without the floor three of them fail, as they should. Corrected here: the refusal and the guide sent databases older
+  than `20261224_0066` to a release that would refuse them too, and the formatting of two files.
+- Reported by the implementer: the local release rehearsal, with a published beta.18 updated directly to the candidate.
+  Not covered: linux/arm64, a real NAS.
+
 ## 2026-12-27 — `SHELL-NAV-002`: no side panel on Overview pages, a shorter one elsewhere
 
 - On `feat/shell-nav-002` from main `fb488edd` (frontend only; no backend, schema or migration change; Today untouched).
