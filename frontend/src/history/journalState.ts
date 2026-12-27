@@ -17,11 +17,7 @@ import {
 } from "../saved-views/state";
 
 export type DatePreset =
-  | "all"
-  | "this_month"
-  | "last_3_months"
-  | "this_year"
-  | "custom";
+  "all" | "this_month" | "last_3_months" | "this_year" | "custom";
 
 export interface JournalDateFilter {
   datePreset: DatePreset;

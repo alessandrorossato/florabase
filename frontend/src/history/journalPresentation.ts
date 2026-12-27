@@ -137,11 +137,7 @@ export function dayGroups(entries: HistoryEntry[], today = localDay()) {
 }
 
 export type CareGroupKind =
-  | "watering"
-  | "feeding"
-  | "pruning"
-  | "treatment"
-  | "repotting";
+  "watering" | "feeding" | "pruning" | "treatment" | "repotting";
 
 const CARE_GROUP_KINDS = new Set<string>([
   "watering",
@@ -180,8 +176,10 @@ function isGroupableCareEntry(entry: HistoryEntry): boolean {
  */
 export function groupDayEntries(entries: HistoryEntry[]): DayRow[] {
   const buckets = new Map<string, HistoryEntry[]>();
-  const order: ({ type: "single"; entry: HistoryEntry } | { type: "bucket"; bucketKey: string })[] =
-    [];
+  const order: (
+    | { type: "single"; entry: HistoryEntry }
+    | { type: "bucket"; bucketKey: string }
+  )[] = [];
 
   for (const entry of entries) {
     if (!isGroupableCareEntry(entry)) {

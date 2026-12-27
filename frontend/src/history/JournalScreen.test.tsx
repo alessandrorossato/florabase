@@ -496,7 +496,12 @@ test("same-day care entries group on the loaded page, show Show all past six, an
     entry({ key: "a", subtype: "watering", notes: null, photo_of: "entry" }),
     entry({ key: "b", subtype: "watering", notes: null, photo_of: "record" }),
     entry({ key: "c", subtype: "watering", notes: null, status: "applied" }),
-    entry({ key: "d", subtype: "watering", notes: null, context: "Stage: In flower" }),
+    entry({
+      key: "d",
+      subtype: "watering",
+      notes: null,
+      context: "Stage: In flower",
+    }),
     entry({ key: "e", subtype: "watering", notes: null }),
   ]);
   // Only b and e group together; a (own photo), c (status), d (context) stay separate.
@@ -632,7 +637,10 @@ test("entry menu shows Edit, Plan a follow-up, Open, Delete according to entry r
   expect(screen.getByRole("menuitem", { name: "Edit entry" })).toBeVisible();
   expect(
     screen.getByRole("menuitem", { name: "Plan a follow-up" }),
-  ).toHaveAttribute("href", `#/schedule?target_kind=plant&target_id=${id}&action=create`);
+  ).toHaveAttribute(
+    "href",
+    `#/schedule?target_kind=plant&target_id=${id}&action=create`,
+  );
   expect(
     screen.getByRole("menuitem", { name: "Open the plant" }),
   ).toHaveAttribute("href", `#/plants/${id}?tab=events`);

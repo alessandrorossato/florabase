@@ -14,8 +14,6 @@ export function eventDeleteErrorMessage(error: unknown): string {
   if (conflict.code === "event_retained_by_schedule")
     return t("eventJournal.thisEntryCannotBeDeletedSchedule");
   if (conflict.code === "event_has_photos")
-    return (
-      conflict.message ?? t("eventJournal.thisEntryCannotBeDeletedPhotos")
-    );
+    return conflict.message ?? t("eventJournal.thisEntryCannotBeDeletedPhotos");
   return conflict.message ?? t("eventJournal.thisEntryCannotBeDeleted");
 }

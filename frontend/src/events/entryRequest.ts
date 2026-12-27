@@ -43,7 +43,9 @@ export function hasEntryRequest(hash = window.location.hash): boolean {
   return split(hash)[1].get(param) === "new";
 }
 
-export function entryRequestKind(hash = window.location.hash): EventKind | null {
+export function entryRequestKind(
+  hash = window.location.hash,
+): EventKind | null {
   const params = split(hash)[1];
   return parseRequestKind(params.get(kindParam));
 }

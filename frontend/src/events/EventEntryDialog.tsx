@@ -28,7 +28,11 @@ import {
   type EventResponse,
   type EventTargetKind,
 } from "./api";
-import { phenophaseKinds, phenophaseLabels, type Phenophase } from "./eventData";
+import {
+  phenophaseKinds,
+  phenophaseLabels,
+  type Phenophase,
+} from "./eventData";
 import { eventKindLabels } from "./eventKindLabels";
 import { OccurrenceDateChoice, type DateChoice } from "./OccurrenceDateChoice";
 
@@ -412,8 +416,7 @@ export function EventEntryDialog({
               >
                 {createCareKinds
                   .filter(
-                    (kind) =>
-                      kind !== "measurement" || targetKind === "plant",
+                    (kind) => kind !== "measurement" || targetKind === "plant",
                   )
                   .map((kind) => (
                     <option value={kind} key={kind}>
@@ -497,8 +500,7 @@ export function EventEntryDialog({
                 disabled={pending}
                 onChange={(event) => {
                   const phenophase = event.currentTarget.value as
-                    | Phenophase
-                    | "";
+                    Phenophase | "";
                   setForm((current) => ({
                     ...current,
                     phenophase,
@@ -553,9 +555,7 @@ export function EventEntryDialog({
             value={form.occurredOn}
             disabled={pending}
             // A new entry preselects Today (decision D1); a stored entry keeps its own.
-            initialChoice={
-              editor === "create" ? newEntryDateChoice : "unknown"
-            }
+            initialChoice={editor === "create" ? newEntryDateChoice : "unknown"}
             unknownUnavailable={
               form.kind === "measurement"
                 ? t("eventJournal.aHeightNeedsADate")
@@ -711,8 +711,7 @@ export function EventEntryDialog({
           {editor === "create" && lifecycleKinds.has(form.kind) && (
             <p className="notice event-effect">
               {t("eventJournal.creatingThisEntryAlsoChangesThe", {
-                localeLowerCase:
-                  eventKindLabels[form.kind].toLocaleLowerCase(),
+                localeLowerCase: eventKindLabels[form.kind].toLocaleLowerCase(),
               })}
             </p>
           )}
