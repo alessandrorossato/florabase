@@ -32,7 +32,7 @@ class FakeOffscreenCanvas {
       }),
     };
   }
-  convertToBlob({ type }: { type: string; quality?: number }) {
+  convertToBlob({ type }: { type: string }) {
     return Promise.resolve(new Blob(["encoded"], { type }));
   }
 }
