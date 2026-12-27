@@ -13,6 +13,8 @@
   replaced them with an empty note.
 - PostgreSQL packaging revision `florabase.4`, because the conversion must accept `20261227_0069` and
   `20261227_0070`: two equal captures on native amd64 and arm64 runners.
+- The first FULL stopped at 89.97% unit coverage (90% required). Unit tests now cover the rules for changing, pausing,
+  resuming, skipping and stopping a routine and far dates: 90.07%.
 - Left open: when a completion with a note reached the server but its answer was lost, the phone sends it again and says
   that the entry was not added, although it was.
 - Not covered: a real Android phone, a beta.19 app against this server. `SCHEDULE-003` is `best-effort`; for operator review.

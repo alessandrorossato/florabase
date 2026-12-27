@@ -6,7 +6,9 @@ from typing import Any
 import pytest
 
 from florabase.schedule.recurrence import (
+    RoutineCountsFrom,
     RoutineRule,
+    RoutineUnit,
     expected_occurrences,
     next_occurrence,
 )
@@ -1230,3 +1232,112 @@ def test_schedule_service_cancel_refusal_and_get_routine_unit(
     reopened = service.undo_complete(db, done_a.id, 2)
     assert reopened.status == "planned"
     assert ended_r.state == "active"
+
+
+@pytest.mark.parametrize("unit", ["month", "year"])
+def test_a_plan_done_late_moves_to_the_first_date_after_the_day_done(unit: RoutineUnit) -> None:
+    planned = date(2024, 2, 29)
+    done = date(2027, 2, 28)
+    found = next_occurrence(
+        every=1,
+        unit=unit,
+        counts_from="planned",
+        months=None,
+        ends_on=None,
+        anchor_day=29,
+        planned_for=planned,
+        done_on=done,
+    )
+    # The 29th keeps its place where the month has one, and the last day stands in for it.
+    assert found == (date(2027, 3, 29) if unit == "month" else date(2028, 2, 29))
+
+
+@pytest.mark.parametrize("months", [None, (12,)])
+@pytest.mark.parametrize("counts_from", ["done", "planned"])
+@pytest.mark.parametrize("unit", ["day", "week", "month", "year"])
+def test_a_routine_ends_at_the_last_day_of_the_calendar(
+    unit: RoutineUnit, counts_from: RoutineCountsFrom, months: tuple[int, ...] | None
+) -> None:
+    assert (
+        next_occurrence(
+            every=999,
+            unit=unit,
+            counts_from=counts_from,
+            months=months,
+            ends_on=None,
+            anchor_day=31,
+            planned_for=date(9999, 12, 31),
+            done_on=date(9999, 12, 31),
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize("counts_from", ["done", "planned"])
+@pytest.mark.parametrize("unit", ["day", "week", "month", "year"])
+def test_a_far_range_shows_the_dates_reached_one_step_at_a_time(
+    unit: RoutineUnit, counts_from: RoutineCountsFrom
+) -> None:
+    rule = RoutineRule(
+        every=2, unit=unit, counts_from=counts_from, months=None, ends_on=None, anchor_day=31
+    )
+    start = date(2026, 1, 31)
+    first, last = date(2046, 1, 1), date(2048, 12, 31)
+    stepped: list[date] = []
+    current = start
+    while current <= last:
+        following = next_occurrence(
+            every=rule.every,
+            unit=rule.unit,
+            counts_from=rule.counts_from,
+            months=None,
+            ends_on=None,
+            anchor_day=rule.anchor_day,
+            planned_for=current,
+            done_on=current,
+        )
+        assert following is not None
+        current = following
+        if first <= current <= last:
+            stepped.append(current)
+    dates, capped = expected_occurrences(
+        rule=rule,
+        open_due_on=start,
+        open_planned_for=start,
+        today=start,
+        range_from=first,
+        range_to=last,
+        limit=2000,
+    )
+    assert (dates, capped) == (stepped, False)
+    assert dates
+
+
+def test_no_dates_are_expected_outside_the_range_or_after_the_end() -> None:
+    day = date(2026, 5, 1)
+
+    def expected(range_from: date, range_to: date, limit: int = 5) -> tuple[list[date], bool]:
+        return expected_occurrences(
+            rule=RoutineRule(
+                every=1,
+                unit="day",
+                counts_from="done",
+                months=None,
+                ends_on=date(2026, 5, 10),
+                anchor_day=1,
+            ),
+            open_due_on=day,
+            open_planned_for=day,
+            today=day,
+            range_from=range_from,
+            range_to=range_to,
+            limit=limit,
+        )
+
+    assert expected(date(2026, 5, 9), date(2026, 5, 8)) == ([], False)
+    assert expected(date(2026, 5, 11), date(2026, 5, 20)) == ([], False)
+    assert expected(date(2026, 5, 2), date(2026, 5, 20), limit=0) == ([], False)
+    assert expected(date(2026, 5, 9), date(2026, 5, 20)) == (
+        [date(2026, 5, 9), date(2026, 5, 10)],
+        False,
+    )
