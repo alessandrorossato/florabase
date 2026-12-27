@@ -14323,9 +14323,14 @@
             },
             "title": "Summaries",
             "type": "array"
+          },
+          "wfo_id": {
+            "title": "Wfo Id",
+            "type": "string"
           }
         },
         "required": [
+          "wfo_id",
           "rank",
           "scientific_name",
           "asked",
@@ -30177,6 +30182,85 @@
         "title": "Taxon",
         "type": "object"
       },
+      "TaxonArticlePut": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z]{2,3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          }
+        },
+        "title": "TaxonArticlePut",
+        "type": "object"
+      },
+      "TaxonArticleResponse": {
+        "additionalProperties": false,
+        "description": "Saved Wikipedia article for a taxon; same shape as SpeciesArticleResponse without choice.",
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ArticleGroupResponse"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "introduction": {
+            "title": "Introduction",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "licence_label": {
+            "title": "Licence Label",
+            "type": "string"
+          },
+          "licence_url": {
+            "title": "Licence Url",
+            "type": "string"
+          },
+          "retrieved_at": {
+            "format": "date-time",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "revision_at": {
+            "format": "date-time",
+            "title": "Revision At",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "title",
+          "source_url",
+          "licence_label",
+          "licence_url",
+          "revision_at",
+          "retrieved_at",
+          "introduction",
+          "groups"
+        ],
+        "title": "TaxonArticleResponse",
+        "type": "object"
+      },
       "TaxonCandidate": {
         "properties": {
           "accepted_external_id": {
@@ -30356,6 +30440,230 @@
         "title": "TaxonCandidate",
         "type": "object"
       },
+      "TaxonDetailResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "article": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxonArticleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asked_languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Asked Languages",
+            "type": "array"
+          },
+          "authorship": {
+            "title": "Authorship",
+            "type": "string"
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonGroupSummaryResponse"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonIdentitySummaryResponse"
+            },
+            "title": "Identities",
+            "type": "array"
+          },
+          "identity_count": {
+            "title": "Identity Count",
+            "type": "integer"
+          },
+          "in_collection_tree": {
+            "title": "In Collection Tree",
+            "type": "boolean"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "other_articles": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonArticleResponse"
+            },
+            "title": "Other Articles",
+            "type": "array"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonPathItemResponse"
+            },
+            "title": "Path",
+            "type": "array"
+          },
+          "rank": {
+            "enum": [
+              "order",
+              "family",
+              "genus"
+            ],
+            "title": "Rank",
+            "type": "string"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          },
+          "siblings": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonGroupSummaryResponse"
+            },
+            "title": "Siblings",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/WfoMetadata"
+          },
+          "summaries": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonSummaryResponse"
+            },
+            "title": "Summaries",
+            "type": "array"
+          },
+          "wfo_id": {
+            "title": "Wfo Id",
+            "type": "string"
+          },
+          "wikipedia_status": {
+            "enum": [
+              "ready",
+              "online_disabled",
+              "source_disabled"
+            ],
+            "title": "Wikipedia Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wfo_id",
+          "scientific_name",
+          "authorship",
+          "rank",
+          "path",
+          "in_collection_tree",
+          "identity_count",
+          "children",
+          "identities",
+          "siblings",
+          "article",
+          "other_articles",
+          "languages",
+          "asked_languages",
+          "summaries",
+          "wikipedia_status",
+          "source"
+        ],
+        "title": "TaxonDetailResponse",
+        "type": "object"
+      },
+      "TaxonGroupSummaryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonIdentitySummaryResponse"
+            },
+            "title": "Identities",
+            "type": "array"
+          },
+          "identity_count": {
+            "title": "Identity Count",
+            "type": "integer"
+          },
+          "rank": {
+            "enum": [
+              "order",
+              "family",
+              "genus"
+            ],
+            "title": "Rank",
+            "type": "string"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          },
+          "wfo_id": {
+            "title": "Wfo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wfo_id",
+          "scientific_name",
+          "rank",
+          "identity_count",
+          "identities"
+        ],
+        "title": "TaxonGroupSummaryResponse",
+        "type": "object"
+      },
+      "TaxonIdentitySummaryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "common_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Common Name"
+          },
+          "cultivar_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cultivar Name"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scientific_name",
+          "cultivar_name",
+          "common_name",
+          "display_label"
+        ],
+        "title": "TaxonIdentitySummaryResponse",
+        "type": "object"
+      },
       "TaxonMatch": {
         "additionalProperties": false,
         "description": "A search result. Never stored: ``Taxon`` is the frozen evidence of a confirmed link.",
@@ -30426,6 +30734,35 @@
           "reviewed"
         ],
         "title": "TaxonMatch",
+        "type": "object"
+      },
+      "TaxonPathItemResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "rank": {
+            "enum": [
+              "order",
+              "family",
+              "genus"
+            ],
+            "title": "Rank",
+            "type": "string"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          },
+          "wfo_id": {
+            "title": "Wfo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wfo_id",
+          "scientific_name",
+          "rank"
+        ],
+        "title": "TaxonPathItemResponse",
         "type": "object"
       },
       "TaxonSearchResponse": {
@@ -59601,6 +59938,162 @@
         "summary": "System References",
         "tags": [
           "system"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/taxa/{wfo_id}": {
+      "get": {
+        "operationId": "getTaxon",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wfo_id",
+            "required": true,
+            "schema": {
+              "title": "Wfo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Taxon not in the owner's collection"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "description": "WFO taxonomy source unavailable"
+          }
+        },
+        "summary": "Read Taxon",
+        "tags": [
+          "taxonomy"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/taxa/{wfo_id}/article": {
+      "put": {
+        "operationId": "putTaxonArticle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wfo_id",
+            "required": true,
+            "schema": {
+              "title": "Wfo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxonArticlePut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Taxon not in the owner's collection"
+          },
+          "409": {
+            "description": "The article cannot be fetched"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "description": "WFO taxonomy source or Wikipedia unavailable"
+          }
+        },
+        "summary": "Put Taxon Article Route",
+        "tags": [
+          "taxonomy"
         ],
         "x-florabase-stability": "internal"
       }

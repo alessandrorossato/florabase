@@ -25,6 +25,7 @@ from florabase.species_articles.model import (
     IdentityArticle,
     IdentityNotes,
     SpeciesArticle,
+    TaxonArticle,
 )
 from florabase.species_articles.parser import ArticleSection, clean_text, group_sections
 from florabase.species_articles.schemas import (
@@ -34,6 +35,7 @@ from florabase.species_articles.schemas import (
     IdentityNotesResponse,
     LineageTaxonResponse,
     SpeciesArticleResponse,
+    TaxonArticleResponse,
     TaxonSummaryResponse,
 )
 
@@ -205,11 +207,10 @@ def reuse_article(
     return article
 
 
-def save_article(
-    database: Session, reader: ArticleReader, fetched: FetchedArticle, *, retrieved_at: datetime
-) -> None:
-    """Store the article, or its new version, and make the identity read it."""
-    lock_articles(database)
+def upsert_species_article(
+    database: Session, fetched: FetchedArticle, *, retrieved_at: datetime
+) -> SpeciesArticle:
+    """Insert or update one Wikipedia article; the caller holds the article lock."""
     values = {
         "title": fetched.title,
         "revision_id": fetched.revision_id,
@@ -224,7 +225,7 @@ def save_article(
             for section in fetched.sections
         ],
     }
-    article = database.scalars(
+    return database.scalars(
         insert(SpeciesArticle)
         .values(id=uuid7(), language=fetched.language, page_id=fetched.page_id, **values)
         .on_conflict_do_update(
@@ -233,6 +234,14 @@ def save_article(
         .returning(SpeciesArticle),
         execution_options={"populate_existing": True},
     ).one()
+
+
+def save_article(
+    database: Session, reader: ArticleReader, fetched: FetchedArticle, *, retrieved_at: datetime
+) -> None:
+    """Store the article, or its new version, and make the identity read it."""
+    lock_articles(database)
+    article = upsert_species_article(database, fetched, retrieved_at=retrieved_at)
     link_article(database, reader, article)
 
 
@@ -289,7 +298,7 @@ def remove_chosen_article(database: Session, identity_id: UUID, language: str) -
 
 
 def delete_unread_articles(database: Session) -> None:
-    """Remove articles that no identity points to any more."""
+    """Remove articles that neither an identity nor a taxon points to any more."""
     lock_articles(database)
     _delete_unread(database)
 
@@ -297,7 +306,10 @@ def delete_unread_articles(database: Session) -> None:
 def _delete_unread(database: Session) -> None:
     database.execute(
         delete(SpeciesArticle)
-        .where(~exists().where(IdentityArticle.article_id == SpeciesArticle.id))
+        .where(
+            ~exists().where(IdentityArticle.article_id == SpeciesArticle.id),
+            ~exists().where(TaxonArticle.article_id == SpeciesArticle.id),
+        )
         .execution_options(synchronize_session=False)
     )
 
@@ -343,6 +355,36 @@ def _articles_for(
     }
 
 
+def _article_groups(article: SpeciesArticle) -> list[ArticleGroupResponse]:
+    return [
+        ArticleGroupResponse(
+            key=group.key,
+            health_caution=group.health_caution,
+            sections=[
+                ArticleSectionResponse(
+                    heading=section.heading, depth=section.depth, text=section.text
+                )
+                for section in group.sections
+            ],
+        )
+        for group in group_sections(_stored_sections(article), language=article.language)
+    ]
+
+
+def taxon_article_response(article: SpeciesArticle) -> TaxonArticleResponse:
+    return TaxonArticleResponse(
+        language=article.language,
+        title=article.title,
+        source_url=article.source_url,
+        licence_label=article.licence_label,
+        licence_url=article.licence_url,
+        revision_at=article.revision_at,
+        retrieved_at=article.retrieved_at,
+        introduction=clean_text(article.lead),
+        groups=_article_groups(article),
+    )
+
+
 def _article_response(article: SpeciesArticle, chosen: bool) -> SpeciesArticleResponse:
     return SpeciesArticleResponse(
         language=article.language,
@@ -354,19 +396,7 @@ def _article_response(article: SpeciesArticle, chosen: bool) -> SpeciesArticleRe
         revision_at=article.revision_at,
         retrieved_at=article.retrieved_at,
         introduction=clean_text(article.lead),
-        groups=[
-            ArticleGroupResponse(
-                key=group.key,
-                health_caution=group.health_caution,
-                sections=[
-                    ArticleSectionResponse(
-                        heading=section.heading, depth=section.depth, text=section.text
-                    )
-                    for section in group.sections
-                ],
-            )
-            for group in group_sections(_stored_sections(article), language=article.language)
-        ],
+        groups=_article_groups(article),
     )
 
 
@@ -443,6 +473,7 @@ def _about(
         ],
         lineage=[
             LineageTaxonResponse(
+                wfo_id=wfo_id,
                 rank=rank,
                 scientific_name=name,
                 asked=asked,
@@ -459,7 +490,7 @@ def _about(
                     if row.title and row.text and row.source_url
                 ],
             )
-            for rank, name, asked, summaries in lineage
+            for wfo_id, rank, name, asked, summaries in lineage
         ],
         species_level=identity.cultivar_name is not None,
         notes=_notes_response(notes),

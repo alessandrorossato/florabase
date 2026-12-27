@@ -700,12 +700,14 @@ test("ENRICHMENT-009 explains order, family and genus in the language being read
       other_articles: [english],
       lineage: [
         {
+          wfo_id: "wfo-9000000100",
           rank: "order",
           scientific_name: "Ericales",
           asked: true,
           summaries: [],
         },
         {
+          wfo_id: "wfo-7000000215",
           rank: "family",
           scientific_name: "Ericaceae",
           asked: true,
@@ -715,6 +717,7 @@ test("ENRICHMENT-009 explains order, family and genus in the language being read
           ],
         },
         {
+          wfo_id: "wfo-4000002821",
           rank: "genus",
           scientific_name: "Arbutus",
           asked: false,
@@ -902,6 +905,7 @@ test("ENRICHMENT-010 orders switch buttons by setting then other, and sets dir=a
       available_languages: ["de"],
       lineage: [
         {
+          wfo_id: "wfo-7000000215",
           rank: "family",
           scientific_name: "Ericaceae",
           asked: true,

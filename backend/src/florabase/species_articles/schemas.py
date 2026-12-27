@@ -1,4 +1,6 @@
 from datetime import datetime
+from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -6,6 +8,7 @@ from florabase.botanical_profiles.schemas import normalize_profile_text
 from florabase.species_articles.lineage import LineageRank
 from florabase.species_articles.model import MAX_NOTES_LENGTH
 from florabase.species_articles.parser import ArticleGroupKey
+from florabase.taxonomy.source import WfoMetadata
 
 
 class ArticleSectionResponse(BaseModel):
@@ -65,6 +68,7 @@ class TaxonSummaryResponse(BaseModel):
 class LineageTaxonResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    wfo_id: str
     rank: LineageRank
     scientific_name: str
     # Whether Wikipedia was asked in every configured language. If not, no summary means nothing.
@@ -108,3 +112,79 @@ class IdentityNotesPut(BaseModel):
     @classmethod
     def normalize_text(cls, value: object) -> object:
         return normalize_profile_text(value) if isinstance(value, str) else value
+
+
+class TaxonPathItemResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    wfo_id: str
+    scientific_name: str
+    rank: LineageRank
+
+
+class TaxonIdentitySummaryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    scientific_name: str
+    cultivar_name: str | None
+    common_name: str | None
+    display_label: str
+
+
+class TaxonGroupSummaryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    wfo_id: str
+    scientific_name: str
+    rank: LineageRank
+    identity_count: int
+    identities: list[TaxonIdentitySummaryResponse]
+
+
+class TaxonArticleResponse(BaseModel):
+    """Saved Wikipedia article for a taxon; same shape as SpeciesArticleResponse without choice."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    language: str
+    title: str
+    source_url: str
+    licence_label: str
+    licence_url: str
+    revision_at: datetime
+    retrieved_at: datetime
+    introduction: str
+    groups: list[ArticleGroupResponse]
+
+
+WikipediaAvailability = Literal["ready", "online_disabled", "source_disabled"]
+
+
+class TaxonDetailResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    wfo_id: str
+    scientific_name: str
+    authorship: str
+    rank: LineageRank
+    path: list[TaxonPathItemResponse]
+    in_collection_tree: bool
+    identity_count: int
+    children: list[TaxonGroupSummaryResponse]
+    identities: list[TaxonIdentitySummaryResponse]
+    siblings: list[TaxonGroupSummaryResponse]
+    article: TaxonArticleResponse | None
+    other_articles: list[TaxonArticleResponse]
+    languages: list[str]
+    asked_languages: list[str]
+    summaries: list[TaxonSummaryResponse]
+    wikipedia_status: WikipediaAvailability
+    source: WfoMetadata
+
+
+class TaxonArticlePut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Optional configured language to fetch; null fetches every configured language.
+    language: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")

@@ -30,6 +30,7 @@ WIKIDATA_API_URL = "https://www.wikidata.org/w/api.php"
 _SUMMARY_LOCK = (1179406162, 10)
 
 _WFO_ID_RE = re.compile(r"^wfo-[0-9]{10}$")
+WFO_ID_RE = _WFO_ID_RE
 _ITEM_RE = re.compile(r"^Q[1-9][0-9]*$")
 # What is left of a pronunciation once Wikipedia has dropped its sounds: "( or )", "()".
 _EMPTY_BRACKETS_RE = re.compile(r"\s*\((?:\s|or|o|,|;)*\)")
@@ -162,6 +163,9 @@ def _titles_by_taxon(
                 if isinstance(link, dict) and isinstance(link.get("title"), str)
             }
     return titles
+
+
+titles_by_taxon = _titles_by_taxon
 
 
 def _openings(
@@ -304,13 +308,13 @@ def save_openings(
         )
 
 
-type LineageSummary = tuple[LineageRank, str, bool, list[TaxonSummary]]
+type LineageSummary = tuple[str, LineageRank, str, bool, list[TaxonSummary]]
 
 
 def lineages_with_summaries(
     database: Session, identities: Sequence[BotanicalIdentity], languages: Sequence[str]
 ) -> dict[UUID, list[LineageSummary]]:
-    """Rank, name, whether every language was asked, and the summaries in the languages' order.
+    """WFO id, rank, name, whether every language was asked, and the summaries in order.
 
     Per identity; empty when none of its taxa has a summary.
     """
@@ -337,6 +341,7 @@ def lineages_with_summaries(
     return {
         identity_id: [
             (
+                taxon.source_taxon_id,
                 cast(LineageRank, taxon.rank.casefold()),
                 taxon.scientific_name,
                 asked.get(taxon.source_taxon_id, set()).issuperset(languages),

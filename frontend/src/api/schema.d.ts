@@ -4506,6 +4506,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/taxa/{wfo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Taxon */
+        get: operations["getTaxon"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/taxa/{wfo_id}/article": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Taxon Article Route */
+        put: operations["putTaxonArticle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/taxonomy/recheck/apply": {
         parameters: {
             query?: never;
@@ -9315,6 +9349,8 @@ export interface components {
             scientific_name: string;
             /** Summaries */
             summaries: components["schemas"]["TaxonSummaryResponse"][];
+            /** Wfo Id */
+            wfo_id: string;
         };
         /** LinkCreate */
         LinkCreate: {
@@ -14263,6 +14299,41 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** TaxonArticlePut */
+        TaxonArticlePut: {
+            /** Language */
+            language?: string | null;
+        };
+        /**
+         * TaxonArticleResponse
+         * @description Saved Wikipedia article for a taxon; same shape as SpeciesArticleResponse without choice.
+         */
+        TaxonArticleResponse: {
+            /** Groups */
+            groups: components["schemas"]["ArticleGroupResponse"][];
+            /** Introduction */
+            introduction: string;
+            /** Language */
+            language: string;
+            /** Licence Label */
+            licence_label: string;
+            /** Licence Url */
+            licence_url: string;
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /**
+             * Revision At
+             * Format: date-time
+             */
+            revision_at: string;
+            /** Source Url */
+            source_url: string;
+            /** Title */
+            title: string;
+        };
         /** TaxonCandidate */
         TaxonCandidate: {
             /** Accepted External Id */
@@ -14300,6 +14371,79 @@ export interface components {
             /** Taxonomic Status */
             taxonomic_status?: string | null;
         };
+        /** TaxonDetailResponse */
+        TaxonDetailResponse: {
+            article: components["schemas"]["TaxonArticleResponse"] | null;
+            /** Asked Languages */
+            asked_languages: string[];
+            /** Authorship */
+            authorship: string;
+            /** Children */
+            children: components["schemas"]["TaxonGroupSummaryResponse"][];
+            /** Identities */
+            identities: components["schemas"]["TaxonIdentitySummaryResponse"][];
+            /** Identity Count */
+            identity_count: number;
+            /** In Collection Tree */
+            in_collection_tree: boolean;
+            /** Languages */
+            languages: string[];
+            /** Other Articles */
+            other_articles: components["schemas"]["TaxonArticleResponse"][];
+            /** Path */
+            path: components["schemas"]["TaxonPathItemResponse"][];
+            /**
+             * Rank
+             * @enum {string}
+             */
+            rank: "order" | "family" | "genus";
+            /** Scientific Name */
+            scientific_name: string;
+            /** Siblings */
+            siblings: components["schemas"]["TaxonGroupSummaryResponse"][];
+            source: components["schemas"]["WfoMetadata"];
+            /** Summaries */
+            summaries: components["schemas"]["TaxonSummaryResponse"][];
+            /** Wfo Id */
+            wfo_id: string;
+            /**
+             * Wikipedia Status
+             * @enum {string}
+             */
+            wikipedia_status: "ready" | "online_disabled" | "source_disabled";
+        };
+        /** TaxonGroupSummaryResponse */
+        TaxonGroupSummaryResponse: {
+            /** Identities */
+            identities: components["schemas"]["TaxonIdentitySummaryResponse"][];
+            /** Identity Count */
+            identity_count: number;
+            /**
+             * Rank
+             * @enum {string}
+             */
+            rank: "order" | "family" | "genus";
+            /** Scientific Name */
+            scientific_name: string;
+            /** Wfo Id */
+            wfo_id: string;
+        };
+        /** TaxonIdentitySummaryResponse */
+        TaxonIdentitySummaryResponse: {
+            /** Common Name */
+            common_name: string | null;
+            /** Cultivar Name */
+            cultivar_name: string | null;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Scientific Name */
+            scientific_name: string;
+        };
         /**
          * TaxonMatch
          * @description A search result. Never stored: ``Taxon`` is the frozen evidence of a confirmed link.
@@ -14325,6 +14469,18 @@ export interface components {
             reviewed: string;
             /** Status */
             status: string;
+        };
+        /** TaxonPathItemResponse */
+        TaxonPathItemResponse: {
+            /**
+             * Rank
+             * @enum {string}
+             */
+            rank: "order" | "family" | "genus";
+            /** Scientific Name */
+            scientific_name: string;
+            /** Wfo Id */
+            wfo_id: string;
         };
         /** TaxonSearchResponse */
         TaxonSearchResponse: {
@@ -31229,6 +31385,148 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InternalErrorResponse"];
                 };
+            };
+        };
+    };
+    getTaxon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wfo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxonDetailResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Taxon not in the owner's collection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description WFO taxonomy source unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putTaxonArticle: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                wfo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxonArticlePut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxonDetailResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Taxon not in the owner's collection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The article cannot be fetched */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description WFO taxonomy source or Wikipedia unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
