@@ -320,6 +320,7 @@ export function ScheduleActivityRow({
           <div className="schedule-row-actions">
             {onPostponeDate && (
               <OverflowMenu
+                label={t("scheduleActivityRow.postpone")}
                 triggerContent={<Icon name="clock" />}
                 ariaLabel={t("scheduleActivityRow.postponeNamed", {
                   title: item.title,

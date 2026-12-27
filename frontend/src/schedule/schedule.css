@@ -339,6 +339,7 @@
   .schedule-strip-day__top {
     font-size: 0.75rem;
     color: var(--text-muted);
+    white-space: nowrap;
   }
   .schedule-strip-day__num {
     font: var(--type-strong);
@@ -388,6 +389,10 @@
   .schedule-row--v2 > div:first-child {
     flex: none;
     padding-inline-start: 0;
+  }
+  .schedule-row--v2 .action-icon {
+    position: static;
+    inset: auto;
   }
   .schedule-row__lead {
     display: flex;
@@ -811,8 +816,18 @@
     .schedule-strip-secondary {
       display: none;
     }
+    .schedule-strip-row {
+      gap: 2px;
+    }
+    .schedule-strip-arrow {
+      min-inline-size: 1.5rem;
+      padding: 0;
+    }
     .schedule-strip-day {
       padding: var(--space-1) 2px;
+    }
+    .schedule-strip-day__top {
+      font-size: 0.6875rem;
     }
     .activity-page .schedule-group {
       margin-block: var(--space-3);
