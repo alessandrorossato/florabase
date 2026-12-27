@@ -1,6 +1,6 @@
 # Unified operational history — HISTORY-001
 
-> Summary: The Journal page and the operational history behind it: sources, deduplication matrix, scopes and navigation (HISTORY-001, JOURNAL-TIMELINE-001).
+> Summary: The Journal page and the operational history behind it: sources, deduplication matrix, scopes, date ranges, care grouping, and entry actions (HISTORY-001, JOURNAL-TIMELINE-001, JOURNAL-TIMELINE-002).
 
 History is a read-only projection of authoritative past facts from collection records.
 It is shown on the Journal page (JOURNAL-TIMELINE-001), which has two scopes over this one projection:
@@ -50,8 +50,12 @@ year for a Recorded row.
 
 `GET /api/v1/history` requires authentication. Filters: repeated `category` (event, propagation,
 germination, harvest, material, schedule), repeated `subject_kind` (plant, plant_group, sowing, harvest,
-harvest_inventory, seed_lot, scheduled_activity), and `year` (1–9999). Default limit 50, maximum 100; offset 0–100000.
-The response contains items, total, offset and limit. A normalized SQL UNION ALL suppresses owned
+harvest_inventory, seed_lot, scheduled_activity), `year` (1–9999), and inclusive ISO dates
+`occurred_from` and `occurred_to` (`YYYY-MM-DD`). An entry dated only by month or year matches when its
+inclusive period overlaps `[occurred_from, occurred_to]`; an entry without a date uses its UTC recorded
+day. Default limit 50, maximum 100; offset 0–100000.
+The response contains items, total, offset and limit. Each Event item also exposes `batch_id` when it
+was logged by bulk care. A normalized SQL UNION ALL suppresses owned
 backing rows before filtering. SQL applies the global order and page. One SQL statement joins the
 filtered count to the bounded page, including empty/out-of-range pages. Labels and at most two
 related references are joined in SQL, with no per-row queries, external calls or full-history
@@ -105,9 +109,30 @@ record's primary photo.
 An entry shows one icon for its type and the note as its main text; the type, the record and the
 botanical name go on a quieter second line. Without a note the fact itself is the main text. Days
 are headings: Today, Yesterday, then the date. A partial date is a heading of its own precision, and
-an entry without a date stands on the day it was recorded and says so. Entries have no edit
-controls; corrections belong to the owning record, which each entry links to. **Add entry** opens the
-existing entry flow, and no structured form is copied.
+an entry without a date stands on the day it was recorded and says so.
+
+`JOURNAL-TIMELINE-002` makes the Journal actionable without adding a second persistence path:
+
+- **Same-day care grouping:** within one day on the loaded page, Event entries of the same care kind
+  (`watering`, `feeding`, `pruning`, `treatment`, `repotting`) with the same note, same date basis,
+  no photo of their own, no measurement/stage/recipient context, and no operation status collapse into
+  one row (`Watered 4 plants`, etc.) with links to the records (first six plus **Show all**). Opening
+  the group reveals the individual entries with their own actions. The total still counts entries.
+- **Entry actions (More menu):** **Edit entry** (reusing the shared `EventEntryDialog` extracted from
+  `EventJournal`), **Plan a follow-up** (`#/schedule?target_kind=...&target_id=...&action=create` for
+  every Schedule-supported target kind), **Open the record**, and **Delete entry** (with the same
+  confirmation and 409 refusal rules as `EventJournal`). Edit and Delete appear only for entries the
+  record's own Journal lets the operator edit or delete, and only when online with write access.
+  A care group whose entries all share one `batch_id` can be undone as a whole via `DELETE /api/v1/bulk/care/batches/{batch_id}`.
+- **Dates:** both **Diary** and **Everything** offer **All dates**, **This month**, **Last 3 months**,
+  **This year**, and **Choose dates** (`from`, `to`) in the address bar, backed by `occurred_from`
+  and `occurred_to`. Legacy `year` links and Saved Views keep working and display as a date choice;
+  date ranges are not stored in Saved Views.
+- **Quick line:** at the top of the page, *"What happened today?"* offers **Note**, **Watered**,
+  **Fertilized**, **Repotted**, and **Photo**, opening `#/record?flow=journal&kind=...` (which
+  preselects the kind in single-record `EventJournal` or `BulkCareDialog`) and `#/field-capture`. It
+  respects offline mode, `field-capture` capability, and the read-only demo. **Add entry** continues to
+  open `#/record?flow=journal`.
 
 All six desktop sidebar groups have keyboard-operable disclosure buttons, visible focus, chevrons,
 `aria-expanded` and controlled child navigation. First use expands every group. Collapsed group names
