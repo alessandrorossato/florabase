@@ -1093,6 +1093,7 @@
       "integration": [
         "backend/tests/integration/test_field_captures.py",
         "backend/tests/integration/test_offline_actions.py",
+        "backend/tests/integration/test_offline_actions_material.py",
         "backend/tests/integration/test_offline_details.py"
       ],
       "frontend": [],
