@@ -60,7 +60,7 @@ from florabase.plants.model import Plant, PlantGroup
 from florabase.provenance_sites.model import ProvenanceSite
 from florabase.reversals.model import OperationReceipt
 from florabase.saved_views.model import SavedView
-from florabase.schedule.model import ScheduledActivity
+from florabase.schedule.model import ScheduledActivity, ScheduleRoutine
 from florabase.seed_lots.model import SeedLot
 from florabase.sowings.model import GerminationObservation, Sowing
 from florabase.species_articles.model import (
@@ -146,6 +146,7 @@ assert Event.__table__.metadata is target_metadata
 assert MeasurementCorrection.__table__.metadata is target_metadata
 assert OperationReceipt.__table__.metadata is target_metadata
 assert HarvestSeedLotConversion.__table__.metadata is target_metadata
+assert ScheduleRoutine.__table__.metadata is target_metadata
 assert ScheduledActivity.__table__.metadata is target_metadata
 assert SavedView.__table__.metadata is target_metadata
 assert Harvest.__table__.metadata is target_metadata

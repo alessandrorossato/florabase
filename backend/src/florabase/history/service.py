@@ -107,6 +107,7 @@ def _branch(
     date: Any = None,
     date_prefix: str = "occurred_on",
     instant: Any = None,
+    calendar_date: Any = None,
     context: Any = "",
     related: Any = None,
     status: Any = None,
@@ -126,7 +127,10 @@ def _branch(
     if instant is not None:
         precision = literal("day")
         utc = func.timezone("UTC", instant)
-        year, month, day = (func.extract(part, utc) for part in ("year", "month", "day"))
+        day_expr = (
+            func.coalesce(calendar_date, cast(utc, Date)) if calendar_date is not None else utc
+        )
+        year, month, day = (func.extract(part, day_expr) for part in ("year", "month", "day"))
     return select(
         (literal(f"{source}:") + cast(record.id, String) + literal(suffix)).label("key"),
         literal(source).label("source_kind"),
@@ -563,10 +567,15 @@ def candidates() -> Any:
             literal("Scheduled work marked completed"),
             _ref("scheduled_activity", activity.id, activity.title),
             instant=activity.completed_at,
+            calendar_date=activity.completed_on,
             context=case(
                 (
                     activity.linked_event_id.is_not(None),
                     "Completion recorded; a separate Journal occurrence is linked in Schedule.",
+                ),
+                (
+                    activity.linked_batch_id.is_not(None),
+                    "Completion recorded; separate Journal entries were logged for the location.",
                 ),
                 else_="Completion recorded without a Journal occurrence.",
             ),

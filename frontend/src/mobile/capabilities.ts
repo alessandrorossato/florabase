@@ -27,6 +27,7 @@ export const SERVER_CAPABILITIES = [
   "offline-actions",
   "offline-details",
   "taxon-pages",
+  "schedule-routines",
 ] as const satisfies readonly OpenApiServerCapability[];
 
 export type ServerCapabilityName = (typeof SERVER_CAPABILITIES)[number];

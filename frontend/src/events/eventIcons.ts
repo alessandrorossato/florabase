@@ -29,6 +29,8 @@ export const activityIcons: Record<ActivityKind, IconName> = {
   repot: eventIcons.repotting,
   water: eventIcons.watering,
   fertilize: eventIcons.feeding,
+  prune: eventIcons.pruning,
+  treat: eventIcons.treatment,
   move: eventIcons.movement,
   check_germination: "sprout",
   check_rooting: "cutting",

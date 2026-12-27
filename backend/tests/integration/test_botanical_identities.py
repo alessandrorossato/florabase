@@ -168,6 +168,7 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
         "rooting_observations",
         "seed_lots",
         "sowings",
+        "schedule_routines",
         "scheduled_activities",
         "suppliers",
         "users",

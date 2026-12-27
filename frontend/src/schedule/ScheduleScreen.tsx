@@ -2,9 +2,7 @@ import { Icon } from "../components/Icon";
 import { isLeavingPage } from "../shell/shownPage";
 import { LoadingRegion, TimelineSkeleton } from "../components/async/Skeleton";
 import { StaleNotice } from "../components/async/StaleNotice";
-import { FieldLabel } from "../components/FieldLabel";
-import { ScheduleTargetLabel } from "./ScheduleTargetLabel";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   activeCsrfToken,
   ApiError,
@@ -24,28 +22,53 @@ import {
 import "../events/activity.css";
 import { ScheduleNavigation } from "./ScheduleNavigation";
 import { ScheduleCalendar } from "./ScheduleCalendar";
-import { ScheduleActivityRow } from "./ScheduleActivityRow";
+import {
+  ScheduleActivityRow,
+  type ActivityAction,
+} from "./ScheduleActivityRow";
 import { TaskDialog } from "../components/TaskDialog";
 import {
   getActivity,
   getTarget,
-  listSchedule,
   listCalendar,
+  listExpected,
+  listPlanned,
+  listSchedule,
+  postponeActivity,
+  postponeLateActivities,
+  skipActivity,
+  stopRoutine,
   transitionActivity,
+  undoCompleteActivity,
   writeActivity,
   type Activity,
+  type RoutineSummary,
+  type ScheduleCompleteResult,
   type ScheduleEvent,
+  type ScheduleExpectedOccurrence,
   type SchedulePage,
-  type Target,
 } from "./api";
+import { monthDays, weekStripDays } from "./calendar";
 import { useLookOnly } from "../components/lookOnly";
 import { newIdempotencyKey } from "../field-capture/api";
 import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import { useActionSaver } from "../offline-actions/useActions";
-import { canQueueEvent, completeActivity } from "./completeActivity";
-import { ScheduleTargetPicker } from "./ScheduleTargetPicker";
+import {
+  canQueueEvent,
+  completeActivity,
+  completeOrKeep,
+} from "./completeActivity";
+import { useServerCapability } from "../mobile/capabilities";
+import { getApplicationSettings } from "../settings/api";
+import {
+  DEFAULT_GROWING_SEASON_MONTHS,
+  addDaysIso,
+  formatShortDay,
+} from "./recurrence";
+import { ActivityDialog, type ScheduleDialogState } from "./ScheduleFormDialog";
 import {
   activityLabels,
+  compatibleEventKinds,
   defaultState,
   localDay,
   readScheduleState,
@@ -56,489 +79,41 @@ import {
   windowLabels,
   type ActivityKind,
   type ScheduleState,
-  type TargetKind,
 } from "./state";
 import "./schedule.css";
 import { getT } from "../i18n";
 import { scheduleCatalog } from "../i18n/catalogs/schedule";
-import { formatDateTime } from "../i18n/format";
 const t = getT(scheduleCatalog);
 const tOffline = getT(offlineActionsCatalog);
 
-interface Dialog {
-  action: "create" | "edit" | "complete" | "cancel" | "inspect";
-  item: Activity | null;
-  target: Target | null;
-  due?: string;
-  /** One for each opened dialog, so that a completion is recorded once. */
-  key?: string;
-}
-const eventKinds: Partial<Record<ActivityKind, ScheduleEvent["kind"][]>> = {
-  repot: ["repotting"],
-  move: ["movement"],
-  inspect: ["observation"],
-  follow_up: ["observation", "other"],
-};
-function message(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.status === 409)
-      return t("scheduleScreen.thisActivityChangedOrIts");
-    const body = error.body as { detail?: { message?: string } } | undefined;
-    if (body?.detail?.message) return body.detail.message;
-  }
-  return t("scheduleScreen.florabaseCouldNotSaveThis");
+export { ActivityDialog } from "./ScheduleFormDialog";
+
+interface CompletionFeedback {
+  message: string;
+  failed?: boolean;
+  completed?: Activity;
+  /** The Journal entry sent with it, for "Change details". */
+  recorded?: ScheduleEvent | null;
+  workflowLink?: { href: string; label: string };
 }
 
-export function ActivityDialog({
-  dialog,
-  busy,
-  error,
-  onClose,
-  onSave,
-  onTransition,
-  onReload,
-}: {
-  dialog: Dialog;
-  busy: boolean;
-  error: string;
-  onClose: () => void;
-  onSave: (payload: Parameters<typeof writeActivity>[1]) => void;
-  onTransition: (event: ScheduleEvent | null) => void;
-  onReload: () => void;
-}) {
-  const item = dialog.item;
-  const lookOnly = useLookOnly();
-  const [title, setTitle] = useState(item?.title ?? "");
-  const [kind, setKind] = useState<ActivityKind>(
-    item?.activity_kind ??
-      (dialog.target?.kind === "vegetative_lot" ||
-      dialog.target?.kind === "propagation_attempt"
-        ? "check_rooting"
-        : "inspect"),
-  );
-  const [due, setDue] = useState(item?.due_on ?? dialog.due ?? localDay());
-  const [notes, setNotes] = useState(item?.notes ?? "");
-  const [targetKind, setTargetKind] = useState<TargetKind | "">(
-    (item?.target ?? dialog.target)?.kind ?? "",
-  );
-  const [targetId, setTargetId] = useState(
-    (item?.target ?? dialog.target)?.id ?? "",
-  );
-  // Completing active plant work adds a Journal entry unless the operator opts out.
-  // Targets without a compatible event kind keep the complete-only flow.
-  const possible =
-    item &&
-    (item.target?.kind === "plant" || item.target?.kind === "plant_group") &&
-    item.target.lifecycle === "active"
-      ? eventKinds[item.activity_kind]?.filter(
-          (kind) => !lookOnly || kind !== "movement",
-        )
-      : undefined;
-  const [recordEvent, setRecordEvent] = useState(
-    dialog.action === "complete" && Boolean(possible?.length),
-  );
-  const [eventKind, setEventKind] = useState<ScheduleEvent["kind"]>(
-    possible?.[0] ?? "observation",
-  );
-  const [actual, setActual] = useState(localDay());
-  const [eventNotes, setEventNotes] = useState("");
-  const [destination, setDestination] = useState("");
-  const values = JSON.stringify([
-    title,
-    kind,
-    due,
-    notes,
-    targetKind,
-    targetId,
-    recordEvent,
-    eventKind,
-    actual,
-    eventNotes,
-    destination,
-  ]);
-  const [initialValues] = useState(values);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  function dismiss() {
-    if (busy) return;
-    if (values === initialValues) onClose();
-    else setConfirmDiscard(true);
+/** The server moves at most this many late activities in one request. */
+const POSTPONE_LIMIT = 200;
+
+const WORKFLOW_RECORD_KINDS = new Set<ActivityKind>([
+  "check_germination",
+  "check_rooting",
+  "harvest",
+]);
+
+function apiErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    const body = error.body as { detail?: { message?: string } } | undefined;
+    if (body?.detail?.message) return body.detail.message;
+    if (error.status === 409)
+      return t("scheduleScreen.thisActivityChangedOrIts");
   }
-  const heading =
-    dialog.action === "create"
-      ? t("scheduleScreen.scheduleActivity")
-      : dialog.action === "edit"
-        ? t("scheduleScreen.editRescheduleActivity")
-        : dialog.action === "complete"
-          ? t("scheduleScreen.completeActivity")
-          : dialog.action === "cancel"
-            ? t("scheduleScreen.cancelActivity")
-            : t("scheduleScreen.scheduledActivity");
-  return (
-    <>
-      <TaskDialog
-        title={heading}
-        className="schedule-activity-dialog"
-        dismissOnBackdrop
-        onClose={dismiss}
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (busy) return;
-            if (dialog.action === "create" || dialog.action === "edit") {
-              if (targetKind && !targetId) return;
-              onSave({
-                activity_kind: kind,
-                title,
-                due_on: due,
-                notes: notes.trim() || null,
-                target: targetKind ? { kind: targetKind, id: targetId } : null,
-                ...(item ? { expected_version: item.version } : {}),
-              });
-            } else
-              onTransition(
-                recordEvent
-                  ? {
-                      kind: eventKind,
-                      occurred_on: actual,
-                      notes: eventNotes.trim() || null,
-                      destination_location_id:
-                        eventKind === "movement" ? destination : null,
-                    }
-                  : null,
-              );
-          }}
-        >
-          <header className="schedule-dialog-header">
-            <h3>{heading}</h3>
-          </header>
-          <div className="schedule-dialog-content">
-            {error && (
-              <div role="alert">
-                <p>{error}</p>
-                {item && (
-                  <button type="button" disabled={busy} onClick={onReload}>
-                    {t("scheduleScreen.reloadCurrentActivity")}
-                  </button>
-                )}
-              </div>
-            )}
-            {dialog.action === "create" || dialog.action === "edit" ? (
-              <fieldset disabled={busy} className="schedule-edit-fields">
-                <label className="field schedule-field-full">
-                  <FieldLabel as="span" required>
-                    {t("scheduleScreen.title")}
-                  </FieldLabel>
-                  <input
-                    required
-                    maxLength={255}
-                    value={title}
-                    onChange={(e) => {
-                      setTitle(e.target.value);
-                    }}
-                  />
-                </label>
-                <label className="field">
-                  <FieldLabel as="span" required>
-                    {t("scheduleScreen.activityKind")}
-                  </FieldLabel>
-                  <select
-                    aria-required="true"
-                    value={kind}
-                    onChange={(e) => {
-                      setKind(e.target.value as ActivityKind);
-                    }}
-                  >
-                    {Object.entries(activityLabels).map(([key, label]) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
-                  <FieldLabel as="span" required>
-                    {t("scheduleScreen.dueDate")}
-                  </FieldLabel>
-                  <input
-                    required
-                    type="date"
-                    value={due}
-                    onChange={(e) => {
-                      setDue(e.target.value);
-                    }}
-                  />
-                </label>
-                <p className="schedule-guidance schedule-field-full">
-                  {t("scheduleScreen.dateOnlyOverdueWorkStays")}
-                </p>
-                <label className="field schedule-field-full">
-                  {t("scheduleScreen.targetType")}
-                  <select
-                    value={targetKind}
-                    onChange={(e) => {
-                      setTargetKind(e.target.value as TargetKind | "");
-                      setTargetId("");
-                    }}
-                  >
-                    <option value="">
-                      {t("scheduleScreen.wholeCollectionNoSpecificRecord")}
-                    </option>
-                    {Object.entries(targetLabels).map(([key, label]) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {targetKind && (
-                  <ScheduleTargetPicker
-                    key={targetKind}
-                    kind={targetKind}
-                    value={targetId}
-                    selected={
-                      (item?.target ?? dialog.target)?.kind === targetKind
-                        ? (item?.target ?? dialog.target)
-                        : null
-                    }
-                    onChange={setTargetId}
-                  />
-                )}
-                <label className="field schedule-field-full">
-                  {t("scheduleScreen.planningNotes")}
-                  <textarea
-                    maxLength={20000}
-                    value={notes}
-                    onChange={(e) => {
-                      setNotes(e.target.value);
-                    }}
-                  />
-                </label>
-              </fieldset>
-            ) : (
-              <>
-                <p>
-                  <strong>{item?.title}</strong> {t("scheduleScreen.due")}{" "}
-                  {item?.due_on}
-                </p>
-                {item?.target && (
-                  <p>
-                    {targetLabels[item.target.kind]}:{" "}
-                    <a href={targetHref(item.target)}>
-                      <ScheduleTargetLabel target={item.target} />
-                    </a>
-                    {item.target.lifecycle && item.target.lifecycle !== "active"
-                      ? ` (${item.target.lifecycle})`
-                      : ""}
-                  </p>
-                )}
-                {dialog.action === "inspect" ? (
-                  <>
-                    <p>
-                      {t("scheduleScreen.status")} {item?.status}
-                    </p>
-                    {item?.notes && (
-                      <p className="schedule-notes">{item.notes}</p>
-                    )}
-                    {item?.completed_at && (
-                      <p>
-                        {t("scheduleScreen.completed", {
-                          localeString: formatDateTime(
-                            new Date(item.completed_at),
-                            undefined,
-                            "device",
-                          ),
-                        })}
-                      </p>
-                    )}
-                    {item?.cancelled_at && (
-                      <p>
-                        {t("scheduleScreen.cancelled", {
-                          localeString: formatDateTime(
-                            new Date(item.cancelled_at),
-                            undefined,
-                            "device",
-                          ),
-                        })}
-                      </p>
-                    )}
-                    {item?.linked_event_id && item.target && (
-                      <a href={`${targetHref(item.target)}?tab=events`}>
-                        {t("scheduleScreen.viewLinkedJournalEntry")}
-                      </a>
-                    )}
-                    {item?.status === "completed" && !item.linked_event_id && (
-                      <p>{t("scheduleScreen.completedWithoutAJournalEntry")}</p>
-                    )}
-                  </>
-                ) : dialog.action === "cancel" ? (
-                  <p>{t("scheduleScreen.cancelThisPlannedActivity")}</p>
-                ) : (
-                  <fieldset disabled={busy}>
-                    {possible?.length ? (
-                      <>
-                        <p>
-                          {t("scheduleScreen.completionAddsToJournalByDefault")}
-                        </p>
-                        <label>
-                          <input
-                            type="radio"
-                            name="completion"
-                            checked={recordEvent}
-                            onChange={() => {
-                              setRecordEvent(true);
-                            }}
-                          />{" "}
-                          {t("scheduleScreen.markDoneAndAddToJournal")}
-                        </label>
-                        <label>
-                          <input
-                            type="radio"
-                            name="completion"
-                            checked={!recordEvent}
-                            onChange={() => {
-                              setRecordEvent(false);
-                            }}
-                          />{" "}
-                          {t("scheduleScreen.markDoneOnly")}
-                        </label>
-                      </>
-                    ) : (
-                      // One outcome only: no lone radio; the submit button says "Mark done only".
-                      <p>{t("scheduleScreen.thisTargetOrActivityUses")}</p>
-                    )}
-                    {recordEvent && (
-                      <>
-                        <label className="field">
-                          {t("scheduleScreen.journalEntryKind")}
-                          <select
-                            value={eventKind}
-                            onChange={(e) => {
-                              setEventKind(
-                                e.target.value as ScheduleEvent["kind"],
-                              );
-                            }}
-                          >
-                            {possible?.map((k) => (
-                              <option key={k} value={k}>
-                                {k}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="field">
-                          <FieldLabel as="span" required>
-                            {t("scheduleScreen.actualOccurrenceDate")}
-                          </FieldLabel>
-                          <input
-                            required
-                            type="date"
-                            value={actual}
-                            onChange={(e) => {
-                              setActual(e.target.value);
-                            }}
-                          />
-                        </label>
-                        <p className="muted">
-                          {t("scheduleScreen.confirmTheActualDayIndependently")}
-                        </p>
-                        {eventKind === "movement" && (
-                          <ScheduleTargetPicker
-                            kind="location"
-                            value={destination}
-                            selected={null}
-                            onChange={setDestination}
-                          />
-                        )}
-                        <label className="field">
-                          {t("scheduleScreen.journalEntryNotes")}
-                          <textarea
-                            value={eventNotes}
-                            maxLength={20000}
-                            onChange={(e) => {
-                              setEventNotes(e.target.value);
-                            }}
-                          />
-                        </label>
-                        {eventKind === "movement" && (
-                          <p>
-                            {t(
-                              "scheduleScreen.recordingThisMovementAlsoUpdates",
-                            )}
-                          </p>
-                        )}
-                      </>
-                    )}
-                  </fieldset>
-                )}
-              </>
-            )}
-          </div>
-          <FormActions>
-            <button
-              type="button"
-              className="button--secondary"
-              disabled={busy}
-              onClick={dismiss}
-            >
-              {dialog.action === "inspect"
-                ? t("scheduleScreen.close")
-                : t("scheduleScreen.cancel")}
-            </button>
-            {dialog.action !== "inspect" && (
-              <button
-                type="submit"
-                disabled={
-                  busy ||
-                  ((dialog.action === "create" || dialog.action === "edit") &&
-                    Boolean(targetKind) &&
-                    !targetId) ||
-                  (recordEvent && eventKind === "movement" && !destination)
-                }
-              >
-                {busy
-                  ? t("scheduleScreen.saving")
-                  : dialog.action === "create" || dialog.action === "edit"
-                    ? t("scheduleScreen.saveActivity")
-                    : dialog.action === "cancel"
-                      ? t("scheduleScreen.confirmCancellation")
-                      : recordEvent
-                        ? t("scheduleScreen.markDoneAndAddToJournal")
-                        : t("scheduleScreen.markDoneOnly")}
-              </button>
-            )}
-          </FormActions>
-        </form>
-      </TaskDialog>
-      {confirmDiscard && (
-        <TaskDialog
-          title={t("scheduleScreen.discardUnsavedActivityChanges")}
-          className="schedule-discard-dialog"
-          dismissOnBackdrop
-          onClose={() => {
-            setConfirmDiscard(false);
-          }}
-        >
-          <h3>{t("scheduleScreen.discardUnsavedActivityChanges")}</h3>
-          <p>{t("scheduleScreen.yourEntriesWillBeLost")}</p>
-          <FormActions>
-            <button
-              type="button"
-              className="button--secondary"
-              onClick={() => {
-                setConfirmDiscard(false);
-              }}
-            >
-              {t("scheduleScreen.continueEditing")}
-            </button>
-            <button type="button" className="button--danger" onClick={onClose}>
-              {t("scheduleScreen.discardChanges")}
-            </button>
-          </FormActions>
-        </TaskDialog>
-      )}
-    </>
-  );
+  return t("scheduleScreen.florabaseCouldNotSaveThis");
 }
 
 /** An empty filtered page alone cannot prove that its filters removed existing work. */
@@ -558,8 +133,9 @@ function EmptyScheduleList({
     state.window !== "all" ||
     state.activity_kind.length ||
     state.target_kind.length ||
-    state.target_id ||
-    state.q,
+    Boolean(state.target_id) ||
+    Boolean(state.routine_id) ||
+    Boolean(state.q),
   );
   const [baseline, setBaseline] = useState<{
     hash: string;
@@ -606,11 +182,66 @@ function savedNotice(saved: Activity): string {
   });
 }
 
+function buildCompletionFeedback(
+  done: ScheduleCompleteResult,
+  supportsRoutines: boolean,
+): CompletionFeedback {
+  const workflowLink =
+    done.target && WORKFLOW_RECORD_KINDS.has(done.activity_kind)
+      ? {
+          href: targetHref(done.target),
+          label: t("scheduleScreen.recordInWorkflow", {
+            item: done.target.label,
+          }),
+        }
+      : undefined;
+
+  if (!supportsRoutines) {
+    return { message: savedNotice(done), workflowLink };
+  }
+  if (done.location_empty) {
+    return {
+      message: t("scheduleScreen.completedLocationEmptyNotice", {
+        title: done.title,
+      }),
+      completed: done,
+      workflowLink,
+    };
+  }
+  if (done.next_activity) {
+    return {
+      message: t("scheduleScreen.completedNextNotice", {
+        title: done.title,
+        date: formatShortDay(done.next_activity.due_on, {
+          yearIfDifferentFrom: localDay(),
+        }),
+      }),
+      completed: done,
+      workflowLink,
+    };
+  }
+  if (done.routine_ended_reason) {
+    return {
+      message: t("scheduleScreen.completedRoutineEndedNotice", {
+        title: done.title,
+      }),
+      completed: done,
+      workflowLink,
+    };
+  }
+  return {
+    message: savedNotice(done),
+    completed: done,
+    workflowLink,
+  };
+}
+
 export function ScheduleScreen() {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const lookOnly = useLookOnly();
   const saveAction = useActionSaver();
+  const supportsRoutines = useServerCapability("schedule-routines");
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const [state, setState] = useState(readScheduleState);
@@ -620,12 +251,30 @@ export function ScheduleScreen() {
     page: SchedulePage | null;
     failures: number;
   } | null>(null);
+  const [expected, setExpected] = useState<{
+    range: string;
+    items: ScheduleExpectedOccurrence[];
+  } | null>(null);
+  const [week, setWeek] = useState<{
+    range: string;
+    items: Activity[];
+  } | null>(null);
+  const [doneRecordsJournal, setDoneRecordsJournal] = useState(true);
+  const [growingSeasonMonths, setGrowingSeasonMonths] = useState<
+    readonly number[]
+  >(DEFAULT_GROWING_SEASON_MONTHS);
   const [attempt, setAttempt] = useState(0);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<ScheduleDialogState | null>(null);
+  const [postponeTarget, setPostponeTarget] = useState<Activity | null>(null);
+  const [postponeDate, setPostponeDate] = useState("");
+  /** Every late activity to move, also those on other pages of the list. */
+  const [lateToPostpone, setLateToPostpone] = useState<Activity[] | null>(null);
+  const [postponeAllDate, setPostponeAllDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [feedback, setFeedback] = useState<CompletionFeedback | null>(null);
   const [day, setDay] = useState(localDay);
+  const feedbackRef = useRef<HTMLDivElement>(null);
   const csrf = activeCsrfToken(auth.state);
   const owner =
     auth.state.status === "authenticated" && auth.state.session.owner;
@@ -636,14 +285,13 @@ export function ScheduleScreen() {
     ...state,
     date: state.view === "calendar" ? "" : state.date,
   });
-  // A re-read of the same question (after a save, or Retry) keeps the answer on screen; other
-  // filters, another page and another local day are other questions.
   const key = JSON.stringify([queryHash, offset, day]);
   const current = result?.key === key ? result : null;
   const page = current?.page;
   const failures = current?.failures ?? 0;
   const loadError = failures > 0 && !page;
   const projectionDay = page?.today ?? day;
+
   useEffect(() => {
     const timer = window.setInterval(() => {
       setDay(localDay());
@@ -652,6 +300,32 @@ export function ScheduleScreen() {
       window.clearInterval(timer);
     };
   }, []);
+
+  // Load Activity settings once when server supports routines
+  useEffect(() => {
+    if (!authorized || !supportsRoutines) return;
+    const c = new AbortController();
+    void getApplicationSettings(capability, c.signal)
+      .then((settings) => {
+        if (c.signal.aborted) return;
+        if (typeof settings.schedule_done_records_journal === "boolean") {
+          setDoneRecordsJournal(settings.schedule_done_records_journal);
+        }
+        if (
+          Array.isArray(settings.growing_season_months) &&
+          settings.growing_season_months.length > 0
+        ) {
+          setGrowingSeasonMonths(settings.growing_season_months);
+        }
+      })
+      .catch(() => {
+        // Keep safe defaults if settings endpoint is unavailable.
+      });
+    return () => {
+      c.abort();
+    };
+  }, [authorized, supportsRoutines, capability]);
+
   useEffect(() => {
     if (!authorized) return;
     const c = new AbortController();
@@ -691,6 +365,93 @@ export function ScheduleScreen() {
       c.abort();
     };
   }, [queryHash, offset, key, attempt, expire, authorized, capability]);
+
+  // The days on screen: the week strip or the month grid, when planned work is shown.
+  const visibleDays =
+    supportsRoutines &&
+    (!state.status.length || state.status.includes("planned"))
+      ? state.view === "calendar"
+        ? monthDays(state.month)
+        : weekStripDays(state, day)
+      : [];
+  const rangeFrom = visibleDays[0] ?? "";
+  const rangeTo = visibleDays.at(-1) ?? "";
+  const rangeKey = rangeFrom ? `${queryHash} ${rangeFrom} ${rangeTo}` : "";
+  const expectedItems = useMemo(
+    () => (rangeKey && expected?.range === rangeKey ? expected.items : []),
+    [expected, rangeKey],
+  );
+
+  // Expected routine dates for the visible days
+  useEffect(() => {
+    if (!authorized || !rangeKey) return;
+    const c = new AbortController();
+    void listExpected(
+      readScheduleState(queryHash),
+      rangeFrom,
+      rangeTo,
+      capability,
+      c.signal,
+    )
+      .then((res) => {
+        if (!c.signal.aborted)
+          setExpected({ range: rangeKey, items: res.items });
+      })
+      .catch(() => {
+        if (!c.signal.aborted) setExpected(null);
+      });
+    return () => {
+      c.abort();
+    };
+  }, [
+    authorized,
+    rangeKey,
+    rangeFrom,
+    rangeTo,
+    queryHash,
+    attempt,
+    capability,
+  ]);
+
+  // The list shows one page, one day or one window, while the strip counts its whole week.
+  const listHoldsWeek =
+    page !== null &&
+    page !== undefined &&
+    page.total <= page.items.length &&
+    !state.date &&
+    state.window === "all";
+  const countsWeek = Boolean(
+    rangeKey && state.view === "list" && page && !listHoldsWeek,
+  );
+  useEffect(() => {
+    if (!authorized || !countsWeek) return;
+    const c = new AbortController();
+    void listPlanned(
+      readScheduleState(queryHash),
+      { from: rangeFrom, to: rangeTo },
+      capability,
+      c.signal,
+    )
+      .then((items) => {
+        if (!c.signal.aborted) setWeek({ range: rangeKey, items });
+      })
+      .catch(() => {
+        if (!c.signal.aborted) setWeek(null);
+      });
+    return () => {
+      c.abort();
+    };
+  }, [
+    authorized,
+    countsWeek,
+    rangeKey,
+    rangeFrom,
+    rangeTo,
+    queryHash,
+    attempt,
+    capability,
+  ]);
+
   const route = useCallback(() => {
     setState((previous) => {
       const next = readScheduleState();
@@ -717,7 +478,11 @@ export function ScheduleScreen() {
         .catch((e: unknown) => {
           if (c.signal.aborted || isExpectedAuthCancellation(e)) return;
           if (e instanceof ApiError && e.status === 401) expire();
-          else setNotice(t("scheduleScreen.couldNotLoadThisScheduled"));
+          else
+            setFeedback({
+              message: t("scheduleScreen.couldNotLoadThisScheduled"),
+              failed: true,
+            });
         });
     } else if (p.get("action") === "create") {
       const parsed = readScheduleState();
@@ -735,7 +500,11 @@ export function ScheduleScreen() {
           .catch((e: unknown) => {
             if (c.signal.aborted || isExpectedAuthCancellation(e)) return;
             if (e instanceof ApiError && e.status === 401) expire();
-            else setNotice(t("scheduleScreen.theSelectedTargetCouldNot"));
+            else
+              setFeedback({
+                message: t("scheduleScreen.theSelectedTargetCouldNot"),
+                failed: true,
+              });
           });
       else setDialog({ action: "create", item: null, target: null });
     }
@@ -743,6 +512,7 @@ export function ScheduleScreen() {
       c.abort();
     };
   }, [authorized, capability, expire]);
+
   useEffect(() => {
     let disposed = false;
     let clean: (() => void) | undefined;
@@ -763,42 +533,293 @@ export function ScheduleScreen() {
       window.removeEventListener("popstate", sync);
     };
   }, [route]);
+
   function update(next: ScheduleState, typing = false) {
     if (typing) window.history.replaceState(null, "", scheduleHash(next));
     else window.history.pushState(null, "", scheduleHash(next));
     setState(next);
     setOffset(0);
   }
+
   function close() {
     setDialog(null);
     setError("");
     window.history.replaceState(null, "", scheduleHash(state));
   }
-  async function save(work: () => Promise<string>) {
+
+  async function save(work: () => Promise<CompletionFeedback>) {
     setBusy(true);
     setError("");
     try {
-      setNotice(await work());
+      setFeedback(await work());
       close();
       setOffset(0);
       setAttempt((a) => a + 1);
     } catch (e) {
       if (isExpectedAuthCancellation(e)) return;
       if (e instanceof ApiError && e.status === 401) expire();
-      else setError(lookOnly ? tOffline("queue.saveFailed") : message(e));
+      else
+        setError(lookOnly ? tOffline("queue.saveFailed") : apiErrorMessage(e));
     } finally {
       setBusy(false);
     }
   }
-  function open(action: Dialog["action"], item: Activity | null = null) {
+
+  async function handleQuickDone(item: Activity) {
+    const possible = compatibleEventKinds(item, supportsRoutines, lookOnly);
+    // Movement needs a destination Location first.
+    if (
+      item.activity_kind === "move" &&
+      possible.includes("movement") &&
+      !lookOnly
+    ) {
+      setError("");
+      setDialog({
+        action: "complete",
+        item,
+        target: item.target,
+        key: newIdempotencyKey(),
+      });
+      return;
+    }
+
+    const autoEvent: ScheduleEvent | null =
+      doneRecordsJournal && possible.length > 0 && possible[0] !== "movement"
+        ? {
+            kind: possible[0],
+            occurred_on: projectionDay,
+            notes: null,
+            destination_location_id: null,
+          }
+        : null;
+
+    await run(async () => {
+      setFeedback(
+        await complete(item, autoEvent, projectionDay, newIdempotencyKey()),
+      );
+      setAttempt((a) => a + 1);
+      // The row leaves the list, so the message with Undo takes the focus.
+      requestAnimationFrame(() => {
+        feedbackRef.current?.focus();
+      });
+    });
+  }
+
+  /** Says a failure where the person is: in the open dialog, otherwise above the list. */
+  async function run(work: () => Promise<void>, inDialog = false) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await work();
+    } catch (e) {
+      if (isExpectedAuthCancellation(e)) return;
+      if (e instanceof ApiError && e.status === 401) expire();
+      else {
+        const message = lookOnly
+          ? tOffline("queue.saveFailed")
+          : apiErrorMessage(e);
+        if (inDialog) setError(message);
+        else setFeedback({ message, failed: true });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** The one way this page marks an activity done, with or without a connection. */
+  async function complete(
+    item: Activity,
+    event: ScheduleEvent | null,
+    completedOn: string | undefined,
+    idempotencyKey: string,
+  ): Promise<CompletionFeedback> {
+    const keep =
+      saveAction && canQueueEvent(event)
+        ? async (): Promise<CompletionFeedback> => {
+            const saved = await completeActivity(
+              saveAction,
+              idempotencyKey,
+              item,
+              event,
+              completedOn,
+            );
+            if (saved.status === "waiting")
+              return {
+                message: item.routine
+                  ? t("scheduleScreen.completedOfflineNextNotice", {
+                      title: item.title,
+                    })
+                  : tOffline("queue.waiting"),
+              };
+            if (saved.status === "attention")
+              return { message: tOffline("queue.attention"), failed: true };
+            return {
+              message: savedNotice({
+                ...item,
+                status: "completed",
+                linked_event_id: saved.result?.event_ids[0] ?? null,
+              }),
+            };
+          }
+        : null;
+    if (keep && (lookOnly || !supportsRoutines)) return keep();
+    return completeOrKeep(
+      async () => ({
+        ...buildCompletionFeedback(
+          await transitionActivity(
+            item,
+            "complete",
+            csrf,
+            capability,
+            event,
+            ...(completedOn ? [completedOn] : []),
+          ),
+          supportsRoutines,
+        ),
+        recorded: event,
+      }),
+      keep,
+    );
+  }
+
+  async function handlePostpone(item: Activity, dueOn: string) {
+    await run(async () => {
+      await postponeActivity(item, dueOn, csrf, capability);
+      setPostponeTarget(null);
+      setFeedback({
+        message: t("scheduleScreen.postponedNotice", {
+          title: item.title,
+          date: formatShortDay(dueOn, {
+            weekday: true,
+            yearIfDifferentFrom: localDay(),
+          }),
+        }),
+      });
+      setAttempt((a) => a + 1);
+    }, postponeTarget !== null);
+  }
+
+  async function openPostponeAll() {
+    await run(async () => {
+      const items =
+        page && page.total <= page.items.length
+          ? lateItems
+          : await listPlanned(
+              state,
+              {
+                window: "overdue",
+                from: state.date || undefined,
+                to: state.date || undefined,
+              },
+              capability,
+            );
+      setPostponeAllDate(addDaysIso(projectionDay, 1) ?? projectionDay);
+      setLateToPostpone(items.slice(0, POSTPONE_LIMIT));
+    });
+  }
+
+  async function handlePostponeAll(items: readonly Activity[]) {
+    await run(async () => {
+      const res = await postponeLateActivities(
+        items,
+        postponeAllDate,
+        csrf,
+        capability,
+      );
+      setLateToPostpone(null);
+      setFeedback({
+        message: t("scheduleScreen.postponedAllNotice", {
+          count: res.items.length,
+          date: formatShortDay(postponeAllDate, {
+            weekday: true,
+            yearIfDifferentFrom: localDay(),
+          }),
+        }),
+      });
+      setAttempt((a) => a + 1);
+    }, true);
+  }
+
+  async function handleSkip(item: Activity) {
+    await run(async () => {
+      const res = await skipActivity(item, csrf, capability);
+      if (dialog) close();
+      setFeedback({
+        message: res.next_activity
+          ? t("scheduleScreen.skippedNextNotice", {
+              title: item.title,
+              date: formatShortDay(res.next_activity.due_on, {
+                yearIfDifferentFrom: localDay(),
+              }),
+            })
+          : t("scheduleScreen.skippedEndedNotice", { title: item.title }),
+      });
+      setAttempt((a) => a + 1);
+    }, dialog !== null);
+  }
+
+  async function handleStopRoutine(routine: RoutineSummary, keepOpen: boolean) {
+    await run(async () => {
+      await stopRoutine(routine, keepOpen, csrf, capability);
+      const title = dialog?.item?.title ?? "";
+      close();
+      setFeedback({ message: t("routines.stoppedNotice", { title }) });
+      setAttempt((a) => a + 1);
+    }, true);
+  }
+
+  async function handleUndo(completed: Activity) {
+    setBusy(true);
+    setError("");
+    try {
+      const reopened = await undoCompleteActivity(completed, csrf, capability);
+      close();
+      setFeedback({
+        message: t("scheduleScreen.undoneNotice", { title: reopened.title }),
+      });
+      setAttempt((a) => a + 1);
+    } catch (e) {
+      if (isExpectedAuthCancellation(e)) return;
+      if (e instanceof ApiError && e.status === 401) expire();
+      else {
+        const reason = apiErrorMessage(e);
+        if (dialog) setError(reason);
+        else
+          setFeedback({
+            message: t("scheduleScreen.undoFailed", { reason }),
+            failed: true,
+          });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleRowAction(action: ActivityAction, item: Activity) {
+    if (action === "quick_done") {
+      void handleQuickDone(item);
+      return;
+    }
+    if (action === "postpone_pick") {
+      setError("");
+      setPostponeTarget(item);
+      setPostponeDate(addDaysIso(projectionDay, 1) ?? projectionDay);
+      return;
+    }
+    if (action === "skip") {
+      void handleSkip(item);
+      return;
+    }
     setError("");
     setDialog({
       action,
       item,
-      target: item?.target ?? null,
+      target: item.target,
       key: newIdempotencyKey(),
     });
   }
+
   async function reload() {
     if (!dialog?.item) return;
     setBusy(true);
@@ -809,6 +830,8 @@ export function ScheduleScreen() {
         item,
         target: item.target,
         action: item.status === "planned" ? dialog.action : "inspect",
+        // A new key opens the form again with the current values.
+        key: newIdempotencyKey(),
       });
       setError("");
       setAttempt((a) => a + 1);
@@ -820,17 +843,21 @@ export function ScheduleScreen() {
       setBusy(false);
     }
   }
+
+  const lateHeading = supportsRoutines
+    ? t("scheduleScreen.late")
+    : t("scheduleScreen.overdue");
   const groups = [
-    t("scheduleScreen.overdue"),
+    lateHeading,
     t("scheduleScreen.today"),
     t("scheduleScreen.next7Days"),
     t("scheduleScreen.later"),
     t("scheduleScreen.completedPlain"),
     t("scheduleScreen.cancelledPlain"),
   ];
-  // One toggle naming the view it opens, like the directories' List/Gallery toggle.
+
   const nextView = state.view === "list" ? "calendar" : "list";
-  const viewSwitcher = (
+  const legacyViewSwitcher = (
     <ActionLink
       className="button-link button--secondary schedule-view-switch"
       icon={nextView === "list" ? "list" : "calendar"}
@@ -852,12 +879,36 @@ export function ScheduleScreen() {
         : t("scheduleScreen.calendar")}
     </ActionLink>
   );
+
+  const segmentedViewSwitcher = (
+    <div
+      className="segmented-control"
+      role="group"
+      aria-label={t("scheduleScreen.scheduleView")}
+    >
+      {(["list", "calendar"] as const).map((view) => (
+        <button
+          key={view}
+          type="button"
+          aria-pressed={state.view === view}
+          onClick={() => {
+            if (state.view !== view) update({ ...state, view });
+          }}
+        >
+          {view === "list"
+            ? t("scheduleScreen.agenda")
+            : t("scheduleScreen.month")}
+        </button>
+      ))}
+    </div>
+  );
+
   function group(item: Activity): string {
     if (item.status !== "planned")
       return item.status === "completed"
         ? t("scheduleScreen.completedPlain")
         : t("scheduleScreen.cancelledPlain");
-    if (item.due_on < projectionDay) return t("scheduleScreen.overdue");
+    if (item.due_on < projectionDay) return lateHeading;
     if (item.due_on === projectionDay) return t("scheduleScreen.today");
     const horizon = new Date(`${projectionDay}T12:00:00`);
     horizon.setDate(horizon.getDate() + 7);
@@ -865,16 +916,76 @@ export function ScheduleScreen() {
       ? t("scheduleScreen.next7Days")
       : t("scheduleScreen.later");
   }
+
+  const plannedCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    const counted = countsWeek
+      ? week?.range === rangeKey
+        ? week.items
+        : []
+      : (page?.items ?? []);
+    for (const item of counted) {
+      if (item.status === "planned") {
+        map.set(item.due_on, (map.get(item.due_on) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [page, countsWeek, week, rangeKey]);
+
+  const expectedCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const occ of expectedItems) {
+      map.set(occ.expected_on, (map.get(occ.expected_on) ?? 0) + 1);
+    }
+    return map;
+  }, [expectedItems]);
+
+  const lateItems = useMemo(
+    () =>
+      (page?.items ?? []).filter(
+        (item) => item.status === "planned" && item.due_on < projectionDay,
+      ),
+    [page, projectionDay],
+  );
+
+  const isDefaultPlannedOnly =
+    state.status.length === 1 && state.status[0] === "planned";
+  const showStatusFilterChip =
+    state.status.length > 0 &&
+    state.status.length < 3 &&
+    (!supportsRoutines || !isDefaultPlannedOnly);
+
+  const beta19KindLabels = {
+    repot: activityLabels.repot,
+    water: activityLabels.water,
+    fertilize: activityLabels.fertilize,
+    move: activityLabels.move,
+    check_germination: activityLabels.check_germination,
+    check_rooting: activityLabels.check_rooting,
+    inspect: activityLabels.inspect,
+    harvest: activityLabels.harvest,
+    follow_up: activityLabels.follow_up,
+  } as const;
+  type Beta19Kind = keyof typeof beta19KindLabels;
+  const maxKindCount = supportsRoutines
+    ? Object.keys(activityLabels).length
+    : Object.keys(beta19KindLabels).length;
+
   return (
     <PageFrame
       className="schedule-workspace activity-page"
       titleId="schedule-title"
       eyebrow={activityEyebrow}
       title={activityPageTitles.Schedule}
-      description={t("scheduleScreen.futureWorkPlannedForYour")}
+      description={
+        supportsRoutines
+          ? undefined
+          : t("scheduleScreen.futureWorkPlannedForYour")
+      }
       tools={
         <ActivityTools
           name="Schedule"
+          leading={supportsRoutines ? segmentedViewSwitcher : undefined}
           query={state.q}
           onSearch={(q) => {
             update({ ...state, q }, true);
@@ -882,7 +993,7 @@ export function ScheduleScreen() {
           resetFilters={() => {
             update({
               ...defaultState,
-              status: [],
+              status: supportsRoutines ? ["planned"] : [],
               q: state.q,
               view: state.view,
               month: state.month,
@@ -895,7 +1006,11 @@ export function ScheduleScreen() {
               <button
                 type="button"
                 className="schedule-create button--primary"
-                aria-label={t("scheduleScreen.scheduleActivity")}
+                aria-label={
+                  supportsRoutines
+                    ? t("scheduleScreen.planActivity")
+                    : t("scheduleScreen.scheduleActivity")
+                }
                 onClick={() => {
                   setDialog({
                     action: "create",
@@ -905,18 +1020,23 @@ export function ScheduleScreen() {
                   });
                 }}
               >
-                {t("scheduleScreen.scheduleActivityButton")}
+                {supportsRoutines
+                  ? t("scheduleScreen.plan")
+                  : t("scheduleScreen.scheduleActivityButton")}
               </button>
             )
           }
           activeFilters={[
-            ...(state.status.length > 0 && state.status.length < 3
+            ...(showStatusFilterChip
               ? [
                   {
                     label: t("scheduleScreen.statusPlain"),
                     value: selectionLabel(state.status, statusLabels),
                     onRemove: () => {
-                      update({ ...state, status: [] });
+                      update({
+                        ...state,
+                        status: supportsRoutines ? ["planned"] : [],
+                      });
                     },
                   },
                 ]
@@ -932,7 +1052,8 @@ export function ScheduleScreen() {
                   },
                 ]
               : []),
-            ...(state.activity_kind.length > 0 && state.activity_kind.length < 8
+            ...(state.activity_kind.length > 0 &&
+            state.activity_kind.length < maxKindCount
               ? [
                   {
                     label: t("scheduleScreen.activityKind"),
@@ -965,6 +1086,17 @@ export function ScheduleScreen() {
                   },
                 ]
               : []),
+            ...(state.routine_id
+              ? [
+                  {
+                    label: t("routines.title"),
+                    value: t("scheduleScreen.selectedRecord"),
+                    onRemove: () => {
+                      update({ ...state, routine_id: "" });
+                    },
+                  },
+                ]
+              : []),
           ]}
         >
           <ActivityChoices
@@ -993,14 +1125,27 @@ export function ScheduleScreen() {
               ))}
             </select>
           </label>
-          <ActivityChoices
-            title={t("scheduleScreen.activityKind")}
-            labels={activityLabels}
-            selected={state.activity_kind}
-            onChange={(activity_kind) => {
-              update({ ...state, activity_kind });
-            }}
-          />
+          {supportsRoutines ? (
+            <ActivityChoices
+              title={t("scheduleScreen.activityKind")}
+              labels={activityLabels}
+              selected={state.activity_kind}
+              onChange={(activity_kind) => {
+                update({ ...state, activity_kind });
+              }}
+            />
+          ) : (
+            <ActivityChoices
+              title={t("scheduleScreen.activityKind")}
+              labels={beta19KindLabels}
+              selected={state.activity_kind.filter(
+                (k): k is Beta19Kind => k !== "prune" && k !== "treat",
+              )}
+              onChange={(activity_kind) => {
+                update({ ...state, activity_kind });
+              }}
+            />
+          )}
           <ActivityChoices
             title={t("scheduleScreen.targetType")}
             labels={targetLabels}
@@ -1015,10 +1160,12 @@ export function ScheduleScreen() {
       <ScheduleNavigation
         state={state}
         today={projectionDay}
-        switcher={viewSwitcher}
+        switcher={supportsRoutines ? undefined : legacyViewSwitcher}
+        plannedCounts={supportsRoutines ? plannedCounts : undefined}
+        expectedCounts={supportsRoutines ? expectedCounts : undefined}
         onChange={update}
       />
-      {page && page.overdue_count > 0 && (
+      {!supportsRoutines && page && page.overdue_count > 0 && (
         <p className="schedule-attention">
           <a
             href={scheduleHash({
@@ -1046,10 +1193,71 @@ export function ScheduleScreen() {
           {t("scheduleScreen.countsBelowReferToThis")}
         </p>
       )}
-      {state.view === "list" && page && (
+      {!supportsRoutines && state.view === "list" && page && (
         <h2>{t("scheduleScreen.activities", { count: page.total })}</h2>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {feedback && (
+        <div
+          ref={feedbackRef}
+          tabIndex={-1}
+          className={`schedule-feedback-banner${feedback.failed ? " schedule-feedback-banner--failed" : ""}`}
+          role={feedback.failed ? "alert" : "status"}
+        >
+          <span>{feedback.message}</span>
+          <div className="schedule-feedback-banner__actions">
+            {feedback.completed && supportsRoutines && !lookOnly && owner && (
+              <>
+                <button
+                  type="button"
+                  className="button--secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    if (feedback.completed) void handleUndo(feedback.completed);
+                  }}
+                >
+                  {t("scheduleScreen.undo")}
+                </button>
+                <button
+                  type="button"
+                  className="button--quiet"
+                  disabled={busy}
+                  onClick={() => {
+                    if (feedback.completed) {
+                      setError("");
+                      setDialog({
+                        action: "complete",
+                        item: feedback.completed,
+                        target: feedback.completed.target,
+                        key: newIdempotencyKey(),
+                        recorded: feedback.recorded,
+                      });
+                    }
+                  }}
+                >
+                  {t("scheduleScreen.changeDetails")}
+                </button>
+              </>
+            )}
+            {feedback.workflowLink && (
+              <a
+                className="button-link button--quiet"
+                href={feedback.workflowLink.href}
+              >
+                {feedback.workflowLink.label}
+              </a>
+            )}
+            <button
+              type="button"
+              className="button--quiet"
+              onClick={() => {
+                setFeedback(null);
+              }}
+            >
+              {t("scheduleScreen.dismiss")}
+            </button>
+          </div>
+        </div>
+      )}
       {failures > 0 && page && (
         <StaleNotice
           failures={failures}
@@ -1064,6 +1272,7 @@ export function ScheduleScreen() {
           state={state}
           navigation={<></>}
           page={page ?? null}
+          expected={supportsRoutines ? expectedItems : []}
           error={loadError}
           today={projectionDay}
           owner={owner}
@@ -1071,7 +1280,14 @@ export function ScheduleScreen() {
           onRetry={() => {
             setAttempt((a) => a + 1);
           }}
-          onAction={open}
+          onAction={handleRowAction}
+          onPostponeDate={
+            supportsRoutines
+              ? (item, dueOn) => {
+                  void handlePostpone(item, dueOn);
+                }
+              : undefined
+          }
           onCreate={(due) => {
             setError("");
             setDialog({ action: "create", item: null, target: null, due });
@@ -1100,24 +1316,40 @@ export function ScheduleScreen() {
           )}
           {groups.map((heading) => {
             const items = page.items.filter((item) => group(item) === heading);
+            const isLate = heading === lateHeading;
             return items.length ? (
               <section
-                className={`schedule-group schedule-group--${heading.toLowerCase().replace(/\s+/g, "-")}`}
+                className={`schedule-group schedule-group--${isLate ? "overdue" : heading.toLowerCase().replace(/\s+/g, "-")}`}
                 key={heading}
                 aria-label={heading}
               >
                 <div className="schedule-group__header">
-                  {heading === t("scheduleScreen.overdue") && (
-                    <Icon name="clock" />
-                  )}
-                  {heading === t("scheduleScreen.today") && <Icon name="sun" />}
+                  {!supportsRoutines && isLate && <Icon name="clock" />}
+                  {!supportsRoutines &&
+                    heading === t("scheduleScreen.today") && (
+                      <Icon name="sun" />
+                    )}
                   <h2>{heading}</h2>
                   <span className="schedule-group__count">
-                    {t("scheduleScreen.countActivitiesCount", {
-                      count: items.length,
-                    })}
+                    {supportsRoutines
+                      ? String(items.length)
+                      : t("scheduleScreen.countActivitiesCount", {
+                          count: items.length,
+                        })}
                   </span>
-                  {heading === "Overdue" && (
+                  {supportsRoutines && isLate && owner && !lookOnly && (
+                    <button
+                      type="button"
+                      className="button--quiet schedule-group__action"
+                      disabled={busy}
+                      onClick={() => {
+                        void openPostponeAll();
+                      }}
+                    >
+                      {t("scheduleScreen.postponeAll")}
+                    </button>
+                  )}
+                  {!supportsRoutines && heading === "Overdue" && (
                     <span className="schedule-group__note">
                       {t("scheduleScreen.plannedNotRecordedAsDone")}
                     </span>
@@ -1129,7 +1361,14 @@ export function ScheduleScreen() {
                       <ScheduleActivityRow
                         item={item}
                         owner={owner}
-                        onAction={open}
+                        onAction={handleRowAction}
+                        onPostponeDate={
+                          supportsRoutines
+                            ? (targetItem, dueOn) => {
+                                void handlePostpone(targetItem, dueOn);
+                              }
+                            : undefined
+                        }
                         today={projectionDay}
                       />
                     </li>
@@ -1172,18 +1411,30 @@ export function ScheduleScreen() {
       )}
       {dialog && (
         <ActivityDialog
-          key={`${dialog.action}:${dialog.item?.id ?? "new"}:${String(dialog.item?.version ?? 0)}`}
+          key={
+            dialog.key ??
+            `${dialog.action}:${dialog.item?.id ?? "new"}:${String(dialog.item?.version ?? 0)}`
+          }
           dialog={dialog}
           busy={busy}
           error={error}
+          owner={owner}
+          defaultRecordJournal={doneRecordsJournal}
+          growingSeasonMonths={growingSeasonMonths}
           onClose={close}
-          onReload={() => {
-            void reload();
+          onReload={() => void reload()}
+          onSkip={(item) => {
+            void handleSkip(item);
           }}
-          onSave={(payload) => {
-            if (!csrf) return;
-            void save(async () =>
-              savedNotice(
+          onStopRoutine={(routine, keepOpen) => {
+            void handleStopRoutine(routine, keepOpen);
+          }}
+          onUndo={(item) => {
+            void handleUndo(item);
+          }}
+          onSave={(payload) =>
+            void save(async () => ({
+              message: savedNotice(
                 await writeActivity(
                   dialog.item?.id ?? null,
                   payload,
@@ -1191,45 +1442,161 @@ export function ScheduleScreen() {
                   capability,
                 ),
               ),
-            );
-          }}
-          onTransition={(event) => {
-            const { item, action, key: dialogKey } = dialog;
-            if (!item) return;
-            if (
-              action === "complete" &&
-              saveAction &&
-              dialogKey &&
-              canQueueEvent(event)
-            )
-              void save(async () => {
-                const { status, result } = await completeActivity(
-                  saveAction,
-                  dialogKey,
-                  item,
-                  event,
-                );
-                if (status === "waiting") return tOffline("queue.waiting");
-                if (result?.entry_not_saved) return tOffline("queue.attention");
-                return t("scheduleScreen.activitySavedNotice", {
-                  status: "completed",
-                  linked: result?.event_ids.length ? "yes" : "no",
-                });
-              });
-            else if (csrf)
-              void save(async () =>
-                savedNotice(
-                  await transitionActivity(
-                    item,
-                    action === "cancel" ? "cancel" : "complete",
-                    csrf,
-                    capability,
-                    event,
+            }))
+          }
+          onTransition={(event, completedOn) => {
+            if (dialog.item && dialog.action !== "inspect") {
+              const targetItem = dialog.item;
+              const keyForSave = dialog.key ?? newIdempotencyKey();
+              if (dialog.action === "cancel")
+                void save(async () => ({
+                  message: savedNotice(
+                    await transitionActivity(
+                      targetItem,
+                      "cancel",
+                      csrf,
+                      capability,
+                      event,
+                    ),
                   ),
-                ),
-              );
+                }));
+              else
+                void save(async () => {
+                  let current = targetItem;
+                  if (targetItem.status === "completed") {
+                    // Change details: the first completion goes, then this one takes its place.
+                    current = await undoCompleteActivity(
+                      targetItem,
+                      csrf,
+                      capability,
+                    );
+                    setFeedback(null);
+                    setDialog({ ...dialog, item: current });
+                    setAttempt((a) => a + 1);
+                  }
+                  return complete(current, event, completedOn, keyForSave);
+                });
+            }
           }}
         />
+      )}
+      {postponeTarget && (
+        <TaskDialog
+          title={t("scheduleScreen.postponeDialogTitle", {
+            title: postponeTarget.title,
+          })}
+          className="schedule-postpone-dialog"
+          dismissOnBackdrop
+          onClose={() => {
+            if (!busy) setPostponeTarget(null);
+          }}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy && postponeDate) {
+                void handlePostpone(postponeTarget, postponeDate);
+              }
+            }}
+          >
+            <h3>
+              {t("scheduleScreen.postponeDialogTitle", {
+                title: postponeTarget.title,
+              })}
+            </h3>
+            {error && (
+              <p role="alert" className="schedule-dialog-error">
+                {error}
+              </p>
+            )}
+            <label className="field">
+              {t("scheduleScreen.newDate")}
+              <input
+                type="date"
+                required
+                value={postponeDate}
+                onChange={(e) => {
+                  setPostponeDate(e.target.value);
+                }}
+              />
+            </label>
+            <FormActions>
+              <button
+                type="button"
+                className="button--secondary"
+                disabled={busy}
+                onClick={() => {
+                  setPostponeTarget(null);
+                }}
+              >
+                {t("scheduleScreen.cancel")}
+              </button>
+              <button type="submit" disabled={busy || !postponeDate}>
+                {t("scheduleActivityRow.postpone")}
+              </button>
+            </FormActions>
+          </form>
+        </TaskDialog>
+      )}
+      {lateToPostpone && (
+        <TaskDialog
+          title={t("scheduleScreen.postponeAllTitle")}
+          className="schedule-postpone-dialog"
+          dismissOnBackdrop
+          onClose={() => {
+            if (!busy) setLateToPostpone(null);
+          }}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handlePostponeAll(lateToPostpone);
+            }}
+          >
+            <h3>{t("scheduleScreen.postponeAllTitle")}</h3>
+            {error && (
+              <p role="alert" className="schedule-dialog-error">
+                {error}
+              </p>
+            )}
+            <p>
+              {t("scheduleScreen.postponeAllHelp", {
+                count: lateToPostpone.length,
+              })}
+            </p>
+            <label className="field">
+              {t("scheduleScreen.newDate")}
+              <input
+                type="date"
+                required
+                value={postponeAllDate}
+                onChange={(e) => {
+                  setPostponeAllDate(e.target.value);
+                }}
+              />
+            </label>
+            <FormActions>
+              <button
+                type="button"
+                className="button--secondary"
+                disabled={busy}
+                onClick={() => {
+                  setLateToPostpone(null);
+                }}
+              >
+                {t("scheduleScreen.cancel")}
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  busy || !postponeAllDate || lateToPostpone.length === 0
+                }
+              >
+                {t("scheduleScreen.postponeAllButton")}
+              </button>
+            </FormActions>
+          </form>
+        </TaskDialog>
       )}
     </PageFrame>
   );

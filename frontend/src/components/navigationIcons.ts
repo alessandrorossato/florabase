@@ -11,6 +11,7 @@ export const navigationIcons = {
   locations: "pin",
   events: "journal",
   schedule: "calendar",
+  routines: "repeat",
   identities: "flower",
   taxonomy: "taxonomy",
   enrichment: "refresh",

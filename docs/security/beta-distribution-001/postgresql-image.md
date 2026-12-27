@@ -1,5 +1,16 @@
 # Florabase PostgreSQL image (`florabase-postgres`)
 
+## `19.0-alpine3.25-florabase.4` (2026-12-27, for beta.20)
+
+Same image as `.3`, for `linux/amd64` and `linux/arm64`. The automatic conversion now also accepts databases at
+Alembic revisions `20261227_0069` (`TAXONOMY-007`) and `20261227_0070` (`SCHEDULE-003`).
+
+- Index digest: `sha256:2a433b7422ad5999c90199a7c93d473f46e903d7a218911f5b02bd8b360d4855`
+- linux/amd64 digest: `sha256:3b1c12d194aed847ef1bdcee5bea8f9ff96f539bf8d3fad20990a77c7a96bc28`
+- linux/arm64 digest: `sha256:4982b80ecb3a021dc438f6430fd9c580e24e2ab56b4a349c357023b095bbf78a`
+- Captured twice on GitHub's native runners from commit `067bded9` (runs 52179304076 and 52179319503), with equal
+  digests.
+
 ## `19.0-alpine3.25-florabase.3` (2026-12-26, for beta.19)
 
 Same image as `.2`, for `linux/amd64` and `linux/arm64`. The automatic conversion now also accepts databases at

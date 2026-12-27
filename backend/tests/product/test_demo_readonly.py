@@ -197,6 +197,7 @@ def test_demo_readonly_neutral_session_empty_devices_and_thumbnail_headers(tmp_p
             "offline-actions",
             "offline-details",
             "taxon-pages",
+            "schedule-routines",
             "demo-readonly",
         ]
 
@@ -528,6 +529,9 @@ DEMO_GET_ROUTE_CLASSIFICATIONS: dict[str, str] = {
     "/api/v1/reference-catalog/wfo/search": "public_read",
     "/api/v1/saved-views": "public_read",
     "/api/v1/schedule": "public_read",
+    "/api/v1/schedule/expected": "public_read",
+    "/api/v1/schedule/routines": "public_read",
+    "/api/v1/schedule/routines/{routine_id}": "public_read",
     "/api/v1/schedule/targets/{kind}": "public_read",
     "/api/v1/schedule/targets/{kind}/{identifier}": "public_read",
     "/api/v1/schedule/{identifier}": "public_read",

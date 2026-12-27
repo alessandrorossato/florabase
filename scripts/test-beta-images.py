@@ -3726,7 +3726,7 @@ class SharedPublicationTests(unittest.TestCase):
         directory.mkdir(exist_ok=True)
         identity = {
             "platform": platform,
-            "recipe": {"version": "19.0-alpine3.25-florabase.3"},
+            "recipe": {"version": "19.0-alpine3.25-florabase.4"},
             "platform_digest": "sha256:" + ("a" if platform == "linux/amd64" else "b") * 64,
             **changes,
         }
@@ -3734,7 +3734,7 @@ class SharedPublicationTests(unittest.TestCase):
         return directory
 
     def test_postgres_captures_must_cover_both_platforms_of_one_context(self) -> None:
-        recipe = {"version": "19.0-alpine3.25-florabase.3"}
+        recipe = {"version": "19.0-alpine3.25-florabase.4"}
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             arm = self.capture(root, "linux/arm64")

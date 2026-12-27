@@ -579,10 +579,13 @@
         "frontend/src/schedule/"
       ],
       "backend": [
-        "backend/tests/test_schedule.py"
+        "backend/tests/test_schedule.py",
+        "backend/tests/test_schedule_recurrence.py",
+        "backend/tests/test_schedule_routines_unit.py"
       ],
       "integration": [
-        "backend/tests/integration/test_schedule.py"
+        "backend/tests/integration/test_schedule.py",
+        "backend/tests/integration/test_schedule_routines.py"
       ],
       "frontend": [],
       "affects": [

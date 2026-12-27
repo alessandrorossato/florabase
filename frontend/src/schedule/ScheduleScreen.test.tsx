@@ -11,6 +11,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { ApiError } from "../auth/api";
+import {
+  applyServerCapabilities,
+  resetServerCapabilities,
+} from "../mobile/capabilities";
+import * as runtime from "../mobile/runtime";
 import { acquireTestAuth } from "../test/auth";
 import * as api from "./api";
 import { ScheduleScreen } from "./ScheduleScreen";
@@ -24,11 +29,18 @@ import {
 vi.mock("./api", () => ({
   listSchedule: vi.fn(),
   listCalendar: vi.fn(),
+  listPlanned: vi.fn(),
+  listExpected: vi.fn(),
   getActivity: vi.fn(),
   getTarget: vi.fn(),
   listTargets: vi.fn(),
   writeActivity: vi.fn(),
   transitionActivity: vi.fn(),
+  postponeActivity: vi.fn(),
+  postponeLateActivities: vi.fn(),
+  skipActivity: vi.fn(),
+  stopRoutine: vi.fn(),
+  undoCompleteActivity: vi.fn(),
 }));
 const id = "01900000-0000-7000-8000-000000000001";
 const target: api.Target = {
@@ -75,6 +87,21 @@ function mount(content = <ScheduleScreen />) {
   );
 }
 beforeEach(async () => {
+  // Exercise the beta.19 server compatibility contract (schedule-routines absent) across
+  // all legacy Schedule tests; ScheduleRoutines.test.tsx covers beta.20 with the capability.
+  vi.spyOn(runtime, "isNativeShell").mockReturnValue(true);
+  applyServerCapabilities({
+    serverVersion: "0.1.0-beta.19",
+    capabilities: [
+      "device-auth",
+      "field-capture",
+      "field-capture-drafts",
+      "identity-cover-copy",
+      "media-hide",
+      "offline-actions",
+      "offline-details",
+    ],
+  });
   const acquired = await acquireTestAuth({
     session: { user_id: id },
     csrfToken: "csrf",
@@ -86,6 +113,11 @@ beforeEach(async () => {
   window.history.replaceState(null, "", "/#/schedule");
   vi.mocked(api.listSchedule).mockResolvedValue(page());
   vi.mocked(api.listCalendar).mockResolvedValue(page());
+  vi.mocked(api.listExpected).mockResolvedValue({
+    items: [],
+    capped: false,
+    today: localDay(),
+  });
   vi.mocked(api.listTargets).mockResolvedValue({ items: [target], total: 1 });
   vi.mocked(api.getTarget).mockResolvedValue(target);
   vi.mocked(api.writeActivity).mockResolvedValue(item());
@@ -95,7 +127,9 @@ beforeEach(async () => {
   vi.mocked(api.getActivity).mockResolvedValue(item());
 });
 afterEach(() => {
+  resetServerCapabilities();
   cleanup();
+  vi.restoreAllMocks();
   vi.resetAllMocks();
 });
 

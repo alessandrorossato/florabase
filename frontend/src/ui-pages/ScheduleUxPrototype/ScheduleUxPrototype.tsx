@@ -172,9 +172,18 @@ export function ScheduleUxPrototype({ fixture }: { fixture: FixtureSchedule }) {
     if (action === "inspect") {
       setInspection(item);
       update(state, ux, false, item.id);
-    } else {
+    } else if (
+      action === "edit" ||
+      action === "cancel" ||
+      action === "complete" ||
+      action === "quick_done"
+    ) {
       setError("");
-      setDialog({ action, item, target: item.target });
+      setDialog({
+        action: action === "quick_done" ? "complete" : action,
+        item,
+        target: item.target,
+      });
     }
   }
   function closeInspection() {

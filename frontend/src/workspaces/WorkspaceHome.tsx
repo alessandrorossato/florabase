@@ -25,6 +25,7 @@ import { useMediaQuery } from "../components/useMediaQuery";
 import { COMPACT_QUERY } from "../components/usePhoneWidth";
 
 import {
+  visibleWorkspace,
   workspaces,
   type Destination,
   type Section,
@@ -413,7 +414,8 @@ export function WorkspaceHome({
 }) {
   const titleId = useId();
   const compact = useMediaQuery(COMPACT_QUERY);
-  const workspace = workspaces.find((item) => item.id === id);
+  const found = workspaces.find((item) => item.id === id);
+  const workspace = found && visibleWorkspace(found, false);
   const spending = id === "sourcing";
   const { state: summary, reload } = useTodaySummary();
   const staleSummary = useFailingRefresh(summary);

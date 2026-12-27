@@ -15,6 +15,12 @@ to know.
   opened can be read offline. In the Android app these pages need a server with this release.
 - **How the levels work.** A page in the Taxonomy menu explains order, family, genus, species and cultivar with a plant
   of yours.
+- **Activities that repeat.** Plan water, food, pruning or a check every few days, weeks, months or years, counted from
+  the day you did it or from the plan, all year or only in some months. Marking one done plans the next.
+- **Routines page.** Everything that repeats, by activity or by place, with its rhythm, the last time and the next date.
+  Pause, resume, change or stop it there. In the Android app routines need a server with this release.
+- **Prune and Treat** are new kinds of activity. Water, Fertilize, Prune and Treat can write to the Journal when you
+  mark them done, also for every current plant and group of a location. Settings → Recording defaults turns this off.
 
 ### Changed
 
@@ -27,6 +33,13 @@ to know.
   plants", that opens into its entries. A menu on every entry edits it, plans a follow-up, opens its record or
   deletes it, and one action undoes a whole bulk care. Diary and Everything can be limited to dates, and a line at
   the top records a note, care or a photo at once. In the Android app the dates need a server with this release.
+- **The Schedule is quicker.** Mark an activity done with one tap, then undo it or change its details. Postpone one to
+  tomorrow, in three days or next week, postpone all the late ones together, or skip one time of a routine. The week
+  and the month also show the dates to expect.
+
+### Fixed
+
+- Activities marked done without a connection keep the day you did them, not the day the phone synchronised.
 
 ## v0.1.0-beta.19 — 2026-12-27
 

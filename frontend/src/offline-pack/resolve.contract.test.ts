@@ -214,6 +214,23 @@ describe.skipIf(!OFFLINE_CONTRACT_URL)(
         `${planned}&target_kind=plant&target_kind=seed_lot&offset=0&limit=50`,
         `${planned}&due_from=${DAY}&due_to=${week}&offset=0&limit=100`,
         `/api/v1/schedule?status=completed&status=cancelled&today=${DAY}&offset=0&limit=50`,
+        ...["", "&state=active&state=paused", "&state=ended"].map(
+          (filter) =>
+            `/api/v1/schedule/routines?today=${DAY}&offset=0&limit=100${filter}`,
+        ),
+        ...["golden", "water", "solanum", "tomato", "plant", "100%"].map(
+          (q) =>
+            `/api/v1/schedule/routines?today=${DAY}&offset=0&limit=100&q=${encodeURIComponent(q)}`,
+        ),
+        ...["plant", "location", "sowing"].map(
+          (kind) =>
+            `/api/v1/schedule/routines?today=${DAY}&offset=0&limit=50&target_kind=${kind}`,
+        ),
+        `/api/v1/schedule/routines?today=${DAY}&offset=1&limit=2&activity_kind=water`,
+        ...rows("schedule/routines").map(
+          ({ id }) =>
+            `/api/v1/schedule?status=planned&status=completed&status=cancelled&routine_id=${id}&today=${DAY}&offset=0&limit=50`,
+        ),
         "/api/v1/acquisitions?limit=100",
         "/api/v1/orders?offset=0&limit=20",
         "/api/v1/orders?offset=20&limit=20",

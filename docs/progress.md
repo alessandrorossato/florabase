@@ -2,6 +2,23 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-27 — `SCHEDULE-003`: activities that repeat, Routines, a quicker Schedule
+
+- On `feat/schedule-003` (Neon), `-2` and `-3` (reviews), on top of `TAXONOMY-007`. One Alembic migration,
+  `20261227_0070`: `schedule_routines`, plus `routine_id` and `planned_for` on `scheduled_activities`; at most one
+  planned activity for each routine ([ADR 0030](decisions/0030-schedule-routines.md)). Capability `schedule-routines`.
+- First review: a completion interrupted by a lost connection stays in the offline queue, the week and the late
+  activities are counted on the server, failures appear where they happen, and the offline copy answers routines like
+  the server. Second review: **Change details** starts from the note and the entry type of the first completion; it
+  replaced them with an empty note.
+- PostgreSQL packaging revision `florabase.4`, because the conversion must accept `20261227_0069` and
+  `20261227_0070`: two equal captures on native amd64 and arm64 runners.
+- The first FULL stopped at 89.97% unit coverage (90% required). Unit tests now cover the rules for changing, pausing,
+  resuming, skipping and stopping a routine and far dates: 90.07%.
+- Left open: when a completion with a note reached the server but its answer was lost, the phone sends it again and says
+  that the entry was not added, although it was.
+- Not covered: a real Android phone, a beta.19 app against this server. `SCHEDULE-003` is `best-effort`; for operator review.
+
 ## 2026-12-27 — `TAXONOMY-007`: reading pages for orders, families and genera
 
 - On `feat/taxonomy-007` (Neon) and `-2` (review). One Alembic migration: `20261227_0069_taxon_articles`; the table has
@@ -11,7 +28,7 @@
 - Article reading components moved to `frontend/src/articles/`, shared by the About tab and the new pages; the levels
   guide is `#/taxonomy/levels`; the public demo has 12 saved taxon articles with credits.
 - The review restored the italics of genus names and removed the empty brackets that lost pronunciations leave.
-- Not run yet: FULL, the new PostgreSQL packaging revision that must accept the new Alembic head, the Android build.
+- Not covered: a real Android phone. `TAXONOMY-007` is `best-effort`; for operator review.
 
 ## 2026-12-27 — Batch `beta20-c`: actions and dates in the Journal, Today on one screen
 

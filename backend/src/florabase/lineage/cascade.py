@@ -633,6 +633,21 @@ def _surviving_crosses(database: Session, plan: _Plan) -> set[UUID]:
     }
 
 
+def _affected_routines(database: Session, plan: _Plan) -> set[UUID]:
+    """Routines that lose scheduled activities in this cascade delete."""
+    activities = plan.deleted.get("scheduled_activities")
+    if not activities:
+        return set()
+    rows = _table("scheduled_activities")
+    return set(
+        database.scalars(
+            select(rows.c.routine_id).where(
+                rows.c.id.in_(activities), rows.c.routine_id.is_not(None)
+            )
+        )
+    )
+
+
 def _apply_detaches(database: Session, plan: _Plan) -> None:
     from florabase.crosses.model import Cross
     from florabase.harvests import inventory_service as stock
@@ -686,10 +701,49 @@ def cascade_delete(
             totals,
         )
     surviving_crosses = _surviving_crosses(database, plan)
+    affected_routines = _affected_routines(database, plan)
     _apply_detaches(database, plan)
     for layer_table, ids in _delete_order(database, plan):
         rows = _table(layer_table)
         database.execute(delete(rows).where(rows.c.id.in_(ids)))
+    if affected_routines:
+        from florabase.schedule.model import ScheduledActivity, ScheduleRoutine
+
+        database.flush()
+        now = datetime.now(UTC)
+        for routine_id in sorted(affected_routines):
+            remaining = int(
+                database.scalar(
+                    select(func.count())
+                    .select_from(ScheduledActivity)
+                    .where(ScheduledActivity.routine_id == routine_id)
+                )
+                or 0
+            )
+            if remaining == 0:
+                database.execute(delete(ScheduleRoutine).where(ScheduleRoutine.id == routine_id))
+            else:
+                has_planned = database.scalar(
+                    select(ScheduledActivity.id)
+                    .where(
+                        ScheduledActivity.routine_id == routine_id,
+                        ScheduledActivity.status == "planned",
+                    )
+                    .limit(1)
+                )
+                if has_planned is None:
+                    database.execute(
+                        update(ScheduleRoutine)
+                        .where(
+                            ScheduleRoutine.id == routine_id,
+                            ScheduleRoutine.state == "active",
+                        )
+                        .values(
+                            state="ended",
+                            version=ScheduleRoutine.version + 1,
+                            updated_at=now,
+                        )
+                    )
     if surviving_crosses:
         from florabase.crosses.service import refresh_status
 
