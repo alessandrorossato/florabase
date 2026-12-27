@@ -582,7 +582,8 @@ Read the `db` or `backend` log: every refusal says why, and nothing was changed.
 | `set both FLORABASE_OWNER_LOGIN and FLORABASE_OWNER_PASSWORD, or neither` / `first owner refused` | Fix the owner variables and deploy again. |
 | `pre-upgrade backup failed` / `backup directory ... is missing or not writable` | Fix your backup folder (the left side of the `/var/lib/florabase/backup` mount) or free space and deploy again. Nothing was migrated. |
 | `previous upgrade from ... to ... failed ... remove state/upgrade-failed.env before redeploying` | A prior upgrade failed after writing a verified pre-upgrade dump. Inspect the earlier log, resolve the database issue or restore, remove `state/upgrade-failed.env` inside your data folder (the left side of the `/var/lib/florabase/data` mount), and deploy again. |
-| `database revision ... is neither image head ... nor the previous release head` | The database comes from a newer, older or unknown release. Deploy the matching release or restore. |
+| `database revision ... is older than the oldest release this image upgrades from ...` / `... appears older than ...` | The database is older than the oldest release this image upgrades from. Install the release named in the message first, then update to `:latest`; nothing was changed. |
+| `database revision ... is not known to this image ...` / `database has multiple revisions ...` / `database has tables or objects without a schema revision ...` | The database probably comes from a newer or different release, or has an unexpected schema state. Deploy the matching release, or restore a verified backup into a new data folder; nothing was changed. |
 | `differs from image head` (`release_schema serve`) | The schema does not match the backend image; the guarded deploy step did not complete. Read the `backend` log. |
 
 ### Finding a server error by request ID
@@ -609,8 +610,11 @@ folder stay as they are. Delete them only after verifying an off-host backup.
 ## Known limitations of this beta
 
 - linux/arm64 images are new and not yet proven on a real installation ([ARM hosts](#arm-hosts-linuxarm64)).
-- Upgrades normally go from the previous release (`v0.1.0-beta.19` also accepts `v0.1.0-beta.17`). From
-  anything older, install each release in turn or restore a backup.
+- Direct upgrades work across multiple releases back to `v0.1.0-beta.18` (and `v0.1.0-beta.17`,
+  which shares its schema revision `20261224_0066` and converts automatically from PostgreSQL 18).
+  Installations older than `v0.1.0-beta.17` on PostgreSQL 18 must install `v0.1.0-beta.17` first
+  (the PostgreSQL 18-to-19 conversion refuses older revisions before `backend` starts), or restore
+  a paired backup into a new data folder.
 - The first owner password stays in the stack environment (and `florabase-backend`'s container
   configuration) until you remove it; `florabase-start` scrubs it from the `uvicorn` process
   environment before serving requests.
