@@ -18,6 +18,13 @@
 - Reported by the implementer: the local release rehearsal, with a published beta.18 updated directly to the candidate.
   Not covered: linux/arm64, a real NAS.
 
+## 2026-12-27 — v0.1.0-beta.19 publication record
+
+- On `docs/beta-19-publication` from main `730c59ac` (writer `claude-beta19`; docs only).
+  [evidence/beta-19-publication.md](release/evidence/beta-19-publication.md) records the tag, run `52081579163`, the
+  Release assets, GHCR digests for both platforms, attestations, APK run `52083952579` and the upgrade of disposable
+  installations with the published images. `release/scope-v1.md` names `v0.1.0-beta.19` as the current baseline.
+
 ## 2026-12-27 — Batch `beta20-a`: dependency updates, models that match the database
 
 - First beta.20 batch from main `730c59ac`: `fix/deps-2026-12f` and `fix/model-schema-alignment-2`. No migration, and
