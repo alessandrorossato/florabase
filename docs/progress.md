@@ -2,6 +2,60 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-27 — Batch `beta20-c`: actions and dates in the Journal, Today on one screen
+
+- Third beta.20 batch from main `a5544ab7`: `feat/today-fit-001-2`, and `feat/journal-timeline-002-3`, which contains
+  it to join the two milestones. No migration.
+- Implemented by Neon, each reviewed separately with corrections by the reviewer; the corrections were then read again
+  here. Added while joining them: the `history-dates` capability, and seven tests of `DashboardScreen.test.tsx`
+  now wait for the loaded numbers (four failed when the answer came 60 ms later).
+- Both identifiers are `best-effort`; for operator review.
+
+## 2026-12-27 — `JOURNAL-TIMELINE-002`: actions, care groups and dates in the Journal
+
+- On `feat/journal-timeline-002` (Neon), `-2` and `-3` (reviews) from main `fb488edd`; no migration.
+- `GET /api/v1/history` returns `batch_id` on Events and accepts `occurred_from` and `occurred_to`, applied before count and
+  pages. A month or a year counts as its whole period; an entry without a date uses its UTC recorded day.
+- The Journal groups the same care of one day on the loaded page, reuses the entry form of the record Journal, and
+  keeps date ranges in the address but out of Saved Views. Earlier `year` links work as before.
+- First review: dates work on the offline copy, a group counts plants and not entries, the undo text says that it covers
+  the whole batch, and the focus moves to the result message. Second review: the server announces the dates as
+  the `history-dates` capability, because an older server ignores them and an Android app would show every entry.
+- Left open: the date chip shows an ISO date, Everything still has the Year filter beside Dates, a From after To gives an
+  empty list without a reason, and a separate watering joins the group and hides its undo.
+- Not covered: a real Android phone. `JOURNAL-TIMELINE-002` is `best-effort`; for operator review.
+
+## 2026-12-27 — `TODAY-FIT-001`: Today fits one screen (layout A)
+
+- On `feat/today-fit-001` from `fb488edd` (frontend only, no backend or migration change).
+- On desktop viewports `>= 75rem` wide and `>= 40rem` high, Today fills `100dvh` with no page or panel
+  scrolling (scoped strictly to `.today`, so active search results continue to scroll normally). Below
+  either limit the page scrolls normally and nothing is cut; phone order and features are unchanged.
+- Dropped the header description line and `today-lede`; replaced the stacked Collection snapshot with a
+  full-width five-link strip (**Plants**, **Plant groups**, **Seed lots**, **Sowings**, **Species**) with
+  muted zeros and accessible context descriptions, above a three-column grid (`minmax(0, 1.25fr) minmax(0, 1fr) 19rem`):
+  **Next work**, **Recent activity**, and **Record** above **To review**.
+- Added `frontend/src/collection/useFitRows.ts` (`ResizeObserver` + `document.fonts`) to hide non-fitting
+  rows and orphan work-group headings (`hidden` + `display: none`, never focusable; all rows rendered
+  without layout in jsdom) and to step **Record** from 6 to 4 to 2 choices when side-column height is tight.
+- **Record** orders `topRecentChoiceIds` first then core defaults without duplicates and respecting
+  `requiresFieldCapture`, with **All {n} choices** showing the real visible count; **To review** shows
+  only non-zero links (linking unlinked species to `#/taxonomy?scope=current&status=unlinked&panel=unresolved`)
+  or *"Nothing to review."* and omits zero/recorded germination counts.
+- Added empty states for **Next work** (including the active-seed-lots-without-sowings **Sow seeds** prompt
+  and existing later-work message), **Recent activity**, and brand-new collections (**Start your collection**
+  with three cards, hiding **To review**, never shown while loading, failed, or offline).
+- `TODAY-FIT-001` registered next to `UX-TODAY-001` in `docs/features.json` and as `best-effort` in
+  `docs/release/scope-v1.json`; for operator review.
+- Verified with focused frontend tests (7 files, 60 tests), `pnpm format:check`, `pnpm lint`, `pnpm typecheck`,
+  `pnpm build`, and headless Chromium checks across 28 viewport/dataset/theme/search combinations (`1852×930`,
+  `1440×900`, `1366×768`, `1280×720`, `1100×800`, `1366×600`, `390×844`).
+- Independent review on `feat/today-fit-001-2`, joined with main `a5544ab7`. Corrected here: with little data the
+  columns stopped at their content and left the rest of the screen empty (1852×930, seed lots only); **To review** was
+  cut, its last links focusable but out of sight, on 640 to 700 px high windows and under the "Could not refresh"
+  notice. The side column is now fitted in one pass (`useFitSide`), four labels are shorter, and
+  `useFitRows.test.tsx` covers the fitting.
+
 ## 2026-12-27 — Batch `beta20-b`: updates that skip releases, a shorter side panel
 
 - Second beta.20 batch from main `fb488edd`: `feat/shell-nav-002`, and `feat/multi-release-upgrade-2`, which contains it

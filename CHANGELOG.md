@@ -9,10 +9,15 @@ to know.
 
 ### Changed
 
+- **Today fits one screen (`TODAY-FIT-001`):** on desktop viewports (`>= 75rem` wide and `>= 40rem` high), **Today** now fills one screen without page or panel scrolling, with a full-width five-count strip (**Plants**, **Plant groups**, **Seed lots**, **Sowings**, **Species**) above three columns (**Next work**, **Recent activity**, and **Record** above **To review**). Rows that do not fit whole are omitted, **Record** shows 6 choices (4 or 2 when vertical space is tight) ordered by recent usage, **To review** shows only non-zero links, and empty or brand-new collections show guided next steps. Narrow or short viewports, phones, and active search results continue to scroll normally.
 - **You can skip releases when you update.** An installation from `v0.1.0-beta.17` or later goes straight to this
   release. Florabase still writes and checks a backup of the database before changing it, and undoes everything
   if a step fails. If the database is too old, the log names the release to go through first.
 - **Shorter side panel and Account in the rail (`SHELL-NAV-002`):** on computers and tablets, workspace **Overview** pages (Collection, Activity, Explore, Settings) and **Account** (`#/you`) no longer repeat links in a side panel; inner pages keep a narrower, shorter side panel with Search, the workspace name and a **Hide panel** icon button, and section links, with **Show panel** in the rail whenever hidden. **Account** sits in the rail just above **Settings** and opens **You and this app** for the signed-in name, light/dark **Appearance**, and **Sign out**.
+- **The Journal is easier to use.** The same care given to several plants on one day is one row, such as "Watered 4
+  plants", that opens into its entries. A menu on every entry edits it, plans a follow-up, opens its record or
+  deletes it, and one action undoes a whole bulk care. Diary and Everything can be limited to dates, and a line at
+  the top records a note, care or a photo at once. In the Android app the dates need a server with this release.
 
 ## v0.1.0-beta.19 — 2026-12-27
 

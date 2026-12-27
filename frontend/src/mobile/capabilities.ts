@@ -21,6 +21,7 @@ export const SERVER_CAPABILITIES = [
   "device-auth",
   "field-capture",
   "field-capture-drafts",
+  "history-dates",
   "identity-cover-copy",
   "media-hide",
   "offline-actions",

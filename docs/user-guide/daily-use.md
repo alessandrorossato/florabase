@@ -104,13 +104,26 @@ Try recording three entries in a row on the same plant or group:
 All three appear in the record's **Journal** tab (and in **Activity** → **Journal** across your
 whole collection), clearly showing each entry's exact, partial, or unknown date.
 
-### Read the Journal across your collection
+### Read and act on the Journal across your collection
 
 Open **Activity** → **Journal** to read your entries day by day, newest first. Your note is the main
 text; the type of entry and the plant are on the line below, and the photo is on the right. Choose
 **Everything** instead of **Diary** to also see sowings, germination counts, harvests, moves and other
-changes. Use the search box to find a word in your notes or a plant's name, and **Filters** to narrow
-by type (**Everything** can also filter by item type and year).
+changes.
+
+- **Quick line:** use **What happened today?** at the top (**Note**, **Watered**, **Fertilized**,
+  **Repotted**, **Photo**) to jump straight into recording with the kind already chosen.
+- **Dates, search, and filters:** narrow either **Diary** or **Everything** with **Dates** (**All
+  dates**, **This month**, **Last 3 months**, **This year**, or **Choose dates**), search for a word
+  in your notes or a plant's name, and use **Filters** for entry or item types.
+- **Same care in one row:** watering, feeding, pruning, treatment, or repotting logged for multiple
+  plants on the same day (with the same note and no entry photo) groups into one row such as
+  *"Watered 4 plants"* with links to each plant (the first six plus **Show all**). Open the group to
+  work on individual entries, or choose **Undo bulk care** from the group's menu when all entries
+  came from one bulk care action.
+- **Entry actions:** open the `…` menu on an entry to **Edit entry**, **Plan a follow-up** in
+  **Schedule**, **Open** the owning record, or **Delete entry** (when online and permitted for that
+  entry).
 
 ## Photos and choosing a primary photo
 

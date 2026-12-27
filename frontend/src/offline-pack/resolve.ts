@@ -773,6 +773,32 @@ function sourceLabel(entry: Entry): string {
     : "Journal";
 }
 
+/** A month or a year counts as all its days; without a date, the UTC day of recording. */
+function inPeriod(
+  entry: Entry,
+  from: string | null,
+  to: string | null,
+): boolean {
+  if (!from && !to) return true;
+  const date = entry.occurred_on;
+  const pad = (value: number, size = 2) => String(value).padStart(size, "0");
+  let first: string;
+  let last: string;
+  if (date) {
+    const year = pad(date.year ?? 0, 4);
+    const month = date.month ? pad(date.month) : null;
+    const day = date.day ? pad(date.day) : null;
+    first = `${year}-${month ?? "01"}-${day ?? "01"}`;
+    // As text, day 31 follows every real day of a shorter month.
+    last = `${year}-${month ?? "12"}-${day ?? "31"}`;
+  } else {
+    first = last = new Date(entry.occurred_at ?? entry.recorded_at)
+      .toISOString()
+      .slice(0, 10);
+  }
+  return (!from || last >= from) && (!to || first <= to);
+}
+
 async function history(
   pack: PackReader,
   params: URLSearchParams,
@@ -783,7 +809,7 @@ async function history(
     !only(
       params,
       ...["category", "subject_kind", "year", "offset", "limit"],
-      ...["q", "scope", "entry_type"],
+      ...["q", "scope", "entry_type", "occurred_from", "occurred_to"],
     )
   )
     return undefined;
@@ -792,6 +818,8 @@ async function history(
   const types = params.getAll("entry_type");
   const kinds = types.flatMap((type) => ENTRY_TYPES[type] ?? []);
   const year = params.get("year");
+  const from = params.get("occurred_from");
+  const to = params.get("occurred_to");
   const q = params.get("q") ?? "";
   const movedWithin = new Set(
     q.trim()
@@ -819,6 +847,7 @@ async function history(
         (entry.occurred_on?.year ??
           new Date(entry.occurred_at ?? entry.recorded_at).getUTCFullYear()) ===
           Number(year)) &&
+      inPeriod(entry, from, to) &&
       (!q.trim() ||
         contains(
           q,

@@ -1,0 +1,66 @@
+{
+  "base": "a5544ab733b510fe99a246f464ebd9711810e51d",
+  "bootstrap": "a5544ab733b510fe99a246f464ebd9711810e51d",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta20-c",
+  "reconciliation": {
+    "docs/progress.md": "Batch milestone with the combined result, the corrections added while joining and the class for operator review."
+  },
+  "sources": [
+    {
+      "base": "a5544ab733b510fe99a246f464ebd9711810e51d",
+      "branch": "feat/today-fit-001-2",
+      "claim": "ac19fd1a0fa9",
+      "commits": [
+        "5b0520d34acc111666ca23696c6073576919b8fd",
+        "7648bc3957ae08b0ad0d2d56fa09d1e5473c6237",
+        "d4dadabcab2b24db81cc76f5a9b255e7e1917056",
+        "3db0d325ba6924b0787b4d0c6405fe6950d19900"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "TODAY-FIT-001",
+      "merge": "11c251d17e41e12c813fc152777150290b0f73e9",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "3db0d325ba6924b0787b4d0c6405fe6950d19900",
+      "writer": "claude-today-2"
+    },
+    {
+      "base": "a5544ab733b510fe99a246f464ebd9711810e51d",
+      "branch": "feat/journal-timeline-002-3",
+      "claim": "934fc7180bce",
+      "commits": [
+        "298f02f45cde39031ad5ead5454bfe052ede5292",
+        "3824b6210a76896470acf008140284de8f671323",
+        "94a9e83317df2cce0e41677516ecd103a276de16",
+        "ddea24b50a30b76f13b3639c139de0eb7610d669",
+        "441133aa80fbfb463ab04884569ea95f39d0f123",
+        "b32583aa1b4fab902f3eecde99893bf479293fc5",
+        "5f1926c648b4c68310c52af9987222e9696ae7a7",
+        "a509d1a63b19acbf54969ae7ede9e53ae55c658b",
+        "e46c2a9adb99a2cdebb53d02a08978237ddff10f",
+        "6b8cb790fa709c744786dadce66eb53b03ba1dc8",
+        "934ba786cc5ad43460705bddcb23089965bb485d",
+        "5b0520d34acc111666ca23696c6073576919b8fd",
+        "7648bc3957ae08b0ad0d2d56fa09d1e5473c6237",
+        "d4dadabcab2b24db81cc76f5a9b255e7e1917056",
+        "33c53182928f832286b91240dd0a1098b6ceecc1",
+        "3db0d325ba6924b0787b4d0c6405fe6950d19900",
+        "7b01507819137e9ec782388ed4114f8e192e069e"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "JOURNAL-TIMELINE-002",
+      "merge": "447107179ef293e12fc36206929b4f7ffd163968",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "7b01507819137e9ec782388ed4114f8e192e069e",
+      "writer": "claude-journal-3"
+    }
+  ],
+  "summary": "Actions and dates in the Journal, and Today on one screen",
+  "version": 1
+}
