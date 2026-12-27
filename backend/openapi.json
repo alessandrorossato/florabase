@@ -10515,6 +10515,39 @@
         "title": "GeographicPlaceUpdate",
         "type": "object"
       },
+      "GerminationAddAction": {
+        "additionalProperties": false,
+        "properties": {
+          "newly_germinated_count": {
+            "minimum": 0.0,
+            "title": "Newly Germinated Count",
+            "type": "integer"
+          },
+          "observed_on": {
+            "format": "date",
+            "title": "Observed On",
+            "type": "string"
+          },
+          "sowing_id": {
+            "format": "uuid",
+            "title": "Sowing Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "germination_add",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "sowing_id",
+          "observed_on",
+          "newly_germinated_count"
+        ],
+        "title": "GerminationAddAction",
+        "type": "object"
+      },
       "GerminationObservationResponse": {
         "additionalProperties": false,
         "properties": {
@@ -15424,6 +15457,121 @@
         "title": "MeasurementQuantity",
         "type": "string"
       },
+      "MoveAction": {
+        "additionalProperties": false,
+        "properties": {
+          "occurred_on": {
+            "$ref": "#/components/schemas/PartialDate"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/MoveTarget"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "to_location_id": {
+            "format": "uuid",
+            "title": "To Location Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "move",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "targets",
+          "to_location_id",
+          "occurred_on"
+        ],
+        "title": "MoveAction",
+        "type": "object"
+      },
+      "MoveActionRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "current_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Location"
+          },
+          "current_location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Location Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "seed_lot",
+              "sowing",
+              "plant",
+              "plant_group",
+              "harvest_inventory",
+              "vegetative_lot"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "moved",
+              "already_there",
+              "location_changed",
+              "missing",
+              "inactive"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "label",
+          "status"
+        ],
+        "title": "MoveActionRecord",
+        "type": "object"
+      },
       "MoveHistoryEntry": {
         "properties": {
           "created_at": {
@@ -15640,6 +15788,47 @@
           "results"
         ],
         "title": "MoveResult",
+        "type": "object"
+      },
+      "MoveTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "seed_lot",
+              "sowing",
+              "plant",
+              "plant_group",
+              "harvest_inventory",
+              "vegetative_lot"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "seen_location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen Location Id"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "seen_location_id"
+        ],
+        "title": "MoveTarget",
         "type": "object"
       },
       "MoveTargetResult": {
@@ -16298,8 +16487,11 @@
             "discriminator": {
               "mapping": {
                 "care": "#/components/schemas/CareAction",
+                "germination_add": "#/components/schemas/GerminationAddAction",
                 "journal_entry": "#/components/schemas/JournalEntryAction",
-                "schedule_complete": "#/components/schemas/ScheduleCompleteAction"
+                "move": "#/components/schemas/MoveAction",
+                "schedule_complete": "#/components/schemas/ScheduleCompleteAction",
+                "sowing_create": "#/components/schemas/SowingCreateAction"
               },
               "propertyName": "type"
             },
@@ -16312,6 +16504,15 @@
               },
               {
                 "$ref": "#/components/schemas/ScheduleCompleteAction"
+              },
+              {
+                "$ref": "#/components/schemas/MoveAction"
+              },
+              {
+                "$ref": "#/components/schemas/SowingCreateAction"
+              },
+              {
+                "$ref": "#/components/schemas/GerminationAddAction"
               }
             ],
             "title": "Action"
@@ -16342,7 +16543,7 @@
                 "type": "null"
               }
             ],
-            "description": "Undo handle of a care action.",
+            "description": "Undo handle of a care action, or batch handle of a move action.",
             "title": "Batch Id"
           },
           "entry_not_saved": {
@@ -16364,6 +16565,27 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "move_records": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MoveActionRecord"
+            },
+            "title": "Move Records",
+            "type": "array"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Germination observation added by a germination_add action.",
+            "title": "Observation Id"
           },
           "outcome": {
             "enum": [
@@ -16388,11 +16610,27 @@
             "title": "Skipped",
             "type": "array"
           },
+          "sowing_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sowing created by a sowing_create action.",
+            "title": "Sowing Id"
+          },
           "type": {
             "enum": [
               "journal_entry",
               "care",
-              "schedule_complete"
+              "schedule_complete",
+              "move",
+              "sowing_create",
+              "germination_add"
             ],
             "title": "Type",
             "type": "string"
@@ -27924,6 +28162,25 @@
         "title": "SowingCreate",
         "type": "object"
       },
+      "SowingCreateAction": {
+        "additionalProperties": false,
+        "properties": {
+          "sowing": {
+            "$ref": "#/components/schemas/SowingCreate"
+          },
+          "type": {
+            "const": "sowing_create",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "sowing"
+        ],
+        "title": "SowingCreateAction",
+        "type": "object"
+      },
       "SowingCreationReversalResponse": {
         "properties": {
           "operation_receipt_id": {
@@ -30016,6 +30273,7 @@
                 "identity-cover-copy",
                 "media-hide",
                 "offline-actions",
+                "offline-actions-material",
                 "offline-details",
                 "demo-readonly"
               ],

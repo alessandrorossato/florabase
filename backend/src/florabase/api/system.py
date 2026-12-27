@@ -18,6 +18,7 @@ ServerCapability = Literal[
     "identity-cover-copy",
     "media-hide",
     "offline-actions",
+    "offline-actions-material",
     "offline-details",
     "demo-readonly",
 ]
@@ -28,6 +29,7 @@ SERVER_CAPABILITIES: tuple[ServerCapability, ...] = (
     "identity-cover-copy",
     "media-hide",
     "offline-actions",
+    "offline-actions-material",
     "offline-details",
 )
 

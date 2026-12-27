@@ -5428,6 +5428,7 @@
                 "identity-cover-copy",
                 "media-hide",
                 "offline-actions",
+                "offline-actions-material",
                 "offline-details",
                 "demo-readonly"
               ],

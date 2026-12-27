@@ -194,6 +194,7 @@ def test_demo_readonly_neutral_session_empty_devices_and_thumbnail_headers(tmp_p
             "identity-cover-copy",
             "media-hide",
             "offline-actions",
+            "offline-actions-material",
             "offline-details",
             "demo-readonly",
         ]

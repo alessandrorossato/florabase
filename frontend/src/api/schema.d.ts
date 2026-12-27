@@ -8065,6 +8065,26 @@ export interface components {
              */
             place_type: "city_town" | "locality" | "other_named_area";
         };
+        /** GerminationAddAction */
+        GerminationAddAction: {
+            /** Newly Germinated Count */
+            newly_germinated_count: number;
+            /**
+             * Observed On
+             * Format: date
+             */
+            observed_on: string;
+            /**
+             * Sowing Id
+             * Format: uuid
+             */
+            sowing_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "germination_add";
+        };
         /** GerminationObservationResponse */
         GerminationObservationResponse: {
             /**
@@ -9753,6 +9773,48 @@ export interface components {
          * @enum {string}
          */
         MeasurementQuantity: "height";
+        /** MoveAction */
+        MoveAction: {
+            occurred_on: components["schemas"]["PartialDate"];
+            /** Reason */
+            reason?: string | null;
+            /** Targets */
+            targets: components["schemas"]["MoveTarget"][];
+            /**
+             * To Location Id
+             * Format: uuid
+             */
+            to_location_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "move";
+        };
+        /** MoveActionRecord */
+        MoveActionRecord: {
+            /** Current Location */
+            current_location?: string | null;
+            /** Current Location Id */
+            current_location_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot";
+            /** Label */
+            label: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "moved" | "already_there" | "location_changed" | "missing" | "inactive";
+        };
         /** MoveHistoryEntry */
         MoveHistoryEntry: {
             /**
@@ -9823,6 +9885,21 @@ export interface components {
             results: components["schemas"]["MoveTargetResult"][];
             /** Unchanged Count */
             unchanged_count: number;
+        };
+        /** MoveTarget */
+        MoveTarget: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot";
+            /** Seen Location Id */
+            seen_location_id: string | null;
         };
         /** MoveTargetResult */
         MoveTargetResult: {
@@ -10051,7 +10128,7 @@ export interface components {
         /** OfflineActionRequest */
         OfflineActionRequest: {
             /** Action */
-            action: components["schemas"]["JournalEntryAction"] | components["schemas"]["CareAction"] | components["schemas"]["ScheduleCompleteAction"];
+            action: components["schemas"]["JournalEntryAction"] | components["schemas"]["CareAction"] | components["schemas"]["ScheduleCompleteAction"] | components["schemas"]["MoveAction"] | components["schemas"]["SowingCreateAction"] | components["schemas"]["GerminationAddAction"];
             /**
              * Recorded At
              * Format: date-time
@@ -10063,7 +10140,7 @@ export interface components {
         OfflineActionResponse: {
             /**
              * Batch Id
-             * @description Undo handle of a care action.
+             * @description Undo handle of a care action, or batch handle of a move action.
              */
             batch_id?: string | null;
             /**
@@ -10083,6 +10160,16 @@ export interface components {
              */
             id: string;
             /**
+             * Move Records
+             * @default []
+             */
+            move_records: components["schemas"]["MoveActionRecord"][];
+            /**
+             * Observation Id
+             * @description Germination observation added by a germination_add action.
+             */
+            observation_id?: string | null;
+            /**
              * Outcome
              * @enum {string}
              */
@@ -10099,10 +10186,15 @@ export interface components {
              */
             skipped: components["schemas"]["SkippedRecord"][];
             /**
+             * Sowing Id
+             * @description Sowing created by a sowing_create action.
+             */
+            sowing_id?: string | null;
+            /**
              * Type
              * @enum {string}
              */
-            type: "journal_entry" | "care" | "schedule_complete";
+            type: "journal_entry" | "care" | "schedule_complete" | "move" | "sowing_create" | "germination_add";
         };
         /** OfflineDetailsPage */
         OfflineDetailsPage: {
@@ -13600,6 +13692,15 @@ export interface components {
             /** Temperature Min C */
             temperature_min_c?: number | string | null;
         };
+        /** SowingCreateAction */
+        SowingCreateAction: {
+            sowing: components["schemas"]["SowingCreate"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "sowing_create";
+        };
         /** SowingCreationReversalResponse */
         SowingCreationReversalResponse: {
             /**
@@ -14208,7 +14309,7 @@ export interface components {
             /** Api Version */
             api_version: number;
             /** Capabilities */
-            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "identity-cover-copy" | "media-hide" | "offline-actions" | "offline-details" | "demo-readonly")[];
+            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "identity-cover-copy" | "media-hide" | "offline-actions" | "offline-actions-material" | "offline-details" | "demo-readonly")[];
             /** Min Client Version */
             min_client_version: string;
             runtime_config: components["schemas"]["RuntimeConfigResponse"];

@@ -28,6 +28,10 @@ def _error(error: service.OfflineActionError) -> HTTPException:
     detail: dict[str, object] = {"code": error.code, "message": error.message}
     if error.skipped:
         detail["skipped"] = [row.model_dump(mode="json") for row in error.skipped]
+    if error.records:
+        detail["records"] = [row.model_dump(mode="json") for row in error.records]
+    for key, value in error.extra:
+        detail[key] = value
     return HTTPException(error.status, detail)
 
 
