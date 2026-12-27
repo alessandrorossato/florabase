@@ -18,6 +18,15 @@
 - Reported by the implementer: the local release rehearsal, with a published beta.18 updated directly to the candidate.
   Not covered: linux/arm64, a real NAS.
 
+## 2026-12-27 — `SHELL-NAV-002`: no side panel on Overview pages, a shorter one elsewhere
+
+- On `feat/shell-nav-002` from main `fb488edd` (frontend only; no backend, schema or migration change; Today untouched).
+- Extended `hasPanel` in `WorkbenchShell.tsx` so `collection`, `activity`, `explore`, `settings-overview` and `you` (`#/you`) have no side panel and no **Show panel** button, while leaving the stored open/closed preference unchanged.
+- Shortened the side panel on inner pages to `14rem` with `2.25rem` mouse rows (`--control-height-touch` on coarse pointers, `overflow-y: auto` safety net): Search, workspace name with an icon **Hide panel** button, and workspace links with group titles. Removed the "You are in" eyebrow, panel summary, Recent list and state (`destinationOfHash`, `LinkGroup`), panel footer, and 7 unused `shell.json` strings.
+- Added **Account** (`#/you`, person icon, `aria-current="page"`) to the rail just above **Settings**, with **Show panel** on desktop whenever hidden on an inner page. Raised rail min-height thresholds (`40rem` without connection indicator, `44rem` with it) so Search, Show panel, Account, Settings and the connection indicator never overlap or shift the rail.
+- Real Chromium check (light and dark, per-worktree UAT instance): `1852×930`, `1366×768`, and `1280×720` across every workspace — panel `scrollHeight <= clientHeight` (`0px` overflow, including Settings), zero rail overlaps with and without the offline connection indicator, rail positions unchanged on Hide/Show; `1024×768` tablet starts closed with Account and shorter panel; `390×844` phone unchanged.
+- New identifier `SHELL-NAV-002`, proposed release class `best-effort`; for operator review.
+
 ## 2026-12-27 — v0.1.0-beta.19 publication record
 
 - On `docs/beta-19-publication` from main `730c59ac` (writer `claude-beta19`; docs only).

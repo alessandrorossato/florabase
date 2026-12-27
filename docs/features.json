@@ -5155,6 +5155,23 @@
       ],
       "priority": "P2",
       "status": "implemented"
+    },
+    {
+      "id": "SHELL-NAV-002",
+      "category": "ui",
+      "description": "No side panel on Overview pages, a shorter side panel elsewhere, Account in the rail above Settings, and Show panel on desktop",
+      "acceptance_criteria": [
+        "Collection, Activity, Explore and Settings overviews (and Account #/you) have no side panel and no Show panel button, leaving the stored open/closed choice unchanged",
+        "Inner pages keep a 14rem side panel with only Search, the workspace name with a Hide panel icon button, and workspace links with group titles (2.25rem rows with a mouse, touch height with a coarse pointer, overflow-y: auto safety net)",
+        "Account sits in the rail just above Settings with the person icon, opens #/you with aria-current='page', and You and this app provides the signed-in name, theme, and sign-out (disabled with busy label while signing out, hidden with read-only shown in demo)",
+        "When hidden on an inner page, Show panel appears in the rail on desktop as on tablet, with focus moving to the rail item on hide and to the current panel link on show",
+        "Search, Show panel, Account, Settings and the connection indicator never overlap or shift the rail when the panel opens or closes, and the side panel fits without vertical scroll at 1852x930, 1366x768 and 1280x720"
+      ],
+      "dependencies": [
+        "SHELL-NAV-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     }
   ]
 }

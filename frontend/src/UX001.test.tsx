@@ -165,7 +165,14 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
     within(workspaceRail)
       .getAllByRole("link")
       .map((link) => link.querySelector(".wb-tab__label")?.textContent),
-  ).toEqual(["Today", "Collection", "Activity", "Explore", "Settings"]);
+  ).toEqual([
+    "Today",
+    "Collection",
+    "Activity",
+    "Explore",
+    "Account",
+    "Settings",
+  ]);
   expect(
     within(workspaceRail).getByRole("link", { name: "Today" }),
   ).toHaveAttribute("aria-current", "page");
