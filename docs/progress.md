@@ -9,6 +9,33 @@
   Release assets, GHCR digests for both platforms, attestations, APK run `52083952579` and the upgrade of disposable
   installations with the published images. `release/scope-v1.md` names `v0.1.0-beta.19` as the current baseline.
 
+## 2026-12-27 — Batch `beta20-a`: dependency updates, models that match the database
+
+- First beta.20 batch from main `730c59ac`: `fix/deps-2026-12f` and `fix/model-schema-alignment-2`. No migration, and
+  nothing a user notices, so `CHANGELOG.md` has no entry.
+- Dependency sweep 2026-12f, for Dependabot PRs #335, #336, #337 and #347 (which replaced #338): the digests of
+  the Python development image and the nginx image, Vite 8.4.6, plugin-react 6.4.0, typescript-eslint 8.77.0,
+  Stylelint 18.3.0, Capacitor 9.2.1 and four of its plugins 9.0.3. Details in the
+  [baseline](develop/dependency-maintenance-baseline.md#dependabot-sweep-2026-12f).
+- Independent review: image digests and the new npm packages match the registries, and no new package has an
+  install script. The implementer (Neon) reports that `make mobile-android-debug` and the local release rehearsal
+  passed on the source branch before Stylelint was added.
+- Not covered: a real Android phone and a real ARM host.
+
+## 2026-12-27 — SQLAlchemy models match the migrated database
+
+- On `fix/model-schema-alignment` (Neon) and `fix/model-schema-alignment-2` (review) from main `fd8b8560`; no migration
+  and no change to the database. The models now declare the 27 constraints and indexes that only the
+  migrations had: 15 CHECKs on `botanical_profiles`, the cover image index, two rules of `geographic_places`, four
+  `operation_receipts` indexes and two unique constraint names on `collection_primary_photos`.
+- `app_metadata` is the one table without a model, listed by exact name in `UNMODELLED_TABLES`. `alembic/env.py`
+  imports every model; a unit test checks it, and an integration test runs `alembic check` at head.
+- Independent review: 27 differences before, none after, on an empty PostgreSQL 19.0; the definitions of every
+  constraint, index and column were also compared one by one, because Alembic compares CHECKs only by name.
+- Left for the migration squash after beta.20: 12 deferred constraint triggers, 5 column defaults (`lifecycle` on
+  `plants`, `plant_groups`, `seed_lots` and `sowings`; `seed_lots.source_kind`) and 93 constraint names exist only in
+  the database. The new baseline must come from a schema dump, not from the models.
+
 ## 2026-12-26 — v0.1.0-beta.19 release preparation
 
 - On `docs/prepare-beta-19` from main `fd8b8560` (writer `claude-beta19`; no migration). Every version surface moves
