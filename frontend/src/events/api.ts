@@ -17,6 +17,17 @@ function targetPath(kind: EventTargetKind, id: string): string {
   return `/api/v1/${collection}/${encodeURIComponent(id)}/events`;
 }
 
+export function getEvent(
+  id: string,
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+): Promise<EventResponse> {
+  return requestJson(`/api/v1/events/${encodeURIComponent(id)}`, {
+    capability,
+    signal,
+  });
+}
+
 export function listEvents(
   kind: EventTargetKind,
   id: string,
