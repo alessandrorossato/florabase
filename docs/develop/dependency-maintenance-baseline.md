@@ -494,8 +494,8 @@ On `fix/deps-2026-12d` from `origin/main` `874a2f26` (no product change, no migr
 
 ## Dependabot sweep 2026-12f
 
-Folded Dependabot PRs #335, #336, #337, and #338 on `fix/deps-2026-12f` from `origin/main`
-`730c59ac` (v0.1.0-beta.19; no product change, no migration, no feature ID). All
+Folded Dependabot PRs #335, #336, #337, and #347 (which replaced #338) on `fix/deps-2026-12f` from
+`origin/main` `730c59ac` (v0.1.0-beta.19; no product change, no migration, no feature ID). All
 `.github/dependabot.yml` deferrals remain untouched.
 
 - **Python development base (`backend/Dockerfile`, PR #335):** `python:3.14-slim-bookworm` in
@@ -510,11 +510,11 @@ Folded Dependabot PRs #335, #336, #337, and #338 on `fix/deps-2026-12f` from `or
   OCI index digest `sha256:68069c02fe0c6c463c156022a2f082488504adef547c2423e94e01e1d92646fd`
   (`linux/amd64` and `linux/arm64`) on the stable 1.30 line. All exact `apk` pins in
   `frontend/Dockerfile` continue to install cleanly on Alpine `3.24.4`.
-- **Frontend toolchain (`frontend/package.json` and `frontend/pnpm-lock.yaml`, PR #338):** `vite`
-  `8.4.4 → 8.4.6` (exceeding #338's `8.4.5` proposal; pulls `rolldown` `1.5.1 → 1.6.0` + platform
-  bindings, `@oxc-project/types` `0.163.0 → 0.164.0`, `@rolldown/pluginutils@1.1.2`),
-  `@vitejs/plugin-react` `6.3.1 → 6.4.0`, and `typescript-eslint` `8.76.0 → 8.77.0` (with its 10
-  sibling `@typescript-eslint/*` packages). Backend lockfiles (`backend/requirements*.lock`) were
+- **Frontend toolchain (`frontend/package.json` and `frontend/pnpm-lock.yaml`, PR #347):** `vite`
+  `8.4.4 → 8.4.6` (pulls `rolldown` `1.5.1 → 1.6.0` + platform bindings, `@oxc-project/types`
+  `0.163.0 → 0.164.0`, `@rolldown/pluginutils@1.1.2`), `@vitejs/plugin-react` `6.3.1 → 6.4.0`,
+  `typescript-eslint` `8.76.0 → 8.77.0` (with its 10 sibling `@typescript-eslint/*` packages), and
+  `stylelint` `18.2.0 → 18.3.0`. Backend lockfiles (`backend/requirements*.lock`) were
   unchanged by `make dependency-update`. Removed the unused `quality?: number` property from the
   `convertToBlob` fake parameter type in `frontend/src/photos/resizePhoto.test.ts` to satisfy the
   new `@typescript-eslint/no-unused-destructure-type-properties` rule without disabling it. The
