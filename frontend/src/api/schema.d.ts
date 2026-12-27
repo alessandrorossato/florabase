@@ -8315,6 +8315,8 @@ export interface components {
         HistoryCategory: "event" | "propagation" | "germination" | "harvest" | "material" | "schedule";
         /** HistoryEntry */
         HistoryEntry: {
+            /** Batch Id */
+            batch_id?: string | null;
             category: components["schemas"]["HistoryCategory"];
             /** Context */
             context: string;
@@ -24011,6 +24013,8 @@ export interface operations {
                 category?: components["schemas"]["HistoryCategory"][] | null;
                 subject_kind?: components["schemas"]["HistorySubjectKind"][] | null;
                 year?: number | null;
+                occurred_from?: string | null;
+                occurred_to?: string | null;
                 offset?: number;
                 limit?: number;
                 q?: string;

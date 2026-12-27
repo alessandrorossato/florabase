@@ -1,14 +1,17 @@
 """One bounded SQL projection, with deduplication before global filtering/pagination."""
 
+from datetime import date
 from typing import Any
 from typing import cast as typing_cast
 from uuid import UUID
 
 from sqlalchemy import (
+    Date,
     Integer,
     Select,
     String,
     Text,
+    Uuid,
     and_,
     case,
     cast,
@@ -110,6 +113,7 @@ def _branch(
     suffix: str = "",
     notes: Any = None,
     identity: Any = BotanicalIdentity,
+    batch_id: Any = None,
 ) -> Select[Any]:
     stamp = instant if instant is not None else record.created_at
     # Cast NULLs explicitly so each UNION column has one PostgreSQL type.
@@ -147,6 +151,7 @@ def _branch(
         (_identity_ref(identity) if identity is not None else cast(null(), JSONB)).label(
             "identity"
         ),
+        (batch_id if batch_id is not None else cast(null(), Uuid())).label("batch_id"),
     )
 
 
@@ -226,6 +231,7 @@ def candidates() -> Any:
             related=event_refs,
             status=Receipt.status,
             notes=Event.notes,
+            batch_id=Event.batch_id,
         )
         .select_from(Event)
         .outerjoin(Plant, Plant.id == Event.plant_id)
@@ -673,11 +679,38 @@ def _entry_types(rows: Any, entry_types: tuple[HistoryEntryType, ...]) -> Any:
     return matches
 
 
+def _period_bounds(rows: Any) -> tuple[Any, Any]:
+    """Inclusive [start, end] dates for a row; undated rows use their UTC recorded day."""
+    year = cast(rows.c.year, Integer)
+    month = cast(rows.c.month, Integer)
+    day = cast(rows.c.day, Integer)
+    recorded_day = cast(func.timezone("UTC", rows.c.sort_stamp), Date)
+    start = case(
+        (rows.c.precision == "day", cast(func.make_date(year, month, day), Date)),
+        (rows.c.precision == "month", cast(func.make_date(year, month, 1), Date)),
+        (rows.c.precision == "year", cast(func.make_date(year, 1, 1), Date)),
+        else_=recorded_day,
+    )
+    month_end = case(
+        (month == 12, cast(func.make_date(year, 12, 31), Date)),
+        else_=cast(func.make_date(year, month + 1, 1), Date) - 1,
+    )
+    end = case(
+        (rows.c.precision == "day", cast(func.make_date(year, month, day), Date)),
+        (rows.c.precision == "month", month_end),
+        (rows.c.precision == "year", cast(func.make_date(year, 12, 31), Date)),
+        else_=recorded_day,
+    )
+    return start, end
+
+
 def history_statement(
     *,
     categories: tuple[HistoryCategory, ...] = (),
     subject_kind: HistorySubjectKind | tuple[HistorySubjectKind, ...] | None = None,
     year: int | None = None,
+    occurred_from: date | None = None,
+    occurred_to: date | None = None,
     offset: int = 0,
     limit: int = 50,
     q: str = "",
@@ -749,6 +782,12 @@ def history_statement(
         )
     if year is not None:
         filtered = filtered.where(cast(displayed_year, Integer) == year)
+    if occurred_from is not None or occurred_to is not None:
+        period_start, period_end = _period_bounds(rows)
+        if occurred_from is not None:
+            filtered = filtered.where(period_end >= occurred_from)
+        if occurred_to is not None:
+            filtered = filtered.where(period_start <= occurred_to)
     data = filtered.cte("history_candidates")
     total = select(func.count().label("total")).select_from(data).subquery()
     page = select(data).order_by(*_ordering(data)).offset(offset).limit(limit).subquery()
@@ -787,6 +826,8 @@ def list_history(
     categories: tuple[HistoryCategory, ...] = (),
     subject_kind: HistorySubjectKind | tuple[HistorySubjectKind, ...] | None = None,
     year: int | None = None,
+    occurred_from: date | None = None,
+    occurred_to: date | None = None,
     offset: int = 0,
     limit: int = 50,
     q: str = "",
@@ -799,6 +840,8 @@ def list_history(
                 categories=categories,
                 subject_kind=subject_kind,
                 year=year,
+                occurred_from=occurred_from,
+                occurred_to=occurred_to,
                 offset=offset,
                 limit=limit,
                 q=q,
