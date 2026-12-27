@@ -13,6 +13,15 @@
 - The review restored the italics of genus names and removed the empty brackets that lost pronunciations leave.
 - Not run yet: FULL, the new PostgreSQL packaging revision that must accept the new Alembic head, the Android build.
 
+## 2026-12-27 — Batch `beta20-c`: actions and dates in the Journal, Today on one screen
+
+- Third beta.20 batch from main `a5544ab7`: `feat/today-fit-001-2`, and `feat/journal-timeline-002-3`, which contains
+  it to join the two milestones. No migration.
+- Implemented by Neon, each reviewed separately with corrections by the reviewer; the corrections were then read again
+  here. Added while joining them: the `history-dates` capability, and seven tests of `DashboardScreen.test.tsx`
+  now wait for the loaded numbers (four failed when the answer came 60 ms later).
+- Both identifiers are `best-effort`; for operator review.
+
 ## 2026-12-27 — `JOURNAL-TIMELINE-002`: actions, care groups and dates in the Journal
 
 - On `feat/journal-timeline-002` (Neon), `-2` and `-3` (reviews) from main `fb488edd`; no migration.
