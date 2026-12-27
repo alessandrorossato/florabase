@@ -142,7 +142,7 @@ def oldest_supported_release(path: Path = UPGRADE_FROM) -> UpgradeFloor | None:
         oldest = payload["oldest_supported"]
         version = oldest["version"]
         head = oldest["alembic_head"]
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         raise SchemaError("the image's upgrade declaration is malformed") from None
     if (
         not isinstance(version, str)
@@ -175,9 +175,9 @@ def _supported_revisions(
             f"{oldest.alembic_head} (v{oldest.version}) is not in this image's migration "
             "history; nothing was changed"
         )
-    supported = {
-        rev.revision for rev in scripts.iterate_revisions(head, oldest.alembic_head)
-    } | {oldest.alembic_head}
+    supported = {rev.revision for rev in scripts.iterate_revisions(head, oldest.alembic_head)} | {
+        oldest.alembic_head
+    }
     return all_ancestors, supported
 
 
@@ -210,7 +210,8 @@ def _refuse_revision(
         return SchemaError(
             f"database revision {rev} is older than the oldest release this image upgrades "
             f"from (v{oldest.version}, revision {oldest.alembic_head}; image head is {head}); "
-            f"install v{oldest.version} first, then update to this release; nothing was changed"
+            f"bring it to v{oldest.version} first with the upgrade steps of the installation "
+            "guide, then update to this release; nothing was changed"
         )
     rev_num = _revision_number(rev)
     if oldest is not None:
@@ -219,8 +220,9 @@ def _refuse_revision(
             return SchemaError(
                 f"database revision {rev} is not in this image's migration history and "
                 f"appears older than v{oldest.version} (oldest supported revision "
-                f"{oldest.alembic_head}; image head is {head}); install v{oldest.version} "
-                "first, then update to this release; nothing was changed"
+                f"{oldest.alembic_head}; image head is {head}); bring it to "
+                f"v{oldest.version} first with the upgrade steps of the installation guide, "
+                "then update to this release; nothing was changed"
             )
     head_num = _revision_number(head)
     if rev_num is not None and head_num is not None and rev_num > head_num:
@@ -662,9 +664,7 @@ def deploy(
             if upgrade:
                 upgrading_from = current[0]
                 stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-                dump_path = dump(
-                    backup_dir, f"florabase-{upgrading_from}-to-{head}-{stamp}.dump"
-                )
+                dump_path = dump(backup_dir, f"florabase-{upgrading_from}-to-{head}-{stamp}.dump")
                 sys.stdout.write(f"schema-guard: pre-upgrade backup verified: {dump_path.name}\n")
                 upgrading_dump = dump_path.name
             if empty and marker is None and not pending:

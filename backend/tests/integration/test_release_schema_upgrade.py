@@ -284,9 +284,7 @@ def test_upgrade_converted_beta17_database_at_oldest_transitions_marker(
             "FLORABASE_PG_SYSTEM_ID": actual_identity["FLORABASE_PG_SYSTEM_ID"],
         },
     )
-    monkeypatch.setattr(
-        release_schema, "converted_from_setting", lambda _: f"18:{old_system_id}"
-    )
+    monkeypatch.setattr(release_schema, "converted_from_setting", lambda _: f"18:{old_system_id}")
 
     dumps: list[str] = []
     floor = release_schema.UpgradeFloor(version="0.1.0-beta.18", alembic_head="20260102_0002")
@@ -359,7 +357,7 @@ def test_refuse_one_older_than_oldest_leaves_db_unchanged(
         release_schema.SchemaError,
         match=(
             r"20260101_0001.*older than the oldest release"
-            r".*install v0\.1\.0-beta\.18 first.*nothing was changed"
+            r".*bring it to v0\.1\.0-beta\.18 first.*nothing was changed"
         ),
     ):
         release_schema.deploy(
@@ -653,7 +651,7 @@ def test_before_and_after_migration_squash(
             release_schema.SchemaError,
             match=(
                 r"20260102_0002.*older than the oldest release"
-                r".*install v0\.1\.0-beta\.20 first.*nothing was changed"
+                r".*bring it to v0\.1\.0-beta\.20 first.*nothing was changed"
             ),
         ):
             release_schema.deploy(
@@ -693,7 +691,7 @@ def test_before_and_after_migration_squash(
             release_schema.SchemaError,
             match=(
                 r"20260102_0002.*not in this image's migration history and appears older than "
-                r"v0\.1\.0-beta\.20.*install v0\.1\.0-beta\.20 first.*nothing was changed"
+                r"v0\.1\.0-beta\.20.*bring it to v0\.1\.0-beta\.20 first.*nothing was changed"
             ),
         ):
             release_schema.deploy(

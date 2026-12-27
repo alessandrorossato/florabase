@@ -306,7 +306,7 @@ def test_deploy_refuses_the_upgrade_when_the_backup_fails(
         ((HEAD,), None, "no installation marker"),
         ((HEAD,), {"FLORABASE_PG_SYSTEM_ID": "1"}, "does not match"),
         ((HEAD,), {"FLORABASE_PG_MAJOR": "17"}, "does not match"),
-        ((OLDER,), {}, r"older than the oldest release.*install v0\.1\.0-beta\.18 first"),
+        ((OLDER,), {}, r"older than the oldest release.*bring it to v0\.1\.0-beta\.18 first"),
         (("foreign",), {}, "not known to this image"),
         (("20991231_9999",), {}, "probably comes from a newer release"),
         (("20261225_0066",), {}, "not known to this image"),
@@ -1157,7 +1157,7 @@ def test_deploy_post_squash_unknown_older_revision_names_oldest_release(
         release_schema.SchemaError,
         match=(
             r"not in this image's migration history and appears older than v0\.1\.0-beta\.18"
-            r".*install v0\.1\.0-beta\.18 first.*nothing was changed"
+            r".*bring it to v0\.1\.0-beta\.18 first.*nothing was changed"
         ),
     ):
         deploy(schema, tmp_path)
