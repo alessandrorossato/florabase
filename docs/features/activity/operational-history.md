@@ -53,7 +53,8 @@ germination, harvest, material, schedule), repeated `subject_kind` (plant, plant
 harvest_inventory, seed_lot, scheduled_activity), `year` (1–9999), and inclusive ISO dates
 `occurred_from` and `occurred_to` (`YYYY-MM-DD`). An entry dated only by month or year matches when its
 inclusive period overlaps `[occurred_from, occurred_to]`; an entry without a date uses its UTC recorded
-day. Default limit 50, maximum 100; offset 0–100000.
+day. The server announces the two dates as the `history-dates` capability; on a server without it, the Android app
+shows no **Dates** control. Default limit 50, maximum 100; offset 0–100000.
 The response contains items, total, offset and limit. Each Event item also exposes `batch_id` when it
 was logged by bulk care. A normalized SQL UNION ALL suppresses owned
 backing rows before filtering. SQL applies the global order and page. One SQL statement joins the

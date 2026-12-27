@@ -139,6 +139,7 @@ export function JournalScreen() {
   const saveAction = useActionSaver();
   const canAdd = canWrite || (lookOnly && saveAction !== null);
   const hasFieldCapture = useServerCapability("field-capture");
+  const hasDates = useServerCapability("history-dates");
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -146,7 +147,15 @@ export function JournalScreen() {
     ? activeCsrfToken(auth.state)
     : null;
 
-  const [state, setState] = useState(readJournalState);
+  const [requested, setState] = useState(readJournalState);
+  // An older server ignores the dates and would show every entry as if it matched.
+  const state = useMemo<JournalState>(
+    () =>
+      hasDates
+        ? requested
+        : { ...requested, datePreset: "all", from: "", to: "" },
+    [hasDates, requested],
+  );
   const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
@@ -629,70 +638,72 @@ export function JournalScreen() {
               </button>
             ))}
           </div>
-          <div className="journal-dates">
-            <label className="sr-only" htmlFor="journal-date-preset">
-              {t("dates.label")}
-            </label>
-            <select
-              id="journal-date-preset"
-              aria-label={t("dates.label")}
-              value={dateSelectValue}
-              onChange={(event) => {
-                handleDateSelectChange(event.currentTarget.value);
-              }}
-            >
-              <option value="all">{t("dates.all")}</option>
-              <option value="this_month">{t("dates.thisMonth")}</option>
-              <option value="last_3_months">{t("dates.last3Months")}</option>
-              <option value="this_year">{t("dates.thisYear")}</option>
-              <option value="custom">{t("dates.custom")}</option>
-              {state.year && (
-                <option value={`year:${state.year}`}>
-                  {t("dates.yearOption", { year: state.year })}
-                </option>
+          {hasDates && (
+            <div className="journal-dates">
+              <label className="sr-only" htmlFor="journal-date-preset">
+                {t("dates.label")}
+              </label>
+              <select
+                id="journal-date-preset"
+                aria-label={t("dates.label")}
+                value={dateSelectValue}
+                onChange={(event) => {
+                  handleDateSelectChange(event.currentTarget.value);
+                }}
+              >
+                <option value="all">{t("dates.all")}</option>
+                <option value="this_month">{t("dates.thisMonth")}</option>
+                <option value="last_3_months">{t("dates.last3Months")}</option>
+                <option value="this_year">{t("dates.thisYear")}</option>
+                <option value="custom">{t("dates.custom")}</option>
+                {state.year && (
+                  <option value={`year:${state.year}`}>
+                    {t("dates.yearOption", { year: state.year })}
+                  </option>
+                )}
+              </select>
+              {state.datePreset === "custom" && !state.year && (
+                <div className="journal-dates__range">
+                  <label className="journal-dates__field">
+                    <span>{t("dates.from")}</span>
+                    <input
+                      type="date"
+                      aria-label={t("dates.from")}
+                      value={state.from}
+                      onChange={(event) => {
+                        update(
+                          {
+                            ...state,
+                            datePreset: "custom",
+                            from: event.currentTarget.value,
+                          },
+                          true,
+                        );
+                      }}
+                    />
+                  </label>
+                  <label className="journal-dates__field">
+                    <span>{t("dates.to")}</span>
+                    <input
+                      type="date"
+                      aria-label={t("dates.to")}
+                      value={state.to}
+                      onChange={(event) => {
+                        update(
+                          {
+                            ...state,
+                            datePreset: "custom",
+                            to: event.currentTarget.value,
+                          },
+                          true,
+                        );
+                      }}
+                    />
+                  </label>
+                </div>
               )}
-            </select>
-            {state.datePreset === "custom" && !state.year && (
-              <div className="journal-dates__range">
-                <label className="journal-dates__field">
-                  <span>{t("dates.from")}</span>
-                  <input
-                    type="date"
-                    aria-label={t("dates.from")}
-                    value={state.from}
-                    onChange={(event) => {
-                      update(
-                        {
-                          ...state,
-                          datePreset: "custom",
-                          from: event.currentTarget.value,
-                        },
-                        true,
-                      );
-                    }}
-                  />
-                </label>
-                <label className="journal-dates__field">
-                  <span>{t("dates.to")}</span>
-                  <input
-                    type="date"
-                    aria-label={t("dates.to")}
-                    value={state.to}
-                    onChange={(event) => {
-                      update(
-                        {
-                          ...state,
-                          datePreset: "custom",
-                          to: event.currentTarget.value,
-                        },
-                        true,
-                      );
-                    }}
-                  />
-                </label>
-              </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
         {data && (
           <p

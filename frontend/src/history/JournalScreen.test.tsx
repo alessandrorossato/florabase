@@ -789,6 +789,17 @@ test("dates filter works in Diary and Everything, preserves legacy year, and sta
   );
 });
 
+test("a server without Journal dates gets no date control and no date request", async () => {
+  const capSpy = vi
+    .spyOn(capabilities, "useServerCapability")
+    .mockImplementation((name) => name !== "history-dates");
+  open("#/events?dates=this_month&q=hoya");
+  await screen.findByText("New leaves after the rain");
+  expect(screen.queryByLabelText("Dates")).toBeNull();
+  expect(lastRequest().query).toBe("scope=diary&q=hoya");
+  capSpy.mockRestore();
+});
+
 test("quick line respects field-capture capability, read-only demo, and offline mode", async () => {
   // Normal mode with field-capture enabled: all 5 links visible.
   open("#/events");
