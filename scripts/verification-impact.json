@@ -60,6 +60,8 @@
   ],
   "full_tests": [
     "backend/tests/integration/test_autogenerate_checks.py",
+    "backend/tests/integration/test_model_schema_alignment.py",
+    "backend/tests/test_alembic_env_models.py",
     "backend/tests/integration/test_database.py",
     "backend/tests/integration/test_golden_comprehensive.py",
     "backend/tests/integration/test_golden_dataset.py",
@@ -117,7 +119,9 @@
     "backend/scripts/test_check_api_routes.py",
     "backend/tests/integration/product/test_demo_readonly_api.py",
     "backend/tests/integration/product/test_directory_sort.py",
-    "backend/tests/product/test_demo_readonly.py"
+    "backend/tests/integration/test_model_schema_alignment.py",
+    "backend/tests/product/test_demo_readonly.py",
+    "backend/tests/test_alembic_env_models.py"
   ],
   "product_backend_tests": [
     "backend/tests/integration/test_application_settings.py",

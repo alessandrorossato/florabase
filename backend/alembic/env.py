@@ -7,7 +7,7 @@ from alembic import context
 from florabase.acquisitions.model import AccessionSequence, Acquisition
 from florabase.application_settings.model import ApplicationSettings
 from florabase.attachments.model import Attachment
-from florabase.auth.model import AuthSession, LoginThrottle, User
+from florabase.auth.model import AuthSession, LoginThrottle, PersonalAccessToken, User
 from florabase.botanical_identities.model import (
     BotanicalIdentity,
     BotanicalIdentityCommonName,
@@ -21,6 +21,7 @@ from florabase.botanical_profiles.model import (
     BotanicalProfileNativeRange,
 )
 from florabase.collection_photos.model import (
+    BotanicalIdentityCoverImage,
     CollectionPrimaryPhoto,
     ExternalImageReference,
     LocalCollectionPhoto,
@@ -30,16 +31,16 @@ from florabase.collection_photos.model import (
 from florabase.core.config import get_settings
 from florabase.crosses.model import Cross, ExternalParent
 from florabase.cuttings.model import PropagationAttempt, RootingObservation, VegetativeLot
-from florabase.db.base import Base
+from florabase.db.base import Base, include_alembic_object
 from florabase.db.session import database_connect_args
 from florabase.enrichment_sources.model import EnrichmentSourceState
-from florabase.events.model import Event
+from florabase.events.model import Event, MeasurementCorrection
 from florabase.external_botany.model import (
     ExternalProviderCache,
     ExternalTaxonLink,
     OccurrenceDensityGrid,
 )
-from florabase.field_captures.model import FieldCaptureIdempotency
+from florabase.field_captures.model import FieldCaptureDraft, FieldCaptureIdempotency
 from florabase.geographic_places.model import GeographicPlace
 from florabase.harvests.conversion_model import HarvestSeedLotConversion
 from florabase.harvests.inventory_model import HarvestMaterialDisposition, HarvestMaterialInventory
@@ -57,11 +58,17 @@ from florabase.offline_actions.model import OfflineAction
 from florabase.orders.model import Order
 from florabase.plants.model import Plant, PlantGroup
 from florabase.provenance_sites.model import ProvenanceSite
+from florabase.reversals.model import OperationReceipt
 from florabase.saved_views.model import SavedView
 from florabase.schedule.model import ScheduledActivity
 from florabase.seed_lots.model import SeedLot
 from florabase.sowings.model import GerminationObservation, Sowing
-from florabase.species_articles.model import IdentityArticle, IdentityNotes, SpeciesArticle
+from florabase.species_articles.model import (
+    IdentityArticle,
+    IdentityNotes,
+    SpeciesArticle,
+    TaxonSummary,
+)
 from florabase.suppliers.model import Supplier
 from florabase.taxonomy.model import WfoLink
 
@@ -93,6 +100,7 @@ assert RecordMediaLink.__table__.metadata is target_metadata
 assert LocalCollectionPhoto.__table__.metadata is target_metadata
 assert ExternalImageReference.__table__.metadata is target_metadata
 assert CollectionPrimaryPhoto.__table__.metadata is target_metadata
+assert BotanicalIdentityCoverImage.__table__.metadata is target_metadata
 assert BotanicalProfile.__table__.metadata is target_metadata
 assert BotanicalProfileNativeRange.__table__.metadata is target_metadata
 assert BotanicalProfileFieldApplication.__table__.metadata is target_metadata
@@ -104,13 +112,14 @@ assert all(
 assert WfoLink.__table__.metadata is target_metadata
 assert all(
     model.__table__.metadata is target_metadata
-    for model in (SpeciesArticle, IdentityArticle, IdentityNotes)
+    for model in (SpeciesArticle, IdentityArticle, TaxonSummary, IdentityNotes)
 )
 assert EnrichmentSourceState.__table__.metadata is target_metadata
 assert MaterialMovement.__table__.metadata is target_metadata
 assert Acquisition.__table__.metadata is target_metadata
 assert AccessionSequence.__table__.metadata is target_metadata
 assert FieldCaptureIdempotency.__table__.metadata is target_metadata
+assert FieldCaptureDraft.__table__.metadata is target_metadata
 assert OfflineAction.__table__.metadata is target_metadata
 assert Cross.__table__.metadata is target_metadata
 assert ExternalParent.__table__.metadata is target_metadata
@@ -133,6 +142,8 @@ assert Plant.__table__.metadata is target_metadata
 assert PlantGroup.__table__.metadata is target_metadata
 assert Identification.__table__.metadata is target_metadata
 assert Event.__table__.metadata is target_metadata
+assert MeasurementCorrection.__table__.metadata is target_metadata
+assert OperationReceipt.__table__.metadata is target_metadata
 assert HarvestSeedLotConversion.__table__.metadata is target_metadata
 assert ScheduledActivity.__table__.metadata is target_metadata
 assert SavedView.__table__.metadata is target_metadata
@@ -141,7 +152,8 @@ assert HarvestItem.__table__.metadata is target_metadata
 assert HarvestMaterialInventory.__table__.metadata is target_metadata
 assert HarvestMaterialDisposition.__table__.metadata is target_metadata
 assert all(
-    model.__table__.metadata is target_metadata for model in (User, AuthSession, LoginThrottle)
+    model.__table__.metadata is target_metadata
+    for model in (User, AuthSession, LoginThrottle, PersonalAccessToken)
 )
 
 
@@ -150,6 +162,7 @@ def run_migrations_offline() -> None:
         url=config.get_main_option("sqlalchemy.url"),
         target_metadata=target_metadata,
         autogenerate_plugins=autogenerate_plugins,
+        include_object=include_alembic_object,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -175,6 +188,7 @@ def migrate_connection(connection: Connection) -> None:
         target_metadata=target_metadata,
         autogenerate_plugins=autogenerate_plugins,
         on_version_apply=_settle_deferred_constraints,
+        include_object=include_alembic_object,
     )
     with context.begin_transaction():
         context.run_migrations()
