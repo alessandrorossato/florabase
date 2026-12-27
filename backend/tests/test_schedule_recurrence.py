@@ -650,16 +650,17 @@ def test_schedule_service_routine_unit_paths(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(
         service, "lock_lineage_writes", lambda *_a, **_k: call_order.append("lineage")
     )
-    monkeypatch.setattr(
-        service,
-        "require_routine",
-        lambda *_a, **_k: call_order.append("routine") or _routine(id=rid_lock),
-    )
-    monkeypatch.setattr(
-        service,
-        "require_activity",
-        lambda *_a, **_k: call_order.append("activity") or _act(id=aid_lock, routine_id=rid_lock),
-    )
+
+    def _mock_routine(*_a: Any, **_k: Any) -> ScheduleRoutine:
+        call_order.append("routine")
+        return _routine(id=rid_lock)
+
+    def _mock_activity(*_a: Any, **_k: Any) -> ScheduledActivity:
+        call_order.append("activity")
+        return _act(id=aid_lock, routine_id=rid_lock)
+
+    monkeypatch.setattr(service, "require_routine", _mock_routine)
+    monkeypatch.setattr(service, "require_activity", _mock_activity)
     service.lock_routine_and_activity(db_lock, aid_lock, lock_lineage_if_repeating=True)
     assert call_order == ["lineage", "routine", "activity"]
 
