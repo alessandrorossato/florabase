@@ -1,4 +1,5 @@
 import type { components } from "../api/schema";
+import { hasServerCapability } from "../mobile/capabilities";
 
 /** What the phone keeps (OFFLINE-PACK-001): these lists, a few single answers and the details. */
 export type DetailKind =
@@ -48,6 +49,10 @@ export const PAGED_LISTS = [
   {
     name: "schedule",
     query: "status=planned&status=completed&status=cancelled&limit=100",
+  },
+  {
+    name: "schedule/routines",
+    query: "limit=100",
   },
   // Always 100 at a time.
   { name: "saved-views", query: "" },
@@ -107,15 +112,24 @@ export async function readCollection(
   );
   for (const name of WHOLE_LISTS)
     await keep(name, await read(`/api/v1/${name}`));
-  for (const { name, query } of PAGED_LISTS)
+  for (const { name, query } of PAGED_LISTS) {
+    if (
+      name === "schedule/routines" &&
+      !hasServerCapability("schedule-routines")
+    ) {
+      continue;
+    }
     await keep(
       name,
       await readPages(
         read,
         name,
-        name === "schedule" ? `${query}&today=${day}` : query,
+        name === "schedule" || name === "schedule/routines"
+          ? `${query}&today=${day}`
+          : query,
       ),
     );
+  }
   for (const kind of DETAIL_KINDS) {
     let after: string | null = null;
     do {

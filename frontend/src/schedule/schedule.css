@@ -833,4 +833,42 @@
       padding-inline-start: 0;
     }
   }
+
+  /* Routines page (#/routines, mockup image 5) */
+  .routines-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .routines-search {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+  .routines-search input {
+    inline-size: 100%;
+  }
+  .routines-state-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .routine-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+  }
+  .routine-row__body {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  .routine-row__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+    flex: none;
+  }
 }

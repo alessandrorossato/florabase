@@ -101,6 +101,12 @@ export async function resolveFromPack(
     return only(params)
       ? orNone(await pack.list("events/rooting-observations"))
       : undefined;
+  if (root === "schedule" && rest[0] === "routines") {
+    if (rest.length === 1) return scheduleRoutines(pack, params);
+    if (rest.length === 2 && UUID.test(rest[1]) && only(params, "today"))
+      return find(pack, "schedule/routines", rest[1].toLowerCase());
+    return undefined;
+  }
   const id = rest[0].toLowerCase();
   if (!UUID.test(id)) return undefined;
   if (rest.length === 1) return record(pack, root, id, params);
@@ -415,6 +421,59 @@ const names = new Intl.Collator("en", { sensitivity: "variant" });
 
 function compare<T extends string | number>(a: T, b: T): number {
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+async function scheduleRoutines(
+  pack: PackReader,
+  params: URLSearchParams,
+): Promise<unknown> {
+  if (
+    !only(
+      params,
+      "today",
+      "state",
+      "activity_kind",
+      "target_kind",
+      "target_id",
+      "q",
+      "offset",
+      "limit",
+    )
+  )
+    return undefined;
+  const rows = await pack.list("schedule/routines");
+  if (!rows) return undefined;
+  const states = params.getAll("state");
+  const kinds = params.getAll("activity_kind");
+  const targetKinds = params.getAll("target_kind");
+  const targetId = params.get("target_id");
+  const needle = (params.get("q") ?? "").trim().toLowerCase();
+  const filtered = rows.filter((row) => {
+    if (states.length && !states.includes(String(row.state))) return false;
+    if (kinds.length && !kinds.includes(String(row.activity_kind)))
+      return false;
+    const tgt = row.target as { kind?: string; id?: string; label?: string } | null;
+    if (targetKinds.length && (!tgt || !targetKinds.includes(String(tgt.kind))))
+      return false;
+    if (targetId && (!tgt || tgt.id !== targetId)) return false;
+    if (needle) {
+      const hay = [row.title, row.notes, tgt?.label]
+        .filter((v): v is string => typeof v === "string")
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(needle)) return false;
+    }
+    return true;
+  });
+  const offset = count(params, "offset", 0);
+  const limit = count(params, "limit", 50);
+  return {
+    items: filtered.slice(offset, offset + limit),
+    total: filtered.length,
+    offset,
+    limit,
+    today: params.get("today") ?? "",
+  };
 }
 
 async function schedule(
