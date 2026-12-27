@@ -53,6 +53,7 @@ from florabase.schedule.schemas import (
     RoutineRuleWrite,
     RoutineState,
     RoutineStop,
+    RoutineStopResponse,
     RoutineSummary,
     ScheduleComplete,
     ScheduleCompleteResponse,
@@ -137,6 +138,12 @@ class CompleteOutcome:
     logged_event_count: int = 0
     location_empty: bool = False
     routine_ended_reason: RoutineEndedReason | None = None
+
+
+@dataclass(frozen=True)
+class StopRoutineOutcome:
+    routine: ScheduleRoutine | None = None
+    kept_activity: ScheduledActivity | None = None
 
 
 def target_reference(activity: ScheduledActivity) -> ScheduleTarget | None:
@@ -425,13 +432,15 @@ def update(database: Session, identifier: UUID, payload: ScheduleUpdate) -> Sche
                 activity.routine_id = routine.id
                 activity.planned_for = payload.due_on
         elif routine is not None:
-            # Switching a routine's open activity to "Once" keeps the activity standalone
-            # and ends the routine without deleting its history.
+            # Switching a routine's open activity to "Once" keeps the activity standalone.
+            # Delete the routine if no other activities remain, else end it to preserve history.
             activity.routine_id = None
             activity.planned_for = None
-            routine.state = "ended"
-            routine.version += 1
-            routine.updated_at = now
+            database.flush()
+            if not _delete_if_orphan_routine(database, routine):
+                routine.state = "ended"
+                routine.version += 1
+                routine.updated_at = now
     elif routine is not None and due_changed:
         # Omitted routine keeps the rule intact; update rhythm only when due_on changed.
         activity.planned_for = payload.due_on
@@ -1010,30 +1019,64 @@ def resume_routine(database: Session, routine_id: UUID, payload: RoutineResume) 
     return routine
 
 
-def stop_routine(database: Session, routine_id: UUID, payload: RoutineStop) -> ScheduleRoutine:
+def _delete_if_orphan_routine(database: Session, routine: ScheduleRoutine) -> bool:
+    remaining = database.scalar(
+        select(func.count())
+        .select_from(ScheduledActivity)
+        .where(ScheduledActivity.routine_id == routine.id)
+    )
+    if not remaining:
+        database.delete(routine)
+        database.flush()
+        return True
+    return False
+
+
+def stop_routine(database: Session, routine_id: UUID, payload: RoutineStop) -> StopRoutineOutcome:
     routine = require_routine(database, routine_id, lock=True)
     if routine.state == "ended" and routine.version == payload.expected_version + 1:
-        return routine
+        return StopRoutineOutcome(routine=routine, kept_activity=None)
     if routine.version != payload.expected_version or routine.state == "ended":
         raise ScheduleError(
             "schedule_routine_stale", "This routine changed. Reload it before trying again"
         )
     now = datetime.now(UTC)
     open_act = _open_activity_for_routine(database, routine.id, lock=True)
+    kept: ScheduledActivity | None = None
     if open_act is not None:
         if payload.keep_open_activity:
             open_act.routine_id = None
             open_act.planned_for = None
             _changed(open_act, now=now)
+            kept = open_act
         else:
             open_act.status = "cancelled"
             open_act.cancelled_at = now
             _changed(open_act, now=now)
+    database.flush()
+    if payload.keep_open_activity and _delete_if_orphan_routine(database, routine):
+        return StopRoutineOutcome(routine=None, kept_activity=kept)
     routine.state = "ended"
     routine.version += 1
     routine.updated_at = now
     database.flush()
-    return routine
+    return StopRoutineOutcome(routine=routine, kept_activity=kept)
+
+
+def stop_routine_response(
+    database: Session, outcome: StopRoutineOutcome, today: date
+) -> RoutineStopResponse:
+    routine_item = (
+        _render_routines(database, [outcome.routine], today)[0]
+        if outcome.routine is not None
+        else None
+    )
+    kept_item = (
+        responses(database, [outcome.kept_activity], today)[0]
+        if outcome.kept_activity is not None
+        else None
+    )
+    return RoutineStopResponse(routine=routine_item, kept_activity=kept_item)
 
 
 def _render_routines(

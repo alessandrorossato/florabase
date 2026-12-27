@@ -299,6 +299,11 @@ class RoutineStop(ScheduleVersion):
     keep_open_activity: bool = False
 
 
+class RoutineStopResponse(BaseModel):
+    routine: RoutineListItem | None = None
+    kept_activity: ScheduleResponse | None = None
+
+
 class ScheduleExpectedOccurrence(BaseModel):
     routine_id: UUID
     expected_on: date

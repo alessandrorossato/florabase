@@ -289,6 +289,7 @@ def test_schedule_routine_api_adapters_and_error_translation(
     )
 
     monkeypatch.setattr(service, "stop_routine", lambda *_a, **_k: sentinel)
+    monkeypatch.setattr(service, "stop_routine_response", lambda *_a, **_k: sentinel)
     assert api.stop_routine(rid, RoutineStop(expected_version=1), actor, db) is sentinel
 
     monkeypatch.setattr(service, "postpone_late", lambda *_a, **_k: [])
@@ -533,7 +534,9 @@ def test_schedule_service_routine_unit_paths(monkeypatch: pytest.MonkeyPatch) ->
 
     ended_v2 = _routine(state="ended", version=2)
     monkeypatch.setattr(service, "require_routine", lambda *_a, **_k: ended_v2)
-    assert service.stop_routine(db, ended_v2.id, RoutineStop(expected_version=1)) is ended_v2
+    assert (
+        service.stop_routine(db, ended_v2.id, RoutineStop(expected_version=1)).routine is ended_v2
+    )
     with pytest.raises(service.ScheduleError):
         service.stop_routine(db, ended_v2.id, RoutineStop(expected_version=2))
 
@@ -613,6 +616,7 @@ def test_schedule_service_routine_unit_paths(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(
         service, "_lock_routine_and_activity", lambda *_a, **_k: (r_active, updated_to_r)
     )
+    db.scalar.return_value = 1
     updated_to_once = service.update(
         db,
         updated_to_r.id,

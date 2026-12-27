@@ -22,6 +22,7 @@ from florabase.schedule.schemas import (
     RoutineResume,
     RoutineState,
     RoutineStop,
+    RoutineStopResponse,
     ScheduleComplete,
     ScheduleCompleteResponse,
     ScheduleExpectedPage,
@@ -215,7 +216,7 @@ def resume_routine(
 
 @router.post(
     "/routines/{routine_id}/stop",
-    response_model=RoutineListItem,
+    response_model=RoutineStopResponse,
     operation_id="stopScheduleRoutine",
 )
 def stop_routine(
@@ -224,11 +225,11 @@ def stop_routine(
     actor: Writer,
     database: Database,
     today: Day = None,
-) -> RoutineListItem:
+) -> RoutineStopResponse:
     require_owner(actor)
     try:
-        service.stop_routine(database, routine_id, payload)
-        return service.get_routine(database, routine_id, _today(today))
+        outcome = service.stop_routine(database, routine_id, payload)
+        return service.stop_routine_response(database, outcome, _today(today))
     except service.ScheduleError as error:
         raise _error(error) from error
 

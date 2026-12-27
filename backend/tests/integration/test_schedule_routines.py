@@ -191,7 +191,9 @@ def test_routine_complete_retry_skip_postpone_pause_resume_stop(
         stopped = service.stop_routine(
             db, routine_id, RoutineStop(expected_version=resumed.version, keep_open_activity=True)
         )
-        assert stopped.state == "ended"
+        assert stopped.routine is not None
+        assert stopped.routine.state == "ended"
+        assert stopped.kept_activity is not None
         kept = service.require_activity(db, routine_item.next_activity.id)
         assert kept.status == "planned"
         assert kept.routine_id is None
@@ -777,6 +779,56 @@ def test_expected_occurrences_and_settings_api(
         )
         assert routines_resp.status_code == 200
         assert any(item["id"] == routine_id for item in routines_resp.json()["items"])
+
+        # Point 5: stop a brand-new routine with keep_open_activity=True over HTTP
+        # deletes the orphan routine and returns routine=None + kept_activity
+        stop_status, _, stopped_body = mutate(
+            authenticated_browser,
+            "POST",
+            f"/api/v1/schedule/routines/{routine_id}/stop",
+            {"expected_version": 1, "keep_open_activity": True},
+        )
+        assert stop_status == 200
+        assert stopped_body["routine"] is None
+        assert stopped_body["kept_activity"]["id"] == created["id"]
+        assert stopped_body["kept_activity"]["routine"] is None
+        gone = client.get(
+            f"/api/v1/schedule/routines/{routine_id}",
+            headers={"Cookie": cookie},
+        )
+        assert gone.status_code == 404
+
+        # Point 5: switching a brand-new routine to "Once" via PUT also deletes the orphan routine
+        st2, _, created2 = mutate(
+            authenticated_browser,
+            "POST",
+            "/api/v1/schedule",
+            {
+                "activity_kind": "inspect",
+                "due_on": "2026-12-29",
+                "routine": {"every": 1, "unit": "week", "counts_from": "done"},
+            },
+        )
+        assert st2 == 201
+        rid2 = created2["routine"]["id"]
+        st3, _, updated2 = mutate(
+            authenticated_browser,
+            "PUT",
+            f"/api/v1/schedule/{created2['id']}",
+            {
+                "activity_kind": "inspect",
+                "due_on": "2026-12-29",
+                "expected_version": created2["version"],
+                "routine": None,
+            },
+        )
+        assert st3 == 200
+        assert updated2["routine"] is None
+        gone2 = client.get(
+            f"/api/v1/schedule/routines/{rid2}",
+            headers={"Cookie": cookie},
+        )
+        assert gone2.status_code == 404
 
 
 def test_migration_0069_downgrade_refused_when_populated_and_clean_when_empty(
