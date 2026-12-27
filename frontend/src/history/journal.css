@@ -279,21 +279,32 @@
       text-overflow: ellipsis;
     }
     .journal-bar {
-      margin-block-end: var(--space-3);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      margin-block-end: var(--space-2);
       gap: var(--space-2);
     }
     .journal-bar__controls {
-      inline-size: 100%;
+      display: contents;
     }
     .journal-bar .segmented-control {
+      grid-column: 1 / -1;
       display: grid;
       inline-size: 100%;
     }
     .journal-dates {
+      grid-column: 1;
       inline-size: 100%;
     }
     .journal-dates select {
       inline-size: 100%;
+      min-inline-size: 0;
+    }
+    .journal-bar .directory-results {
+      grid-column: 2;
+      font: var(--type-small);
+      white-space: nowrap;
     }
     .journal-dates__range {
       display: grid;
@@ -308,12 +319,15 @@
       inline-size: 100%;
     }
     .journal-days {
-      gap: var(--space-4);
+      gap: var(--space-3);
+    }
+    .activity-page .journal-days h2 {
+      margin-block-end: var(--space-1);
     }
     .journal-entry {
       grid-template-columns: 2.25rem minmax(0, 1fr) auto auto;
       gap: var(--space-2);
-      padding: var(--space-3);
+      padding: var(--space-2) var(--space-3);
     }
     .journal-group__entries .journal-entry {
       padding-inline-start: var(--space-4);
