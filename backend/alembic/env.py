@@ -159,10 +159,11 @@ def run_migrations_offline() -> None:
 
 def _settle_deferred_constraints(
     ctx: MigrationContext,
-    _step: object,
-    _heads: object,
-    _run_args: object,
+    step: object,
+    heads: object,
+    run_args: object,
 ) -> None:
+    del step, heads, run_args
     if ctx.connection is not None:
         ctx.connection.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
         ctx.connection.execute(text("SET CONSTRAINTS ALL DEFERRED"))
