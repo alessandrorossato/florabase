@@ -149,7 +149,7 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
   for (const label of [
     "Seed lots: 8",
     "Sowings: 4",
-    "Individual Plants: 12",
+    "Plants: 12",
     "Plant groups: 3",
   ]) {
     expect(

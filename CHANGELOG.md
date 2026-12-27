@@ -7,6 +7,10 @@ to know.
 
 ## Unreleased
 
+### Changed
+
+- **Today fits one screen (`TODAY-FIT-001`):** on desktop viewports (`>= 75rem` wide and `>= 40rem` high), **Today** now fills one screen without page or panel scrolling, with a full-width five-count strip (**Plants**, **Plant groups**, **Seed lots**, **Sowings**, **Species**) above three columns (**Next work**, **Recent activity**, and **Record** above **To review**). Rows that do not fit whole are omitted, **Record** shows 6 choices (4 when vertical space is tight) ordered by recent usage, **To review** shows only non-zero links, and empty or brand-new collections show guided next steps. Narrow or short viewports, phones, and active search results continue to scroll normally.
+
 ## v0.1.0-beta.19 — 2026-12-27
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.18`. The database is upgraded by itself on the
