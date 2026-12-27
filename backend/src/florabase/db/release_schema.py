@@ -12,6 +12,7 @@ import sys
 import time
 import uuid
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -126,17 +127,116 @@ def maintain(config: Config, scripts: ScriptDirectory, head: str, previous: str 
             raise SchemaError(f"migration did not reach image head {head}")
 
 
-def previous_release_head(path: Path = UPGRADE_FROM) -> str | None:
-    """The exact previous release head this image upgrades from, if it declares one."""
+@dataclass(frozen=True)
+class UpgradeFloor:
+    version: str
+    alembic_head: str
+
+
+def oldest_supported_release(path: Path = UPGRADE_FROM) -> UpgradeFloor | None:
+    """The oldest release and Alembic revision this image upgrades from, if declared."""
     if not path.exists():
         return None
     try:
-        head = json.loads(path.read_text())["alembic_head"]
-    except ValueError, KeyError, TypeError:
-        head = None
-    if not isinstance(head, str) or not re.fullmatch(r"[A-Za-z0-9_]+", head):
+        payload = json.loads(path.read_text())
+        oldest = payload["oldest_supported"]
+        version = oldest["version"]
+        head = oldest["alembic_head"]
+    except OSError, ValueError, KeyError, TypeError:
+        raise SchemaError("the image's upgrade declaration is malformed") from None
+    if (
+        not isinstance(version, str)
+        or not re.fullmatch(r"[0-9A-Za-z._-]+", version)
+        or not isinstance(head, str)
+        or not re.fullmatch(r"[A-Za-z0-9_]+", head)
+    ):
         raise SchemaError("the image's upgrade declaration is malformed")
-    return head
+    return UpgradeFloor(version=version, alembic_head=head)
+
+
+def _revision_number(revision: str) -> tuple[int, int] | None:
+    """Parse YYYYMMDD_NNNN ids for refusal wording only; never used for acceptance."""
+    match = re.fullmatch(r"([0-9]{8})_([0-9]+)", revision)
+    if match is None:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+def _supported_revisions(
+    scripts: ScriptDirectory, head: str, oldest: UpgradeFloor | None
+) -> tuple[set[str], set[str]]:
+    """Return (all_ancestors_of_head, supported_revisions_from_oldest_to_head)."""
+    all_ancestors = {rev.revision for rev in scripts.iterate_revisions(head, "base")}
+    if oldest is None:
+        return all_ancestors, {head}
+    if oldest.alembic_head not in all_ancestors:
+        raise SchemaError(
+            "the image's upgrade declaration is invalid: oldest supported revision "
+            f"{oldest.alembic_head} (v{oldest.version}) is not in this image's migration "
+            "history; nothing was changed"
+        )
+    supported = {rev.revision for rev in scripts.iterate_revisions(head, oldest.alembic_head)} | {
+        oldest.alembic_head
+    }
+    return all_ancestors, supported
+
+
+def _refuse_revision(
+    current: tuple[str, ...],
+    head: str,
+    oldest: UpgradeFloor | None,
+    all_ancestors: set[str],
+) -> SchemaError:
+    if len(current) > 1:
+        revisions = ", ".join(current)
+        return SchemaError(
+            f"database has multiple revisions ({revisions}; image head is {head}); "
+            "restore a verified backup into a new data folder or resolve the schema state "
+            "before redeploying; nothing was changed"
+        )
+    if not current:
+        return SchemaError(
+            f"database has tables or objects without a schema revision (image head is {head}); "
+            "restore a verified backup into a new data folder; nothing was changed"
+        )
+    rev = current[0]
+    if rev in all_ancestors:
+        if oldest is None:
+            return SchemaError(
+                f"database revision {rev} differs from image head {head} and this image "
+                "declares no supported upgrade floor; deploy the matching release or restore "
+                "a verified backup into a new data folder; nothing was changed"
+            )
+        return SchemaError(
+            f"database revision {rev} is older than the oldest release this image upgrades "
+            f"from (v{oldest.version}, revision {oldest.alembic_head}; image head is {head}); "
+            f"bring it to v{oldest.version} first with the upgrade steps of the installation "
+            "guide, then update to this release; nothing was changed"
+        )
+    rev_num = _revision_number(rev)
+    if oldest is not None:
+        oldest_num = _revision_number(oldest.alembic_head)
+        if rev_num is not None and oldest_num is not None and rev_num < oldest_num:
+            return SchemaError(
+                f"database revision {rev} is not in this image's migration history and "
+                f"appears older than v{oldest.version} (oldest supported revision "
+                f"{oldest.alembic_head}; image head is {head}); bring it to "
+                f"v{oldest.version} first with the upgrade steps of the installation guide, "
+                "then update to this release; nothing was changed"
+            )
+    head_num = _revision_number(head)
+    if rev_num is not None and head_num is not None and rev_num > head_num:
+        return SchemaError(
+            f"database revision {rev} is not known to this image (image head is {head}); "
+            "the database probably comes from a newer release; deploy that newer release, "
+            "or restore a backup taken before upgrading into a new data folder; "
+            "nothing was changed"
+        )
+    return SchemaError(
+        f"database revision {rev} is not known to this image (image head is {head}); "
+        "the database probably comes from a newer or different release; deploy the matching "
+        "release, or restore a verified backup into a new data folder; nothing was changed"
+    )
 
 
 def owner_from_environment(environ: Mapping[str, str]) -> tuple[str, str] | None:
@@ -492,7 +592,7 @@ def deploy(
     config: Config,
     scripts: ScriptDirectory,
     head: str,
-    previous: str | None,
+    oldest: UpgradeFloor | None,
     *,
     state_dir: Path = STATE_DIR,
     backup_dir: Path = BACKUP_DIR,
@@ -519,6 +619,8 @@ def deploy(
     _require_writable_dir(
         backup_dir, "backup directory", require_private_owner=strict_backup_permissions
     )
+    all_ancestors, supported = _supported_revisions(scripts, head, oldest)
+    upgrading_from: str | None = None
     upgrading_dump: str | None = None
     converted_marker: dict[str, str] | None = None
     try:
@@ -556,21 +658,13 @@ def deploy(
                     "the database has data but no installation marker; restore into a new data "
                     "directory instead"
                 )
-            history = {revision.revision for revision in scripts.walk_revisions()}
-            upgrade = (
-                previous is not None
-                and previous != head
-                and previous in history
-                and current == (previous,)
-            )
+            upgrade = len(current) == 1 and current[0] != head and current[0] in supported
             if not empty and current != (head,) and not upgrade:
-                raise SchemaError(
-                    f"database revision {current or 'unknown'} is neither image head {head} "
-                    f"nor the previous release head {previous}; nothing was changed"
-                )
+                raise _refuse_revision(current, head, oldest, all_ancestors)
             if upgrade:
+                upgrading_from = current[0]
                 stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-                dump_path = dump(backup_dir, f"florabase-{previous}-to-{head}-{stamp}.dump")
+                dump_path = dump(backup_dir, f"florabase-{upgrading_from}-to-{head}-{stamp}.dump")
                 sys.stdout.write(f"schema-guard: pre-upgrade backup verified: {dump_path.name}\n")
                 upgrading_dump = dump_path.name
             if empty and marker is None and not pending:
@@ -582,8 +676,10 @@ def deploy(
                 if current_heads(connection) != (head,):
                     raise SchemaError(f"migration did not reach image head {head}")
     except Exception as error:
-        if upgrading_dump is not None and previous is not None:
-            write_upgrade_failed(state_dir, previous, head, upgrading_dump, _error_summary(error))
+        if upgrading_dump is not None and upgrading_from is not None:
+            write_upgrade_failed(
+                state_dir, upgrading_from, head, upgrading_dump, _error_summary(error)
+            )
         raise
     if marker is None:
         write_marker(state_dir, identity)
@@ -695,7 +791,7 @@ def main() -> int:
                 config,
                 scripts,
                 head,
-                previous_release_head(),
+                oldest_supported_release(),
                 media_dir=MEDIA_DIR,
                 data_dir=DATA_DIR,
                 backup_root=BACKUP_ROOT,

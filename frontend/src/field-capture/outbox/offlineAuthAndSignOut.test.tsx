@@ -375,7 +375,11 @@ describe("Android cold-start offline auth & sign-out guards (Ruling #4)", () => 
       await screen.findByText("Aloe vera", undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
 
-    const signOutButton = screen.getByRole("button", {
+    act(() => {
+      window.location.hash = "#/you";
+    });
+    await screen.findByRole("heading", { level: 1, name: "You and this app" });
+    const signOutButton = within(screen.getByRole("main")).getByRole("button", {
       name: /sign out/i,
     });
     await user.click(signOutButton);
@@ -391,12 +395,7 @@ describe("Android cold-start offline auth & sign-out guards (Ruling #4)", () => 
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    // Confirm signs out while keeping the unsent entry in IndexedDB. On a phone the button is on
-    // "You and this app".
-    act(() => {
-      window.location.hash = "#/you";
-    });
-    await screen.findByRole("heading", { level: 1, name: "You and this app" });
+    // Confirm signs out while keeping the unsent entry in IndexedDB.
     await user.click(
       within(screen.getByRole("main")).getByRole("button", {
         name: /sign out/i,

@@ -82,15 +82,11 @@ function renderShell(
   overrides: Partial<Parameters<typeof WorkbenchShell>[0]> = {},
 ) {
   const onNavigate = vi.fn();
-  const onSignOut = vi.fn();
   const view = render(
     <AuthContext.Provider value={auth}>
       <WorkbenchShell
         section="dashboard"
         hash="#/dashboard"
-        signedInAs="Test Owner"
-        signingOut={false}
-        onSignOut={onSignOut}
         onNavigate={onNavigate}
         {...overrides}
       >
@@ -100,7 +96,7 @@ function renderShell(
       </WorkbenchShell>
     </AuthContext.Provider>,
   );
-  return { ...view, onNavigate, onSignOut };
+  return { ...view, onNavigate };
 }
 
 test("the navigation model lists every page exactly once", () => {
@@ -440,9 +436,6 @@ test("slash does not open the palette while typing in a field", async () => {
       <WorkbenchShell
         section="dashboard"
         hash="#/dashboard"
-        signedInAs="Test Owner"
-        signingOut={false}
-        onSignOut={vi.fn()}
         onNavigate={vi.fn()}
       >
         <section aria-label="Workspace content">
@@ -527,14 +520,7 @@ function personButton(
           } as OutboxContextValue
         }
       >
-        <WorkbenchShell
-          {...at}
-          signedInAs="Test Owner"
-          signingOut={false}
-          onSignOut={vi.fn()}
-          onNavigate={onNavigate}
-          connection={connection}
-        >
+        <WorkbenchShell {...at} onNavigate={onNavigate} connection={connection}>
           <main />
         </WorkbenchShell>
       </FieldOutboxContext.Provider>
@@ -681,9 +667,6 @@ test("Back in history restores the scroll position the page was left at", () => 
       <WorkbenchShell
         section="plants"
         hash="#/plants/0190d2a8-0000-7000-8000-000000000002"
-        signedInAs="Test Owner"
-        signingOut={false}
-        onSignOut={vi.fn()}
         onNavigate={vi.fn()}
       >
         <main />
@@ -698,14 +681,7 @@ test("Back in history restores the scroll position the page was left at", () => 
   window.dispatchEvent(new PopStateEvent("popstate"));
   view.rerender(
     <AuthContext.Provider value={auth}>
-      <WorkbenchShell
-        section="plants"
-        hash="#/plants"
-        signedInAs="Test Owner"
-        signingOut={false}
-        onSignOut={vi.fn()}
-        onNavigate={vi.fn()}
-      >
+      <WorkbenchShell section="plants" hash="#/plants" onNavigate={vi.fn()}>
         <main />
       </WorkbenchShell>
     </AuthContext.Provider>,
@@ -715,9 +691,24 @@ test("Back in history restores the scroll position the page was left at", () => 
   Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
 });
 
-test("signing out disables the panel action with a visible busy label", () => {
-  renderShell({ signingOut: true });
-  expect(screen.getByRole("button", { name: "Signing out…" })).toBeDisabled();
+test("the panel keeps only search, workspace name with Hide panel, and workspace links", () => {
+  const { container } = renderShell({ section: "seeds", hash: "#/seeds" });
+  const panel = container.querySelector<HTMLElement>("#wb-panel");
+  if (!panel) throw new Error("panel missing");
+  expect(within(panel).getByRole("button", { name: "Search" })).toBeVisible();
+  expect(within(panel).getByText("Collection")).toBeVisible();
+  expect(
+    within(panel).getByRole("button", { name: "Hide panel" }),
+  ).toBeVisible();
+  expect(
+    within(panel).getByRole("navigation", { name: "Primary navigation" }),
+  ).toBeVisible();
+  expect(within(panel).queryByText("You are in")).toBeNull();
+  expect(
+    within(panel).queryByRole("navigation", { name: "Recent" }),
+  ).toBeNull();
+  expect(panel.querySelector(".wb-panel__footer")).toBeNull();
+  expect(panel.querySelector(".wb-panel__summary")).toBeNull();
 });
 
 function savedViewsFetch(views: unknown[]) {
@@ -791,47 +782,40 @@ test("Saved Views stay out of the menu and open from the palette as ordinary dir
   });
 });
 
-test("Recent lists previously opened sections, not records or the current page", () => {
-  vi.stubGlobal("fetch", savedViewsFetch([]));
-  const props = {
-    signedInAs: "Test Owner",
-    signingOut: false,
-    onSignOut: vi.fn(),
-    onNavigate: vi.fn(),
-  };
-  const content = <section aria-label="Workspace content" />;
-  const { rerender } = render(
-    <AuthContext.Provider value={auth}>
-      <WorkbenchShell section="seeds" hash="#/seeds" {...props}>
-        {content}
-      </WorkbenchShell>
-    </AuthContext.Provider>,
-  );
-  rerender(
-    <AuthContext.Provider value={auth}>
-      <WorkbenchShell
-        section="plants"
-        hash="#/plants/0190d2a8-0000-7000-8000-000000000001"
-        {...props}
-      >
-        {content}
-      </WorkbenchShell>
-    </AuthContext.Provider>,
-  );
-  rerender(
-    <AuthContext.Provider value={auth}>
-      <WorkbenchShell section="orders" hash="#/orders" {...props}>
-        {content}
-      </WorkbenchShell>
-    </AuthContext.Provider>,
-  );
-  const recent = screen.getByRole("navigation", { name: "Recent" });
-  expect(
-    within(recent)
-      .getAllByRole("link")
-      .map((link) => link.getAttribute("href")),
-  ).toEqual(["#/seeds"]);
-});
+test.each([
+  ["collection", "#/collection"],
+  ["activity", "#/activity"],
+  ["explore", "#/explore"],
+  ["settings-overview", "#/settings-overview"],
+  ["you", "#/you"],
+] as const)(
+  "overview and Account pages (%s) have no side panel and no Show panel button",
+  (section, hash) => {
+    vi.stubGlobal("fetch", savedViewsFetch([]));
+    const { container } = renderShell({ section, hash });
+    expect(container.querySelector(".wb-shell")).toHaveClass(
+      "wb-shell--collapsed",
+    );
+    expect(screen.queryByRole("button", { name: "Show panel" })).toBeNull();
+  },
+);
+
+test.each([
+  ["seeds", "#/seeds"],
+  ["events", "#/events"],
+  ["identities", "#/identities"],
+  ["help", "#/help"],
+] as const)(
+  "inner page (%s) shows the side panel on desktop",
+  (section, hash) => {
+    vi.stubGlobal("fetch", savedViewsFetch([]));
+    const { container } = renderShell({ section, hash });
+    expect(container.querySelector(".wb-shell")).not.toHaveClass(
+      "wb-shell--collapsed",
+    );
+    expect(screen.queryByRole("button", { name: "Show panel" })).toBeNull();
+  },
+);
 
 test("many Saved Views never fill the menu and stay reachable in the palette", async () => {
   const views = Array.from({ length: 12 }, (_, index) =>
@@ -855,7 +839,7 @@ test("many Saved Views never fill the menu and stay reachable in the palette", a
   expect(screen.queryByText(/Lots view/)).toBeNull();
 });
 
-test("collapsing the panel removes it from layout and focus, and the rail reopens it", async () => {
+test("collapsing the panel removes it from layout and focus, and Show panel reopens it on desktop", async () => {
   vi.stubGlobal("fetch", savedViewsFetch([]));
   // Load the real shell stylesheet so the cascade, not a class name, is under test (M8 P1:
   // a same-specificity base rule after the collapsed rule kept the panel displayed). jsdom
@@ -876,6 +860,7 @@ test("collapsing the panel removes it from layout and focus, and the rail reopen
     const panel = container.querySelector<HTMLElement>("#wb-panel");
     if (!panel) throw new Error("panel missing");
     expect(getComputedStyle(panel).display).toBe("flex");
+    expect(screen.queryByRole("button", { name: "Show panel" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Hide panel" }));
     expect(getComputedStyle(panel).display).toBe("none");
@@ -886,10 +871,24 @@ test("collapsing the panel removes it from layout and focus, and the rail reopen
       expect(link).toHaveFocus();
     });
 
+    // Clicking the workspace rail link navigates to its overview without overwriting the preference.
     await user.click(link);
     expect(onNavigate).toHaveBeenCalledWith("#/collection");
+    expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
+      "true",
+    );
+
+    // Show panel in the rail reopens the panel on desktop and focuses the current link.
+    await user.click(screen.getByRole("button", { name: "Show panel" }));
     expect(getComputedStyle(panel).display).toBe("flex");
-    expect(within(panel).getByRole("link", { name: "Seeds" })).toBeVisible();
+    expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
+      "false",
+    );
+    const seedsLink = within(panel).getByRole("link", { name: "Seeds" });
+    expect(seedsLink).toBeVisible();
+    await waitFor(() => {
+      expect(seedsLink).toHaveFocus();
+    });
   } finally {
     style.remove();
   }
@@ -962,9 +961,6 @@ test("record pages start with the panel collapsed; the rail leads to the workspa
   );
 
   const props = {
-    signedInAs: "Test Owner",
-    signingOut: false,
-    onSignOut: vi.fn(),
     onNavigate: vi.fn(),
   };
   rerender(
@@ -999,9 +995,6 @@ test.each([
     vi.stubGlobal("fetch", savedViewsFetch([]));
     const user = userEvent.setup();
     const props = {
-      signedInAs: "Test Owner",
-      signingOut: false,
-      onSignOut: vi.fn(),
       onNavigate: vi.fn(),
     };
     const at = (
@@ -1057,9 +1050,6 @@ test.each([
     vi.stubGlobal("fetch", savedViewsFetch([]));
     const user = userEvent.setup();
     const props = {
-      signedInAs: "Test Owner",
-      signingOut: false,
-      onSignOut: vi.fn(),
       onNavigate: vi.fn(),
     };
     const at = (
@@ -1105,20 +1095,60 @@ test.each([
   },
 );
 
-test("the rail opens the panel again when leaving Today", async () => {
-  localStorage.setItem("florabase.workbench.panel-collapsed.v1", "true");
-  vi.stubGlobal("fetch", savedViewsFetch([]));
-  const user = userEvent.setup();
-  const { container, onNavigate } = renderShell();
-  expect(container.querySelector(".wb-shell")).toHaveClass(
-    "wb-shell--collapsed",
-  );
-  await user.click(within(rail()).getByRole("link", { name: "Collection" }));
-  expect(onNavigate).toHaveBeenCalledWith("#/collection");
-  expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
-    "false",
-  );
-});
+test.each([
+  ["false", false],
+  ["true", true],
+])(
+  "visiting an overview hides the panel and preserves the stored preference %s for the next inner page",
+  async (stored, hiddenElsewhere) => {
+    localStorage.setItem("florabase.workbench.panel-collapsed.v1", stored);
+    vi.stubGlobal("fetch", savedViewsFetch([]));
+    const user = userEvent.setup();
+    const props = { onNavigate: vi.fn() };
+    const at = (
+      section: "seeds" | "collection",
+      page?: { section: "seeds" | "collection"; hash: string },
+    ) => (
+      <AuthContext.Provider value={auth}>
+        <WorkbenchShell
+          section={section}
+          hash={`#/${section}`}
+          page={page}
+          {...props}
+        >
+          <section aria-label="Workspace content" className="app-content" />
+        </WorkbenchShell>
+      </AuthContext.Provider>
+    );
+    const { container, rerender } = render(at("seeds"));
+    const shell = container.querySelector(".wb-shell");
+    const expectHidden = (hidden: boolean) => {
+      expect(shell?.classList.contains("wb-shell--collapsed")).toBe(hidden);
+    };
+    expectHidden(hiddenElsewhere);
+
+    await user.click(within(rail()).getByRole("link", { name: "Collection" }));
+    expect(props.onNavigate).toHaveBeenCalledWith("#/collection");
+    // Panel state follows the drawn page, not the in-flight address.
+    rerender(at("collection", { section: "seeds", hash: "#/seeds" }));
+    expectHidden(hiddenElsewhere);
+    rerender(at("collection"));
+    expectHidden(true);
+    expect(screen.queryByRole("button", { name: "Show panel" })).toBeNull();
+    expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
+      stored,
+    );
+
+    // Opening Seeds again restores the stored choice without flashing.
+    rerender(at("seeds", { section: "collection", hash: "#/collection" }));
+    expectHidden(true);
+    rerender(at("seeds"));
+    expectHidden(hiddenElsewhere);
+    expect(screen.queryByRole("button", { name: "Show panel" }) !== null).toBe(
+      hiddenElsewhere,
+    );
+  },
+);
 
 /** Lays out the shell as a browser would; jsdom has no layout. */
 function layout(
@@ -1219,7 +1249,7 @@ test.each([
   ["labels", "#/labels", "Collection", "true"],
   ["orders", "#/orders", "Collection", "true"],
   ["sourcing", "#/sourcing", "Collection", "true"],
-  ["you", "#/you", "Settings", "true"],
+  ["you", "#/you", "Account", "page"],
 ] as const)(
   "the rail is a navigation of links: on %s exactly one item is current",
   (section, hash, current, value) => {
@@ -1235,20 +1265,25 @@ test.each([
   },
 );
 
-test("every rail item navigates to its workspace page; Settings opens the Settings overview", async () => {
+test("every rail item navigates to its page; Account sits just above Settings", async () => {
   vi.stubGlobal("fetch", savedViewsFetch([]));
   const user = userEvent.setup();
   const { onNavigate } = renderShell({ section: "seeds", hash: "#/seeds" });
-  const expected = {
-    Today: "#/dashboard",
-    Collection: "#/collection",
-    Activity: "#/activity",
-    Explore: "#/explore",
-    Settings: "#/settings-overview",
-  };
-  for (const [name, href] of Object.entries(expected)) {
+  const expected = [
+    ["Today", "#/dashboard"],
+    ["Collection", "#/collection"],
+    ["Activity", "#/activity"],
+    ["Explore", "#/explore"],
+    ["Account", "#/you"],
+    ["Settings", "#/settings-overview"],
+  ] as const;
+  expect(
+    within(rail())
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual(expected);
+  for (const [name, href] of expected) {
     const link = within(rail()).getByRole("link", { name });
-    expect(link).toHaveAttribute("href", href);
     onNavigate.mockClear();
     await user.click(link);
     expect(onNavigate).toHaveBeenCalledWith(href);
@@ -1377,14 +1412,7 @@ test("each width keeps its own panel preference, and what was typed stays", asyn
   const user = userEvent.setup();
   const { container } = render(
     <AuthContext.Provider value={auth}>
-      <WorkbenchShell
-        section="seeds"
-        hash="#/seeds"
-        signedInAs="Test Owner"
-        signingOut={false}
-        onSignOut={vi.fn()}
-        onNavigate={vi.fn()}
-      >
+      <WorkbenchShell section="seeds" hash="#/seeds" onNavigate={vi.fn()}>
         <label>
           Notes <input />
         </label>
@@ -1408,6 +1436,11 @@ test("each width keeps its own panel preference, and what was typed stays", asyn
 
 test.each([
   ["dashboard", "#/dashboard"],
+  ["collection", "#/collection"],
+  ["activity", "#/activity"],
+  ["explore", "#/explore"],
+  ["settings-overview", "#/settings-overview"],
+  ["you", "#/you"],
   ["record", "#/record"],
   ["plants", "#/plants/0190d2a8-0000-7000-8000-000000000002"],
 ] as const)(
@@ -1428,9 +1461,6 @@ test("the strip shows the current page's link once the new page is drawn", () =>
         section="plants"
         hash="#/plants"
         page={page}
-        signedInAs="Test Owner"
-        signingOut={false}
-        onSignOut={vi.fn()}
         onNavigate={vi.fn()}
       >
         <p>Page</p>
@@ -1475,9 +1505,6 @@ test("bottom-bar CSS removes Android tap-highlight flash while keeping keyboard 
 test("UI-FOUNDATIONS-001: phone app bar title matches clipped PageFrame h1 including Taxonomy inline TaskDialog", async () => {
   vi.stubGlobal("fetch", savedViewsFetch([]));
   const props = {
-    signedInAs: "Test Owner",
-    signingOut: false,
-    onSignOut: vi.fn(),
     onNavigate: vi.fn(),
   };
   const { container, rerender } = render(

@@ -75,7 +75,7 @@ export interface Destination {
   icon: IconName;
   children?: SubDestination[];
   /**
-   * Views reached from the section's own page. The command palette and Recent list them; the
+   * Views reached from the section's own page. The command palette lists them; the
    * side panel does not, and marks the section itself as current while one is open.
    */
   pages?: SubDestination[];
@@ -300,8 +300,8 @@ export const workspaces: Workspace[] = [
 ];
 
 /**
- * "You and this app": the person button of the phone header opens it. It belongs to Settings but
- * is not one of its pages, so no menu lists it; the command palette and Recent do.
+ * "You and this app": the rail's Account link and the phone header's person button open it.
+ * It belongs to Settings but is not one of its panel pages; the command palette lists it.
  */
 export const youPage = {
   label: t("navigation.youAndThisApp"),
@@ -443,27 +443,4 @@ export function workspaceOfHash(hash: string): Workspace | undefined {
   return workspaces.find((workspace) =>
     workspace.destinations.some((item) => item.section === section),
   );
-}
-
-/** A section-level destination (not a record) for a hash, used for Recent. */
-export function destinationOfHash(
-  hash: string,
-): { label: string; href: string; icon: IconName } | undefined {
-  if (hash.split("?", 1)[0] === youPage.href) return youPage;
-  for (const workspace of workspaces)
-    for (const item of workspace.destinations) {
-      const child = [...(item.children ?? []), ...(item.pages ?? [])].find(
-        (candidate) => candidate.matches(hash),
-      );
-      if (child)
-        return { label: child.label, href: child.href, icon: item.icon };
-      const path = hash.split("?", 1)[0];
-      if (path === `#/${item.section}`)
-        return {
-          label: destinationName(workspace, item),
-          href: `#/${item.section}`,
-          icon: item.icon,
-        };
-    }
-  return undefined;
 }

@@ -14,7 +14,8 @@ and `linux/arm64`). PostgreSQL retains its independent version and its pinned in
 2. In an isolated checkout, run `make release-set-version VERSION=<version>` (without the leading
    `v`; wrapper around `python3 scripts/beta_release.py set-version <version>`). It updates the 8
    synchronized version files, prints the expected `backend/alembic/release-upgrade-from.json`
-   content (write it with `WRITE_UPGRADE_FROM=1` / `--write-upgrade-from`), and reminds you to
+   content (write it with `WRITE_UPGRADE_FROM=1` / `--write-upgrade-from`, preserving
+   `oldest_supported` unchanged), and reminds you to
    regenerate OpenAPI. Across a release bump, all 10 version surfaces stay synchronized:
    - `release/inputs.json`
    - `backend/pyproject.toml`
@@ -25,7 +26,9 @@ and `linux/arm64`). PostgreSQL retains its independent version and its pinned in
    - `mobile/package.json`
    - `backend/tests/fixtures/openapi-public-v1.json` (only `info.version`)
    - `backend/openapi.json` (regenerated in step 3)
-   - `backend/alembic/release-upgrade-from.json` (previous published release tag and Alembic head)
+   - `backend/alembic/release-upgrade-from.json` (previous published release tag and Alembic head,
+     plus the reviewed `oldest_supported` release and Alembic head checked against its Git tag and
+     the checkout's migration ancestry)
    Then check the [app and server rules](../operate/versioning.md#android-app-and-server) for the
    changes since the previous release: capabilities for app functions that need this server, and a
    release note if `min_client_version` was raised.

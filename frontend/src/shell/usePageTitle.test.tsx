@@ -142,7 +142,7 @@ test("UX-41: an open dialog and a page that placed focus itself keep their focus
 test("UX-41: a late heading leaves focus alone once another control was used", async () => {
   const page = (hash: string, heading: string | null) => (
     <Shell hash={hash} workspace="Explore">
-      <a href="#/explore">Open</a>
+      <a href="#/identities">Open</a>
       <button type="button">Hide panel</button>
       {heading && <h1>{heading}</h1>}
     </Shell>
@@ -150,13 +150,13 @@ test("UX-41: a late heading leaves focus alone once another control was used", a
   const view = render(page("#/history", "History"));
   const link = screen.getByRole("link", { name: "Open" });
   link.focus();
-  view.rerender(page("#/explore", null));
+  view.rerender(page("#/identities", null));
   // Hiding the side panel sends focus back to the link that opened the page.
   screen.getByRole("button", { name: "Hide panel" }).focus();
   link.focus();
-  view.rerender(page("#/explore", "Explore"));
+  view.rerender(page("#/identities", "Botanical identities"));
   await waitFor(() => {
-    expect(document.title).toBe("Explore · Florabase");
+    expect(document.title).toBe("Botanical identities · Explore · Florabase");
   });
   await new Promise((resolve) => setTimeout(resolve, 80));
   expect(link).toHaveFocus();

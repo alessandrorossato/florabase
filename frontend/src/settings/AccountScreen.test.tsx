@@ -88,7 +88,9 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
   await expectInvalidField(repeat, /do not match/);
   await user.type(repeat, "synthetic replacement");
   await user.click(screen.getByRole("button", { name: "Change password" }));
-  expect(screen.getByRole("button", { name: "Sign out" })).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: /Changing password/ }),
+  ).toBeDisabled();
   expect(current).toHaveValue("");
   expect(next).toHaveValue("");
   expect(repeat).toHaveValue("");
@@ -108,7 +110,13 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
   await user.click(theme);
   await screen.findByRole("heading", { name: "Appearance", level: 1 });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Sign out" }));
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Workspaces" })).getByRole(
+      "link",
+      { name: "Account" },
+    ),
+  );
+  await user.click(await screen.findByRole("button", { name: "Sign out" }));
   const logout = fetch.mock.calls.find(([input]) =>
     pathname(input).endsWith("/logout"),
   );

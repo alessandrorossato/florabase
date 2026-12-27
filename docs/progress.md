@@ -2,6 +2,40 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-27 — Batch `beta20-b`: updates that skip releases, a shorter side panel
+
+- Second beta.20 batch from main `fb488edd`: `feat/shell-nav-002`, and `feat/multi-release-upgrade-2`, which contains it
+  to join the two `CHANGELOG.md` entries. No migration.
+- Implemented by Neon and reviewed separately. In the review of `SHELL-NAV-002` one session expiry test of
+  `PlantScreen.test.tsx` failed once in a full parallel run and passed alone (96 of 96); the cause was not investigated.
+- `scripts/test-dev-golden.py` no longer takes a real capacity slot: it failed while two FULL gates were running.
+- `SHELL-NAV-002` is `best-effort`; for operator review.
+
+## 2026-12-27 — Updates that skip releases
+
+- On `feat/multi-release-upgrade` (Neon) and `feat/multi-release-upgrade-2` (review) from main `730c59ac`; no migration.
+  `backend/alembic/release-upgrade-from.json` now also declares `oldest_supported` (`0.1.0-beta.18`, revision
+  `20261224_0066`, shared with beta.17). `release_schema deploy` accepts any revision from there to the image head,
+  names the dump after the revision it found, and upgrades in one transaction (ADR 0008 amendment).
+- `alembic/env.py` settles deferred constraints after each migration: without it, a migration that updates rows and a
+  later one that alters the same table fail with "pending trigger events" in a single transaction.
+- The release check requires the oldest release to have a tag, the same Alembic head as that tag, and a place in the
+  current history. `make release-set-version` keeps the value: **change it by hand at the migration squash**.
+- Independent review: the 16 upgrade tests on PostgreSQL 19 repeated, also joined with batch `beta20-a`; without the
+  hook and without the floor three of them fail, as they should. Corrected here: the refusal and the guide sent databases older
+  than `20261224_0066` to a release that would refuse them too, and the formatting of two files.
+- Reported by the implementer: the local release rehearsal, with a published beta.18 updated directly to the candidate.
+  Not covered: linux/arm64, a real NAS.
+
+## 2026-12-27 — `SHELL-NAV-002`: no side panel on Overview pages, a shorter one elsewhere
+
+- On `feat/shell-nav-002` from main `fb488edd` (frontend only; no backend, schema or migration change; Today untouched).
+- Extended `hasPanel` in `WorkbenchShell.tsx` so `collection`, `activity`, `explore`, `settings-overview` and `you` (`#/you`) have no side panel and no **Show panel** button, while leaving the stored open/closed preference unchanged.
+- Shortened the side panel on inner pages to `14rem` with `2.25rem` mouse rows (`--control-height-touch` on coarse pointers, `overflow-y: auto` safety net): Search, workspace name with an icon **Hide panel** button, and workspace links with group titles. Removed the "You are in" eyebrow, panel summary, Recent list and state (`destinationOfHash`, `LinkGroup`), panel footer, and 7 unused `shell.json` strings.
+- Added **Account** (`#/you`, person icon, `aria-current="page"`) to the rail just above **Settings**, with **Show panel** on desktop whenever hidden on an inner page. Raised rail min-height thresholds (`40rem` without connection indicator, `44rem` with it) so Search, Show panel, Account, Settings and the connection indicator never overlap or shift the rail.
+- Real Chromium check (light and dark, per-worktree UAT instance): `1852×930`, `1366×768`, and `1280×720` across every workspace — panel `scrollHeight <= clientHeight` (`0px` overflow, including Settings), zero rail overlaps with and without the offline connection indicator, rail positions unchanged on Hide/Show; `1024×768` tablet starts closed with Account and shorter panel; `390×844` phone unchanged.
+- New identifier `SHELL-NAV-002`, proposed release class `best-effort`; for operator review.
+
 ## 2026-12-27 — v0.1.0-beta.19 publication record
 
 - On `docs/beta-19-publication` from main `730c59ac` (writer `claude-beta19`; docs only).

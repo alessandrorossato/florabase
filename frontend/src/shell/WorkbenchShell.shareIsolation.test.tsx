@@ -51,9 +51,6 @@ function mount() {
       <WorkbenchShell
         section="dashboard"
         hash="#/dashboard"
-        signedInAs="Ada"
-        signingOut={false}
-        onSignOut={vi.fn()}
         onNavigate={vi.fn()}
       >
         <section aria-label="Workspace content" />

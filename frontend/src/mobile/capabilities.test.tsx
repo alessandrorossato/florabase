@@ -94,9 +94,6 @@ describe("FIELD-CAPTURE-001 native server-capability gating", () => {
         <WorkbenchShell
           section="dashboard"
           hash="#/dashboard"
-          signedInAs="Owner"
-          signingOut={false}
-          onSignOut={vi.fn()}
           onNavigate={vi.fn()}
         >
           <p>Dashboard works</p>

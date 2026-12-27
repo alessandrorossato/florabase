@@ -154,10 +154,7 @@ function shell(section: Section, hash: string, demoReadOnly = false) {
     <WorkbenchShell
       section={section}
       hash={hash}
-      signedInAs="Owner"
-      signingOut={false}
       demoReadOnly={demoReadOnly}
-      onSignOut={vi.fn()}
       onNavigate={vi.fn()}
     >
       <main />

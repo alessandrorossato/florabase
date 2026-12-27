@@ -7,6 +7,13 @@ to know.
 
 ## Unreleased
 
+### Changed
+
+- **You can skip releases when you update.** An installation from `v0.1.0-beta.17` or later goes straight to this
+  release. Florabase still writes and checks a backup of the database before changing it, and undoes everything
+  if a step fails. If the database is too old, the log names the release to go through first.
+- **Shorter side panel and Account in the rail (`SHELL-NAV-002`):** on computers and tablets, workspace **Overview** pages (Collection, Activity, Explore, Settings) and **Account** (`#/you`) no longer repeat links in a side panel; inner pages keep a narrower, shorter side panel with Search, the workspace name and a **Hide panel** icon button, and section links, with **Show panel** in the rail whenever hidden. **Account** sits in the rail just above **Settings** and opens **You and this app** for the signed-in name, light/dark **Appearance**, and **Sign out**.
+
 ## v0.1.0-beta.19 — 2026-12-27
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.18`. The database is upgraded by itself on the

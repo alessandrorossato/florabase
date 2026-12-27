@@ -3791,8 +3791,8 @@
         "The release attaches one attested image-only compose.yaml with immutable digests; it replaces deploy/portable/portable-compose.yaml and the build-based root baseline, and the controller bundle is withdrawn",
         "A disposable smoke deploys the attached file with docker compose up -d on a new empty data directory and a separate backup directory, with no other host command, and reaches a healthy stack where the owner can sign in",
         "Data-directory guard: a missing path fails; a non-empty directory without the installation marker, a marker with a missing or empty database directory, and a marker whose PostgreSQL major version or system identifier differs are each refused before PostgreSQL starts; the marker is written atomically only after cluster and schema exist",
-        "migrate initializes an empty database, leaves an at-head database unchanged, and refuses newer, unknown or older-than-previous-release revisions so that nothing starts; it holds an advisory lock against concurrent runs",
-        "Before upgrading from the exact previous release head, migrate writes a named pg_dump to the required separate backup directory and verifies it with pg_restore --list; a missing or unwritable backup directory or an unverifiable dump refuses before any migration; after a failed or interrupted upgrade the backend refuses to start and the dump restores",
+        "migrate initializes an empty database, leaves an at-head database unchanged, and refuses older-than-oldest-supported, unknown, unversioned or multi-head revisions so that nothing starts; it holds an advisory lock against concurrent runs",
+        "Before upgrading from any single revision in the image's migration history back to the declared oldest_supported revision, migrate writes a named pg_dump (from the revision found) to the required separate backup directory and verifies it with pg_restore --list; a missing or unwritable backup directory or an unverifiable dump refuses before any migration; after a failed or interrupted upgrade the backend refuses to start and the dump restores",
         "The backend process never migrates and keeps its exact-head guard on every start",
         "FLORABASE_OWNER_LOGIN and FLORABASE_OWNER_PASSWORD create the owner only when no user exists, under the ADR 0005 single-owner constraint; a database with users, including a restored one, never gets a new owner; one variable alone or a password failing policy refuses before creation; captured logs of every service never contain the password",
         "An isolated restore of a paired database and media backup into a fresh data directory and distinct project reaches a healthy stack with the same records and media digests",
@@ -5152,6 +5152,23 @@
         "ORDER-002",
         "TOUR-001",
         "OFFLINE-READ-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "SHELL-NAV-002",
+      "category": "ui",
+      "description": "No side panel on Overview pages, a shorter side panel elsewhere, Account in the rail above Settings, and Show panel on desktop",
+      "acceptance_criteria": [
+        "Collection, Activity, Explore and Settings overviews (and Account #/you) have no side panel and no Show panel button, leaving the stored open/closed choice unchanged",
+        "Inner pages keep a 14rem side panel with only Search, the workspace name with a Hide panel icon button, and workspace links with group titles (2.25rem rows with a mouse, touch height with a coarse pointer, overflow-y: auto safety net)",
+        "Account sits in the rail just above Settings with the person icon, opens #/you with aria-current='page', and You and this app provides the signed-in name, theme, and sign-out (disabled with busy label while signing out, hidden with read-only shown in demo)",
+        "When hidden on an inner page, Show panel appears in the rail on desktop as on tablet, with focus moving to the rail item on hide and to the current panel link on show",
+        "Search, Show panel, Account, Settings and the connection indicator never overlap or shift the rail when the panel opens or closes, and the side panel fits without vertical scroll at 1852x930, 1366x768 and 1280x720"
+      ],
+      "dependencies": [
+        "SHELL-NAV-001"
       ],
       "priority": "P2",
       "status": "implemented"
