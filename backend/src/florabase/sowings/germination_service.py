@@ -22,6 +22,12 @@ from florabase.sowings.service import _partial_date, _quantity
 class GerminationConflictError(Exception):
     code: str
     message: str
+    existing_observation_id: UUID | None = None
+    existing_count: int | None = None
+    observed_on: date | None = None
+    sowing_date: date | None = None
+    exact_seed_count: int | None = None
+    observed_cumulative_count: int | None = None
 
 
 def exact_sowing_date(sowing: Sowing) -> date | None:
@@ -60,17 +66,26 @@ def _locked_sowing(database: Session, sowing_id: UUID) -> Sowing | None:
 
 
 def _validate(
-    sowing: Sowing, observations: list[GerminationObservation], payload: GerminationObservationWrite
+    sowing: Sowing,
+    observations: list[GerminationObservation],
+    payload: GerminationObservationWrite,
+    *,
+    prior_total: int | None = None,
 ) -> None:
     sown_on = exact_sowing_date(sowing)
     if sown_on is not None and payload.observed_on < sown_on:
         raise GerminationConflictError(
-            "observation_before_sowing", "Observation date cannot precede the exact Sowing date"
+            "observation_before_sowing",
+            "Observation date cannot precede the exact Sowing date",
+            sowing_date=sown_on,
         )
     limit = exact_seed_count(sowing)
     if limit is not None and sum(item.newly_germinated_count for item in observations) > limit:
         raise GerminationConflictError(
-            "observations_exceed_seeds", "Observed germinations exceed the exact seed count sown"
+            "observations_exceed_seeds",
+            "Observed germinations exceed the exact seed count sown",
+            exact_seed_count=int(limit),
+            observed_cumulative_count=prior_total,
         )
 
 
@@ -81,12 +96,20 @@ def create_observation(
     if sowing is None:
         return None
     observations = _observations(database, sowing_id)
-    if any(item.observed_on == payload.observed_on for item in observations):
+    existing = next(
+        (item for item in observations if item.observed_on == payload.observed_on), None
+    )
+    if existing is not None:
         raise GerminationConflictError(
-            "observation_date_exists", "Edit the existing observation for this date"
+            "observation_date_exists",
+            "Edit the existing observation for this date",
+            existing_observation_id=existing.id,
+            existing_count=existing.newly_germinated_count,
+            observed_on=existing.observed_on,
         )
+    prior_total = sum(item.newly_germinated_count for item in observations)
     observation = GerminationObservation(sowing_id=sowing_id, **payload.model_dump())
-    _validate(sowing, [*observations, observation], payload)
+    _validate(sowing, [*observations, observation], payload, prior_total=prior_total)
     database.add(observation)
     database.flush()
     return observation
