@@ -87,6 +87,8 @@ test("both defaults say they apply to this server", async () => {
 });
 
 test("Activity group saves schedule Done default and growing season months", async () => {
+  settings.schedule_done_records_journal = true;
+  settings.growing_season_months = [3, 4, 5, 6, 7, 8, 9, 10];
   const user = userEvent.setup();
   show();
   const toggle = await screen.findByRole("checkbox", {
