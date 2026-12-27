@@ -640,16 +640,8 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
         collection["dashboardScreen.activePropagationRecords"],
       ],
       [
-        "collection.dashboardScreen.activeRecords",
-        collection["dashboardScreen.activeRecords"],
-      ],
-      [
         "collection.dashboardScreen.collectionWideNotTiedTo",
         collection["dashboardScreen.collectionWideNotTiedTo"],
-      ],
-      [
-        "collection.dashboardScreen.derivedCountsOfCurrentRecords",
-        collection["dashboardScreen.derivedCountsOfCurrentRecords"],
       ],
       [
         "collection.dashboardSearch.noRecordsMatchThisSearch",

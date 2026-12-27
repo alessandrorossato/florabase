@@ -115,26 +115,22 @@ test("Today draws its panels at once, keeps its numbers when a refresh fails and
   expect(within(snapshot).queryByText(/\d/)).toBeNull();
   (await asked("/dashboard")).answer(today(17));
   expect(
-    await screen.findByRole("link", { name: "Individual Plants: 17" }),
+    await screen.findByRole("link", { name: "Plants: 17" }),
   ).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "Collection snapshot" })).toBe(
     snapshot,
   );
 
   view.readAgain();
-  expect(
-    screen.getByRole("link", { name: "Individual Plants: 17" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Plants: 17" })).toBeInTheDocument();
   (await asked("/dashboard")).answer({}, 500);
   expect(await screen.findByText(stale)).toBeInTheDocument();
-  expect(
-    screen.getByRole("link", { name: "Individual Plants: 17" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Plants: 17" })).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "Retry" }));
   (await asked("/dashboard")).answer(today(18));
   expect(
-    await screen.findByRole("link", { name: "Individual Plants: 18" }),
+    await screen.findByRole("link", { name: "Plants: 18" }),
   ).toBeInTheDocument();
   expect(screen.queryByText(stale)).toBeNull();
 });
@@ -142,12 +138,10 @@ test("Today draws its panels at once, keeps its numbers when a refresh fails and
 test("Today shows the numbers of an earlier visit while it asks again", async () => {
   mount(<DashboardOverview />);
   (await asked("/dashboard")).answer(today(17));
-  await screen.findByRole("link", { name: "Individual Plants: 17" });
+  await screen.findByRole("link", { name: "Plants: 17" });
   cleanup();
   mount(<DashboardOverview />);
-  expect(
-    screen.getByRole("link", { name: "Individual Plants: 17" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Plants: 17" })).toBeInTheDocument();
   expect(screen.queryByText(/^Loading/)).toBeNull();
 });
 

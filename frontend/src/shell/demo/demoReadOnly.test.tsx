@@ -90,8 +90,8 @@ function missing(names: string[]): string[] {
 const pages: { hash: string; writes: string[]; reads: string[] }[] = [
   {
     hash: "#/dashboard",
-    writes: ["Open all", "I got seeds", "I sowed"],
-    reads: ["Species: 42", "Open Schedule", "Open Journal"],
+    writes: ["All 13 choices", "I got seeds", "I sowed"],
+    reads: ["Species: 42", "All 13 in Schedule", "Open Journal"],
   },
   {
     hash: "#/collection",
@@ -350,7 +350,7 @@ it.each([
   // The same address followed inside the app.
   openAddress("#/dashboard");
   await waitFor(() => {
-    expect(controls()).toContain("Open Schedule");
+    expect(controls()).toContain("All 13 in Schedule");
   });
   openAddress(form);
   await waitFor(() => {

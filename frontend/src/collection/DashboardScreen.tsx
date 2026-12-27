@@ -1,9 +1,17 @@
 import { useCanWrite } from "../auth/useCanWrite";
 import { useLookOnly } from "../components/lookOnly";
+import { Icon } from "../components/Icon";
 import { SwipeActions } from "../components/SwipeActions";
 import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { PageFrame } from "../components/PageFrame";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import {
   activeCsrfToken,
@@ -22,18 +30,23 @@ import { useFailingRefresh } from "../components/async/useFailingRefresh";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 
 import { usePhoneWidth } from "../components/usePhoneWidth";
-import {
-  EmptyState,
-  ErrorState,
-  Metric,
-  StatusBadge,
-} from "../components/WorkspaceUI";
+import { EmptyState, ErrorState, StatusBadge } from "../components/WorkspaceUI";
 import { OutboxStatusStrip } from "../field-capture/outbox/OutboxStatusStrip";
 import { historyHref } from "../history/api";
 import { historyDateLabel, historyOrigin } from "../history/presentation";
+import { useServerCapability } from "../mobile/capabilities";
 import { lightHaptic } from "../mobile/haptics";
+import {
+  getRecordChoices,
+  type RecordChoice,
+  type RecordChoiceId,
+} from "../record/choices";
 import { RecordChoiceGrid } from "../record/RecordChoiceGrid";
-import { currentRecordScope, recordChoiceUsage } from "../record/storage";
+import {
+  currentRecordScope,
+  recordChoiceUsage,
+  topRecentChoiceIds,
+} from "../record/storage";
 import { SavedViews } from "../saved-views/SavedViews";
 import { transitionActivity, type Activity } from "../schedule/api";
 import { completeActivity } from "../schedule/completeActivity";
@@ -58,6 +71,7 @@ import {
   type DashboardResponse,
 } from "./api";
 import { useDashboardSearch } from "./DashboardSearch";
+import { useFitChoiceLimit, useFitMode, useFitRows } from "./useFitRows";
 import { useLocalDay } from "./useLocalDay";
 import "./dashboard.css";
 import "./today.css";
@@ -67,6 +81,15 @@ import { dateTimeFormat } from "../i18n/format";
 const t = getT(collectionCatalog);
 const tNative = getT(mobileNativeCatalog);
 const tOffline = getT(offlineActionsCatalog);
+
+const DEFAULT_TODAY_CHOICE_IDS: readonly RecordChoiceId[] = [
+  "sowed",
+  "journal",
+  "got-seeds",
+  "got-plant",
+  "moved",
+  "scan-label",
+];
 
 /** The operator's local calendar day, written out; it is never a stored fact. */
 function dayLabel(day: string) {
@@ -85,33 +108,32 @@ function relativeAge(item: Activity, today: string) {
   return age.charAt(0).toUpperCase() + age.slice(1);
 }
 
-/** One sentence composed only from returned counts; nothing is inferred. */
-function summary(value: DashboardResponse) {
-  const { overdue, due_today: today } = value.overview;
-  const work =
-    overdue + today === 0
-      ? t("dashboardScreen.nothingIsOverdueOrDue")
-      : [
-          overdue ? `${String(overdue)} overdue` : "",
-          today ? t("dashboardScreen.dueToday", { today: String(today) }) : "",
-        ]
-          .filter(Boolean)
-          .join(" and ") + t("dashboardScreen.inTheSchedule");
-  const { counts } = value;
-  return t("dashboardScreen.youHoldAnd", {
-    work,
-    t: t("dashboardScreen.activePlants", { count: counts.active_plants }),
-    t2: t("dashboardScreen.countPlantGroupsCount", {
-      count: counts.active_plant_groups,
-    }),
-    t3: t("dashboardScreen.countSeedLotsCount", {
-      count: counts.active_seed_lots,
-    }),
-    t4: t("dashboardScreen.activeSowings", { count: counts.active_sowings }),
-  });
+/** Order Today's Record choices: most-used first, then core defaults, without duplicates. */
+function selectTodayRecordChoices(
+  visibleChoices: readonly RecordChoice[],
+  scope: string,
+  limit: number,
+): RecordChoice[] {
+  const byId = new Map(visibleChoices.map((choice) => [choice.id, choice]));
+  const allowedIds = new Set(byId.keys());
+  const orderedIds: RecordChoiceId[] = [
+    ...topRecentChoiceIds(scope, allowedIds),
+    ...DEFAULT_TODAY_CHOICE_IDS,
+  ];
+  const seen = new Set<RecordChoiceId>();
+  const selected: RecordChoice[] = [];
+  for (const id of orderedIds) {
+    if (seen.has(id)) continue;
+    const choice = byId.get(id);
+    if (!choice) continue;
+    seen.add(id);
+    selected.push(choice);
+    if (selected.length >= limit) break;
+  }
+  return selected;
 }
 
-const skeletonRows = [0, 1, 2, 3, 4];
+const skeletonRows = [0, 1, 2, 3];
 
 /** One window group with its header and rows, at the height of `.today-work-list`. */
 function WorkRowsSkeleton() {
@@ -146,6 +168,53 @@ function ActivityRowsSkeleton() {
   );
 }
 
+function ReviewRowsSkeleton() {
+  return (
+    <div className="today-review-skeleton">
+      {[0, 1, 2].map((row) => (
+        <div key={row} className="today-review-skeleton__row">
+          <SkeletonText size="long" />
+          <SkeletonValue />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StripMetric({
+  label,
+  value,
+  context,
+  href,
+  loading,
+}: {
+  label: string;
+  value: number | undefined;
+  context: string;
+  href: string;
+  loading: boolean;
+}) {
+  const contextId = useId();
+  return (
+    <a
+      className="today-strip__item"
+      href={href}
+      aria-label={value === undefined ? label : `${label}: ${String(value)}`}
+      aria-describedby={contextId}
+    >
+      <strong
+        className={`today-strip__value${value === 0 ? " today-strip__value--zero" : ""}`}
+      >
+        {value ?? (loading ? <SkeletonValue /> : "\u00a0")}
+      </strong>
+      <span className="today-strip__label">{label}</span>
+      <span id={contextId} className="sr-only">
+        {context}
+      </span>
+    </a>
+  );
+}
+
 export function DashboardOverview() {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
@@ -166,10 +235,18 @@ export function DashboardOverview() {
     setConfirmComplete(item);
   };
   const phone = usePhoneWidth();
+  const fitMode = useFitMode();
+  const desktopFit = fitMode && !phone;
+  const hasFieldCapture = useServerCapability("field-capture");
   const storageScope = currentRecordScope(auth.state);
+  const [usageVersion, setUsageVersion] = useState(0);
   const [confirmComplete, setConfirmComplete] = useState<Activity | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
+  const overdueDescId = useId();
+  const workBodyRef = useRef<HTMLDivElement | null>(null);
+  const recentBodyRef = useRef<HTMLDivElement | null>(null);
+  const sideRef = useRef<HTMLDivElement | null>(null);
   const day = useLocalDay();
   // The local day is the key: after midnight, yesterday's day-scoped lists are never shown.
   const { state, reload } = useAsyncResource({
@@ -199,6 +276,25 @@ export function DashboardOverview() {
   const value = state.status === "ready" ? state.value : null;
   const counts = value?.counts;
   const data = value?.overview;
+  const isOffline = lookOnly || auth.state.status === "offline";
+  const isBrandNew =
+    value !== null &&
+    counts !== undefined &&
+    data !== undefined &&
+    !isOffline &&
+    counts.active_plants === 0 &&
+    counts.active_plant_groups === 0 &&
+    counts.active_seed_lots === 0 &&
+    counts.active_sowings === 0 &&
+    counts.botanical_identities === 0 &&
+    counts.events === 0 &&
+    data.current_identities === 0 &&
+    data.recent_activity.length === 0 &&
+    data.overdue === 0 &&
+    data.due_today === 0 &&
+    data.next_seven_days === 0 &&
+    data.upcoming.length === 0;
+
   const windows = [
     {
       key: "overdue",
@@ -219,6 +315,79 @@ export function DashboardOverview() {
       items: data?.next_seven_days_items ?? [],
     },
   ];
+  const windowWorkTotal =
+    (data?.overdue ?? 0) +
+    (data?.due_today ?? 0) +
+    (data?.next_seven_days ?? 0);
+
+  const reviewItems = data
+    ? [
+        {
+          key: "sowings_unknown_germination",
+          label: t("dashboardScreen.activeSowingsWithoutAGermination"),
+          count: data.sowings_unknown_germination,
+          href: "#/sowings",
+        },
+        {
+          key: "purchase_packets_without_order",
+          label: t("dashboardScreen.purchasedSeedLotsWithoutAn"),
+          count: data.purchase_packets_without_order,
+          href: "#/seeds",
+        },
+        {
+          key: "identities_without_wfo",
+          label: t("dashboardScreen.speciesWithoutConfirmedWfo"),
+          count: Math.max(
+            0,
+            data.current_identities - data.identities_with_wfo,
+          ),
+          href: "#/taxonomy?scope=current&status=unlinked&panel=unresolved",
+        },
+        {
+          key: "identities_without_profile",
+          label: t("dashboardScreen.speciesWithoutReferenceKnowledge"),
+          count: Math.max(
+            0,
+            data.current_identities - data.identities_with_profile,
+          ),
+          href: "#/identities",
+        },
+      ].filter((item) => item.count > 0)
+    : [];
+
+  const allVisibleChoices = useMemo(
+    () =>
+      getRecordChoices().filter(
+        (choice) => hasFieldCapture || !choice.requiresFieldCapture,
+      ),
+    [hasFieldCapture],
+  );
+
+  const workDepsKey = `${state.status}:${data?.today ?? ""}:${windows
+    .map((w) => `${w.key}:${w.items.map((i) => i.id).join(",")}`)
+    .join("|")}:${waitingNotice ?? ""}:${completeError ?? ""}`;
+  const recentDepsKey = `${state.status}:${(data?.recent_activity ?? [])
+    .map((entry) => entry.key)
+    .join(",")}`;
+  const sideDepsKey = `${state.status}:${isBrandNew ? "new" : "std"}:${reviewItems
+    .map((item) => `${item.key}:${String(item.count)}`)
+    .join(
+      ",",
+    )}:${canWrite ? "w" : "r"}:${lookOnly ? "l" : "n"}:${String(staleRefresh)}`;
+
+  const shownWorkCounts = useFitRows(workBodyRef, desktopFit, workDepsKey);
+  useFitRows(recentBodyRef, desktopFit, recentDepsKey);
+  const recordChoiceLimit = useFitChoiceLimit(sideRef, desktopFit, sideDepsKey);
+
+  const todayChoices = selectTodayRecordChoices(
+    allVisibleChoices,
+    storageScope,
+    recordChoiceLimit,
+  );
+  // usageVersion triggers a re-render after recordChoiceUsage so localStorage order updates.
+  const _usageTick = usageVersion;
+  if (_usageTick < 0) return null;
+
   async function handleConfirmComplete() {
     if (!confirmComplete || completing || (!csrfToken && !saveAction)) return;
     setCompleting(true);
@@ -264,8 +433,6 @@ export function DashboardOverview() {
     }
   }
 
-  const coverage = (known: number, all: number) =>
-    `${String(known)} of ${String(all)}`;
   // Every panel is in place from the first paint; only its data waits, fails or is missing.
   const panelBody = (
     skeleton: ReactNode,
@@ -279,6 +446,107 @@ export function DashboardOverview() {
       <Skeleton>{skeleton}</Skeleton>
     );
 
+  const stripSection = (
+    <section
+      className="today-strip"
+      aria-label={t("dashboardScreen.collectionSnapshot")}
+    >
+      <StripMetric
+        label={t("dashboardScreen.plants")}
+        value={counts?.active_plants}
+        context={t("dashboardScreen.activeIndividualRecords")}
+        href="#/plants?type=plant"
+        loading={state.status === "loading"}
+      />
+      <StripMetric
+        label={t("dashboardScreen.plantGroups")}
+        value={counts?.active_plant_groups}
+        context={t("dashboardScreen.activeGroupsNotPlantTotals")}
+        href="#/plants?type=group"
+        loading={state.status === "loading"}
+      />
+      <StripMetric
+        label={t("dashboardScreen.seedLots")}
+        value={counts?.active_seed_lots}
+        context={t("dashboardScreen.activeQuantityMayBeUnknown")}
+        href="#/seeds"
+        loading={state.status === "loading"}
+      />
+      <StripMetric
+        label={t("dashboardScreen.sowings")}
+        value={counts?.active_sowings}
+        context={t("dashboardScreen.activePropagationRecords")}
+        href="#/sowings"
+        loading={state.status === "loading"}
+      />
+      <StripMetric
+        label={t("dashboardScreen.botanicalIdentities")}
+        value={data?.current_identities}
+        context={t("dashboardScreen.inCurrentMaterialIncludingStored")}
+        href="#/species-distribution?scope=current"
+        loading={state.status === "loading"}
+      />
+    </section>
+  );
+
+  const startPanel = (
+    <section
+      className="today-panel today-start"
+      aria-labelledby="start-collection-title"
+    >
+      <header className="today-panel__header">
+        <h2 id="start-collection-title">
+          {t("dashboardScreen.startYourCollection")}
+        </h2>
+      </header>
+      {canWrite ? (
+        <>
+          <p className="today-start__lead">
+            {t("dashboardScreen.startYourCollectionLead")}
+          </p>
+          <div className="today-start__cards">
+            <a className="today-start__card" href="#/record?flow=got-seeds">
+              <span className="today-start__icon" aria-hidden="true">
+                <Icon name="seed" />
+              </span>
+              <span className="today-start__body">
+                <h3>{t("dashboardScreen.startGotSeedsTitle")}</h3>
+                <p>{t("dashboardScreen.startGotSeedsDesc")}</p>
+              </span>
+            </a>
+            <a className="today-start__card" href="#/record?flow=got-plant">
+              <span className="today-start__icon" aria-hidden="true">
+                <Icon name="plant" />
+              </span>
+              <span className="today-start__body">
+                <h3>{t("dashboardScreen.startGotPlantTitle")}</h3>
+                <p>{t("dashboardScreen.startGotPlantDesc")}</p>
+              </span>
+            </a>
+            <a className="today-start__card" href="#/import-export">
+              <span className="today-start__icon" aria-hidden="true">
+                <Icon name="document" />
+              </span>
+              <span className="today-start__body">
+                <h3>{t("dashboardScreen.startSpreadsheetTitle")}</h3>
+                <p>{t("dashboardScreen.startSpreadsheetDesc")}</p>
+              </span>
+            </a>
+          </div>
+        </>
+      ) : (
+        <EmptyState>
+          {t("dashboardScreen.startYourCollectionReadOnly")}
+        </EmptyState>
+      )}
+    </section>
+  );
+
+  const hasSeedsWithoutSowings =
+    counts !== undefined &&
+    counts.active_seed_lots > 0 &&
+    counts.active_sowings === 0;
+
   const workPanel = (
     <section
       className="today-panel today-work"
@@ -286,11 +554,14 @@ export function DashboardOverview() {
     >
       <header className="today-panel__header">
         <h2 id="attention-title">{t("dashboardScreen.nextWork")}</h2>
-        <a href="#/schedule">{t("dashboardScreen.openSchedule")}</a>
+        <a href="#/schedule">
+          {data && windowWorkTotal > 0
+            ? t("dashboardScreen.allTotalInSchedule", {
+                total: String(windowWorkTotal),
+              })
+            : t("dashboardScreen.openSchedule")}
+        </a>
       </header>
-      <p className="today-provenance">
-        {t("dashboardScreen.plannedInSchedule")}
-      </p>
       {waitingNotice && <p role="status">{waitingNotice}</p>}
       {completeError && (
         <p className="notice notice--error" role="alert">
@@ -304,6 +575,7 @@ export function DashboardOverview() {
             aria-label={
               total === undefined ? label : `${label}: ${String(total)}`
             }
+            aria-describedby={key === "overdue" ? overdueDescId : undefined}
             href={`#/schedule?window=${key}`}
             className={key === "overdue" && total ? "has-attention" : undefined}
           >
@@ -315,31 +587,37 @@ export function DashboardOverview() {
           </a>
         ))}
       </div>
-      {!data ? (
-        panelBody(<WorkRowsSkeleton />, () => null)
-      ) : windows.some(({ items }) => items.length) ? (
-        // Grouped by window, so overdue work never hides today's or the coming week's.
-        windows.map(
-          ({ key, label, total, items }) =>
-            items.length > 0 && (
+      <span id={overdueDescId} className="sr-only">
+        {t("dashboardScreen.overdueIsDerivedFromThe")}
+      </span>
+      <div className="today-work-body" ref={workBodyRef}>
+        {!data ? (
+          panelBody(<WorkRowsSkeleton />, () => null)
+        ) : windows.some(({ items }) => items.length) ? (
+          // Grouped by window, so overdue work never hides today's or the coming week's.
+          windows.map(({ key, label, total, items }) => {
+            if (items.length === 0) return null;
+            const shown = shownWorkCounts[key] ?? items.length;
+            return (
               <section
                 key={key}
                 className="today-work-group"
+                data-fit-group={key}
                 aria-labelledby={`today-work-${key}`}
               >
                 <header>
                   <h3 id={`today-work-${key}`}>
                     {label}{" "}
                     <span>
-                      {total !== undefined && items.length < total
+                      {total !== undefined && shown < total
                         ? t("dashboardScreen.earliestOf", {
-                            length: String(items.length),
+                            length: String(shown),
                             total: String(total),
                           })
                         : total}
                     </span>
                   </h3>
-                  {total !== undefined && items.length < total && (
+                  {total !== undefined && shown < total && (
                     <a
                       href={`#/schedule?window=${key}`}
                       aria-label={t("dashboardScreen.allInSchedule", {
@@ -355,7 +633,7 @@ export function DashboardOverview() {
                 </header>
                 <ol className="today-work-list">
                   {items.map((item) => (
-                    <li key={item.id}>
+                    <li key={item.id} data-fit-row="true">
                       <time dateTime={item.due_on}>{item.due_on}</time>
                       <div>
                         <a href={`#/schedule/${item.id}`}>{item.title}</a>
@@ -442,18 +720,53 @@ export function DashboardOverview() {
                   ))}
                 </ol>
               </section>
-            ),
-        )
-      ) : (
-        <EmptyState>
-          {data.upcoming.length
-            ? t("dashboardScreen.nothingIsOverdueDueToday")
-            : t("dashboardScreen.noPlannedActivitiesScheduleWork")}
-        </EmptyState>
-      )}
-      <p className="today-footnote">
-        {t("dashboardScreen.overdueIsDerivedFromThe")}
-      </p>
+            );
+          })
+        ) : (
+          <div className="today-empty">
+            <span className="today-empty__icon" aria-hidden="true">
+              <Icon name="calendar" />
+            </span>
+            {data.upcoming.length > 0 ? (
+              <EmptyState
+                title={t("dashboardScreen.nothingPlanned")}
+                action={{
+                  label: t("dashboardScreen.scheduleWork"),
+                  href: "#/schedule?action=create",
+                  writes: true,
+                }}
+              >
+                {t("dashboardScreen.nothingIsOverdueDueToday")}
+              </EmptyState>
+            ) : hasSeedsWithoutSowings ? (
+              <EmptyState
+                title={t("dashboardScreen.nothingPlanned")}
+                action={{
+                  label: t("dashboardScreen.sowSeeds"),
+                  href: "#/record?flow=sowed",
+                  variant: "primary",
+                  writes: true,
+                }}
+              >
+                {t("dashboardScreen.seedLotsNoSowings", {
+                  count: counts.active_seed_lots,
+                })}
+              </EmptyState>
+            ) : (
+              <EmptyState
+                title={t("dashboardScreen.nothingPlanned")}
+                action={{
+                  label: t("dashboardScreen.scheduleWork"),
+                  href: "#/schedule?action=create",
+                  writes: true,
+                }}
+              >
+                {t("dashboardScreen.noPlannedActivitiesScheduleWork")}
+              </EmptyState>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 
@@ -471,43 +784,56 @@ export function DashboardOverview() {
           <a href="#/history">{t("dashboardScreen.openHistory")}</a>
         </span>
       </header>
-      <p className="today-provenance">
-        {t("dashboardScreen.recordedInTheJournalAnd")}
-      </p>
-      {panelBody(<ActivityRowsSkeleton />, ({ overview }) =>
-        overview.recent_activity.length ? (
-          <ol className="today-activity">
-            {overview.recent_activity.map((entry) => (
-              <li key={entry.key}>
-                <article>
-                  <time>{historyDateLabel(entry)}</time>
-                  <div>
-                    <span className="today-activity__origin">
-                      <StatusBadge>{historyOrigin(entry).surface}</StatusBadge>
-                      {entry.status === "reversed" && (
+      <div className="today-recent-body" ref={recentBodyRef}>
+        {panelBody(<ActivityRowsSkeleton />, ({ overview }) =>
+          overview.recent_activity.length ? (
+            <ol className="today-activity">
+              {overview.recent_activity.map((entry) => (
+                <li key={entry.key} data-fit-row="true">
+                  <article>
+                    <time>{historyDateLabel(entry)}</time>
+                    <div>
+                      <span className="today-activity__origin">
                         <StatusBadge>
-                          {t("dashboardScreen.reversed")}
+                          {historyOrigin(entry).surface}
                         </StatusBadge>
-                      )}
-                    </span>
-                    <a href={historyHref(entry.primary, entry.source_kind)}>
-                      {entry.title}
-                    </a>
-                    <p>
-                      {entry.primary.label}
-                      {entry.context ? ` · ${entry.context}` : ""}
-                    </p>
-                  </div>
-                </article>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <EmptyState>
-            {t("dashboardScreen.noRecentActivityJournalObservations")}
-          </EmptyState>
-        ),
-      )}
+                        {entry.status === "reversed" && (
+                          <StatusBadge>
+                            {t("dashboardScreen.reversed")}
+                          </StatusBadge>
+                        )}
+                      </span>
+                      <a href={historyHref(entry.primary, entry.source_kind)}>
+                        {entry.title}
+                      </a>
+                      <p>
+                        {entry.primary.label}
+                        {entry.context ? ` · ${entry.context}` : ""}
+                      </p>
+                    </div>
+                  </article>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className="today-empty">
+              <span className="today-empty__icon" aria-hidden="true">
+                <Icon name="journal" />
+              </span>
+              <EmptyState
+                title={t("dashboardScreen.noActivityYet")}
+                action={{
+                  label: t("dashboardScreen.writeANote"),
+                  href: "#/record?flow=journal",
+                  writes: true,
+                }}
+              >
+                {t("dashboardScreen.noRecentActivityJournalObservations")}
+              </EmptyState>
+            </div>
+          ),
+        )}
+      </div>
     </section>
   );
 
@@ -519,138 +845,59 @@ export function DashboardOverview() {
     >
       <header className="today-panel__header">
         <h2 id="record-title">{t("dashboardScreen.record")}</h2>
-        <a href="#/record">{t("dashboardScreen.openAllChoices")}</a>
+        <a href="#/record">
+          {t("dashboardScreen.allChoicesCount", {
+            count: String(allVisibleChoices.length),
+          })}
+        </a>
       </header>
-      <p className="today-provenance">
-        {t("dashboardScreen.existingWorkflows")}
-      </p>
       <RecordChoiceGrid
         compact
+        choices={todayChoices}
         disabled={!canWrite}
         ariaLabel={t("dashboardScreen.recordChoices")}
         onSelect={(choice) => {
           recordChoiceUsage(storageScope, choice.id);
+          setUsageVersion((version) => version + 1);
         }}
       />
     </section>
   );
 
-  const holdingsPanel = (
-    <section
-      className="today-panel today-holdings"
-      aria-labelledby="collection-snapshot-title"
-    >
-      <header className="today-panel__header">
-        <h2 id="collection-snapshot-title">
-          {t("dashboardScreen.collectionSnapshot")}
-        </h2>
-      </header>
-      <p className="today-provenance">{t("dashboardScreen.activeRecords")}</p>
-      {state.status === "error" ? (
-        <EmptyState>{t("dashboardScreen.notAvailable")}</EmptyState>
-      ) : (
-        <div className="today-metrics">
-          <Metric
-            label={t("dashboardScreen.individualPlants")}
-            value={counts?.active_plants}
-            context={t("dashboardScreen.activeIndividualRecords")}
-            href="#/plants?type=plant"
-          />
-          <Metric
-            label={t("dashboardScreen.plantGroups")}
-            value={counts?.active_plant_groups}
-            context={t("dashboardScreen.activeGroupsNotPlantTotals")}
-            href="#/plants?type=group"
-          />
-          <Metric
-            label={t("dashboardScreen.seedLots")}
-            value={counts?.active_seed_lots}
-            context={t("dashboardScreen.activeQuantityMayBeUnknown")}
-            href="#/seeds"
-          />
-          <Metric
-            label={t("dashboardScreen.sowings")}
-            value={counts?.active_sowings}
-            context={t("dashboardScreen.activePropagationRecords")}
-            href="#/sowings"
-          />
-          <Metric
-            label={t("dashboardScreen.botanicalIdentities")}
-            value={data?.current_identities}
-            context={t("dashboardScreen.inCurrentMaterialIncludingStored")}
-            href="#/species-distribution?scope=current"
-          />
-        </div>
-      )}
-    </section>
-  );
-
-  const qualityPanel = (
+  const qualityPanel = !isBrandNew && (
     <section
       className="today-panel today-quality"
       aria-labelledby="data-quality-title"
     >
-      <header className="today-panel__header">
-        <h2 id="data-quality-title">{t("dashboardScreen.toReview")}</h2>
-      </header>
-      <p className="today-provenance">
-        {t("dashboardScreen.derivedCountsOfCurrentRecords")}
-      </p>
-      {state.status === "error" ? (
-        <EmptyState>{t("dashboardScreen.notAvailable")}</EmptyState>
-      ) : (
-        <dl className="today-ledger">
-          <div>
-            <dt>{t("dashboardScreen.activeSowingsWithoutAGermination")}</dt>
-            <dd>
-              {data ? data.sowings_unknown_germination : <SkeletonValue />}
-            </dd>
-          </div>
-          <div>
-            <dt>{t("dashboardScreen.activeSowingsWithZeroGerminated")}</dt>
-            <dd>{data ? data.sowings_zero_germination : <SkeletonValue />}</dd>
-          </div>
-          <div>
-            <dt>{t("dashboardScreen.activeSowingsWithGerminationRecorded")}</dt>
-            <dd>{data ? data.sowings_with_germination : <SkeletonValue />}</dd>
-          </div>
-          <div>
-            <dt>{t("dashboardScreen.purchasedSeedLotsWithoutAn")}</dt>
-            <dd>
-              {data ? data.purchase_packets_without_order : <SkeletonValue />}
-            </dd>
-          </div>
-          <div>
-            <dt>
-              {t("dashboardScreen.currentIdentitiesWithReferenceKnowledge")}
-            </dt>
-            <dd>
-              {data ? (
-                coverage(data.identities_with_profile, data.current_identities)
-              ) : (
-                <SkeletonValue />
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>{t("dashboardScreen.currentIdentitiesWithAConfirmed")}</dt>
-            <dd>
-              {data ? (
-                coverage(data.identities_with_wfo, data.current_identities)
-              ) : (
-                <SkeletonValue />
-              )}
-            </dd>
-          </div>
-        </dl>
-      )}
-      <p className="today-footnote">
-        {t.rich("dashboardScreen.aZeroCountIsRecorded", {
-          a: (chunks) => <a href="#/sowings">{chunks}</a>,
-          a2: (chunks) => <a href="#/seeds">{chunks}</a>,
-          a3: (chunks) => <a href="#/identities">{chunks}</a>,
-        })}
-      </p>
+      <div className="today-quality__inner" data-fit-content="true">
+        <header className="today-panel__header">
+          <h2 id="data-quality-title">{t("dashboardScreen.toReview")}</h2>
+        </header>
+        {state.status === "error" ? (
+          <EmptyState>{t("dashboardScreen.notAvailable")}</EmptyState>
+        ) : !data ? (
+          <Skeleton>
+            <ReviewRowsSkeleton />
+          </Skeleton>
+        ) : reviewItems.length > 0 ? (
+          <ul className="today-review-list">
+            {reviewItems.map((item) => (
+              <li key={item.key}>
+                <a className="today-review-link" href={item.href}>
+                  <span className="today-review-link__label">{item.label}</span>
+                  <strong className="today-review-link__count">
+                    {item.count}
+                  </strong>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="today-review-empty">
+            {t("dashboardScreen.nothingToReview")}
+          </p>
+        )}
+      </div>
     </section>
   );
 
@@ -668,46 +915,42 @@ export function DashboardOverview() {
           {t("dashboardScreen.florabaseCouldNotLoadToday")}
         </ErrorState>
       ) : (
-        <>
-          {staleRefresh && (
-            <StaleNotice
-              onRetry={reload}
-              pending={state.status === "ready" && state.refresh === "pending"}
-            />
-          )}
-          <div className="today-lede">
-            {value ? (
-              summary(value)
-            ) : (
-              <Skeleton>
-                <SkeletonText size="full" />
-                <SkeletonText size="long" />
-              </Skeleton>
-            )}
-          </div>
-        </>
+        staleRefresh && (
+          <StaleNotice
+            onRetry={reload}
+            pending={state.status === "ready" && state.refresh === "pending"}
+          />
+        )
       )}
 
       {phone ? (
         <div className="today-main">
-          {workPanel}
+          {isBrandNew ? startPanel : workPanel}
           <OutboxStatusStrip compact />
           {recordPanel}
-          {recentPanel}
-          {holdingsPanel}
+          {!isBrandNew && recentPanel}
+          {stripSection}
           {qualityPanel}
         </div>
       ) : (
         <>
-          <div className="today-main">
-            <OutboxStatusStrip compact />
-            {workPanel}
-            {recentPanel}
-          </div>
-          <div className="today-side">
-            {recordPanel}
-            {holdingsPanel}
-            {qualityPanel}
+          <OutboxStatusStrip compact />
+          {stripSection}
+          <div
+            className={`today-columns${isBrandNew ? " today-columns--start" : ""}`}
+          >
+            {isBrandNew ? (
+              startPanel
+            ) : (
+              <>
+                {workPanel}
+                {recentPanel}
+              </>
+            )}
+            <div className="today-side" ref={sideRef}>
+              {recordPanel}
+              {qualityPanel}
+            </div>
           </div>
         </>
       )}
@@ -745,7 +988,6 @@ export function DashboardScreen() {
         title={t("dashboardScreen.today")}
         titleId="dashboard-title"
         eyebrow={dayLabel(localDay())}
-        description={t("dashboardScreen.plannedWorkRecordedActivityAnd")}
         tools={
           <div
             className="dashboard-toolbar"
