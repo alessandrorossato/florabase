@@ -8,6 +8,7 @@ import { eventIcons } from "../events/eventIcons";
 import type { HistoryEntry } from "./api";
 import { historyOrigin } from "./presentation";
 import { localDay } from "../schedule/calendar";
+import { targetLabels, type TargetKind } from "../schedule/state";
 import { precisionGroups } from "../timeline/almanac";
 import { getT } from "../i18n";
 import { historyCatalog } from "../i18n/catalogs/history";
@@ -133,4 +134,146 @@ export function dayGroups(entries: HistoryEntry[], today = localDay()) {
       groups.push({ key, heading: dayHeading(date, today), entries: [entry] });
   }
   return groups;
+}
+
+export type CareGroupKind =
+  | "watering"
+  | "feeding"
+  | "pruning"
+  | "treatment"
+  | "repotting";
+
+const CARE_GROUP_KINDS = new Set<string>([
+  "watering",
+  "feeding",
+  "pruning",
+  "treatment",
+  "repotting",
+]);
+
+export interface CareGroupRow {
+  type: "care_group";
+  key: string;
+  kind: CareGroupKind;
+  notes: string | null;
+  dateBasis: HistoryEntry["date_basis"];
+  entries: HistoryEntry[];
+  /** Present only when every entry in the group came from the same bulk care batch. */
+  batchId: string | null;
+}
+
+export type DayRow = { type: "entry"; entry: HistoryEntry } | CareGroupRow;
+
+function isGroupableCareEntry(entry: HistoryEntry): boolean {
+  return (
+    entry.source_kind === "event" &&
+    CARE_GROUP_KINDS.has(entry.subtype) &&
+    entry.photo_of !== "entry" &&
+    !entry.context &&
+    entry.status === null
+  );
+}
+
+/**
+ * Group same-day care entries of the same kind, note and date basis (with no own photo,
+ * measurement, stage or status) into one row on the loaded page.
+ */
+export function groupDayEntries(entries: HistoryEntry[]): DayRow[] {
+  const buckets = new Map<string, HistoryEntry[]>();
+  const order: ({ type: "single"; entry: HistoryEntry } | { type: "bucket"; bucketKey: string })[] =
+    [];
+
+  for (const entry of entries) {
+    if (!isGroupableCareEntry(entry)) {
+      order.push({ type: "single", entry });
+      continue;
+    }
+    const bucketKey = `${entry.subtype}\0${entry.date_basis}\0${entry.notes ?? ""}`;
+    const existing = buckets.get(bucketKey);
+    if (existing) {
+      existing.push(entry);
+    } else {
+      buckets.set(bucketKey, [entry]);
+      order.push({ type: "bucket", bucketKey });
+    }
+  }
+
+  const rows: DayRow[] = [];
+  for (const slot of order) {
+    if (slot.type === "single") {
+      rows.push({ type: "entry", entry: slot.entry });
+      continue;
+    }
+    const grouped = buckets.get(slot.bucketKey) ?? [];
+    if (grouped.length < 2) {
+      if (grouped[0]) rows.push({ type: "entry", entry: grouped[0] });
+      continue;
+    }
+    const first = grouped[0];
+    const sharedBatch =
+      first.batch_id &&
+      grouped.every((item) => item.batch_id === first.batch_id)
+        ? first.batch_id
+        : null;
+    rows.push({
+      type: "care_group",
+      key: `group:${first.key}`,
+      kind: first.subtype as CareGroupKind,
+      notes: first.notes ?? null,
+      dateBasis: first.date_basis,
+      entries: grouped,
+      batchId: sharedBatch,
+    });
+  }
+  return rows;
+}
+
+export function careGroupHeading(
+  kind: CareGroupKind,
+  entries: HistoryEntry[],
+): string {
+  const count = entries.length;
+  const allPlants = entries.every((entry) => entry.primary.kind === "plant");
+  const allGroups = entries.every(
+    (entry) => entry.primary.kind === "plant_group",
+  );
+  const target = allPlants
+    ? t("group.plants", { count })
+    : allGroups
+      ? t("group.plantGroups", { count })
+      : t("group.records", { count });
+  return t(`group.${kind}`, { target });
+}
+
+/** Matches EventJournal's own editability rule (Harvest-owned Events are already suppressed in History). */
+export function canEditHistoryEntry(entry: HistoryEntry): boolean {
+  return (
+    entry.source_kind === "event" &&
+    entry.subtype !== "extraction" &&
+    entry.subtype !== "reintegration"
+  );
+}
+
+/** Matches EventJournal's own deletability rule (operation-owned Events have non-null status). */
+export function canDeleteHistoryEntry(entry: HistoryEntry): boolean {
+  return (
+    entry.source_kind === "event" &&
+    entry.status === null &&
+    entry.subtype !== "extraction" &&
+    entry.subtype !== "reintegration"
+  );
+}
+
+export function isScheduleTargetKind(kind: string): kind is TargetKind {
+  return Object.hasOwn(targetLabels, kind);
+}
+
+export function scheduleFollowUpHref(entry: HistoryEntry): string | null {
+  if (!isScheduleTargetKind(entry.primary.kind)) return null;
+  const params = new URLSearchParams({
+    target_kind: entry.primary.kind,
+    target_id: entry.primary.id,
+    action: "create",
+  });
+  return `#/schedule?${params}`;
 }
