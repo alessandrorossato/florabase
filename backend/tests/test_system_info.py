@@ -46,6 +46,7 @@ def test_system_info_returns_compatibility_contract_without_secrets() -> None:
             "media-hide",
             "offline-actions",
             "offline-details",
+            "taxon-pages",
         ],
         "runtime_config": {
             "map_online_enabled": False,

@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-27 — `TAXONOMY-007`: reading pages for orders, families and genera
+
+- On `feat/taxonomy-007` (Neon) and `-2` (review). One Alembic migration: `20261227_0069_taxon_articles`; the table has
+  retry times, a clean-up of unused articles after 7 days, export registration and refreshed golden pins.
+- `GET /api/v1/taxa/{wfo_id}`, `PUT /api/v1/taxa/{wfo_id}/article`, `wfo_id` on the About lineage and the `taxon-pages`
+  capability. The automatic round takes taxon articles after the species that are due, within the same 50 per 24 hours.
+- Article reading components moved to `frontend/src/articles/`, shared by the About tab and the new pages; the levels
+  guide is `#/taxonomy/levels`; the public demo has 12 saved taxon articles with credits.
+- The review restored the italics of genus names and removed the empty brackets that lost pronunciations leave.
+- Not run yet: FULL, the new PostgreSQL packaging revision that must accept the new Alembic head, the Android build.
+
 ## 2026-12-27 — Batch `beta20-c`: actions and dates in the Journal, Today on one screen
 
 - Third beta.20 batch from main `a5544ab7`: `feat/today-fit-001-2`, and `feat/journal-timeline-002-3`, which contains

@@ -42,6 +42,10 @@ _REFERENCE_MARK_RE = re.compile(
     r")\]",
     re.IGNORECASE,
 )
+# What is left of a pronunciation once Wikipedia has dropped its sounds: "( or )", "()".
+_EMPTY_BRACKETS_RE = re.compile(r"\s*\((?:\s|or|o|,|;)*\)")
+# "(, from Latin …": the extract lost a pronunciation there.
+_BRACKET_START_RE = re.compile(r"\([\s,;]+")
 _SPACES_RE = re.compile(r"[ \t\u00a0]+")
 
 
@@ -68,8 +72,13 @@ class ArticleGroup:
     sections: list[GroupedSection] = field(default_factory=list)
 
 
+def without_lost_sounds(value: str) -> str:
+    """Remove what a pronunciation leaves behind in a plain-text extract."""
+    return _BRACKET_START_RE.sub("(", _EMPTY_BRACKETS_RE.sub("", value))
+
+
 def _clean_line(value: str) -> str:
-    without_marks = _REFERENCE_MARK_RE.sub("", value)
+    without_marks = without_lost_sounds(_REFERENCE_MARK_RE.sub("", value))
     collapsed = _SPACES_RE.sub(" ", without_marks)
     return "".join(ch for ch in collapsed if unicodedata.category(ch) != "Cc").strip()
 

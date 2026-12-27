@@ -2499,6 +2499,25 @@
       "status": "implemented"
     },
     {
+      "id": "TAXONOMY-007",
+      "category": "taxonomy",
+      "description": "Reading pages for each order, family and genus of the owner's identities (#/taxonomy/<wfo-id>) and a How the levels work guide (#/taxonomy/levels)",
+      "acceptance_criteria": [
+        "GET /api/v1/taxa/{wfo_id} serves every accepted order, family and genus on valid confirmed WFO paths of non-merged identities (sharing link validation with taxonomy/service.py), returning the path, in_collection_tree flag, the owner's groups below and beside (including genera beneath subfamilies and tribes, and families without an order), saved Wikipedia articles in configured languages, fallback taxon_summaries, and WFO provenance; reading never makes an external request, missing/preparing WFO returns 503 taxonomy_unavailable/taxonomy_preparing, and out-of-scope ids return 404 taxon_not_found",
+        "Migration 20261227_0069 adds taxon_articles linked to species_articles (with RESTRICT FK, CHECK constraints, downgrade cleanup, export registration and refreshed golden pins); _delete_unread preserves articles referenced by taxon_articles; unused taxon articles are pruned after a 7-day orphan grace period",
+        "Taxon articles are fetched strictly by Wikidata P7715 (zero or two items mean no article) through the automatic article round after due species, sharing the 50/24h budget, pauses, Retry-After, 1-day rate-limit rest and 90-day refresh, or synchronously via owner/CSRF-only PUT /api/v1/taxa/{wfo_id}/article (refused in demo mode, 409/503 semantics, never removing a saved article on failure)",
+        "The web app provides #/taxonomy/<wfo-id> and #/taxonomy/levels reusing shared article reading components with About, links from Taxonomy details and About's Where it belongs without adding a new navigation item, Show in my tree only when in_collection_tree, offline reading of opened taxon pages and always-available levels guide, and frozen showcase taxon articles with credits"
+      ],
+      "dependencies": [
+        "TAXONOMY-005",
+        "ENRICHMENT-002",
+        "ENRICHMENT-009",
+        "ENRICHMENT-010"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "IDENTITY-USAGE-001",
       "category": "taxonomy",
       "description": "Show every dependency of a BotanicalIdentity in one place, return structured delete blockers, auto-purge source-derived enrichment provenance on delete, allow opt-in cover removal on delete, and offer duplicate merge from the delete dialog",

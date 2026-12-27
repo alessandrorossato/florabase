@@ -663,12 +663,14 @@ def test_order_family_and_genus_are_described_once_and_shared(
             browser.call("POST", f"/botanical-identities/{identity}/enrichment-sources/refresh")
             assert browser.about(identity)["lineage"] == [
                 {
+                    "wfo_id": "wfo-7000000538",
                     "rank": "family",
                     "scientific_name": "Sapindaceae",
                     "asked": True,
                     "summaries": [],
                 },
                 {
+                    "wfo_id": "wfo-4000000319",
                     "rank": "genus",
                     "scientific_name": "Acer",
                     "asked": True,

@@ -196,6 +196,7 @@ def test_demo_readonly_neutral_session_empty_devices_and_thumbnail_headers(tmp_p
             "media-hide",
             "offline-actions",
             "offline-details",
+            "taxon-pages",
             "demo-readonly",
         ]
 
@@ -550,6 +551,7 @@ DEMO_GET_ROUTE_CLASSIFICATIONS: dict[str, str] = {
     "/api/v1/suppliers/{supplier_id}": "public_read",
     "/api/v1/system/info": "public_read",
     "/api/v1/system/references": "public_read",
+    "/api/v1/taxa/{wfo_id}": "public_read",
     "/api/v1/towns": "public_read",
     "/api/v1/vegetative-lots": "public_read",
     "/api/v1/vegetative-lots/{lot_id}": "public_read",

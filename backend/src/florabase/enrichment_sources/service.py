@@ -30,11 +30,13 @@ from florabase.botanical_identities.model import (
 from florabase.botanical_identities.schemas import format_identity_display_label
 from florabase.collection_photos.schemas import ExternalCoverWrite
 from florabase.collection_photos.service import get_identity_cover, set_external_identity_cover
-from florabase.core.config import Settings
+from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_engine
 from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.online_client import (
     DEFAULT_REQUEST_DELAY_SECONDS,
+    WIKIPEDIA_DELAY_FACTOR,
+    OnlineHttpClient,
     cooldown_seconds,
 )
 from florabase.enrichment_sources.registry import SOURCE_KEYS, SOURCES, RunContext
@@ -69,6 +71,7 @@ from florabase.enrichment_sources.state import (
     is_scheduled_pending,
     mark_sources_scheduled,
     online_enrichment_enabled,
+    online_enrichment_languages,
     record_state,
 )
 from florabase.native_range_enrichment.kew_data import (
@@ -79,6 +82,7 @@ from florabase.native_range_enrichment.service import empty_on_purpose, range_ga
 from florabase.native_range_enrichment.source import SourceUnavailableError as WcvpUnavailable
 from florabase.native_range_enrichment.source import WcvpSource
 from florabase.species_articles.service import ALWAYS_ASK, RECENT
+from florabase.species_articles.taxa import fetch_taxon_articles, record_taxon_rate_limit
 from florabase.taxonomy.auto_refresh import auto_refresh_safe_links
 from florabase.taxonomy.source import WfoSource
 
@@ -90,6 +94,7 @@ SessionFactory = Callable[[], AbstractContextManager[Session]]
 _ONLINE_WORKER: ThreadPoolExecutor | None = None
 _ONLINE_QUEUE_LOCK = threading.Lock()
 _PENDING_ONLINE_IDS: set[UUID] = set()
+_PENDING_TAXON_IDS: set[str] = set()
 
 
 @dataclass
@@ -455,6 +460,7 @@ def shutdown_online_worker() -> None:
         _ONLINE_WORKER = None
         _ONLINE_STOP.set()
         _PENDING_ONLINE_IDS.clear()
+        _PENDING_TAXON_IDS.clear()
         _ASKED_MEANWHILE.clear()
     if worker is not None:
         worker.shutdown(wait=False, cancel_futures=True)
@@ -633,6 +639,101 @@ def submit_online_sources_background(
             )
         except Exception:
             _PENDING_ONLINE_IDS.discard(identity_id)
+            raise
+
+
+def _run_serialized_taxon_job(
+    worker: ThreadPoolExecutor,
+    wfo_id: str,
+    scientific_name: str,
+    *,
+    settings: Settings | None = None,
+    online_transport: httpx.AsyncBaseTransport | None = None,
+    request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
+    session_factory: SessionFactory = default_background_session,
+    article_max_age: timedelta | None = None,
+    retry_after: timedelta | None = None,
+) -> bool:
+    """Fetch one taxon's articles on the shared serial online worker; honour Retry-After."""
+    resolved_settings = settings or get_settings()
+    retries = 0
+    try:
+        while True:
+            try:
+                with session_factory() as background_session:
+                    if not online_enrichment_enabled(background_session) or not disabled_keys(
+                        background_session
+                    ).isdisjoint({"wikipedia", "wikidata"}):
+                        return False
+                    languages = online_enrichment_languages(background_session)
+                    client = OnlineHttpClient(
+                        resolved_settings,
+                        transport=online_transport,
+                        min_request_interval_seconds=request_delay_seconds,
+                    )
+                    outcome = fetch_taxon_articles(
+                        background_session,
+                        client,
+                        wfo_id,
+                        scientific_name,
+                        languages,
+                        host_interval_seconds=request_delay_seconds * WIKIPEDIA_DELAY_FACTOR,
+                        max_age=article_max_age,
+                        retry_after=retry_after,
+                        manual=False,
+                    )
+                    if not outcome.rate_limited:
+                        return outcome.answered
+                    wait = cooldown_seconds()
+                    if retries < MAX_RATE_LIMIT_RETRIES and wait <= MAX_RATE_LIMIT_WAIT_SECONDS:
+                        retries += 1
+                    else:
+                        record_taxon_rate_limit(background_session, now=datetime.now(UTC))
+                        background_session.commit()
+                        return False
+            except Exception:
+                logger.exception("Background taxon article lookup failed for %s", wfo_id)
+                return False
+            if _ONLINE_STOP.wait(wait):
+                return False
+    finally:
+        with _ONLINE_QUEUE_LOCK:
+            if _ONLINE_WORKER is worker:
+                _PENDING_TAXON_IDS.discard(wfo_id)
+
+
+def submit_taxon_article_background(
+    wfo_id: str,
+    scientific_name: str,
+    *,
+    settings: Settings | None = None,
+    online_transport: httpx.AsyncBaseTransport | None = None,
+    request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
+    session_factory: SessionFactory = default_background_session,
+    article_max_age: timedelta | None = None,
+    retry_after: timedelta | None = None,
+) -> Future[bool] | None:
+    """Submit one automatic taxon article lookup to the process-wide serial online worker."""
+    with _ONLINE_QUEUE_LOCK:
+        if _ONLINE_STOP.is_set() or wfo_id in _PENDING_TAXON_IDS:
+            return None
+        _PENDING_TAXON_IDS.add(wfo_id)
+        try:
+            worker = _get_online_worker_locked()
+            return worker.submit(
+                _run_serialized_taxon_job,
+                worker,
+                wfo_id,
+                scientific_name,
+                settings=settings,
+                online_transport=online_transport,
+                request_delay_seconds=request_delay_seconds,
+                session_factory=session_factory,
+                article_max_age=article_max_age,
+                retry_after=retry_after,
+            )
+        except Exception:
+            _PENDING_TAXON_IDS.discard(wfo_id)
             raise
 
 

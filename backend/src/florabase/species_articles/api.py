@@ -28,6 +28,8 @@ from florabase.species_articles.schemas import (
     IdentityAboutResponse,
     IdentityArticlePut,
     IdentityNotesPut,
+    TaxonArticlePut,
+    TaxonDetailResponse,
 )
 from florabase.species_articles.service import (
     IdentityNotFoundError,
@@ -35,6 +37,14 @@ from florabase.species_articles.service import (
     get_identity_about,
     put_identity_notes,
 )
+from florabase.species_articles.taxa import (
+    TaxonArticleError,
+    TaxonNotFoundError,
+    get_taxon_detail,
+    put_taxon_article,
+)
+from florabase.taxonomy.api import source_dependency
+from florabase.taxonomy.source import SourcePreparingError, SourceUnavailableError, WfoSource
 
 router = APIRouter(
     prefix="/botanical-identities/{botanical_identity_id}/about",
@@ -155,4 +165,102 @@ def put_notes(
                 "code": "identity_notes_changed",
                 "message": "The notes were changed after you opened them.",
             },
+        ) from error
+
+
+taxa_router = APIRouter(prefix="/taxa", tags=["taxonomy"])
+
+
+def _taxon_not_found(error: TaxonNotFoundError) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail={"code": "taxon_not_found", "message": str(error)},
+    )
+
+
+def _wfo_unavailable(error: SourceUnavailableError) -> HTTPException:
+    code = (
+        "taxonomy_preparing" if isinstance(error, SourcePreparingError) else "taxonomy_unavailable"
+    )
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail={"code": code, "message": str(error)},
+    )
+
+
+@taxa_router.get(
+    "/{wfo_id}",
+    response_model=TaxonDetailResponse,
+    operation_id="getTaxon",
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
+        status.HTTP_404_NOT_FOUND: {"description": "Taxon not in the owner's collection"},
+        status.HTTP_503_SERVICE_UNAVAILABLE: {"description": "WFO taxonomy source unavailable"},
+    },
+)
+def read_taxon(
+    wfo_id: str,
+    _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
+    database: Annotated[Session, Depends(get_database_session, scope="function")],
+    source: Annotated[WfoSource, Depends(source_dependency)],
+) -> TaxonDetailResponse:
+    try:
+        return get_taxon_detail(database, source, wfo_id)
+    except TaxonNotFoundError as error:
+        raise _taxon_not_found(error) from error
+    except SourceUnavailableError as error:
+        raise _wfo_unavailable(error) from error
+
+
+@taxa_router.put(
+    "/{wfo_id}/article",
+    response_model=TaxonDetailResponse,
+    operation_id="putTaxonArticle",
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
+        status.HTTP_403_FORBIDDEN: {"description": "Request forbidden"},
+        status.HTTP_404_NOT_FOUND: {"description": "Taxon not in the owner's collection"},
+        status.HTTP_409_CONFLICT: {"description": "The article cannot be fetched"},
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "description": "WFO taxonomy source or Wikipedia unavailable"
+        },
+    },
+)
+def put_taxon_article_route(
+    wfo_id: str,
+    payload: TaxonArticlePut,
+    actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
+    database: Annotated[Session, Depends(get_database_session, scope="function")],
+    source: Annotated[WfoSource, Depends(source_dependency)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    online_transport: Annotated[
+        httpx.AsyncBaseTransport | None, Depends(online_transport_dependency)
+    ],
+    request_delay: Annotated[float, Depends(request_delay_dependency)],
+) -> TaxonDetailResponse:
+    require_owner(actor)
+    try:
+        return put_taxon_article(
+            database,
+            source,
+            OnlineHttpClient(
+                settings, transport=online_transport, min_request_interval_seconds=request_delay
+            ),
+            wfo_id,
+            payload.language,
+            host_interval_seconds=request_delay * ARTICLE_DELAY_FACTOR,
+        )
+    except TaxonNotFoundError as error:
+        raise _taxon_not_found(error) from error
+    except SourceUnavailableError as error:
+        raise _wfo_unavailable(error) from error
+    except (TaxonArticleError, ArticleNotUsableError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": error.code, "message": error.message},
+        ) from error
+    except OnlineSourceUnavailableError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": error.code, "message": error.message},
         ) from error

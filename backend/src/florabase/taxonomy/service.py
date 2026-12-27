@@ -1,6 +1,7 @@
 """Read-only collection projection and explicit version-checked source relationships."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID, uuid7
 
@@ -48,6 +49,24 @@ class TaxonomyNotFoundError(Exception):
     pass
 
 
+TAXA_PAGE_RANKS: tuple[str, ...] = ("order", "family", "genus")
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerTaxaHierarchy:
+    """Orders, families and genera on valid confirmed WFO paths of non-merged identities."""
+
+    metadata: WfoMetadata
+    taxa: dict[str, WfoTaxon]
+    paths: dict[str, list[WfoTaxon]]
+    children: dict[str, list[str]]
+    parent: dict[str, str | None]
+    identities_by_taxon: dict[str, list[BotanicalIdentity]]
+    direct_identities_by_taxon: dict[str, list[BotanicalIdentity]]
+    represented_taxa: frozenset[str]
+    all_linked_taxa: frozenset[str]
+
+
 def link_response(link: WfoLink, identity: BotanicalIdentity) -> TaxonomyLink:
     evidence = TaxonomyEvidence.model_validate(link.evidence)
     return TaxonomyLink(
@@ -55,6 +74,53 @@ def link_response(link: WfoLink, identity: BotanicalIdentity) -> TaxonomyLink:
         evidence=evidence,
         confirmed_at=link.confirmed_at,
         stale=identity_changed(evidence, identity),
+    )
+
+
+def validate_confirmed_link(
+    link: WfoLink,
+    identity: BotanicalIdentity,
+    metadata: WfoMetadata,
+    nodes: dict[str, WfoTaxon],
+) -> tuple[list[WfoTaxon] | None, str | None, str | None]:
+    """Validate one confirmed WFO link against the current identity and installed snapshot.
+
+    Returns ``(classification, synonym_of, unresolved_reason)``.
+    """
+    try:
+        saved = link_response(link, identity)
+    except ValidationError:
+        return None, None, "Stored source evidence is invalid; review the link"
+    if saved.stale:
+        return None, None, "Identity changed since source confirmation; review the link"
+    if (
+        saved.evidence.source.checksum != metadata.checksum
+        or saved.evidence.source.version != metadata.version
+    ):
+        return None, None, "Source version mismatch; review the link"
+    classification = path(nodes, link.external_id)
+    if (
+        not classification
+        or classification != saved.evidence.classification
+        or nodes.get(link.external_id) != saved.evidence.taxon
+    ):
+        return None, None, "Source placement no longer agrees with confirmed evidence"
+    synonym_of = (
+        classification[-1].scientific_name
+        if saved.evidence.taxon.taxonomic_status == "synonym"
+        else None
+    )
+    return classification, synonym_of, None
+
+
+def _identity_sort_key(
+    scientific_name: str, cultivar_name: str | None, identity_id: UUID
+) -> tuple[str, bool, str, str]:
+    return (
+        scientific_name.casefold(),
+        cultivar_name is not None,
+        (cultivar_name or "").casefold(),
+        str(identity_id),
     )
 
 
@@ -238,14 +304,7 @@ def tree(
         for row in rows
     ]
     # Stable Unicode order, independent of database collation and result insertion order.
-    identities.sort(
-        key=lambda i: (
-            i.scientific_name.casefold(),
-            i.cultivar_name is not None,
-            (i.cultivar_name or "").casefold(),
-            str(i.id),
-        )
-    )
+    identities.sort(key=lambda i: _identity_sort_key(i.scientific_name, i.cultivar_name, i.id))
     local = {row[0].id: row[0] for row in rows}
     links = (
         {
@@ -272,34 +331,14 @@ def tree(
                 )
                 continue
             identity.source_taxon_id = link.external_id
-            try:
-                saved = link_response(link, local[identity.id])
-            except ValidationError:
-                identity.unresolved_reason = "Stored source evidence is invalid; review the link"
+            classification, synonym_of, unresolved_reason = validate_confirmed_link(
+                link, local[identity.id], metadata, nodes
+            )
+            if classification is None:
+                identity.unresolved_reason = unresolved_reason
                 continue
-            if saved.stale:
-                identity.unresolved_reason = (
-                    "Identity changed since source confirmation; review the link"
-                )
-            elif (
-                saved.evidence.source.checksum != metadata.checksum
-                or saved.evidence.source.version != metadata.version
-            ):
-                identity.unresolved_reason = "Source version mismatch; review the link"
-            else:
-                classification = path(nodes, link.external_id)
-                if (
-                    not classification
-                    or classification != saved.evidence.classification
-                    or nodes.get(link.external_id) != saved.evidence.taxon
-                ):
-                    identity.unresolved_reason = (
-                        "Source placement no longer agrees with confirmed evidence"
-                    )
-                    continue
-                identity.classification_ids = [n.source_taxon_id for n in classification]
-                if saved.evidence.taxon.taxonomic_status == "synonym":
-                    identity.synonym_of = classification[-1].scientific_name
+            identity.classification_ids = [n.source_taxon_id for n in classification]
+            identity.synonym_of = synonym_of
     except SourceUnavailableError as error:
         metadata, nodes, message = None, {}, str(error)
         preparing = isinstance(error, SourcePreparingError)
@@ -465,3 +504,112 @@ def identity_taxonomy(
             )
         )
     return IdentityTaxonomy(source_available=True, source=metadata, link=saved, related=related)
+
+
+def owner_taxa_hierarchy(database: Session, source: WfoSource) -> OwnerTaxaHierarchy:
+    """Orders, families and genera of all non-merged identities with a valid confirmed WFO link.
+
+    Raises ``SourcePreparingError`` / ``SourceUnavailableError`` when the local WFO snapshot is
+    still being prepared or unavailable. Never makes an external request.
+    """
+    metadata = source.metadata()
+    pairs = list(
+        database.execute(
+            select(WfoLink, BotanicalIdentity)
+            .join(BotanicalIdentity, BotanicalIdentity.id == WfoLink.identity_id)
+            .where(BotanicalIdentity.merged_into_id.is_(None))
+        ).all()
+    )
+    if not pairs:
+        return OwnerTaxaHierarchy(
+            metadata=metadata,
+            taxa={},
+            paths={},
+            children={},
+            parent={},
+            identities_by_taxon={},
+            direct_identities_by_taxon={},
+            represented_taxa=frozenset(),
+            all_linked_taxa=frozenset(),
+        )
+    pairs.sort(
+        key=lambda pair: _identity_sort_key(
+            pair[1].scientific_name, pair[1].cultivar_name, pair[1].id
+        )
+    )
+    nodes = source.hierarchy([link.external_id for link, _ in pairs])
+    records = collection.collection_records()
+    represented_ids = set(
+        database.scalars(
+            select(records.c.identity_id)
+            .where(records.c.identity_id.in_([identity.id for _, identity in pairs]))
+            .distinct()
+        )
+    )
+
+    taxa: dict[str, WfoTaxon] = {}
+    paths: dict[str, list[WfoTaxon]] = {}
+    children_sets: dict[str, set[str]] = {}
+    parent: dict[str, str | None] = {}
+    identities_by_taxon: dict[str, list[BotanicalIdentity]] = {}
+    direct_identities_by_taxon: dict[str, list[BotanicalIdentity]] = {}
+    represented_taxa: set[str] = set()
+    all_linked_taxa: set[str] = set()
+
+    for link, identity in pairs:
+        try:
+            evidence = TaxonomyEvidence.model_validate(link.evidence)
+        except ValidationError:
+            evidence = None
+        if evidence is not None:
+            for item in evidence.classification:
+                if item.rank.casefold() in TAXA_PAGE_RANKS:
+                    all_linked_taxa.add(item.source_taxon_id)
+        classification, _, _ = validate_confirmed_link(link, identity, metadata, nodes)
+        if classification is None:
+            continue
+        by_rank = {
+            node.rank.casefold(): node
+            for node in classification
+            if node.rank.casefold() in TAXA_PAGE_RANKS
+        }
+        lineage_nodes = [by_rank[rank] for rank in TAXA_PAGE_RANKS if rank in by_rank]
+        if not lineage_nodes:
+            continue
+        is_represented = identity.id in represented_ids
+        for index, taxon in enumerate(lineage_nodes):
+            wfo_id = taxon.source_taxon_id
+            taxa[wfo_id] = taxon
+            paths.setdefault(wfo_id, lineage_nodes[: index + 1])
+            identities_by_taxon.setdefault(wfo_id, []).append(identity)
+            if is_represented:
+                represented_taxa.add(wfo_id)
+        direct_identities_by_taxon.setdefault(lineage_nodes[-1].source_taxon_id, []).append(
+            identity
+        )
+        if "order" in by_rank and "family" in by_rank:
+            order_id = by_rank["order"].source_taxon_id
+            family_id = by_rank["family"].source_taxon_id
+            children_sets.setdefault(order_id, set()).add(family_id)
+            parent[family_id] = order_id
+        if "family" in by_rank and "genus" in by_rank:
+            family_id = by_rank["family"].source_taxon_id
+            genus_id = by_rank["genus"].source_taxon_id
+            children_sets.setdefault(family_id, set()).add(genus_id)
+            parent[genus_id] = family_id
+
+    sorted_children = {
+        parent_id: sorted(child_ids, key=lambda cid: (taxa[cid].scientific_name.casefold(), cid))
+        for parent_id, child_ids in children_sets.items()
+    }
+    return OwnerTaxaHierarchy(
+        metadata=metadata,
+        taxa=taxa,
+        paths=paths,
+        children=sorted_children,
+        parent=parent,
+        identities_by_taxon=identities_by_taxon,
+        direct_identities_by_taxon=direct_identities_by_taxon,
+        represented_taxa=frozenset(represented_taxa),
+        all_linked_taxa=frozenset(all_linked_taxa),
+    )

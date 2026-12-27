@@ -714,6 +714,16 @@
   "updated_at",
   "website"
  ],
+ "taxon_articles": [
+  "article_id",
+  "checked_at",
+  "language",
+  "last_error",
+  "orphaned_since",
+  "retrieved_at",
+  "scientific_name",
+  "wfo_id"
+ ],
  "taxon_summaries": [
   "language",
   "retrieved_at",

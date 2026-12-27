@@ -18,6 +18,7 @@ import { IdentityTaxonomyPanel } from "./IdentityTaxonomyPanel";
 import { TreeExplorer } from "./TreeExplorer";
 
 import { TaxonDetails } from "./TaxonDetails";
+import { TAXONOMY_LEVELS_HASH } from "./taxaApi";
 import { TaxonomyCover } from "./TaxonomyCover";
 import {
   ancestry,
@@ -1021,6 +1022,13 @@ export function TaxonomyScreen() {
                     href="#/reference-catalog"
                   >
                     {t("taxonomyScreen.browseCatalogue")}
+                  </ActionLink>
+                  <ActionLink
+                    variant="quiet"
+                    icon="document"
+                    href={TAXONOMY_LEVELS_HASH}
+                  >
+                    {t("taxonomyScreen.howTheLevelsWork")}
                   </ActionLink>
                   <div className="taxonomy-menu__about">
                     <p>{t("taxonomyScreen.aboutClassification")}</p>

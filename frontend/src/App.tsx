@@ -110,6 +110,20 @@ const TaxonomyScreen = lazy(() =>
   }),
 );
 
+const TaxonScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./taxonomy/TaxonScreen");
+    return { default: module.TaxonScreen };
+  }),
+);
+
+const TaxonomyLevelsScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./taxonomy/TaxonomyLevelsScreen");
+    return { default: module.TaxonomyLevelsScreen };
+  }),
+);
+
 const ReferenceCatalogScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./reference-catalog/ReferenceCatalogScreen");
@@ -577,6 +591,11 @@ function pageKey(route: Route): string {
     return `${route.section}:${route.action}`;
   if (route.section === "field-capture")
     return `field-capture:${route.fieldCaptureView ?? "capture"}`;
+  if (route.section === "taxonomy") {
+    if (route.recordId === "levels") return "taxonomy:levels";
+    if (route.recordId) return "taxonomy:taxon";
+    return "taxonomy";
+  }
   return route.section;
 }
 
@@ -1102,7 +1121,13 @@ function ApplicationShell({
                   ) : route.section === "events" ? (
                     <JournalScreen />
                   ) : route.section === "taxonomy" ? (
-                    <TaxonomyScreen />
+                    route.recordId === "levels" ? (
+                      <TaxonomyLevelsScreen />
+                    ) : route.recordId ? (
+                      <TaxonScreen wfoId={route.recordId} />
+                    ) : (
+                      <TaxonomyScreen />
+                    )
                   ) : route.section === "enrichment" ? (
                     <EnrichmentScreen />
                   ) : route.section === "reference-catalog" ? (

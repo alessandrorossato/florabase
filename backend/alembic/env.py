@@ -67,6 +67,7 @@ from florabase.species_articles.model import (
     IdentityArticle,
     IdentityNotes,
     SpeciesArticle,
+    TaxonArticle,
     TaxonSummary,
 )
 from florabase.suppliers.model import Supplier
@@ -112,7 +113,7 @@ assert all(
 assert WfoLink.__table__.metadata is target_metadata
 assert all(
     model.__table__.metadata is target_metadata
-    for model in (SpeciesArticle, IdentityArticle, TaxonSummary, IdentityNotes)
+    for model in (SpeciesArticle, IdentityArticle, TaxonSummary, TaxonArticle, IdentityNotes)
 )
 assert EnrichmentSourceState.__table__.metadata is target_metadata
 assert MaterialMovement.__table__.metadata is target_metadata

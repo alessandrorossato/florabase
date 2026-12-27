@@ -63,6 +63,7 @@ const OFFLINE_ONLY = [
   `lineage/[a-z_-]+/${UUID}(/children)?`,
   "events/rooting-observations",
   `(suppliers|orders|provenance-sites|geographic-places)(/${UUID})?`,
+  "taxa/wfo-\\d+",
   "(saved-views|history|harvest-inventory|harvest-seed-conversions|external-parents|application-settings)",
 ];
 const OFFLINE_READABLE = new RegExp(

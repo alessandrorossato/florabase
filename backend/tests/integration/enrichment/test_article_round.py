@@ -55,6 +55,19 @@ def step(
             database.commit()
 
     monkeypatch.setattr(
+        about,
+        "GENUS_ITEM",
+        {
+            "claims": {
+                "P7715": [
+                    {"mainsnak": {"datavalue": {"value": "wfo-4000000319", "type": "string"}}},
+                    {"mainsnak": {"datavalue": {"value": online.GENUS, "type": "string"}}},
+                ]
+            },
+            "sitelinks": {"enwiki": {"title": "Acer (genus)"}},
+        },
+    )
+    monkeypatch.setattr(
         service,
         "submit_online_sources_background",
         partial(
@@ -63,10 +76,33 @@ def step(
             request_delay_seconds=0.0,
         ),
     )
+    monkeypatch.setattr(
+        service,
+        "submit_taxon_article_background",
+        partial(
+            service.submit_taxon_article_background,
+            online_transport=wikipedia.transport(),
+            request_delay_seconds=0.0,
+        ),
+    )
     with about._online(database_connection, tmp_path, wikipedia):
         sources = online._local_sources(tmp_path / "round")
         yield ArticleRound(session, lambda: sources).step
     online_client.reset_host_limits()
+
+
+def _mark_taxa_checked(connection: Connection, *, age_days: int = 0) -> None:
+    for wfo_id, name in ((online.FAMILY, "Sapindaceae"), (online.GENUS, "Acer")):
+        about._sql(
+            connection,
+            "INSERT INTO taxon_articles "
+            "(wfo_id, language, scientific_name, retrieved_at, checked_at) "
+            f"VALUES ('{wfo_id}', 'en', '{name}', "
+            f"now() - interval '{age_days}d', now() - interval '{age_days}d') "
+            "ON CONFLICT (wfo_id, language) DO UPDATE SET "
+            "retrieved_at = EXCLUDED.retrieved_at, checked_at = EXCLUDED.checked_at, "
+            "last_error = NULL",
+        )
 
 
 @pytest.fixture(autouse=True)
@@ -85,12 +121,18 @@ def _age(connection: Connection, days: int) -> None:
     about._sql(
         connection, f"UPDATE enrichment_source_states SET checked_at = now() - interval '{days}d'"
     )
+    about._sql(
+        connection,
+        f"UPDATE taxon_articles SET retrieved_at = now() - interval '{days}d', "
+        f"checked_at = now() - interval '{days}d'",
+    )
 
 
 def test_a_species_from_before_gets_its_article_without_being_asked(
-    step: Step, browser: _Browser, wikipedia: _Wikipedia
+    step: Step, browser: _Browser, wikipedia: _Wikipedia, database_connection: Connection
 ) -> None:
     identity = browser.create("Acer palmatum")
+    wikipedia.pages["en", "Acer (genus)"] = 7001
     assert step() == IDLE_SECONDS
     assert wikipedia.calls == []  # The owner's switch is off.
 
@@ -101,9 +143,24 @@ def test_a_species_from_before_gets_its_article_without_being_asked(
     # Photo suggestions and map links were not part of it.
     assert _state(browser, identity, "commons")["status"] is None
     assert _state(browser, identity, "gbif")["status"] is None
-
-    assert step() == IDLE_SECONDS
     assert len(wikipedia.calls) == 1
+
+    # After the due species, the round fetches missing taxon articles (Acer, then Sapindaceae).
+    assert step() == PAUSE_SECONDS
+    assert step() == PAUSE_SECONDS
+    assert step() == IDLE_SECONDS
+    assert (
+        database_connection.scalar(
+            text("SELECT count(*) FROM taxon_articles WHERE article_id IS NOT NULL")
+        )
+        == 1
+    )
+    assert (
+        database_connection.scalar(
+            text("SELECT count(*) FROM taxon_articles WHERE article_id IS NULL")
+        )
+        == 1
+    )
 
 
 def test_a_newer_version_replaces_the_text_but_nothing_of_the_owner(
@@ -111,6 +168,7 @@ def test_a_newer_version_replaces_the_text_but_nothing_of_the_owner(
 ) -> None:
     about._switch_on(browser)
     identity = browser.create("Acer palmatum")
+    _mark_taxa_checked(database_connection)
     notes = browser.note(identity, "Mine")["notes"]
     about._sql(database_connection, "UPDATE botanical_profiles SET description = NULL")
     wikipedia.revision, wikipedia.text = 101, "A better introduction."
@@ -130,6 +188,7 @@ def test_a_newer_version_replaces_the_text_but_nothing_of_the_owner(
         )
         == 0
     )
+    _mark_taxa_checked(database_connection)
     assert step() == IDLE_SECONDS
 
 
@@ -235,7 +294,9 @@ def test_a_failure_stops_the_round_and_the_species_waits_a_week(
 ) -> None:
     about._switch_on(browser)
     identity = browser.create("Acer palmatum")
+    _mark_taxa_checked(database_connection)
     _age(database_connection, 91)
+    _mark_taxa_checked(database_connection)
     before = browser.about(identity)
     wikipedia.failure = httpx.Response(404)
     assert step() == IDLE_SECONDS
@@ -267,6 +328,7 @@ def test_switched_off_and_excluded_species_are_left_alone(
     step: Step, browser: _Browser, wikipedia: _Wikipedia, database_connection: Connection
 ) -> None:
     identity = browser.create("Acer palmatum")
+    _mark_taxa_checked(database_connection)
     about._switch_on(browser)
     about._sql(
         database_connection,
@@ -274,6 +336,7 @@ def test_switched_off_and_excluded_species_are_left_alone(
         f"VALUES ('{identity}', 'wikipedia', true)",
     )
     assert step() == IDLE_SECONDS
+    about._sql(database_connection, "DELETE FROM taxon_articles")
     about._sql(database_connection, "UPDATE enrichment_source_states SET excluded = false")
     about._sql(
         database_connection,
@@ -324,3 +387,75 @@ def test_the_daily_share_the_order_and_species_without_an_article(
     checked(first, "not_found", timedelta(hours=23))
     assert due() is None
     assert due(now + timedelta(hours=2)) == UUID(second)
+
+
+def test_taxa_and_species_share_daily_limit_90d_refresh_and_rate_limit_rest(
+    step: Step,
+    browser: _Browser,
+    wikipedia: _Wikipedia,
+    database_connection: Connection,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    browser.create("Acer palmatum")
+    wikipedia.pages["en", "Acer (genus)"] = 7001
+    about._switch_on(browser)
+
+    # First step fetches the species, second fetches Acer (genus).
+    assert step() == PAUSE_SECONDS
+    assert step() == PAUSE_SECONDS
+
+    # Shared budget of 2 (1 species + 1 taxon) blocks the remaining taxon (Sapindaceae).
+    monkeypatch.setattr(article_round, "SPECIES_PER_DAY", 2)
+    assert step() == IDLE_SECONDS
+
+    # Raising the budget lets Sapindaceae run; then 90-day refresh re-checks Acer.
+    monkeypatch.setattr(article_round, "SPECIES_PER_DAY", 50)
+    assert step() == PAUSE_SECONDS
+    assert step() == IDLE_SECONDS
+
+    about._sql(
+        database_connection,
+        f"UPDATE taxon_articles SET retrieved_at = now() - interval '91d', "
+        f"checked_at = now() - interval '91d' "
+        f"WHERE wfo_id = '{online.GENUS}'",
+    )
+    about._sql(
+        database_connection,
+        "UPDATE species_articles SET retrieved_at = now() - interval '91d' "
+        "WHERE title = 'Acer (genus)'",
+    )
+    wikipedia.revision = 202
+    wikipedia.text = "Acer is a refreshed genus article."
+    assert step() == PAUSE_SECONDS
+    assert step() == IDLE_SECONDS
+
+    # A taxon rate_limited response (beyond MAX_RATE_LIMIT_WAIT_SECONDS) records a 24h rest that
+    # stops BOTH species and taxa across restarts.
+    about._sql(
+        database_connection,
+        f"UPDATE taxon_articles SET retrieved_at = now() - interval '91d', "
+        f"checked_at = now() - interval '91d' "
+        f"WHERE wfo_id = '{online.GENUS}'",
+    )
+    about._sql(
+        database_connection,
+        "UPDATE species_articles SET retrieved_at = now() - interval '91d' "
+        "WHERE title = 'Acer (genus)'",
+    )
+    wikipedia.failure = httpx.Response(429, headers={"Retry-After": "1200"})
+    assert step() == IDLE_SECONDS
+    wikipedia.failure = None
+    online_client.reset_host_limits()  # Simulates a server restart forgetting in-memory cooldown.
+
+    # Even a newly created (un-enriched) species is paused for 24h after a taxon rate limit.
+    browser.call("PUT", "/enrichment-sources/online", {"enabled": False})
+    browser.create("Acer rubrum")
+    about._switch_on(browser)
+    assert step() == IDLE_SECONDS
+    expired = (datetime.now(UTC) - timedelta(hours=25)).isoformat()
+    about._sql(
+        database_connection,
+        f"UPDATE app_metadata SET value = '{expired}' WHERE key = 'article_round_rate_limited_at'",
+    )
+    with Session(bind=database_connection) as db:
+        assert next_due(db, now=datetime.now(UTC)) is not None

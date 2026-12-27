@@ -26,6 +26,7 @@ export const SERVER_CAPABILITIES = [
   "media-hide",
   "offline-actions",
   "offline-details",
+  "taxon-pages",
 ] as const satisfies readonly OpenApiServerCapability[];
 
 export type ServerCapabilityName = (typeof SERVER_CAPABILITIES)[number];
