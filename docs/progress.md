@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-27 — Batch `beta20-d2`: activities that repeat, pages about families and genera
+
+- Fourth beta.20 batch from main `f826d8ff`: `feat/taxonomy-007-2`, and `feat/schedule-003-3`, which contains it because
+  its migration follows. Two Alembic migrations: `0069` and `0070`, and PostgreSQL packaging revision `florabase.4`.
+- Implemented by Neon, each reviewed separately with corrections by the reviewer; the corrections were then read again
+  here, which found the note lost by **Change details**.
+- Replaces `ci/batch-beta20-d`, never pushed, whose FULL stopped on unit coverage.
+- Both identifiers are `best-effort`; for operator review.
+
 ## 2026-12-27 — `SCHEDULE-003`: activities that repeat, Routines, a quicker Schedule
 
 - On `feat/schedule-003` (Neon), `-2` and `-3` (reviews), on top of `TAXONOMY-007`. One Alembic migration,
