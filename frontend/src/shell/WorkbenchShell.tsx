@@ -546,6 +546,13 @@ export function WorkbenchShell({
       >
         <div className="wb-rail" ref={rail}>
           <div className="wb-brand">
+            <img
+              className="wb-mobile-mark"
+              src="/icons/florabase-192.png"
+              alt=""
+              width={28}
+              height={28}
+            />
             <a
               href="#/dashboard"
               onClick={(event) => {
@@ -684,13 +691,6 @@ export function WorkbenchShell({
               connection={connection}
               current={personCurrent}
               follow={follow}
-            />
-            <img
-              className="wb-mobile-mark"
-              src="/icons/florabase-192.png"
-              alt=""
-              width={28}
-              height={28}
             />
           </div>
         </div>
