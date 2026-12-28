@@ -69,6 +69,7 @@ export const KNOWN_REASON_CODES = [
   "cross_source_status_divergence",
   "cross_source_formatting_difference",
   "cross_source_conflict",
+  "existing_gbif_conflict",
   "native_range_review",
   "native_range_not_listed",
   "native_range_unplaced",
@@ -251,6 +252,8 @@ export function reasonText(code: string | null | undefined): string | null {
       return t("reason.cross_source_formatting_difference");
     case "cross_source_conflict":
       return t("reason.cross_source_conflict");
+    case "existing_gbif_conflict":
+      return t("reason.existing_gbif_conflict");
     case "native_range_review":
       return t("reason.native_range_review");
     case "native_range_not_listed":
@@ -296,14 +299,52 @@ function sourceReasonCode(
   return STORED_WCVP_CODES[code] ?? code;
 }
 
+export interface ReasonExplanationContext {
+  status?: string | null;
+  wcvpLinked?: boolean;
+}
+
 export function reasonExplanation(
   reasonCode: string | null | undefined,
   rawReason: string | null | undefined,
   sourceKey?: string,
+  context?: ReasonExplanationContext,
 ): ReasonExplanation {
-  const headline = reasonText(sourceReasonCode(sourceKey, reasonCode));
+  const normalized = normalizeReasonCode(
+    sourceReasonCode(sourceKey, reasonCode),
+  );
   const trimmedRaw = rawReason?.trim() ?? "";
   const trimmed = trimmedRaw.length > 0 ? trimmedRaw : null;
+
+  if (normalized === "wfo_status_unplaced") {
+    if (context?.status === "needs_review") {
+      const headline = t("reason.wfo_status_unplaced_linked");
+      return {
+        headline,
+        detail:
+          trimmed && trimmed.toLowerCase() !== headline.toLowerCase()
+            ? trimmed
+            : null,
+      };
+    }
+    if (context?.wcvpLinked !== undefined) {
+      return {
+        headline: context.wcvpLinked
+          ? t("reason.wfo_status_unplaced_kew")
+          : t("reason.wfo_status_unplaced"),
+        detail: null,
+      };
+    }
+    if (
+      trimmed === t("reason.wfo_status_unplaced_kew") ||
+      trimmed === t("reason.wfo_status_unplaced")
+    ) {
+      return { headline: trimmed, detail: null };
+    }
+    return { headline: t("reason.wfo_status_unplaced"), detail: null };
+  }
+
+  const headline = reasonText(normalized);
   if (!headline) {
     return { headline: trimmed, detail: null };
   }
@@ -380,6 +421,8 @@ export function reasonAction(params: {
     return { kind: "open_native_range", label: t("action.addNativeRange") };
   }
   if (status === "linked" || status === "dismissed") return null;
+
+  if (code === "wfo_status_unplaced" && status === "not_found") return null;
 
   if (code && NO_ACTION_CODES.has(code)) return null;
 

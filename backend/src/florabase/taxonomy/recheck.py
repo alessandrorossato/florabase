@@ -20,9 +20,10 @@ from florabase.auth.dependencies import AuthenticatedActor
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_matching import discover_and_classify
 from florabase.botanical_matching.classifier import (
-    accepted_wcvp_homonym,
+    auto_linkable_wcvp_candidate,
     is_synthetic_golden_candidate,
     wcvp_review_code,
+    wfo_all_exact_unplaced,
 )
 from florabase.botanical_matching.discovery import (
     _gbif_link_input,
@@ -37,6 +38,10 @@ from florabase.botanical_matching.schemas import (
     IdentityMatchInput,
     IdentityMatchResult,
     ProviderMatchOutcome,
+)
+from florabase.botanical_profiles.enrichment import (
+    ProfileEnrichmentConflictError,
+    apply_wcvp_origin_distribution_if_empty,
 )
 from florabase.explore.service import collection_records
 from florabase.external_botany.model import ExternalTaxonLink
@@ -280,6 +285,12 @@ def _wfo_review_reason(
             "Synthetic Golden fixture evidence is preserved and skipped by bulk recheck.",
             [],
         )
+    if wfo_all_exact_unplaced(wfo):
+        return (
+            "wfo_status_unplaced",
+            f"World Flora Online ({wfo_version}) has not decided yet if this name is accepted.",
+            hints,
+        )
     if match.disagreements:
         return (
             match.disagreements[0].kind,
@@ -344,10 +355,13 @@ def _wfo_review_reason(
 def _wcvp_review_reason(
     match: IdentityMatchResult,
     wcvp_version: str,
+    *,
+    wfo_linked: bool = True,
 ) -> tuple[str, str, list[RecheckCandidateHint]]:
     v16 = match.wcvp_v16
     code = wcvp_review_code(match)
     hints = _candidate_hints(v16.candidates, provider="wcvp_v16")
+    prefix = "WFO is linked, but " if wfo_linked else ""
     if code == "synthetic_evidence_present":
         return (
             code,
@@ -359,25 +373,26 @@ def _wcvp_review_reason(
     if code == "wcvp_homonym_ambiguity":
         return (
             code,
-            f"WFO is linked, but {len(v16.candidates)} homonyms match in WCVP v{wcvp_version}.",
+            f"{prefix}{len(v16.candidates)} homonyms match in WCVP v{wcvp_version}.",
             hints,
         )
     if code == "wcvp_synonym_ineligible" and v16.selected_candidate is not None:
         acc = v16.selected_candidate.accepted_scientific_name
         return (
             code,
-            f"WFO is linked, but WCVP v{wcvp_version} treats this name as a synonym of {acc}.",
+            f"{prefix}WCVP v{wcvp_version} treats this name as a synonym of {acc}.",
             hints,
         )
     if code == "wcvp_no_match":
-        return (
-            code,
-            f"WFO is linked, but no matching record was found in WCVP v{wcvp_version}.",
-            hints,
+        sentence = (
+            f"WFO is linked, but no matching record was found in WCVP v{wcvp_version}."
+            if wfo_linked
+            else f"No matching record was found in WCVP v{wcvp_version}."
         )
+        return code, sentence, hints
     return (
         code,
-        f"WFO is linked, but WCVP v{wcvp_version} requires manual review: {v16.explanation}",
+        f"{prefix}WCVP v{wcvp_version} requires manual review: {v16.explanation}",
         hints,
     )
 
@@ -569,29 +584,6 @@ def _relaxed_wfo_candidate(match: IdentityMatchResult) -> CandidateEvidence | No
     return candidate
 
 
-def _relaxed_wcvp_candidate(
-    match: IdentityMatchResult, wfo_taxon: WfoTaxon | None
-) -> CandidateEvidence | None:
-    """Same rules as WFO: a cultivar links to its exact accepted species (ENRICHMENT-008), and
-    among exact homonyms the single accepted name wins when it is the linked WFO taxon."""
-    v16 = match.wcvp_v16
-    if match.disagreements:
-        return None
-    candidate = v16.selected_candidate
-    if (
-        v16.outcome == "review_required"
-        and set(v16.reason_codes) == {"cultivar_species_anchor"}
-        and candidate is not None
-        and candidate.authorship_relation != "mismatch"
-        and candidate.taxonomic_status.casefold() == "accepted"
-        and candidate.match_basis == "exact_literal"
-        and candidate.provider_eligible
-        and not is_synthetic_golden_candidate(candidate)
-    ):
-        return candidate
-    return accepted_wcvp_homonym(match, wfo_taxon)
-
-
 def _excluded_sources(database: Session, identity_ids: Sequence[UUID]) -> set[tuple[UUID, str]]:
     from florabase.enrichment_sources.model import EnrichmentSourceState
 
@@ -608,6 +600,12 @@ def _excluded_sources(database: Session, identity_ids: Sequence[UUID]) -> set[tu
     }
 
 
+def _disabled_sources(database: Session) -> set[str]:
+    from florabase.enrichment_sources.state import disabled_keys
+
+    return disabled_keys(database)
+
+
 def preview_recheck(
     database: Session,
     payload: TaxonomyRecheckPreviewRequest,
@@ -616,6 +614,7 @@ def preview_recheck(
     actor: AuthenticatedActor | None,
     *,
     report_wcvp_review: bool = False,
+    include_unplaced_wfo: bool = False,
 ) -> TaxonomyRecheckPreviewResponse:
     """Compute read-only recheck outcomes and a stateless HMAC confirmation token.
 
@@ -732,6 +731,27 @@ def preview_recheck(
     actions: list[RecheckActionItem] = []
     review_items: list[RecheckReviewItem] = []
     excluded = _excluded_sources(database, selected_ids)
+    disabled = _disabled_sources(database)
+
+    def _add_review(
+        identity: BotanicalIdentity,
+        reason_code: str,
+        reason_sentence: str,
+        candidates: list[RecheckCandidateHint],
+    ) -> None:
+        counts.review += 1
+        review_items.append(
+            RecheckReviewItem(
+                identity_id=identity.id,
+                display_label=_display_label(identity.scientific_name, identity.cultivar_name),
+                scientific_name=identity.scientific_name,
+                cultivar_name=identity.cultivar_name,
+                common_name=identity.common_name,
+                reason_code=reason_code,
+                reason_sentence=reason_sentence,
+                candidates=candidates,
+            )
+        )
 
     for identity, _retained in target_rows:
         match = results_by_id[identity.id]
@@ -758,20 +778,11 @@ def preview_recheck(
                 )
                 continue
             if wfo_state == "review":
-                counts.review += 1
-                review_items.append(
-                    RecheckReviewItem(
-                        identity_id=identity.id,
-                        display_label=_display_label(
-                            identity.scientific_name, identity.cultivar_name
-                        ),
-                        scientific_name=identity.scientific_name,
-                        cultivar_name=identity.cultivar_name,
-                        common_name=identity.common_name,
-                        reason_code=reason_code or "review_required",
-                        reason_sentence=reason_sentence or "Linked taxon requires manual review.",
-                        candidates=_candidate_hints(match.wfo.candidates, provider="wfo"),
-                    )
+                _add_review(
+                    identity,
+                    reason_code or "review_required",
+                    reason_sentence or "Linked taxon requires manual review.",
+                    _candidate_hints(match.wfo.candidates, provider="wfo"),
                 )
                 continue
 
@@ -781,24 +792,10 @@ def preview_recheck(
                 and wcvp_available
                 and wcvp_metadata is not None
                 and (identity.id, "wcvp") not in excluded
+                and "wcvp" not in disabled
             ):
-                v16 = match.wcvp_v16
-                cand = v16.selected_candidate
-                can_link_wcvp = (
-                    v16.outcome == "auto_eligible"
-                    and v16.auto_confirm_eligible
-                    and cand is not None
-                    and not is_synthetic_golden_candidate(cand)
-                    and not match.disagreements
-                )
-                if not can_link_wcvp:
-                    relaxed_wcvp = _relaxed_wcvp_candidate(
-                        match, wfo_nodes.get(wfo_link.external_id)
-                    )
-                    if relaxed_wcvp is not None:
-                        cand = relaxed_wcvp
-                        can_link_wcvp = True
-                if can_link_wcvp and cand is not None:
+                cand = auto_linkable_wcvp_candidate(match, wfo_nodes.get(wfo_link.external_id))
+                if cand is not None:
                     counts.wcvp += 1
                     actions.append(
                         RecheckActionItem(
@@ -818,21 +815,7 @@ def preview_recheck(
                     wcvp_code, wcvp_sentence, wcvp_hints = _wcvp_review_reason(
                         match, wcvp_metadata.version
                     )
-                    counts.review += 1
-                    review_items.append(
-                        RecheckReviewItem(
-                            identity_id=identity.id,
-                            display_label=_display_label(
-                                identity.scientific_name, identity.cultivar_name
-                            ),
-                            scientific_name=identity.scientific_name,
-                            cultivar_name=identity.cultivar_name,
-                            common_name=identity.common_name,
-                            reason_code=wcvp_code,
-                            reason_sentence=wcvp_sentence,
-                            candidates=wcvp_hints,
-                        )
-                    )
+                    _add_review(identity, wcvp_code, wcvp_sentence, wcvp_hints)
                     continue
 
             counts.ok += 1
@@ -863,21 +846,51 @@ def preview_recheck(
                     expected_wfo_version=None,
                 )
             )
+        elif wfo_all_exact_unplaced(wfo_out) and "wfo" not in disabled:
+            # ENRICHMENT-013: WFO has not decided; let Kew decide when available and active.
+            if wcvp_link is not None:
+                if include_unplaced_wfo:
+                    code, sentence, hints = _wfo_review_reason(match, wfo_metadata.version)
+                    _add_review(identity, code, sentence, hints)
+                else:
+                    counts.ok += 1
+            elif (
+                wcvp_available
+                and wcvp_metadata is not None
+                and (identity.id, "wcvp") not in excluded
+                and "wcvp" not in disabled
+            ):
+                cand = auto_linkable_wcvp_candidate(match, None)
+                if cand is not None:
+                    counts.wcvp += 1
+                    actions.append(
+                        RecheckActionItem(
+                            identity_id=identity.id,
+                            outcome="wcvp",
+                            target_wcvp_id=cand.external_id,
+                            identity_updated_at=identity.updated_at,
+                            expected_wfo_version=None,
+                        )
+                    )
+                else:
+                    wcvp_code, wcvp_sentence, wcvp_hints = _wcvp_review_reason(
+                        match, wcvp_metadata.version, wfo_linked=False
+                    )
+                    if report_wcvp_review or wcvp_code != "wcvp_no_match":
+                        _add_review(identity, wcvp_code, wcvp_sentence, wcvp_hints)
+                    elif include_unplaced_wfo:
+                        code, sentence, hints = _wfo_review_reason(match, wfo_metadata.version)
+                        _add_review(identity, code, sentence, hints)
+                    else:
+                        counts.ok += 1
+            elif include_unplaced_wfo:
+                code, sentence, hints = _wfo_review_reason(match, wfo_metadata.version)
+                _add_review(identity, code, sentence, hints)
+            else:
+                counts.ok += 1
         else:
             code, sentence, hints = _wfo_review_reason(match, wfo_metadata.version)
-            counts.review += 1
-            review_items.append(
-                RecheckReviewItem(
-                    identity_id=identity.id,
-                    display_label=_display_label(identity.scientific_name, identity.cultivar_name),
-                    scientific_name=identity.scientific_name,
-                    cultivar_name=identity.cultivar_name,
-                    common_name=identity.common_name,
-                    reason_code=code,
-                    reason_sentence=sentence,
-                    candidates=hints,
-                )
-            )
+            _add_review(identity, code, sentence, hints)
 
     token = (
         build_confirmation_token(
@@ -982,15 +995,7 @@ def _count_wcvp_follow_ups(
         res = outcomes.get(wid)
         if res is None:
             continue
-        v16 = res.wcvp_v16
-        cand = v16.selected_candidate
-        if (
-            v16.outcome == "auto_eligible"
-            and v16.auto_confirm_eligible
-            and cand is not None
-            and not is_synthetic_golden_candidate(cand)
-            and not res.disagreements
-        ) or accepted_wcvp_homonym(res, unique_resolved[wid][0]) is not None:
+        if auto_linkable_wcvp_candidate(res, unique_resolved[wid][0]) is not None:
             count += 1
     return count
 
@@ -1026,6 +1031,7 @@ def apply_recheck(
         wfo_source,
         wcvp_source,
         identity_ids=payload.identity_ids,
+        actor_user_id=actor.user_id,
     )
 
 
@@ -1037,6 +1043,7 @@ def apply_recheck_actions(
     wcvp_source: WcvpSource | None,
     *,
     identity_ids: Sequence[UUID] | None = None,
+    actor_user_id: UUID | None = None,
 ) -> TaxonomyRecheckApplyResponse:
     """Commit pre-computed recheck actions per identity (internal; HTTP uses apply_recheck)."""
     wfo_metadata = wfo_source.metadata()
@@ -1247,6 +1254,17 @@ def apply_recheck_actions(
                             "WCVP link confirmed, but native range could not be applied "
                             "automatically."
                         )
+                try:
+                    with database.begin_nested():
+                        apply_wcvp_origin_distribution_if_empty(
+                            database,
+                            action.identity_id,
+                            wcvp_source,
+                            actor_user_id=actor_user_id,
+                        )
+                    database.commit()
+                except ProfileEnrichmentConflictError:
+                    database.rollback()
                 results.append(
                     RecheckApplyEntry(
                         identity_id=action.identity_id,

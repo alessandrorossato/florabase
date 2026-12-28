@@ -1,9 +1,11 @@
 """Deterministic read-only local botanical reference discovery and classification."""
 
 from florabase.botanical_matching.classifier import (
+    auto_linkable_wcvp_candidate,
     classify_existing_link,
     classify_provider_candidates,
     combine_identity_outcomes,
+    wfo_all_exact_unplaced,
 )
 from florabase.botanical_matching.discovery import (
     build_match_report,
@@ -51,6 +53,7 @@ __all__ = [
     "ProviderOutcomeKind",
     "SourceReportInfo",
     "analyze_identity_name",
+    "auto_linkable_wcvp_candidate",
     "build_match_report",
     "classify_existing_link",
     "classify_provider_candidates",
@@ -62,4 +65,5 @@ __all__ = [
     "match_collection_identities",
     "normalize_whitespace",
     "semantic_comparison_key",
+    "wfo_all_exact_unplaced",
 ]

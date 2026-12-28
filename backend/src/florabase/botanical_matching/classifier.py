@@ -79,6 +79,22 @@ _RANK_NORMALIZATION = {
 }
 
 _OFFICIAL_WCVP_CHECKSUMS = frozenset(release.checksum for release in WCVP_RELEASES.values())
+_EXACT_MATCH_BASES: frozenset[MatchBasis] = frozenset({"exact_literal", "normalized_whitespace"})
+
+
+def wfo_all_exact_unplaced(wfo: ProviderMatchOutcome) -> bool:
+    """True when there is no WFO link and every exact WFO match of the name is unplaced."""
+    return (
+        wfo.source_available
+        and wfo.existing_link_posture == "none"
+        and not wfo.truncated
+        and bool(wfo.candidates)
+        and all(
+            cand.match_basis in _EXACT_MATCH_BASES
+            and cand.taxonomic_status.casefold() == "unplaced"
+            for cand in wfo.candidates
+        )
+    )
 
 
 def is_synthetic_golden_candidate(candidate: CandidateEvidence) -> bool:
@@ -591,8 +607,9 @@ def combine_identity_outcomes(
 
     wfo_acc, wfo_status, _ = _resolved_name_and_status(wfo)
     v16_acc, v16_status, v16_acc_id = _resolved_name_and_status(wcvp_v16)
+    wfo_unplaced = wfo_all_exact_unplaced(wfo)
 
-    if wfo_acc and v16_acc:
+    if wfo_acc and v16_acc and not wfo_unplaced:
         wfo_sem = semantic_comparison_key(wfo_acc)
         v16_sem = semantic_comparison_key(v16_acc)
         if wfo_sem != v16_sem:
@@ -621,7 +638,8 @@ def combine_identity_outcomes(
             )
 
     if (
-        wfo.selected_candidate is not None
+        not wfo_unplaced
+        and wfo.selected_candidate is not None
         and wcvp_v16.selected_candidate is not None
         and wfo_status is not None
         and v16_status is not None
@@ -674,7 +692,10 @@ def combine_identity_outcomes(
         gbif_acc = gbif_link.accepted_scientific_name or gbif_link.scientific_name
         if gbif_acc and gbif_posture != "synthetic_golden":
             gbif_sem = semantic_comparison_key(gbif_acc)
-            for label, other_acc in (("wfo", wfo_acc), ("wcvp_v16", v16_acc)):
+            for label, other_acc in (
+                ("wfo", None if wfo_unplaced else wfo_acc),
+                ("wcvp_v16", v16_acc),
+            ):
                 if other_acc and semantic_comparison_key(other_acc) != gbif_sem:
                     substantive_conflict = True
                     disagreements.append(
@@ -809,3 +830,42 @@ def accepted_wcvp_homonym(
         wcvp_v15=match.wcvp_v15,
     )
     return None if settled.disagreements else candidate
+
+
+def auto_linkable_wcvp_candidate(
+    match: IdentityMatchResult, wfo_taxon: WfoTaxon | None = None
+) -> CandidateEvidence | None:
+    """The single Kew WCVP candidate that automatic linking may confirm, or None.
+
+    Shared by identity creation, Refresh all sources, Retry WCVP, and Recheck all.
+    Accepts an exact accepted WCVP match (including a cultivar's exact accepted species)
+    with no disagreements, eligible rank, no authorship conflict, and non-Golden evidence.
+    Among WCVP homonyms, the single accepted name is linked only when ``wfo_taxon`` is
+    accepted and agrees on name and author.
+    """
+    if match.disagreements:
+        return None
+    v16 = match.wcvp_v16
+    cand = v16.selected_candidate
+    if (
+        v16.outcome == "auto_eligible"
+        and v16.auto_confirm_eligible
+        and cand is not None
+        and cand.provider_eligible
+        and cand.taxonomic_status.casefold() == "accepted"
+        and cand.authorship_relation != "mismatch"
+        and not is_synthetic_golden_candidate(cand)
+    ):
+        return cand
+    if (
+        v16.outcome == "review_required"
+        and set(v16.reason_codes) == {"cultivar_species_anchor"}
+        and cand is not None
+        and cand.provider_eligible
+        and cand.taxonomic_status.casefold() == "accepted"
+        and cand.match_basis in _EXACT_MATCH_BASES
+        and cand.authorship_relation != "mismatch"
+        and not is_synthetic_golden_candidate(cand)
+    ):
+        return cand
+    return accepted_wcvp_homonym(match, wfo_taxon)

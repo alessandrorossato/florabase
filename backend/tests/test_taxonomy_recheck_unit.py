@@ -279,6 +279,7 @@ def _make_candidate(
         authorship=authorship,
         rank=rank,
         taxonomic_status=taxonomic_status,
+        match_basis="exact_literal",
     )
 
 
@@ -297,6 +298,8 @@ def _make_match(
 ) -> Any:
     return SimpleNamespace(
         wfo=SimpleNamespace(
+            source_available=True,
+            truncated=False,
             reason_codes=wfo_codes or [],
             outcome=wfo_outcome,
             selected_candidate=wfo_selected,
@@ -861,6 +864,7 @@ def test_preview_and_apply_recheck_unit_paths(tmp_path: Path) -> None:
             "apply",
             return_value=SimpleNamespace(added=[fake_place_id]),
         ),
+        patch.object(recheck, "apply_wcvp_origin_distribution_if_empty") as mock_origin,
     ):
         wcvp_resp = recheck.apply_recheck(
             db_wcvp,
@@ -877,6 +881,7 @@ def test_preview_and_apply_recheck_unit_paths(tmp_path: Path) -> None:
         assert wcvp_resp.results[0].native_range_applied == 1
         assert mock_wcvp_confirm.call_count == 1
         assert mock_kew_sync.call_count == 1
+        assert mock_origin.call_count == 1
 
 
 def test_evaluate_existing_wfo_link_name_differs_requires_review() -> None:
@@ -1085,6 +1090,7 @@ def test_wcvp_apply_unexpected_native_range_error_still_reports_applied(tmp_path
         patch.object(enrichment_service, "current_ids", return_value=[]),
         patch.object(enrichment_service, "propose", return_value=fake_proposal),
         patch.object(enrichment_service, "apply", side_effect=RuntimeError("unexpected db error")),
+        patch.object(recheck, "apply_wcvp_origin_distribution_if_empty"),
     ):
         resp = recheck.apply_recheck(
             db,
@@ -1493,6 +1499,7 @@ def test_apply_recheck_edge_and_skip_branches(tmp_path: Path) -> None:
             "apply",
             side_effect=EnrichmentConflictError("concurrent edit"),
         ),
+        patch.object(recheck, "apply_wcvp_origin_distribution_if_empty"),
         patch.object(taxonomy_service, "confirm", side_effect=RuntimeError("boom")),
     ):
         resp = recheck.apply_recheck(
@@ -1614,3 +1621,275 @@ def test_relaxed_wfo_candidate_rules() -> None:
     )
     agreeing.wfo.advisory_authorship_candidate_id = "wfo-0000000001"
     assert recheck._relaxed_wfo_candidate(agreeing) is accepted
+
+
+def test_enrichment_013_unplaced_wfo_recheck_branches(tmp_path: Path) -> None:
+    """Cover Kew fallback, conflicts, exclusions, and WFO review."""
+    from florabase.native_range_enrichment import snapshot as wcvp_snapshot
+    from florabase.native_range_enrichment.source import SourceMetadata as WcvpMeta
+
+    wfo_path = tmp_path / "wfo.sqlite"
+    build_wfo_index(
+        wfo_path,
+        [
+            {"ID": ROOT, "scientificName": "Plantae", "authorship": "", "rank": "kingdom"},
+            {
+                "ID": "wfo-0000002001",
+                "scientificName": "Persicaria odorata",
+                "authorship": "(Lour.) Soják",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000002002",
+                "scientificName": "Unplaced syn",
+                "authorship": "A.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000002003",
+                "scientificName": "Unplaced hom",
+                "authorship": "A.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000002004",
+                "scientificName": "Unplaced miss",
+                "authorship": "A.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000002005",
+                "scientificName": "Dual unplaced",
+                "authorship": "A.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000002006",
+                "scientificName": "Dual unplaced",
+                "authorship": "B.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000002007",
+                "scientificName": "Mixed hom",
+                "authorship": "A.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000002008",
+                "scientificName": "Mixed hom",
+                "authorship": "B.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000002009",
+                "scientificName": "Ficus target",
+                "authorship": "L.",
+                "rank": "species",
+            },
+        ],
+        [
+            {"ID": ROOT, "nameID": ROOT, "parentID": CODE},
+            {"ID": "wfo-0000002009", "nameID": "wfo-0000002009", "parentID": ROOT},
+        ],
+        [{"ID": "wfo-0000002008-2026-06", "nameID": "wfo-0000002008", "taxonID": "wfo-0000002009"}],
+        WFO_META,
+    )
+    wfo_src = WfoSource(wfo_path)
+
+    def _wcvp_row(
+        pid: str,
+        name: str,
+        status: str = "Accepted",
+        accepted: str | None = None,
+        author: str = "L.",
+        rank: str = "Species",
+    ) -> dict[str, str]:
+        return {
+            "plant_name_id": pid,
+            "taxon_name": name,
+            "taxon_authors": author,
+            "taxon_rank": rank,
+            "taxon_status": status,
+            "accepted_plant_name_id": pid if accepted is None else accepted,
+            "powo_id": f"urn:lsid:ipni.org:names:{pid}-1",
+            "reviewed": "Y",
+            "family": "Polygonaceae",
+            "genus": name.split()[0],
+            "species": name.split()[1] if len(name.split()) > 1 else "",
+            "infraspecific_rank": "",
+            "infraspecies": "",
+        }
+
+    wcvp_path = tmp_path / "wcvp.sqlite"
+    wcvp_snapshot.build_index(
+        wcvp_path,
+        [
+            _wcvp_row("101", "Persicaria odorata", author="(Lour.) Soják"),
+            _wcvp_row("102", "Unplaced syn", status="Synonym", accepted="103"),
+            _wcvp_row("103", "Accepted target"),
+            _wcvp_row("104", "Unplaced hom", author="A."),
+            _wcvp_row("105", "Unplaced hom", author="B."),
+            _wcvp_row("106", "Dual unplaced", author="A."),
+            _wcvp_row("107", "Mixed hom", author="A."),
+        ],
+        [],
+        WcvpMeta.for_release("16", "2026-10-09T00:00:00Z"),
+    )
+    wcvp_src = WcvpSource(wcvp_path)
+    actor = _actor()
+    now = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+
+    def _ident(name: str, cultivar: str | None = None) -> Any:
+        return SimpleNamespace(
+            id=uuid7(),
+            scientific_name=name,
+            cultivar_name=cultivar,
+            common_name=None,
+            updated_at=now,
+        )
+
+    id_ok = _ident("Persicaria odorata")
+    id_cv = _ident("Persicaria odorata", "Red")
+    id_syn = _ident("Unplaced syn")
+    id_hom = _ident("Unplaced hom")
+    id_miss = _ident("Unplaced miss")
+    id_dual = _ident("Dual unplaced")
+    id_mixed = _ident("Mixed hom")
+    id_linked = _ident("Persicaria odorata")
+    id_gbif = _ident("Persicaria odorata")
+
+    rows = [
+        (id_ok, 1),
+        (id_cv, 1),
+        (id_syn, 1),
+        (id_hom, 1),
+        (id_miss, 1),
+        (id_dual, 1),
+        (id_mixed, 1),
+        (id_linked, 1),
+        (id_gbif, 1),
+    ]
+    existing_wcvp = SimpleNamespace(
+        identity_id=id_linked.id,
+        external_id="101",
+        source_taxon_id="101",
+        source_version="16",
+        source_checksum=wcvp_src.metadata().checksum,
+        source=wcvp_src.metadata().model_dump(mode="json"),
+        identity_snapshot={},
+        taxon={
+            "external_id": "101",
+            "name": "Persicaria odorata",
+            "authorship": "(Lour.) Soják",
+            "rank": "Species",
+            "status": "Accepted",
+            "accepted_id": "101",
+            "accepted_name": "Persicaria odorata",
+            "powo_id": "urn:lsid:ipni.org:names:101-1",
+            "reviewed": "Y",
+        },
+        identity_updated_at=now,
+    )
+    gbif_conflict = SimpleNamespace(
+        botanical_identity_id=id_gbif.id,
+        provider="gbif",
+        external_id="999",
+        identity_scientific_name=id_gbif.scientific_name,
+        scientific_name="Other species",
+        canonical_name="Other species",
+        accepted_external_id=None,
+        accepted_name="Other species",
+        authorship=None,
+        taxonomic_status="ACCEPTED",
+        evidence={"identity_scientific_name": "Persicaria odorata"},
+        identity_updated_at=now,
+    )
+
+    db = MagicMock(spec=Session)
+    db.execute.return_value.all.return_value = rows
+    db.scalars.side_effect = [[], [existing_wcvp], [gbif_conflict]]
+    with (
+        patch.object(recheck, "_excluded_sources", return_value=set()),
+        patch.object(recheck, "_disabled_sources", return_value=set()),
+    ):
+        resp = recheck.preview_recheck(
+            db, TaxonomyRecheckPreviewRequest(scope="all"), wfo_src, wcvp_src, actor
+        )
+
+    assert resp.counts.total == 9
+    # Exactly one bucket per identity (no double counting).
+    assert (
+        resp.counts.ok
+        + resp.counts.refresh
+        + resp.counts.link
+        + resp.counts.wcvp
+        + resp.counts.review
+        + resp.counts.excluded
+        == resp.counts.total
+    )
+    wcvp_action_ids = {a.identity_id for a in resp.actions if a.outcome == "wcvp"}
+    assert wcvp_action_ids == {id_ok.id, id_cv.id, id_dual.id}
+    assert all(a.expected_wfo_version is None for a in resp.actions)
+
+    reviews = {item.identity_id: item.reason_code for item in resp.review_items}
+    assert reviews == {
+        id_syn.id: "wcvp_synonym_ineligible",
+        id_hom.id: "wcvp_homonym_ambiguity",
+        id_mixed.id: "homonym_ambiguity",
+        id_gbif.id: "existing_gbif_conflict",
+    }
+    # id_miss (unplaced + Kew no match) and id_linked (unplaced + already linked to Kew) are ok.
+    assert resp.counts.ok == 2
+    assert resp.counts.wcvp == 3
+    assert resp.counts.review == 4
+
+    # With WCVP disabled: Kew is never used, and unplaced WFO is counted ok (not review).
+    db_disabled = MagicMock(spec=Session)
+    db_disabled.execute.return_value.all.return_value = [(id_ok, 1)]
+    db_disabled.scalars.side_effect = [[], [], []]
+    with (
+        patch.object(recheck, "_excluded_sources", return_value=set()),
+        patch.object(recheck, "_disabled_sources", return_value={"wcvp"}),
+    ):
+        resp_wcvp_off = recheck.preview_recheck(
+            db_disabled, TaxonomyRecheckPreviewRequest(scope="all"), wfo_src, wcvp_src, actor
+        )
+    assert resp_wcvp_off.counts.wcvp == 0
+    assert resp_wcvp_off.counts.review == 0
+    assert resp_wcvp_off.counts.ok == 1
+
+    # With WFO disabled: nothing changes from today (no Kew fallback).
+    db_wfo_off = MagicMock(spec=Session)
+    db_wfo_off.execute.return_value.all.return_value = [(id_ok, 1)]
+    db_wfo_off.scalars.side_effect = [[], [], []]
+    with (
+        patch.object(recheck, "_excluded_sources", return_value=set()),
+        patch.object(recheck, "_disabled_sources", return_value={"wfo"}),
+    ):
+        resp_wfo_off = recheck.preview_recheck(
+            db_wfo_off, TaxonomyRecheckPreviewRequest(scope="all"), wfo_src, wcvp_src, actor
+        )
+    assert resp_wfo_off.counts.wcvp == 0
+    assert resp_wfo_off.counts.review == 1
+    assert resp_wfo_off.review_items[0].reason_code == "wfo_status_unplaced"
+
+    # include_unplaced_wfo=True (used by WfoTaxonomySource) reports wfo_status_unplaced even when
+    # WCVP is absent or already linked.
+    db_wfo_only = MagicMock(spec=Session)
+    db_wfo_only.execute.return_value.all.return_value = [(id_ok, 1), (id_linked, 1)]
+    db_wfo_only.scalars.side_effect = [[], [existing_wcvp], []]
+    with (
+        patch.object(recheck, "_excluded_sources", return_value=set()),
+        patch.object(recheck, "_disabled_sources", return_value=set()),
+    ):
+        resp_wfo_only = recheck.preview_recheck(
+            db_wfo_only,
+            TaxonomyRecheckPreviewRequest(scope="all"),
+            wfo_src,
+            None,
+            actor,
+            include_unplaced_wfo=True,
+        )
+    assert {item.reason_code for item in resp_wfo_only.review_items} == {"wfo_status_unplaced"}
+    assert len(resp_wfo_only.review_items) == 2

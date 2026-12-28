@@ -129,5 +129,53 @@ describe("enrichment reason mapping completeness", () => {
         reasonCode: null,
       }),
     ).toBeNull();
+
+    // ENRICHMENT-013: unplaced WFO without an existing link has no action; existing linked WFO that
+    // became unplaced keeps Review WFO link.
+    expect(
+      reasonAction({
+        sourceKey: "wfo",
+        status: "not_found",
+        reasonCode: "wfo_status_unplaced",
+      }),
+    ).toBeNull();
+    expect(
+      reasonAction({
+        sourceKey: "wfo",
+        status: "needs_review",
+        reasonCode: "wfo_status_unplaced",
+      })?.kind,
+    ).toBe("open_wfo_review");
+
+    // Dynamic WFO unplaced explanations based on Kew state.
+    expect(
+      reasonExplanation("wfo_status_unplaced", null, "wfo", {
+        status: "not_found",
+        wcvpLinked: true,
+      }),
+    ).toEqual({
+      headline: enCatalog["reason.wfo_status_unplaced_kew"],
+      detail: null,
+    });
+    expect(
+      reasonExplanation("wfo_status_unplaced", null, "wfo", {
+        status: "not_found",
+        wcvpLinked: false,
+      }),
+    ).toEqual({
+      headline: enCatalog["reason.wfo_status_unplaced"],
+      detail: null,
+    });
+    expect(
+      reasonExplanation(
+        "wfo_status_unplaced",
+        "Linked taxon is now unplaced in WFO 2026-06.",
+        "wfo",
+        { status: "needs_review" },
+      ),
+    ).toEqual({
+      headline: enCatalog["reason.wfo_status_unplaced_linked"],
+      detail: "Linked taxon is now unplaced in WFO 2026-06.",
+    });
   });
 });

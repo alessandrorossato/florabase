@@ -2229,6 +2229,24 @@
       "status": "implemented"
     },
     {
+      "id": "ENRICHMENT-013",
+      "category": "enrichment",
+      "description": "Use local Kew WCVP data when every exact World Flora Online match is unplaced, treat unplaced WFO names as not_found instead of needs_review, and honour existing WCVP links without a WFO link",
+      "acceptance_criteria": [
+        "When there is no WFO link and every exact WFO match is unplaced, local WCVP is consulted and automatically linked only for one exact accepted Kew name (including cultivar-to-species) with eligible rank, non-conflicting authorship, non-Golden evidence, and no GBIF or WCVP-version disagreements; WFO unplaced with Kew accepted is not treated as a cross-source status conflict",
+        "Identity creation, Refresh all sources, Retry on one source, and Recheck all share one rule in botanical_matching, produce the same result and reason, respect excluded and disabled WFO/WCVP sources, and never double-count an identity in Recheck all",
+        "An existing or manually confirmed WcvpLink without a WfoLink is used directly by WcvpLocalSource without returning taxonomy_link_missing, while preserving the stale-name check",
+        "Unplaced WFO matches without an existing WFO link are stored as not_found with reason wfo_status_unplaced, leave Needs review counts/lists, and show no Review WFO link button; existing WFO links that became unplaced and mixed WFO homonyms remain in needs_review",
+        "Dynamic source messages reflect the current state of both WFO and WCVP, and when WFO places the name in a later release the normal refresh or recheck links WFO while keeping the Kew link and recorded native range"
+      ],
+      "dependencies": [
+        "ENRICHMENT-005",
+        "ENRICHMENT-008"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",

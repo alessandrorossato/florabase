@@ -21,6 +21,7 @@ from florabase.botanical_profiles.enrichment import (
     apply_wcvp_origin_distribution_if_empty,
 )
 from florabase.core.config import Settings, get_settings
+from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.online_client import (
     DEFAULT_REQUEST_DELAY_SECONDS,
     OnlineHttpClient,
@@ -32,7 +33,7 @@ from florabase.enrichment_sources.online_sources import (
     WikipediaOnlineSource,
 )
 from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind, SourceStatus
-from florabase.enrichment_sources.state import SourceResult
+from florabase.enrichment_sources.state import SourceResult, disabled_keys
 from florabase.native_range_enrichment import kew_data
 from florabase.native_range_enrichment import service as range_service
 from florabase.native_range_enrichment.model import WcvpLink
@@ -188,20 +189,23 @@ class WfoTaxonomySource:
             context.wfo(),
             None,
             context.actor,
+            include_unplaced_wfo=True,
         )
         applied = _apply(context, preview, ["link", "refresh"], None)
         if applied is not None:
             return applied
-        review = _review(preview, {"no_match_found"})
+        has_wfo_link = context.database.get(WfoLink, identity_id) is not None
+        no_match = {"no_match_found"} if has_wfo_link else {"no_match_found", "wfo_status_unplaced"}
+        review = _review(preview, no_match)
         if review is not None:
             return review
-        if context.database.get(WfoLink, identity_id) is not None:
+        if has_wfo_link:
             return SourceResult("linked")
         return SourceResult("not_found", "no_match_found")
 
 
 class WcvpLocalSource:
-    """Kew WCVP: native range and profile origin, after the WFO name is linked."""
+    """Kew WCVP: native range and profile origin, linked via WFO or when WFO is unplaced."""
 
     key = "wcvp"
     kind: SourceKind = "local"
@@ -218,10 +222,14 @@ class WcvpLocalSource:
 
     def run(self, context: RunContext, identity_id: UUID) -> SourceResult:
         database = context.database
-        if database.get(WfoLink, identity_id) is None:
-            return SourceResult("not_found", "taxonomy_link_missing")
         wcvp = context.wcvp()
         if database.get(WcvpLink, identity_id) is None:
+            if database.get(WfoLink, identity_id) is None:
+                wfo_state = database.get(EnrichmentSourceState, (identity_id, "wfo"))
+                if "wfo" in disabled_keys(database) or (
+                    wfo_state is not None and wfo_state.excluded
+                ):
+                    return SourceResult("not_found", "taxonomy_link_missing")
             preview = preview_recheck(
                 database,
                 TaxonomyRecheckPreviewRequest(identity_ids=[identity_id]),
@@ -230,12 +238,18 @@ class WcvpLocalSource:
                 context.actor,
                 report_wcvp_review=True,
             )
+            if not preview.source_available:
+                return SourceResult("not_found", "taxonomy_link_missing")
             applied = _apply(context, preview, ["wcvp"], wcvp)
             if applied is None:
-                wcvp_review = _review(preview, {"wcvp_no_match"}, ("wcvp_", "cross_source_"))
+                wcvp_review = _review(
+                    preview,
+                    {"wcvp_no_match"},
+                    ("wcvp_", "cross_source_", "existing_gbif_conflict"),
+                )
                 if wcvp_review is not None:
                     return wcvp_review
-                # The WFO link itself needs review or a refresh first; WCVP was not consulted.
+                # WFO is not linked (and not unplaced) or needs review/refresh first.
                 if preview.review_items or preview.actions:
                     return SourceResult("not_found", "taxonomy_link_missing")
                 return SourceResult("not_found", "wcvp_no_match")

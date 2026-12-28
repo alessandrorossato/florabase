@@ -2,6 +2,18 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-28 — `ENRICHMENT-013`: Kew data for names unplaced by WFO
+
+- When every exact WFO match is unplaced and no WFO link exists, an eligible, unambiguous Kew match can supply
+  the native range and origin. Existing Kew links also work without WFO. Unplaced WFO names leave Needs review
+  unless an existing WFO link became unplaced or the matches have mixed status.
+- Creation, refresh, retry and Recheck all share the Kew linking rule. Existing range edits remain untouched.
+  Source explanations reflect whether Kew is linked.
+- Focused backend tests passed (41), frontend tests passed (29), and the new PostgreSQL integration tests passed
+  (2). Ruff lint and formatting passed. The canonical verification receipt records the final product gate.
+- No migration or new scheduled job. A later WFO release can be linked through refresh or Recheck all.
+  `ENRICHMENT-013` is `best-effort`; for operator review.
+
 ## 2026-12-28 — Batch `beta20-e`: offline moves, sowings and counts, easier species maps
 
 - Fifth beta.20 batch from main `c63b5337`: `feat/maps-identity-001-2`, and `feat/offline-actions-germination-2`, which

@@ -1151,7 +1151,9 @@ describe("ENRICHMENT-008 diagnostics, translated reasons, and in-place actions",
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("WCVP needs a confirmed WFO link first."),
+      screen.getByText(
+        "World Flora Online is not linked yet. Review the WFO link first, or choose the Kew name by hand.",
+      ),
     ).toBeInTheDocument();
 
     // Retry now calls the single-source retry endpoint
@@ -1199,5 +1201,113 @@ describe("ENRICHMENT-008 diagnostics, translated reasons, and in-place actions",
 
     await screen.findByRole("heading", { name: "Sources" });
     expect(screen.queryByText("Why not linked?")).not.toBeInTheDocument();
+  });
+
+  it("shows dynamic Kew fallback copy and zero Needs attention when WFO is unplaced and Kew is linked", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonResponse({
+        identity_id: "id-persicaria",
+        species_level: false,
+        online_pending: false,
+        sources: [
+          {
+            key: "wfo",
+            kind: "local",
+            fills: ["taxonomy"],
+            enabled: true,
+            availability: "ready",
+            excluded: false,
+            pending: false,
+            status: "not_found",
+            reason_code: "wfo_status_unplaced",
+            reason:
+              "World Flora Online has not decided yet if this name is accepted. Florabase uses Kew's data instead.",
+            checked_at: "2026-12-28T09:00:00Z",
+          },
+          {
+            key: "wcvp",
+            kind: "local",
+            fills: ["native_range", "profile"],
+            enabled: true,
+            availability: "ready",
+            excluded: false,
+            pending: false,
+            status: "linked",
+            reason_code: null,
+            reason: null,
+            checked_at: "2026-12-28T09:00:00Z",
+          },
+        ],
+      }),
+    );
+
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-persicaria"
+        csrfToken="csrf-1"
+        onChanged={vi.fn()}
+        onOpenWfoReview={vi.fn()}
+        contributions={{ ranges: { total: 2, fromWcvp: 2 }, description: null }}
+      />,
+      { owner: true, demo_readonly: false },
+    );
+
+    expect(await screen.findByText("Needs attention (0)")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "World Flora Online has not decided yet if this name is accepted. Florabase uses Kew's data instead.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Filled the native range: 2 areas."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Found directly at Kew, because World Flora Online has not decided on this name.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Review WFO link" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps an existing WFO link that became unplaced in Needs attention with Review WFO link", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonResponse({
+        identity_id: "id-linked-unplaced",
+        species_level: false,
+        online_pending: false,
+        sources: [
+          {
+            key: "wfo",
+            kind: "local",
+            fills: ["taxonomy"],
+            enabled: true,
+            availability: "ready",
+            excluded: false,
+            pending: false,
+            status: "needs_review",
+            reason_code: "wfo_status_unplaced",
+            reason: "Linked taxon is now unplaced in WFO 2026-06.",
+            checked_at: "2026-12-28T09:00:00Z",
+          },
+        ],
+      }),
+    );
+
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-linked-unplaced"
+        csrfToken="csrf-1"
+        onChanged={vi.fn()}
+        onOpenWfoReview={vi.fn()}
+      />,
+      { owner: true, demo_readonly: false },
+    );
+
+    expect(await screen.findByText("Needs attention (1)")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Review WFO link" }),
+    ).toBeInTheDocument();
   });
 });
