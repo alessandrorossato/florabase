@@ -562,6 +562,9 @@ def _relaxed_wfo_candidate(match: IdentityMatchResult) -> CandidateEvidence | No
         "homonym_ambiguity",
         "authorship_advisory_disambiguation",
     }:
+        # A mixture of unplaced and other exact names still needs an owner decision.
+        if any(item.taxonomic_status.casefold() == "unplaced" for item in wfo.candidates):
+            return None
         accepted = [
             item
             for item in wfo.candidates
@@ -755,7 +758,7 @@ def preview_recheck(
 
     for identity, _retained in target_rows:
         match = results_by_id[identity.id]
-        if (identity.id, "wfo") in excluded:
+        if "wfo" in disabled or (identity.id, "wfo") in excluded:
             counts.excluded += 1
             continue
         wfo_link = wfo_links.get(identity.id)

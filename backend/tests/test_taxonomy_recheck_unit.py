@@ -1578,6 +1578,12 @@ def test_relaxed_wfo_candidate_rules() -> None:
         wfo_candidates=[accepted, _evidence("synonym")],
     )
     assert recheck._relaxed_wfo_candidate(homonyms) is accepted
+    mixed_unplaced = _make_match(
+        wfo_codes=["homonym_ambiguity"],
+        wfo_outcome="ambiguous",
+        wfo_candidates=[accepted, _evidence("unplaced")],
+    )
+    assert recheck._relaxed_wfo_candidate(mixed_unplaced) is None
     for candidates in ([accepted, _evidence()], [_evidence(basis="rank_token_normalized")]):
         assert (
             recheck._relaxed_wfo_candidate(
@@ -1859,7 +1865,7 @@ def test_enrichment_013_unplaced_wfo_recheck_branches(tmp_path: Path) -> None:
     assert resp_wcvp_off.counts.review == 0
     assert resp_wcvp_off.counts.ok == 1
 
-    # With WFO disabled: nothing changes from today (no Kew fallback).
+    # With WFO disabled, no WFO or Kew actions are proposed.
     db_wfo_off = MagicMock(spec=Session)
     db_wfo_off.execute.return_value.all.return_value = [(id_ok, 1)]
     db_wfo_off.scalars.side_effect = [[], [], []]
@@ -1871,8 +1877,23 @@ def test_enrichment_013_unplaced_wfo_recheck_branches(tmp_path: Path) -> None:
             db_wfo_off, TaxonomyRecheckPreviewRequest(scope="all"), wfo_src, wcvp_src, actor
         )
     assert resp_wfo_off.counts.wcvp == 0
-    assert resp_wfo_off.counts.review == 1
-    assert resp_wfo_off.review_items[0].reason_code == "wfo_status_unplaced"
+    assert resp_wfo_off.counts.review == 0
+    assert resp_wfo_off.counts.excluded == 1
+    assert not resp_wfo_off.actions
+
+    # Even an accepted name must not be linked while WFO is disabled.
+    db_accepted_off = MagicMock(spec=Session)
+    db_accepted_off.execute.return_value.all.return_value = [(_ident("Ficus target"), 1)]
+    db_accepted_off.scalars.side_effect = [[], [], []]
+    with (
+        patch.object(recheck, "_excluded_sources", return_value=set()),
+        patch.object(recheck, "_disabled_sources", return_value={"wfo"}),
+    ):
+        accepted_off = recheck.preview_recheck(
+            db_accepted_off, TaxonomyRecheckPreviewRequest(scope="all"), wfo_src, wcvp_src, actor
+        )
+    assert accepted_off.counts.excluded == 1
+    assert not accepted_off.actions
 
     # include_unplaced_wfo=True (used by WfoTaxonomySource) reports wfo_status_unplaced even when
     # WCVP is absent or already linked.

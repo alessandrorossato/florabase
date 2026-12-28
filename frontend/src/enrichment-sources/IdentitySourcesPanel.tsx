@@ -531,7 +531,10 @@ export function IdentitySourcesPanel({
   const sources = data?.sources ?? [];
   const wfoSource = sources.find((source) => source.key === "wfo");
   const wcvpSource = sources.find((source) => source.key === "wcvp");
-  const wcvpLinked = wcvpSource?.status === "linked" && !wcvpSource.excluded;
+  const wcvpLinked =
+    wcvpSource?.status === "linked" &&
+    wcvpSource.enabled &&
+    !wcvpSource.excluded;
   const wfoUnplaced =
     wfoSource?.status === "not_found" &&
     wfoSource.reason_code === "wfo_status_unplaced";
@@ -546,7 +549,7 @@ export function IdentitySourcesPanel({
     );
     const nextAction = renderNextAction(source);
     const showKewFallbackNote =
-      source.key === "wcvp" && source.status === "linked" && wfoUnplaced;
+      source.key === "wcvp" && wcvpLinked && wfoUnplaced;
     if (!explanation.headline && !nextAction && !showKewFallbackNote)
       return null;
     return (
@@ -689,7 +692,7 @@ export function IdentitySourcesPanel({
                     <p className="identity-sources__reason">
                       {addedText(source, contributions)}
                     </p>
-                    {source.key === "wcvp" && wfoUnplaced && (
+                    {source.key === "wcvp" && wcvpLinked && wfoUnplaced && (
                       <p className="field-help identity-sources__reason">
                         {t("added.wcvpFallback")}
                       </p>

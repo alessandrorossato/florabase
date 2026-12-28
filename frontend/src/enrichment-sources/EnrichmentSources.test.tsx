@@ -1203,6 +1203,62 @@ describe("ENRICHMENT-008 diagnostics, translated reasons, and in-place actions",
     expect(screen.queryByText("Why not linked?")).not.toBeInTheDocument();
   });
 
+  it("does not describe disabled Kew as the fallback for an unplaced WFO name", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonResponse({
+        identity_id: "id-disabled-kew",
+        species_level: false,
+        online_pending: false,
+        sources: [
+          {
+            key: "wfo",
+            kind: "local",
+            fills: ["taxonomy"],
+            enabled: true,
+            availability: "ready",
+            excluded: false,
+            pending: false,
+            status: "not_found",
+            reason_code: "wfo_status_unplaced",
+            reason: null,
+            checked_at: null,
+          },
+          {
+            key: "wcvp",
+            kind: "local",
+            fills: ["native_range", "profile"],
+            enabled: false,
+            availability: "ready",
+            excluded: false,
+            pending: false,
+            status: "linked",
+            reason_code: null,
+            reason: null,
+            checked_at: null,
+          },
+        ],
+      }),
+    );
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-disabled-kew"
+        csrfToken="csrf-1"
+        onChanged={vi.fn()}
+        onOpenWfoReview={vi.fn()}
+      />,
+      { owner: true, demo_readonly: false },
+    );
+    expect(
+      await screen.findByText(
+        "World Flora Online has not decided yet if this name is accepted, so there is nothing to link.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Florabase uses Kew's data instead/)).toBeNull();
+    expect(
+      screen.queryByText(/Found directly at Kew, because World Flora Online/),
+    ).toBeNull();
+  });
+
   it("shows dynamic Kew fallback copy and zero Needs attention when WFO is unplaced and Kew is linked", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       jsonResponse({
