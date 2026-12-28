@@ -21,6 +21,11 @@ to know.
   Pause, resume, change or stop it there. In the Android app routines need a server with this release.
 - **Prune and Treat** are new kinds of activity. Water, Fertilize, Prune and Treat can write to the Journal when you
   mark them done, also for every current plant and group of a location. Settings → Recording defaults turns this off.
+- **Move, sow and count without a connection.** In the Android app, moves, new sowings and germination counts now wait
+  on the phone and are sent once when Florabase reconnects. A waiting move shows the new place, and a waiting sowing or
+  count can be corrected. If something changed meanwhile, for example a plant was moved elsewhere or that day already
+  has a count, you decide under **Waiting to send**. The quantity left in a seed lot is not changed by a sowing
+  recorded this way. This needs a server with this release.
 
 ### Changed
 

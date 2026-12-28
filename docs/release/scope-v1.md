@@ -59,8 +59,8 @@ From 1.0.0 onward, within the 1.x series:
   boundary and may change.
 - Multi-user.
 - Offline editing of everything. The Android app reads the whole collection offline and queues journal
-  entries, care, completed activities and field captures (first stage, beta.19). Moves, sowings and
-  germination counts are planned for beta.20; other edits need the server.
+  entries, care, completed activities and field captures (first stage, beta.19), and from beta.20 also moves, new
+  sowings and germination counts; other edits need the server.
 - Built for architectures other than `linux/amd64` and `linux/arm64`. Only `linux/amd64` is certified on a
   real host; the `linux/arm64` images (`MULTIARCH-002`) are tested with every release and may be cut from 1.0.
 - A certified source-build or controller-bundle deployment.
