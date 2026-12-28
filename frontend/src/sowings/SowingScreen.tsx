@@ -11,7 +11,6 @@ import { keepAfterFailedRead } from "../components/async/asyncState";
 import { useAsyncResource } from "../components/async/useAsyncResource";
 import { readDirectoryPresentation } from "../components/directoryPresentation";
 import { PageFrame } from "../components/PageFrame";
-import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
   useContext,
   useEffect,
@@ -46,17 +45,22 @@ import {
   DirectoryTools,
 } from "../components/DirectoryTools";
 import { EditWorkspace } from "../components/EditWorkspace";
-import { Field } from "../components/form/Field";
 import { FormLayout } from "../components/form/FormLayout";
 import {
   collectErrors,
   formErrorsFrom,
   type FormError,
 } from "../components/form/formErrors";
-import { sowingFieldErrors } from "./sowingForm";
+import {
+  blankForm,
+  formFrom,
+  lifecycleLabels,
+  payloadFrom,
+  sowingFormErrors,
+  type SowingFormState,
+} from "./sowingForm";
 import {
   RecordIdentities,
-  useIdentityNames,
   useRecordName,
 } from "../components/recordPresentation";
 import { BotanicalName } from "../components/ReferenceUI";
@@ -100,7 +104,11 @@ import {
   RecordLocationLink,
   WaitingMoveBadge,
 } from "../offline-actions/WaitingMovePlace";
-import { SowingFormSections } from "./SowingFormFields";
+import {
+  SowingFormSections,
+  SowingOutcomeFields,
+  SowingSeedLotField,
+} from "./SowingFormFields";
 
 import {
   ApiError,
@@ -138,7 +146,7 @@ import { listLocations, type LocationResponse } from "../locations/api";
 import { PhotosSection } from "../photos/PhotosSection";
 import { usePhotoCount } from "../photos/usePhotoCount";
 import { daysLabel, daysSince } from "../components/keyFactValues";
-import { listSeedLots, type SeedLotResponse } from "../seed-lots/api";
+import { listSeedLots } from "../seed-lots/api";
 import { hasDateDraft } from "../seed-lots/dateControls";
 import {
   createSowing,
@@ -150,9 +158,7 @@ import {
   sowingErrorSpec,
   updateSowing,
   type PartialDate,
-  type SowingCreate,
   type SowingGerminationDetail,
-  type SowingLifecycle,
   type SowingPropagationSummary,
   type SowingResponse,
 } from "./api";
@@ -178,112 +184,8 @@ type SaveState =
   | { status: "saving" }
   | { status: "success"; message: string }
   | { status: "error"; errors: FormError[] };
-type QuantityKind = "unknown" | "seed_count" | "weight";
-
 interface References {
   locations: LocationResponse[];
-}
-
-interface FormState {
-  seedLotId: string;
-  label: string;
-  sowingDate: PartialDate | null;
-  quantityKind: QuantityKind;
-  quantityValue: string;
-  quantityUnit: "g" | "mg";
-  quantityApproximate: boolean;
-  germinatedCount: string;
-  locationId: string;
-  substrate: string;
-  methodContainer: string;
-  pretreatment: string;
-  temperatureMinC: string;
-  temperatureMaxC: string;
-  environment: string;
-  lifecycle: SowingLifecycle;
-  notes: string;
-}
-
-const lifecycleLabels: Record<SowingLifecycle, string> = {
-  active: t("sowingScreen.active"),
-  reversed: t("sowingScreen.reversed"),
-  completed: t("sowingScreen.completed"),
-  failed: t("sowingScreen.failed"),
-  abandoned: t("sowingScreen.abandoned"),
-};
-
-function blankForm(): FormState {
-  return {
-    seedLotId: "",
-    label: "",
-    sowingDate: null,
-    quantityKind: "unknown",
-    quantityValue: "",
-    quantityUnit: "g",
-    quantityApproximate: false,
-    germinatedCount: "",
-    locationId: "",
-    substrate: "",
-    methodContainer: "",
-    pretreatment: "",
-    temperatureMinC: "",
-    temperatureMaxC: "",
-    environment: "",
-    lifecycle: "active",
-    notes: "",
-  };
-}
-
-function formFrom(sowing: SowingResponse): FormState {
-  return {
-    seedLotId: sowing.seed_lot_id,
-    label: sowing.label ?? "",
-    sowingDate: sowing.sowing_date,
-    quantityKind: sowing.quantity?.kind ?? "unknown",
-    quantityValue: sowing.quantity?.value ?? "",
-    quantityUnit:
-      sowing.quantity?.kind === "weight" ? (sowing.quantity.unit ?? "g") : "g",
-    quantityApproximate: sowing.quantity?.is_approximate ?? false,
-    germinatedCount:
-      sowing.germinated_count === null ? "" : String(sowing.germinated_count),
-    locationId: sowing.location_id ?? "",
-    substrate: sowing.substrate ?? "",
-    methodContainer: sowing.method_container ?? "",
-    pretreatment: sowing.pretreatment ?? "",
-    temperatureMinC: sowing.temperature_min_c ?? "",
-    temperatureMaxC: sowing.temperature_max_c ?? "",
-    environment: sowing.environment ?? "",
-    lifecycle: sowing.lifecycle,
-    notes: sowing.notes ?? "",
-  };
-}
-
-function payloadFrom(form: FormState): SowingCreate {
-  return {
-    seed_lot_id: form.seedLotId,
-    label: form.label || null,
-    sowing_date: form.sowingDate,
-    quantity:
-      form.quantityKind === "unknown"
-        ? null
-        : {
-            kind: form.quantityKind,
-            value: form.quantityValue,
-            unit: form.quantityKind === "weight" ? form.quantityUnit : null,
-            is_approximate: form.quantityApproximate,
-          },
-    germinated_count:
-      form.germinatedCount === "" ? null : Number(form.germinatedCount),
-    location_id: form.locationId || null,
-    substrate: form.substrate || null,
-    method_container: form.methodContainer || null,
-    pretreatment: form.pretreatment || null,
-    temperature_min_c: form.temperatureMinC || null,
-    temperature_max_c: form.temperatureMaxC || null,
-    environment: form.environment || null,
-    lifecycle: form.lifecycle,
-    notes: form.notes || null,
-  };
 }
 
 function dateLabel(date: PartialDate | null): string {
@@ -359,12 +261,6 @@ function GerminationProgress({ sowing }: { sowing: SowingResponse }) {
       )}
     </span>
   );
-}
-
-function seedLotLabel(lot: SeedLotResponse): string {
-  const detail = lot.label ? ` · ${lot.label}` : "";
-  const lifecycle = lot.lifecycle === "active" ? "" : ` · ${lot.lifecycle}`;
-  return `${lot.botanical_identity.display_label}${detail}${lifecycle}`;
 }
 
 function Detail({
@@ -1064,7 +960,6 @@ export function SowingScreen({
   const presentation = useDirectoryPresentation("sowings");
   const directoryList = useRef<HTMLUListElement>(null);
   const identities = useContext(RecordIdentities);
-  const identityNames = useIdentityNames();
   const DirectoryItem =
     presentation.view === "gallery" ? DirectoryCard : DirectoryRow;
   const auth = useAuth();
@@ -1097,7 +992,7 @@ export function SowingScreen({
   const [reversalOpen, setReversalOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [locationCorrection, setLocationCorrection] = useState(false);
-  const [form, setForm] = useState<FormState>(blankForm);
+  const [form, setForm] = useState<SowingFormState>(blankForm);
   const [formResetVersion, setFormResetVersion] = useState(0);
   const formElement = useRef<HTMLFormElement>(null);
   const addAnother = useRef(false);
@@ -1522,36 +1417,11 @@ export function SowingScreen({
     }, 0);
   }
 
-  function updateForm<K extends keyof FormState>(key: K, value: FormState[K]) {
+  function updateForm<K extends keyof SowingFormState>(
+    key: K,
+    value: SowingFormState[K],
+  ) {
     setForm((current) => ({ ...current, [key]: value }));
-  }
-
-  function validate(): FormError[] {
-    const errors = sowingFieldErrors(form);
-    const germinated = Number(form.germinatedCount);
-    if (!form.seedLotId)
-      errors.push({
-        field: "seed_lot_id",
-        message: t("sowingScreen.chooseASeedlot"),
-      });
-    if (form.germinatedCount !== "") {
-      if (!Number.isInteger(germinated) || germinated < 0)
-        errors.push({
-          field: "germinated_count",
-          message: t("sowingScreen.germinatedCountMustBeZero"),
-        });
-      else if (
-        form.quantityKind === "seed_count" &&
-        !form.quantityApproximate &&
-        form.quantityValue !== "" &&
-        germinated > Number(form.quantityValue)
-      )
-        errors.push({
-          field: "germinated_count",
-          message: t("sowingScreen.germinatedCountCannotExceedAn"),
-        });
-    }
-    return errors;
   }
 
   async function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
@@ -1559,7 +1429,7 @@ export function SowingScreen({
     const another = addAnother.current;
     addAnother.current = false;
     if (pending) return;
-    const errors = collectErrors(event.currentTarget, validate());
+    const errors = collectErrors(event.currentTarget, sowingFormErrors(form));
     if (errors.length) {
       setSave({ status: "error", errors });
       return;
@@ -1632,15 +1502,6 @@ export function SowingScreen({
         });
     }
   }
-
-  const activeSeedLots = seedLotChoices.filter(
-    (lot) => lot.lifecycle === "active",
-  );
-  const inactiveSeedLots = seedLotChoices.filter(
-    (lot) =>
-      lot.lifecycle !== "active" &&
-      (lot.lifecycle !== "reversed" || lot.id === selected?.seed_lot_id),
-  );
 
   const formNode = editing ? (
     <FormLayout
@@ -1789,119 +1650,27 @@ export function SowingScreen({
             : undefined
         }
         source={
-          <ReferencePicker
-            id="sowing-seed-lot"
-            name="seed_lot_id"
-            label={t("sowingScreen.seedLotTerm")}
-            required
-            help={t("sowingScreen.oneSourceSeedlotHistoricalLots")}
-            placeholder={t("sowingScreen.chooseASeedLot")}
-            disabled={pending}
+          <SowingSeedLotField
+            seedLots={seedLotChoices}
             choicesState={{
               status: seedLots.state.status,
               retry: seedLots.reload,
             }}
-            choices={[...activeSeedLots, ...inactiveSeedLots].map((lot) => ({
-              id: lot.id,
-              label: seedLotLabel(lot),
-              ...identityNames(lot.botanical_identity_id, seedLotLabel(lot)),
-            }))}
+            currentId={selected?.seed_lot_id}
             value={form.seedLotId}
+            disabled={pending}
             onChange={(id) => {
               updateForm("seedLotId", id);
             }}
           />
         }
         outcome={
-          <>
-            <Field
-              name="germinated_count"
-              id="germinated-count"
-              label={t("sowingScreen.germinatedCount")}
-              help={t("sowingScreen.use0WhenNoneGerminated")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  inputMode="numeric"
-                  value={form.germinatedCount}
-                  disabled={pending}
-                  onChange={(event) => {
-                    updateForm("germinatedCount", event.currentTarget.value);
-                  }}
-                />
-              )}
-            </Field>
-            <Field
-              name="lifecycle"
-              id="sowing-lifecycle"
-              label={t("sowingScreen.lifecycle")}
-            >
-              {(control) => (
-                <select
-                  {...control}
-                  value={form.lifecycle}
-                  disabled={pending}
-                  onChange={(event) => {
-                    updateForm(
-                      "lifecycle",
-                      event.currentTarget.value as SowingLifecycle,
-                    );
-                  }}
-                >
-                  {(Object.keys(lifecycleLabels) as SowingLifecycle[])
-                    .filter(
-                      (value) =>
-                        value !== "reversed" ||
-                        selected?.lifecycle === "reversed",
-                    )
-                    .map((value) => (
-                      <option key={value} value={value}>
-                        {lifecycleLabels[value]}
-                      </option>
-                    ))}
-                </select>
-              )}
-            </Field>
-            {form.lifecycle === "completed" && (
-              <div
-                className="completion-outcome field--full"
-                aria-live="polite"
-              >
-                <h4>{t("sowingScreen.finalSowingOutcome")}</h4>
-                {form.quantityKind === "seed_count" &&
-                !form.quantityApproximate &&
-                form.quantityValue !== "" &&
-                form.germinatedCount !== "" &&
-                Number(form.germinatedCount) <= Number(form.quantityValue) ? (
-                  <dl>
-                    <div>
-                      <dt>{t("sowingScreen.sown")}</dt>
-                      <dd>{form.quantityValue}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("sowingScreen.germinatedCapitalized")}</dt>
-                      <dd>{form.germinatedCount}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("sowingScreen.notGerminated")}</dt>
-                      <dd>
-                        {String(
-                          Number(form.quantityValue) -
-                            Number(form.germinatedCount),
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
-                ) : (
-                  <p>{t("sowingScreen.theExactNonGerminatedRemainder")}</p>
-                )}
-                <p className="field-help">
-                  {t("sowingScreen.reviewTheGerminatedCountAbove")}
-                </p>
-              </div>
-            )}
-          </>
+          <SowingOutcomeFields
+            form={form}
+            updateForm={updateForm}
+            pending={pending}
+            reversed={selected?.lifecycle === "reversed"}
+          />
         }
       />
     </FormLayout>
