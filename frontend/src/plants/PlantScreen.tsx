@@ -3987,7 +3987,6 @@ export function PlantScreen({
                     <DirectoryRecords
                       view={presentation.view}
                       label={t("plantScreen.plantsCollection")}
-                      photoTitles={presentation.view === "gallery"}
                       listRef={directoryList}
                     >
                       {visible.map((record, bulkIndex) => {

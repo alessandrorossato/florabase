@@ -4308,6 +4308,22 @@
       "status": "implemented"
     },
     {
+      "id": "UI-POLISH-010",
+      "category": "ui",
+      "description": "Full-bleed 4:3 cover-cropped gallery photos across Seeds, Sowings, Cuttings, Plants, Suppliers and Orders (with a lower plate where no photo exists and identity covers for Cuttings), and the Florabase mark at the top left of the phone header; no migration",
+      "acceptance_criteria": [
+        "In every gallery card across Seeds, Sowings, Cuttings, Plants, Suppliers and Orders, photos fill the full 4:3 plate edge to edge with object-fit: cover and no inner frame or padding; the record page and photo viewer remain uncropped",
+        "Gallery cards in a row share one plate height, clamp titles to at most two lines, and align their menu buttons without large empty space below text; cards without photos keep the 4:3 calm-icon plate in photo-capable directories and use a lower plate in photo-free directories (Orders)",
+        "Cuttings directory cards render their botanical identity cover through RecordVisual without per-card requests, preserving accessible names and source notes; bulk selection checkboxes remain readable over light and dark photos; dead per-directory gallery CSS overrides (photo-titles, Cuttings, uncropped mat) are removed",
+        "The phone header shows the decorative Florabase mark (florabase-192.png, 28 px, alt=\"\", not interactive) before the page title on the left, vertically centred 8 px from the edge, keeping the 52 px header height, 44 px buttons, full \"Collection\" title at 320 px, and unchanged desktop sidebar"
+      ],
+      "dependencies": [
+        "UI-POLISH-009"
+      ],
+      "priority": "P2",
+      "status": "verified"
+    },
+    {
       "id": "UX-COPY-001",
       "category": "ui",
       "description": "Copy sweep: \"record\" only as a verb, one name per concept (Journal entry), ICU plurals and catalogued workspace-home units, matching tab labels and headings, no stray separators; no migration",

@@ -10,6 +10,22 @@
 - Browser review in an isolated UAT instance confirmed the empty state, an unlinked row, conditional origin fields and scrolling of the expanded form. The exact 1366×768 layout and operator visual acceptance remain to be confirmed. UAT was stopped with its data preserved.
 - `ACQUISITION-003` is proposed as `best-effort` for operator review. Canonical verification is run against the frozen tree.
 
+## 2026-12-28 — `UI-POLISH-010`: gallery photos and the phone mark
+
+- Shared gallery cards use centred, full-bleed 4:3 photos and aligned actions. Orders use a lower icon plate.
+  Cuttings use the identity cover in Gallery and retain the original list icon.
+- The phone header shows the decorative Florabase mark at the left before the page title. No migration.
+- Saved Chromium measurements cover 1440, 1024, 768, 390 and 320 px with square, wide, tall and small
+  images. The revised 320 and 390 px header was checked in Chromium in light and dark modes.
+  The 28 px mark sits 8 px from the left edge, the header is 52 px high, the controls are 44 px,
+  and Collection remains visible at 320 px. The operator accepted the appearance.
+- Focused Cuttings and shell tests passed (113 tests). Earlier logs record passing frontend, lint,
+  formatting, typing, API, documentation and workflow checks before the final UI corrections.
+  `make doc-links` passed. The isolated showcase UAT was removed after review.
+  The canonical product-frontend gate passed formatting, lint, typing, API drift, all frontend tests
+  (2,759 passed, 12 skipped) and the production build. Feature status is verified. Operator delivery remains pending.
+
+
 ## 2026-12-28 — Batch `beta20-e`: offline moves, sowings and counts, easier species maps
 
 - Fifth beta.20 batch from main `c63b5337`: `feat/maps-identity-001-2`, and `feat/offline-actions-germination-2`, which

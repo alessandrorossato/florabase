@@ -1248,3 +1248,49 @@ test.each([false, true])(
     ).toBeNull();
   },
 );
+
+test("UI-POLISH-010: cuttings gallery shows botanical identity covers via RecordVisual without per-card requests", async () => {
+  const fetch = vi.fn((path: string) => {
+    if (path.startsWith("/api/v1/vegetative-lots?"))
+      return Promise.resolve(json([lot]));
+    if (path === "/api/v1/locations") return Promise.resolve(json([]));
+    return Promise.resolve(json([]));
+  });
+  vi.stubGlobal("fetch", fetch);
+  const { RecordIdentities } =
+    await import("../../components/recordPresentation");
+  const coverIdentity = {
+    id: lot.botanical_identity_id,
+    display_label: "Rosemary",
+    scientific_name: "Salvia rosmarinus",
+    common_name: "Rosemary",
+    cultivar_name: null,
+    compact_cover_kind: "local" as const,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  };
+  render(
+    <AuthContext.Provider value={auth}>
+      <RecordIdentities.Provider
+        value={new Map([[coverIdentity.id, coverIdentity]])}
+      >
+        <Cuttings />
+      </RecordIdentities.Provider>
+    </AuthContext.Provider>,
+  );
+  const user = userEvent.setup();
+  await screen.findByRole("link", { name: /Bench cuttings/ });
+  await user.click(screen.getByRole("button", { name: "Gallery" }));
+  const cardVisual = document.querySelector(
+    ".ui-directory-card .record-visual--cutting",
+  );
+  expect(cardVisual).not.toBeNull();
+  expect(cardVisual).toHaveAttribute(
+    "title",
+    "Botanical identity cover · reference",
+  );
+  const requestedPaths = fetch.mock.calls.map(([url]) => url);
+  expect(
+    requestedPaths.filter((url) => url.includes("/vegetative-lots/")),
+  ).toHaveLength(0);
+});

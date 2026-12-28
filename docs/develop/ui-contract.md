@@ -351,14 +351,24 @@ Every page of the Settings workspace is built from the parts in `frontend/src/se
 - **Accessibility**: AA contrast, semantic heading order, visible focus (`--focus-ring-width` /
   `--focus-ring-offset`), `>= 44px` touch targets at `<= 48rem` or coarse pointers, no horizontal
   overflow at `360px`, and `prefers-reduced-motion` / `forced-colors` in `@layer utilities`.
-- **Directories (`final-interaction-correction`)**: normal row activation opens dedicated Details
-  (bulk selection selects instead); direct bordered Details and eligible Edit icon actions plus
-  contextual `Create or record` overflow; `LifecycleStatus` owns compact textual chips; no idle
-  Quick Preview column.
+- **Directories (`final-interaction-correction`, `UI-POLISH-010`)**: normal row activation opens
+  dedicated Details (bulk selection selects instead); contextual `Create or record` overflow;
+  `LifecycleStatus` owns compact textual chips; no idle Quick Preview column. In gallery view,
+  every photo-capable directory (Seeds, Sowings, Cuttings, Plants, Suppliers) shares one card rule:
+  a full-bleed `4:3` top plate (`object-fit: cover`, centred, no inner frame or padding) or the
+  same `4:3` calm-icon plate when a card has no photo, titles clamped to at most two lines, bottom-aligned
+  action menus, and bordered bulk checkboxes (`--surface` + `--border-strong`) that stay readable
+  over light and dark photos. Photo-free directories (Orders) pass `noPhotos` to `DirectoryRecords`
+  for a lower (`4.5rem`) icon plate. Record detail pages and the photo viewer still show uncropped
+  photos.
 - **Navigation and appearance**: primary workspaces are Today (Overview), Collection, Activity,
   Explore, and Settings; Collection's pages come in three groups (What you have, Where it is, Where it
-  came from). The phone bar holds the first four with Record in the centre, and the header's person
-  button opens `#/you` (You and this app). `WorkspaceHome` puts links before totals up to 75rem and
+  came from). The phone bar holds the first four with Record in the centre, and the phone header
+  shows the decorative Florabase mark
+  (`/icons/florabase-192.png`, `28px`, `alt=""`, not a link or button) at the left before the page title,
+  followed by Search, Scan and the person button (`#/you`). The mark is vertically centred `8px` from
+  the edge while preserving the `52px` header height and `44px` touch targets (desktop keeps the mark
+  in the sidebar only). `WorkspaceHome` puts links before totals up to 75rem and
   totals first above it, in DOM order. The side panel starts closed from 48.01 to 75rem. The side
   panel, `#/you` and Settings → Appearance share one System / Light / Dark segmented control; Settings
   adds the independent Botanical / Herbarium / Mineral palette radios. The side panel shows only the

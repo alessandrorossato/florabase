@@ -41,23 +41,6 @@
   .app-content .cuttings-directory .ui-directory-card .ui-record-content {
     grid-template-columns: minmax(0, 1fr);
   }
-  .app-content .cuttings-directory .ui-directory-card .ui-record-visual {
-    width: auto;
-    height: auto;
-    aspect-ratio: 1 / 1;
-    margin: var(--space-2) var(--space-2) 0;
-  }
-  .app-content
-    .cuttings-directory
-    .ui-directory-records--gallery
-    > .ui-directory-card {
-    width: 100%;
-    max-inline-size: 24rem;
-  }
-  .app-content .cuttings-directory .ui-directory-card .ui-record-visual svg {
-    width: 2rem;
-    height: 2rem;
-  }
   @media (max-width: 48rem) {
     .app-content .cuttings-directory .ui-record-content {
       grid-template-columns: 3rem minmax(0, 1fr);
