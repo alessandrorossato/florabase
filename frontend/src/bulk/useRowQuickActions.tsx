@@ -2,7 +2,10 @@ import { useState, type ReactNode } from "react";
 
 import { useAuth } from "../auth/context";
 import { useLookOnly } from "../components/lookOnly";
-import { useActionSaver } from "../offline-actions/useActions";
+import {
+  useActionSaver,
+  useMaterialActionSaver,
+} from "../offline-actions/useActions";
 import { SwipeActions, type SwipeAction } from "../components/SwipeActions";
 import { getT } from "../i18n";
 import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
@@ -41,6 +44,7 @@ export function useRowQuickActions({
     state.status === "authenticated" && !state.session.demo_readonly;
   const lookOnly = useLookOnly();
   const canQueue = useActionSaver() !== null;
+  const canQueueMaterial = useMaterialActionSaver() !== null;
   const start = (kind: "care" | "move", choice: BulkChoice) => () => {
     setCareResult(null);
     setTask({ kind, choice });
@@ -52,10 +56,14 @@ export function useRowQuickActions({
   return {
     rowActions: (choice) => {
       if (selecting || !choice.eligible) return null;
-      if (!canWrite && !(lookOnly && canQueue && careRecord(choice)))
-        return null;
+      const canCare =
+        Boolean(careRecord(choice)) && (canWrite || (lookOnly && canQueue));
+      const canMove =
+        canWrite ||
+        (lookOnly && canQueueMaterial && choice.locationId !== undefined);
+      if (!canCare && !canMove) return null;
       const actions: SwipeAction[] = [
-        ...(careRecord(choice)
+        ...(canCare
           ? [
               {
                 label: t("rowActions.logCare"),
@@ -64,7 +72,7 @@ export function useRowQuickActions({
               },
             ]
           : []),
-        ...(canWrite
+        ...(canMove
           ? [
               {
                 label: t("rowActions.move"),
@@ -98,7 +106,15 @@ export function useRowQuickActions({
         )}
         {task?.kind === "move" && (
           <MoveDialog
-            targets={[{ kind: task.choice.kind, id: task.choice.id }]}
+            targets={[
+              {
+                kind: task.choice.kind,
+                id: task.choice.id,
+                label: task.choice.label,
+                locationId: task.choice.locationId,
+                locationLabel: task.choice.locationLabel,
+              },
+            ]}
             onCancel={close}
             onDone={(result) => {
               close();

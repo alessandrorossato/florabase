@@ -40,6 +40,10 @@ import {
 } from "../../components/WorkspaceUI";
 import { BulkCheckbox, BulkSelect, BulkToolbar } from "../../bulk/BulkLocation";
 import { useBulkSelection, type BulkChoice } from "../../bulk/useBulkSelection";
+import {
+  effectiveMoveLocation,
+  useWaitingMoves,
+} from "../../offline-actions/useActions";
 import { useDirectoryPresentation } from "../../components/directoryPresentation";
 import { useCollectionPageReturnFocus } from "../../components/useCollectionPageReturnFocus";
 import { useRecordName } from "../../components/recordPresentation";
@@ -200,15 +204,32 @@ function CuttingsDirectory({
         })
       : rootingLabel(item);
   }
+  const waitingMoves = useWaitingMoves();
+  const locationPathById = new Map(
+    locations.state === "ready"
+      ? locations.value.map((loc) => [loc.id, loc.display_path])
+      : [],
+  );
   // MOVE-001: cuttings lots join the shared bulk Move selection (attempts are not material).
   const bulkChoices: BulkChoice[] =
     surface === "lots"
-      ? rows.filter(isLot).map((item) => ({
-          kind: "vegetative_lot" as const,
-          id: item.id,
-          label: t("cuttings.cuttingsLot", { label: label(item) }),
-          eligible: item.lifecycle === "active",
-        }))
+      ? rows.filter(isLot).map((item) => {
+          const effective = effectiveMoveLocation(
+            waitingMoves,
+            "vegetative_lot",
+            item.id,
+            item.location_id ?? null,
+            item.location_id ? (locationPathById.get(item.location_id) ?? null) : null,
+          );
+          return {
+            kind: "vegetative_lot" as const,
+            id: item.id,
+            label: t("cuttings.cuttingsLot", { label: label(item) }),
+            eligible: item.lifecycle === "active",
+            locationId: effective.locationId,
+            locationLabel: effective.locationLabel,
+          };
+        })
       : [];
   const bulk = useBulkSelection(
     JSON.stringify(selectedFilters) + String(offset) + String(sourceId),

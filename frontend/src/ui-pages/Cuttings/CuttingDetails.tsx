@@ -53,6 +53,12 @@ import { ReidentifyDialog } from "../../identifications/ReidentifyDialog";
 import type { LocationResponse } from "../../locations/api";
 import { ReadOnlyLocationField } from "../../move/LocationField";
 import { MoveDialog } from "../../move/MoveDialog";
+import {
+  effectiveMoveLocation,
+  useMaterialActionSaver,
+  useWaitingMoves,
+} from "../../offline-actions/useActions";
+import { RecordLocationLink } from "../../offline-actions/WaitingMovePlace";
 import { MoveHistoryCard } from "../../move/MoveHistoryCard";
 import type { IdentificationQualifier } from "../../identifications/api";
 import { formatQualifiedName } from "../../identifications/format";
@@ -298,6 +304,7 @@ export function LotPage({
   const unsavedGuard = useUnsavedChangesGuard({
     title: t("cuttingDetails.discardUnsavedChanges"),
   });
+  const waitingMoves = useWaitingMoves();
   const [identificationVersion, setIdentificationVersion] = useState(0);
   const lot = data.state === "ready" ? data.value : undefined;
   const editRoute = useEditRoute({
@@ -447,15 +454,35 @@ export function LotPage({
           }}
         />
       )}
-      {lot && dialog === "move" && lot.lifecycle === "active" && (
-        <MoveDialog
-          targets={[{ kind: "vegetative_lot", id: lot.id }]}
-          onDone={(result) => {
-            setDialog(undefined);
-            if (result) retry();
-          }}
-        />
-      )}
+      {lot &&
+        dialog === "move" &&
+        lot.lifecycle === "active" &&
+        (() => {
+          const effective = effectiveMoveLocation(
+            waitingMoves,
+            "vegetative_lot",
+            lot.id,
+            lot.location_id ?? null,
+            null,
+          );
+          return (
+            <MoveDialog
+              targets={[
+                {
+                  kind: "vegetative_lot",
+                  id: lot.id,
+                  label: lot.label ?? t("cuttingDetails.unlabelledVegetativeLot"),
+                  locationId: effective.locationId,
+                  locationLabel: effective.locationLabel,
+                },
+              ]}
+              onDone={(result) => {
+                setDialog(undefined);
+                if (result) retry();
+              }}
+            />
+          );
+        })()}
       {lot && dialog === "start" && (
         <StartDialog
           lot={lot}
@@ -521,6 +548,7 @@ function LotRecord({
   const photoCount = usePhotoCount("vegetative_lot", id, tab);
   const hasPhoto = Boolean(photos.own ?? photos.inherited.some(Boolean));
 
+  const canQueueMaterial = useMaterialActionSaver() !== null;
   const menuActions: RecordActionItem[] = [
     ...(lot.lifecycle === "active"
       ? [
@@ -528,6 +556,7 @@ function LotRecord({
             id: "move",
             label: t("cuttingDetails.move"),
             onSelect: onMove,
+            offlineAvailable: canQueueMaterial,
           },
         ]
       : []),
@@ -621,11 +650,13 @@ function LotRecord({
           </LifecycleStatus>
         }
         location={
-          lot.location_id ? (
-            <a href={`#/locations/${lot.location_id}`}>
-              {t("cuttingDetails.openHoldingLocation")}
-            </a>
-          ) : undefined
+          <RecordLocationLink
+            kind="vegetative_lot"
+            id={lot.id}
+            locationId={lot.location_id ?? null}
+            locationLabel={null}
+            fallbackLabel={t("cuttingDetails.openHoldingLocation")}
+          />
         }
         primaryAction={
           lot.lifecycle === "active" ? (

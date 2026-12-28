@@ -35,8 +35,9 @@ offline use comes before 1.0. This is its first stage.
    it is, and notes written with it can be added as a journal entry. Care skips plants that are gone or no
    longer active and says which. An activity now about another plant, or a deleted plant, waits under
    **Waiting to send** for the owner to decide.
-6. **Only what can be sent safely is offered.** Editing, moving, sowing, deleting and entries that change
-   a plant's status need the server. Moves, sowings and germination counts are the next stage.
+6. **Only what can be sent safely is offered.** Editing, deleting and entries that change a
+   plant's status need the server. Moves, sowings and germination counts extend this decision in
+   [ADR 0031](0031-offline-moves-sowings-germination.md).
 
 ## Consequences
 

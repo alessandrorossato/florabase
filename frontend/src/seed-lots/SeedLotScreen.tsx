@@ -87,6 +87,15 @@ import { ReadOnlyLocationField } from "../move/LocationField";
 import { MoveDialog } from "../move/MoveDialog";
 import { locationEdit } from "../move/api";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
+import {
+  effectiveMoveLocation,
+  useMaterialActionSaver,
+  useWaitingMoves,
+} from "../offline-actions/useActions";
+import {
+  RecordLocationLink,
+  WaitingMoveBadge,
+} from "../offline-actions/WaitingMovePlace";
 import { formatQualifiedName } from "../identifications/format";
 import { OrderPicker } from "../orders/OrderPicker";
 import { PurchaseContextDialog } from "../orders/PurchaseContext";
@@ -654,6 +663,7 @@ function Detail({
     replaceTabInHash(next, "overview");
   };
 
+  const canQueueMaterial = useMaterialActionSaver() !== null;
   const lotTitle = recordName(lot, t("seedLotScreen.unlabelledSeedLot"));
   const menuActions: RecordActionItem[] = [
     ...(onMove && lot.lifecycle === "active"
@@ -662,6 +672,7 @@ function Detail({
             id: "move",
             label: t("seedLotScreen.move"),
             onSelect: onMove,
+            offlineAvailable: canQueueMaterial,
           },
         ]
       : []),
@@ -789,11 +800,12 @@ function Detail({
           </LifecycleStatus>
         }
         location={
-          lot.location ? (
-            <a href={`#/locations/${lot.location.id}`}>
-              {lot.location.display_path}
-            </a>
-          ) : undefined
+          <RecordLocationLink
+            kind="seed_lot"
+            id={lot.id}
+            locationId={lot.location_id}
+            locationLabel={lot.location?.display_path ?? null}
+          />
         }
         primaryAction={
           lot.lifecycle === "active" ? (
@@ -1598,15 +1610,27 @@ export function SeedLotScreen({
     ordered,
     JSON.stringify(view.state) + ordered.map((record) => record.id).join(","),
   );
+  const waitingMoves = useWaitingMoves();
   const visible = pagination.visible;
-  const bulkChoices = visible.map((lot) => ({
-    kind: "seed_lot" as const,
-    id: lot.id,
-    label: t("seedLotScreen.seedLotRecordName", {
-      recordName: recordName(lot, t("seedLotScreen.unlabelledSeedLot")),
-    }),
-    eligible: lot.lifecycle === "active",
-  }));
+  const bulkChoices = visible.map((lot) => {
+    const effective = effectiveMoveLocation(
+      waitingMoves,
+      "seed_lot",
+      lot.id,
+      lot.location_id,
+      lot.location?.display_path ?? null,
+    );
+    return {
+      kind: "seed_lot" as const,
+      id: lot.id,
+      label: t("seedLotScreen.seedLotRecordName", {
+        recordName: recordName(lot, t("seedLotScreen.unlabelledSeedLot")),
+      }),
+      eligible: lot.lifecycle === "active",
+      locationId: effective.locationId,
+      locationLabel: effective.locationLabel,
+    };
+  });
   const bulk = useBulkSelection(
     JSON.stringify(view.state) + String(initialId) + String(editing),
     bulkChoices,
@@ -3042,6 +3066,7 @@ export function SeedLotScreen({
                                     {t("seedLotScreen.recordedQuantity")}
                                   </small>
                                 )}
+                                <WaitingMoveBadge kind="seed_lot" id={lot.id} />
                               </>
                             }
                             status={
@@ -3282,9 +3307,30 @@ export function SeedLotScreen({
           {editor}
           {unsavedGuard.dialog}
           {contextDismissal.discardDialog}
-          {moveOpen && selected && (
-            <MoveDialog
-              targets={[{ kind: "seed_lot", id: selected.id }]}
+          {moveOpen &&
+            selected &&
+            (() => {
+              const effective = effectiveMoveLocation(
+                waitingMoves,
+                "seed_lot",
+                selected.id,
+                selected.location_id,
+                selected.location?.display_path ?? null,
+              );
+              return (
+                <MoveDialog
+                  targets={[
+                    {
+                      kind: "seed_lot",
+                      id: selected.id,
+                      label: recordName(
+                        selected,
+                        t("seedLotScreen.unlabelledSeedLot"),
+                      ),
+                      locationId: effective.locationId,
+                      locationLabel: effective.locationLabel,
+                    },
+                  ]}
               onDone={(result) => {
                 setMoveOpen(false);
                 if (!result) return;
@@ -3309,7 +3355,8 @@ export function SeedLotScreen({
                   });
               }}
             />
-          )}
+              );
+            })()}
           {reidentifyOpen && selected && (
             <ReidentifyDialog
               kind="seed_lot"

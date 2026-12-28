@@ -18,10 +18,14 @@ import {
   formErrorsFrom,
   type FormError,
 } from "../components/form/formErrors";
+import { useLookOnly } from "../components/lookOnly";
 import { TaskDialog } from "../components/TaskDialog";
 import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import { OccurrenceDateChoice } from "../events/OccurrenceDateChoice";
+import { newIdempotencyKey } from "../field-capture/api";
 import { listLocations, type LocationResponse } from "../locations/api";
+import type { MoveActionRecord } from "../offline-actions/api";
+import { useMaterialActionSaver } from "../offline-actions/useActions";
 import { localDay } from "../schedule/calendar";
 import type { PartialDate } from "../seed-lots/api";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
@@ -37,7 +41,9 @@ import {
 import { hasDateDraft } from "../seed-lots/dateControls";
 import { getT } from "../i18n";
 import { moveCatalog } from "../i18n/catalogs/move";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 const t = getT(moveCatalog);
+const tOffline = getT(offlineActionsCatalog);
 
 const NOUN: Record<MoveTarget["kind"], string> = {
   seed_lot: t("moveDialog.seedLot"),
@@ -68,8 +74,13 @@ export function MoveDialog({
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
+  const lookOnly = useLookOnly();
+  const saveMaterialAction = useMaterialActionSaver();
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
+  const allLocationsKnown = targets.every((row) => row.locationId !== undefined);
+  const offlineMode = lookOnly && saveMaterialAction !== null && allLocationsKnown;
+  const [actionKey, setActionKey] = useState(newIdempotencyKey);
   const dateId = useId();
   const reasonId = useId();
   const [occurredOn, setOccurredOn] = useState<PartialDate | null>(todayDate);
@@ -79,6 +90,10 @@ export function MoveDialog({
   const [target, setTarget] = useState("");
   const [preview, setPreview] = useState<MovePreview | null>(null);
   const [result, setResult] = useState<MoveResult | null>(null);
+  const [waitingNotice, setWaitingNotice] = useState<string | null>(null);
+  const [unmovedRecords, setUnmovedRecords] = useState<
+    readonly MoveActionRecord[]
+  >([]);
   const [busy, setBusy] = useState<"preview" | "apply" | null>(null);
   const [errors, setErrors] = useState<FormError[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -97,7 +112,7 @@ export function MoveDialog({
     isDirty: () => draft !== baseline || hasDateDraft(form.current),
   });
   useEffect(() => {
-    if (!authorized) return;
+    if (!authorized && !offlineMode) return;
     const abort = new AbortController();
     void listLocations(capability, abort.signal)
       .then(setLocations)
@@ -111,7 +126,7 @@ export function MoveDialog({
       abort.abort();
       controller.current?.abort();
     };
-  }, [attempt, authorized, capability, sessionExpired]);
+  }, [attempt, authorized, offlineMode, capability, sessionExpired]);
   const choices =
     locations
       ?.filter(
@@ -122,6 +137,7 @@ export function MoveDialog({
           ),
       )
       .map((row) => ({ id: row.id, label: row.display_path })) ?? [];
+  const chosenChoice = choices.find((row) => row.id === target);
   const token = activeCsrfToken(auth.state);
   const single = targets.length === 1;
   const showError = (failure: unknown) => {
@@ -137,6 +153,7 @@ export function MoveDialog({
               | {
                   detail?: {
                     rows?: { label: string; message?: string | null }[];
+                    records?: MoveActionRecord[];
                   };
                 }
               | undefined
@@ -148,8 +165,30 @@ export function MoveDialog({
         field: null,
         message: `${row.label}${row.message ? `: ${row.message}` : t("moveDialog.changedSincePreview")}`,
       })),
+      ...(detail?.records ?? [])
+        .filter((row) => row.status !== "moved" && row.status !== "already_there")
+        .map((row) => ({
+          field: null,
+          message:
+            row.status === "location_changed"
+              ? row.current_location
+                ? tOffline("card.moveChanged", {
+                    label: row.label,
+                    place: row.current_location,
+                  })
+                : tOffline("card.moveChangedUnplaced", { label: row.label })
+              : tOffline("card.moveNotMoved", {
+                  label: row.label,
+                  reason: tOffline(
+                    row.status === "missing"
+                      ? "card.skippedMissing"
+                      : "card.skippedInactive",
+                  ),
+                }),
+        })),
     ]);
     setPreview(null);
+    setActionKey(newIdempotencyKey());
   };
   /** Shows what is missing; true when nothing is. */
   const check = (form: HTMLFormElement, applying: boolean) => {
@@ -176,23 +215,130 @@ export function MoveDialog({
         if (!abort.signal.aborted) setBusy(null);
       });
   };
+  const actionLabel = (labels: readonly string[]): string =>
+    labels.length === 1
+      ? labels[0]
+      : tOffline("card.moveItems", { count: labels.length });
+
   const apply = (reviewed: MovePreview, date: PartialDate) => {
     setBusy("apply");
-    void createMove(reviewed, date, reason, token, capability)
-      .then(setResult)
+    if (!saveMaterialAction) {
+      void createMove(reviewed, date, reason, token, capability)
+        .then(setResult)
+        .catch(showError)
+        .finally(() => {
+          setBusy(null);
+        });
+      return;
+    }
+    void saveMaterialAction({
+      key: actionKey,
+      label: actionLabel(reviewed.rows.map((row) => row.label)),
+      destinationLabel: reviewed.target_location,
+      action: {
+        type: "move",
+        targets: reviewed.rows.map((row) => ({
+          kind: row.kind,
+          id: row.id,
+          seen_location_id: row.current_location_id ?? null,
+        })),
+        to_location_id: reviewed.target_location_id,
+        occurred_on: date,
+        reason: reason.trim() || null,
+      },
+    })
+      .then((saved) => {
+        if (saved.status === "waiting") {
+          setWaitingNotice(t("moveDialog.savedOnDevice"));
+          return;
+        }
+        const rows = saved.result.move_records ?? [];
+        const byKey = new Map(
+          reviewed.rows.map((row) => [`${row.kind}:${row.id}`, row]),
+        );
+        const movedOrSame = rows.filter(
+          (row) => row.status === "moved" || row.status === "already_there",
+        );
+        const skipped = rows.filter(
+          (row) => row.status !== "moved" && row.status !== "already_there",
+        );
+        setUnmovedRecords(skipped);
+        if (saved.status === "attention") {
+          setWaitingNotice(tOffline("queue.attention"));
+        }
+        setResult({
+          batch_id: saved.result.batch_id ?? saved.result.id,
+          moved_count: rows.filter((row) => row.status === "moved").length,
+          unchanged_count: rows.filter((row) => row.status === "already_there")
+            .length,
+          results: movedOrSame.map((row) => {
+            const prev = byKey.get(`${row.kind}:${row.id}`);
+            return {
+              kind: row.kind,
+              id: row.id,
+              label: row.label,
+              status: row.status === "already_there" ? "unchanged" : "moved",
+              from_location:
+                prev?.current_location_id && prev.current_location
+                  ? {
+                      id: prev.current_location_id,
+                      display_path: prev.current_location,
+                    }
+                  : null,
+              to_location: {
+                id: reviewed.target_location_id,
+                display_path: reviewed.target_location,
+              },
+              updated_at: prev?.updated_at ?? new Date().toISOString(),
+            };
+          }),
+        });
+      })
       .catch(showError)
       .finally(() => {
         setBusy(null);
       });
   };
 
-  if (result) {
+  const applyOffline = (date: PartialDate) => {
+    if (!saveMaterialAction || !chosenChoice) return;
+    setBusy("apply");
+    void saveMaterialAction({
+      key: actionKey,
+      label: actionLabel(
+        targets.map((row) => row.label ?? NOUN[row.kind]),
+      ),
+      destinationLabel: chosenChoice.label,
+      action: {
+        type: "move",
+        targets: targets.map((row) => ({
+          kind: row.kind,
+          id: row.id,
+          seen_location_id: row.locationId ?? null,
+        })),
+        to_location_id: chosenChoice.id,
+        occurred_on: date,
+        reason: reason.trim() || null,
+      },
+    })
+      .then(() => {
+        setWaitingNotice(t("moveDialog.savedOnDevice"));
+      })
+      .catch(() => {
+        setErrors([{ field: null, message: tOffline("queue.saveFailed") }]);
+      })
+      .finally(() => {
+        setBusy(null);
+      });
+  };
+
+  if (result || waitingNotice) {
     return (
       <TaskDialog
         title={title}
         className="bulk-move-dialog move-dialog"
         onClose={() => {
-          onDone(result);
+          onDone(result ?? undefined);
         }}
       >
         <h2 className="bulk-move-title">{title}</h2>
@@ -200,39 +346,71 @@ export function MoveDialog({
           className="bulk-preview"
           aria-label={t("moveDialog.moveResult")}
         >
-          <p role="status">
-            {t("moveDialog.moved", { moved_count: String(result.moved_count) })}
-            {result.unchanged_count
-              ? t("moveDialog.alreadyThere", {
-                  unchanged_count: String(result.unchanged_count),
-                })
-              : ""}
-          </p>
-          <ul>
-            {result.results.map((row) => (
-              <li key={`${row.kind}:${row.id}`}>
-                <strong>{row.label}</strong>
-                <small>{NOUN[row.kind]}</small>
-                <span>
-                  {row.from_location?.display_path ??
-                    t("moveDialog.locationNotRecorded")}{" "}
-                  → {row.to_location.display_path}
-                </span>
-                <span>
-                  {row.status === "moved"
-                    ? t("moveDialog.movedPlain")
-                    : t("moveDialog.alreadyAtThisLocation")}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {waitingNotice && <p role="status">{waitingNotice}</p>}
+          {result && (
+            <>
+              <p role="status">
+                {t("moveDialog.moved", {
+                  moved_count: String(result.moved_count),
+                })}
+                {result.unchanged_count
+                  ? t("moveDialog.alreadyThere", {
+                      unchanged_count: String(result.unchanged_count),
+                    })
+                  : ""}
+              </p>
+              <ul>
+                {result.results.map((row) => (
+                  <li key={`${row.kind}:${row.id}`}>
+                    <strong>{row.label}</strong>
+                    <small>{NOUN[row.kind]}</small>
+                    <span>
+                      {row.from_location?.display_path ??
+                        t("moveDialog.locationNotRecorded")}{" "}
+                      → {row.to_location.display_path}
+                    </span>
+                    <span>
+                      {row.status === "moved"
+                        ? t("moveDialog.movedPlain")
+                        : t("moveDialog.alreadyAtThisLocation")}
+                    </span>
+                  </li>
+                ))}
+                {unmovedRecords.map((row) => (
+                  <li key={`${row.kind}:${row.id}`}>
+                    <strong>{row.label}</strong>
+                    <small>{NOUN[row.kind]}</small>
+                    <span>
+                      {row.status === "location_changed"
+                        ? row.current_location
+                          ? tOffline("card.moveChanged", {
+                              label: row.label,
+                              place: row.current_location,
+                            })
+                          : tOffline("card.moveChangedUnplaced", {
+                              label: row.label,
+                            })
+                        : tOffline("card.moveNotMoved", {
+                            label: row.label,
+                            reason: tOffline(
+                              row.status === "missing"
+                                ? "card.skippedMissing"
+                                : "card.skippedInactive",
+                            ),
+                          })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
         <div className="form-actions">
           <button
             className="button--primary"
             type="button"
             onClick={() => {
-              onDone(result);
+              onDone(result ?? undefined);
             }}
           >
             {t("moveDialog.done")}
@@ -256,10 +434,15 @@ export function MoveDialog({
           pending={busy !== null}
           onSubmit={(event) => {
             event.preventDefault();
-            if (busy || !check(event.currentTarget, preview !== null)) return;
-            if (!preview) requestPreview();
-            else if (preview.can_apply && occurredOn)
+            if (busy || !check(event.currentTarget, offlineMode || preview !== null))
+              return;
+            if (offlineMode) {
+              if (occurredOn) applyOffline(occurredOn);
+            } else if (!preview) {
+              requestPreview();
+            } else if (preview.can_apply && occurredOn) {
               apply(preview, occurredOn);
+            }
           }}
           header={
             <>
@@ -287,34 +470,50 @@ export function MoveDialog({
             </button>
           }
           submit={
-            <>
-              <button
-                type={preview ? "button" : "submit"}
-                className={preview ? "button--secondary" : "button--primary"}
-                disabled={!locations || Boolean(busy)}
-                onClick={(event) => {
-                  const { form } = event.currentTarget;
-                  if (preview && form && check(form, false)) requestPreview();
-                }}
-              >
-                {busy === "preview"
-                  ? t("moveDialog.previewing")
-                  : preview
-                    ? t("moveDialog.refreshPreview")
-                    : t("moveDialog.previewMove")}
-              </button>
+            offlineMode ? (
               <button
                 className="button--primary"
-                type={preview ? "submit" : "button"}
-                disabled={!preview?.can_apply || Boolean(busy)}
+                type="submit"
+                disabled={!locations || !chosenChoice || Boolean(busy)}
               >
                 {busy === "apply"
                   ? t("moveDialog.moving")
                   : t("moveDialog.applyMove", {
-                      value: preview ? ` (${String(preview.move_count)})` : "",
+                      value: ` (${String(targets.length)})`,
                     })}
               </button>
-            </>
+            ) : (
+              <>
+                <button
+                  type={preview ? "button" : "submit"}
+                  className={preview ? "button--secondary" : "button--primary"}
+                  disabled={!locations || Boolean(busy)}
+                  onClick={(event) => {
+                    const { form } = event.currentTarget;
+                    if (preview && form && check(form, false)) requestPreview();
+                  }}
+                >
+                  {busy === "preview"
+                    ? t("moveDialog.previewing")
+                    : preview
+                      ? t("moveDialog.refreshPreview")
+                      : t("moveDialog.previewMove")}
+                </button>
+                <button
+                  className="button--primary"
+                  type={preview ? "submit" : "button"}
+                  disabled={!preview?.can_apply || Boolean(busy)}
+                >
+                  {busy === "apply"
+                    ? t("moveDialog.moving")
+                    : t("moveDialog.applyMove", {
+                        value: preview
+                          ? ` (${String(preview.move_count)})`
+                          : "",
+                      })}
+                </button>
+              </>
+            )
           }
         >
           <ReferencePicker
@@ -373,6 +572,27 @@ export function MoveDialog({
               />
             )}
           </Field>
+          {offlineMode && chosenChoice && (
+            <section
+              className="bulk-preview"
+              aria-label={t("moveDialog.movePreview")}
+            >
+              <p role="status">{t("moveDialog.offlineCheckWhenSent")}</p>
+              <ul>
+                {targets.map((row) => (
+                  <li key={`${row.kind}:${row.id}`}>
+                    <strong>{row.label ?? NOUN[row.kind]}</strong>
+                    <small>{NOUN[row.kind]}</small>
+                    <span>
+                      {row.locationLabel ??
+                        t("moveDialog.locationNotRecorded")}{" "}
+                      → {chosenChoice.label}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {preview && (
             <section
               className="bulk-preview"

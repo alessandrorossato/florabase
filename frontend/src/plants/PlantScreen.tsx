@@ -136,6 +136,15 @@ import { locationEdit } from "../move/api";
 import { MoveDialog } from "../move/MoveDialog";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import {
+  effectiveMoveLocation,
+  useMaterialActionSaver,
+  useWaitingMoves,
+} from "../offline-actions/useActions";
+import {
+  RecordLocationLink,
+  WaitingMoveBadge,
+} from "../offline-actions/WaitingMovePlace";
+import {
   AcquisitionFact,
   LinkedAcquisition,
 } from "../acquisitions/LinkedAcquisition";
@@ -560,6 +569,7 @@ function Detail({
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const canWrite = useCanWrite();
+  const canQueueMaterial = useMaterialActionSaver() !== null;
 
   const value = record.value;
   const currentRecordKey = recordKey(record);
@@ -692,12 +702,13 @@ function Detail({
       label: t("plantScreen.recordHarvest"),
       href: harvestHref,
     },
-    ...(canWrite && onMove && value.lifecycle === "active"
+    ...(onMove && value.lifecycle === "active"
       ? [
           {
             id: "move",
             label: t("plantScreen.move"),
             onSelect: onMove,
+            offlineAvailable: canQueueMaterial,
           },
         ]
       : []),
@@ -893,11 +904,12 @@ function Detail({
             </LifecycleStatus>
           }
           location={
-            value.location ? (
-              <a href={`#/locations/${value.location.id}`}>
-                {value.location.display_path}
-              </a>
-            ) : undefined
+            <RecordLocationLink
+              kind={record.kind === "plant" ? "plant" : "plant_group"}
+              id={value.id}
+              locationId={value.location_id}
+              locationLabel={value.location?.display_path ?? null}
+            />
           }
           primaryAction={
             <button
@@ -2160,14 +2172,27 @@ export function PlantScreen({
     JSON.stringify(view.state) +
       ordered.map((record) => recordKey(record)).join(","),
   );
+  const waitingMoves = useWaitingMoves();
   const visible = pagination.visible;
-  const bulkChoices = visible.map((record) => ({
-    kind:
-      record.kind === "plant" ? ("plant" as const) : ("plant_group" as const),
-    id: record.value.id,
-    label: `${record.kind === "plant" ? t("plantScreen.plantCapitalized") : t("plantScreen.plantGroupCapitalized")} · ${recordName(record.value, record.value.botanical_identity.display_label)}`,
-    eligible: record.value.lifecycle === "active",
-  }));
+  const bulkChoices = visible.map((record) => {
+    const moveKind =
+      record.kind === "plant" ? ("plant" as const) : ("plant_group" as const);
+    const effective = effectiveMoveLocation(
+      waitingMoves,
+      moveKind,
+      record.value.id,
+      record.value.location_id,
+      record.value.location?.display_path ?? null,
+    );
+    return {
+      kind: moveKind,
+      id: record.value.id,
+      label: `${record.kind === "plant" ? t("plantScreen.plantCapitalized") : t("plantScreen.plantGroupCapitalized")} · ${recordName(record.value, record.value.botanical_identity.display_label)}`,
+      eligible: record.value.lifecycle === "active",
+      locationId: effective.locationId,
+      locationLabel: effective.locationLabel,
+    };
+  });
   const bulk = useBulkSelection(
     JSON.stringify(view.state) + String(initialId) + String(editing),
     bulkChoices,
@@ -3995,6 +4020,14 @@ export function PlantScreen({
                                     {quantityLabel(record)}
                                   </strong>
                                 )}
+                                <WaitingMoveBadge
+                                  kind={
+                                    record.kind === "plant"
+                                      ? "plant"
+                                      : "plant_group"
+                                  }
+                                  id={value.id}
+                                />
                               </>
                             }
                             status={
@@ -4682,32 +4715,53 @@ export function PlantScreen({
           {editor}
           {unsavedGuard.dialog}
           {transferDismissal.discardDialog}
-          {moving && (
-            <MoveDialog
-              targets={[
-                {
-                  kind: moving.kind === "plant" ? "plant" : "plant_group",
-                  id: moving.value.id,
-                },
-              ]}
-              onDone={(result) => {
-                const target = moving;
-                setMoving(null);
-                if (!result) return;
-                void refreshEventTarget(target.kind, target.value.id)
-                  .then(() => {
-                    const moved = result.results[0];
-                    setForm((current) => ({
-                      ...current,
-                      locationId: moved.to_location.id,
-                    }));
-                  })
-                  .finally(() => {
-                    setReversalRevision((value) => value + 1);
-                  });
-              }}
-            />
-          )}
+          {moving && (() => {
+            const moveKind =
+              moving.kind === "plant"
+                ? ("plant" as const)
+                : ("plant_group" as const);
+            const effective = effectiveMoveLocation(
+              waitingMoves,
+              moveKind,
+              moving.value.id,
+              moving.value.location_id,
+              moving.value.location?.display_path ?? null,
+            );
+            return (
+              <MoveDialog
+                targets={[
+                  {
+                    kind: moveKind,
+                    id: moving.value.id,
+                    label: recordName(
+                      moving.value,
+                      moving.value.botanical_identity.display_label,
+                    ),
+                    locationId: effective.locationId,
+                    locationLabel: effective.locationLabel,
+                  },
+                ]}
+                onDone={(result) => {
+                  const target = moving;
+                  setMoving(null);
+                  if (!result) return;
+                  void refreshEventTarget(target.kind, target.value.id)
+                    .then(() => {
+                      const moved = result.results[0];
+                      if (moved) {
+                        setForm((current) => ({
+                          ...current,
+                          locationId: moved.to_location.id,
+                        }));
+                      }
+                    })
+                    .finally(() => {
+                      setReversalRevision((value) => value + 1);
+                    });
+                }}
+              />
+            );
+          })()}
           {reidentifying && (
             <ReidentifyDialog
               kind={reidentifying.kind === "plant" ? "plant" : "plant_group"}

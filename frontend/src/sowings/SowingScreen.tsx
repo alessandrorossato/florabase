@@ -90,6 +90,15 @@ import { ReadOnlyLocationField } from "../move/LocationField";
 import { MoveDialog } from "../move/MoveDialog";
 import { locationEdit } from "../move/api";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
+import {
+  effectiveMoveLocation,
+  useMaterialActionSaver,
+  useWaitingMoves,
+} from "../offline-actions/useActions";
+import {
+  RecordLocationLink,
+  WaitingMoveBadge,
+} from "../offline-actions/WaitingMovePlace";
 import { SowingFormSections } from "./SowingFormFields";
 
 import {
@@ -546,6 +555,7 @@ function Detail({
   const sowingTitle = recordName(sowing, t("sowingScreen.unlabelledSowing"));
   const canCreatePlant = sowing.lifecycle !== "reversed" && hasGermination;
 
+  const canQueueMaterial = useMaterialActionSaver() !== null;
   const menuActions: RecordActionItem[] = [
     ...(sowing.lifecycle !== "reversed" && canCreatePlant
       ? [
@@ -591,6 +601,7 @@ function Detail({
             id: "move",
             label: t("sowingScreen.move"),
             onSelect: onMove,
+            offlineAvailable: canQueueMaterial,
           },
         ]
       : []),
@@ -702,11 +713,12 @@ function Detail({
           </LifecycleStatus>
         }
         location={
-          sowing.location ? (
-            <a href={`#/locations/${sowing.location.id}`}>
-              {sowing.location.display_path}
-            </a>
-          ) : undefined
+          <RecordLocationLink
+            kind="sowing"
+            id={sowing.id}
+            locationId={sowing.location_id}
+            locationLabel={sowing.location?.display_path ?? null}
+          />
         }
         primaryAction={
           sowing.lifecycle !== "reversed" ? (
@@ -1312,15 +1324,27 @@ export function SowingScreen({
     ordered,
     JSON.stringify(view.state) + ordered.map((record) => record.id).join(","),
   );
+  const waitingMoves = useWaitingMoves();
   const visible = pagination.visible;
-  const bulkChoices = visible.map((sowing) => ({
-    kind: "sowing" as const,
-    id: sowing.id,
-    label: t("sowingScreen.sowingRecordName", {
-      recordName: recordName(sowing, t("sowingScreen.unlabelledSowing")),
-    }),
-    eligible: sowing.lifecycle === "active",
-  }));
+  const bulkChoices = visible.map((sowing) => {
+    const effective = effectiveMoveLocation(
+      waitingMoves,
+      "sowing",
+      sowing.id,
+      sowing.location_id,
+      sowing.location?.display_path ?? null,
+    );
+    return {
+      kind: "sowing" as const,
+      id: sowing.id,
+      label: t("sowingScreen.sowingRecordName", {
+        recordName: recordName(sowing, t("sowingScreen.unlabelledSowing")),
+      }),
+      eligible: sowing.lifecycle === "active",
+      locationId: effective.locationId,
+      locationLabel: effective.locationLabel,
+    };
+  });
   const bulk = useBulkSelection(
     JSON.stringify(view.state) + String(initialId) + String(editing),
     bulkChoices,
@@ -2187,6 +2211,7 @@ export function SowingScreen({
                         summary={
                           <>
                             <GerminationProgress sowing={sowing} />
+                            <WaitingMoveBadge kind="sowing" id={sowing.id} />
                           </>
                         }
                         status={
@@ -2519,9 +2544,30 @@ export function SowingScreen({
           }}
         />
       )}
-      {moveOpen && selected && (
-        <MoveDialog
-          targets={[{ kind: "sowing", id: selected.id }]}
+      {moveOpen &&
+        selected &&
+        (() => {
+          const effective = effectiveMoveLocation(
+            waitingMoves,
+            "sowing",
+            selected.id,
+            selected.location_id,
+            selected.location?.display_path ?? null,
+          );
+          return (
+            <MoveDialog
+              targets={[
+                {
+                  kind: "sowing",
+                  id: selected.id,
+                  label: recordName(
+                    selected,
+                    t("sowingScreen.unlabelledSowing"),
+                  ),
+                  locationId: effective.locationId,
+                  locationLabel: effective.locationLabel,
+                },
+              ]}
           onDone={(result) => {
             setMoveOpen(false);
             if (!result) return;
@@ -2551,7 +2597,8 @@ export function SowingScreen({
               });
           }}
         />
-      )}
+          );
+        })()}
     </section>
   );
 }

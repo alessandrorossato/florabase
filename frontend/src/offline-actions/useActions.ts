@@ -35,6 +35,28 @@ export interface WaitingMove {
   readonly status: "waiting" | "sent";
 }
 
+export function effectiveMoveLocation(
+  waitingMoves: ReadonlyMap<string, WaitingMove>,
+  kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot",
+  id: string,
+  locationId: string | null,
+  locationLabel: string | null,
+): {
+  locationId: string | null;
+  locationLabel: string | null;
+  waitingStatus: "waiting" | "sent" | null;
+} {
+  const pending = waitingMoves.get(moveTargetKey(kind, id));
+  if (!pending) {
+    return { locationId, locationLabel, waitingStatus: null };
+  }
+  return {
+    locationId: pending.locationId,
+    locationLabel: pending.locationLabel ?? locationLabel,
+    waitingStatus: pending.status,
+  };
+}
+
 /**
  * Latest effective waiting (or newly-sent) move per record (`kind:id`), in chronological order.
  * Refused moves do not overlay the record's location; partial moves overlay only moved targets.

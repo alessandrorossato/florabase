@@ -11,6 +11,10 @@ export type MoveKind = components["schemas"]["BulkReference"]["kind"];
 export interface MoveTarget {
   kind: MoveKind;
   id: string;
+  label?: string;
+  /** Explicitly `null` when unplaced; `undefined` when the page does not know the place. */
+  locationId?: string | null;
+  locationLabel?: string | null;
 }
 export type MovePreview = components["schemas"]["BulkLocationPreview"];
 export type MoveResult = components["schemas"]["MoveResult"];
