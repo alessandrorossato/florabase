@@ -45,6 +45,7 @@ def test_system_info_returns_compatibility_contract_without_secrets() -> None:
             "identity-cover-copy",
             "media-hide",
             "offline-actions",
+            "offline-actions-material",
             "offline-details",
             "taxon-pages",
             "schedule-routines",

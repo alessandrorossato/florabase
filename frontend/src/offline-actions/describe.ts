@@ -27,9 +27,21 @@ export function entryOf(action: OfflineAction): {
           notes: action.event.notes ?? null,
         }
       : null;
-  const { kind, occurred_on, notes } =
-    action.type === "care" ? action : action.event;
-  return { kind, occurredOn: occurred_on ?? null, notes: notes ?? null };
+  if (action.type === "care") {
+    return {
+      kind: action.kind,
+      occurredOn: action.occurred_on ?? null,
+      notes: action.notes ?? null,
+    };
+  }
+  if (action.type === "journal_entry") {
+    return {
+      kind: action.event.kind,
+      occurredOn: action.event.occurred_on ?? null,
+      notes: action.event.notes ?? null,
+    };
+  }
+  return null;
 }
 
 export function describeAction({ payload }: ActionOutboxEntry): string {

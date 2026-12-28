@@ -3376,6 +3376,22 @@
       "status": "implemented"
     },
     {
+      "id": "OFFLINE-ACTIONS-002",
+      "category": "collection",
+      "description": "Moves, new sowings and germination counts can be recorded without a connection and reach the server exactly once",
+      "acceptance_criteria": [
+        "POST /api/v1/offline-actions accepts move, sowing_create and germination_add under the existing Idempotency-Key ledger and announces the offline-actions-material capability without a new migration",
+        "Offline moves compare each record's present location against seen_location_id under locks instead of updated_at: matching records move with the recorded day and reason, records already at the destination report already_there, records in a third place or missing/inactive are reported without holding back valid moves, and destination deletion or scope mismatch refuses the whole move",
+        "Offline sowings reuse SowingCreate and create without conflicting on the seed lot; offline germination counts refuse duplicate days returning the server's existing count without adding up, support explicit compare-and-add via expected_existing_count (refusing with observation_changed if the count changed or was deleted), enforce exact seed count and sowing date bounds, and return 422 value_out_of_range on database range errors",
+        "The Android app queues moves, sowings and germination counts through the existing outbox when the server announces offline-actions-material, handles waiting moves in order and offers Move it anyway or Leave it on third-place conflicts"
+      ],
+      "dependencies": [
+        "OFFLINE-ACTIONS-001"
+      ],
+      "priority": "P2",
+      "status": "in_progress"
+    },
+    {
       "id": "KPI-NO-REMOUNT-001",
       "category": "ui",
       "description": "Counts that do not flash and overview follow-ups: keep per-key detail count caches, render KPI counts in fixed-width tabular-nums slots, remove remount keys on Plant, Sowing, SeedLot and same-section App navigation with explicit state resets, clear overview caches on write/sign-out/expiry, and clear stale day-scoped Today lists after midnight failures",

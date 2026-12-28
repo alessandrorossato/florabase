@@ -18,7 +18,9 @@ function isAbout(
     return action.target_kind === kind && action.target_id === id;
   if (action.type === "care")
     return action.records.some((row) => row.kind === kind && row.id === id);
-  return action.seen_target?.kind === kind && action.seen_target.id === id;
+  if (action.type === "schedule_complete")
+    return action.seen_target?.kind === kind && action.seen_target.id === id;
+  return false;
 }
 
 /** Journal entries of this record that are on this device and not in the list below them yet. */

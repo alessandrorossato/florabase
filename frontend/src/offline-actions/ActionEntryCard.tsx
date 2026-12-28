@@ -16,7 +16,7 @@ import { asJournalEntry, describeAction, entryOf } from "./describe";
 
 const t = getT(offlineActionsCatalog);
 
-const KINDS = {
+const KINDS: Partial<Record<OfflineAction["type"], string>> = {
   journal_entry: t("card.journalEntry"),
   care: t("card.care"),
   schedule_complete: t("card.completion"),
@@ -47,7 +47,12 @@ function withEntry(
       ...action,
       event: { ...action.event, occurred_on: occurredOn, notes },
     };
-  if (!action.event || occurredOn?.precision !== "day") return null;
+  if (
+    action.type !== "schedule_complete" ||
+    !action.event ||
+    occurredOn?.precision !== "day"
+  )
+    return null;
   return {
     ...action,
     event: { ...action.event, occurred_on: isoDay(occurredOn), notes },
@@ -243,7 +248,7 @@ export function ActionEntryCard({
       <div className="field-capture-draft-card__meta">
         <div className="field-capture-outbox-pills">
           <span className="field-capture-badge field-capture-badge--muted">
-            {KINDS[action.type]}
+            {KINDS[action.type] ?? action.type}
           </span>
           <span
             className={`field-capture-badge field-capture-badge--${entry.status}`}

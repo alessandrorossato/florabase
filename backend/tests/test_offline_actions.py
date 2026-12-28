@@ -1,6 +1,6 @@
 """Decisions of the offline actions without a database (OFFLINE-ACTIONS-001)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from typing import Any, cast
 from uuid import UUID, uuid7
@@ -8,7 +8,7 @@ from uuid import UUID, uuid7
 import pytest
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DataError, OperationalError
 from sqlalchemy.orm import Session
 
 from florabase.auth.dependencies import AuthenticatedActor
@@ -16,15 +16,24 @@ from florabase.bulk.care_schemas import BulkCareRow
 from florabase.bulk.care_service import BulkCareError, LoggedCare
 from florabase.core.config import Settings
 from florabase.events.service import EventDomainConflictError, EventReferenceNotFoundError
+from florabase.moves.service import (
+    MoveConflictError,
+    MoveNotFoundError,
+    OfflineMoveResult,
+    OfflineMoveRow,
+)
 from florabase.offline_actions import api, service
 from florabase.offline_actions.model import OfflineAction
 from florabase.offline_actions.schemas import (
+    MoveActionRecord,
     OfflineActionRequest,
     OfflineActionResponse,
     SkippedRecord,
 )
 from florabase.schedule.schemas import ScheduleComplete, ScheduleTarget
 from florabase.schedule.service import ScheduleError
+from florabase.sowings.germination_service import GerminationConflictError
+from florabase.sowings.service import SowingDomainConflictError, SowingReferenceNotFoundError
 
 KEY = "offline-key-0123456789"
 PLANT = uuid7()
@@ -229,11 +238,273 @@ def test_schedule_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
         {**care(), "location_id": str(uuid7())},
         done(event={"kind": "movement", "occurred_on": "2026-12-20"}),
         {"type": "move"},
+        {"type": "unknown"},
     ],
 )
 def test_actions_outside_the_first_stage_are_invalid(action: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         request(action)
+
+
+def move_action(**values: Any) -> dict[str, Any]:
+    return {
+        "type": "move",
+        "targets": [{"kind": "plant", "id": str(PLANT), "seen_location_id": None}],
+        "to_location_id": str(uuid7()),
+        "occurred_on": {"precision": "day", "year": 2026, "month": 12, "day": 20},
+        "reason": "  winter bench  ",
+        **values,
+    }
+
+
+def sowing_action(**sowing: Any) -> dict[str, Any]:
+    return {
+        "type": "sowing_create",
+        "sowing": {"seed_lot_id": str(uuid7()), **sowing},
+    }
+
+
+def germination_action(**values: Any) -> dict[str, Any]:
+    return {
+        "type": "germination_add",
+        "sowing_id": str(uuid7()),
+        "observed_on": "2026-12-20",
+        "newly_germinated_count": 3,
+        **values,
+    }
+
+
+def test_move_outcomes_and_refusals(monkeypatch: pytest.MonkeyPatch) -> None:
+    batch, event, dest, third = uuid7(), uuid7(), uuid7(), uuid7()
+    moved = OfflineMoveRow("plant", PLANT, "Hoya", "moved", dest, "Greenhouse")
+    already = OfflineMoveRow("seed_lot", uuid7(), "Lot", "already_there", dest, "Greenhouse")
+    changed = OfflineMoveRow("sowing", uuid7(), "Tray", "location_changed", third, "Balcony")
+    missing = OfflineMoveRow("plant", uuid7(), "Gone", "missing", None, None)
+
+    monkeypatch.setattr(
+        service, "move_from_seen", lambda *_a, **_k: OfflineMoveResult(batch, [event], [moved])
+    )
+    answer = submit(FakeDatabase(), move_action())
+    assert (answer.outcome, answer.batch_id, answer.event_ids) == ("applied", batch, [event])
+    assert [row.status for row in answer.move_records] == ["moved"]
+
+    monkeypatch.setattr(
+        service,
+        "move_from_seen",
+        lambda *_a, **_k: OfflineMoveResult(batch, [event], [moved, changed]),
+    )
+    partial = submit(FakeDatabase(), move_action())
+    assert partial.outcome == "partly_applied"
+    assert partial.move_records[1].current_location == "Balcony"
+
+    monkeypatch.setattr(
+        service, "move_from_seen", lambda *_a, **_k: OfflineMoveResult(None, [], [already])
+    )
+    done_answer = submit(FakeDatabase(), move_action())
+    assert (done_answer.outcome, done_answer.batch_id, done_answer.event_ids) == (
+        "already_done",
+        None,
+        [],
+    )
+
+    monkeypatch.setattr(
+        service, "move_from_seen", lambda *_a, **_k: OfflineMoveResult(None, [], [changed, missing])
+    )
+    conflict = refusal(move_action())
+    assert (conflict.status, conflict.code, len(conflict.records)) == (409, "move_conflict", 2)
+
+    monkeypatch.setattr(
+        service, "move_from_seen", lambda *_a, **_k: OfflineMoveResult(None, [], [missing])
+    )
+    nothing = refusal(move_action())
+    assert (nothing.status, nothing.code, len(nothing.records)) == (409, "nothing_to_move", 1)
+
+    for error, expected in (
+        (MoveNotFoundError("target_location_gone", "Gone"), (410, "target_location_gone")),
+        (
+            MoveConflictError("location_scope_not_supported", "Unsupported"),
+            (409, "location_scope_not_supported"),
+        ),
+        (EventDomainConflictError("event_conflict", "Conflict"), (409, "event_conflict")),
+    ):
+        def raise_error(*_a: object, _err: Exception = error, **_k: object) -> None:
+            raise _err
+
+        monkeypatch.setattr(service, "move_from_seen", raise_error)
+        refused = refusal(move_action())
+        assert (refused.status, refused.code) == expected
+
+
+def test_sowing_create_outcomes_and_refusals(monkeypatch: pytest.MonkeyPatch) -> None:
+    sowing_id = uuid7()
+    monkeypatch.setattr(service, "create_sowing", lambda *_a: SimpleNamespace(id=sowing_id))
+    answer = submit(FakeDatabase(), sowing_action(label="Tray A"))
+    assert (answer.outcome, answer.sowing_id, answer.event_ids) == ("applied", sowing_id, [])
+
+    for error, expected in (
+        (SowingReferenceNotFoundError("seed_lot_not_found", "Gone"), (410, "seed_lot_gone")),
+        (SowingReferenceNotFoundError("location_not_found", "Gone"), (410, "location_gone")),
+        (SowingReferenceNotFoundError("other_missing", "Gone"), (410, "other_missing")),
+        (SowingDomainConflictError("seed_lot_reversed", "Reversed"), (409, "seed_lot_reversed")),
+        (
+            SowingDomainConflictError("location_scope_not_supported", "No"),
+            (409, "location_scope_not_supported"),
+        ),
+    ):
+        def raise_error(*_a: object, _err: Exception = error) -> None:
+            raise _err
+
+        monkeypatch.setattr(service, "create_sowing", raise_error)
+        refused = refusal(sowing_action())
+        assert (refused.status, refused.code) == expected
+
+
+def test_germination_add_outcomes_and_refusals(monkeypatch: pytest.MonkeyPatch) -> None:
+    obs_id = uuid7()
+    monkeypatch.setattr(service, "create_observation", lambda *_a: SimpleNamespace(id=obs_id))
+    answer = submit(FakeDatabase(), germination_action())
+    assert (answer.outcome, answer.observation_id, answer.event_ids) == ("applied", obs_id, [])
+
+    monkeypatch.setattr(service, "create_observation", lambda *_a: None)
+    gone = refusal(germination_action())
+    assert (gone.status, gone.code) == (410, "sowing_gone")
+
+    existing_id = uuid7()
+    for error, expected_extra in (
+        (
+            GerminationConflictError(
+                "observation_date_exists",
+                "Exists",
+                existing_observation_id=existing_id,
+                existing_count=4,
+                observed_on=date(2026, 12, 20),
+            ),
+            {
+                "existing_observation_id": str(existing_id),
+                "existing_count": 4,
+                "observed_on": "2026-12-20",
+            },
+        ),
+        (
+            GerminationConflictError(
+                "observation_before_sowing",
+                "Before",
+                sowing_date=date(2026, 12, 25),
+            ),
+            {"sowing_date": "2026-12-25"},
+        ),
+        (
+            GerminationConflictError(
+                "observations_exceed_seeds",
+                "Too many",
+                exact_seed_count=10,
+                observed_cumulative_count=8,
+            ),
+            {"exact_seed_count": 10, "observed_cumulative_count": 8},
+        ),
+    ):
+        def raise_error(*_a: object, _err: Exception = error) -> None:
+            raise _err
+
+        monkeypatch.setattr(service, "create_observation", raise_error)
+        refused = refusal(germination_action())
+        assert (refused.status, refused.code, dict(refused.extra)) == (
+            409,
+            error.code,
+            expected_extra,
+        )
+
+    # expected_existing_count routes to add_to_observation and preserves null fields on delete.
+    monkeypatch.setattr(service, "add_to_observation", lambda *_a, **_k: SimpleNamespace(id=obs_id))
+    added = submit(FakeDatabase(), germination_action(expected_existing_count=4))
+    assert (added.outcome, added.observation_id) == ("applied", obs_id)
+
+    monkeypatch.setattr(service, "add_to_observation", lambda *_a, **_k: None)
+    assert (
+        refusal(germination_action(expected_existing_count=4)).status,
+        refusal(germination_action(expected_existing_count=4)).code,
+    ) == (410, "sowing_gone")
+
+    def deleted_obs(*_a: object, **_k: object) -> None:
+        raise GerminationConflictError(
+            "observation_changed",
+            "Gone",
+            existing_observation_id=None,
+            existing_count=None,
+            observed_on=date(2026, 12, 20),
+        )
+
+    monkeypatch.setattr(service, "add_to_observation", deleted_obs)
+    obs_gone = refusal(germination_action(expected_existing_count=4))
+    assert (obs_gone.status, obs_gone.code, dict(obs_gone.extra)) == (
+        409,
+        "observation_changed",
+        {
+            "existing_observation_id": None,
+            "existing_count": None,
+            "observed_on": "2026-12-20",
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        move_action(targets=[]),
+        move_action(
+            targets=[
+                {"kind": "plant", "id": str(PLANT), "seen_location_id": None},
+                {"kind": "plant", "id": str(PLANT), "seen_location_id": None},
+            ]
+        ),
+        move_action(targets=[{"kind": "plant", "id": str(PLANT)}]),
+        sowing_action(lifecycle="reversed"),
+        germination_action(newly_germinated_count=-1),
+        germination_action(expected_existing_count=-1),
+        germination_action(observed_on="2026-12-20T10:00:00Z"),
+    ],
+)
+def test_material_action_validation(action: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        request(action)
+
+
+def test_api_error_serializes_records_and_extra(monkeypatch: pytest.MonkeyPatch) -> None:
+    actor = cast(AuthenticatedActor, SimpleNamespace(user_id=uuid7(), owner=True))
+    database = as_session(FakeDatabase())
+    rec = MoveActionRecord(
+        kind="plant",
+        id=PLANT,
+        label="Hoya",
+        status="location_changed",
+        current_location_id=uuid7(),
+        current_location="Balcony",
+    )
+
+    def fail(*_a: object) -> None:
+        raise service.OfflineActionError(
+            409,
+            "move_conflict",
+            "Moved elsewhere",
+            records=(rec,),
+            extra=(("existing_count", 5),),
+        )
+
+    monkeypatch.setattr(service, "submit", fail)
+    with pytest.raises(HTTPException) as caught:
+        api.submit(request(move_action()), Response(), actor, database, KEY)
+    detail = cast(dict[str, Any], caught.value.detail)
+    assert detail["records"][0]["current_location"] == "Balcony"
+    assert detail["existing_count"] == 5
+
+    def fail_range(*_a: object) -> None:
+        raise DataError("", {}, Exception("integer out of range"))
+
+    monkeypatch.setattr(service, "submit", fail_range)
+    with pytest.raises(HTTPException) as range_err:
+        api.submit(request(germination_action()), Response(), actor, database, KEY)
+    assert range_err.value.status_code == 422
+    assert cast(dict[str, Any], range_err.value.detail)["code"] == "value_out_of_range"
 
 
 def test_api_answers(monkeypatch: pytest.MonkeyPatch) -> None:
