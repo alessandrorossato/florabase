@@ -149,6 +149,7 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
         "WcvpLink": None,
         "EnrichmentSourceState": None,
         "ApplicationSettings": None,
+        "BotanicalIdentity": SimpleNamespace(scientific_name="Acer example", cultivar_name=None),
     }
     database.get.side_effect = lambda model, _id, **_k: links[model.__name__]
     context = _context(database)
@@ -192,10 +193,14 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
     # A manual WcvpLink works without a WfoLink.
-    links["WcvpLink"] = object()
+    links["WcvpLink"] = SimpleNamespace(identity_snapshot={"scientific_name": "Acer example"})
     filled_manual: list[object] = []
     monkeypatch.setattr(registry, "_fill_native_range", lambda *_a: filled_manual.append(True))
     assert source.run(context, IDENTITY) == SourceResult("linked")
+    assert filled_manual == [True]
+    # A renamed identity requires review before any existing range or Kew data is changed.
+    links["BotanicalIdentity"].scientific_name = "Acer changed"
+    assert source.run(context, IDENTITY).status == "needs_review"
     assert filled_manual == [True]
     links["WcvpLink"] = None
     profile.clear()
@@ -230,7 +235,8 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert profile == [True]
 
     # Existing link: fill an empty native range, then the profile; a conflict asks for review.
-    links["WcvpLink"] = object()
+    links["BotanicalIdentity"].scientific_name = "Acer example"
+    links["WcvpLink"] = SimpleNamespace(identity_snapshot={"scientific_name": "Acer example"})
     filled: list[object] = []
     monkeypatch.setattr(registry, "_fill_native_range", lambda *_a: filled.append(True))
     assert source.run(context, IDENTITY) == SourceResult("linked")
@@ -572,11 +578,29 @@ def test_enrichment_013_dynamic_wfo_unplaced_reason_and_retry_cascade(
         ],
     )
 
+    monkeypatch.setattr(service, "disabled_keys", lambda _db: set())
     with_kew = service.identity_sources(context, IDENTITY)
     by_key = {s.key: s for s in with_kew.sources}
     assert by_key["wfo"].status == "not_found"
     assert by_key["wfo"].reason_code == "wfo_status_unplaced"
     assert by_key["wfo"].reason == WFO_UNPLACED_KEW_USED_REASON
+
+    disabled: set[str] = set()
+    monkeypatch.setattr(service, "disabled_keys", lambda _db: disabled)
+    disabled.add("wcvp")
+    assert (
+        next(
+            s for s in service.identity_sources(context, IDENTITY).sources if s.key == "wfo"
+        ).reason
+        == WFO_UNPLACED_NO_LINK_REASON
+    )
+    disabled.clear()
+    assert (
+        next(
+            s for s in service.identity_sources(context, IDENTITY).sources if s.key == "wfo"
+        ).reason
+        == WFO_UNPLACED_KEW_USED_REASON
+    )
 
     # If Kew is not linked (or excluded), WFO reason switches immediately to the no-link text.
     wcvp_state.status = "not_found"

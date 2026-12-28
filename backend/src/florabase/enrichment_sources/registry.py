@@ -16,6 +16,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from florabase.auth.dependencies import AuthenticatedActor
+from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_profiles.enrichment import (
     ProfileEnrichmentConflictError,
     apply_wcvp_origin_distribution_if_empty,
@@ -223,7 +224,8 @@ class WcvpLocalSource:
     def run(self, context: RunContext, identity_id: UUID) -> SourceResult:
         database = context.database
         wcvp = context.wcvp()
-        if database.get(WcvpLink, identity_id) is None:
+        link = database.get(WcvpLink, identity_id)
+        if link is None:
             if database.get(WfoLink, identity_id) is None:
                 wfo_state = database.get(EnrichmentSourceState, (identity_id, "wfo"))
                 if "wfo" in disabled_keys(database) or (
@@ -256,6 +258,15 @@ class WcvpLocalSource:
             if applied.status != "linked":
                 return applied
         else:
+            identity = database.get(BotanicalIdentity, identity_id)
+            if identity is None or range_service.is_identity_snapshot_stale(
+                link.identity_snapshot, identity
+            ):
+                return SourceResult(
+                    "needs_review",
+                    "identity_name_changed",
+                    "The botanical name has changed since Kew was linked. Review the link again.",
+                )
             try:
                 _fill_native_range(database, identity_id, wcvp)
             except (EnrichmentConflictError, EnrichmentNotFoundError) as error:

@@ -33,9 +33,13 @@ WFO_UNPLACED_NO_LINK_REASON = (
 )
 
 
-def wfo_unplaced_reason(wcvp_linked: bool) -> str:
+def wfo_unplaced_reason(wcvp_linked: bool, *, wcvp_enabled: bool) -> str:
     """Dynamic explanation for an unplaced WFO name based on whether Kew is currently linked."""
-    return WFO_UNPLACED_KEW_USED_REASON if wcvp_linked else WFO_UNPLACED_NO_LINK_REASON
+    return (
+        WFO_UNPLACED_KEW_USED_REASON
+        if wcvp_linked and wcvp_enabled
+        else WFO_UNPLACED_NO_LINK_REASON
+    )
 
 
 @dataclass(frozen=True, slots=True)

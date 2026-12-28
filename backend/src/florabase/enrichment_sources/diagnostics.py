@@ -291,7 +291,7 @@ def build_identity_diagnostics(
             and state.status == "not_found"
             and state.reason_code == "wfo_status_unplaced"
         ):
-            reason = wfo_unplaced_reason(wcvp_linked_active)
+            reason = wfo_unplaced_reason(wcvp_linked_active, wcvp_enabled="wcvp" not in disabled)
 
         items.append(
             SourceDiagnosticItem(

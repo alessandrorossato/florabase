@@ -1168,6 +1168,7 @@ def identity_sources(
     wcvp_linked_active = bool(
         wcvp_state is not None and wcvp_state.status == "linked" and not wcvp_state.excluded
     )
+    disabled = disabled_keys(database)
     source_items = []
     for setting in source_settings(context):
         state = states.get(setting.key)
@@ -1182,7 +1183,7 @@ def identity_sources(
             and state.status == "not_found"
             and reason_code == "wfo_status_unplaced"
         ):
-            reason = wfo_unplaced_reason(wcvp_linked_active)
+            reason = wfo_unplaced_reason(wcvp_linked_active, wcvp_enabled="wcvp" not in disabled)
         excluded = bool(state and state.excluded)
         pending = (
             setting.kind == "online"
@@ -1502,7 +1503,11 @@ def list_enrichment_identities(
                 wcvp_cell is not None and wcvp_cell.status == "linked" and not wcvp_cell.excluded
             )
             cells["wfo"] = wfo_cell.model_copy(
-                update={"reason": wfo_unplaced_reason(wcvp_linked_active)}
+                update={
+                    "reason": wfo_unplaced_reason(
+                        wcvp_linked_active, wcvp_enabled="wcvp" not in disabled
+                    )
+                }
             )
         rows.append(
             EnrichmentIdentityRow(
