@@ -4,6 +4,7 @@ import { useOfflineCopies } from "../cache/offlineCopies";
 import { useOptionalFieldOutbox } from "../field-capture/outbox/context";
 import type { ActionOutboxEntry } from "../field-capture/outbox/types";
 import { useServerCapability } from "../mobile/capabilities";
+import type { MoveKind } from "../move/api";
 import { moveTargetKey } from "./moveOrder";
 import type { SaveActionInput, SavedAction } from "./save";
 
@@ -37,13 +38,7 @@ export interface WaitingMove {
 
 export function effectiveMoveLocation(
   waitingMoves: ReadonlyMap<string, WaitingMove>,
-  kind:
-    | "seed_lot"
-    | "sowing"
-    | "plant"
-    | "plant_group"
-    | "harvest_inventory"
-    | "vegetative_lot",
+  kind: MoveKind,
   id: string,
   locationId: string | null,
   locationLabel: string | null,
@@ -105,6 +100,19 @@ export function useWaitingMoves(): ReadonlyMap<string, WaitingMove> {
     }
     return found;
   }, [actions]);
+}
+
+/** Whether a record has a place to show: a recorded one, or the destination of a waiting move. */
+export function useHasPlace(
+  kind: MoveKind,
+  id: string,
+  locationId: string | null,
+): boolean {
+  const waitingMoves = useWaitingMoves();
+  return (
+    effectiveMoveLocation(waitingMoves, kind, id, locationId, null)
+      .locationId !== null
+  );
 }
 
 /**

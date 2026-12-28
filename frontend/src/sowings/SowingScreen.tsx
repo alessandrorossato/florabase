@@ -92,6 +92,7 @@ import { locationEdit } from "../move/api";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import {
   effectiveMoveLocation,
+  useHasPlace,
   useMaterialActionSaver,
   useWaitingMoves,
 } from "../offline-actions/useActions";
@@ -556,6 +557,7 @@ function Detail({
   const canCreatePlant = sowing.lifecycle !== "reversed" && hasGermination;
 
   const canQueueMaterial = useMaterialActionSaver() !== null;
+  const hasPlace = useHasPlace("sowing", sowing.id, sowing.location_id);
   const menuActions: RecordActionItem[] = [
     ...(sowing.lifecycle !== "reversed" && canCreatePlant
       ? [
@@ -713,12 +715,14 @@ function Detail({
           </LifecycleStatus>
         }
         location={
-          <RecordLocationLink
-            kind="sowing"
-            id={sowing.id}
-            locationId={sowing.location_id}
-            locationLabel={sowing.location?.display_path ?? null}
-          />
+          hasPlace ? (
+            <RecordLocationLink
+              kind="sowing"
+              id={sowing.id}
+              locationId={sowing.location_id}
+              locationLabel={sowing.location?.display_path ?? null}
+            />
+          ) : undefined
         }
         primaryAction={
           sowing.lifecycle !== "reversed" ? (

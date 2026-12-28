@@ -89,6 +89,7 @@ import { locationEdit } from "../move/api";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import {
   effectiveMoveLocation,
+  useHasPlace,
   useMaterialActionSaver,
   useWaitingMoves,
 } from "../offline-actions/useActions";
@@ -664,6 +665,7 @@ function Detail({
   };
 
   const canQueueMaterial = useMaterialActionSaver() !== null;
+  const hasPlace = useHasPlace("seed_lot", lot.id, lot.location_id);
   const lotTitle = recordName(lot, t("seedLotScreen.unlabelledSeedLot"));
   const menuActions: RecordActionItem[] = [
     ...(onMove && lot.lifecycle === "active"
@@ -800,12 +802,14 @@ function Detail({
           </LifecycleStatus>
         }
         location={
-          <RecordLocationLink
-            kind="seed_lot"
-            id={lot.id}
-            locationId={lot.location_id}
-            locationLabel={lot.location?.display_path ?? null}
-          />
+          hasPlace ? (
+            <RecordLocationLink
+              kind="seed_lot"
+              id={lot.id}
+              locationId={lot.location_id}
+              locationLabel={lot.location?.display_path ?? null}
+            />
+          ) : undefined
         }
         primaryAction={
           lot.lifecycle === "active" ? (

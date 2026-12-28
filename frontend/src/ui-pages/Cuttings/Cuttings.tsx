@@ -44,6 +44,7 @@ import {
   effectiveMoveLocation,
   useWaitingMoves,
 } from "../../offline-actions/useActions";
+import { WaitingMoveBadge } from "../../offline-actions/WaitingMovePlace";
 import { useDirectoryPresentation } from "../../components/directoryPresentation";
 import { useCollectionPageReturnFocus } from "../../components/useCollectionPageReturnFocus";
 import { useRecordName } from "../../components/recordPresentation";
@@ -501,7 +502,17 @@ function CuttingsDirectory({
                       <DirectoryRecordContent
                         visual={<Icon name="cutting" />}
                         name={label(item)}
-                        secondary={detail(item)}
+                        secondary={
+                          <>
+                            {detail(item)}
+                            {isLot(item) && (
+                              <WaitingMoveBadge
+                                kind="vegetative_lot"
+                                id={item.id}
+                              />
+                            )}
+                          </>
+                        }
                         status={<LifecycleStatus state={item.lifecycle} />}
                       />
                     );

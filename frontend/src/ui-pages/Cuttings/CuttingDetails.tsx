@@ -55,6 +55,7 @@ import { ReadOnlyLocationField } from "../../move/LocationField";
 import { MoveDialog } from "../../move/MoveDialog";
 import {
   effectiveMoveLocation,
+  useHasPlace,
   useMaterialActionSaver,
   useWaitingMoves,
 } from "../../offline-actions/useActions";
@@ -550,6 +551,11 @@ function LotRecord({
   const hasPhoto = Boolean(photos.own ?? photos.inherited.some(Boolean));
 
   const canQueueMaterial = useMaterialActionSaver() !== null;
+  const hasPlace = useHasPlace(
+    "vegetative_lot",
+    lot.id,
+    lot.location_id ?? null,
+  );
   const menuActions: RecordActionItem[] = [
     ...(lot.lifecycle === "active"
       ? [
@@ -651,13 +657,15 @@ function LotRecord({
           </LifecycleStatus>
         }
         location={
-          <RecordLocationLink
-            kind="vegetative_lot"
-            id={lot.id}
-            locationId={lot.location_id ?? null}
-            locationLabel={null}
-            fallbackLabel={t("cuttingDetails.openHoldingLocation")}
-          />
+          hasPlace ? (
+            <RecordLocationLink
+              kind="vegetative_lot"
+              id={lot.id}
+              locationId={lot.location_id ?? null}
+              locationLabel={null}
+              fallbackLabel={t("cuttingDetails.openHoldingLocation")}
+            />
+          ) : undefined
         }
         primaryAction={
           lot.lifecycle === "active" ? (

@@ -12,7 +12,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { ApiError } from "../auth/api";
+import { FieldOutboxContext } from "../field-capture/outbox/context";
 import { acquireTestAuth } from "../test/auth";
+import { outboxWithWaitingMove } from "../test/waitingMove";
 import {
   StoredMaterialDirectory,
   StoredMaterialSection,
@@ -876,4 +878,25 @@ it("closes on a click outside, and asks first when something changed", async () 
       name: "Discard unsaved stored material changes?",
     }),
   ).toBeVisible();
+});
+it("directory shows where a stored item goes while its move waits to be sent", async () => {
+  vi.mocked(api.inventoryList).mockResolvedValue([
+    { ...inventory, location: { id: "storage", display_path: "Fridge" } },
+    { ...inventory, id: "other", harvest_title: "Other harvest" },
+  ]);
+  wrap(
+    <FieldOutboxContext
+      value={outboxWithWaitingMove("harvest_inventory", "inventory")}
+    >
+      <StoredMaterialDirectory />
+    </FieldOutboxContext>,
+  );
+  const moved = await screen.findByRole("link", {
+    name: /Coffee seed harvest/,
+  });
+  expect(moved).toHaveTextContent("Fridge");
+  expect(moved).toHaveTextContent("Greenhouse · Waiting to send");
+  expect(
+    screen.getByRole("link", { name: /Other harvest/ }),
+  ).not.toHaveTextContent("Waiting to send");
 });

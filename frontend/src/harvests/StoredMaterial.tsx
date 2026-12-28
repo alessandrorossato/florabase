@@ -24,7 +24,10 @@ import {
   useMaterialActionSaver,
   useWaitingMoves,
 } from "../offline-actions/useActions";
-import { RecordLocationLink } from "../offline-actions/WaitingMovePlace";
+import {
+  RecordLocationLink,
+  WaitingMoveBadge,
+} from "../offline-actions/WaitingMovePlace";
 import { useBulkSelection } from "../bulk/useBulkSelection";
 import { ActionButton, ActionLink, IconButton } from "../components/Action";
 import {
@@ -1192,6 +1195,10 @@ export function StoredMaterialDirectory({
                               {row.location?.display_path ??
                                 t("storedMaterial.storageLocationNotRecorded")}
                             </small>
+                            <WaitingMoveBadge
+                              kind="harvest_inventory"
+                              id={row.id}
+                            />
                           </>
                         }
                       />

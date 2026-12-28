@@ -137,6 +137,7 @@ import { MoveDialog } from "../move/MoveDialog";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import {
   effectiveMoveLocation,
+  useHasPlace,
   useMaterialActionSaver,
   useWaitingMoves,
 } from "../offline-actions/useActions";
@@ -572,6 +573,11 @@ function Detail({
   const canQueueMaterial = useMaterialActionSaver() !== null;
 
   const value = record.value;
+  const hasPlace = useHasPlace(
+    record.kind === "plant" ? "plant" : "plant_group",
+    value.id,
+    value.location_id,
+  );
   const currentRecordKey = recordKey(record);
   const [journalEntryRequest, setJournalEntryRequest] = useState(0);
   const harvestHref = `#/harvests?action=create&sourceType=${record.kind === "plant" ? "plant" : "plant_group"}&source=${value.id}`;
@@ -904,12 +910,14 @@ function Detail({
             </LifecycleStatus>
           }
           location={
-            <RecordLocationLink
-              kind={record.kind === "plant" ? "plant" : "plant_group"}
-              id={value.id}
-              locationId={value.location_id}
-              locationLabel={value.location?.display_path ?? null}
-            />
+            hasPlace ? (
+              <RecordLocationLink
+                kind={record.kind === "plant" ? "plant" : "plant_group"}
+                id={value.id}
+                locationId={value.location_id}
+                locationLabel={value.location?.display_path ?? null}
+              />
+            ) : undefined
           }
           primaryAction={
             <button
