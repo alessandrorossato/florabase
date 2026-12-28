@@ -92,15 +92,11 @@ def _make_all_kinds(
     database: Session,
 ) -> tuple[dict[str, Any], Location, Location, Location]:
     identity = BotanicalIdentity(scientific_name=f"Offline Move {uuid7().hex}")
-    loc_a = Location(
-        name="Terrace", supports_harvest_inventory=True, supports_vegetative_lots=True
-    )
+    loc_a = Location(name="Terrace", supports_harvest_inventory=True, supports_vegetative_lots=True)
     loc_b = Location(
         name="Greenhouse", supports_harvest_inventory=True, supports_vegetative_lots=True
     )
-    loc_c = Location(
-        name="Balcony", supports_harvest_inventory=True, supports_vegetative_lots=True
-    )
+    loc_c = Location(name="Balcony", supports_harvest_inventory=True, supports_vegetative_lots=True)
     database.add_all([identity, loc_a, loc_b, loc_c])
     database.flush()
 
@@ -188,9 +184,11 @@ def test_move_every_record_kind_ignores_updated_at_and_replays(
     for record in records.values():
         database.refresh(record)
         assert record.location_id == loc_b.id
-    events = list(database.scalars(select(Event).where(Event.id.in_(
-        [UUID(eid) for eid in first["event_ids"]]
-    ))))
+    events = list(
+        database.scalars(
+            select(Event).where(Event.id.in_([UUID(eid) for eid in first["event_ids"]]))
+        )
+    )
     assert len(events) == 2
     assert all(ev.occurred_on_day == 15 and ev.notes == "Winter shelter" for ev in events)
     movements = list(
@@ -584,9 +582,7 @@ def test_germination_add_table_and_replay(
     )
 
     # Same key with different payload -> 409 idempotency_key_conflict.
-    status, _, conflict = _send(
-        authenticated_browser, {**action, "newly_germinated_count": 2}, key
-    )
+    status, _, conflict = _send(authenticated_browser, {**action, "newly_germinated_count": 2}, key)
     assert (status, conflict["detail"]["code"]) == (409, "idempotency_key_conflict")
 
     # 4. Count on that day already exists -> 409 with server's count; never added up.
@@ -1111,17 +1107,13 @@ def test_parallel_moves_same_key_and_two_phones_germination_on_postgresql(
             cleanup.execute(delete(Identification).where(Identification.seed_lot_id == lot_id))
             cleanup.execute(delete(Plant).where(Plant.id.in_([p_same_id, p_conf_id])))
             cleanup.execute(delete(SeedLot).where(SeedLot.id == lot_id))
-            cleanup.execute(
-                delete(Location).where(Location.id.in_([loc_a_id, loc_b_id, loc_c_id]))
-            )
+            cleanup.execute(delete(Location).where(Location.id.in_([loc_a_id, loc_b_id, loc_c_id])))
             cleanup.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id == identity_id))
             cleanup.execute(delete(User).where(User.id == user_id))
             cleanup.commit()
 
 
-def test_demo_readonly_refuses_material_offline_actions(
-    database: Session, tmp_path: Path
-) -> None:
+def test_demo_readonly_refuses_material_offline_actions(database: Session, tmp_path: Path) -> None:
     (tmp_path / DEMO_MARKER_FILENAME).write_text(f"{DEMO_MARKER_TOKEN}\n", encoding="ascii")
     settings = Settings.model_validate(
         {

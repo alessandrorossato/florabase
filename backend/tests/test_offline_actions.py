@@ -327,6 +327,7 @@ def test_move_outcomes_and_refusals(monkeypatch: pytest.MonkeyPatch) -> None:
         ),
         (EventDomainConflictError("event_conflict", "Conflict"), (409, "event_conflict")),
     ):
+
         def raise_error(*_a: object, _err: Exception = error, **_k: object) -> None:
             raise _err
 
@@ -351,6 +352,7 @@ def test_sowing_create_outcomes_and_refusals(monkeypatch: pytest.MonkeyPatch) ->
             (409, "location_scope_not_supported"),
         ),
     ):
+
         def raise_error(*_a: object, _err: Exception = error) -> None:
             raise _err
 
@@ -403,6 +405,7 @@ def test_germination_add_outcomes_and_refusals(monkeypatch: pytest.MonkeyPatch) 
             {"exact_seed_count": 10, "observed_cumulative_count": 8},
         ),
     ):
+
         def raise_error(*_a: object, _err: Exception = error) -> None:
             raise _err
 
