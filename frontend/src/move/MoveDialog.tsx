@@ -252,7 +252,7 @@ export function MoveDialog({
           setWaitingNotice(t("moveDialog.savedOnDevice"));
           return;
         }
-        const rows = saved.result.move_records ?? [];
+        const rows = saved.result.move_records;
         const byKey = new Map(
           reviewed.rows.map((row) => [`${row.kind}:${row.id}`, row]),
         );

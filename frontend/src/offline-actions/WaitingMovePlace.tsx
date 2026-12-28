@@ -59,7 +59,7 @@ export function WaitingMoveBadge({
 }) {
   const waitingMoves = useWaitingMoves();
   const pending = waitingMoves.get(`${kind}:${id}`);
-  if (!pending || pending.status !== "waiting") return null;
+  if (pending?.status !== "waiting") return null;
   return (
     <>
       {" "}

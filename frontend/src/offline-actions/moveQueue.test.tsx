@@ -269,14 +269,20 @@ describe("offline move queue ordering and compatibility", () => {
       newActionEntry(SCOPE, { key: "key-bc-0000000002", action: moveAction(PLANT_1, LOC_B, LOC_C), label: "Plant 1" }, clock + 10),
     );
 
-    const auth = acquireTestAuth({ userId: "ann" });
+    const { auth } = await acquireTestAuth();
+    const annSession =
+      auth.state.status === "authenticated"
+        ? { ...auth.state.session, user_id: "ann" }
+        : (() => {
+            throw new Error("expected authenticated test auth");
+          })();
     let outboxRef: OutboxContextValue | null = null;
     function Probe() {
       outboxRef = useFieldOutbox();
       return null;
     }
     render(
-      <AuthContext value={{ ...auth, state: { status: "offline", session: auth.state.session, reason: "network" } }}>
+      <AuthContext value={{ ...auth, state: { status: "offline", session: annSession, reason: "network" } }}>
         <FieldOutboxProvider>
           <Probe />
         </FieldOutboxProvider>
@@ -390,7 +396,13 @@ describe("offline move queue ordering and compatibility", () => {
 
 describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
   it("queues an offline move once on double press and overlays Waiting to send until sent", async () => {
-    const auth = acquireTestAuth({ userId: "ann" });
+    const { auth } = await acquireTestAuth();
+    const annSession =
+      auth.state.status === "authenticated"
+        ? { ...auth.state.session, user_id: "ann" }
+        : (() => {
+            throw new Error("expected authenticated test auth");
+          })();
     const offlineCapability = {
       isAuthorized: () => false,
     } as unknown as ProtectedRequestCapability;
@@ -401,7 +413,7 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
         value={{
           ...auth,
           capability: offlineCapability,
-          state: { status: "offline", session: auth.state.session, reason: "network" },
+          state: { status: "offline", session: annSession, reason: "network" },
         }}
       >
         <FieldOutboxProvider>
@@ -453,7 +465,17 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
       capabilities: ["device-auth", "offline-actions"],
       serverVersion: "0.1.0-beta.19",
     });
-    const auth = acquireTestAuth({ userId: "ann" });
+    const { auth: baseAuth } = await acquireTestAuth();
+    const auth =
+      baseAuth.state.status === "authenticated"
+        ? {
+            ...baseAuth,
+            state: {
+              ...baseAuth.state,
+              session: { ...baseAuth.state.session, user_id: "ann" },
+            },
+          }
+        : baseAuth;
     api.previewMove.mockResolvedValueOnce({
       target_location_id: LOC_B,
       target_location: "Greenhouse",
@@ -515,7 +537,17 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
   });
 
   it("offers Move it anyway and Leave it on move_conflict, sending a new key with present location as seen", async () => {
-    const auth = acquireTestAuth({ userId: "ann" });
+    const { auth: baseAuth } = await acquireTestAuth();
+    const auth =
+      baseAuth.state.status === "authenticated"
+        ? {
+            ...baseAuth,
+            state: {
+              ...baseAuth.state,
+              session: { ...baseAuth.state.session, user_id: "ann" },
+            },
+          }
+        : baseAuth;
     const entry: ActionOutboxEntry = {
       ...newActionEntry(
         SCOPE,
@@ -582,7 +614,17 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
   });
 
   it("offers Choose another location on target_location_gone and replaces with a new key", async () => {
-    const auth = acquireTestAuth({ userId: "ann" });
+    const { auth: baseAuth } = await acquireTestAuth();
+    const auth =
+      baseAuth.state.status === "authenticated"
+        ? {
+            ...baseAuth,
+            state: {
+              ...baseAuth.state,
+              session: { ...baseAuth.state.session, user_id: "ann" },
+            },
+          }
+        : baseAuth;
     const entry: ActionOutboxEntry = {
       ...newActionEntry(
         SCOPE,

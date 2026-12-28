@@ -438,7 +438,7 @@ export function StoredMaterialSection({
                           <RecordLocationLink
                             kind="harvest_inventory"
                             id={inventory.id}
-                            locationId={inventory.location_id ?? null}
+                            locationId={inventory.location?.id ?? null}
                             locationLabel={
                               inventory.location?.display_path ?? null
                             }
@@ -637,7 +637,7 @@ export function StoredMaterialSection({
             waitingMoves,
             "harvest_inventory",
             moving.id,
-            moving.location_id ?? null,
+            moving.location?.id ?? null,
             moving.location?.display_path ?? null,
           );
           return (
@@ -856,7 +856,7 @@ export function StoredMaterialDirectory({
       waitingMoves,
       "harvest_inventory",
       row.id,
-      row.location_id ?? null,
+      row.location?.id ?? null,
       row.location?.display_path ?? null,
     );
     return {

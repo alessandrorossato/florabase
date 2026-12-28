@@ -464,7 +464,7 @@ export function ActionEntryCard({
       <div className="field-capture-draft-card__meta">
         <div className="field-capture-outbox-pills">
           <span className="field-capture-badge field-capture-badge--muted">
-            {KINDS[action.type] ?? action.type}
+            {KINDS[action.type]}
           </span>
           <span
             className={`field-capture-badge field-capture-badge--${entry.status}`}

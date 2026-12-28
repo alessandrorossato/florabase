@@ -4748,12 +4748,10 @@ export function PlantScreen({
                   void refreshEventTarget(target.kind, target.value.id)
                     .then(() => {
                       const moved = result.results[0];
-                      if (moved) {
-                        setForm((current) => ({
-                          ...current,
-                          locationId: moved.to_location.id,
-                        }));
-                      }
+                      setForm((current) => ({
+                        ...current,
+                        locationId: moved.to_location.id,
+                      }));
                     })
                     .finally(() => {
                       setReversalRevision((value) => value + 1);

@@ -62,7 +62,7 @@ export function answered(
   const moveNeedsDecision =
     action.type === "move" &&
     result.outcome === "partly_applied" &&
-    (result.move_records ?? []).some(
+    result.move_records.some(
       (record) => record.status === "location_changed",
     );
   const needsAttention = lost || moveNeedsDecision;
