@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, type ProtectedRequestCapability } from "../auth/api";
@@ -61,7 +61,7 @@ vi.mock("../mobile/runtime", async (importOriginal) => ({
   isNativeShell: api.isNative,
 }));
 
-const SCOPE = { serverUrl: "http://server.test", userId: "ann" };
+const SCOPE = { serverUrl: window.location.origin, userId: "ann" };
 const PLANT_1 = "0197f4a0-0000-7000-8000-000000000001";
 const PLANT_2 = "0197f4a0-0000-7000-8000-000000000002";
 const LOC_A = "0197f4a0-0000-7000-8000-0000000000a1";
@@ -282,7 +282,7 @@ describe("offline move queue ordering and compatibility", () => {
       return null;
     }
     render(
-      <AuthContext value={{ ...auth, state: { status: "offline", session: annSession, reason: "network" } }}>
+      <AuthContext value={{ ...auth, state: { status: "offline", session: annSession } }}>
         <FieldOutboxProvider>
           <Probe />
         </FieldOutboxProvider>
@@ -413,7 +413,7 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
         value={{
           ...auth,
           capability: offlineCapability,
-          state: { status: "offline", session: annSession, reason: "network" },
+          state: { status: "offline", session: annSession },
         }}
       >
         <FieldOutboxProvider>
@@ -441,8 +441,9 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
       </AuthContext>,
     );
 
-    const picker = await screen.findByLabelText(/Target Location/i);
-    fireEvent.change(picker, { target: { value: LOC_B } });
+    const picker = await screen.findByRole("combobox", { name: /Target Location/i });
+    fireEvent.click(picker);
+    fireEvent.click(await screen.findByRole("option", { name: "Greenhouse" }));
     expect(await screen.findByText(/The server checks each item's place/i)).toBeTruthy();
 
     const applyButton = screen.getByRole("button", { name: /Apply move/i });
@@ -661,9 +662,11 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /Choose another location/i }));
-    const picker = await screen.findByLabelText(/Choose another location/i);
-    fireEvent.change(picker, { target: { value: LOC_C } });
-    fireEvent.click(screen.getByRole("button", { name: /Move here/i }));
+    const locDialog = await screen.findByRole("dialog", { name: /Choose another location/i });
+    const picker = await within(locDialog).findByRole("combobox", { name: /Choose another location/i });
+    fireEvent.click(picker);
+    fireEvent.click(await within(locDialog).findByRole("option", { name: "Balcony" }));
+    fireEvent.click(within(locDialog).getByRole("button", { name: /Move here/i }));
 
     await waitFor(() => {
       expect(api.submit).toHaveBeenCalledTimes(1);
@@ -674,5 +677,119 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
     ];
     expect(submittedKey).not.toBe("key-gone-loc-0001");
     expect(submittedPayload.action).toEqual(moveAction(PLANT_1, LOC_A, LOC_C));
+  });
+
+  it("lists unmoved records on partly_applied and lets Move it anyway send only location_changed rows", async () => {
+    const { auth: baseAuth } = await acquireTestAuth();
+    const auth =
+      baseAuth.state.status === "authenticated"
+        ? {
+            ...baseAuth,
+            state: {
+              ...baseAuth.state,
+              session: { ...baseAuth.state.session, user_id: "ann" },
+            },
+          }
+        : baseAuth;
+    const action: MoveAction = {
+      type: "move",
+      targets: [
+        { kind: "plant", id: PLANT_1, seen_location_id: LOC_A },
+        { kind: "plant", id: PLANT_2, seen_location_id: LOC_A },
+      ],
+      to_location_id: LOC_B,
+      occurred_on: DAY,
+      reason: null,
+    };
+    const entry: ActionOutboxEntry = {
+      ...newActionEntry(
+        SCOPE,
+        {
+          key: "key-partial-0001",
+          action,
+          label: "2 items",
+          destinationLabel: "Greenhouse",
+        },
+        1_700_000_000_000,
+      ),
+      status: "needs_attention",
+      attempted: true,
+      result: {
+        id: "act-partial-1",
+        type: "move",
+        outcome: "partly_applied",
+        event_ids: ["ev-partial-1"],
+        batch_id: "batch-partial-1",
+        skipped: [],
+        move_records: [
+          {
+            kind: "plant",
+            id: PLANT_1,
+            label: "Hoya",
+            status: "moved",
+            current_location_id: LOC_B,
+            current_location: "Greenhouse",
+          },
+          {
+            kind: "plant",
+            id: PLANT_2,
+            label: "Fern",
+            status: "location_changed",
+            current_location_id: LOC_C,
+            current_location: "Balcony",
+          },
+        ],
+        sowing_id: null,
+        observation_id: null,
+        entry_not_saved: false,
+        replayed: false,
+      },
+      lastError: {
+        kind: "validation",
+        status: 201,
+        code: "move_partly_applied",
+        message: "Some items moved; others need a decision.",
+        records: [
+          {
+            kind: "plant",
+            id: PLANT_2,
+            label: "Fern",
+            status: "location_changed",
+            current_location_id: LOC_C,
+            current_location: "Balcony",
+          },
+        ],
+      },
+    };
+    await enqueueOutboxEntry(entry);
+    api.submit.mockResolvedValueOnce(
+      appliedMoveResponse("new-partial-key", moveAction(PLANT_2, LOC_C, LOC_B)),
+    );
+
+    render(
+      <AuthContext value={auth}>
+        <FieldOutboxProvider>
+          <ul>
+            <ActionEntryCard entry={entry} status="Needs attention" canSend={true} />
+          </ul>
+        </FieldOutboxProvider>
+      </AuthContext>,
+    );
+
+    expect(screen.getByText(/Fern: now in Balcony\./i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Leave it/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Move it anyway/i }));
+
+    await waitFor(() => {
+      expect(api.submit).toHaveBeenCalledTimes(1);
+    });
+    const [submittedPayload, submittedKey] = api.submit.mock.calls[0] as [
+      OfflineActionRequest,
+      string,
+    ];
+    expect(submittedKey).not.toBe("key-partial-0001");
+    expect(submittedPayload.action).toEqual(moveAction(PLANT_2, LOC_C, LOC_B));
+    const original = await getOutboxEntry("key-partial-0001");
+    expect(original?.status).toBe("sent");
   });
 });

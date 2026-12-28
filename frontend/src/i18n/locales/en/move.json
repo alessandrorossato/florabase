@@ -26,7 +26,6 @@
   "moveDialog.moving": "Moving…",
   "moveDialog.noActiveLocationSupportsEvery": "No active location supports every selected item type.",
   "moveDialog.offlineCheckWhenSent": "Saved on this device. The server checks each item's place when it is sent.",
-  "moveDialog.waitingToSend": "Waiting to send",
   "moveDialog.savedOnDevice": "Saved on this device. Florabase sends it as soon as it is connected.",
   "moveDialog.optionalEGMovedFor": "Optional, e.g. Moved for winter",
   "moveDialog.plant": "plant",

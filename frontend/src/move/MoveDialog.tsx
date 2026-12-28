@@ -204,7 +204,13 @@ export function MoveDialog({
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
-    void previewMove(targets, target, token, capability, abort.signal)
+    void previewMove(
+      targets.map(({ kind, id }) => ({ kind, id })),
+      target,
+      token,
+      capability,
+      abort.signal,
+    )
       .then((value) => {
         if (!abort.signal.aborted) setPreview(value);
       })
