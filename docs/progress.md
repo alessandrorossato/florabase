@@ -2,6 +2,22 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-28 — `UI-POLISH-010`: gallery photos and the phone mark
+
+- Shared gallery cards use centred, full-bleed 4:3 photos and aligned actions. Orders use a lower icon plate.
+  Cuttings use the identity cover in Gallery and retain the original list icon.
+- The phone header shows the decorative Florabase mark at the left before the page title. No migration.
+- Saved Chromium measurements cover 1440, 1024, 768, 390 and 320 px with square, wide, tall and small
+  images. The revised 320 and 390 px header was checked in Chromium in light and dark modes.
+  The 28 px mark sits 8 px from the left edge, the header is 52 px high, the controls are 44 px,
+  and Collection remains visible at 320 px. The operator accepted the appearance.
+- Focused Cuttings and shell tests passed (113 tests). Earlier logs record passing frontend, lint,
+  formatting, typing, API, documentation and workflow checks before the final UI corrections.
+  `make doc-links` passed. The isolated showcase UAT was removed after review.
+  The canonical product-frontend gate passed formatting, lint, typing, API drift, all frontend tests
+  (2,759 passed, 12 skipped) and the production build. Feature status is verified. Operator delivery remains pending.
+
+
 ## 2026-12-28 — Batch `beta20-e`: offline moves, sowings and counts, easier species maps
 
 - Fifth beta.20 batch from main `c63b5337`: `feat/maps-identity-001-2`, and `feat/offline-actions-germination-2`, which

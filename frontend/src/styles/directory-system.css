@@ -111,35 +111,54 @@
   .app-content .ui-directory-card :is(.ui-record-identity, .ui-record-summary) {
     padding-inline: var(--space-4);
   }
-  /* Cards are specimen plates: a 4:3 photograph, or a labelled hatched plate without one. */
-  .app-content .ui-directory-card .ui-record-visual,
-  .app-content .ui-directory-card .ui-record-visual > .record-visual {
+  /* Gallery cards: full-bleed 4:3 plate, cover-cropped photo or calm icon; lower plate where no photo exists. */
+  .app-content .ui-directory-card .ui-record-visual {
     width: 100%;
     height: auto;
     margin: 0;
     aspect-ratio: 4 / 3;
     border-radius: 0;
-  }
-  .app-content .ui-directory-card .ui-record-visual {
+    overflow: hidden;
+    background: var(--surface-subtle);
     border-block-end: 1px solid var(--border);
   }
-  .app-content .ui-directory-card .ui-record-visual:not(:has(img)) {
-    background: repeating-linear-gradient(
-      135deg,
-      var(--surface-subtle) 0 0.5rem,
-      var(--background) 0.5rem 1rem
-    );
+  .app-content
+    .ui-directory-records--no-photos
+    .ui-directory-card
+    .ui-record-visual {
+    aspect-ratio: auto;
+    height: 4.5rem;
   }
   .app-content
     .ui-directory-card
-    .ui-record-visual:not(:has(img))
-    > .record-visual {
+    .ui-record-visual
+    > :is(.record-visual, .identity-image) {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
     background: transparent;
   }
+  .app-content .ui-directory-card .ui-record-visual img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 0;
+  }
   .app-content .ui-directory-card .ui-record-visual:not(:has(img)) svg {
-    width: 2rem;
-    height: 2rem;
-    color: var(--text-muted);
+    width: 1.5rem;
+    height: 1.5rem;
+    color: var(--border-strong);
+  }
+  .app-content .ui-directory-card .ui-record-title > strong {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
   }
   .app-content .ui-directory-card .ui-directory-record-actions {
     margin-top: auto;
@@ -790,33 +809,6 @@
     .ui-directory-record-actions
     :is(button, a):not(.button--primary):hover {
     background: var(--surface-hover);
-  }
-  /* Gallery: small herbarium sheets; images uncropped on the mat, never enlarged. */
-  .app-content .ui-directory-card .ui-record-visual {
-    margin: var(--space-2) var(--space-2) 0;
-    width: auto;
-    aspect-ratio: 1 / 1;
-    background: var(--surface-subtle);
-    border-block-end: 0;
-    border-radius: 2px;
-  }
-  .app-content .ui-directory-card .ui-record-visual:not(:has(img)) {
-    background: var(--surface-subtle);
-  }
-  .app-content .ui-directory-card .ui-record-visual:not(:has(img)) svg {
-    width: 1.5rem;
-    height: 1.5rem;
-    color: var(--border-strong);
-  }
-  .app-content .ui-directory-card .ui-record-visual img {
-    width: auto;
-    height: auto;
-    max-width: calc(100% - 2 * var(--space-3));
-    max-height: calc(100% - 2 * var(--space-3));
-    padding: var(--space-1);
-    object-fit: contain;
-    background: var(--surface);
-    border: 1px solid var(--border);
   }
   /* Unknown is not a number: said in words, in the UI face, muted. */
   .app-content .ui-directory-records .ui-record-summary .ui-record-unknown {
