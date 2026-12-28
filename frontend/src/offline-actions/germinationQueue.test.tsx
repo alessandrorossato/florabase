@@ -433,6 +433,31 @@ describe("a germination count with a server that answers, or does not", () => {
     ]);
   });
 
+  it("does not come back when its row is deleted afterwards", async () => {
+    await enqueueOutboxEntry(waiting());
+    api.submit.mockImplementation(() => {
+      history = [{ id: "new-row", day: DAY, count: 3 }];
+      return Promise.resolve(saved());
+    });
+    await showSection();
+    expect(await screen.findByRole("rowheader", { name: DAY })).toBeVisible();
+    history = [];
+    fireEvent.click(button("Observation actions"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Delete/ }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: /Delete/,
+      }),
+    );
+    expect(await screen.findByText("No observations yet.")).toBeVisible();
+    expect(screen.queryByRole("rowheader", { name: DAY })).toBeNull();
+    expect(
+      screen.queryByRole("list", {
+        name: "Germination counts saved on this device",
+      }),
+    ).toBeNull();
+  });
+
   it("asks in the form, and adds together only when told to", async () => {
     api.submit.mockRejectedValueOnce(exists(5));
     await showSection();

@@ -1229,11 +1229,7 @@ describe("a later move of the same items", () => {
         </FieldOutboxProvider>
       </AuthContext>,
     );
-    const picker = await screen.findByRole("combobox", {
-      name: /Target Location/i,
-    });
-    fireEvent.click(picker);
-    fireEvent.click(await screen.findByRole("option", { name: "Balcony" }));
+    await choosePlace(/Target Location/i, "Balcony");
     fireEvent.click(screen.getByRole("button", { name: /Preview move/i }));
     fireEvent.click(
       await screen.findByRole("button", { name: /Apply move \(1\)/i }),
@@ -1581,7 +1577,9 @@ describe("a later move of the same items", () => {
     const applyButton = screen.getByRole("button", {
       name: /Apply move \(1\)/i,
     });
-    expect(applyButton).toHaveFocus();
+    await waitFor(() => {
+      expect(applyButton).toHaveFocus();
+    });
     fireEvent.click(applyButton);
     expect(
       await screen.findByText(/^Saved on this device\. Florabase sends it/),

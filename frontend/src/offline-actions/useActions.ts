@@ -139,19 +139,36 @@ export function useActionsToDraw(): readonly ActionOutboxEntry[] {
   );
 }
 
+/**
+ * These ids and all earlier ones: what the page has shown once is no longer waited for, also when it
+ * is deleted or changed there afterwards.
+ */
+function useEverShown(ids: readonly string[]): ReadonlySet<string> {
+  const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set(ids));
+  const added = ids.filter((id) => !shown.has(id));
+  if (added.length === 0) return shown;
+  const next = new Set([...shown, ...added]);
+  setShown(next);
+  return next;
+}
+
 /** New sowings on this device that a list of sowings does not have yet, oldest first. */
 export function useWaitingSowings(
   shownIds: ReadonlySet<string>,
 ): readonly ActionOutboxEntry[] {
   const actions = useActionsToDraw();
+  const inList = useEverShown(
+    actions.flatMap(({ id, result }) =>
+      result?.sowing_id && shownIds.has(result.sowing_id) ? [id] : [],
+    ),
+  );
   return useMemo(
     () =>
       actions.filter(
-        ({ payload, result }) =>
-          payload.action.type === "sowing_create" &&
-          !(result?.sowing_id && shownIds.has(result.sowing_id)),
+        ({ id, payload }) =>
+          payload.action.type === "sowing_create" && !inList.has(id),
       ),
-    [actions, shownIds],
+    [actions, inList],
   );
 }
 
@@ -161,23 +178,30 @@ export function useWaitingCounts(
   shown: readonly GerminationObservationResponse[],
 ): readonly WaitingCount[] {
   const actions = useActionsToDraw();
+  const inHistory = useEverShown(
+    actions.flatMap(({ id, payload, result }) => {
+      const { action } = payload;
+      const row = shown.find((item) => item.id === result?.observation_id);
+      // Added to a count that was there: the history has it only once its number has changed.
+      return action.type === "germination_add" &&
+        row &&
+        (typeof action.expected_existing_count !== "number" ||
+          action.newly_germinated_count === 0 ||
+          row.newly_germinated_count !== action.expected_existing_count)
+        ? [id]
+        : [];
+    }),
+  );
   return useMemo(
     () =>
-      actions.flatMap(({ id, status, payload, result }) => {
-        const { action } = payload;
-        if (action.type !== "germination_add" || action.sowing_id !== sowingId)
-          return [];
-        const observationId = result?.observation_id ?? null;
-        const row = shown.find((item) => item.id === observationId);
-        // Added to a count that was there: the history has it only once its number has changed.
-        const inHistory =
-          row &&
-          (typeof action.expected_existing_count !== "number" ||
-            action.newly_germinated_count === 0 ||
-            row.newly_germinated_count !== action.expected_existing_count);
-        return inHistory ? [] : [{ id, status, action }];
-      }),
-    [actions, shown, sowingId],
+      actions.flatMap(({ id, status, payload: { action } }) =>
+        action.type === "germination_add" &&
+        action.sowing_id === sowingId &&
+        !inHistory.has(id)
+          ? [{ id, status, action }]
+          : [],
+      ),
+    [actions, inHistory, sowingId],
   );
 }
 
