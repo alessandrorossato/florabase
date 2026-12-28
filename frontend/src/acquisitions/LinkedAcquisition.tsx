@@ -10,6 +10,7 @@ import {
  * change or unlink its own.
  */
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import {
   ApiError,
   activeCsrfToken,
@@ -197,54 +198,58 @@ export function LinkedAcquisition({
         )}
       </div>
       {error && <p role="alert">{error}</p>}
-      {choosing && (
-        <ChooseAcquisitionDialog
-          current={acquisition?.id ?? ""}
-          returnFocusTo={triggerRef}
-          onCreateNew={() => {
-            setChoosing(false);
-            setCreating(true);
-          }}
-          onCancel={() => {
-            setChoosing(false);
-          }}
-          onChoose={(acquisitionId) => {
-            const token = activeCsrfToken(auth.state);
-            if (!token) return Promise.resolve();
-            return linkMaterial(
-              acquisitionId,
-              kind,
-              recordId,
-              token,
-              capability,
-            ).then(() => {
+      {choosing &&
+        createPortal(
+          <ChooseAcquisitionDialog
+            current={acquisition?.id ?? ""}
+            returnFocusTo={triggerRef}
+            onCreateNew={() => {
               setChoosing(false);
+              setCreating(true);
+            }}
+            onCancel={() => {
+              setChoosing(false);
+            }}
+            onChoose={(acquisitionId) => {
+              const token = activeCsrfToken(auth.state);
+              if (!token) return Promise.resolve();
+              return linkMaterial(
+                acquisitionId,
+                kind,
+                recordId,
+                token,
+                capability,
+              ).then(() => {
+                setChoosing(false);
+                onChanged();
+              });
+            }}
+          />,
+          document.body,
+        )}
+      {creating &&
+        createPortal(
+          <AcquisitionFormDialog
+            title={t("acquisitionsScreen.newAcquisition")}
+            initialMaterial={{
+              kind,
+              id: recordId,
+              label:
+                recordLabel && recordLabel.trim().length > 0
+                  ? recordLabel.trim()
+                  : defaultRecordLabels[kind],
+            }}
+            returnFocusTo={triggerRef}
+            onCancel={() => {
+              setCreating(false);
+            }}
+            onSaved={() => {
+              setCreating(false);
               onChanged();
-            });
-          }}
-        />
-      )}
-      {creating && (
-        <AcquisitionFormDialog
-          title={t("acquisitionsScreen.newAcquisition")}
-          initialMaterial={{
-            kind,
-            id: recordId,
-            label:
-              recordLabel && recordLabel.trim().length > 0
-                ? recordLabel.trim()
-                : defaultRecordLabels[kind],
-          }}
-          returnFocusTo={triggerRef}
-          onCancel={() => {
-            setCreating(false);
-          }}
-          onSaved={() => {
-            setCreating(false);
-            onChanged();
-          }}
-        />
-      )}
+            }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }
@@ -299,6 +304,7 @@ export function ChooseAcquisitionDialog({
       <FormLayout
         onSubmit={(event) => {
           event.preventDefault();
+          event.stopPropagation();
           const found = collectErrors(event.currentTarget);
           setErrors(found);
           if (found.length) return;

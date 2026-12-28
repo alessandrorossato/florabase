@@ -158,6 +158,7 @@ export function AcquisitionFormDialog({
 
   function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
+    event.stopPropagation();
     const token = activeCsrfToken(auth.state);
     if (!token || busy) return;
     const form = new FormData(event.currentTarget);

@@ -1,3 +1,4 @@
+import type { SyntheticEvent } from "react";
 import { answerDiscard, clickOutside } from "../test/discard";
 import { expectInvalidField } from "../components/form/formTestHelpers";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -625,6 +626,11 @@ test("ACQUISITION-003 inherited acquisitions and ProvenanceQuestion use plain or
 
 test("ACQUISITION-003 creating from a record pre-fills What arrived and handles save, cancel, refusal and focus", async () => {
   const onChanged = vi.fn();
+  const onRecordSubmit = vi.fn(
+    (event: SyntheticEvent<HTMLFormElement, SubmitEvent>) => {
+      event.preventDefault();
+    },
+  );
   let refuseFirst = true;
   const calls: string[] = [];
   vi.stubGlobal(
@@ -681,17 +687,19 @@ test("ACQUISITION-003 creating from a record pre-fills What arrived and handles 
 
   render(
     <AuthContext.Provider value={auth}>
-      <label>
-        Draft note
-        <input type="text" defaultValue="" />
-      </label>
-      <LinkedAcquisition
-        kind="seed_lot"
-        recordId="lot-42"
-        recordLabel="Okra Burgundy"
-        acquisition={null}
-        onChanged={onChanged}
-      />
+      <form onSubmit={onRecordSubmit}>
+        <label>
+          Draft note
+          <input type="text" defaultValue="" />
+        </label>
+        <LinkedAcquisition
+          kind="seed_lot"
+          recordId="lot-42"
+          recordLabel="Okra Burgundy"
+          acquisition={null}
+          onChanged={onChanged}
+        />
+      </form>
     </AuthContext.Provider>,
   );
 
@@ -727,6 +735,8 @@ test("ACQUISITION-003 creating from a record pre-fills What arrived and handles 
     screen.getByRole("radio", { name: "From a garden, nursery or grower" }),
   );
   await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(onRecordSubmit).not.toHaveBeenCalled();
+  expect(noteInput).toHaveValue("Keep this edit");
   expect(
     await screen.findByText(
       /This record shows the acquisition of its parent\./,
@@ -795,4 +805,48 @@ test("ACQUISITION-003 derived records without an inherited acquisition cannot cr
   expect(
     screen.queryByRole("button", { name: /link acquisition/i }),
   ).toBeNull();
+});
+
+test("ACQUISITION-003 linking an existing acquisition does not submit the record form", async () => {
+  const onRecordSubmit = vi.fn();
+  const onChanged = vi.fn();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => {
+      if (path.startsWith("/api/v1/acquisitions?"))
+        return Promise.resolve(
+          json({ items: [acquisition], total: 1, offset: 0, limit: 100 }),
+        );
+      return Promise.resolve(json(acquisition));
+    }),
+  );
+  render(
+    <AuthContext.Provider value={auth}>
+      <form onSubmit={onRecordSubmit}>
+        <label>
+          Draft note
+          <input defaultValue="Keep this edit" />
+        </label>
+        <LinkedAcquisition
+          kind="seed_lot"
+          recordId="lot-42"
+          acquisition={{
+            id: "acq-1",
+            accession_number: "2026-0001",
+            provenance_type: "W",
+            inherited: false,
+          }}
+          onChanged={onChanged}
+        />
+      </form>
+    </AuthContext.Provider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Change…" }));
+  await user.click(await screen.findByRole("button", { name: "Link" }));
+  await waitFor(() => {
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+  expect(onRecordSubmit).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("Draft note")).toHaveValue("Keep this edit");
 });
