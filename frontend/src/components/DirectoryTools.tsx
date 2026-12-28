@@ -25,6 +25,7 @@ export function DirectoryTools({
   sort,
   savedViews,
   actions,
+  offlineActions,
   filters,
   onReset,
   activeFilters = [],
@@ -41,6 +42,8 @@ export function DirectoryTools({
   /** The row of saved views (`SavedViews`), above the results on every width. */
   savedViews?: ReactNode;
   actions?: ReactNode;
+  /** What can also be done without the server; `actions` are left out then. */
+  offlineActions?: ReactNode;
   filters?: ReactNode;
   onReset?: () => void;
   activeFilters?: ActiveDirectoryFilter[];
@@ -100,7 +103,7 @@ export function DirectoryTools({
             {t("directoryTools.filters", { value: filterCount })}
           </ActionButton>
         )}
-        {!lookOnly && actions}
+        {lookOnly ? offlineActions : actions}
       </div>
       {surfaces}
       {savedViews}

@@ -4,15 +4,19 @@ import {
   createTimeoutSignal,
 } from "../field-capture/outbox/failures";
 import {
+  addOutboxEntry,
   deleteOutboxEntry,
-  enqueueOutboxEntry,
+  listOutboxEntries,
   updateOutboxEntry,
 } from "../field-capture/outbox/db";
 import {
   HELD_MS,
   type ActionOutboxEntry,
+  type OutboxEntry,
   type OutboxScope,
 } from "../field-capture/outbox/types";
+import { getT } from "../i18n";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import {
   answered,
   isSignInProblem,
@@ -24,23 +28,33 @@ import {
   type OfflineAction,
   type OfflineActionResult,
 } from "./api";
+import { blockingEarlierMoves } from "./moveOrder";
 
-export interface SaveActionInput {
+const t = getT(offlineActionsCatalog);
+
+/** What the queue shows for an action: names, which the server never gets. */
+export interface ActionLabels {
+  label: string;
+  destinationLabel?: string;
+  sourceLabel?: string;
+}
+
+export interface SaveActionInput extends ActionLabels {
   /** Made when the form opens and kept until it closes: a second press adds nothing. */
   key: string;
   action: OfflineAction;
-  label: string;
 }
 
 export type SavedAction =
   | { status: "saved"; result: OfflineActionResult }
   /** Saved, but words the person wrote are waiting for a decision. */
   | { status: "attention"; result: OfflineActionResult }
-  | { status: "waiting" };
+  /** `needsDecision`: an earlier move of the same items was refused, so it is not sent by itself. */
+  | { status: "waiting"; needsDecision?: true };
 
 export function newActionEntry(
   scope: OutboxScope,
-  { key, action, label }: SaveActionInput,
+  { key, action, label, destinationLabel, sourceLabel }: SaveActionInput,
   now: number,
 ): ActionOutboxEntry {
   const at = new Date(now).toISOString();
@@ -53,6 +67,8 @@ export function newActionEntry(
     userId: scope.userId,
     payload: { recorded_at: at, action },
     label,
+    ...(destinationLabel !== undefined ? { destinationLabel } : {}),
+    ...(sourceLabel !== undefined ? { sourceLabel } : {}),
     status: "pending",
     attempted: false,
     heldUntil: null,
@@ -63,6 +79,19 @@ export function newActionEntry(
     nextAttemptAt: null,
     lastError: null,
   };
+}
+
+/** What became of an entry that was already saved under this key. */
+function savedBefore(stored: OutboxEntry): SavedAction {
+  if (stored.kind === "action" && stored.result) {
+    if (stored.status === "sent")
+      return { status: "saved", result: stored.result };
+    if (stored.status === "needs_attention")
+      return { status: "attention", result: stored.result };
+  }
+  return stored.status === "needs_attention"
+    ? { status: "waiting", needsDecision: true }
+    : { status: "waiting" };
 }
 
 /**
@@ -81,10 +110,32 @@ export async function saveAction(
 ): Promise<SavedAction> {
   const now = Date.now();
   const entry = newActionEntry(scope, input, now);
-  if (!connected) {
-    await enqueueOutboxEntry(entry);
-    return { status: "waiting" };
+  if (input.action.type === "move") {
+    const existing = await listOutboxEntries(scope).catch(() => []);
+    const blockers = blockingEarlierMoves(
+      existing,
+      input.action.targets,
+      input.key,
+    );
+    if (blockers.length > 0) {
+      const placed: ActionOutboxEntry = blockers.some(
+        (item) => item.status === "needs_attention",
+      )
+        ? {
+            ...entry,
+            status: "needs_attention",
+            lastError: {
+              kind: "conflict",
+              status: null,
+              code: "earlier_move_failed",
+              message: t("queue.earlierMoveFailed"),
+            },
+          }
+        : entry;
+      return savedBefore((await addOutboxEntry(placed)) ?? placed);
+    }
   }
+  if (!connected) return savedBefore((await addOutboxEntry(entry)) ?? entry);
   const sending: ActionOutboxEntry = {
     ...entry,
     status: "sending",
@@ -92,10 +143,13 @@ export async function saveAction(
     heldUntil: now + HELD_MS,
   };
   // A browser without storage still saves while it is connected, as it always did.
-  const stored = await enqueueOutboxEntry(sending).then(
-    () => true,
-    () => false,
-  );
+  let stored = true;
+  try {
+    const before = await addOutboxEntry(sending);
+    if (before) return savedBefore(before);
+  } catch {
+    stored = false;
+  }
   const timeout = createTimeoutSignal(CREATE_TIMEOUT_MS);
   let result: OfflineActionResult;
   try {

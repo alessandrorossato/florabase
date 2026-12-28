@@ -4,7 +4,14 @@ import { Field, FieldGroup } from "../components/form/Field";
 import { FormSection } from "../components/form/FormLayout";
 import { locationsForScope, type LocationResponse } from "../locations/api";
 import { PartialDateField } from "../seed-lots/PartialDateField";
-import type { PartialDate } from "./api";
+import { useIdentityNames } from "../components/recordPresentation";
+import type { SeedLotResponse } from "../seed-lots/api";
+import type { PartialDate, SowingLifecycle } from "./api";
+import {
+  lifecycleLabels,
+  seedLotLabel,
+  type SowingFormState,
+} from "./sowingForm";
 import { getT } from "../i18n";
 import { sowingsCatalog } from "../i18n/catalogs/sowings";
 const t = getT(sowingsCatalog);
@@ -334,6 +341,159 @@ export function SowingFormSections({
           )}
         </Field>
       </FormSection>
+    </>
+  );
+}
+
+/** The one SeedLot a Sowing comes from. A reversed lot is only offered where it already is the source. */
+export function SowingSeedLotField({
+  seedLots,
+  choicesState,
+  currentId,
+  note,
+  value,
+  disabled,
+  onChange,
+}: {
+  seedLots: readonly SeedLotResponse[];
+  choicesState?: { status: "loading" | "error" | "ready"; retry: () => void };
+  /** The source the record already has. */
+  currentId?: string;
+  /** One more sentence of help. */
+  note?: string | false;
+  value: string;
+  disabled: boolean;
+  onChange: (id: string) => void;
+}) {
+  const identityNames = useIdentityNames();
+  const offered = [
+    ...seedLots.filter((lot) => lot.lifecycle === "active"),
+    ...seedLots.filter(
+      (lot) =>
+        lot.lifecycle !== "active" &&
+        (lot.lifecycle !== "reversed" || lot.id === currentId),
+    ),
+  ];
+  return (
+    <ReferencePicker
+      id="sowing-seed-lot"
+      name="seed_lot_id"
+      label={t("sowingScreen.seedLotTerm")}
+      required
+      help={[t("sowingScreen.oneSourceSeedlotHistoricalLots"), note]
+        .filter(Boolean)
+        .join(" ")}
+      placeholder={t("sowingScreen.chooseASeedLot")}
+      disabled={disabled}
+      choicesState={choicesState}
+      choices={offered.map((lot) => ({
+        id: lot.id,
+        label: seedLotLabel(lot),
+        ...identityNames(lot.botanical_identity_id, seedLotLabel(lot)),
+      }))}
+      value={value}
+      onChange={onChange}
+    />
+  );
+}
+
+/** Germinated count and lifecycle, only in the plain Sowing form. */
+export function SowingOutcomeFields({
+  form,
+  updateForm,
+  pending,
+  reversed = false,
+}: {
+  form: SowingFormState;
+  updateForm: <K extends keyof SowingFormState>(
+    key: K,
+    value: SowingFormState[K],
+  ) => void;
+  pending: boolean;
+  /** Only a Sowing that is reversed already can show that lifecycle. */
+  reversed?: boolean;
+}) {
+  return (
+    <>
+      <Field
+        name="germinated_count"
+        id="germinated-count"
+        label={t("sowingScreen.germinatedCount")}
+        help={t("sowingScreen.use0WhenNoneGerminated")}
+      >
+        {(control) => (
+          <input
+            {...control}
+            inputMode="numeric"
+            value={form.germinatedCount}
+            disabled={pending}
+            onChange={(event) => {
+              updateForm("germinatedCount", event.currentTarget.value);
+            }}
+          />
+        )}
+      </Field>
+      <Field
+        name="lifecycle"
+        id="sowing-lifecycle"
+        label={t("sowingScreen.lifecycle")}
+      >
+        {(control) => (
+          <select
+            {...control}
+            value={form.lifecycle}
+            disabled={pending}
+            onChange={(event) => {
+              updateForm(
+                "lifecycle",
+                event.currentTarget.value as SowingLifecycle,
+              );
+            }}
+          >
+            {(Object.keys(lifecycleLabels) as SowingLifecycle[])
+              .filter((value) => value !== "reversed" || reversed)
+              .map((value) => (
+                <option key={value} value={value}>
+                  {lifecycleLabels[value]}
+                </option>
+              ))}
+          </select>
+        )}
+      </Field>
+      {form.lifecycle === "completed" && (
+        <div className="completion-outcome field--full" aria-live="polite">
+          <h4>{t("sowingScreen.finalSowingOutcome")}</h4>
+          {form.quantityKind === "seed_count" &&
+          !form.quantityApproximate &&
+          form.quantityValue !== "" &&
+          form.germinatedCount !== "" &&
+          Number(form.germinatedCount) <= Number(form.quantityValue) ? (
+            <dl>
+              <div>
+                <dt>{t("sowingScreen.sown")}</dt>
+                <dd>{form.quantityValue}</dd>
+              </div>
+              <div>
+                <dt>{t("sowingScreen.germinatedCapitalized")}</dt>
+                <dd>{form.germinatedCount}</dd>
+              </div>
+              <div>
+                <dt>{t("sowingScreen.notGerminated")}</dt>
+                <dd>
+                  {String(
+                    Number(form.quantityValue) - Number(form.germinatedCount),
+                  )}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p>{t("sowingScreen.theExactNonGerminatedRemainder")}</p>
+          )}
+          <p className="field-help">
+            {t("sowingScreen.reviewTheGerminatedCountAbove")}
+          </p>
+        </div>
+      )}
     </>
   );
 }

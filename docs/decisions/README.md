@@ -32,3 +32,4 @@
 - [ADR 0028: PostgreSQL 19 with automatic 18-to-19 conversion](0028-postgresql-19-automatic-conversion.md)
 - [ADR 0029: The whole collection on the phone, and actions recorded without a connection](0029-offline-copy-and-actions.md)
 - [ADR 0030: Recurring scheduled activities as separate routines](0030-schedule-routines.md)
+- [ADR 0031: Offline moves, sowings and germination counts](0031-offline-moves-sowings-germination.md)

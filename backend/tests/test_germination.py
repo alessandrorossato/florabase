@@ -8,6 +8,7 @@ import pytest
 from florabase.sowings.germination_schemas import GerminationObservationWrite
 from florabase.sowings.germination_service import (
     GerminationConflictError,
+    add_to_observation,
     create_observation,
     delete_observation,
     germination_detail,
@@ -322,3 +323,48 @@ def test_germination_detail_returns_none_for_missing_sowing() -> None:
 
     assert germination_detail(database, uuid7()) is None
     database.scalars.assert_not_called()
+
+
+def test_add_to_observation_validates_expected_count_and_bounds() -> None:
+    sowing = _exact_sowing(seed_count=10)
+    observation = _observation(sowing, observed_on=date(2026, 4, 12), count=4)
+    write = GerminationObservationWrite(observed_on=date(2026, 4, 12), newly_germinated_count=3)
+
+    missing_sowing = MagicMock()
+    missing_sowing.scalar.return_value = None
+    assert add_to_observation(missing_sowing, sowing.id, write, expected_existing_count=4) is None
+
+    database = MagicMock()
+    database.scalar.return_value = sowing
+    database.scalars.return_value = []
+    with pytest.raises(GerminationConflictError) as gone:
+        add_to_observation(database, sowing.id, write, expected_existing_count=4)
+    assert (gone.value.code, gone.value.existing_count, gone.value.existing_observation_id) == (
+        "observation_changed",
+        None,
+        None,
+    )
+
+    database.scalars.return_value = [observation]
+    with pytest.raises(GerminationConflictError) as changed:
+        add_to_observation(database, sowing.id, write, expected_existing_count=2)
+    assert (
+        changed.value.code,
+        changed.value.existing_count,
+        changed.value.existing_observation_id,
+    ) == ("observation_changed", 4, observation.id)
+
+    too_many = GerminationObservationWrite(observed_on=date(2026, 4, 12), newly_germinated_count=8)
+    with pytest.raises(GerminationConflictError) as over:
+        add_to_observation(database, sowing.id, too_many, expected_existing_count=4)
+    assert (over.value.code, over.value.exact_seed_count, over.value.observed_cumulative_count) == (
+        "observations_exceed_seeds",
+        10,
+        4,
+    )
+    assert observation.newly_germinated_count == 4
+
+    updated = add_to_observation(database, sowing.id, write, expected_existing_count=4)
+    assert updated is observation
+    assert observation.newly_germinated_count == 7
+    database.flush.assert_called_once_with()

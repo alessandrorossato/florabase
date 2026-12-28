@@ -262,6 +262,24 @@ export async function materializePhotoBlob(
   return new Blob([bytes], { type: mediaType });
 }
 
+/** On a full device, drops retained sent rows once and tries again before failing. */
+async function makingRoom<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error: unknown) {
+    if (!isQuotaError(error)) throw error;
+    await pruneAllSentEntries();
+    try {
+      return await write();
+    } catch (retryError: unknown) {
+      if (isQuotaError(retryError)) {
+        throw new OutboxQuotaError();
+      }
+      throw retryError;
+    }
+  }
+}
+
 async function writeEntryAndPhotoAtomic(
   db: IDBDatabase,
   entry: OutboxEntry,
@@ -299,20 +317,30 @@ export async function enqueueOutboxEntry(
       : undefined;
   const db = await openOutboxDb();
   requestPersistentStorageBestEffort();
-  try {
-    await writeEntryAndPhotoAtomic(db, normalizedEntry, photoRecord);
-  } catch (error: unknown) {
-    if (!isQuotaError(error)) throw error;
-    await pruneAllSentEntries();
-    try {
-      await writeEntryAndPhotoAtomic(db, normalizedEntry, photoRecord);
-    } catch (retryError: unknown) {
-      if (isQuotaError(retryError)) {
-        throw new OutboxQuotaError();
-      }
-      throw retryError;
-    }
-  }
+  await makingRoom(() =>
+    writeEntryAndPhotoAtomic(db, normalizedEntry, photoRecord),
+  );
+}
+
+/**
+ * Adds an entry unless one with its key is there already: that one may have been sent, so it is
+ * never put back to the start. Returns the entry that was there, or null when this one was added.
+ */
+export async function addOutboxEntry(
+  entry: OutboxEntry,
+): Promise<OutboxEntry | null> {
+  const db = await openOutboxDb();
+  requestPersistentStorageBestEffort();
+  return makingRoom(async () => {
+    const tx = db.transaction(ENTRIES_STORE, "readwrite");
+    const store = tx.objectStore(ENTRIES_STORE);
+    const stored = (await requestToPromise(store.get(entry.id))) as
+      OutboxEntry | undefined;
+    if (!stored)
+      store.put({ ...entry, serverUrl: normalizeServerUrl(entry.serverUrl) });
+    await transactionDone(tx);
+    return stored ?? null;
+  });
 }
 
 export async function getOutboxEntry(id: string): Promise<OutboxEntry | null> {
@@ -463,6 +491,34 @@ export async function withdrawOutboxEntry(
   }
   await transactionDone(tx);
   return withdrawn;
+}
+
+/**
+ * Closes an answered entry and queues what follows from it, only if it is still as it was seen. One
+ * step: when this device cannot keep the follow-up, the entry stays open. Says whether it was done.
+ */
+export async function closeOutboxEntry(
+  seen: OutboxEntry,
+  closed: OutboxEntry,
+  followUp?: OutboxEntry,
+): Promise<boolean> {
+  const db = await openOutboxDb();
+  const tx = db.transaction(ENTRIES_STORE, "readwrite");
+  const store = tx.objectStore(ENTRIES_STORE);
+  const stored = (await requestToPromise(store.get(seen.id))) as
+    OutboxEntry | undefined;
+  const unchanged = stored !== undefined && isUnchanged(stored, seen);
+  if (unchanged) {
+    try {
+      if (followUp) store.put(followUp);
+      store.put(closed);
+    } catch (error: unknown) {
+      tx.abort();
+      throw error;
+    }
+  }
+  await transactionDone(tx);
+  return unchanged;
 }
 
 export async function deleteOutboxEntry(entryId: string): Promise<void> {

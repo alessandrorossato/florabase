@@ -1,8 +1,10 @@
 import { useCanWrite } from "../auth/useCanWrite";
 import { useEffect, useRef, useState } from "react";
+import { useLookOnly } from "../components/lookOnly";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { usePhoneWidth } from "../components/usePhoneWidth";
 import { MoveDialog } from "../move/MoveDialog";
+import { useMaterialActionSaver } from "../offline-actions/useActions";
 import type { BulkResult } from "./api";
 import { BulkCareDialog, BulkCareSuccessNotice } from "./BulkCare";
 import type { CareResult, BulkCareRecordReference } from "./careApi";
@@ -58,7 +60,13 @@ export function BulkSelect({
   onStart?: () => void;
 }) {
   const canWrite = useCanWrite();
-  if (selection.active || !canWrite) return null;
+  const lookOnly = useLookOnly();
+  const canQueueMaterial = useMaterialActionSaver() !== null;
+  const canMoveOffline =
+    lookOnly &&
+    canQueueMaterial &&
+    visible.some((row) => row.eligible && row.locationId !== undefined);
+  if (selection.active || (!canWrite && !canMoveOffline)) return null;
   return (
     <button
       type="button"
@@ -241,7 +249,15 @@ export function BulkToolbar({
       )}
       {selection.dialog && (
         <MoveDialog
-          targets={selection.selected.map(({ kind, id }) => ({ kind, id }))}
+          targets={selection.selected.map(
+            ({ kind, id, label, locationId, locationLabel }) => ({
+              kind,
+              id,
+              label,
+              locationId,
+              locationLabel,
+            }),
+          )}
           onCancel={selection.closeDialog}
           onDone={(result) => {
             if (!result) {

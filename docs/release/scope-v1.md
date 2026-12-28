@@ -59,8 +59,8 @@ From 1.0.0 onward, within the 1.x series:
   boundary and may change.
 - Multi-user.
 - Offline editing of everything. The Android app reads the whole collection offline and queues journal
-  entries, care, completed activities and field captures (first stage, beta.19). Moves, sowings and
-  germination counts are planned for beta.20; other edits need the server.
+  entries, care, completed activities and field captures (first stage, beta.19), and from beta.20 also moves, new
+  sowings and germination counts; other edits need the server.
 - Built for architectures other than `linux/amd64` and `linux/arm64`. Only `linux/amd64` is certified on a
   real host; the `linux/arm64` images (`MULTIARCH-002`) are tested with every release and may be cut from 1.0.
 - A certified source-build or controller-bundle deployment.
@@ -144,6 +144,7 @@ FN-02, FN-04 and DOC-06, and on ENG-04, ENG-06 and FN-07 (2026-12-26).
 | OFFLINE-READ-001 | Today, lists and pages already opened stay readable without a connection, read-only | Registered 2026-12-23 (`best-effort`; no migration) |
 | OFFLINE-PACK-001 | The Android app keeps the whole collection and small photos for use without a connection | Registered 2026-12-26 (`best-effort`; no migration) |
 | OFFLINE-ACTIONS-001 | Journal entries, care and completed activities recorded without a connection are sent exactly once | Registered 2026-12-26 (`best-effort`; migration 0067) |
+| OFFLINE-ACTIONS-002 | Moves, new sowings and germination counts recorded without a connection are sent exactly once | Registered 2026-12-27 (`best-effort`; no migration; [ADR 0031](../decisions/0031-offline-moves-sowings-germination.md)) |
 | KPI-NO-REMOUNT-001 | Steady detail KPI/Journal counts without remount flicker, plus overview cache invalidation and midnight Today fallback | Registered 2026-12-13 (depends on `READ-CACHE-001`) |
 | ASYNC-STATE-001 | One loading model: skeletons sized like the content, last value kept on refresh and failure, previous page kept during a section change, one connection indicator, one announcer | Registered 2026-12-22 (`best-effort`; depends on `KPI-NO-REMOUNT-001`; beta.15 wave 3b, no migration) |
 | TODAY-PANEL-001 | Today opens without the side panel of section links; other sections keep the panel as the user left it | Registered 2026-12-22 (`best-effort`; depends on `SHELL-A11Y-001` and `ASYNC-STATE-001`; no migration) |
@@ -418,6 +419,7 @@ functional batch, with these requirements:
 | 2026-12-26 | SHELL-NAV-001 | Proposed class `best-effort`: every screen is reached without the More list; Sourcing pages move into Collection, and "You and this app" (`#/you`) opens from the person button; UI only, no migration or API change. | Owner choice 2026-12-26 | Proposed (awaiting operator confirmation) |
 | 2026-12-26 | MULTIARCH-002 | Proposed class `best-effort`: releases hold `linux/amd64` and `linux/arm64` images, each built and tested natively and joined under one index. The official installation stays `linux/amd64` (decision 3). A release for `linux/amd64` alone remains possible. | Owner request for beta.19 | Proposed (awaiting operator confirmation) |
 | 2026-12-27 | TAXONOMY-007 | Proposed class `best-effort`: reading pages for each order, family and genus of the owner's identities (`#/taxonomy/<wfo-id>`) with full Wikipedia articles (via Wikidata `P7715`, migration `20261227_0069`) and a How the levels work guide (`#/taxonomy/levels`); no new navigation item. | Owner scope decision 2026-12-27 for beta.20 | Proposed (awaiting operator confirmation) |
+| 2026-12-27 | OFFLINE-ACTIONS-002 | Proposed class `best-effort`: extends `POST /api/v1/offline-actions` with `move`, `sowing_create` and `germination_add` behind `offline-actions-material`; no migration ([ADR 0031](../decisions/0031-offline-moves-sowings-germination.md)). | Owner decision for beta.20 | Proposed (awaiting operator confirmation) |
 
 ## History
 

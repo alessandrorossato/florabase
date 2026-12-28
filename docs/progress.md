@@ -2,6 +2,23 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-28 — `OFFLINE-ACTIONS-002`: moves, sowings and germination counts without a connection
+
+- On `feat/offline-actions-material` and `-2` (server part and first moves, Neon), `-3` and `-4` (corrections and review),
+  `feat/offline-actions-sowings`, `feat/offline-actions-germination` and `-2` (review). No migration; capability
+  `offline-actions-material` ([ADR 0031](decisions/0031-offline-moves-sowings-germination.md)).
+- Moves compare the place the person saw with the present one and are sent in order; a move behind a refused one is held
+  back. New sowings and **Add observation** go through the same queue, connected or not, and are corrected as a whole; two
+  counts for one day are added together only when the person says so.
+- The reviews made the waiting place count as seen when the queue is read late, and stopped a sent count or sowing from
+  being drawn again after it was deleted.
+- Looked at on the Android emulator at 391 px with the server stopped: saved, corrected, refused, sent once, also after the
+  app was closed.
+- Left open: waiting sowings and counts are not in totals, search or the seed lot and place pages; the guided sowing from
+  a seed lot needs the server; the ordinary sowing and germination endpoints answer 500 on numbers above the database
+  limit; the server accepts a move to a retired place.
+- Not covered: a real Android phone. `OFFLINE-ACTIONS-002` is `best-effort`; for operator review.
+
 ## 2026-12-28 — `MAPS-IDENTITY-001`: zoom and one country list on the identity Maps tab
 
 - On `feat/maps-identity-001` (DeepSeek) and `-2` (review), from main `c63b5337`; frontend only, no migration.

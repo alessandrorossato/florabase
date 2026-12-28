@@ -1,9 +1,14 @@
 import { useCanWrite } from "../auth/useCanWrite";
 import { DetailEmptyState } from "../components/DetailEmptyState";
-import { FieldLabel } from "../components/FieldLabel";
 import { Icon } from "../components/Icon";
 import { OverflowMenu } from "../components/ReferenceUI";
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from "react";
 import { clearEntryRequest, hasEntryRequest } from "../events/entryRequest";
 
 import {
@@ -12,7 +17,7 @@ import {
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
-import { FieldHelp } from "../components/ContextualHelp";
+import { useLookOnly } from "../components/lookOnly";
 import { TaskDialog } from "../components/TaskDialog";
 import { useFormDismissal } from "../components/useUnsavedChangesGuard";
 import {
@@ -22,9 +27,34 @@ import {
   type GerminationObservationResponse,
   type SowingGerminationDetail,
 } from "./api";
+import { newIdempotencyKey } from "../field-capture/api";
+import { OutboxUnavailableError } from "../field-capture/outbox/db";
+import type { OutboxLastError } from "../field-capture/outbox/types";
 import { getT } from "../i18n";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import { sowingsCatalog } from "../i18n/catalogs/sowings";
+import { refusal } from "../offline-actions/answers";
+import type { GerminationAddAction } from "../offline-actions/api";
+import {
+  addedTo,
+  countToDecide,
+  germinationInputError,
+} from "../offline-actions/germination";
+import {
+  GerminationChoiceButtons,
+  GerminationNumbers,
+} from "../offline-actions/GerminationChoice";
+import type { SaveActionInput, SavedAction } from "../offline-actions/save";
+import {
+  useMaterialActionSaver,
+  useWaitingCounts,
+} from "../offline-actions/useActions";
+import { WaitingGermination } from "../offline-actions/WaitingGermination";
+import { GerminationFields } from "./GerminationFields";
 const t = getT(sowingsCatalog);
+const tOffline = getT(offlineActionsCatalog);
+
+const NO_OBSERVATIONS: GerminationObservationResponse[] = [];
 
 type Editor =
   | { kind: "add" }
@@ -71,17 +101,25 @@ function errorMessage(error: unknown): string {
 
 export function GerminationSection({
   sowingId,
+  sowingLabel,
   onAlignTotal,
 }: {
   sowingId: string;
+  /** What a waiting count is called in "Waiting to send". */
+  sowingLabel: string;
   /** R5: Called only after the user explicitly clicks Align and confirms. */
   onAlignTotal?: (observedTotal: number) => Promise<void>;
 }) {
   const canWrite = useCanWrite();
+  const lookOnly = useLookOnly();
+  const saveMaterialAction = useMaterialActionSaver();
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
+  const canEdit = canWrite && auth.state.status === "authenticated";
+  // Without a connection only a new count can be kept on this device (OFFLINE-ACTIONS-002).
+  const canAdd = canEdit || (lookOnly && saveMaterialAction !== null);
   const [detail, setDetail] = useState<SowingGerminationDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -91,9 +129,7 @@ export function GerminationSection({
   const [alignError, setAlignError] = useState("");
   // "?entry=new" (Record sheet, palette) opens the add form once; see entryRequest.ts.
   const [editor, setEditor] = useState<Editor | null>(() =>
-    auth.state.status === "authenticated" && hasEntryRequest()
-      ? { kind: "add" }
-      : null,
+    canAdd && hasEntryRequest() ? { kind: "add" } : null,
   );
   const addTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -106,6 +142,35 @@ export function GerminationSection({
   const [count, setCount] = useState("");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
+  // One per new count: a second press adds nothing.
+  const [addKey, setAddKey] = useState(newIdempotencyKey);
+  const [refused, setRefused] = useState<{
+    action: GerminationAddAction;
+    error: OutboxLastError;
+  } | null>(null);
+  const [waitingKey, setWaitingKey] = useState<string | null>(null);
+  const waitingCounts = useWaitingCounts(
+    sowingId,
+    detail?.observations ?? NO_OBSERVATIONS,
+  );
+  // Sent while this page was open: read the history again, which then has the count.
+  const sentIds = useMemo(
+    () =>
+      waitingCounts
+        .filter(({ status }) => status === "sent")
+        .map(({ id }) => id)
+        .join(),
+    [waitingCounts],
+  );
+  useEffect(() => {
+    if (!sentIds || lookOnly) return;
+    const timer = window.setTimeout(() => {
+      setRetry((value) => value + 1);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [sentIds, lookOnly]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const observed = editor?.kind === "edit" ? editor.observation : null;
@@ -128,6 +193,7 @@ export function GerminationSection({
     void getSowingGermination(sowingId, capability, controller.signal)
       .then((value) => {
         setDetail(value);
+        setLoadError(false);
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
@@ -158,19 +224,76 @@ export function GerminationSection({
         : String(next.observation.newly_germinated_count),
     );
     setFeedback("");
+    setRefused(null);
   }
 
   function close() {
     setEditor(null);
     setFeedback("");
+    setRefused(null);
     window.setTimeout(() => returnFocus.current?.focus(), 0);
+  }
+
+  /** A new count goes through the queue of this device, connected or not (OFFLINE-ACTIONS-002). */
+  async function submitNew(
+    save: (input: SaveActionInput) => Promise<SavedAction>,
+    action: GerminationAddAction,
+    key: string,
+  ) {
+    if (saving) return;
+    setSaving(true);
+    setFeedback("");
+    try {
+      const saved = await save({ key, action, label: sowingLabel });
+      setAddKey(newIdempotencyKey());
+      if (saved.status === "waiting") setWaitingKey(key);
+      else setRetry((value) => value + 1);
+      close();
+    } catch (error: unknown) {
+      if (isExpectedAuthCancellation(error)) return;
+      if (error instanceof ApiError && error.status === 401) {
+        sessionExpired();
+        return;
+      }
+      const answer = refusal(error, "germination_add");
+      if (answer) {
+        // Nothing was added with this key: what the person does next is a new action.
+        setAddKey(newIdempotencyKey());
+        setRefused({ action, error: answer });
+      } else
+        setFeedback(
+          error instanceof OutboxUnavailableError
+            ? tOffline("queue.saveFailed")
+            : errorMessage(error),
+        );
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
     if (!editor || editor.kind === "delete" || saving) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(0|[1-9]\d*)$/.test(count)) {
-      setFeedback(t("germinationSection.enterAnExactDateAnd"));
+    const wrong = germinationInputError(date, count);
+    if (wrong) {
+      setFeedback(
+        wrong === "too-large"
+          ? tOffline("queue.countTooLarge")
+          : t("germinationSection.enterAnExactDateAnd"),
+      );
+      return;
+    }
+    if (editor.kind === "add" && saveMaterialAction) {
+      await submitNew(
+        saveMaterialAction,
+        {
+          type: "germination_add",
+          sowing_id: sowingId,
+          observed_on: date,
+          newly_germinated_count: Number(count),
+        },
+        addKey,
+      );
       return;
     }
     const csrfToken = activeCsrfToken(auth.state);
@@ -264,7 +387,36 @@ export function GerminationSection({
     Number.isSafeInteger(Number(detail.quantity.value)) &&
     Number(detail.quantity.value) > 0;
   const exactDate = detail.sowing_date?.precision === "day";
-  const canEdit = canWrite && auth.state.status === "authenticated";
+  const existingCount = refused ? countToDecide(refused.error) : undefined;
+  const recordedOn = detail.observations.find(
+    ({ observed_on }) => observed_on === date,
+  );
+  const dayNotes =
+    editor?.kind === "add" && saveMaterialAction && date
+      ? [
+          ...(recordedOn
+            ? [
+                {
+                  key: "recorded",
+                  text: tOffline("germination.dayRecorded", {
+                    count: recordedOn.newly_germinated_count,
+                  }),
+                },
+              ]
+            : []),
+          ...waitingCounts
+            .filter(({ action }) => action.observed_on === date)
+            .map(({ id, status, action }) => ({
+              key: id,
+              text: tOffline(
+                status === "sent"
+                  ? "germination.daySent"
+                  : "germination.dayWaiting",
+                { count: action.newly_germinated_count },
+              ),
+            })),
+        ]
+      : [];
   const hasDiscrepancy =
     summary.observed_cumulative_count > 0 &&
     detail.simple_germinated_count !== summary.observed_cumulative_count;
@@ -331,7 +483,7 @@ export function GerminationSection({
               : ""}
           </p>
         </div>
-        {canEdit && (
+        {canAdd && (
           <button
             className="button--primary"
             ref={addTrigger}
@@ -344,6 +496,16 @@ export function GerminationSection({
           </button>
         )}
       </div>
+
+      {waitingCounts.some(
+        ({ id, status }) =>
+          // Only as long as it is true: the row below says what became of it.
+          id === waitingKey && (status === "pending" || status === "sending"),
+      ) && (
+        <div className="notice notice--success" role="status">
+          {tOffline("queue.waiting")}
+        </div>
+      )}
 
       {hasDiscrepancy && (
         <div
@@ -456,10 +618,13 @@ export function GerminationSection({
       <div className="germination-heading">
         <h3>{t("germinationSection.observationHistory")}</h3>
       </div>
+      <WaitingGermination counts={waitingCounts} />
       {detail.observations.length === 0 ? (
-        <DetailEmptyState>
-          {t("germinationSection.noObservationsYet")}
-        </DetailEmptyState>
+        waitingCounts.length === 0 && (
+          <DetailEmptyState>
+            {t("germinationSection.noObservationsYet")}
+          </DetailEmptyState>
+        )
       ) : (
         <div className="record-table-wrap">
           <table className="record-table germination-history">
@@ -636,56 +801,76 @@ export function GerminationSection({
               </>
             ) : (
               <form onSubmit={(event) => void submit(event)}>
-                <div className="field">
-                  <FieldLabel required htmlFor="germination-observed-on">
-                    {t("germinationSection.date")}
-                  </FieldLabel>
-                  <input
-                    id="germination-observed-on"
-                    type="date"
-                    required
-                    value={date}
-                    disabled={saving}
-                    onChange={(event) => {
-                      setDate(event.currentTarget.value);
-                    }}
-                  />
-                </div>
-                <div className="field">
-                  <FieldLabel required htmlFor="germination-new-count">
-                    {t("germinationSection.newlyGerminated")}
-                  </FieldLabel>
-                  <input
-                    id="germination-new-count"
-                    aria-describedby="germination-new-count-help"
-                    type="number"
-                    min="0"
-                    step="1"
-                    required
-                    value={count}
-                    disabled={saving}
-                    onChange={(event) => {
-                      setCount(event.currentTarget.value);
-                    }}
-                  />
-                  <FieldHelp id="germination-new-count-help">
-                    {t("germinationSection.countNewGerminationsSinceThe")}
-                  </FieldHelp>
-                </div>
+                <GerminationFields
+                  date={date}
+                  count={count}
+                  disabled={saving}
+                  dateNote={
+                    <div role="status">
+                      {dayNotes.map(({ key, text }) => (
+                        <p key={key} className="field-help">
+                          {text}
+                        </p>
+                      ))}
+                    </div>
+                  }
+                  onDate={(value) => {
+                    setDate(value);
+                    setRefused(null);
+                  }}
+                  onCount={(value) => {
+                    setCount(value);
+                    setRefused(null);
+                  }}
+                />
+                {refused && (
+                  <div className="notice notice--error" role="alert">
+                    <p>{refused.error.message}</p>
+                    {existingCount !== undefined && (
+                      <GerminationNumbers
+                        action={refused.action}
+                        existingCount={existingCount}
+                      />
+                    )}
+                  </div>
+                )}
                 <div className="actions">
-                  <button
-                    type="button"
-                    className="button--secondary"
-                    disabled={saving}
-                    onClick={dismiss}
-                  >
-                    {t("germinationSection.cancel")}
-                  </button>
-                  <button type="submit" disabled={saving}>
-                    {saving
-                      ? t("germinationSection.saving")
-                      : t("germinationSection.saveObservation")}
-                  </button>
+                  {refused &&
+                  existingCount !== undefined &&
+                  saveMaterialAction ? (
+                    <GerminationChoiceButtons
+                      inDialog
+                      existingCount={existingCount}
+                      busy={saving}
+                      onAdd={() => {
+                        void submitNew(
+                          saveMaterialAction,
+                          addedTo(refused.action, existingCount),
+                          addKey,
+                        );
+                      }}
+                      onKeep={() => {
+                        setRetry((value) => value + 1);
+                        close();
+                      }}
+                    />
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="button--secondary"
+                        disabled={saving}
+                        onClick={dismiss}
+                      >
+                        {t("germinationSection.cancel")}
+                      </button>
+                      <button type="submit" disabled={saving}>
+                        {saving
+                          ? t("germinationSection.saving")
+                          : t("germinationSection.saveObservation")}
+                      </button>
+                    </>
+                  )}
                 </div>
               </form>
             )}

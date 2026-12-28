@@ -23,14 +23,19 @@ from florabase.events.service import (
     EventReferenceNotFoundError,
     create_event,
 )
+from florabase.moves.service import MoveConflictError, MoveNotFoundError, move_from_seen
 from florabase.offline_actions.model import IDEMPOTENCY_KEY_PATTERN, OfflineAction
 from florabase.offline_actions.schemas import (
     CareAction,
+    GerminationAddAction,
     JournalEntryAction,
+    MoveAction,
+    MoveActionRecord,
     OfflineActionRequest,
     OfflineActionResponse,
     ScheduleCompleteAction,
     SkippedRecord,
+    SowingCreateAction,
 )
 from florabase.schedule.schemas import ScheduleComplete, ScheduleEvent
 from florabase.schedule.service import (
@@ -38,6 +43,17 @@ from florabase.schedule.service import (
     complete,
     lock_routine_and_activity,
     target_reference,
+)
+from florabase.sowings.germination_schemas import GerminationObservationWrite
+from florabase.sowings.germination_service import (
+    GerminationConflictError,
+    add_to_observation,
+    create_observation,
+)
+from florabase.sowings.service import (
+    SowingDomainConflictError,
+    SowingReferenceNotFoundError,
+    create_sowing,
 )
 
 OFFLINE_ACTION_LOCK_NS = 1_330_005_059
@@ -53,6 +69,8 @@ class OfflineActionError(Exception):
     code: str
     message: str
     skipped: tuple[SkippedRecord, ...] = ()
+    records: tuple[MoveActionRecord, ...] = ()
+    extra: tuple[tuple[str, object], ...] = ()
 
 
 def validate_key(raw_key: str | None) -> str:
@@ -225,6 +243,142 @@ def _schedule_complete(
     )
 
 
+def _move(
+    database: Session, user_id: UUID, identifier: UUID, action: MoveAction
+) -> OfflineActionResponse:
+    try:
+        result = move_from_seen(
+            database,
+            [(row.kind, row.id, row.seen_location_id) for row in action.targets],
+            action.to_location_id,
+            occurred_on=action.occurred_on,
+            reason=action.reason,
+            actor_user_id=user_id,
+        )
+    except MoveNotFoundError as error:
+        raise OfflineActionError(410, error.code, error.message) from error
+    except MoveConflictError as error:
+        raise OfflineActionError(409, error.code, error.message) from error
+    except (EventDomainConflictError, EventReferenceNotFoundError) as error:
+        raise OfflineActionError(409, error.code, error.message) from error
+
+    records = [
+        MoveActionRecord(
+            kind=row.kind,
+            id=row.id,
+            label=row.label,
+            status=row.status,
+            current_location_id=row.current_location_id,
+            current_location=row.current_location,
+        )
+        for row in result.rows
+    ]
+    if result.batch_id is None:
+        if all(row.status == "already_there" for row in records):
+            return OfflineActionResponse(
+                id=identifier,
+                type="move",
+                outcome="already_done",
+                event_ids=[],
+                move_records=records,
+            )
+        if any(row.status == "location_changed" for row in records):
+            raise OfflineActionError(
+                409,
+                "move_conflict",
+                "No records were moved because their place changed meanwhile.",
+                records=tuple(records),
+            )
+        raise OfflineActionError(
+            409,
+            "nothing_to_move",
+            "None of these records could be moved.",
+            records=tuple(records),
+        )
+    has_unmoved = any(row.status in {"location_changed", "missing", "inactive"} for row in records)
+    return OfflineActionResponse(
+        id=identifier,
+        type="move",
+        outcome="partly_applied" if has_unmoved else "applied",
+        event_ids=result.event_ids,
+        batch_id=result.batch_id,
+        move_records=records,
+    )
+
+
+def _sowing_create(
+    database: Session, identifier: UUID, action: SowingCreateAction
+) -> OfflineActionResponse:
+    try:
+        sowing = create_sowing(database, action.sowing)
+    except SowingReferenceNotFoundError as error:
+        if error.code == "seed_lot_not_found":
+            raise OfflineActionError(410, "seed_lot_gone", "The seed lot was deleted.") from error
+        if error.code == "location_not_found":
+            raise OfflineActionError(
+                410, "location_gone", "The selected location was deleted."
+            ) from error
+        raise OfflineActionError(410, error.code, error.message) from error
+    except SowingDomainConflictError as error:
+        raise OfflineActionError(409, error.code, error.message) from error
+    return OfflineActionResponse(
+        id=identifier,
+        type="sowing_create",
+        outcome="applied",
+        event_ids=[],
+        sowing_id=sowing.id,
+    )
+
+
+def _germination_add(
+    database: Session, identifier: UUID, action: GerminationAddAction
+) -> OfflineActionResponse:
+    write = GerminationObservationWrite(
+        observed_on=action.observed_on,
+        newly_germinated_count=action.newly_germinated_count,
+    )
+    try:
+        if action.expected_existing_count is None:
+            observation = create_observation(database, action.sowing_id, write)
+        else:
+            observation = add_to_observation(
+                database,
+                action.sowing_id,
+                write,
+                expected_existing_count=action.expected_existing_count,
+            )
+    except GerminationConflictError as error:
+        extra: list[tuple[str, object]] = []
+        if error.code in {"observation_date_exists", "observation_changed"}:
+            extra.append(
+                (
+                    "existing_observation_id",
+                    str(error.existing_observation_id)
+                    if error.existing_observation_id is not None
+                    else None,
+                )
+            )
+            extra.append(("existing_count", error.existing_count))
+            if error.observed_on is not None:
+                extra.append(("observed_on", error.observed_on.isoformat()))
+        if error.sowing_date is not None:
+            extra.append(("sowing_date", error.sowing_date.isoformat()))
+        if error.exact_seed_count is not None:
+            extra.append(("exact_seed_count", error.exact_seed_count))
+        if error.observed_cumulative_count is not None:
+            extra.append(("observed_cumulative_count", error.observed_cumulative_count))
+        raise OfflineActionError(409, error.code, error.message, extra=tuple(extra)) from error
+    if observation is None:
+        raise OfflineActionError(410, "sowing_gone", "The sowing was deleted.")
+    return OfflineActionResponse(
+        id=identifier,
+        type="germination_add",
+        outcome="applied",
+        event_ids=[],
+        observation_id=observation.id,
+    )
+
+
 def submit(
     database: Session, user_id: UUID, raw_key: str | None, payload: OfflineActionRequest
 ) -> OfflineActionResponse:
@@ -248,8 +402,14 @@ def submit(
         answer = _journal_entry(database, identifier, action)
     elif isinstance(action, CareAction):
         answer = _care(database, identifier, action)
-    else:
+    elif isinstance(action, ScheduleCompleteAction):
         answer = _schedule_complete(database, identifier, action, payload.recorded_at)
+    elif isinstance(action, MoveAction):
+        answer = _move(database, user_id, identifier, action)
+    elif isinstance(action, SowingCreateAction):
+        answer = _sowing_create(database, identifier, action)
+    else:
+        answer = _germination_add(database, identifier, action)
 
     database.add(
         OfflineAction(

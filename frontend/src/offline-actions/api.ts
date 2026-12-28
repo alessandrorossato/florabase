@@ -1,5 +1,6 @@
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+import type { ServerCapabilityName } from "../mobile/capabilities";
 
 export type OfflineActionRequest =
   components["schemas"]["OfflineActionRequest"];
@@ -10,6 +11,22 @@ export type JournalEntryAction = components["schemas"]["JournalEntryAction"];
 export type CareAction = components["schemas"]["CareAction"];
 export type ScheduleCompleteAction =
   components["schemas"]["ScheduleCompleteAction"];
+export type MoveAction = components["schemas"]["MoveAction"];
+export type MoveActionRecord = components["schemas"]["MoveActionRecord"];
+export type SowingCreateAction = components["schemas"]["SowingCreateAction"];
+export type GerminationAddAction =
+  components["schemas"]["GerminationAddAction"];
+
+/** Server capability required to submit this action type. */
+export function requiredCapabilityForAction(
+  action: OfflineAction,
+): ServerCapabilityName {
+  return action.type === "move" ||
+    action.type === "sowing_create" ||
+    action.type === "germination_add"
+    ? "offline-actions-material"
+    : "offline-actions";
+}
 
 /** Kinds that only add a journal line; the others have their own workflow and need the server. */
 export const JOURNAL_ENTRY_KINDS = [

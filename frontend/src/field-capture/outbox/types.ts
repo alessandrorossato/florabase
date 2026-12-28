@@ -3,9 +3,11 @@ import type { LocationResponse } from "../../locations/api";
 import type { SupportedImageMimeType } from "../../photos/imageValidation";
 import { getConfiguredServerUrl } from "../../auth/transport";
 import type {
+  MoveActionRecord,
   OfflineActionRequest,
   OfflineActionResult,
 } from "../../offline-actions/api";
+import type { GerminationRefusal } from "../../offline-actions/germination";
 import type {
   FieldCaptureDraftCreate,
   FieldCaptureMaterial,
@@ -38,6 +40,10 @@ export interface OutboxLastError {
   readonly status: number | null;
   readonly code: string | null;
   readonly message: string;
+  /** Per-record conflict details returned on move_conflict / nothing_to_move. */
+  readonly records?: readonly MoveActionRecord[];
+  /** The numbers and limits returned with a refused germination count. */
+  readonly germination?: GerminationRefusal;
 }
 
 export interface OutboxPhotoMeta {
@@ -84,6 +90,10 @@ export interface ActionOutboxEntry extends OutboxEntryBase {
   readonly payload: OfflineActionRequest;
   /** What it is about, for the list: the record, the place or the activity. */
   readonly label: string;
+  /** Human-readable destination place for a waiting move, kept outside the signed payload. */
+  readonly destinationLabel?: string;
+  /** The seed lot of a waiting sowing, kept like the place. */
+  readonly sourceLabel?: string;
   /** It may have reached the server, so its content must not change under the same key. */
   readonly attempted: boolean;
   /** A form is waiting for the answer until then (ms): nobody else sends it or shows it. */

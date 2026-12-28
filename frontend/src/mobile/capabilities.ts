@@ -25,6 +25,7 @@ export const SERVER_CAPABILITIES = [
   "identity-cover-copy",
   "media-hide",
   "offline-actions",
+  "offline-actions-material",
   "offline-details",
   "taxon-pages",
   "schedule-routines",
