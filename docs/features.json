@@ -3323,7 +3323,7 @@
       "acceptance_criteria": [
         "POST /api/v1/offline-actions accepts move, sowing_create and germination_add under the existing Idempotency-Key ledger and announces the offline-actions-material capability without a new migration",
         "Offline moves compare each record's present location against seen_location_id under locks instead of updated_at: matching records move with the recorded day and reason, records already at the destination report already_there, records in a third place or missing/inactive are reported without holding back valid moves, and destination deletion or scope mismatch refuses the whole move",
-        "Offline sowings reuse SowingCreate and create without conflicting on the seed lot; offline germination counts refuse duplicate days returning the server's existing count without adding up, and enforce exact seed count and sowing date bounds",
+        "Offline sowings reuse SowingCreate and create without conflicting on the seed lot; offline germination counts refuse duplicate days returning the server's existing count without adding up, support explicit compare-and-add via expected_existing_count (refusing with observation_changed if the count changed or was deleted), enforce exact seed count and sowing date bounds, and return 422 value_out_of_range on database range errors",
         "The Android app queues moves, sowings and germination counts through the existing outbox when the server announces offline-actions-material, handles waiting moves in order and offers Move it anyway or Leave it on third-place conflicts"
       ],
       "dependencies": [

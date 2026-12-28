@@ -1,4 +1,4 @@
-# ADR 0030: Offline moves, sowings and germination counts
+# ADR 0031: Offline moves, sowings and germination counts
 
 Status: accepted (`OFFLINE-ACTIONS-002`). Extends [ADR 0029](0029-offline-copy-and-actions.md).
 
@@ -26,11 +26,20 @@ moves, new sowings and germination counts in the garden without a connection is 
 3. **Sowings reuse `SowingCreate`.** Creating a sowing does not mutate the seed lot, so concurrent
    sowings from one lot do not conflict. Deleted or reversed seed lots and deleted or incompatible
    locations are refused. The response returns `sowing_id`.
-4. **Germination counts never add up silently.** `germination_add` calls `create_observation()`
-   under the parent sowing lock. If an observation for that day already exists, the server refuses
-   (`409 observation_date_exists`) and returns `existing_count`, `existing_observation_id` and
-   `observed_on` so the app never silently doubles a count recorded twice. Exact seed count and
-   sowing date bounds are enforced and returned on refusal.
+4. **Germination counts never add up silently; explicit add-together is compare-and-add.**
+   `germination_add` calls `create_observation()` under the parent sowing lock when
+   `expected_existing_count` is omitted or null. If an observation for that day already exists, the
+   server refuses (`409 observation_date_exists`) and returns `existing_count`,
+   `existing_observation_id` and `observed_on` so the app never silently doubles a count recorded
+   twice. When the user explicitly chooses to add to an existing count, the app sends a new
+   `Idempotency-Key` with `expected_existing_count` set to the seen server count; under the sowing
+   lock, the server adds the two counts through `update_observation` rules and commits with the
+   ledger row, or refuses with `409 observation_changed` (returning `observed_on`, `existing_count`
+   and `existing_observation_id`, both null if deleted) when the row changed or was deleted
+   meanwhile. Exact seed count and sowing date bounds are enforced and returned on refusal.
+5. **Database range errors are final refusals.** Values that overflow database column types
+   (`DataError`) return `422 value_out_of_range` without writing a ledger row, so a typing mistake
+   is surfaced to the user rather than retried forever as a `500`.
 
 ## Consequences
 
