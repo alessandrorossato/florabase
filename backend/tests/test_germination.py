@@ -326,7 +326,7 @@ def test_germination_detail_returns_none_for_missing_sowing() -> None:
 
 
 def test_add_to_observation_validates_expected_count_and_bounds() -> None:
-    sowing = _exact_sowing()
+    sowing = _exact_sowing(seed_count=10)
     observation = _observation(sowing, observed_on=date(2026, 4, 12), count=4)
     write = GerminationObservationWrite(observed_on=date(2026, 4, 12), newly_germinated_count=3)
 
