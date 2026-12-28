@@ -33,24 +33,30 @@ export function GerminationNumbers({
 export function GerminationChoiceButtons({
   existingCount,
   busy,
+  inDialog = false,
   onAdd,
   onKeep,
 }: {
   existingCount: number | null;
   busy: boolean;
+  /** A dialog has its main button last. */
+  inDialog?: boolean;
   onAdd: () => void;
   onKeep: () => void;
 }) {
+  const add = (
+    <button
+      type="button"
+      className="button button--primary"
+      disabled={busy}
+      onClick={onAdd}
+    >
+      {t(existingCount === null ? "germination.addMine" : "germination.add")}
+    </button>
+  );
   return (
     <>
-      <button
-        type="button"
-        className="button button--primary"
-        disabled={busy}
-        onClick={onAdd}
-      >
-        {t(existingCount === null ? "germination.addMine" : "germination.add")}
-      </button>
+      {!inDialog && add}
       <button
         type="button"
         className="button button--secondary"
@@ -59,6 +65,7 @@ export function GerminationChoiceButtons({
       >
         {t(existingCount === null ? "card.leaveIt" : "germination.keep")}
       </button>
+      {inDialog && add}
     </>
   );
 }

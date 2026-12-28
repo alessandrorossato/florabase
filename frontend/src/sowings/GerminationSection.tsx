@@ -396,21 +396,25 @@ export function GerminationSection({
       ? [
           ...(recordedOn
             ? [
-                tOffline("germination.dayRecorded", {
-                  count: recordedOn.newly_germinated_count,
-                }),
+                {
+                  key: "recorded",
+                  text: tOffline("germination.dayRecorded", {
+                    count: recordedOn.newly_germinated_count,
+                  }),
+                },
               ]
             : []),
           ...waitingCounts
             .filter(({ action }) => action.observed_on === date)
-            .map(({ status, action }) =>
-              tOffline(
+            .map(({ id, status, action }) => ({
+              key: id,
+              text: tOffline(
                 status === "sent"
                   ? "germination.daySent"
                   : "germination.dayWaiting",
                 { count: action.newly_germinated_count },
               ),
-            ),
+            })),
         ]
       : [];
   const hasDiscrepancy =
@@ -803,9 +807,9 @@ export function GerminationSection({
                   disabled={saving}
                   dateNote={
                     <div role="status">
-                      {dayNotes.map((note) => (
-                        <p key={note} className="field-help">
-                          {note}
+                      {dayNotes.map(({ key, text }) => (
+                        <p key={key} className="field-help">
+                          {text}
                         </p>
                       ))}
                     </div>
@@ -835,6 +839,7 @@ export function GerminationSection({
                   existingCount !== undefined &&
                   saveMaterialAction ? (
                     <GerminationChoiceButtons
+                      inDialog
                       existingCount={existingCount}
                       busy={saving}
                       onAdd={() => {
