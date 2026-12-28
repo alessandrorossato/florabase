@@ -11,7 +11,6 @@ import { keepAfterFailedRead } from "../components/async/asyncState";
 import { useAsyncResource } from "../components/async/useAsyncResource";
 import { readDirectoryPresentation } from "../components/directoryPresentation";
 import { PageFrame } from "../components/PageFrame";
-import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
   useContext,
   useEffect,
@@ -46,17 +45,23 @@ import {
   DirectoryTools,
 } from "../components/DirectoryTools";
 import { EditWorkspace } from "../components/EditWorkspace";
-import { Field } from "../components/form/Field";
 import { FormLayout } from "../components/form/FormLayout";
 import {
   collectErrors,
   formErrorsFrom,
   type FormError,
 } from "../components/form/formErrors";
-import { sowingFieldErrors } from "./sowingForm";
+import {
+  blankForm,
+  formFrom,
+  lifecycleLabels,
+  payloadFrom,
+  sowingFormErrors,
+  sowingLabels,
+  type SowingFormState,
+} from "./sowingForm";
 import {
   RecordIdentities,
-  useIdentityNames,
   useRecordName,
 } from "../components/recordPresentation";
 import { BotanicalName } from "../components/ReferenceUI";
@@ -90,7 +95,23 @@ import { ReadOnlyLocationField } from "../move/LocationField";
 import { MoveDialog } from "../move/MoveDialog";
 import { locationEdit } from "../move/api";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
-import { SowingFormSections } from "./SowingFormFields";
+import {
+  effectiveMoveLocation,
+  useHasPlace,
+  useMaterialActionSaver,
+  useWaitingMoves,
+  useWaitingSowings,
+} from "../offline-actions/useActions";
+import { WaitingSowings } from "../offline-actions/WaitingSowings";
+import {
+  RecordLocationLink,
+  WaitingMoveBadge,
+} from "../offline-actions/WaitingMovePlace";
+import {
+  SowingFormSections,
+  SowingOutcomeFields,
+  SowingSeedLotField,
+} from "./SowingFormFields";
 
 import {
   ApiError,
@@ -123,12 +144,16 @@ import {
 } from "../components/recordNavigation";
 import { DirectorySearch } from "../components/ReferenceUI";
 import { MaterialDeleteDialog } from "../components/MaterialDeleteDialog";
+import { useLookOnly } from "../components/lookOnly";
+import { useOfflineCopies } from "../cache/offlineCopies";
+import { newIdempotencyKey } from "../field-capture/api";
+import { OutboxUnavailableError } from "../field-capture/outbox/db";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { listLocations, type LocationResponse } from "../locations/api";
 import { PhotosSection } from "../photos/PhotosSection";
 import { usePhotoCount } from "../photos/usePhotoCount";
 import { daysLabel, daysSince } from "../components/keyFactValues";
-import { listSeedLots, type SeedLotResponse } from "../seed-lots/api";
+import { listSeedLots } from "../seed-lots/api";
 import { hasDateDraft } from "../seed-lots/dateControls";
 import {
   createSowing,
@@ -142,16 +167,17 @@ import {
   type PartialDate,
   type SowingCreate,
   type SowingGerminationDetail,
-  type SowingLifecycle,
   type SowingPropagationSummary,
   type SowingResponse,
 } from "./api";
 import { GerminationSection } from "./GerminationSection";
 import { getT } from "../i18n";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import { sowingsCatalog } from "../i18n/catalogs/sowings";
 import { formatNumber } from "../i18n/format";
 import { formatPartialDate as formatIsoPartialDate } from "../i18n/format";
 const t = getT(sowingsCatalog);
+const tOffline = getT(offlineActionsCatalog);
 const tComponents = getT(componentsCatalog);
 
 type CollectionState =
@@ -167,113 +193,11 @@ type SaveState =
   | { status: "idle" }
   | { status: "saving" }
   | { status: "success"; message: string }
+  /** In the queue under `key`; `another` when the form is open for the next one. */
+  | { status: "waiting"; key: string; another: boolean }
   | { status: "error"; errors: FormError[] };
-type QuantityKind = "unknown" | "seed_count" | "weight";
-
 interface References {
   locations: LocationResponse[];
-}
-
-interface FormState {
-  seedLotId: string;
-  label: string;
-  sowingDate: PartialDate | null;
-  quantityKind: QuantityKind;
-  quantityValue: string;
-  quantityUnit: "g" | "mg";
-  quantityApproximate: boolean;
-  germinatedCount: string;
-  locationId: string;
-  substrate: string;
-  methodContainer: string;
-  pretreatment: string;
-  temperatureMinC: string;
-  temperatureMaxC: string;
-  environment: string;
-  lifecycle: SowingLifecycle;
-  notes: string;
-}
-
-const lifecycleLabels: Record<SowingLifecycle, string> = {
-  active: t("sowingScreen.active"),
-  reversed: t("sowingScreen.reversed"),
-  completed: t("sowingScreen.completed"),
-  failed: t("sowingScreen.failed"),
-  abandoned: t("sowingScreen.abandoned"),
-};
-
-function blankForm(): FormState {
-  return {
-    seedLotId: "",
-    label: "",
-    sowingDate: null,
-    quantityKind: "unknown",
-    quantityValue: "",
-    quantityUnit: "g",
-    quantityApproximate: false,
-    germinatedCount: "",
-    locationId: "",
-    substrate: "",
-    methodContainer: "",
-    pretreatment: "",
-    temperatureMinC: "",
-    temperatureMaxC: "",
-    environment: "",
-    lifecycle: "active",
-    notes: "",
-  };
-}
-
-function formFrom(sowing: SowingResponse): FormState {
-  return {
-    seedLotId: sowing.seed_lot_id,
-    label: sowing.label ?? "",
-    sowingDate: sowing.sowing_date,
-    quantityKind: sowing.quantity?.kind ?? "unknown",
-    quantityValue: sowing.quantity?.value ?? "",
-    quantityUnit:
-      sowing.quantity?.kind === "weight" ? (sowing.quantity.unit ?? "g") : "g",
-    quantityApproximate: sowing.quantity?.is_approximate ?? false,
-    germinatedCount:
-      sowing.germinated_count === null ? "" : String(sowing.germinated_count),
-    locationId: sowing.location_id ?? "",
-    substrate: sowing.substrate ?? "",
-    methodContainer: sowing.method_container ?? "",
-    pretreatment: sowing.pretreatment ?? "",
-    temperatureMinC: sowing.temperature_min_c ?? "",
-    temperatureMaxC: sowing.temperature_max_c ?? "",
-    environment: sowing.environment ?? "",
-    lifecycle: sowing.lifecycle,
-    notes: sowing.notes ?? "",
-  };
-}
-
-function payloadFrom(form: FormState): SowingCreate {
-  return {
-    seed_lot_id: form.seedLotId,
-    label: form.label || null,
-    sowing_date: form.sowingDate,
-    quantity:
-      form.quantityKind === "unknown"
-        ? null
-        : {
-            kind: form.quantityKind,
-            value: form.quantityValue,
-            unit: form.quantityKind === "weight" ? form.quantityUnit : null,
-            is_approximate: form.quantityApproximate,
-          },
-    germinated_count:
-      form.germinatedCount === "" ? null : Number(form.germinatedCount),
-    location_id: form.locationId || null,
-    substrate: form.substrate || null,
-    method_container: form.methodContainer || null,
-    pretreatment: form.pretreatment || null,
-    temperature_min_c: form.temperatureMinC || null,
-    temperature_max_c: form.temperatureMaxC || null,
-    environment: form.environment || null,
-    lifecycle: form.lifecycle,
-    notes: form.notes || null,
-  };
 }
 
 function dateLabel(date: PartialDate | null): string {
@@ -349,12 +273,6 @@ function GerminationProgress({ sowing }: { sowing: SowingResponse }) {
       )}
     </span>
   );
-}
-
-function seedLotLabel(lot: SeedLotResponse): string {
-  const detail = lot.label ? ` · ${lot.label}` : "";
-  const lifecycle = lot.lifecycle === "active" ? "" : ` · ${lot.lifecycle}`;
-  return `${lot.botanical_identity.display_label}${detail}${lifecycle}`;
 }
 
 function Detail({
@@ -546,12 +464,17 @@ function Detail({
   const sowingTitle = recordName(sowing, t("sowingScreen.unlabelledSowing"));
   const canCreatePlant = sowing.lifecycle !== "reversed" && hasGermination;
 
+  const lookOnly = useLookOnly();
+  const canQueueMaterial = useMaterialActionSaver() !== null;
+  const hasPlace = useHasPlace("sowing", sowing.id, sowing.location_id);
   const menuActions: RecordActionItem[] = [
-    ...(sowing.lifecycle !== "reversed" && canCreatePlant
+    // Without a connection the page draws only this menu, so it is always in it.
+    ...(sowing.lifecycle !== "reversed" && (canCreatePlant || lookOnly)
       ? [
           {
             id: "germination",
             label: t("sowingScreen.recordGermination"),
+            offlineAvailable: canQueueMaterial,
             onSelect: () => {
               selectTab("germination");
             },
@@ -591,6 +514,7 @@ function Detail({
             id: "move",
             label: t("sowingScreen.move"),
             onSelect: onMove,
+            offlineAvailable: canQueueMaterial,
           },
         ]
       : []),
@@ -702,10 +626,13 @@ function Detail({
           </LifecycleStatus>
         }
         location={
-          sowing.location ? (
-            <a href={`#/locations/${sowing.location.id}`}>
-              {sowing.location.display_path}
-            </a>
+          hasPlace ? (
+            <RecordLocationLink
+              kind="sowing"
+              id={sowing.id}
+              locationId={sowing.location_id}
+              locationLabel={sowing.location?.display_path ?? null}
+            />
           ) : undefined
         }
         primaryAction={
@@ -862,10 +789,13 @@ function Detail({
                 {
                   id: "location",
                   label: t("sowingScreen.currentLocation"),
-                  value: sowing.location ? (
-                    <a href={`#/locations/${sowing.location.id}`}>
-                      {sowing.location.display_path}
-                    </a>
+                  value: hasPlace ? (
+                    <RecordLocationLink
+                      kind="sowing"
+                      id={sowing.id}
+                      locationId={sowing.location_id}
+                      locationLabel={sowing.location?.display_path ?? null}
+                    />
                   ) : (
                     <NotRecordedInline onAction={onMove} />
                   ),
@@ -1000,6 +930,7 @@ function Detail({
           <GerminationSection
             key={`${sowing.id}:${sowing.updated_at}`}
             sowingId={sowing.id}
+            sowingLabel={sowingTitle}
             onAlignTotal={handleAlignTotal}
           />
         </div>
@@ -1045,7 +976,6 @@ export function SowingScreen({
   const presentation = useDirectoryPresentation("sowings");
   const directoryList = useRef<HTMLUListElement>(null);
   const identities = useContext(RecordIdentities);
-  const identityNames = useIdentityNames();
   const DirectoryItem =
     presentation.view === "gallery" ? DirectoryCard : DirectoryRow;
   const auth = useAuth();
@@ -1078,11 +1008,16 @@ export function SowingScreen({
   const [reversalOpen, setReversalOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [locationCorrection, setLocationCorrection] = useState(false);
-  const [form, setForm] = useState<FormState>(blankForm);
+  const [form, setForm] = useState<SowingFormState>(blankForm);
   const [formResetVersion, setFormResetVersion] = useState(0);
   const formElement = useRef<HTMLFormElement>(null);
   const addAnother = useRef(false);
   const [save, setSave] = useState<SaveState>({ status: "idle" });
+  const lookOnly = useLookOnly();
+  const saveMaterialAction = useMaterialActionSaver();
+  // One per new Sowing: a second press adds nothing.
+  const [createKey, setCreateKey] = useState(newIdempotencyKey);
+  const fromCopy = useOfflineCopies().oldest !== null;
   const view = useDirectoryView("sowings", () => {
     setSelectedId(null);
     setMobileDetail(false);
@@ -1202,6 +1137,7 @@ export function SowingScreen({
     )
       return;
     dashboardCreationStarted.current = true;
+    setCreateKey(newIdempotencyKey());
     setSelectedId(null);
     setDetail({ status: "idle" });
     setEditing(true);
@@ -1312,15 +1248,47 @@ export function SowingScreen({
     ordered,
     JSON.stringify(view.state) + ordered.map((record) => record.id).join(","),
   );
+  const waitingMoves = useWaitingMoves();
   const visible = pagination.visible;
-  const bulkChoices = visible.map((sowing) => ({
-    kind: "sowing" as const,
-    id: sowing.id,
-    label: t("sowingScreen.sowingRecordName", {
-      recordName: recordName(sowing, t("sowingScreen.unlabelledSowing")),
-    }),
-    eligible: sowing.lifecycle === "active",
-  }));
+  const shownIds = useMemo(
+    () => new Set(sowings.map(({ id }) => id)),
+    [sowings],
+  );
+  const waitingSowings = useWaitingSowings(shownIds);
+  // Sent while this page was open: read the list again, which then has the real record.
+  const sentIds = waitingSowings
+    .flatMap(({ status, result }) =>
+      status === "sent" && result?.sowing_id ? [result.sowing_id] : [],
+    )
+    .join();
+  useEffect(() => {
+    if (!sentIds || lookOnly) return;
+    const timer = window.setTimeout(() => {
+      setAttempt((value) => value + 1);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [sentIds, lookOnly]);
+  const bulkChoices = visible.map((sowing) => {
+    const effective = effectiveMoveLocation(
+      waitingMoves,
+      "sowing",
+      sowing.id,
+      sowing.location_id,
+      sowing.location?.display_path ?? null,
+    );
+    return {
+      kind: "sowing" as const,
+      id: sowing.id,
+      label: t("sowingScreen.sowingRecordName", {
+        recordName: recordName(sowing, t("sowingScreen.unlabelledSowing")),
+      }),
+      eligible: sowing.lifecycle === "active",
+      locationId: effective.locationId,
+      locationLabel: effective.locationLabel,
+    };
+  });
   const bulk = useBulkSelection(
     JSON.stringify(view.state) + String(initialId) + String(editing),
     bulkChoices,
@@ -1430,6 +1398,7 @@ export function SowingScreen({
   const pending = save.status === "saving";
 
   function startCreate() {
+    setCreateKey(newIdempotencyKey());
     openCollectionPage("#/sowings?action=create");
     setSelectedId(null);
     setDetail({ status: "idle" });
@@ -1491,36 +1460,11 @@ export function SowingScreen({
     }, 0);
   }
 
-  function updateForm<K extends keyof FormState>(key: K, value: FormState[K]) {
+  function updateForm<K extends keyof SowingFormState>(
+    key: K,
+    value: SowingFormState[K],
+  ) {
     setForm((current) => ({ ...current, [key]: value }));
-  }
-
-  function validate(): FormError[] {
-    const errors = sowingFieldErrors(form);
-    const germinated = Number(form.germinatedCount);
-    if (!form.seedLotId)
-      errors.push({
-        field: "seed_lot_id",
-        message: t("sowingScreen.chooseASeedlot"),
-      });
-    if (form.germinatedCount !== "") {
-      if (!Number.isInteger(germinated) || germinated < 0)
-        errors.push({
-          field: "germinated_count",
-          message: t("sowingScreen.germinatedCountMustBeZero"),
-        });
-      else if (
-        form.quantityKind === "seed_count" &&
-        !form.quantityApproximate &&
-        form.quantityValue !== "" &&
-        germinated > Number(form.quantityValue)
-      )
-        errors.push({
-          field: "germinated_count",
-          message: t("sowingScreen.germinatedCountCannotExceedAn"),
-        });
-    }
-    return errors;
   }
 
   async function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
@@ -1528,16 +1472,21 @@ export function SowingScreen({
     const another = addAnother.current;
     addAnother.current = false;
     if (pending) return;
-    const errors = collectErrors(event.currentTarget, validate());
+    const errors = collectErrors(event.currentTarget, sowingFormErrors(form));
     if (errors.length) {
       setSave({ status: "error", errors });
       return;
     }
-    if (!csrfToken) return;
+    const saveNew = selected ? null : saveMaterialAction;
+    if (!csrfToken && !saveNew) return;
     const wasCreating = !selected;
     setSave({ status: "saving" });
     try {
       const payload = payloadFrom(form);
+      if (saveNew) {
+        await submitNew(saveNew, payload, another);
+        return;
+      }
       const authoritative = selected
         ? await updateSowing(
             selected.id,
@@ -1597,18 +1546,89 @@ export function SowingScreen({
       } else
         setSave({
           status: "error",
-          errors: formErrorsFrom(error, sowingErrorSpec),
+          errors:
+            error instanceof OutboxUnavailableError
+              ? [{ field: null, message: tOffline("queue.saveFailed") }]
+              : formErrorsFrom(error, sowingErrorSpec),
         });
     }
   }
 
-  const activeSeedLots = seedLotChoices.filter(
-    (lot) => lot.lifecycle === "active",
-  );
-  const inactiveSeedLots = seedLotChoices.filter(
-    (lot) =>
-      lot.lifecycle !== "active" &&
-      (lot.lifecycle !== "reversed" || lot.id === selected?.seed_lot_id),
+  /** A new Sowing goes through the queue of this device, connected or not (OFFLINE-ACTIONS-002). */
+  async function submitNew(
+    saveNew: NonNullable<typeof saveMaterialAction>,
+    payload: SowingCreate,
+    another: boolean,
+  ) {
+    const saved = await saveNew({
+      key: createKey,
+      action: { type: "sowing_create", sowing: payload },
+      ...sowingLabels(form, seedLotChoices, references?.locations ?? []),
+    });
+    setCreateKey(newIdempotencyKey());
+    if (another) {
+      // Stay in the create form; keep the SeedLot for the next Sowing from it.
+      setForm({ ...blankForm(), seedLotId: form.seedLotId });
+      setFormResetVersion((value) => value + 1);
+      window.setTimeout(focusCreation, 0);
+    } else {
+      setEditing(false);
+      closeCreation();
+    }
+    if (saved.status === "waiting") {
+      setSave({ status: "waiting", key: createKey, another });
+      if (!another) {
+        // It has no page before it is sent: the list shows it.
+        setMobileDetail(false);
+        closeCollectionPage("#/sowings");
+      }
+      return;
+    }
+    setSave({
+      status: "success",
+      message: t(
+        another
+          ? "sowingScreen.sowingWasRecordedAddThe"
+          : "sowingScreen.sowingWasRecorded",
+      ),
+    });
+    // It is saved: what the page reads from here on fails, or not, on its own.
+    setAttempt((value) => value + 1);
+    const id = saved.result.sowing_id;
+    if (another || !id) return;
+    setSelectedId(id);
+    setDetail({ status: "loading", id });
+    setMobileDetail(true);
+    setRecordRoute(`#/sowings/${id}`, true);
+  }
+
+  const waitingNotice =
+    save.status === "waiting" &&
+    // Only as long as it is true: the row below says what became of it.
+    waitingSowings.some(
+      ({ id, status }) =>
+        id === save.key && (status === "pending" || status === "sending"),
+    ) ? (
+      <div className="notice notice--success" role="status">
+        {tOffline(save.another ? "sowing.waitingAddNext" : "queue.waiting")}
+      </div>
+    ) : null;
+  const newSowingButton = (
+    <ActionButton
+      icon="add"
+      type="button"
+      ref={creationTriggerRef}
+      data-collection-return="create"
+      aria-expanded={creationExpanded}
+      aria-controls="new-sowing-panel"
+      disabled={!hasSeedLots}
+      onClick={() => {
+        if (creationExpanded) focusCreation();
+        else startCreate();
+      }}
+    >
+      {t("sowingScreen.newSowing")}
+    </ActionButton>
   );
 
   const formNode = editing ? (
@@ -1758,119 +1778,33 @@ export function SowingScreen({
             : undefined
         }
         source={
-          <ReferencePicker
-            id="sowing-seed-lot"
-            name="seed_lot_id"
-            label={t("sowingScreen.seedLotTerm")}
-            required
-            help={t("sowingScreen.oneSourceSeedlotHistoricalLots")}
-            placeholder={t("sowingScreen.chooseASeedLot")}
-            disabled={pending}
+          <SowingSeedLotField
+            seedLots={seedLotChoices}
             choicesState={{
               status: seedLots.state.status,
               retry: seedLots.reload,
             }}
-            choices={[...activeSeedLots, ...inactiveSeedLots].map((lot) => ({
-              id: lot.id,
-              label: seedLotLabel(lot),
-              ...identityNames(lot.botanical_identity_id, seedLotLabel(lot)),
-            }))}
+            currentId={selected?.seed_lot_id}
+            note={
+              !selected &&
+              saveMaterialAction !== null &&
+              (lookOnly || fromCopy) &&
+              tOffline("sowing.lotQuantityUnchanged")
+            }
             value={form.seedLotId}
+            disabled={pending}
             onChange={(id) => {
               updateForm("seedLotId", id);
             }}
           />
         }
         outcome={
-          <>
-            <Field
-              name="germinated_count"
-              id="germinated-count"
-              label={t("sowingScreen.germinatedCount")}
-              help={t("sowingScreen.use0WhenNoneGerminated")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  inputMode="numeric"
-                  value={form.germinatedCount}
-                  disabled={pending}
-                  onChange={(event) => {
-                    updateForm("germinatedCount", event.currentTarget.value);
-                  }}
-                />
-              )}
-            </Field>
-            <Field
-              name="lifecycle"
-              id="sowing-lifecycle"
-              label={t("sowingScreen.lifecycle")}
-            >
-              {(control) => (
-                <select
-                  {...control}
-                  value={form.lifecycle}
-                  disabled={pending}
-                  onChange={(event) => {
-                    updateForm(
-                      "lifecycle",
-                      event.currentTarget.value as SowingLifecycle,
-                    );
-                  }}
-                >
-                  {(Object.keys(lifecycleLabels) as SowingLifecycle[])
-                    .filter(
-                      (value) =>
-                        value !== "reversed" ||
-                        selected?.lifecycle === "reversed",
-                    )
-                    .map((value) => (
-                      <option key={value} value={value}>
-                        {lifecycleLabels[value]}
-                      </option>
-                    ))}
-                </select>
-              )}
-            </Field>
-            {form.lifecycle === "completed" && (
-              <div
-                className="completion-outcome field--full"
-                aria-live="polite"
-              >
-                <h4>{t("sowingScreen.finalSowingOutcome")}</h4>
-                {form.quantityKind === "seed_count" &&
-                !form.quantityApproximate &&
-                form.quantityValue !== "" &&
-                form.germinatedCount !== "" &&
-                Number(form.germinatedCount) <= Number(form.quantityValue) ? (
-                  <dl>
-                    <div>
-                      <dt>{t("sowingScreen.sown")}</dt>
-                      <dd>{form.quantityValue}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("sowingScreen.germinatedCapitalized")}</dt>
-                      <dd>{form.germinatedCount}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("sowingScreen.notGerminated")}</dt>
-                      <dd>
-                        {String(
-                          Number(form.quantityValue) -
-                            Number(form.germinatedCount),
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
-                ) : (
-                  <p>{t("sowingScreen.theExactNonGerminatedRemainder")}</p>
-                )}
-                <p className="field-help">
-                  {t("sowingScreen.reviewTheGerminatedCountAbove")}
-                </p>
-              </div>
-            )}
-          </>
+          <SowingOutcomeFields
+            form={form}
+            updateForm={updateForm}
+            pending={pending}
+            reversed={selected?.lifecycle === "reversed"}
+          />
         }
       />
     </FormLayout>
@@ -2021,25 +1955,8 @@ export function SowingScreen({
                       ]
                     : []),
                 ]}
-                actions={
-                  <WriteOnly>
-                    <ActionButton
-                      icon="add"
-                      type="button"
-                      ref={creationTriggerRef}
-                      data-collection-return="create"
-                      aria-expanded={creationExpanded}
-                      aria-controls="new-sowing-panel"
-                      disabled={!hasSeedLots}
-                      onClick={() => {
-                        if (creationExpanded) focusCreation();
-                        else startCreate();
-                      }}
-                    >
-                      {t("sowingScreen.newSowing")}
-                    </ActionButton>
-                  </WriteOnly>
-                }
+                actions={<WriteOnly>{newSowingButton}</WriteOnly>}
+                offlineActions={saveMaterialAction && newSowingButton}
               />
             }
           />
@@ -2099,30 +2016,34 @@ export function SowingScreen({
                 }}
               />
               {quick.dialogs}
+              {waitingNotice}
+              <WaitingSowings entries={waitingSowings} />
               {sowings.length === 0 ? (
-                <EmptyState
-                  action={
-                    hasSeedLots
-                      ? {
-                          label: t("sowingScreen.startFirstSowing"),
-                          writes: true,
-                          variant: "primary",
-                          onClick: () => {
-                            startCreate();
-                          },
-                        }
-                      : {
-                          label: t("sowingScreen.createASeedlotFromSeeds"),
-                          writes: true,
-                          href: "#/seeds?action=create",
-                        }
-                  }
-                  title={t("sowingScreen.noSowingsRecordedYet")}
-                >
-                  {hasSeedLots
-                    ? t("sowingScreen.useNewSowingToRecord")
-                    : t("sowingScreen.createASeedlotFromSeeds")}
-                </EmptyState>
+                waitingSowings.length === 0 && (
+                  <EmptyState
+                    action={
+                      hasSeedLots
+                        ? {
+                            label: t("sowingScreen.startFirstSowing"),
+                            writes: true,
+                            variant: "primary",
+                            onClick: () => {
+                              startCreate();
+                            },
+                          }
+                        : {
+                            label: t("sowingScreen.createASeedlotFromSeeds"),
+                            writes: true,
+                            href: "#/seeds?action=create",
+                          }
+                    }
+                    title={t("sowingScreen.noSowingsRecordedYet")}
+                  >
+                    {hasSeedLots
+                      ? t("sowingScreen.useNewSowingToRecord")
+                      : t("sowingScreen.createASeedlotFromSeeds")}
+                  </EmptyState>
+                )
               ) : visible.length === 0 ? (
                 <EmptyState
                   action={{
@@ -2187,6 +2108,7 @@ export function SowingScreen({
                         summary={
                           <>
                             <GerminationProgress sowing={sowing} />
+                            <WaitingMoveBadge kind="sowing" id={sowing.id} />
                           </>
                         }
                         status={
@@ -2335,6 +2257,7 @@ export function SowingScreen({
                   {save.message}
                 </div>
               )}
+              {isCreatePage && waitingNotice}
               {isCreatePage ? (
                 formNode
               ) : detail.status === "loading" && (mobileDetail || !selected) ? (
@@ -2519,39 +2442,61 @@ export function SowingScreen({
           }}
         />
       )}
-      {moveOpen && selected && (
-        <MoveDialog
-          targets={[{ kind: "sowing", id: selected.id }]}
-          onDone={(result) => {
-            setMoveOpen(false);
-            if (!result) return;
-            const id = selected.id;
-            void getSowing(id, capability)
-              .then((sowing) => {
-                setDetail({ status: "ready", sowing });
-                setForm((current) => ({
-                  ...current,
-                  locationId: sowing.location_id ?? "",
-                }));
-                setCollection((current) =>
-                  current.status === "ready"
-                    ? {
-                        ...current,
-                        sowings: current.sowings.map((value) =>
-                          value.id === id ? sowing : value,
-                        ),
-                      }
-                    : current,
-                );
-              })
-              .catch((failure: unknown) => {
-                if (isExpectedAuthCancellation(failure)) return;
-                if (failure instanceof ApiError && failure.status === 401)
-                  sessionExpired();
-              });
-          }}
-        />
-      )}
+      {moveOpen &&
+        selected &&
+        (() => {
+          const effective = effectiveMoveLocation(
+            waitingMoves,
+            "sowing",
+            selected.id,
+            selected.location_id,
+            selected.location?.display_path ?? null,
+          );
+          return (
+            <MoveDialog
+              targets={[
+                {
+                  kind: "sowing",
+                  id: selected.id,
+                  label: recordName(
+                    selected,
+                    t("sowingScreen.unlabelledSowing"),
+                  ),
+                  locationId: effective.locationId,
+                  locationLabel: effective.locationLabel,
+                },
+              ]}
+              onDone={(result) => {
+                setMoveOpen(false);
+                if (!result) return;
+                const id = selected.id;
+                void getSowing(id, capability)
+                  .then((sowing) => {
+                    setDetail({ status: "ready", sowing });
+                    setForm((current) => ({
+                      ...current,
+                      locationId: sowing.location_id ?? "",
+                    }));
+                    setCollection((current) =>
+                      current.status === "ready"
+                        ? {
+                            ...current,
+                            sowings: current.sowings.map((value) =>
+                              value.id === id ? sowing : value,
+                            ),
+                          }
+                        : current,
+                    );
+                  })
+                  .catch((failure: unknown) => {
+                    if (isExpectedAuthCancellation(failure)) return;
+                    if (failure instanceof ApiError && failure.status === 401)
+                      sessionExpired();
+                  });
+              }}
+            />
+          );
+        })()}
     </section>
   );
 }

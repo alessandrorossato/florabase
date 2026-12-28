@@ -1881,49 +1881,55 @@ test("BULK-001 successful move refreshes the directory, clears preview and retai
           })),
         });
       }
-      if (path === "/api/v1/moves" && init?.method === "POST") {
+      if (path === "/api/v1/offline-actions" && init?.method === "POST") {
+        expect(new Headers(init.headers).get("Idempotency-Key")).toBeTruthy();
         const payload = JSON.parse(requestBody(init)) as {
-          occurred_on: { precision: string };
-          targets: { expected_updated_at: string }[];
+          action: {
+            type: string;
+            occurred_on: { precision: string };
+            targets: {
+              kind: string;
+              id: string;
+              seen_location_id: string | null;
+            }[];
+          };
         };
-        expect(payload.occurred_on.precision).toBe("day");
-        expect(payload.targets).toHaveLength(2);
+        expect(payload.action.type).toBe("move");
+        expect(payload.action.occurred_on.precision).toBe("day");
+        expect(payload.action.targets).toHaveLength(2);
         rows[0] = lot({
           location_id: target.id,
           location: { id: target.id, display_path: target.display_path },
         });
-        const destination = {
-          id: target.id,
-          display_path: target.display_path,
-        };
-        return json({
-          batch_id: "01900000-0000-7000-8000-000000000aaa",
-          moved_count: 1,
-          unchanged_count: 1,
-          results: [
-            {
-              kind: "seed_lot",
-              id: rows[0].id,
-              label: "Blue packet",
-              status: "moved",
-              from_location: {
-                id: location.id,
-                display_path: location.display_path,
+        return json(
+          {
+            id: "01900000-0000-7000-8000-000000000aaa",
+            type: "move",
+            outcome: "applied",
+            replayed: false,
+            batch_id: "01900000-0000-7000-8000-000000000aaa",
+            move_records: [
+              {
+                kind: "seed_lot",
+                id: rows[0].id,
+                label: "Blue packet",
+                status: "moved",
+                current_location_id: target.id,
+                current_location: target.display_path,
               },
-              to_location: destination,
-              updated_at: rows[0].updated_at,
-            },
-            {
-              kind: "seed_lot",
-              id: rows[1].id,
-              label: "Blue second packet",
-              status: "unchanged",
-              from_location: destination,
-              to_location: destination,
-              updated_at: rows[0].updated_at,
-            },
-          ],
-        });
+              {
+                kind: "seed_lot",
+                id: rows[1].id,
+                label: "Blue second packet",
+                status: "already_there",
+                current_location_id: target.id,
+                current_location: target.display_path,
+              },
+            ],
+            created_at: "2026-04-12T10:00:00Z",
+          },
+          201,
+        );
       }
       return undefined;
     }),

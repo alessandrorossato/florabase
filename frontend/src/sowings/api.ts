@@ -191,10 +191,14 @@ export function createPlantGroupFromSowing(
 }
 
 export const sowingErrorSpec: FormErrorSpec = {
+  // The same details inside an action of the queue (OFFLINE-ACTIONS-002).
+  aliases: { "action.sowing_create.sowing": "" },
   codes: {
     seed_lot_not_found: "seed_lot_id",
+    seed_lot_gone: "seed_lot_id",
     seed_lot_reversed: "seed_lot_id",
     location_not_found: "location_id",
+    location_gone: "location_id",
     location_scope_not_supported: "location_id",
     observations_exceed_seeds: "quantity.value",
     sowing_after_observation: "sowing_date",

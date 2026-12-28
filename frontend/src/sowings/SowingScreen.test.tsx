@@ -132,6 +132,59 @@ function body(init?: RequestInit): Record<string, unknown> {
   return JSON.parse(init.body) as Record<string, unknown>;
 }
 
+/**
+ * A new sowing goes through the action queue: the tests' server records it as it does one from
+ * `POST /sowings`, and answers in the words of the action.
+ */
+async function recordSowingAction(handler: Handler, init?: RequestInit) {
+  const { action } = body(init) as {
+    action: { type: string; sowing: Record<string, unknown> };
+  };
+  if (action.type === "germination_add") {
+    const answer = await handler("/api/v1/offline-actions", init);
+    if (!answer) throw new Error("Unhandled germination count");
+    return answer;
+  }
+  expect(action.type).toBe("sowing_create");
+  const response = await handler("/api/v1/sowings", {
+    ...init,
+    body: JSON.stringify(action.sowing),
+  });
+  if (!response) throw new Error("Unhandled new sowing");
+  const answer = (await response.json()) as {
+    id?: string;
+    detail?: { loc?: string[] }[];
+  };
+  if (response.ok)
+    return json({
+      id: "answer",
+      type: action.type,
+      outcome: "applied",
+      event_ids: [],
+      batch_id: null,
+      skipped: [],
+      move_records: [],
+      sowing_id: answer.id,
+      observation_id: null,
+      entry_not_saved: false,
+      replayed: false,
+    });
+  const { detail } = answer;
+  return json(
+    {
+      detail: Array.isArray(detail)
+        ? detail.map((item) => ({
+            ...item,
+            loc: ["body", "action", "sowing_create", "sowing"].concat(
+              item.loc?.slice(1) ?? [],
+            ),
+          }))
+        : detail,
+    },
+    response.status,
+  );
+}
+
 function mockApi(handler: Handler) {
   return vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const path =
@@ -155,6 +208,8 @@ function mockApi(handler: Handler) {
       return Promise.resolve(json({ status: "ok" }));
     if (path === "/api/v1/botanical-identities")
       return Promise.resolve(json([identity]));
+    if (path === "/api/v1/offline-actions")
+      return recordSowingAction(handler, init);
     const response = handler(path, init);
     if (!response)
       throw new Error(`Unhandled request: ${path} ${init?.method ?? "GET"}`);
@@ -261,11 +316,13 @@ test("germination tab keeps simple and dated totals distinct and supports correc
     sowingHandler([sowing()], (path, init) => {
       if (path === `/api/v1/sowings/${sowingId}/germination`)
         return json(germination());
-      if (
-        path === `/api/v1/sowings/${sowingId}/germination-observations` &&
-        init?.method === "POST"
-      ) {
-        const payload = body(init);
+      if (path === "/api/v1/offline-actions" && init?.method === "POST") {
+        const payload = (body(init) as { action: Record<string, unknown> })
+          .action;
+        expect(payload).toMatchObject({
+          type: "germination_add",
+          sowing_id: sowingId,
+        });
         observations = [
           {
             id: observationId,
@@ -275,7 +332,17 @@ test("germination tab keeps simple and dated totals distinct and supports correc
             updated_at: "2026-04-14T10:00:00Z",
           },
         ];
-        return json(germination(), 201);
+        return json({
+          id: "answer",
+          type: "germination_add",
+          outcome: "applied",
+          event_ids: [],
+          skipped: [],
+          move_records: [],
+          observation_id: observationId,
+          entry_not_saved: false,
+          replayed: false,
+        });
       }
       if (
         path ===
@@ -1039,7 +1106,9 @@ test("germination and temperature validation applies only to trustworthy bounds"
   await user.clear(screen.getByLabelText("Minimum °C"));
   expectFormSection("Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
-  expect(posts).toBe(1);
+  await waitFor(() => {
+    expect(posts).toBe(1);
+  });
 
   cleanup();
   vi.restoreAllMocks();
@@ -1075,7 +1144,9 @@ test("germination and temperature validation applies only to trustworthy bounds"
   await weightUser.type(screen.getByLabelText("Germinated count"), "12");
   expectFormSection("Notes");
   await weightUser.click(screen.getByRole("button", { name: "Record Sowing" }));
-  expect(posts).toBe(1);
+  await waitFor(() => {
+    expect(posts).toBe(1);
+  });
 });
 
 test("the single full editor preserves exact values and failed edits, then changes lifecycle", async () => {

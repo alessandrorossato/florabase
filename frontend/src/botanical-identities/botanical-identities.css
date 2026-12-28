@@ -1491,6 +1491,176 @@
   .identity-map-stage {
     width: 100%;
   }
+  .identity-native-panel,
+  .identity-origins-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    font: var(--type-small);
+  }
+  .identity-native-panel__group {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--border);
+  }
+  .identity-native-panel__group > h4,
+  .identity-origins-panel > h4 {
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--type-label);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .identity-native-panel__group > p,
+  .identity-origins-panel > p {
+    margin: 0;
+  }
+  .identity-native-panel__part {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .identity-native-panel__areas {
+    margin: 0;
+    padding-inline-start: var(--space-4);
+    color: var(--text-muted);
+  }
+  .identity-native-preview .maps-workspace,
+  .identity-origins-view .maps-workspace,
+  .external-botany--occurrences .maps-workspace {
+    --map-canvas-height: clamp(18rem, 48dvh, 30rem);
+  }
+  .identity-origins-view .maps-workspace .provenance-map {
+    min-height: 0;
+  }
+  .identity-map-stage .external-botany--occurrences {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  @media (min-width: 48.01rem) {
+    .identity-maps-status {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: baseline;
+      gap: var(--space-1);
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .identity-maps-status__text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .identity-maps-status__links {
+      flex: none;
+    }
+  }
+  /*
+   * MAPS-IDENTITY-001: fit the Maps tab to the viewport from 720px of height. Up to 64rem the
+   * header wraps and the panes stack, so the page scrolls until 900px leave room for a map.
+   */
+  @media (min-width: 64.01rem) and (min-height: 720px),
+    (min-width: 48.01rem) and (min-height: 900px) {
+    .application-shell:has(
+      .identity-detail-stack:not(.identity-detail-stack--editing) #panel-maps
+    ) {
+      height: 100dvh;
+      overflow: hidden;
+      align-items: stretch;
+    }
+    .application-shell:has(
+        .identity-detail-stack:not(.identity-detail-stack--editing) #panel-maps
+      )
+      > .app-content {
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .identity-reference-page:has(
+      .identity-detail-stack:not(.identity-detail-stack--editing) #panel-maps
+    ) {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .identity-detail-stack:not(.identity-detail-stack--editing):has(
+        #panel-maps
+      ),
+    .identity-detail-stack:not(.identity-detail-stack--editing):has(#panel-maps)
+      > .record-detail-shell,
+    .identity-detail-stack:not(.identity-detail-stack--editing):has(#panel-maps)
+      .identity-detail-main {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .identity-detail-stack:not(.identity-detail-stack--editing) #panel-maps,
+    .identity-detail-stack:not(.identity-detail-stack--editing)
+      #panel-maps
+      > .identity-geography,
+    .identity-detail-stack:not(.identity-detail-stack--editing)
+      .identity-map-stage,
+    .identity-detail-stack:not(.identity-detail-stack--editing)
+      .identity-native-preview,
+    .identity-detail-stack:not(.identity-detail-stack--editing)
+      .identity-origins-view,
+    .identity-detail-stack:not(.identity-detail-stack--editing)
+      .external-botany--occurrences {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .identity-detail-stack:not(.identity-detail-stack--editing)
+      .identity-map-stage
+      .maps-workspace {
+      flex: 1 1 auto;
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    /* Only the map gives up height: the header and the tabs keep theirs. */
+    .identity-detail-stack:not(.identity-detail-stack--editing):has(#panel-maps)
+      > .record-detail-shell
+      > :is(.record-header, .record-tabs) {
+      flex: none;
+    }
+    /* With little height left the frame scrolls, so the legend and notes stay reachable. */
+    .identity-detail-stack:not(.identity-detail-stack--editing)
+      .identity-map-stage
+      .maps-workspace
+      > .maps-workspace__main {
+      min-height: 0;
+      overflow: hidden auto;
+    }
+    .identity-detail-stack:not(.identity-detail-stack--editing)
+      .identity-map-stage
+      .maps-workspace
+      .map-frame__canvas {
+      flex: 1 0 11rem;
+      block-size: auto;
+    }
+    .identity-detail-stack:not(.identity-detail-stack--editing)
+      .identity-map-stage
+      .maps-workspace
+      > .maps-workspace__browser {
+      block-size: 100%;
+      min-block-size: 0;
+      overflow-y: auto;
+    }
+  }
+  @media (min-width: 48.01rem) and (max-width: 64rem) and (min-height: 900px) {
+    .identity-detail-stack:not(.identity-detail-stack--editing)
+      .identity-map-stage
+      .maps-workspace {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+  }
   .identity-reference-page .detail-tab-panel#panel-activity > h2 {
     margin: 0 0 var(--space-2);
     font: var(--type-h2);

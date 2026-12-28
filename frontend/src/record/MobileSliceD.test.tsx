@@ -58,6 +58,7 @@ function makeOutboxValue(entries: OutboxEntry[]): OutboxContextValue {
     updateEntryForRetry: vi.fn(),
     saveAction: vi.fn(() => Promise.resolve({ status: "waiting" as const })),
     replaceAction: vi.fn(),
+    resolvePartialAction: vi.fn(),
     settleAction: vi.fn(),
     discardAction: vi.fn(),
     discardEntry: vi.fn(),

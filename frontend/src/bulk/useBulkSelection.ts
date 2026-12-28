@@ -4,6 +4,8 @@ import { isFreshDirectoryNavigation } from "../components/recordNavigation";
 export interface BulkChoice extends BulkReference {
   label: string;
   eligible: boolean;
+  locationId?: string | null;
+  locationLabel?: string | null;
 }
 export const bulkKey = (row: BulkReference) => `${row.kind}:${row.id}`;
 export const BULK_LIMIT = 100;

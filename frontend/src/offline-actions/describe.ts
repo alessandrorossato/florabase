@@ -4,7 +4,12 @@ import type { ActionOutboxEntry } from "../field-capture/outbox/types";
 import { getT } from "../i18n";
 import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import type { PartialDate } from "../seed-lots/api";
-import type { JournalEntryAction, OfflineAction } from "./api";
+import type {
+  GerminationAddAction,
+  JournalEntryAction,
+  OfflineAction,
+  SowingCreateAction,
+} from "./api";
 
 const t = getT(offlineActionsCatalog);
 
@@ -27,18 +32,83 @@ export function entryOf(action: OfflineAction): {
           notes: action.event.notes ?? null,
         }
       : null;
-  const { kind, occurred_on, notes } =
-    action.type === "care" ? action : action.event;
-  return { kind, occurredOn: occurred_on ?? null, notes: notes ?? null };
+  if (action.type === "care") {
+    return {
+      kind: action.kind,
+      occurredOn: action.occurred_on ?? null,
+      notes: action.notes ?? null,
+    };
+  }
+  if (action.type === "journal_entry") {
+    return {
+      kind: action.event.kind,
+      occurredOn: action.event.occurred_on ?? null,
+      notes: action.event.notes ?? null,
+    };
+  }
+  return null;
 }
 
-export function describeAction({ payload }: ActionOutboxEntry): string {
-  const { action } = payload;
-  const entry = entryOf(action);
-  const line = entry
+function sowingQuantity(
+  quantity: SowingCreateAction["sowing"]["quantity"],
+): string | null {
+  if (!quantity) return null;
+  const about = quantity.is_approximate ? "~" : "";
+  return quantity.kind === "seed_count"
+    ? t("card.sowingSeeds", { about, count: Number(quantity.value) })
+    : `${about}${String(quantity.value)} ${quantity.unit ?? "g"}`;
+}
+
+export function describeCount(action: GerminationAddAction): string {
+  const count = action.newly_germinated_count;
+  const date = formatPartialDate(dayOf(action.observed_on));
+  return typeof action.expected_existing_count === "number"
+    ? t("card.germinationAddedTo", {
+        count,
+        existing: action.expected_existing_count,
+        date,
+      })
+    : t("card.germinationCount", { count, date });
+}
+
+export function describeAction(entry: ActionOutboxEntry): string {
+  const { action } = entry.payload;
+  if (action.type === "move") {
+    const items = t("card.moveItems", { count: action.targets.length });
+    const date = formatPartialDate(action.occurred_on);
+    return [
+      entry.destinationLabel
+        ? t("card.moveTo", { place: entry.destinationLabel })
+        : null,
+      t("card.moveSummary", { items, date }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  if (action.type === "sowing_create") {
+    return [
+      entry.sourceLabel
+        ? t("card.sowingFrom", { source: entry.sourceLabel })
+        : null,
+      sowingQuantity(action.sowing.quantity),
+      entry.destinationLabel
+        ? t("card.sowingIn", { place: entry.destinationLabel })
+        : null,
+      action.sowing.sowing_date
+        ? formatPartialDate(action.sowing.sowing_date)
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  if (action.type === "germination_add") {
+    return describeCount(action);
+  }
+  const entryLine = entryOf(action);
+  const line = entryLine
     ? t("card.kindAndDate", {
-        kind: eventKindLabels[entry.kind],
-        date: formatPartialDate(entry.occurredOn),
+        kind: eventKindLabels[entryLine.kind],
+        date: formatPartialDate(entryLine.occurredOn),
       })
     : null;
   return [

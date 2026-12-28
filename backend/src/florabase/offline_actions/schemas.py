@@ -1,4 +1,4 @@
-"""Payloads and answers of the offline actions (OFFLINE-ACTIONS-001)."""
+"""Payloads and answers of the offline actions (OFFLINE-ACTIONS-001, OFFLINE-ACTIONS-002)."""
 
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -12,10 +12,13 @@ from florabase.bulk.care_schemas import (
     BulkCareRow,
     BulkCareTargetKind,
 )
+from florabase.bulk.schemas import BulkReference
 from florabase.events.model import EventKind
 from florabase.events.schemas import EventCreate, _notes
 from florabase.schedule.schemas import CalendarDay, ScheduleTarget
 from florabase.seed_lots.schemas import PartialDate
+from florabase.seed_lots.schemas import _notes as _reason_notes
+from florabase.sowings.schemas import SowingCreate
 
 # Kinds that only add a journal line. The others change the record or have their own workflow.
 JOURNAL_KINDS = frozenset(
@@ -33,8 +36,16 @@ JOURNAL_KINDS = frozenset(
     }
 )
 
-ActionType = Literal["journal_entry", "care", "schedule_complete"]
+ActionType = Literal[
+    "journal_entry",
+    "care",
+    "schedule_complete",
+    "move",
+    "sowing_create",
+    "germination_add",
+]
 Outcome = Literal["applied", "partly_applied", "already_done"]
+MoveRecordStatus = Literal["moved", "already_there", "location_changed", "missing", "inactive"]
 
 
 class JournalEntryAction(BaseModel):
@@ -100,8 +111,59 @@ class ScheduleCompleteAction(BaseModel):
     event: OfflineScheduleEvent | None = None
 
 
+class MoveTarget(BulkReference):
+    # What the phone showed when the move was recorded; null means unplaced.
+    seen_location_id: UUID | None
+
+
+class MoveAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["move"]
+    targets: list[MoveTarget] = Field(min_length=1, max_length=100)
+    to_location_id: UUID
+    occurred_on: PartialDate
+    reason: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def normalize_reason(cls, value: object) -> object:
+        if value is not None and not isinstance(value, str):
+            return value
+        return _reason_notes(value)
+
+    @model_validator(mode="after")
+    def unique_references(self) -> Self:
+        if len({(row.kind, row.id) for row in self.targets}) != len(self.targets):
+            raise ValueError("duplicate_reference: select each typed record only once")
+        return self
+
+
+class SowingCreateAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["sowing_create"]
+    sowing: SowingCreate
+
+
+class GerminationAddAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["germination_add"]
+    sowing_id: UUID
+    observed_on: CalendarDay
+    newly_germinated_count: int = Field(ge=0)
+    expected_existing_count: int | None = Field(default=None, ge=0)
+
+
 OfflineActionPayload = Annotated[
-    JournalEntryAction | CareAction | ScheduleCompleteAction, Field(discriminator="type")
+    JournalEntryAction
+    | CareAction
+    | ScheduleCompleteAction
+    | MoveAction
+    | SowingCreateAction
+    | GerminationAddAction,
+    Field(discriminator="type"),
 ]
 
 
@@ -128,13 +190,29 @@ class SkippedRecord(BulkCareRecordReference):
         )
 
 
+class MoveActionRecord(BulkReference):
+    label: str
+    status: MoveRecordStatus
+    current_location_id: UUID | None = None
+    current_location: str | None = None
+
+
 class OfflineActionResponse(BaseModel):
     id: UUID
     type: ActionType
     outcome: Outcome
     event_ids: list[UUID] = Field(description="Journal entries this action added.")
-    batch_id: UUID | None = Field(default=None, description="Undo handle of a care action.")
+    batch_id: UUID | None = Field(
+        default=None, description="Undo handle of a care action, or batch handle of a move action."
+    )
     skipped: list[SkippedRecord] = []
+    move_records: list[MoveActionRecord] = []
+    sowing_id: UUID | None = Field(
+        default=None, description="Sowing created by a sowing_create action."
+    )
+    observation_id: UUID | None = Field(
+        default=None, description="Germination observation added by a germination_add action."
+    )
     entry_not_saved: bool = Field(
         default=False,
         description=(

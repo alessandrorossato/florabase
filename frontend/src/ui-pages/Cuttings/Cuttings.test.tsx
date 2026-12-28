@@ -10,7 +10,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../../auth/context";
 import { expectInvalidField } from "../../components/form/formTestHelpers";
+import { FieldOutboxContext } from "../../field-capture/outbox/context";
 import { acquireTestAuth } from "../../test/auth";
+import { outboxWithWaitingMove } from "../../test/waitingMove";
 import { Cuttings } from "./Cuttings";
 
 /** The ancestry endpoint a Lineage tab reads for direct descendants: none recorded. */
@@ -1129,4 +1131,61 @@ test("a refused start marks the quantity it concerns (FORM-VALIDATION-001)", asy
   await waitFor(() => {
     expect(dialog.getByLabelText("Starting quantity precision")).toHaveFocus();
   });
+});
+
+test("a lot with a move waiting to be sent says so in the list and in its header", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => {
+      if (path.startsWith("/api/v1/vegetative-lots?"))
+        return Promise.resolve(
+          json([
+            { ...lot, lifecycle: "active" },
+            { ...lot, id: "other", label: "Other cuttings" },
+          ]),
+        );
+      if (path === "/api/v1/vegetative-lots/lot")
+        return Promise.resolve(json({ ...lot, attempts: [] }));
+      if (path.endsWith("/propagation-summary"))
+        return Promise.resolve(json({ offspring: [] }));
+      if (path.endsWith("/lineage"))
+        return Promise.resolve(json({ ancestors: [] }));
+      if (path.startsWith("/api/v1/lineage/"))
+        return Promise.resolve(json(noDescendants));
+      if (path.endsWith("/primary-photo")) return Promise.resolve(json(null));
+      return Promise.resolve(json([]));
+    }),
+  );
+  const outbox = outboxWithWaitingMove("vegetative_lot", "lot");
+  const page = (props: Parameters<typeof Cuttings>[0]) => (
+    <AuthContext.Provider value={auth}>
+      <FieldOutboxContext value={outbox}>
+        <Cuttings {...props} />
+      </FieldOutboxContext>
+    </AuthContext.Provider>
+  );
+  render(page({}));
+  expect(
+    await screen.findByRole("link", { name: /Bench cuttings/ }),
+  ).toHaveTextContent("Greenhouse · Waiting to send");
+  expect(
+    screen.getByRole("link", { name: /Other cuttings/ }),
+  ).not.toHaveTextContent("Waiting to send");
+  cleanup();
+
+  render(page({ route: "lots", id: "lot" }));
+  // The header and the Location row say the same.
+  const places = await screen.findAllByRole("link", { name: "Greenhouse" });
+  expect(places).toHaveLength(2);
+  for (const place of places)
+    expect(place.parentElement).toHaveTextContent("Waiting to send");
+  expect(places[0].closest(".record-header__location")).not.toBeNull();
+});
+
+test("a lot without a place leaves no empty location in its header", async () => {
+  stubCuttings({}, () => json(lot));
+  show({ route: "lots", id: "lot" });
+  await screen.findByRole("heading", { name: "Bench cuttings", level: 1 });
+  expect(document.querySelector(".record-header")).not.toBeNull();
+  expect(document.querySelector(".record-header__location")).toBeNull();
 });

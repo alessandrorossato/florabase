@@ -16,8 +16,18 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { BulkCheckbox, BulkSelect, BulkToolbar } from "../bulk/BulkLocation";
+import { useLookOnly } from "../components/lookOnly";
 import { MoveDialog } from "../move/MoveDialog";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
+import {
+  effectiveMoveLocation,
+  useMaterialActionSaver,
+  useWaitingMoves,
+} from "../offline-actions/useActions";
+import {
+  RecordLocationLink,
+  WaitingMoveBadge,
+} from "../offline-actions/WaitingMovePlace";
 import { useBulkSelection } from "../bulk/useBulkSelection";
 import { ActionButton, ActionLink, IconButton } from "../components/Action";
 import {
@@ -320,6 +330,9 @@ export function StoredMaterialSection({
       setPending(false);
     }
   }
+  const lookOnly = useLookOnly();
+  const canQueueMaterial = useMaterialActionSaver() !== null;
+  const waitingMoves = useWaitingMoves();
   const trackedWithDispositions = rows
     ? harvest.items.flatMap((item) => {
         const inventory = rows.find((row) => row.harvest_item_id === item.id);
@@ -425,13 +438,15 @@ export function StoredMaterialSection({
                       </td>
                       <td>
                         {inventory ? (
-                          inventory.location ? (
-                            <a href={`#/locations/${inventory.location.id}`}>
-                              {inventory.location.display_path}
-                            </a>
-                          ) : (
-                            t("storedMaterial.notRecorded")
-                          )
+                          <RecordLocationLink
+                            kind="harvest_inventory"
+                            id={inventory.id}
+                            locationId={inventory.location?.id ?? null}
+                            locationLabel={
+                              inventory.location?.display_path ?? null
+                            }
+                            emptyLabel={t("storedMaterial.notRecorded")}
+                          />
                         ) : (
                           "—"
                         )}
@@ -481,17 +496,18 @@ export function StoredMaterialSection({
                                 {t("storedMaterial.recordDisposition")}
                               </button>
                             )}
-                            {canWrite && inventory.state === "active" && (
-                              <button
-                                type="button"
-                                className="button--secondary"
-                                onClick={() => {
-                                  setMoving(inventory);
-                                }}
-                              >
-                                {t("storedMaterial.move")}
-                              </button>
-                            )}
+                            {(canWrite || (lookOnly && canQueueMaterial)) &&
+                              inventory.state === "active" && (
+                                <button
+                                  type="button"
+                                  className="button--secondary"
+                                  onClick={() => {
+                                    setMoving(inventory);
+                                  }}
+                                >
+                                  {t("storedMaterial.move")}
+                                </button>
+                              )}
                             <button
                               type="button"
                               className="button--secondary"
@@ -618,17 +634,40 @@ export function StoredMaterialSection({
           }}
         />
       )}
-      {moving && (
-        <MoveDialog
-          targets={[{ kind: "harvest_inventory", id: moving.id }]}
-          onDone={(result) => {
-            setMoving(null);
-            if (!result) return;
-            setNotice(t("storedMaterial.storedMaterialMoved"));
-            setAttempt((v) => v + 1);
-          }}
-        />
-      )}
+      {moving &&
+        (() => {
+          const effective = effectiveMoveLocation(
+            waitingMoves,
+            "harvest_inventory",
+            moving.id,
+            moving.location?.id ?? null,
+            moving.location?.display_path ?? null,
+          );
+          return (
+            <MoveDialog
+              targets={[
+                {
+                  kind: "harvest_inventory",
+                  id: moving.id,
+                  label: t("storedMaterial.stored", {
+                    material_kind: moving.material_kind,
+                    harvest_title: moving.harvest_title,
+                    display_label:
+                      moving.source.botanical_identity.display_label,
+                  }),
+                  locationId: effective.locationId,
+                  locationLabel: effective.locationLabel,
+                },
+              ]}
+              onDone={(result) => {
+                setMoving(null);
+                if (!result) return;
+                setNotice(t("storedMaterial.storedMaterialMoved"));
+                setAttempt((v) => v + 1);
+              }}
+            />
+          );
+        })()}
       {movesOf && (
         <TaskDialog
           title={t("storedMaterial.movesHistory")}
@@ -819,16 +858,28 @@ export function StoredMaterialDirectory({
   );
   const pagination = useDirectoryPagination(ordered, pageFilterKey);
   const { visible: pageRows } = pagination;
-  const bulkChoices = ordered.map((row) => ({
-    kind: "harvest_inventory" as const,
-    id: row.id,
-    label: t("storedMaterial.stored", {
-      material_kind: row.material_kind,
-      harvest_title: row.harvest_title,
-      display_label: row.source.botanical_identity.display_label,
-    }),
-    eligible: row.state === "active",
-  }));
+  const waitingMoves = useWaitingMoves();
+  const bulkChoices = ordered.map((row) => {
+    const effective = effectiveMoveLocation(
+      waitingMoves,
+      "harvest_inventory",
+      row.id,
+      row.location?.id ?? null,
+      row.location?.display_path ?? null,
+    );
+    return {
+      kind: "harvest_inventory" as const,
+      id: row.id,
+      label: t("storedMaterial.stored", {
+        material_kind: row.material_kind,
+        harvest_title: row.harvest_title,
+        display_label: row.source.botanical_identity.display_label,
+      }),
+      eligible: row.state === "active",
+      locationId: effective.locationId,
+      locationLabel: effective.locationLabel,
+    };
+  });
   const pageIds = new Set(pageRows.map((row) => row.id));
   const pageBulkChoices = bulkChoices.filter((choice) =>
     pageIds.has(choice.id),
@@ -1149,6 +1200,10 @@ export function StoredMaterialDirectory({
                               {row.location?.display_path ??
                                 t("storedMaterial.storageLocationNotRecorded")}
                             </small>
+                            <WaitingMoveBadge
+                              kind="harvest_inventory"
+                              id={row.id}
+                            />
                           </>
                         }
                       />

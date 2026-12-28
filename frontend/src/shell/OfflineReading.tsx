@@ -5,7 +5,10 @@ import { useOfflineCopies } from "../cache/offlineCopies";
 import { LookOnlyContext } from "../components/lookOnly";
 import { useAnnounce } from "../components/announcer/context";
 import { getT } from "../i18n";
-import { useActionSaver } from "../offline-actions/useActions";
+import {
+  useActionSaver,
+  useMaterialActionSaver,
+} from "../offline-actions/useActions";
 import { mobileNativeCatalog } from "../i18n/catalogs/mobileNative";
 import { formatDateTime } from "../i18n/format";
 import "./offline-reading.css";
@@ -62,13 +65,22 @@ export function OfflineNotice({ onRetry }: { onRetry: () => void }) {
   const { oldest, missing } = useOfflineCopies();
   const offline = useAuth().state.status === "offline";
   const canQueue = useActionSaver() !== null;
+  const canQueueMaterial = useMaterialActionSaver() !== null;
   const text =
     oldest !== null
       ? [
           t("offlineNotice.savedCopy", { when: copyTime(oldest) }),
           ...(missing ? [t("offlineNotice.someMissing")] : []),
           ...(offline
-            ? [t(canQueue ? "offlineNotice.canAdd" : "offlineNotice.lookOnly")]
+            ? [
+                t(
+                  canQueueMaterial
+                    ? "offlineNotice.canAddMaterial"
+                    : canQueue
+                      ? "offlineNotice.canAdd"
+                      : "offlineNotice.lookOnly",
+                ),
+              ]
             : []),
         ].join(" ")
       : missing

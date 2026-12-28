@@ -313,7 +313,7 @@ pasted label links, USB scanners).
   record photo uploads and **Share to Florabase**, and falls back to the original file if the
   WebView cannot decode or encode the photo. A photo that already fits is uploaded unchanged.
 
-## Reading and recording offline (`OFFLINE-READ-001`, `OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`)
+## Reading and recording offline (`OFFLINE-READ-001`, `OFFLINE-PACK-001`, `OFFLINE-ACTIONS-001`, `OFFLINE-ACTIONS-002`)
 
 Without its server the app still opens Today, the workspace homes, the lists and every item of your
 collection, from the copies it keeps in IndexedDB (`florabase-read-cache` and
@@ -321,7 +321,10 @@ collection, from the copies it keeps in IndexedDB (`florabase-read-cache` and
 and when it is removed is in [pwa.md](pwa.md#collection-data-kept-on-the-device)). A notice above
 the page gives the time of the oldest copy and offers **Try again**. You can add journal
 entries, log care, complete activities and use **Field capture**; they wait under **Waiting to send**
-([ADR 0029](../decisions/0029-offline-copy-and-actions.md)). Nothing else can be changed in this state.
+([ADR 0029](../decisions/0029-offline-copy-and-actions.md)). With a server that announces
+`offline-actions-material` you can also move items, record new sowings and count germinated seeds
+([ADR 0031](../decisions/0031-offline-moves-sowings-germination.md)). Nothing else can be changed in
+this state.
 
 The app updates its copy by itself: when you open it and the copy is more than 6 hours old, and 15 minutes
 after a change. **You and this app → Offline copy** shows when it was last updated, updates it at once and

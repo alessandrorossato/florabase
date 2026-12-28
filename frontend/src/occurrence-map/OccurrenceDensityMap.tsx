@@ -35,7 +35,7 @@ export function OccurrenceDensityMap({
   grid: DensityGrid;
   /** [south, west, north, east]; framed once per species, refreshes keep the viewport. */
   bounds?: number[] | null;
-  /** The Geography page zooms with the wheel; the identity page lets it scroll. */
+  /** Geography pages and the identity Maps tab zoom with the wheel; embedded maps let the page scroll. */
   wheelZoom?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);

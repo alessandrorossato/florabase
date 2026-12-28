@@ -1,11 +1,12 @@
 import { identityOriginSites } from "./identityGeography";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import {
   getCollectionProvenanceMap,
   type ProvenanceMapSite,
 } from "../provenance-map/api";
+import { MapWorkspace } from "../maps/MapWorkspace";
 import { OriginRecords } from "../provenance-map/OriginInspector";
 import { ProvenanceMap } from "../provenance-map/ProvenanceMap";
 import { getT } from "../i18n";
@@ -19,6 +20,7 @@ export function IdentityOrigins({
   id: string;
   initialSites?: ProvenanceMapSite[];
 }) {
+  const headingId = useId();
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
@@ -77,53 +79,70 @@ export function IdentityOrigins({
       className="identity-origins-view"
       aria-label={t("identityOrigins.identityCollectionOrigins")}
     >
-      <ProvenanceMap
-        sites={sites}
-        selectedId={selected}
-        onSelect={setSelected}
-      />
-      <p className="field-help">
-        {t("identityOrigins.mappedDirectLinksOnlyIncluding")}
-      </p>
-      <ul className="identity-origin-sites">
-        {sites.map((s) => (
-          <li key={s.id}>
-            <button
-              type="button"
-              className="button--secondary"
-              aria-pressed={s.id === selected}
-              onClick={() => {
-                setSelected(s.id);
-              }}
-            >
-              {t("identityOrigins.linkedRecords", {
-                name: s.name,
-                length: s.records.length,
-              })}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {site && (
-        <div aria-live="polite">
-          <h4>{site.name}</h4>
-          <p>
-            {site.geographic_place_path ??
-              t("identityOrigins.noNamedAreaRecorded")}
-          </p>
-          <p>
-            {t("identityOrigins.recordedCoordinatesAccuracy", {
-              latitude: site.latitude,
-              longitude: site.longitude,
-            })}{" "}
-            {site.coordinate_accuracy_m
-              ? `${site.coordinate_accuracy_m} m`
-              : t("identityOrigins.notRecorded")}
-            .
-          </p>
-          <OriginRecords records={site.records} />
-        </div>
-      )}
+      <MapWorkspace
+        label={t("identityOrigins.identityCollectionOrigins")}
+        browserLabel={t("identityOrigins.sites")}
+        browser={
+          <aside className="identity-origins-panel" aria-labelledby={headingId}>
+            <h4 id={headingId}>
+              {t("identityOrigins.sitesGroup", { count: sites.length })}
+            </h4>
+            <ul className="map-panel-list">
+              {sites.map((s) => (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    className="map-panel-row"
+                    aria-pressed={s.id === selected}
+                    onClick={() => {
+                      setSelected(s.id);
+                    }}
+                  >
+                    <span className="map-panel-row__name">{s.name}</span>
+                    <span className="map-panel-row__meta">
+                      {t("identityOrigins.linkedItemsCount", {
+                        length: s.records.length,
+                      })}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {site ? (
+              <div className="map-panel-selected" aria-live="polite">
+                <h4>{site.name}</h4>
+                <p>
+                  {site.geographic_place_path ??
+                    t("identityOrigins.noNamedAreaRecorded")}
+                </p>
+                <p>
+                  {t("identityOrigins.recordedCoordinatesAccuracy", {
+                    latitude: site.latitude,
+                    longitude: site.longitude,
+                  })}{" "}
+                  {site.coordinate_accuracy_m
+                    ? `${site.coordinate_accuracy_m} m`
+                    : t("identityOrigins.notRecorded")}
+                  .
+                </p>
+                <OriginRecords records={site.records} />
+              </div>
+            ) : (
+              <p className="field-help">
+                {t("identityOrigins.chooseASiteToInspect")}
+              </p>
+            )}
+          </aside>
+        }
+      >
+        <ProvenanceMap
+          sites={sites}
+          selectedId={selected}
+          onSelect={setSelected}
+          wheelZoom
+          note={t("identityOrigins.mappedDirectLinksOnlyIncluding")}
+        />
+      </MapWorkspace>
     </section>
   );
 }

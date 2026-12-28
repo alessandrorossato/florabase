@@ -32,6 +32,8 @@ export interface RecordActionItem {
   disabled?: boolean;
   title?: string;
   danger?: boolean;
+  /** Keep this action available while reading offline (never in the public read-only demo). */
+  offlineAvailable?: boolean;
   /** Only reads or prints; stays where the session cannot save (`useCanWrite`). */
   reads?: boolean;
   /** Also an icon button beside the Actions menu on wide screens; needs an icon. */
@@ -563,7 +565,7 @@ export function RecordFrame<T extends string = string>({
             </div>
           </div>
 
-          {!lookOnly && (
+          {!lookOnly ? (
             <RecordActions
               primaryAction={canWrite ? primaryAction : undefined}
               onEdit={canWrite ? onEdit : undefined}
@@ -574,6 +576,15 @@ export function RecordFrame<T extends string = string>({
               deleteAction={canWrite ? deleteAction : undefined}
               resetKey={resetKey}
             />
+          ) : (
+            (() => {
+              const offlineActions = actions.filter(
+                (item) => item.offlineAvailable,
+              );
+              return offlineActions.length > 0 ? (
+                <RecordActions actions={offlineActions} resetKey={resetKey} />
+              ) : null;
+            })()
           )}
         </div>
       </header>

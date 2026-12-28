@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Any, Literal, cast
 from uuid import UUID, uuid7
 
 from sqlalchemy import Select, case, desc, func, select, text
@@ -98,6 +98,26 @@ class MoveConflictError(Exception):
 class MoveNotFoundError(Exception):
     code: str
     message: str
+
+
+OfflineMoveStatus = Literal["moved", "already_there", "location_changed", "missing", "inactive"]
+
+
+@dataclass(frozen=True)
+class OfflineMoveRow:
+    kind: BulkKind
+    id: UUID
+    label: str
+    status: OfflineMoveStatus
+    current_location_id: UUID | None
+    current_location: str | None
+
+
+@dataclass(frozen=True)
+class OfflineMoveResult:
+    batch_id: UUID | None
+    event_ids: list[UUID]
+    rows: list[OfflineMoveRow]
 
 
 @dataclass(frozen=True)
@@ -255,6 +275,55 @@ def preview(
     return _preview(database, references, to_location_id).preview
 
 
+def _apply_record_move(
+    database: Session,
+    *,
+    kind: BulkKind,
+    record: Record,
+    target: Location,
+    occurred_on: PartialDate | None,
+    material_date: PartialDate,
+    reason: str | None,
+    batch_id: UUID,
+    actor_user_id: UUID | None,
+) -> Event | None:
+    previous = record.location_id
+    if isinstance(record, (Plant, PlantGroup)):
+        return create_event(
+            database,
+            "plant" if isinstance(record, Plant) else "plant_group",
+            record.id,
+            EventCreate(
+                kind=EventKind.MOVEMENT,
+                destination_location_id=target.id,
+                occurred_on=occurred_on,
+                notes=reason,
+            ),
+        )
+    if isinstance(record, SeedLot):
+        assign_seed_location(record, target)
+    elif isinstance(record, Sowing):
+        assign_sowing_location(record, target)
+    elif isinstance(record, Inventory):
+        assign_inventory_location(record, target)
+    else:
+        validate_location_scope(target, LocationUsageScope.VEGETATIVE_LOTS)
+        record.location_id = target.id
+        record.updated_at = datetime.now(UTC)
+    record_material_move(
+        database,
+        kind=cast(MaterialKind, kind),
+        record_id=record.id,
+        from_location_id=previous,
+        to_location_id=target.id,
+        occurred_on=material_date,
+        reason=reason,
+        batch_id=batch_id,
+        actor_user_id=actor_user_id,
+    )
+    return None
+
+
 def move(
     database: Session,
     targets: list[tuple[BulkKind, UUID, datetime]],
@@ -299,41 +368,17 @@ def move(
         if row.status == "unchanged":
             moved.append((row, record))
             continue
-        previous = record.location_id
-        if isinstance(record, (Plant, PlantGroup)):
-            create_event(
-                database,
-                "plant" if isinstance(record, Plant) else "plant_group",
-                record.id,
-                EventCreate(
-                    kind=EventKind.MOVEMENT,
-                    destination_location_id=target.id,
-                    occurred_on=occurred_on,
-                    notes=reason,
-                ),
-            )
-        else:
-            if isinstance(record, SeedLot):
-                assign_seed_location(record, target)
-            elif isinstance(record, Sowing):
-                assign_sowing_location(record, target)
-            elif isinstance(record, Inventory):
-                assign_inventory_location(record, target)
-            else:
-                validate_location_scope(target, LocationUsageScope.VEGETATIVE_LOTS)
-                record.location_id = target.id
-                record.updated_at = datetime.now(UTC)
-            record_material_move(
-                database,
-                kind=cast(MaterialKind, row.kind),
-                record_id=record.id,
-                from_location_id=previous,
-                to_location_id=target.id,
-                occurred_on=material_date,
-                reason=reason,
-                batch_id=batch_id,
-                actor_user_id=actor_user_id,
-            )
+        _apply_record_move(
+            database,
+            kind=row.kind,
+            record=record,
+            target=target,
+            occurred_on=occurred_on,
+            material_date=material_date,
+            reason=reason,
+            batch_id=batch_id,
+            actor_user_id=actor_user_id,
+        )
         moved.append((row, record))
     database.flush()
     to_summary = LocationSummary(id=target.id, display_path=state.paths[target.id])
@@ -358,6 +403,91 @@ def move(
             for row, record in moved
         ],
     )
+
+
+def move_from_seen(
+    database: Session,
+    targets: list[tuple[BulkKind, UUID, UUID | None]],
+    to_location_id: UUID,
+    *,
+    occurred_on: PartialDate,
+    reason: str | None,
+    actor_user_id: UUID | None = None,
+) -> OfflineMoveResult:
+    """Move each record whose place still matches what the device showed (OFFLINE-ACTIONS-002)."""
+    lock_lineage_writes(database)
+    references = [BulkReference(kind=kind, id=record_id) for kind, record_id, _ in targets]
+    records = _records(database, references, lock=True)
+    target = database.get(Location, to_location_id, with_for_update=True, populate_existing=True)
+    if target is None:
+        raise MoveNotFoundError("target_location_gone", "The destination location was deleted.")
+    for kind in dict.fromkeys(row_kind for row_kind, _, _ in targets):
+        try:
+            validate_location_scope(target, SCOPES[kind])
+        except LocationIntegrityError as error:
+            raise MoveConflictError(error.code, error.message) from error
+
+    locations = list_locations(database)
+    paths = {row.id: display_path(row, locations) for row in locations}
+    target_path = paths[target.id]
+
+    plan: list[tuple[OfflineMoveRow, Record | None]] = []
+    for kind, record_id, seen_location_id in targets:
+        found = records.get((kind, record_id))
+        record, label = found if found else (None, f"{kind.replace('_', ' ')} · {record_id}")
+        if record is None:
+            plan.append((OfflineMoveRow(kind, record_id, label, "missing", None, None), None))
+            continue
+        current_id = record.location_id
+        current_path = paths.get(current_id) if current_id is not None else None
+        if not _is_active(record):
+            plan.append(
+                (OfflineMoveRow(kind, record_id, label, "inactive", current_id, current_path), None)
+            )
+        elif current_id == target.id:
+            plan.append(
+                (
+                    OfflineMoveRow(kind, record_id, label, "already_there", target.id, target_path),
+                    None,
+                )
+            )
+        elif current_id == seen_location_id:
+            plan.append(
+                (OfflineMoveRow(kind, record_id, label, "moved", target.id, target_path), record)
+            )
+        else:
+            plan.append(
+                (
+                    OfflineMoveRow(
+                        kind, record_id, label, "location_changed", current_id, current_path
+                    ),
+                    None,
+                )
+            )
+
+    if not any(record is not None for _, record in plan):
+        return OfflineMoveResult(batch_id=None, event_ids=[], rows=[row for row, _ in plan])
+
+    batch_id = uuid7()
+    event_ids: list[UUID] = []
+    for row, record in plan:
+        if record is None:
+            continue
+        event = _apply_record_move(
+            database,
+            kind=row.kind,
+            record=record,
+            target=target,
+            occurred_on=occurred_on,
+            material_date=occurred_on,
+            reason=reason,
+            batch_id=batch_id,
+            actor_user_id=actor_user_id,
+        )
+        if event is not None:
+            event_ids.append(event.id)
+    database.flush()
+    return OfflineMoveResult(batch_id=batch_id, event_ids=event_ids, rows=[row for row, _ in plan])
 
 
 def _partial(

@@ -26,13 +26,21 @@ export function opensOffline(section: Section): boolean {
   return readable.has(section);
 }
 
-/** Creating and editing need the server, so only the reading view of a page opens offline. */
-export function isOfflineReadablePage(page: {
-  section: Section;
-  action?: string;
-  tab?: string;
-  cuttingRoute?: string;
-}): boolean {
+/**
+ * Creating and editing need the server, so only the reading view of a page opens offline. The new
+ * sowing form is the one exception, where its sowing can wait on this device (OFFLINE-ACTIONS-002).
+ */
+export function isOfflineReadablePage(
+  page: {
+    section: Section;
+    action?: string;
+    tab?: string;
+    cuttingRoute?: string;
+  },
+  canQueueSowings = false,
+): boolean {
+  if (page.section === "sowings" && page.action === "create")
+    return canQueueSowings;
   return (
     readable.has(page.section) &&
     !page.action &&

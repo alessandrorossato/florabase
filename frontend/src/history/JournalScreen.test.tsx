@@ -859,6 +859,7 @@ test("quick line respects field-capture capability, read-only demo, and offline 
     updateEntryForRetry: vi.fn(),
     saveAction: vi.fn(),
     replaceAction: vi.fn(),
+    resolvePartialAction: vi.fn(),
     discardAction: vi.fn(),
     settleAction: vi.fn(),
     discardEntry: vi.fn(),
