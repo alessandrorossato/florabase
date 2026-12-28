@@ -878,10 +878,13 @@ function Detail({
                 {
                   id: "location",
                   label: t("sowingScreen.currentLocation"),
-                  value: sowing.location ? (
-                    <a href={`#/locations/${sowing.location.id}`}>
-                      {sowing.location.display_path}
-                    </a>
+                  value: hasPlace ? (
+                    <RecordLocationLink
+                      kind="sowing"
+                      id={sowing.id}
+                      locationId={sowing.location_id}
+                      locationLabel={sowing.location?.display_path ?? null}
+                    />
                   ) : (
                     <NotRecordedInline onAction={onMove} />
                   ),

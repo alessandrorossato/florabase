@@ -1010,10 +1010,13 @@ function Detail({
                 {
                   id: "storage",
                   label: t("seedLotScreen.storage"),
-                  value: lot.location ? (
-                    <a href={`#/locations/${lot.location.id}`}>
-                      {lot.location.display_path}
-                    </a>
+                  value: hasPlace ? (
+                    <RecordLocationLink
+                      kind="seed_lot"
+                      id={lot.id}
+                      locationId={lot.location_id}
+                      locationLabel={lot.location?.display_path ?? null}
+                    />
                   ) : (
                     <NotRecordedInline onAction={onMove} />
                   ),

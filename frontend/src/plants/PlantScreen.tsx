@@ -1120,10 +1120,13 @@ function Detail({
                       value.lifecycle === "active"
                         ? t("plantScreen.location")
                         : t("plantScreen.lastRecordedLocation"),
-                    value: value.location ? (
-                      <a href={`#/locations/${value.location.id}`}>
-                        {value.location.display_path}
-                      </a>
+                    value: hasPlace ? (
+                      <RecordLocationLink
+                        kind={record.kind === "plant" ? "plant" : "plant_group"}
+                        id={value.id}
+                        locationId={value.location_id}
+                        locationLabel={value.location?.display_path ?? null}
+                      />
                     ) : (
                       <NotRecordedInline
                         onAction={

@@ -1174,6 +1174,78 @@ describe("a later move of the same items", () => {
       (later.payload.action as MoveAction).targets[0].seen_location_id,
     ).toBe(LOC_B);
   });
+  it("takes the waiting place as seen also when the queue is read after the preview", async () => {
+    const e = newActionEntry(
+      SCOPE,
+      {
+        key: "k-first-00000001",
+        action: moveAction(PLANT_1, LOC_A, LOC_B),
+        label: "Hoya",
+        destinationLabel: "Greenhouse",
+      },
+      Date.now() - 1000,
+    );
+    await enqueueOutboxEntry({
+      ...e,
+      attempts: 1,
+      attempted: true,
+      nextAttemptAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+    api.previewMove.mockResolvedValue({
+      target_location_id: LOC_C,
+      target_location: "Balcony",
+      target_updated_at: "2026-12-20T00:00:00Z",
+      selected_count: 1,
+      move_count: 1,
+      unchanged_count: 0,
+      can_apply: true,
+      rows: [
+        {
+          kind: "plant",
+          id: PLANT_1,
+          label: "Hoya",
+          current_location_id: LOC_A,
+          current_location: "Terrace",
+          updated_at: "2026-12-20T00:00:00Z",
+          status: "move",
+        },
+      ],
+    });
+    render(
+      <AuthContext value={await annAuth()}>
+        <FieldOutboxProvider>
+          <MoveDialog
+            targets={[
+              {
+                kind: "plant",
+                id: PLANT_1,
+                label: "Hoya",
+                locationId: LOC_B,
+                locationLabel: "Greenhouse",
+              },
+            ]}
+            onDone={vi.fn()}
+          />
+        </FieldOutboxProvider>
+      </AuthContext>,
+    );
+    const picker = await screen.findByRole("combobox", {
+      name: /Target Location/i,
+    });
+    fireEvent.click(picker);
+    fireEvent.click(await screen.findByRole("option", { name: "Balcony" }));
+    fireEvent.click(screen.getByRole("button", { name: /Preview move/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Apply move \(1\)/i }),
+    );
+    await waitFor(async () => {
+      expect((await listOutboxEntries(SCOPE)).length).toBe(2);
+    });
+    const later = (await listOutboxEntries(SCOPE))[1] as ActionOutboxEntry;
+    expect(
+      (later.payload.action as MoveAction).targets[0].seen_location_id,
+    ).toBe(LOC_B);
+  });
   it("keeps what is known about an entry when the same key is saved twice", async () => {
     const input = {
       key: "k-same-000000001",

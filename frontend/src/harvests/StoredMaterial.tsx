@@ -649,7 +649,12 @@ export function StoredMaterialSection({
                 {
                   kind: "harvest_inventory",
                   id: moving.id,
-                  label: moving.description ?? moving.material_kind,
+                  label: t("storedMaterial.stored", {
+                    material_kind: moving.material_kind,
+                    harvest_title: moving.harvest_title,
+                    display_label:
+                      moving.source.botanical_identity.display_label,
+                  }),
                   locationId: effective.locationId,
                   locationLabel: effective.locationLabel,
                 },

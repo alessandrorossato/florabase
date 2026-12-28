@@ -1174,10 +1174,12 @@ test("a lot with a move waiting to be sent says so in the list and in its header
   cleanup();
 
   render(page({ route: "lots", id: "lot" }));
-  const place = await screen.findByRole("link", { name: "Greenhouse" });
-  expect(place.closest(".record-header__location")).toHaveTextContent(
-    "Waiting to send",
-  );
+  // The header and the Location row say the same.
+  const places = await screen.findAllByRole("link", { name: "Greenhouse" });
+  expect(places).toHaveLength(2);
+  for (const place of places)
+    expect(place.parentElement).toHaveTextContent("Waiting to send");
+  expect(places[0].closest(".record-header__location")).not.toBeNull();
 });
 
 test("a lot without a place leaves no empty location in its header", async () => {

@@ -142,6 +142,18 @@ export function MoveDialog({
   const [attempt, setAttempt] = useState(0);
   const [target, setTarget] = useState("");
   const [preview, setPreview] = useState<MovePreview | null>(null);
+  const latestWaitingMoves = useRef(waitingMoves);
+  useEffect(() => {
+    latestWaitingMoves.current = waitingMoves;
+  }, [waitingMoves]);
+  // The queue may be read, or another move saved, after the preview came. A place taken from a
+  // waiting move stays when that move is sent: the item is there now.
+  const [previewedMoves, setPreviewedMoves] = useState(waitingMoves);
+  if (previewedMoves !== waitingMoves) {
+    setPreviewedMoves(waitingMoves);
+    if (preview && saveMaterialAction)
+      setPreview(fromWaitingPlaces(preview, waitingMoves));
+  }
   const [result, setResult] = useState<MoveResult | null>(null);
   const [waitingNotice, setWaitingNotice] = useState<string | null>(null);
   const [unmovedRecords, setUnmovedRecords] = useState<
@@ -288,7 +300,9 @@ export function MoveDialog({
       .then((value) => {
         if (!abort.signal.aborted)
           setPreview(
-            saveMaterialAction ? fromWaitingPlaces(value, waitingMoves) : value,
+            saveMaterialAction
+              ? fromWaitingPlaces(value, latestWaitingMoves.current)
+              : value,
           );
       })
       .catch((failure: unknown) => {

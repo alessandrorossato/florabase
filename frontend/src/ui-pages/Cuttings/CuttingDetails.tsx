@@ -823,10 +823,14 @@ function LotRecord({
                 {
                   id: "location",
                   label: t("cuttingDetails.location"),
-                  value: lot.location_id ? (
-                    <a href={`#/locations/${lot.location_id}`}>
-                      {t("cuttingDetails.openHoldingLocation")}
-                    </a>
+                  value: hasPlace ? (
+                    <RecordLocationLink
+                      kind="vegetative_lot"
+                      id={lot.id}
+                      locationId={lot.location_id ?? null}
+                      locationLabel={null}
+                      fallbackLabel={t("cuttingDetails.openHoldingLocation")}
+                    />
                   ) : (
                     <NotRecordedInline
                       onAction={lot.lifecycle === "active" ? onMove : undefined}
