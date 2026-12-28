@@ -319,3 +319,23 @@ test("after a rename the old map is hidden and the link can be kept or replaced"
     scientific_name: "Acacia acuminata Benth.",
   });
 });
+
+test("occurrences view renders inside MapWorkspace with side-panel details", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    const path = requestPath(input);
+    if (path.endsWith("external-taxon-link"))
+      return Promise.resolve(json(null));
+    throw new Error(`Unexpected request ${path}`);
+  });
+  const { container } = renderPanel({
+    identityId,
+    scientificName: "Acacia acuminata",
+    csrfToken: "csrf",
+    view: "occurrences",
+  });
+  expect(await screen.findByText(/Confirm a GBIF taxon link/i)).toBeVisible();
+  expect(container.querySelector(".maps-workspace")).not.toBeNull();
+  expect(
+    container.querySelector(".maps-workspace__browser .distribution-evidence"),
+  ).not.toBeNull();
+});

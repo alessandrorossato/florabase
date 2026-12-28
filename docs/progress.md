@@ -2,6 +2,15 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-28 — `MAPS-IDENTITY-001`: zoom and one country list on the identity Maps tab
+
+- On `feat/maps-identity-001` (DeepSeek) and `-2` (review), from main `c63b5337`; frontend only, no migration.
+- Wheel, pinch, buttons and keyboard zoom the three maps toward the pointer. The tab fits the viewport above 64rem and
+  720 px, or above 48rem and 900 px; native and introduced countries are one list in the side panel.
+- The review kept the record tabs from shrinking beside a long country list, kept that list when the map boundaries do not
+  load, and gave the map a usable height in low windows.
+- Not covered: a real touchscreen, Firefox. `MAPS-IDENTITY-001` is `best-effort`; for operator review.
+
 ## 2026-12-27 — Batch `beta20-d2`: activities that repeat, pages about families and genera
 
 - Fourth beta.20 batch from main `f826d8ff`: `feat/taxonomy-007-2`, and `feat/schedule-003-3`, which contains it because

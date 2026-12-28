@@ -114,7 +114,7 @@ export function ProvenanceMap({
   hoverContent?: (siteId: string) => ReactNode;
   /** Page-owned note shown with the map's own, under the legend. */
   note?: ReactNode;
-  /** The Geography pages zoom with the wheel; the identity page lets it scroll. */
+  /** Geography pages and the identity Maps tab zoom with the wheel; embedded maps let the page scroll. */
   wheelZoom?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);

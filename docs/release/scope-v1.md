@@ -165,6 +165,7 @@ FN-02, FN-04 and DOC-06, and on ENG-04, ENG-06 and FN-07 (2026-12-26).
 | FORM-VALIDATION-001 | One form contract: FormLayout/Field contract for create and edit, errors at their fields with a summary, one action bar, server errors mapped by code and path, FormSteps, no tabs in forms | Registered 2026-12-21 (`best-effort`; beta.15 wave 2, no migration) |
 | SETTINGS-UX-001 | One settings contract: SettingsPage, SettingsGroup and SettingRow, the scope of every setting in words, settings in six groups on the overview and side panel, Appearance and Photo storage names, Print labels moved to Collection with only the QR destination left in Settings | Registered 2026-12-22 (`best-effort`; beta.15 wave 3a, no migration) |
 | MAPS-DISTRIBUTION-002 | Saved regional GBIF density grid per taxon replacing the raster tile proxy and cache | Registered 2026-12-14 (`best-effort`); [ADR 0025](../decisions/0025-species-distribution-density-grid.md) |
+| MAPS-IDENTITY-001 | Wheel and pinch zoom on the three maps of an identity, a Maps tab that fits the window, and one list of native and introduced countries | Registered 2026-12-28 (`best-effort`; no migration) |
 | FN-07 | PWA installation verified on physical devices | Deferred (2026-12-26): installation stays labelled experimental |
 | RECORD-DELETE-002 | Previewed cascade deletion of a material record and its dependents, typed confirmation | Registered 2026-12-12 (design approved 2026-12-08); [ADR 0023](../decisions/0023-previewed-cascade-deletion.md) |
 | DOC-06 | Documentation reorganisation and archive | |

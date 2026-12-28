@@ -53,7 +53,7 @@ export function TerritoryLayer({
   /** Brought into view, without changing the zoom, each time a new frame is passed. */
   reveal?: Frame;
   label: string;
-  /** The Geography pages zoom with the wheel; a map inside a longer page lets it scroll. */
+  /** Geography pages and the identity Maps tab zoom with the wheel; embedded maps let the page scroll. */
   wheelZoom?: boolean;
   onContextError: () => void;
   /** Receives the drawing units in one CSS pixel at the current zoom. */

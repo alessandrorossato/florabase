@@ -2888,6 +2888,24 @@
       "status": "verified"
     },
     {
+      "id": "MAPS-IDENTITY-001",
+      "category": "ux",
+      "description": "Identity Maps tab with wheel/pinch/button/keyboard zoom, viewport-fitting desktop layout, and one unified country list in the side panel",
+      "acceptance_criteria": [
+        "Mouse wheel, trackpad pinch, +/- buttons, touch pinch and keyboard zoom work on all three identity maps (Collection origins, Native range, GBIF occurrences) towards the pointer without scrolling the page over the map, preserving each map's zoom limits",
+        "Above 64rem width and 720px height (from 900px height between 48rem and 64rem) the Maps tab fits the viewport with no page scroll for all three maps using flex/grid layout, with the side panel scrolling inside itself; lower windows and 200% browser zoom scroll without clipping",
+        "Native range consolidates Native and Introduced (Kew) counts, partial areas in brackets, areas spanning several countries, broad/custom recorded areas and Kew version attribution into one single-scroll side panel, removing duplicate lists below the map and redundant single-species chrome",
+        "On phone viewports the page scrolls normally with no horizontal overflow; full screen, opening frames, Geography links, empty/loading/error states and the Explore Geography pages remain unchanged"
+      ],
+      "dependencies": [
+        "MAPS-ORIGINS-001",
+        "MAPS-DISTRIBUTION-002",
+        "MAPS-FOUNDATION-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "THEMES-001",
       "category": "frontend",
       "description": "Multi-theme and dark-mode foundation with three palettes and independent System/Light/Dark appearance",
