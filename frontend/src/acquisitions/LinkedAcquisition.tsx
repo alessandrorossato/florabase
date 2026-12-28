@@ -103,6 +103,7 @@ export function LinkedAcquisition({
   recordId,
   recordLabel,
   acquisition,
+  derived = false,
   disabled = false,
   onChanged,
 }: {
@@ -110,6 +111,7 @@ export function LinkedAcquisition({
   recordId: string;
   recordLabel?: string;
   acquisition: MaterialAcquisition | null | undefined;
+  derived?: boolean;
   disabled?: boolean;
   onChanged: () => void;
 }) {
@@ -121,17 +123,21 @@ export function LinkedAcquisition({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  if (acquisition?.inherited)
+  if (acquisition?.inherited || derived)
     return (
       <div className="field field--full linked-acquisition">
         <span className="linked-acquisition__label">
           {t("linkedAcquisition.acquisition")}
         </span>
-        <p>
-          <AcquisitionFact acquisition={acquisition} />
-        </p>
+        {acquisition && (
+          <p>
+            <AcquisitionFact acquisition={acquisition} />
+          </p>
+        )}
         <small className="field-help">
-          {t("linkedAcquisition.thisRecordComesFromAnother")}
+          {acquisition?.inherited
+            ? t("linkedAcquisition.thisRecordComesFromAnother")
+            : t("linkedAcquisition.derivedWithoutAcquisition")}
         </small>
       </div>
     );

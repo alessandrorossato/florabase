@@ -778,3 +778,21 @@ test("ACQUISITION-003 read-only demo hides write controls and Settings links", a
   expect(screen.queryByRole("button", { name: "New acquisition" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Change in Settings" })).toBeNull();
 });
+
+test("ACQUISITION-003 derived records without an inherited acquisition cannot create one", () => {
+  render(
+    <AuthContext.Provider value={auth}>
+      <LinkedAcquisition
+        kind="seed_lot"
+        recordId="derived-lot"
+        acquisition={null}
+        derived
+        onChanged={() => undefined}
+      />
+    </AuthContext.Provider>,
+  );
+  expect(screen.getByText(/cannot have its own acquisition/)).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: /link acquisition/i }),
+  ).toBeNull();
+});

@@ -1267,6 +1267,9 @@ function LotEditDialog({
           recordId={lot.id}
           recordLabel={lot.label ?? undefined}
           acquisition={lot.acquisition}
+          derived={
+            lot.mother_plant_id != null || lot.mother_plant_group_id != null
+          }
           onChanged={refresh}
         />
         <Choice

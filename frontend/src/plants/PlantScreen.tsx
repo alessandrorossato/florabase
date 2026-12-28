@@ -3586,6 +3586,12 @@ export function PlantScreen({
                 selected.value.botanical_identity.display_label
               }
               acquisition={selected.value.acquisition}
+              derived={
+                selected.value.originating_sowing_id != null ||
+                selected.value.originating_propagation_attempt_id != null ||
+                (selected.kind === "plant" &&
+                  selected.value.originating_plant_group_id != null)
+              }
               disabled={pending}
               onChanged={() => {
                 void refreshEventTarget(selected.kind, selected.value.id).catch(

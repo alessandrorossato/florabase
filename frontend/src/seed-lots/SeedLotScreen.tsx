@@ -2576,6 +2576,10 @@ export function SeedLotScreen({
               selected.label ?? selected.botanical_identity.display_label
             }
             acquisition={selected.acquisition}
+            derived={
+              selected.producer_plant_id != null ||
+              selected.producer_plant_group_id != null
+            }
             disabled={pending}
             onChanged={() => {
               void listSeedLots(capability)

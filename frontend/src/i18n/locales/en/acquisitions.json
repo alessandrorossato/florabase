@@ -116,6 +116,7 @@
   "linkedAcquisition.loadingAcquisitions": "Loading acquisitions…",
   "linkedAcquisition.newAcquisition": "New acquisition…",
   "linkedAcquisition.notRecorded": "Not recorded",
+  "linkedAcquisition.derivedWithoutAcquisition": "This item comes from another item in your collection and cannot have its own acquisition.",
   "linkedAcquisition.thisRecordComesFromAnother": "This item comes from another item in your collection and shows that item's acquisition.",
   "linkedAcquisition.unlink": "Unlink",
   "provenance.bought": "Bought",
