@@ -8,7 +8,7 @@ from uuid import UUID, uuid7
 import pytest
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DataError, OperationalError
 from sqlalchemy.orm import Session
 
 from florabase.auth.dependencies import AuthenticatedActor
@@ -463,6 +463,15 @@ def test_api_error_serializes_records_and_extra(monkeypatch: pytest.MonkeyPatch)
     detail = cast(dict[str, Any], caught.value.detail)
     assert detail["records"][0]["current_location"] == "Balcony"
     assert detail["existing_count"] == 5
+
+    def fail_range(*_a: object) -> None:
+        raise DataError("", {}, Exception("integer out of range"))
+
+    monkeypatch.setattr(service, "submit", fail_range)
+    with pytest.raises(HTTPException) as range_err:
+        api.submit(request(germination_action()), Response(), actor, database, KEY)
+    assert range_err.value.status_code == 422
+    assert cast(dict[str, Any], range_err.value.detail)["code"] == "value_out_of_range"
 
 
 def test_api_answers(monkeypatch: pytest.MonkeyPatch) -> None:

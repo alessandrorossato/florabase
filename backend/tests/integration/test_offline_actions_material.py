@@ -631,6 +631,76 @@ def test_germination_add_table_and_replay(
     assert _count(database, GerminationObservation) == 1
 
 
+def test_out_of_range_values_return_422_without_ledger_and_allow_retry_with_same_key(
+    authenticated_browser: tuple[str, str], database: Session
+) -> None:
+    identity = create_botanical_identity(
+        database, BotanicalIdentityCreate(scientific_name="Offline Range")
+    )
+    lot = SeedLot(botanical_identity_id=identity.id, label="Range Lot")
+    database.add(lot)
+    database.flush()
+    attach_initial_identification(database, lot)
+    sowing = Sowing(seed_lot_id=lot.id, label="Range Sowing")
+    database.add(sowing)
+    database.commit()
+
+    germ_key = _key()
+    status, _, body = _send(
+        authenticated_browser,
+        {
+            "type": "germination_add",
+            "sowing_id": str(sowing.id),
+            "observed_on": "2026-12-15",
+            "newly_germinated_count": 3_000_000_000,
+        },
+        germ_key,
+    )
+    assert (status, body["detail"]["code"]) == (422, "value_out_of_range")
+    assert _count(database, OfflineAction) == 0
+    assert _count(database, GerminationObservation) == 0
+
+    status, _, ok_germ = _send(
+        authenticated_browser,
+        {
+            "type": "germination_add",
+            "sowing_id": str(sowing.id),
+            "observed_on": "2026-12-15",
+            "newly_germinated_count": 4,
+        },
+        germ_key,
+    )
+    assert status == 200
+    assert ok_germ["outcome"] == "applied"
+    assert ok_germ["observation_id"] is not None
+
+    sow_key = _key()
+    status, _, body = _send(
+        authenticated_browser,
+        {
+            "type": "sowing_create",
+            "sowing": {"seed_lot_id": str(lot.id), "germinated_count": 3_000_000_000},
+        },
+        sow_key,
+    )
+    assert (status, body["detail"]["code"]) == (422, "value_out_of_range")
+    assert _count(database, OfflineAction) == 1
+    assert _count(database, Sowing) == 1
+
+    status, _, ok_sow = _send(
+        authenticated_browser,
+        {
+            "type": "sowing_create",
+            "sowing": {"seed_lot_id": str(lot.id), "germinated_count": 4},
+        },
+        sow_key,
+    )
+    assert status == 200
+    assert ok_sow["outcome"] == "applied"
+    assert ok_sow["sowing_id"] is not None
+    assert _count(database, Sowing) == 2
+
+
 def test_parallel_moves_same_key_and_two_phones_germination_on_postgresql(
     database_engine: Engine,
 ) -> None:

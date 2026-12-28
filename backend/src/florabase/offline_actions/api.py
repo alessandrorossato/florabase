@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from florabase.auth.demo_readonly import raise_demo_readonly
@@ -57,6 +57,14 @@ def submit(
         result = service.submit(database, actor.user_id, idempotency_key, payload)
     except service.OfflineActionError as error:
         raise _error(error) from error
+    except DataError as error:
+        raise HTTPException(
+            422,
+            {
+                "code": "value_out_of_range",
+                "message": "A value in this entry is out of the allowed range.",
+            },
+        ) from error
     except (IntegrityError, OperationalError) as error:
         # A deadlock, or a record deleted at this very moment: sending again gives the real answer.
         raise HTTPException(
