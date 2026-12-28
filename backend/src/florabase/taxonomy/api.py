@@ -315,9 +315,17 @@ def recheck_apply(
     actor: Writer,
     source: Source,
     wcvp_source: WcvpDep,
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> TaxonomyRecheckApplyResponse:
     require_owner(actor)
     try:
-        return recheck.apply_recheck(database, payload, source, wcvp_source, actor)
+        return recheck.apply_recheck(
+            database,
+            payload,
+            source,
+            wcvp_source,
+            actor,
+            wcvp_v15_source=WcvpSource.from_settings(settings, "15"),
+        )
     except (service.TaxonomyConflictError, SourceUnavailableError) as error:
         fail(error)

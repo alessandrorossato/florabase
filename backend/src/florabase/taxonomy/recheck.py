@@ -620,6 +620,7 @@ def preview_recheck(
     wcvp_v15_source: WcvpSource | None = None,
     report_wcvp_review: bool = False,
     include_unplaced_wfo: bool = False,
+    unplaced_wfo_ids: set[UUID] | None = None,
 ) -> TaxonomyRecheckPreviewResponse:
     """Compute read-only recheck outcomes and a stateless HMAC confirmation token.
 
@@ -684,10 +685,12 @@ def preview_recheck(
     gbif_links = {
         link.botanical_identity_id: link
         for link in database.scalars(
-            select(ExternalTaxonLink).where(
+            select(ExternalTaxonLink)
+            .where(
                 ExternalTaxonLink.botanical_identity_id.in_(selected_ids),
                 ExternalTaxonLink.provider == "gbif",
             )
+            .execution_options(populate_existing=True)
         )
     }
 
@@ -883,7 +886,9 @@ def preview_recheck(
                 )
             )
         elif wfo_all_exact_unplaced(wfo_out) and "wfo" not in disabled:
-            # ENRICHMENT-013: WFO has not decided; let Kew decide when available and active.
+            # A Kew-only retry also needs the WFO outcome, without counting the name twice.
+            if unplaced_wfo_ids is not None:
+                unplaced_wfo_ids.add(identity.id)
             if wcvp_link is not None:
                 if include_unplaced_wfo:
                     code, sentence, hints = _wfo_review_reason(match, wfo_metadata.version)
@@ -1060,6 +1065,8 @@ def apply_recheck(
     wfo_source: WfoSource,
     wcvp_source: WcvpSource | None,
     actor: AuthenticatedActor,
+    *,
+    wcvp_v15_source: WcvpSource | None = None,
 ) -> TaxonomyRecheckApplyResponse:
     """Revalidate token and commit each selected recheck action per identity."""
     wfo_metadata = wfo_source.metadata()
@@ -1084,6 +1091,7 @@ def apply_recheck(
         payload.outcomes,
         wfo_source,
         wcvp_source,
+        wcvp_v15_source=wcvp_v15_source,
         identity_ids=payload.identity_ids,
         actor_user_id=actor.user_id,
     )
@@ -1096,6 +1104,7 @@ def apply_recheck_actions(
     wfo_source: WfoSource,
     wcvp_source: WcvpSource | None,
     *,
+    wcvp_v15_source: WcvpSource | None = None,
     identity_ids: Sequence[UUID] | None = None,
     actor_user_id: UUID | None = None,
 ) -> TaxonomyRecheckApplyResponse:
@@ -1280,6 +1289,28 @@ def apply_recheck_actions(
                         )
                     )
                     continue
+                if link is None:
+                    # GBIF evidence and the optional historical index can change without
+                    # changing the identity. Repeat the decision under the identity lock.
+                    current = preview_recheck(
+                        database,
+                        TaxonomyRecheckPreviewRequest(identity_ids=[action.identity_id]),
+                        wfo_source,
+                        wcvp_source,
+                        None,
+                        wcvp_v15_source=wcvp_v15_source,
+                    )
+                    if current.actions != [action]:
+                        database.rollback()
+                        results.append(
+                            RecheckApplyEntry(
+                                identity_id=action.identity_id,
+                                outcome="wcvp",
+                                status="skipped_changed",
+                                message="The Kew match changed since preview. Run preview again.",
+                            )
+                        )
+                        continue
                 enrichment_service.confirm_link(
                     database,
                     action.identity_id,

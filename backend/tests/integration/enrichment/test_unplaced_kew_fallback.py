@@ -340,6 +340,26 @@ def test_unplaced_wfo_falls_back_to_kew_across_all_paths_and_later_wfo_placement
     assert syn_states["wfo"]["reason"] == WFO_UNPLACED_NO_LINK_REASON
     assert syn_states["wcvp"]["status"] == "needs_review"
     assert syn_states["wcvp"]["reason_code"] == "wcvp_synonym_ineligible"
+    # Retrying Kew alone must retire the old WFO task even when Kew cannot link.
+    with Session(database_connection) as session:
+        record_state(
+            session, UUID(syn["id"]), "wfo", SourceResult("needs_review", "wfo_status_unplaced")
+        )
+        session.commit()
+    retried = client.send(
+        "POST",
+        f"/api/v1/botanical-identities/{syn['id']}/enrichment-sources/wcvp/retry",
+        headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
+    )
+    assert retried.status_code == 200
+    after = _sources_by_key(client, syn["id"])
+    assert after["wfo"]["status"] == "not_found"
+    assert after["wfo"]["reason_code"] == "wfo_status_unplaced"
+    assert after["wcvp"]["reason_code"] == "wcvp_synonym_ineligible"
+    assert not any(
+        row["identity_id"] == syn["id"] and row["source_key"] == "wfo"
+        for row in client.get("/api/v1/enrichment/review").json()
+    )
     assert hom_states["wcvp"]["status"] == "needs_review"
     assert hom_states["wcvp"]["reason_code"] == "wcvp_homonym_ambiguity"
 
@@ -575,6 +595,28 @@ def test_apply_unplaced_preview_replaces_legacy_review_and_honours_switches(
     with Session(database_connection) as session:
         assert session.get(WcvpLink, UUID(ident)) is None
     assert client.send("PUT", switch, headers=headers, json={"enabled": True}).status_code == 200
+    # A GBIF lookup can finish after preview without changing the identity timestamp.
+    with Session(database_connection) as session:
+        gbif = ExternalTaxonLink(
+            botanical_identity_id=UUID(ident),
+            provider="gbif",
+            external_id="98991",
+            scientific_name="Other genus",
+            accepted_name="Other genus",
+            taxonomic_status="ACCEPTED",
+            identity_scientific_name="Persicaria odorata",
+            last_refreshed_at=datetime.now(UTC),
+            last_refresh_attempt_at=datetime.now(UTC),
+        )
+        session.add(gbif)
+        session.commit()
+        changed = client.send("POST", apply_path, headers=headers, json=payload)
+        assert changed.status_code == 200
+        assert changed.json()["skipped_changed"] == 1
+        assert session.get(WcvpLink, UUID(ident)) is None
+        session.delete(gbif)
+        session.commit()
+
     applied = client.send("POST", apply_path, headers=headers, json=payload)
     assert applied.status_code == 200
     assert applied.json()["applied"] == 1

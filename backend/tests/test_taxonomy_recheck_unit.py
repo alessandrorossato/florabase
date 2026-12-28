@@ -1936,7 +1936,33 @@ def test_enrichment_013_unplaced_wfo_recheck_branches(tmp_path: Path) -> None:
     assert not stale.actions
     assert [item.reason_code for item in stale.review_items] == ["identity_name_changed"]
 
+    # The historical index became available between the signed preview and Apply.
+    from florabase.taxonomy.schemas import TaxonomyRecheckApplyRequest
+
     action = next(a for a in resp.actions if a.identity_id == id_ok.id)
+    assert resp.confirmation_token is not None
+    id_ok.merged_into_id = None
+    source_db.scalar.return_value = id_ok
+    source_db.scalars.side_effect = [[], [], []]
+    with patch.object(enrichment_service, "confirm_link") as confirm:
+        historical = recheck.apply_recheck(
+            source_db,
+            TaxonomyRecheckApplyRequest(
+                confirmation_token=resp.confirmation_token,
+                actions=resp.actions,
+                outcomes=["wcvp"],
+                identity_ids=[id_ok.id],
+            ),
+            wfo_src,
+            wcvp_src,
+            actor,
+            wcvp_v15_source=WcvpSource(old_path, "15"),
+        )
+        assert historical.skipped_changed == 1
+        assert historical.applied == 0
+        confirm.assert_not_called()
+        source_db.commit.assert_not_called()
+
     for key in ("wfo", "wcvp"):
         for disabled, excluded in (({key}, set()), (set(), {(id_ok.id, key)})):
             with (

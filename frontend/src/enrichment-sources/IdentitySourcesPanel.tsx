@@ -536,7 +536,9 @@ export function IdentitySourcesPanel({
     wcvpSource.enabled &&
     !wcvpSource.excluded;
   const wfoUnplaced =
-    wfoSource?.status === "not_found" &&
+    wfoSource?.enabled &&
+    !wfoSource.excluded &&
+    wfoSource.status === "not_found" &&
     wfoSource.reason_code === "wfo_status_unplaced";
 
   function renderReason(source: IdentitySource) {

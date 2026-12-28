@@ -15,7 +15,7 @@
   "added.linked": "Linked, but nothing was added here.",
   "added.wcvp": "{count, plural, one {Filled the native range: {count} area.} other {Filled the native range: {count} areas.}}",
   "added.wcvpEmpty": "Linked, but the native range is still empty.",
-  "added.wcvpFallback": "Found directly at Kew, because World Flora Online has not decided on this name.",
+  "added.wcvpFallback": "Kew is linked. World Flora Online has not yet placed this name.",
   "added.wcvpKept": "Linked. The native range entered by hand was kept.",
   "added.wfo": "Gives the accepted name and the classification.",
   "added.wikidata": "Linked. It adds common names only when none are written.",

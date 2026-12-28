@@ -34,7 +34,12 @@ from florabase.enrichment_sources.online_sources import (
     WikipediaOnlineSource,
 )
 from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind, SourceStatus
-from florabase.enrichment_sources.state import KEW_NAME_CHANGED_REASON, SourceResult, disabled_keys
+from florabase.enrichment_sources.state import (
+    KEW_NAME_CHANGED_REASON,
+    SourceResult,
+    disabled_keys,
+    record_state,
+)
 from florabase.native_range_enrichment import kew_data
 from florabase.native_range_enrichment import service as range_service
 from florabase.native_range_enrichment.model import WcvpLink
@@ -125,6 +130,7 @@ def _apply(
     """Apply the preview's actions of these kinds; None when there was nothing to apply."""
     if not any(action.outcome in outcomes for action in preview.actions):
         return None
+    historical = WcvpSource.from_settings(context.resolve_settings(), "15") if wcvp else None
     if context.actor is not None:
         if preview.confirmation_token is None:
             return None
@@ -138,6 +144,7 @@ def _apply(
             context.wfo(),
             wcvp,
             context.actor,
+            wcvp_v15_source=historical,
         )
     else:
         result = apply_recheck_actions(
@@ -146,6 +153,7 @@ def _apply(
             outcomes,
             context.wfo(),
             wcvp,
+            wcvp_v15_source=historical,
         )
     failed = next((entry for entry in result.results if entry.status != "applied"), None)
     if failed is not None:
@@ -232,6 +240,7 @@ class WcvpLocalSource:
                     wfo_state is not None and wfo_state.excluded
                 ):
                     return SourceResult("not_found", "taxonomy_link_missing")
+            unplaced: set[UUID] = set()
             preview = preview_recheck(
                 database,
                 TaxonomyRecheckPreviewRequest(identity_ids=[identity_id]),
@@ -239,12 +248,20 @@ class WcvpLocalSource:
                 wcvp,
                 context.actor,
                 report_wcvp_review=True,
+                unplaced_wfo_ids=unplaced,
                 wcvp_v15_source=WcvpSource.from_settings(context.resolve_settings(), "15"),
             )
             if not preview.source_available:
                 return SourceResult("not_found", "taxonomy_link_missing")
             applied = _apply(context, preview, ["wcvp"], wcvp)
             if applied is None:
+                if identity_id in unplaced:
+                    record_state(
+                        database,
+                        identity_id,
+                        "wfo",
+                        SourceResult("not_found", "wfo_status_unplaced"),
+                    )
                 wcvp_review = _review(
                     preview,
                     {"wcvp_no_match"},

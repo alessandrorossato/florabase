@@ -1254,78 +1254,94 @@ describe("ENRICHMENT-008 diagnostics, translated reasons, and in-place actions",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Florabase uses Kew's data instead/)).toBeNull();
-    expect(
-      screen.queryByText(/Found directly at Kew, because World Flora Online/),
-    ).toBeNull();
+    expect(screen.queryByText(/Kew is linked. World Flora Online/)).toBeNull();
   });
 
-  it("shows dynamic Kew fallback copy and zero Needs attention when WFO is unplaced and Kew is linked", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      jsonResponse({
-        identity_id: "id-persicaria",
-        species_level: false,
-        online_pending: false,
-        sources: [
-          {
-            key: "wfo",
-            kind: "local",
-            fills: ["taxonomy"],
-            enabled: true,
-            availability: "ready",
-            excluded: false,
-            pending: false,
-            status: "not_found",
-            reason_code: "wfo_status_unplaced",
-            reason:
-              "World Flora Online has not decided yet if this name is accepted. Florabase uses Kew's data instead.",
-            checked_at: "2026-12-28T09:00:00Z",
-          },
-          {
-            key: "wcvp",
-            kind: "local",
-            fills: ["native_range", "profile"],
-            enabled: true,
-            availability: "ready",
-            excluded: false,
-            pending: false,
-            status: "linked",
-            reason_code: null,
-            reason: null,
-            checked_at: "2026-12-28T09:00:00Z",
-          },
-        ],
-      }),
-    );
+  it.each(["active", "disabled", "excluded"])(
+    "describes a linked Kew name without assuming an automatic match (WFO %s)",
+    async (mode) => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        jsonResponse({
+          identity_id: "id-persicaria",
+          species_level: false,
+          online_pending: false,
+          sources: [
+            {
+              key: "wfo",
+              kind: "local",
+              fills: ["taxonomy"],
+              enabled: mode !== "disabled",
+              availability: "ready",
+              excluded: mode === "excluded",
+              pending: false,
+              status: "not_found",
+              reason_code: "wfo_status_unplaced",
+              reason:
+                "World Flora Online has not decided yet if this name is accepted. Florabase uses Kew's data instead.",
+              checked_at: "2026-12-28T09:00:00Z",
+            },
+            {
+              key: "wcvp",
+              kind: "local",
+              fills: ["native_range", "profile"],
+              enabled: true,
+              availability: "ready",
+              excluded: false,
+              pending: false,
+              status: "linked",
+              reason_code: null,
+              reason: null,
+              checked_at: "2026-12-28T09:00:00Z",
+            },
+          ],
+        }),
+      );
 
-    await renderWithAuth(
-      <IdentitySourcesPanel
-        identityId="id-persicaria"
-        csrfToken="csrf-1"
-        onChanged={vi.fn()}
-        onOpenWfoReview={vi.fn()}
-        contributions={{ ranges: { total: 2, fromWcvp: 2 }, description: null }}
-      />,
-      { owner: true, demo_readonly: false },
-    );
+      await renderWithAuth(
+        <IdentitySourcesPanel
+          identityId="id-persicaria"
+          csrfToken="csrf-1"
+          onChanged={vi.fn()}
+          onOpenWfoReview={vi.fn()}
+          contributions={{
+            ranges: { total: 2, fromWcvp: 2 },
+            description: null,
+          }}
+        />,
+        { owner: true, demo_readonly: false },
+      );
 
-    expect(await screen.findByText("Needs attention (0)")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "World Flora Online has not decided yet if this name is accepted. Florabase uses Kew's data instead.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Filled the native range: 2 areas."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Found directly at Kew, because World Flora Online has not decided on this name.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Review WFO link" }),
-    ).not.toBeInTheDocument();
-  });
+      expect(
+        await screen.findByText("Filled the native range: 2 areas."),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Found directly at Kew/)).toBeNull();
+      if (mode !== "active") {
+        expect(
+          screen.queryByText(/Kew is linked. World Flora Online/),
+        ).toBeNull();
+        return;
+      }
+      expect(
+        await screen.findByText("Needs attention (0)"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "World Flora Online has not decided yet if this name is accepted. Florabase uses Kew's data instead.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("Filled the native range: 2 areas."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Kew is linked. World Flora Online has not yet placed this name.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Review WFO link" }),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it("keeps an existing WFO link that became unplaced in Needs attention with Review WFO link", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
