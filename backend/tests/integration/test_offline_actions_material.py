@@ -814,7 +814,9 @@ def test_germination_add_together_rules_conflicts_and_replay(
     ) == (409, "observation_changed", "2026-12-15", 7, obs_id)
 
     # Observation deleted meanwhile -> 409 observation_changed with null count and id.
-    database.execute(delete(GerminationObservation).where(GerminationObservation.id == UUID(obs_id)))
+    database.execute(
+        delete(GerminationObservation).where(GerminationObservation.id == UUID(obs_id))
+    )
     database.commit()
     status, _, deleted_resp = _send(
         authenticated_browser,
