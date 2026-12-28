@@ -1774,26 +1774,25 @@ export function SowingScreen({
             : undefined
         }
         source={
-          <>
-            <SowingSeedLotField
-              seedLots={seedLotChoices}
-              choicesState={{
-                status: seedLots.state.status,
-                retry: seedLots.reload,
-              }}
-              currentId={selected?.seed_lot_id}
-              value={form.seedLotId}
-              disabled={pending}
-              onChange={(id) => {
-                updateForm("seedLotId", id);
-              }}
-            />
-            {!selected && saveMaterialAction && (lookOnly || fromCopy) && (
-              <p className="field-help field--full">
-                {tOffline("sowing.lotQuantityUnchanged")}
-              </p>
-            )}
-          </>
+          <SowingSeedLotField
+            seedLots={seedLotChoices}
+            choicesState={{
+              status: seedLots.state.status,
+              retry: seedLots.reload,
+            }}
+            currentId={selected?.seed_lot_id}
+            note={
+              !selected &&
+              saveMaterialAction !== null &&
+              (lookOnly || fromCopy) &&
+              tOffline("sowing.lotQuantityUnchanged")
+            }
+            value={form.seedLotId}
+            disabled={pending}
+            onChange={(id) => {
+              updateForm("seedLotId", id);
+            }}
+          />
         }
         outcome={
           <SowingOutcomeFields

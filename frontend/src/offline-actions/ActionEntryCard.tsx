@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "../auth/context";
 import { useAnnounce } from "../components/announcer/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { useLookOnly } from "../components/lookOnly";
 import { TaskDialog } from "../components/TaskDialog";
 import { OccurrenceDateChoice } from "../events/OccurrenceDateChoice";
 import { useFieldOutbox } from "../field-capture/outbox/context";
@@ -307,6 +308,7 @@ export function ActionEntryCard({
 }) {
   const outbox = useFieldOutbox();
   const announce = useAnnounce();
+  const lookOnly = useLookOnly();
   const [dialog, setDialog] = useState<
     "edit" | "discard" | "choose-location" | null
   >(null);
@@ -511,6 +513,16 @@ export function ActionEntryCard({
         </div>
       )}
       {message && <p role="alert">{message}</p>}
+      {entry.status === "sent" && entry.result?.sowing_id && !lookOnly && (
+        <div className="field-capture-draft-card__actions">
+          <a
+            className="button-link button--secondary"
+            href={`#/sowings/${entry.result.sowing_id}`}
+          >
+            {t("card.openSowing")}
+          </a>
+        </div>
+      )}
       {entry.status !== "sent" && (
         <div className="field-capture-draft-card__actions">
           {(!refused || mayTryAgain(entry.lastError)) && (

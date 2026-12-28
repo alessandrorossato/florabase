@@ -350,6 +350,7 @@ export function SowingSeedLotField({
   seedLots,
   choicesState,
   currentId,
+  note,
   value,
   disabled,
   onChange,
@@ -358,6 +359,8 @@ export function SowingSeedLotField({
   choicesState?: { status: "loading" | "error" | "ready"; retry: () => void };
   /** The source the record already has. */
   currentId?: string;
+  /** One more sentence of help. */
+  note?: string | false;
   value: string;
   disabled: boolean;
   onChange: (id: string) => void;
@@ -377,7 +380,9 @@ export function SowingSeedLotField({
       name="seed_lot_id"
       label={t("sowingScreen.seedLotTerm")}
       required
-      help={t("sowingScreen.oneSourceSeedlotHistoricalLots")}
+      help={[t("sowingScreen.oneSourceSeedlotHistoricalLots"), note]
+        .filter(Boolean)
+        .join(" ")}
       placeholder={t("sowingScreen.chooseASeedLot")}
       disabled={disabled}
       choicesState={choicesState}

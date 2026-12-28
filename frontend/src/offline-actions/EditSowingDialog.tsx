@@ -189,19 +189,15 @@ function SowingEntryForm({
             locations={lists.locations}
             pending={saving}
             source={
-              <>
-                <SowingSeedLotField
-                  seedLots={lists.seedLots}
-                  value={form.seedLotId}
-                  disabled={saving}
-                  onChange={(id) => {
-                    updateForm("seedLotId", id);
-                  }}
-                />
-                <p className="field-help field--full">
-                  {t("sowing.lotQuantityUnchanged")}
-                </p>
-              </>
+              <SowingSeedLotField
+                seedLots={lists.seedLots}
+                note={t("sowing.lotQuantityUnchanged")}
+                value={form.seedLotId}
+                disabled={saving}
+                onChange={(id) => {
+                  updateForm("seedLotId", id);
+                }}
+              />
             }
             outcome={
               <SowingOutcomeFields

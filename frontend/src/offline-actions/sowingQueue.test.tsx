@@ -331,7 +331,7 @@ describe("a new sowing without a connection", () => {
     await showPage({ offline: true });
     await fill("Tray A");
     expect(
-      screen.getByText("The quantity left in the seed lot is not changed."),
+      screen.getByText(/The quantity left in the seed lot is not changed\./),
     ).toBeVisible();
     expect(screen.queryByText(/Saved on this device/)).toBeNull();
     const button = screen.getByRole("button", { name: "Record Sowing" });
@@ -430,7 +430,7 @@ describe("a new sowing with a server that answers, or does not", () => {
     await showPage();
     await fill("Tray A");
     expect(
-      screen.queryByText("The quantity left in the seed lot is not changed."),
+      screen.queryByText(/The quantity left in the seed lot is not changed/),
     ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Record Sowing" }));
     expect(
@@ -567,6 +567,9 @@ describe("a waiting sowing that has to be corrected", () => {
         expect(await getOutboxEntry(KEY)).toBeNull();
         expect((await queue()).map((entry) => entry.status)).toEqual(["sent"]);
       });
+      expect(
+        await screen.findByRole("link", { name: "Open sowing" }),
+      ).toHaveAttribute("href", `#/sowings/${SOWING}`);
       const [entry] = await queue();
       expect(entry.idempotencyKey).not.toBe(KEY);
       expect(entry.createdAt).toBe(before.createdAt);

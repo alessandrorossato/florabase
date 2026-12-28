@@ -49,6 +49,7 @@
   "card.sowingSeeds": "{count, plural, one {{about}{count} seed} other {{about}{count} seeds}}",
   "card.germinationCount": "{count, plural, one {{count} germinated} other {{count} germinated}} · {date}",
   "card.sentBefore": "It was already sent.",
+  "card.openSowing": "Open sowing",
   "card.editSent": "It was already sent, so this change was not saved. Correct the entry in the journal instead.",
   "card.editSowingSent": "It was already sent, so this change was not saved. Edit the sowing itself instead.",
   "card.gone": "This entry is no longer waiting on this device.",
