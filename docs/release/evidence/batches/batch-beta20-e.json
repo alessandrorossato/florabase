@@ -1,0 +1,86 @@
+{
+  "base": "c63b53378e4523dfe8297a1d1239a6ae583978ed",
+  "bootstrap": "c63b53378e4523dfe8297a1d1239a6ae583978ed",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta20-e",
+  "reconciliation": {
+    "docs/progress.md": "Batch milestone with the combined result and the class for operator review."
+  },
+  "sources": [
+    {
+      "base": "c63b53378e4523dfe8297a1d1239a6ae583978ed",
+      "branch": "feat/maps-identity-001-2",
+      "claim": "52d637106636",
+      "commits": [
+        "1f22de1918d8aeab3314484ceaf09faaac8a2a31",
+        "8e13d0549e442da62d8f31310992133da4c1b6bc",
+        "1a9aa6481107581604e28cab5ef3574a2ae5a847",
+        "f170c8d2c7cde4c22cb938352fec4ea45558b6cb"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "MAPS-IDENTITY-001",
+      "merge": "1a08f0aa6e25444b0a977bfa81e6bc32c9653b04",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "f170c8d2c7cde4c22cb938352fec4ea45558b6cb",
+      "writer": "claude-maps-identity-2"
+    },
+    {
+      "base": "c63b53378e4523dfe8297a1d1239a6ae583978ed",
+      "branch": "feat/offline-actions-germination-2",
+      "claim": "0ff8d56698aa",
+      "commits": [
+        "7df531860da7c46dcb845bb5791151b13cc56254",
+        "af37841ca67ebef4fd1afd6cf4eeac497a7de947",
+        "0edd3fc43edddd33cd1d59e6e3aa3e9d497f3934",
+        "13331ba228bd53f01328e1b8c51527d852a56e2b",
+        "c7b81329a65390ed561f8eb024503be2d1bc63b2",
+        "72fa4ba0a9dd7ca510eb8a4b86b107484286566c",
+        "609a66e38ca4e143f2b5249941a14eb8dd440263",
+        "ee0b0e9929bd0fee646237c8c13b15da4502182d",
+        "f21c3f0a04795ae797f7ab1cebb34d7b6db42d4f",
+        "66eb2a31fb9f55fc94648123ba6520d20b3138be",
+        "4159a79269dfc984534ea121547357e3d765754d",
+        "148afa2cc46f4fa207a4d2bf3419a2a63bb20f33",
+        "f59a156d9d442a24d9e5b521a6cf150efe161637",
+        "5e348fd57e0e68a36295d459dfdb92ab907675cb",
+        "247cbe21ca5027af819b104fb810c475dba2d981",
+        "12d51b744ee845a89d2309dfbbfe5e731a29c07c",
+        "005199a975bbda115d905c3599148088b3650bfd",
+        "78653a0e139d27f725baeb8825b8d0c3e3f9d781",
+        "e478e2fef8b16771ac7347ba9b206d277be0b697",
+        "46ac1b825f90f3835bc5fd4b41f68b54246c062d",
+        "e3905daafc6860f2e2fd3f03e23257e3b9c48286",
+        "c0fcc1d79589510f2c4400d025f409191f4981fc",
+        "d4d66abd78067b051eaab6d4936060d12833af28",
+        "6e39643f858965348dc5c5c85f7e69743405347b",
+        "929cd21f7416c766e45f107a6463c69ef746b230",
+        "1aae6a0bfd4c4aba50cc298dd435ff835d72bb0e",
+        "4b33181ee3136800a9afbcda5f6bc7e66a9c3c31",
+        "8b1dc90bc20c5eeff1b3ab23af6e15bf42bd9161",
+        "77c3111c4f2dac75a50e98c2256450280693c69a",
+        "d746e6251a8ee1bbd934bc2bc4ed73120f542c20",
+        "f0f249fb995fa5c3e0ab989c35ec7d5a8ceb3380",
+        "1f22de1918d8aeab3314484ceaf09faaac8a2a31",
+        "8e13d0549e442da62d8f31310992133da4c1b6bc",
+        "1a9aa6481107581604e28cab5ef3574a2ae5a847",
+        "f170c8d2c7cde4c22cb938352fec4ea45558b6cb",
+        "b87f7721b080fc54f0bbe749832615cf6310e7ff",
+        "0628f53ff89eaf77ae4529cff1f7809fb3bf15fb"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "OFFLINE-ACTIONS-002",
+      "merge": "835a49f0f2b1edbcb31796e7ca2177583fd4be20",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "0628f53ff89eaf77ae4529cff1f7809fb3bf15fb",
+      "writer": "claude-offline-review"
+    }
+  ],
+  "summary": "Moves, sowings and counts offline, easier species maps",
+  "version": 1
+}
