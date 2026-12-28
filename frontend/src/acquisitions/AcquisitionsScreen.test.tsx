@@ -200,8 +200,9 @@ test("UI-POLISH-008 empty acquisitions list shows a clear heading and direct cre
   const ctaButtons = screen.getAllByRole("button", {
     name: "New acquisition",
   });
-  expect(ctaButtons.length).toBeGreaterThanOrEqual(2);
-  await user.click(ctaButtons[ctaButtons.length - 1]);
+  expect(ctaButtons).toHaveLength(1);
+  expect(ctaButtons[0].closest(".acquisitions-empty-state")).not.toBeNull();
+  await user.click(ctaButtons[0]);
   expect(
     await screen.findByRole("dialog", { name: "New acquisition" }),
   ).toBeVisible();
@@ -849,4 +850,58 @@ test("ACQUISITION-003 linking an existing acquisition does not submit the record
   });
   expect(onRecordSubmit).not.toHaveBeenCalled();
   expect(screen.getByLabelText("Draft note")).toHaveValue("Keep this edit");
+});
+
+test("ACQUISITION-003 confirms leaving an edited acquisition for Settings", async () => {
+  const requestDeparture = vi.fn<(proceed: () => void) => void>();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => {
+      if (path.startsWith("/api/v1/acquisitions?"))
+        return Promise.resolve(
+          json({ items: [], total: 0, offset: 0, limit: 100 }),
+        );
+      return Promise.resolve(json({ next_accession_number: null }));
+    }),
+  );
+  render(
+    <AuthContext.Provider value={auth}>
+      <form>
+        <label>
+          Draft note
+          <input defaultValue="Keep this edit" />
+        </label>
+        <LinkedAcquisition
+          kind="seed_lot"
+          recordId="lot-42"
+          acquisition={null}
+          onChanged={() => undefined}
+          requestDeparture={requestDeparture}
+        />
+      </form>
+    </AuthContext.Provider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Link acquisition…" }));
+  await user.click(
+    await screen.findByRole("button", { name: "New acquisition…" }),
+  );
+  await user.click(
+    screen.getByRole("radio", { name: "From a garden, nursery or grower" }),
+  );
+  await user.click(screen.getByText("Accession number and notes"));
+  await user.click(
+    screen.getByRole("link", { name: "set a template in Settings" }),
+  );
+  await answerDiscard(user, "keep");
+  expect(requestDeparture).not.toHaveBeenCalled();
+  expect(screen.getByRole("dialog", { name: "New acquisition" })).toBeVisible();
+  expect(screen.getByLabelText("Draft note")).toHaveValue("Keep this edit");
+  await user.click(
+    screen.getByRole("link", { name: "set a template in Settings" }),
+  );
+  await answerDiscard(user, "discard");
+  expect(requestDeparture).toHaveBeenCalledOnce();
+  requestDeparture.mock.calls[0][0]();
+  expect(window.location.hash).toBe("#/recording-defaults");
 });

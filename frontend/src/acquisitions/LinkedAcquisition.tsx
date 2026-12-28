@@ -107,6 +107,7 @@ export function LinkedAcquisition({
   derived = false,
   disabled = false,
   onChanged,
+  requestDeparture,
 }: {
   kind: MaterialKind;
   recordId: string;
@@ -115,6 +116,7 @@ export function LinkedAcquisition({
   derived?: boolean;
   disabled?: boolean;
   onChanged: () => void;
+  requestDeparture?: (proceed: () => void) => void;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
@@ -231,6 +233,7 @@ export function LinkedAcquisition({
         createPortal(
           <AcquisitionFormDialog
             title={t("acquisitionsScreen.newAcquisition")}
+            requestDeparture={requestDeparture}
             initialMaterial={{
               kind,
               id: recordId,

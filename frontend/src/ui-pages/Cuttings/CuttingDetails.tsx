@@ -412,6 +412,7 @@ export function LotPage({
       {lot && dialog === "edit" && lot.lifecycle !== "reversed" && (
         <LotEditDialog
           lot={lot}
+          requestDeparture={editRoute.requestDeparture}
           lifecycle={lot.lifecycle}
           token={token}
           returnFocusTo={editTriggerRef}
@@ -1087,11 +1088,18 @@ function SaveDialog({
           errors={errors}
           pending={busy}
           header={<h2>{title}</h2>}
-          onChangeCapture={markDirty}
+          onChangeCapture={(event) => {
+            if (
+              event.target instanceof Node &&
+              event.currentTarget.contains(event.target)
+            )
+              markDirty();
+          }}
           onKeyDownCapture={(event) => {
             if (
               event.key === "Enter" &&
               event.target instanceof Element &&
+              event.currentTarget.contains(event.target) &&
               event.target.matches(
                 'input[role="combobox"][aria-expanded="true"]',
               )
@@ -1101,6 +1109,7 @@ function SaveDialog({
           onClickCapture={(event) => {
             if (
               event.target instanceof Element &&
+              event.currentTarget.contains(event.target) &&
               event.target.closest("[role='option']")
             )
               markDirty();
@@ -1156,6 +1165,7 @@ function SaveDialog({
 
 function LotEditDialog({
   lot,
+  requestDeparture,
   lifecycle,
   token,
   returnFocusTo,
@@ -1168,6 +1178,7 @@ function LotEditDialog({
   refresh,
 }: {
   lot: Lot;
+  requestDeparture: (proceed: () => void) => void;
   lifecycle: Schema["VegetativeLotUpdate"]["lifecycle"];
   token: string;
   returnFocusTo?: RefObject<HTMLElement | null>;
@@ -1267,6 +1278,7 @@ function LotEditDialog({
           recordId={lot.id}
           recordLabel={lot.label ?? undefined}
           acquisition={lot.acquisition}
+          requestDeparture={requestDeparture}
           derived={
             lot.mother_plant_id != null || lot.mother_plant_group_id != null
           }

@@ -112,6 +112,24 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
     },
   });
 
+  const empty =
+    state.status === "ready" &&
+    !query &&
+    !type &&
+    state.value.items.length === 0;
+  const createAction = (
+    <WriteOnly>
+      <ActionButton
+        icon="add"
+        onClick={() => {
+          setCreating(true);
+        }}
+      >
+        {t("acquisitionsScreen.newAcquisition")}
+      </ActionButton>
+    </WriteOnly>
+  );
+
   return (
     <section aria-labelledby="acquisitions-title" className="workspace ui-page">
       <PageFrame
@@ -170,18 +188,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
                 onChange={setType}
               />
             }
-            actions={
-              <WriteOnly>
-                <ActionButton
-                  icon="add"
-                  onClick={() => {
-                    setCreating(true);
-                  }}
-                >
-                  {t("acquisitionsScreen.newAcquisition")}
-                </ActionButton>
-              </WriteOnly>
-            }
+            actions={empty ? undefined : createAction}
           />
         }
       />
@@ -204,18 +211,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
                 <h2>{t("acquisitionsScreen.emptyHeading")}</h2>
                 <p>{t("acquisitionsScreen.emptyExplanation")}</p>
                 <p>{t("acquisitionsScreen.emptyOptional")}</p>
-                <WriteOnly>
-                  <div className="actions">
-                    <ActionButton
-                      icon="add"
-                      onClick={() => {
-                        setCreating(true);
-                      }}
-                    >
-                      {t("acquisitionsScreen.newAcquisition")}
-                    </ActionButton>
-                  </div>
-                </WriteOnly>
+                <div className="actions">{createAction}</div>
               </div>
             )
           ) : (

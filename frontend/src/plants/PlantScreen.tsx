@@ -3094,7 +3094,12 @@ export function PlantScreen({
         formRef={formElement}
         className="seed-form plant-form collection-form"
         onClickCapture={(event) => {
-          if (!selected || !(event.target instanceof Element)) return;
+          if (
+            !selected ||
+            !(event.target instanceof Element) ||
+            !event.currentTarget.contains(event.target)
+          )
+            return;
           const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
           if (
             link &&
@@ -3586,6 +3591,7 @@ export function PlantScreen({
                 selected.value.botanical_identity.display_label
               }
               acquisition={selected.value.acquisition}
+              requestDeparture={edit.requestDeparture}
               derived={
                 selected.value.originating_sowing_id != null ||
                 selected.value.originating_propagation_attempt_id != null ||

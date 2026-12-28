@@ -3477,3 +3477,56 @@ test("a deleted seed lot is named in the list until the person opens another pag
     expect(screen.getByTestId("deleted-notice")).toBeEmptyDOMElement();
   });
 });
+
+test.each([false, true])(
+  "Settings protects the acquisition and its seed lot (lot edited: %s)",
+  async (dirty) => {
+    mockApi(
+      directoryHandler([lot()], (path) => {
+        if (path.startsWith("/api/v1/acquisitions?"))
+          return json({ items: [], total: 0, offset: 0, limit: 100 });
+        if (path === "/api/v1/acquisitions/accession-preview")
+          return json({ next_accession_number: null });
+      }),
+    );
+    window.history.replaceState(null, "", `#/seeds/${lot().id}`);
+    const user = userEvent.setup();
+    render(<App />);
+    await openEditSeedLot(user);
+    const editor = screen.getByRole("dialog", { name: "Edit Blue packet" });
+    if (dirty)
+      await user.type(within(editor).getByLabelText("Lot label"), " draft");
+    const editHash = window.location.hash;
+    await user.click(
+      within(editor).getByRole("button", { name: "Link acquisition…" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "New acquisition…" }),
+    );
+    const origin = screen.getByRole("radio", {
+      name: "From a garden, nursery or grower",
+    });
+    await user.click(origin);
+    await user.click(screen.getByText("Accession number and notes"));
+    const settings = screen.getByRole("link", {
+      name: "set a template in Settings",
+    });
+    await user.click(settings);
+    await answerDiscard(user, "keep");
+    expect(window.location.hash).toBe(editHash);
+    expect(origin).toBeChecked();
+    await user.click(settings);
+    await answerDiscard(user, "discard");
+    if (dirty) {
+      await answerDiscard(user, "keep", "Discard unsaved seed lot changes?");
+      expect(window.location.hash).toBe(editHash);
+      expect(within(editor).getByLabelText("Lot label")).toHaveValue(
+        "Blue packet draft",
+      );
+    } else {
+      await waitFor(() => {
+        expect(window.location.hash).toBe("#/recording-defaults");
+      });
+    }
+  },
+);

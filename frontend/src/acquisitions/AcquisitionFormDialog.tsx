@@ -7,6 +7,7 @@ import {
   useId,
   useRef,
   useState,
+  type MouseEvent,
   type RefObject,
   type SyntheticEvent,
 } from "react";
@@ -25,7 +26,7 @@ import {
   type FormError,
 } from "../components/form/formErrors";
 import { TaskDialog } from "../components/TaskDialog";
-import { useFormDismissal } from "../components/useUnsavedChangesGuard";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
 import {
   acquisitionErrorSpec,
   createAcquisition,
@@ -61,6 +62,7 @@ export function AcquisitionFormDialog({
   returnFocusTo,
   onSaved,
   onCancel,
+  requestDeparture,
 }: {
   title: string;
   initial?: AcquisitionDetail;
@@ -68,6 +70,7 @@ export function AcquisitionFormDialog({
   returnFocusTo?: RefObject<HTMLElement | null>;
   onSaved: (saved: AcquisitionDetail) => void;
   onCancel: () => void;
+  requestDeparture?: (proceed: () => void) => void;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
@@ -205,27 +208,51 @@ export function AcquisitionFormDialog({
       });
   }
 
-  const { dismiss, discardDialog } = useFormDismissal({
-    busy,
-    isDirty: () => edited,
-    onClose: () => {
-      // Already saved: leaving shows it instead of hiding that it exists.
+  const guard = useUnsavedChangesGuard();
+  function leave(afterClose?: () => void) {
+    if (busy) return;
+    guard.confirm(edited, () => {
+      // A partial save created an acquisition even if linking failed.
       if (created.current) onSaved(created.current);
       else onCancel();
-    },
-  });
+      afterClose?.();
+    });
+  }
+
+  function openSettings(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    const hash = event.currentTarget.hash;
+    leave(() => {
+      const navigate = () => {
+        window.location.hash = hash;
+      };
+      if (requestDeparture) requestDeparture(navigate);
+      else navigate();
+    });
+  }
 
   const accessionHelp = next
     ? demoReadOnly
       ? t("acquisitionForm.accessionHelpNext", { next })
       : t.rich("acquisitionForm.accessionHelpNextSettings", {
           next,
-          a: (chunks) => <a href="#/recording-defaults">{chunks}</a>,
+          a: (chunks) => (
+            <a href="#/recording-defaults" onClick={openSettings}>
+              {chunks}
+            </a>
+          ),
         })
     : demoReadOnly
       ? t("acquisitionForm.accessionHelp")
       : t.rich("acquisitionForm.accessionHelpSettings", {
-          a: (chunks) => <a href="#/recording-defaults">{chunks}</a>,
+          a: (chunks) => (
+            <a href="#/recording-defaults" onClick={openSettings}>
+              {chunks}
+            </a>
+          ),
         });
 
   return (
@@ -235,7 +262,9 @@ export function AcquisitionFormDialog({
         className="acquisition-dialog"
         dismissOnBackdrop
         returnFocusTo={returnFocusTo}
-        onClose={dismiss}
+        onClose={() => {
+          leave();
+        }}
       >
         <header className="acquisition-dialog__header">
           <h2>{title}</h2>
@@ -254,7 +283,9 @@ export function AcquisitionFormDialog({
               type="button"
               className="button--secondary"
               disabled={busy}
-              onClick={dismiss}
+              onClick={() => {
+                leave();
+              }}
             >
               {t("acquisitionsScreen.cancel")}
             </button>
@@ -465,7 +496,7 @@ export function AcquisitionFormDialog({
           </details>
         </FormLayout>
       </TaskDialog>
-      {discardDialog}
+      {guard.dialog}
     </>
   );
 }
