@@ -4,7 +4,11 @@ import type { ActionOutboxEntry } from "../field-capture/outbox/types";
 import { getT } from "../i18n";
 import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import type { PartialDate } from "../seed-lots/api";
-import type { JournalEntryAction, OfflineAction } from "./api";
+import type {
+  JournalEntryAction,
+  OfflineAction,
+  SowingCreateAction,
+} from "./api";
 
 const t = getT(offlineActionsCatalog);
 
@@ -44,6 +48,16 @@ export function entryOf(action: OfflineAction): {
   return null;
 }
 
+function sowingQuantity(
+  quantity: SowingCreateAction["sowing"]["quantity"],
+): string | null {
+  if (!quantity) return null;
+  const about = quantity.is_approximate ? "~" : "";
+  return quantity.kind === "seed_count"
+    ? t("card.sowingSeeds", { about, count: Number(quantity.value) })
+    : `${about}${String(quantity.value)} ${quantity.unit ?? "g"}`;
+}
+
 export function describeAction(entry: ActionOutboxEntry): string {
   const { action } = entry.payload;
   if (action.type === "move") {
@@ -60,8 +74,12 @@ export function describeAction(entry: ActionOutboxEntry): string {
   }
   if (action.type === "sowing_create") {
     return [
+      entry.sourceLabel
+        ? t("card.sowingFrom", { source: entry.sourceLabel })
+        : null,
+      sowingQuantity(action.sowing.quantity),
       entry.destinationLabel
-        ? t("card.moveTo", { place: entry.destinationLabel })
+        ? t("card.sowingIn", { place: entry.destinationLabel })
         : null,
       action.sowing.sowing_date
         ? formatPartialDate(action.sowing.sowing_date)

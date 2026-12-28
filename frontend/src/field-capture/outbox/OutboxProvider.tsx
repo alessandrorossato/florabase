@@ -20,6 +20,7 @@ import { dependentLaterMoves } from "../../offline-actions/moveOrder";
 import {
   newActionEntry,
   saveAction as saveActionNow,
+  type ActionLabels,
   type SaveActionInput,
   type SavedAction,
 } from "../../offline-actions/save";
@@ -691,11 +692,7 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
   );
 
   const replaceAction = useCallback(
-    async (
-      entryId: string,
-      action: OfflineAction,
-      meta?: { label?: string; destinationLabel?: string },
-    ) => {
+    async (entryId: string, action: OfflineAction, labels?: ActionLabels) => {
       const key = newIdempotencyKey();
       const outcome = await withdraw(entryId, false, (entry) =>
         inPlaceOf(
@@ -705,9 +702,9 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
             {
               key,
               action,
-              label: meta?.label ?? entry.label,
-              destinationLabel:
-                meta?.destinationLabel ?? entry.destinationLabel,
+              label: (labels ?? entry).label,
+              destinationLabel: (labels ?? entry).destinationLabel,
+              sourceLabel: (labels ?? entry).sourceLabel,
             },
             Date.now(),
           ),
@@ -723,11 +720,7 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
   const resolvePartialAction = useCallback(
     async (
       entryId: string,
-      followUp?: {
-        action: OfflineAction;
-        label: string;
-        destinationLabel?: string;
-      },
+      followUp?: ActionLabels & { action: OfflineAction },
     ): Promise<ActionOutcome> => {
       const entry = await ownAction(entryId);
       if (!entry) return "gone";

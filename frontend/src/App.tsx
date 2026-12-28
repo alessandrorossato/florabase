@@ -3,6 +3,7 @@ import { useServerReachable } from "./shell/useServerReachable";
 import { resetOfflineCopies, useOfflineCopies } from "./cache/offlineCopies";
 import { isOfflineReadablePage } from "./shell/offlinePages";
 import { OfflineNotice, OfflineReading } from "./shell/OfflineReading";
+import { useMaterialActionSaver } from "./offline-actions/useActions";
 import { PullToRefresh } from "./shell/PullToRefresh";
 import { usePageMotion } from "./shell/usePageMotion";
 import { isNativeShell } from "./mobile/runtime";
@@ -799,6 +800,7 @@ function ApplicationShell({
         : "",
   );
   const outbox = useOptionalFieldOutbox();
+  const canQueueSowings = useMaterialActionSaver() !== null;
   const [confirmSignOutCount, setConfirmSignOutCount] = useState<number | null>(
     null,
   );
@@ -815,7 +817,8 @@ function ApplicationShell({
     (ownerIdentity.login_name !== ""
       ? ownerIdentity.login_name
       : t("app.demoVisitor"));
-  const offlineReading = offlineMode && isOfflineReadablePage(route);
+  const offlineReading =
+    offlineMode && isOfflineReadablePage(route, canQueueSowings);
   const offlineRouteAllowed =
     offlineReading ||
     // Reads nothing from the server, and holds what the owner needs while it is away.

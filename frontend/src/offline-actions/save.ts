@@ -32,12 +32,17 @@ import { blockingEarlierMoves } from "./moveOrder";
 
 const t = getT(offlineActionsCatalog);
 
-export interface SaveActionInput {
+/** What the queue shows for an action: names, which the server never gets. */
+export interface ActionLabels {
+  label: string;
+  destinationLabel?: string;
+  sourceLabel?: string;
+}
+
+export interface SaveActionInput extends ActionLabels {
   /** Made when the form opens and kept until it closes: a second press adds nothing. */
   key: string;
   action: OfflineAction;
-  label: string;
-  destinationLabel?: string;
 }
 
 export type SavedAction =
@@ -49,7 +54,7 @@ export type SavedAction =
 
 export function newActionEntry(
   scope: OutboxScope,
-  { key, action, label, destinationLabel }: SaveActionInput,
+  { key, action, label, destinationLabel, sourceLabel }: SaveActionInput,
   now: number,
 ): ActionOutboxEntry {
   const at = new Date(now).toISOString();
@@ -63,6 +68,7 @@ export function newActionEntry(
     payload: { recorded_at: at, action },
     label,
     ...(destinationLabel !== undefined ? { destinationLabel } : {}),
+    ...(sourceLabel !== undefined ? { sourceLabel } : {}),
     status: "pending",
     attempted: false,
     heldUntil: null,

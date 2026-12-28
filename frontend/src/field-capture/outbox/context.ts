@@ -5,7 +5,11 @@ import type {
   FieldCaptureRequest,
 } from "../api";
 import type { OfflineAction } from "../../offline-actions/api";
-import type { SaveActionInput, SavedAction } from "../../offline-actions/save";
+import type {
+  ActionLabels,
+  SaveActionInput,
+  SavedAction,
+} from "../../offline-actions/save";
 import type { OutboxEntry, OutboxScope } from "./types";
 
 export interface EnqueueCaptureInput {
@@ -60,16 +64,13 @@ export interface OutboxContextValue {
   replaceAction: (
     entryId: string,
     action: OfflineAction,
-    meta?: { label?: string; destinationLabel?: string },
+    /** The names shown for the new action; the ones of the old when omitted. */
+    labels?: ActionLabels,
   ) => Promise<ActionOutcome>;
   /** Closes an answered partial action (e.g. move_partly_applied), optionally queueing a follow-up. */
   resolvePartialAction: (
     entryId: string,
-    followUp?: {
-      action: OfflineAction;
-      label: string;
-      destinationLabel?: string;
-    },
+    followUp?: ActionLabels & { action: OfflineAction },
   ) => Promise<ActionOutcome>;
   /** Throws a waiting action away; one that may have been sent only when the person knows that. */
   discardAction: (

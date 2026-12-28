@@ -17,6 +17,7 @@ import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import type { MoveAction, MoveActionRecord, OfflineAction } from "./api";
 import { mayTryAgain } from "./answers";
 import { asJournalEntry, describeAction, entryOf } from "./describe";
+import { EditSowingDialog } from "./EditSowingDialog";
 import { blockingEarlierMoves } from "./moveOrder";
 
 const t = getT(offlineActionsCatalog);
@@ -214,7 +215,7 @@ function ChooseLocationDialog({
       const outcome = await replaceAction(
         entry.id,
         { ...action, to_location_id: targetId },
-        { destinationLabel: chosen?.label },
+        { label: entry.label, destinationLabel: chosen?.label },
       );
       if (outcome === "done") {
         onClose();
@@ -339,7 +340,12 @@ export function ActionEntryCard({
     blockingEarlierMoves(outbox.entries, action.targets, entry.id).length > 0;
   const details = describeAction(entry);
   const noteText =
-    written?.notes ?? (action.type === "move" ? action.reason : null);
+    written?.notes ??
+    (action.type === "move"
+      ? action.reason
+      : action.type === "sowing_create"
+        ? action.sowing.notes
+        : null);
 
   /** Nothing is changed before it is known whether the server already has it. */
   async function open(next: "edit" | "discard") {
@@ -582,7 +588,9 @@ export function ActionEntryCard({
                 {t("card.completeOnly")}
               </button>
             )}
-          {written && (!refused || entry.lastError?.kind === "validation") && (
+          {(action.type === "sowing_create" ||
+            (written &&
+              (!refused || entry.lastError?.kind === "validation"))) && (
             <button
               type="button"
               className="button button--secondary"
@@ -619,7 +627,16 @@ export function ActionEntryCard({
           )}
         </div>
       )}
-      {dialog === "edit" && (
+      {dialog === "edit" && action.type === "sowing_create" && (
+        <EditSowingDialog
+          entry={entry}
+          sowing={action.sowing}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog === "edit" && action.type !== "sowing_create" && (
         <EditDialog
           entry={entry}
           onClose={() => {

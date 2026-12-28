@@ -57,6 +57,7 @@ import {
   lifecycleLabels,
   payloadFrom,
   sowingFormErrors,
+  sowingLabels,
   type SowingFormState,
 } from "./sowingForm";
 import {
@@ -99,7 +100,9 @@ import {
   useHasPlace,
   useMaterialActionSaver,
   useWaitingMoves,
+  useWaitingSowings,
 } from "../offline-actions/useActions";
+import { WaitingSowings } from "../offline-actions/WaitingSowings";
 import {
   RecordLocationLink,
   WaitingMoveBadge,
@@ -141,6 +144,10 @@ import {
 } from "../components/recordNavigation";
 import { DirectorySearch } from "../components/ReferenceUI";
 import { MaterialDeleteDialog } from "../components/MaterialDeleteDialog";
+import { useLookOnly } from "../components/lookOnly";
+import { useOfflineCopies } from "../cache/offlineCopies";
+import { newIdempotencyKey } from "../field-capture/api";
+import { OutboxUnavailableError } from "../field-capture/outbox/db";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { listLocations, type LocationResponse } from "../locations/api";
 import { PhotosSection } from "../photos/PhotosSection";
@@ -158,16 +165,19 @@ import {
   sowingErrorSpec,
   updateSowing,
   type PartialDate,
+  type SowingCreate,
   type SowingGerminationDetail,
   type SowingPropagationSummary,
   type SowingResponse,
 } from "./api";
 import { GerminationSection } from "./GerminationSection";
 import { getT } from "../i18n";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import { sowingsCatalog } from "../i18n/catalogs/sowings";
 import { formatNumber } from "../i18n/format";
 import { formatPartialDate as formatIsoPartialDate } from "../i18n/format";
 const t = getT(sowingsCatalog);
+const tOffline = getT(offlineActionsCatalog);
 const tComponents = getT(componentsCatalog);
 
 type CollectionState =
@@ -183,6 +193,8 @@ type SaveState =
   | { status: "idle" }
   | { status: "saving" }
   | { status: "success"; message: string }
+  /** In the queue under `key`; `another` when the form is open for the next one. */
+  | { status: "waiting"; key: string; another: boolean }
   | { status: "error"; errors: FormError[] };
 interface References {
   locations: LocationResponse[];
@@ -997,6 +1009,11 @@ export function SowingScreen({
   const formElement = useRef<HTMLFormElement>(null);
   const addAnother = useRef(false);
   const [save, setSave] = useState<SaveState>({ status: "idle" });
+  const lookOnly = useLookOnly();
+  const saveMaterialAction = useMaterialActionSaver();
+  // One per new Sowing: a second press adds nothing.
+  const [createKey, setCreateKey] = useState(newIdempotencyKey);
+  const fromCopy = useOfflineCopies().oldest !== null;
   const view = useDirectoryView("sowings", () => {
     setSelectedId(null);
     setMobileDetail(false);
@@ -1116,6 +1133,7 @@ export function SowingScreen({
     )
       return;
     dashboardCreationStarted.current = true;
+    setCreateKey(newIdempotencyKey());
     setSelectedId(null);
     setDetail({ status: "idle" });
     setEditing(true);
@@ -1228,6 +1246,26 @@ export function SowingScreen({
   );
   const waitingMoves = useWaitingMoves();
   const visible = pagination.visible;
+  const shownIds = useMemo(
+    () => new Set(sowings.map(({ id }) => id)),
+    [sowings],
+  );
+  const waitingSowings = useWaitingSowings(shownIds);
+  // Sent while this page was open: read the list again, which then has the real record.
+  const sentIds = waitingSowings
+    .flatMap(({ status, result }) =>
+      status === "sent" && result?.sowing_id ? [result.sowing_id] : [],
+    )
+    .join();
+  useEffect(() => {
+    if (!sentIds || lookOnly) return;
+    const timer = window.setTimeout(() => {
+      setAttempt((value) => value + 1);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [sentIds, lookOnly]);
   const bulkChoices = visible.map((sowing) => {
     const effective = effectiveMoveLocation(
       waitingMoves,
@@ -1356,6 +1394,7 @@ export function SowingScreen({
   const pending = save.status === "saving";
 
   function startCreate() {
+    setCreateKey(newIdempotencyKey());
     openCollectionPage("#/sowings?action=create");
     setSelectedId(null);
     setDetail({ status: "idle" });
@@ -1434,11 +1473,16 @@ export function SowingScreen({
       setSave({ status: "error", errors });
       return;
     }
-    if (!csrfToken) return;
+    const saveNew = selected ? null : saveMaterialAction;
+    if (!csrfToken && !saveNew) return;
     const wasCreating = !selected;
     setSave({ status: "saving" });
     try {
       const payload = payloadFrom(form);
+      if (saveNew) {
+        await submitNew(saveNew, payload, another);
+        return;
+      }
       const authoritative = selected
         ? await updateSowing(
             selected.id,
@@ -1498,10 +1542,90 @@ export function SowingScreen({
       } else
         setSave({
           status: "error",
-          errors: formErrorsFrom(error, sowingErrorSpec),
+          errors:
+            error instanceof OutboxUnavailableError
+              ? [{ field: null, message: tOffline("queue.saveFailed") }]
+              : formErrorsFrom(error, sowingErrorSpec),
         });
     }
   }
+
+  /** A new Sowing goes through the queue of this device, connected or not (OFFLINE-ACTIONS-002). */
+  async function submitNew(
+    saveNew: NonNullable<typeof saveMaterialAction>,
+    payload: SowingCreate,
+    another: boolean,
+  ) {
+    const saved = await saveNew({
+      key: createKey,
+      action: { type: "sowing_create", sowing: payload },
+      ...sowingLabels(form, seedLotChoices, references?.locations ?? []),
+    });
+    setCreateKey(newIdempotencyKey());
+    if (another) {
+      // Stay in the create form; keep the SeedLot for the next Sowing from it.
+      setForm({ ...blankForm(), seedLotId: form.seedLotId });
+      setFormResetVersion((value) => value + 1);
+      window.setTimeout(focusCreation, 0);
+    } else {
+      setEditing(false);
+      closeCreation();
+    }
+    if (saved.status === "waiting") {
+      setSave({ status: "waiting", key: createKey, another });
+      if (!another) {
+        // It has no page before it is sent: the list shows it.
+        setMobileDetail(false);
+        closeCollectionPage("#/sowings");
+      }
+      return;
+    }
+    setSave({
+      status: "success",
+      message: t(
+        another
+          ? "sowingScreen.sowingWasRecordedAddThe"
+          : "sowingScreen.sowingWasRecorded",
+      ),
+    });
+    // It is saved: what the page reads from here on fails, or not, on its own.
+    setAttempt((value) => value + 1);
+    const id = saved.result.sowing_id;
+    if (another || !id) return;
+    setSelectedId(id);
+    setDetail({ status: "loading", id });
+    setMobileDetail(true);
+    setRecordRoute(`#/sowings/${id}`, true);
+  }
+
+  const waitingNotice =
+    save.status === "waiting" &&
+    // Only as long as it is true: the row below says what became of it.
+    waitingSowings.some(
+      ({ id, status }) =>
+        id === save.key && (status === "pending" || status === "sending"),
+    ) ? (
+      <div className="notice notice--success" role="status">
+        {tOffline(save.another ? "sowing.waitingAddNext" : "queue.waiting")}
+      </div>
+    ) : null;
+  const newSowingButton = (
+    <ActionButton
+      icon="add"
+      type="button"
+      ref={creationTriggerRef}
+      data-collection-return="create"
+      aria-expanded={creationExpanded}
+      aria-controls="new-sowing-panel"
+      disabled={!hasSeedLots}
+      onClick={() => {
+        if (creationExpanded) focusCreation();
+        else startCreate();
+      }}
+    >
+      {t("sowingScreen.newSowing")}
+    </ActionButton>
+  );
 
   const formNode = editing ? (
     <FormLayout
@@ -1650,19 +1774,26 @@ export function SowingScreen({
             : undefined
         }
         source={
-          <SowingSeedLotField
-            seedLots={seedLotChoices}
-            choicesState={{
-              status: seedLots.state.status,
-              retry: seedLots.reload,
-            }}
-            currentId={selected?.seed_lot_id}
-            value={form.seedLotId}
-            disabled={pending}
-            onChange={(id) => {
-              updateForm("seedLotId", id);
-            }}
-          />
+          <>
+            <SowingSeedLotField
+              seedLots={seedLotChoices}
+              choicesState={{
+                status: seedLots.state.status,
+                retry: seedLots.reload,
+              }}
+              currentId={selected?.seed_lot_id}
+              value={form.seedLotId}
+              disabled={pending}
+              onChange={(id) => {
+                updateForm("seedLotId", id);
+              }}
+            />
+            {!selected && saveMaterialAction && (lookOnly || fromCopy) && (
+              <p className="field-help field--full">
+                {tOffline("sowing.lotQuantityUnchanged")}
+              </p>
+            )}
+          </>
         }
         outcome={
           <SowingOutcomeFields
@@ -1821,25 +1952,8 @@ export function SowingScreen({
                       ]
                     : []),
                 ]}
-                actions={
-                  <WriteOnly>
-                    <ActionButton
-                      icon="add"
-                      type="button"
-                      ref={creationTriggerRef}
-                      data-collection-return="create"
-                      aria-expanded={creationExpanded}
-                      aria-controls="new-sowing-panel"
-                      disabled={!hasSeedLots}
-                      onClick={() => {
-                        if (creationExpanded) focusCreation();
-                        else startCreate();
-                      }}
-                    >
-                      {t("sowingScreen.newSowing")}
-                    </ActionButton>
-                  </WriteOnly>
-                }
+                actions={<WriteOnly>{newSowingButton}</WriteOnly>}
+                offlineActions={saveMaterialAction && newSowingButton}
               />
             }
           />
@@ -1899,30 +2013,34 @@ export function SowingScreen({
                 }}
               />
               {quick.dialogs}
+              {waitingNotice}
+              <WaitingSowings entries={waitingSowings} />
               {sowings.length === 0 ? (
-                <EmptyState
-                  action={
-                    hasSeedLots
-                      ? {
-                          label: t("sowingScreen.startFirstSowing"),
-                          writes: true,
-                          variant: "primary",
-                          onClick: () => {
-                            startCreate();
-                          },
-                        }
-                      : {
-                          label: t("sowingScreen.createASeedlotFromSeeds"),
-                          writes: true,
-                          href: "#/seeds?action=create",
-                        }
-                  }
-                  title={t("sowingScreen.noSowingsRecordedYet")}
-                >
-                  {hasSeedLots
-                    ? t("sowingScreen.useNewSowingToRecord")
-                    : t("sowingScreen.createASeedlotFromSeeds")}
-                </EmptyState>
+                waitingSowings.length === 0 && (
+                  <EmptyState
+                    action={
+                      hasSeedLots
+                        ? {
+                            label: t("sowingScreen.startFirstSowing"),
+                            writes: true,
+                            variant: "primary",
+                            onClick: () => {
+                              startCreate();
+                            },
+                          }
+                        : {
+                            label: t("sowingScreen.createASeedlotFromSeeds"),
+                            writes: true,
+                            href: "#/seeds?action=create",
+                          }
+                    }
+                    title={t("sowingScreen.noSowingsRecordedYet")}
+                  >
+                    {hasSeedLots
+                      ? t("sowingScreen.useNewSowingToRecord")
+                      : t("sowingScreen.createASeedlotFromSeeds")}
+                  </EmptyState>
+                )
               ) : visible.length === 0 ? (
                 <EmptyState
                   action={{
@@ -2136,6 +2254,7 @@ export function SowingScreen({
                   {save.message}
                 </div>
               )}
+              {isCreatePage && waitingNotice}
               {isCreatePage ? (
                 formNode
               ) : detail.status === "loading" && (mobileDetail || !selected) ? (

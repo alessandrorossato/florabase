@@ -55,7 +55,7 @@ export async function sendQueuedAction(
     await updateOutboxEntry(completed);
     return completed.status === "needs_attention" ? "attention" : "done";
   } catch (error: unknown) {
-    const lastError = refusal(error);
+    const lastError = refusal(error, entry.payload.action.type);
     if (lastError) {
       await updateOutboxEntry({
         ...sending,

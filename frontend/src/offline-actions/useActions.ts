@@ -137,6 +137,22 @@ export function useActionsToDraw(): readonly ActionOutboxEntry[] {
   );
 }
 
+/** New sowings on this device that a list of sowings does not have yet, oldest first. */
+export function useWaitingSowings(
+  shownIds: ReadonlySet<string>,
+): readonly ActionOutboxEntry[] {
+  const actions = useActionsToDraw();
+  return useMemo(
+    () =>
+      actions.filter(
+        ({ payload, result }) =>
+          payload.action.type === "sowing_create" &&
+          !(result?.sowing_id && shownIds.has(result.sowing_id)),
+      ),
+    [actions, shownIds],
+  );
+}
+
 /** Activities done on this device that the page still shows as planned; refused ones are not. */
 export function useCompletionsToDraw(): ReadonlyMap<
   string,

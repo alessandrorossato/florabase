@@ -1,6 +1,8 @@
 import type { FormError } from "../components/form/formErrors";
 import { getT } from "../i18n";
 import { sowingsCatalog } from "../i18n/catalogs/sowings";
+import type { LocationResponse } from "../locations/api";
+import type { ActionLabels } from "../offline-actions/save";
 import type { SeedLotResponse } from "../seed-lots/api";
 import type { SowingCreate, SowingLifecycle } from "./api";
 import type { SowingFieldsState } from "./SowingFormFields";
@@ -99,6 +101,24 @@ export function seedLotLabel(lot: SeedLotResponse): string {
   const detail = lot.label ? ` · ${lot.label}` : "";
   const lifecycle = lot.lifecycle === "active" ? "" : ` · ${lot.lifecycle}`;
   return `${lot.botanical_identity.display_label}${detail}${lifecycle}`;
+}
+
+/** The names the queue shows for a new Sowing, which has no record to take them from. */
+export function sowingLabels(
+  form: SowingFormState,
+  seedLots: readonly SeedLotResponse[],
+  locations: readonly LocationResponse[],
+): ActionLabels {
+  const lot = seedLots.find(({ id }) => id === form.seedLotId);
+  return {
+    label:
+      form.label.trim() ||
+      (lot?.botanical_identity.display_label ??
+        t("sowingScreen.unlabelledSowing")),
+    destinationLabel: locations.find(({ id }) => id === form.locationId)
+      ?.display_path,
+    sourceLabel: lot ? seedLotLabel(lot) : undefined,
+  };
 }
 
 /** Rules of the details every Sowing form shares. */

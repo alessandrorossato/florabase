@@ -25,7 +25,13 @@ moves, new sowings and germination counts in the garden without a connection is 
    anyway. A deleted or incompatible destination refuses the whole move.
 3. **Sowings reuse `SowingCreate`.** Creating a sowing does not mutate the seed lot, so concurrent
    sowings from one lot do not conflict. Deleted or reversed seed lots and deleted or incompatible
-   locations are refused. The response returns `sowing_id`.
+   locations are refused. The response returns `sowing_id`. In the app only the plain **New sowing**
+   form is queued, connected or not. The guided sowing from a seed lot also changes the lot's
+   quantity, so it needs the server, and the plain form says offline that the quantity left is not
+   changed. A waiting sowing is not a record: the sowings list shows it apart, linked to **Waiting to
+   send**, until the answer brings its `sowing_id`. A refused or waiting one is corrected in the whole
+   form and saved as a new action with a new key and the first `recorded_at`; a refused lot or place
+   has to be chosen again.
 4. **Germination counts never add up silently; explicit add-together is compare-and-add.**
    `germination_add` calls `create_observation()` under the parent sowing lock when
    `expected_existing_count` is omitted or null. If an observation for that day already exists, the

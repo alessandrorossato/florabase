@@ -89,6 +89,8 @@ export interface ActionOutboxEntry extends OutboxEntryBase {
   readonly label: string;
   /** Human-readable destination place for a waiting move, kept outside the signed payload. */
   readonly destinationLabel?: string;
+  /** The seed lot of a waiting sowing, kept like the place. */
+  readonly sourceLabel?: string;
   /** It may have reached the server, so its content must not change under the same key. */
   readonly attempted: boolean;
   /** A form is waiting for the answer until then (ms): nobody else sends it or shows it. */

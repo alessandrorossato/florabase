@@ -32,7 +32,8 @@ plants you own, and preserves where each of them came from.
   connection, captures wait on the device and are sent later
   ([guide](docs/features/collection/field-capture.md))
 - **Offline**: the Android app keeps your whole collection on the phone; without a connection you can
-  read it, write journal entries, log care and complete activities, which are sent once later
+  read it, write journal entries, log care, complete activities, move plants and record sowings, which
+  are sent once later
 
 **Collection**
 

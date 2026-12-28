@@ -9,7 +9,11 @@ import type {
 } from "../field-capture/outbox/types";
 import { getT } from "../i18n";
 import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
-import type { MoveActionRecord, OfflineActionResult } from "./api";
+import type {
+  MoveActionRecord,
+  OfflineAction,
+  OfflineActionResult,
+} from "./api";
 
 const t = getT(offlineActionsCatalog);
 
@@ -34,6 +38,12 @@ const REFUSALS: Record<string, string> = {
   observation_before_sowing: t("queue.observationBeforeSowing"),
   observations_exceed_seeds: t("queue.observationsExceedSeeds"),
   value_out_of_range: t("queue.valueOutOfRange"),
+};
+
+/** The same refusal in the words of a sowing, where the general ones are about something else. */
+const SOWING_REFUSALS: Record<string, string> = {
+  idempotency_key_conflict: t("queue.sowingSavedBefore"),
+  location_scope_not_supported: t("queue.sowingLocationNotSupported"),
 };
 
 function extractMoveRecords(
@@ -91,10 +101,17 @@ export function answered(
 }
 
 /** The server refused it, and will refuse it again: the person has to decide. */
-export function refusal(error: unknown): OutboxLastError | null {
+export function refusal(
+  error: unknown,
+  type: OfflineAction["type"],
+): OutboxLastError | null {
   if (!(error instanceof ApiError)) return null;
   const { code, message } = extractApiDetail(error);
-  const known = code === null ? undefined : REFUSALS[code];
+  const known =
+    code === null
+      ? undefined
+      : ((type === "sowing_create" ? SOWING_REFUSALS[code] : undefined) ??
+        REFUSALS[code]);
   const records = extractMoveRecords(error);
   const answer = (
     kind: OutboxLastError["kind"],
