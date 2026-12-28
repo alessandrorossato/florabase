@@ -464,14 +464,17 @@ function Detail({
   const sowingTitle = recordName(sowing, t("sowingScreen.unlabelledSowing"));
   const canCreatePlant = sowing.lifecycle !== "reversed" && hasGermination;
 
+  const lookOnly = useLookOnly();
   const canQueueMaterial = useMaterialActionSaver() !== null;
   const hasPlace = useHasPlace("sowing", sowing.id, sowing.location_id);
   const menuActions: RecordActionItem[] = [
-    ...(sowing.lifecycle !== "reversed" && canCreatePlant
+    // Without a connection the page draws only this menu, so it is always in it.
+    ...(sowing.lifecycle !== "reversed" && (canCreatePlant || lookOnly)
       ? [
           {
             id: "germination",
             label: t("sowingScreen.recordGermination"),
+            offlineAvailable: canQueueMaterial,
             onSelect: () => {
               selectTab("germination");
             },
@@ -927,6 +930,7 @@ function Detail({
           <GerminationSection
             key={`${sowing.id}:${sowing.updated_at}`}
             sowingId={sowing.id}
+            sowingLabel={sowingTitle}
             onAlignTotal={handleAlignTotal}
           />
         </div>

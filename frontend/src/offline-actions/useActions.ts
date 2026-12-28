@@ -5,6 +5,8 @@ import { useOptionalFieldOutbox } from "../field-capture/outbox/context";
 import type { ActionOutboxEntry } from "../field-capture/outbox/types";
 import { useServerCapability } from "../mobile/capabilities";
 import type { MoveKind } from "../move/api";
+import type { GerminationObservationResponse } from "../sowings/api";
+import type { WaitingCount } from "./germination";
 import { moveTargetKey } from "./moveOrder";
 import type { SaveActionInput, SavedAction } from "./save";
 
@@ -150,6 +152,32 @@ export function useWaitingSowings(
           !(result?.sowing_id && shownIds.has(result.sowing_id)),
       ),
     [actions, shownIds],
+  );
+}
+
+/** Counts of a sowing on this device that its history does not have yet, oldest first. */
+export function useWaitingCounts(
+  sowingId: string,
+  shown: readonly GerminationObservationResponse[],
+): readonly WaitingCount[] {
+  const actions = useActionsToDraw();
+  return useMemo(
+    () =>
+      actions.flatMap(({ id, status, payload, result }) => {
+        const { action } = payload;
+        if (action.type !== "germination_add" || action.sowing_id !== sowingId)
+          return [];
+        const observationId = result?.observation_id ?? null;
+        const row = shown.find((item) => item.id === observationId);
+        // Added to a count that was there: the history has it only once its number has changed.
+        const inHistory =
+          row &&
+          (typeof action.expected_existing_count !== "number" ||
+            action.newly_germinated_count === 0 ||
+            row.newly_germinated_count !== action.expected_existing_count);
+        return inHistory ? [] : [{ id, status, action }];
+      }),
+    [actions, shown, sowingId],
   );
 }
 

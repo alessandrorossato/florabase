@@ -7,6 +7,7 @@ import type {
   OfflineActionRequest,
   OfflineActionResult,
 } from "../../offline-actions/api";
+import type { GerminationRefusal } from "../../offline-actions/germination";
 import type {
   FieldCaptureDraftCreate,
   FieldCaptureMaterial,
@@ -41,6 +42,8 @@ export interface OutboxLastError {
   readonly message: string;
   /** Per-record conflict details returned on move_conflict / nothing_to_move. */
   readonly records?: readonly MoveActionRecord[];
+  /** The numbers and limits returned with a refused germination count. */
+  readonly germination?: GerminationRefusal;
 }
 
 export interface OutboxPhotoMeta {

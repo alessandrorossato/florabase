@@ -14,6 +14,7 @@ import type {
   OfflineAction,
   OfflineActionResult,
 } from "./api";
+import { germinationLimitText, germinationRefusal } from "./germination";
 
 const t = getT(offlineActionsCatalog);
 
@@ -40,10 +41,18 @@ const REFUSALS: Record<string, string> = {
   value_out_of_range: t("queue.valueOutOfRange"),
 };
 
-/** The same refusal in the words of a sowing, where the general ones are about something else. */
-const SOWING_REFUSALS: Record<string, string> = {
-  idempotency_key_conflict: t("queue.sowingSavedBefore"),
-  location_scope_not_supported: t("queue.sowingLocationNotSupported"),
+/** The same refusal in the words of one action, where the general ones are about something else. */
+const REFUSALS_OF: Partial<
+  Record<OfflineAction["type"], Record<string, string>>
+> = {
+  sowing_create: {
+    idempotency_key_conflict: t("queue.sowingSavedBefore"),
+    location_scope_not_supported: t("queue.sowingLocationNotSupported"),
+  },
+  germination_add: {
+    idempotency_key_conflict: t("queue.countSavedBefore"),
+    value_out_of_range: t("queue.countTooLarge"),
+  },
 };
 
 function extractMoveRecords(
@@ -107,10 +116,13 @@ export function refusal(
 ): OutboxLastError | null {
   if (!(error instanceof ApiError)) return null;
   const { code, message } = extractApiDetail(error);
+  const germination =
+    type === "germination_add" ? germinationRefusal(error) : undefined;
   const known =
     code === null
       ? undefined
-      : ((type === "sowing_create" ? SOWING_REFUSALS[code] : undefined) ??
+      : (germinationLimitText(code, germination) ??
+        REFUSALS_OF[type]?.[code] ??
         REFUSALS[code]);
   const records = extractMoveRecords(error);
   const answer = (
@@ -122,6 +134,7 @@ export function refusal(
     code,
     message: known ?? message ?? fallback,
     ...(records ? { records } : {}),
+    ...(germination ? { germination } : {}),
   });
   switch (error.status) {
     case 410:

@@ -42,7 +42,15 @@ moves, new sowings and germination counts in the garden without a connection is 
    lock, the server adds the two counts through `update_observation` rules and commits with the
    ledger row, or refuses with `409 observation_changed` (returning `observed_on`, `existing_count`
    and `existing_observation_id`, both null if deleted) when the row changed or was deleted
-   meanwhile. Exact seed count and sowing date bounds are enforced and returned on refusal.
+   meanwhile. Exact seed count and sowing date bounds are enforced and returned on refusal. In the
+   app only **Add observation** is queued, connected or not; editing, deleting and **Align** need the
+   server. The section lists a waiting count apart and leaves the server's totals alone, and the form
+   says before saving when that day already has a count, on the copy or waiting. A refused day shows
+   both numbers with **Add together** and **Keep the server's number**, in the form when connected and
+   under **Waiting to send** otherwise. Adding together is a new action with a new key; if the number
+   changed again it asks again, and if the count is gone it offers a plain add. A count above the seeds
+   sown or before the sowing names the limit and can be corrected; choosing another day drops the
+   number it was to be added to.
 5. **Database range errors are final refusals.** Values that overflow database column types
    (`DataError`) return `422 value_out_of_range` without writing a ledger row, so a typing mistake
    is surfaced to the user rather than retried forever as a `500`.

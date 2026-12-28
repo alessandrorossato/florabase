@@ -189,7 +189,11 @@ async function authAs({
 }
 
 /** The page as `OfflineReading` shows it: the queue knows it is offline, the page reads copies. */
-async function showPage({ offline = false, demo = false } = {}) {
+async function showPage({
+  offline = false,
+  demo = false,
+  open = undefined as string | undefined,
+} = {}) {
   const outer = await authAs({ offline, demo });
   const inner = offline ? await authAs({ demo: true }) : outer;
   mockReads();
@@ -198,7 +202,7 @@ async function showPage({ offline = false, demo = false } = {}) {
       <FieldOutboxProvider>
         <LookOnlyContext value={offline}>
           <AuthContext value={inner}>
-            <SowingScreen />
+            <SowingScreen initialId={open} />
           </AuthContext>
         </LookOnlyContext>
       </FieldOutboxProvider>
@@ -405,6 +409,31 @@ describe("a new sowing without a connection", () => {
     await showPage({ offline: true });
     await screen.findByText("Older tray");
     expect(screen.queryByRole("button", { name: "New sowing" })).toBeNull();
+  });
+
+  it("offers a germination count on a sent sowing, only when it can be kept", async () => {
+    sowings = [record(SOWING, "Older tray")];
+    window.history.replaceState(null, "", `#/sowings/${SOWING}`);
+    await showPage({ offline: true, open: SOWING });
+    fireEvent.click(await screen.findByRole("button", { name: "Actions" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Record germination" }),
+    );
+    expect(
+      await screen.findByRole("tab", { name: /^Germination/, selected: true }),
+    ).toBeVisible();
+    cleanup();
+
+    api.isNative.mockReturnValue(true);
+    resetServerCapabilities();
+    applyServerCapabilities({
+      capabilities: ["offline-actions"],
+      serverVersion: "0.1.0",
+    });
+    window.history.replaceState(null, "", `#/sowings/${SOWING}`);
+    await showPage({ offline: true, open: SOWING });
+    await screen.findByRole("heading", { name: "Older tray" });
+    expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
   });
 
   it("opens only the new sowing form, and only when it can be kept", () => {

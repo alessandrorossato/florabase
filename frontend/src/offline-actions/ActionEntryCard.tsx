@@ -18,7 +18,13 @@ import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import type { MoveAction, MoveActionRecord, OfflineAction } from "./api";
 import { mayTryAgain } from "./answers";
 import { asJournalEntry, describeAction, entryOf } from "./describe";
+import { EditGerminationDialog } from "./EditGerminationDialog";
 import { EditSowingDialog } from "./EditSowingDialog";
+import { addedTo, countToDecide } from "./germination";
+import {
+  GerminationChoiceButtons,
+  GerminationNumbers,
+} from "./GerminationChoice";
 import { blockingEarlierMoves } from "./moveOrder";
 
 const t = getT(offlineActionsCatalog);
@@ -340,6 +346,15 @@ export function ActionEntryCard({
   const blockedByEarlierMove =
     action.type === "move" &&
     blockingEarlierMoves(outbox.entries, action.targets, entry.id).length > 0;
+  // The count of that day on the server, when the person has to choose; null when it is gone.
+  const existingCount =
+    refused && action.type === "germination_add"
+      ? countToDecide(entry.lastError)
+      : undefined;
+  const canEdit =
+    action.type === "sowing_create" ||
+    (action.type === "germination_add" && code !== "sowing_gone") ||
+    (written && (!refused || entry.lastError?.kind === "validation"));
   const details = describeAction(entry);
   const noteText =
     written?.notes ??
@@ -437,7 +452,8 @@ export function ActionEntryCard({
     }
   }
 
-  async function leaveMove() {
+  /** Closes the question without sending anything. */
+  async function leaveIt() {
     if (busy) return;
     setBusy(true);
     setMessage("");
@@ -510,6 +526,9 @@ export function ActionEntryCard({
           role={refused ? "alert" : "status"}
         >
           <p>{entry.lastError.message}</p>
+          {action.type === "germination_add" && existingCount !== undefined && (
+            <GerminationNumbers action={action} existingCount={existingCount} />
+          )}
         </div>
       )}
       {message && <p role="alert">{message}</p>}
@@ -554,12 +573,24 @@ export function ActionEntryCard({
                 className="button button--secondary"
                 disabled={busy}
                 onClick={() => {
-                  void leaveMove();
+                  void leaveIt();
                 }}
               >
                 {t("card.leaveIt")}
               </button>
             </>
+          )}
+          {action.type === "germination_add" && existingCount !== undefined && (
+            <GerminationChoiceButtons
+              existingCount={existingCount}
+              busy={busy}
+              onAdd={() => {
+                void replace(addedTo(action, existingCount));
+              }}
+              onKeep={() => {
+                void leaveIt();
+              }}
+            />
           )}
           {canChooseLocation && (
             <button
@@ -600,9 +631,7 @@ export function ActionEntryCard({
                 {t("card.completeOnly")}
               </button>
             )}
-          {(action.type === "sowing_create" ||
-            (written &&
-              (!refused || entry.lastError?.kind === "validation"))) && (
+          {canEdit && (
             <button
               type="button"
               className="button button--secondary"
@@ -625,7 +654,7 @@ export function ActionEntryCard({
               {t("card.copyNotes")}
             </button>
           )}
-          {code !== "move_partly_applied" && (
+          {code !== "move_partly_applied" && existingCount === undefined && (
             <button
               type="button"
               className="button button--danger"
@@ -648,7 +677,16 @@ export function ActionEntryCard({
           }}
         />
       )}
-      {dialog === "edit" && action.type !== "sowing_create" && (
+      {dialog === "edit" && action.type === "germination_add" && (
+        <EditGerminationDialog
+          entry={entry}
+          action={action}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog === "edit" && written && (
         <EditDialog
           entry={entry}
           onClose={() => {

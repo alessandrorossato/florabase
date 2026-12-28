@@ -5,6 +5,7 @@ import { getT } from "../i18n";
 import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import type { PartialDate } from "../seed-lots/api";
 import type {
+  GerminationAddAction,
   JournalEntryAction,
   OfflineAction,
   SowingCreateAction,
@@ -58,6 +59,18 @@ function sowingQuantity(
     : `${about}${String(quantity.value)} ${quantity.unit ?? "g"}`;
 }
 
+export function describeCount(action: GerminationAddAction): string {
+  const count = action.newly_germinated_count;
+  const date = formatPartialDate(dayOf(action.observed_on));
+  return typeof action.expected_existing_count === "number"
+    ? t("card.germinationAddedTo", {
+        count,
+        existing: action.expected_existing_count,
+        date,
+      })
+    : t("card.germinationCount", { count, date });
+}
+
 export function describeAction(entry: ActionOutboxEntry): string {
   const { action } = entry.payload;
   if (action.type === "move") {
@@ -89,10 +102,7 @@ export function describeAction(entry: ActionOutboxEntry): string {
       .join(" · ");
   }
   if (action.type === "germination_add") {
-    return t("card.germinationCount", {
-      count: action.newly_germinated_count,
-      date: formatPartialDate(dayOf(action.observed_on)),
-    });
+    return describeCount(action);
   }
   const entryLine = entryOf(action);
   const line = entryLine

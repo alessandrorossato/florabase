@@ -140,6 +140,11 @@ async function recordSowingAction(handler: Handler, init?: RequestInit) {
   const { action } = body(init) as {
     action: { type: string; sowing: Record<string, unknown> };
   };
+  if (action.type === "germination_add") {
+    const answer = await handler("/api/v1/offline-actions", init);
+    if (!answer) throw new Error("Unhandled germination count");
+    return answer;
+  }
   expect(action.type).toBe("sowing_create");
   const response = await handler("/api/v1/sowings", {
     ...init,
@@ -311,11 +316,13 @@ test("germination tab keeps simple and dated totals distinct and supports correc
     sowingHandler([sowing()], (path, init) => {
       if (path === `/api/v1/sowings/${sowingId}/germination`)
         return json(germination());
-      if (
-        path === `/api/v1/sowings/${sowingId}/germination-observations` &&
-        init?.method === "POST"
-      ) {
-        const payload = body(init);
+      if (path === "/api/v1/offline-actions" && init?.method === "POST") {
+        const payload = (body(init) as { action: Record<string, unknown> })
+          .action;
+        expect(payload).toMatchObject({
+          type: "germination_add",
+          sowing_id: sowingId,
+        });
         observations = [
           {
             id: observationId,
@@ -325,7 +332,17 @@ test("germination tab keeps simple and dated totals distinct and supports correc
             updated_at: "2026-04-14T10:00:00Z",
           },
         ];
-        return json(germination(), 201);
+        return json({
+          id: "answer",
+          type: "germination_add",
+          outcome: "applied",
+          event_ids: [],
+          skipped: [],
+          move_records: [],
+          observation_id: observationId,
+          entry_not_saved: false,
+          replayed: false,
+        });
       }
       if (
         path ===

@@ -322,7 +322,7 @@ and when it is removed is in [pwa.md](pwa.md#collection-data-kept-on-the-device)
 the page gives the time of the oldest copy and offers **Try again**. You can add journal
 entries, log care, complete activities and use **Field capture**; they wait under **Waiting to send**
 ([ADR 0029](../decisions/0029-offline-copy-and-actions.md)). With a server that announces
-`offline-actions-material` you can also move items and record new sowings
+`offline-actions-material` you can also move items, record new sowings and count germinated seeds
 ([ADR 0031](../decisions/0031-offline-moves-sowings-germination.md)). Nothing else can be changed in
 this state.
 
