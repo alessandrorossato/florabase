@@ -6,6 +6,7 @@ import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { InfoDisclosure } from "../components/ContextualHelp";
 import { OverflowMenu } from "../components/ReferenceUI";
+import { MapWorkspace } from "../maps/MapWorkspace";
 import { OccurrenceMapPanel } from "../occurrence-map/OccurrenceMapPanel";
 import {
   confirmExternalTaxonLink,
@@ -189,7 +190,7 @@ export function ExternalBotanicalDataPanel({
       className={`external-botany external-botany--${view}`}
       aria-labelledby={`external-botany-title-${view}`}
     >
-      <div className="section-heading">
+      <div className={view === "occurrences" ? "sr-only" : "section-heading"}>
         <h3 id={`external-botany-title-${view}`}>
           {view === "occurrences"
             ? t("externalBotanicalDataPanel.occurrences")
@@ -462,13 +463,28 @@ export function ExternalBotanicalDataPanel({
           })}
         </p>
       )}
-      {view !== "source" && !loadingLink && !outdated && (
-        <OccurrenceMapPanel
-          key={`${identityId}:${link?.external_id ?? "unlinked"}`}
-          identityId={identityId}
-          link={link}
-        />
-      )}
+      {view !== "source" &&
+        !loadingLink &&
+        !outdated &&
+        (view === "occurrences" ? (
+          <MapWorkspace
+            label={t("externalBotanicalDataPanel.occurrences")}
+            browserLabel={t("externalBotanicalDataPanel.details")}
+          >
+            <OccurrenceMapPanel
+              key={`${identityId}:${link?.external_id ?? "unlinked"}`}
+              identityId={identityId}
+              link={link}
+              wheelZoom
+            />
+          </MapWorkspace>
+        ) : (
+          <OccurrenceMapPanel
+            key={`${identityId}:${link?.external_id ?? "unlinked"}`}
+            identityId={identityId}
+            link={link}
+          />
+        ))}
     </section>
   );
 }

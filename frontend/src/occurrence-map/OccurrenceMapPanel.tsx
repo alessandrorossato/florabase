@@ -3,6 +3,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import {
   lazy,
   Suspense,
+  use,
   useEffect,
   useRef,
   useState,
@@ -17,6 +18,7 @@ import { useAuth } from "../auth/context";
 import type { ExternalTaxonLinkResponse } from "../botanical-identities/api";
 import { MapFrame, MapMessage, MapPanel } from "../maps/MapFrame";
 import { MapLegend } from "../maps/MapLegend";
+import { MapWorkspaceContext } from "../maps/mapWorkspaceContext";
 import { mapRuntimeConfig } from "../provenance-map/config";
 import { loadWorkspaceChunk } from "../components/workspaceChunk";
 import {
@@ -473,8 +475,9 @@ export function OccurrenceMapPanel({
       )}
     </MapFrame>
   );
+  const workspace = use(MapWorkspaceContext);
   // Avoid duplicate Load controls in the default map pane; the idle inspector retains local context.
-  if (inspector)
+  if (inspector || workspace)
     return (
       <>
         {canvas}

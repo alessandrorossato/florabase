@@ -265,25 +265,13 @@ export function IdentityMaps({
       )}
 
       <p className="identity-maps-status">
-        <span>{active.status ?? t("identityMaps.loadingAvailability")}</span>
-        {" · "}
-        <a href={active.href}>{active.link}</a>
-        {canWrite && status?.rangeCount === 0 && (
-          <>
-            {" · "}
-            <button
-              type="button"
-              className="facts-list__inline-action"
-              onClick={onEditRange}
-            >
-              {t("identityMaps.addRange")}
-            </button>
-          </>
-        )}
-        {canWrite &&
-          status &&
-          status.rangeCount !== null &&
-          status.rangeCount > 0 && (
+        <span className="identity-maps-status__text">
+          {active.status ?? t("identityMaps.loadingAvailability")}
+        </span>
+        <span className="identity-maps-status__links">
+          {" · "}
+          <a href={active.href}>{active.link}</a>
+          {canWrite && status?.rangeCount === 0 && (
             <>
               {" · "}
               <button
@@ -291,31 +279,47 @@ export function IdentityMaps({
                 className="facts-list__inline-action"
                 onClick={onEditRange}
               >
-                {t("identityMaps.editNativeRange")}
+                {t("identityMaps.addRange")}
               </button>
             </>
           )}
-        {canWrite && status?.hasGbifLink === false && (
-          <>
-            {" · "}
-            {onLinkGbif ? (
-              <button
-                type="button"
-                className="facts-list__inline-action"
-                onClick={onLinkGbif}
-              >
-                {t("identityMaps.linkGbif")}
-              </button>
-            ) : (
-              <a
-                className="facts-list__inline-action"
-                href={`#/identities/${identity.id}?tab=source`}
-              >
-                {t("identityMaps.linkGbif")}
-              </a>
+          {canWrite &&
+            status &&
+            status.rangeCount !== null &&
+            status.rangeCount > 0 && (
+              <>
+                {" · "}
+                <button
+                  type="button"
+                  className="facts-list__inline-action"
+                  onClick={onEditRange}
+                >
+                  {t("identityMaps.editNativeRange")}
+                </button>
+              </>
             )}
-          </>
-        )}
+          {canWrite && status?.hasGbifLink === false && (
+            <>
+              {" · "}
+              {onLinkGbif ? (
+                <button
+                  type="button"
+                  className="facts-list__inline-action"
+                  onClick={onLinkGbif}
+                >
+                  {t("identityMaps.linkGbif")}
+                </button>
+              ) : (
+                <a
+                  className="facts-list__inline-action"
+                  href={`#/identities/${identity.id}?tab=source`}
+                >
+                  {t("identityMaps.linkGbif")}
+                </a>
+              )}
+            </>
+          )}
+        </span>
       </p>
 
       <section
