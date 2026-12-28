@@ -29,6 +29,13 @@ to know.
 
 ### Changed
 
+- **Acquisitions show what arrived together.** See the plants, seed lots and cuttings in each delivery and
+  where they came from. You can create an acquisition while editing a record and keep your draft.
+- **Gallery photos fill the frame.** Cuttings can show the species photo, and orders have smaller cards.
+  On phones the Florabase mark appears beside the page title.
+- **Kew can supply a native range while World Flora Online is undecided.** When all exact matches at World
+  Flora Online are unplaced, Florabase can use a single matching name accepted by Kew. It keeps ranges
+  you entered yourself. Use Refresh or Recheck to pick up a later decision by World Flora Online.
 - **Today fits one screen (`TODAY-FIT-001`):** on desktop viewports (`>= 75rem` wide and `>= 40rem` high), **Today** now fills one screen without page or panel scrolling, with a full-width five-count strip (**Plants**, **Plant groups**, **Seed lots**, **Sowings**, **Species**) above three columns (**Next work**, **Recent activity**, and **Record** above **To review**). Rows that do not fit whole are omitted, **Record** shows 6 choices (4 or 2 when vertical space is tight) ordered by recent usage, **To review** shows only non-zero links, and empty or brand-new collections show guided next steps. Narrow or short viewports, phones, and active search results continue to scroll normally.
 - **You can skip releases when you update.** An installation from `v0.1.0-beta.17` or later goes straight to this
   release. Florabase still writes and checks a backup of the database before changing it, and undoes everything
