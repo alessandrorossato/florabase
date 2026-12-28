@@ -1887,7 +1887,11 @@ test("BULK-001 successful move refreshes the directory, clears preview and retai
           action: {
             type: string;
             occurred_on: { precision: string };
-            targets: { kind: string; id: string; seen_location_id: string | null }[];
+            targets: {
+              kind: string;
+              id: string;
+              seen_location_id: string | null;
+            }[];
           };
         };
         expect(payload.action.type).toBe("move");

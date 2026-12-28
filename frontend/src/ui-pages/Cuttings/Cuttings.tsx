@@ -219,7 +219,9 @@ function CuttingsDirectory({
             "vegetative_lot",
             item.id,
             item.location_id ?? null,
-            item.location_id ? (locationPathById.get(item.location_id) ?? null) : null,
+            item.location_id
+              ? (locationPathById.get(item.location_id) ?? null)
+              : null,
           );
           return {
             kind: "vegetative_lot" as const,

@@ -4715,51 +4715,52 @@ export function PlantScreen({
           {editor}
           {unsavedGuard.dialog}
           {transferDismissal.discardDialog}
-          {moving && (() => {
-            const moveKind =
-              moving.kind === "plant"
-                ? ("plant" as const)
-                : ("plant_group" as const);
-            const effective = effectiveMoveLocation(
-              waitingMoves,
-              moveKind,
-              moving.value.id,
-              moving.value.location_id,
-              moving.value.location?.display_path ?? null,
-            );
-            return (
-              <MoveDialog
-                targets={[
-                  {
-                    kind: moveKind,
-                    id: moving.value.id,
-                    label: recordName(
-                      moving.value,
-                      moving.value.botanical_identity.display_label,
-                    ),
-                    locationId: effective.locationId,
-                    locationLabel: effective.locationLabel,
-                  },
-                ]}
-                onDone={(result) => {
-                  const target = moving;
-                  setMoving(null);
-                  if (!result) return;
-                  void refreshEventTarget(target.kind, target.value.id)
-                    .then(() => {
-                      const moved = result.results[0];
-                      setForm((current) => ({
-                        ...current,
-                        locationId: moved.to_location.id,
-                      }));
-                    })
-                    .finally(() => {
-                      setReversalRevision((value) => value + 1);
-                    });
-                }}
-              />
-            );
-          })()}
+          {moving &&
+            (() => {
+              const moveKind =
+                moving.kind === "plant"
+                  ? ("plant" as const)
+                  : ("plant_group" as const);
+              const effective = effectiveMoveLocation(
+                waitingMoves,
+                moveKind,
+                moving.value.id,
+                moving.value.location_id,
+                moving.value.location?.display_path ?? null,
+              );
+              return (
+                <MoveDialog
+                  targets={[
+                    {
+                      kind: moveKind,
+                      id: moving.value.id,
+                      label: recordName(
+                        moving.value,
+                        moving.value.botanical_identity.display_label,
+                      ),
+                      locationId: effective.locationId,
+                      locationLabel: effective.locationLabel,
+                    },
+                  ]}
+                  onDone={(result) => {
+                    const target = moving;
+                    setMoving(null);
+                    if (!result) return;
+                    void refreshEventTarget(target.kind, target.value.id)
+                      .then(() => {
+                        const moved = result.results[0];
+                        setForm((current) => ({
+                          ...current,
+                          locationId: moved.to_location.id,
+                        }));
+                      })
+                      .finally(() => {
+                        setReversalRevision((value) => value + 1);
+                      });
+                  }}
+                />
+              );
+            })()}
           {reidentifying && (
             <ReidentifyDialog
               kind={reidentifying.kind === "plant" ? "plant" : "plant_group"}

@@ -37,7 +37,13 @@ export interface WaitingMove {
 
 export function effectiveMoveLocation(
   waitingMoves: ReadonlyMap<string, WaitingMove>,
-  kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot",
+  kind:
+    | "seed_lot"
+    | "sowing"
+    | "plant"
+    | "plant_group"
+    | "harvest_inventory"
+    | "vegetative_lot",
   id: string,
   locationId: string | null,
   locationLabel: string | null,
@@ -77,7 +83,10 @@ export function useWaitingMoves(): ReadonlyMap<string, WaitingMove> {
         const key = moveTargetKey(target.kind, target.id);
         if (resolved) {
           const row = resolved.get(key);
-          if (!row || (row.status !== "moved" && row.status !== "already_there"))
+          if (
+            !row ||
+            (row.status !== "moved" && row.status !== "already_there")
+          )
             continue;
           found.set(key, {
             locationId: row.current_location_id ?? action.to_location_id,

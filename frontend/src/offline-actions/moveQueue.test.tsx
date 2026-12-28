@@ -1,5 +1,13 @@
 import "fake-indexeddb/auto";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, type ProtectedRequestCapability } from "../auth/api";
@@ -87,7 +95,11 @@ function moveAction(
   };
 }
 
-function appliedMoveResponse(key: string, action: MoveAction, destName = "Greenhouse") {
+function appliedMoveResponse(
+  key: string,
+  action: MoveAction,
+  destName = "Greenhouse",
+) {
   return {
     id: `res-${key}`,
     type: "move" as const,
@@ -178,24 +190,59 @@ describe("offline move queue ordering and compatibility", () => {
     const other = moveAction(PLANT_2, LOC_A, LOC_C);
 
     await enqueueOutboxEntry(
-      newActionEntry(SCOPE, { key: "key-ab-0000000001", action: ab, label: "Plant 1", destinationLabel: "Greenhouse" }, clock),
+      newActionEntry(
+        SCOPE,
+        {
+          key: "key-ab-0000000001",
+          action: ab,
+          label: "Plant 1",
+          destinationLabel: "Greenhouse",
+        },
+        clock,
+      ),
     );
     await enqueueOutboxEntry(
-      newActionEntry(SCOPE, { key: "key-bc-0000000002", action: bc, label: "Plant 1", destinationLabel: "Balcony" }, clock + 10),
+      newActionEntry(
+        SCOPE,
+        {
+          key: "key-bc-0000000002",
+          action: bc,
+          label: "Plant 1",
+          destinationLabel: "Balcony",
+        },
+        clock + 10,
+      ),
     );
     await enqueueOutboxEntry(
-      newActionEntry(SCOPE, { key: "key-p2-0000000003", action: other, label: "Plant 2", destinationLabel: "Balcony" }, clock + 20),
+      newActionEntry(
+        SCOPE,
+        {
+          key: "key-p2-0000000003",
+          action: other,
+          label: "Plant 2",
+          destinationLabel: "Balcony",
+        },
+        clock + 20,
+      ),
     );
 
     const sentKeys: string[] = [];
     let failAb = true;
-    api.submit.mockImplementation((payload: OfflineActionRequest, key: string) => {
-      sentKeys.push(key);
-      if (key === "key-ab-0000000001" && failAb) {
-        return Promise.reject(new ApiError(503, null, { detail: { code: "try_again", message: "Busy" } }));
-      }
-      return Promise.resolve(appliedMoveResponse(key, payload.action as MoveAction));
-    });
+    api.submit.mockImplementation(
+      (payload: OfflineActionRequest, key: string) => {
+        sentKeys.push(key);
+        if (key === "key-ab-0000000001" && failAb) {
+          return Promise.reject(
+            new ApiError(503, null, {
+              detail: { code: "try_again", message: "Busy" },
+            }),
+          );
+        }
+        return Promise.resolve(
+          appliedMoveResponse(key, payload.action as MoveAction),
+        );
+      },
+    );
 
     // Pass 1: A->B gets 503 -> B->C MUST NOT be sent, but independent Plant 2 IS sent!
     await flushFieldOutbox(flushOptions(now));
@@ -225,10 +272,26 @@ describe("offline move queue ordering and compatibility", () => {
   it("flags B->C as needs_attention when A->B is refused", async () => {
     const clock = 1_700_000_000_000;
     await enqueueOutboxEntry(
-      newActionEntry(SCOPE, { key: "key-ab-0000000001", action: moveAction(PLANT_1, LOC_A, LOC_B), label: "Plant 1" }, clock),
+      newActionEntry(
+        SCOPE,
+        {
+          key: "key-ab-0000000001",
+          action: moveAction(PLANT_1, LOC_A, LOC_B),
+          label: "Plant 1",
+        },
+        clock,
+      ),
     );
     await enqueueOutboxEntry(
-      newActionEntry(SCOPE, { key: "key-bc-0000000002", action: moveAction(PLANT_1, LOC_B, LOC_C), label: "Plant 1" }, clock + 10),
+      newActionEntry(
+        SCOPE,
+        {
+          key: "key-bc-0000000002",
+          action: moveAction(PLANT_1, LOC_B, LOC_C),
+          label: "Plant 1",
+        },
+        clock + 10,
+      ),
     );
 
     api.submit.mockRejectedValueOnce(
@@ -263,10 +326,26 @@ describe("offline move queue ordering and compatibility", () => {
   it("flags B->C when the user discards A->B", async () => {
     const clock = 1_700_000_000_000;
     await enqueueOutboxEntry(
-      newActionEntry(SCOPE, { key: "key-ab-0000000001", action: moveAction(PLANT_1, LOC_A, LOC_B), label: "Plant 1" }, clock),
+      newActionEntry(
+        SCOPE,
+        {
+          key: "key-ab-0000000001",
+          action: moveAction(PLANT_1, LOC_A, LOC_B),
+          label: "Plant 1",
+        },
+        clock,
+      ),
     );
     await enqueueOutboxEntry(
-      newActionEntry(SCOPE, { key: "key-bc-0000000002", action: moveAction(PLANT_1, LOC_B, LOC_C), label: "Plant 1" }, clock + 10),
+      newActionEntry(
+        SCOPE,
+        {
+          key: "key-bc-0000000002",
+          action: moveAction(PLANT_1, LOC_B, LOC_C),
+          label: "Plant 1",
+        },
+        clock + 10,
+      ),
     );
 
     const { auth } = await acquireTestAuth();
@@ -282,7 +361,9 @@ describe("offline move queue ordering and compatibility", () => {
       return null;
     }
     render(
-      <AuthContext value={{ ...auth, state: { status: "offline", session: annSession } }}>
+      <AuthContext
+        value={{ ...auth, state: { status: "offline", session: annSession } }}
+      >
         <FieldOutboxProvider>
           <Probe />
         </FieldOutboxProvider>
@@ -292,7 +373,9 @@ describe("offline move queue ordering and compatibility", () => {
       expect(outboxRef?.entries.length).toBe(2);
     });
     await act(async () => {
-      expect(await outboxRef?.discardAction("key-ab-0000000001", false)).toBe("done");
+      expect(await outboxRef?.discardAction("key-ab-0000000001", false)).toBe(
+        "done",
+      );
     });
     const second = await getOutboxEntry("key-bc-0000000002");
     expect(second?.status).toBe("needs_attention");
@@ -303,13 +386,19 @@ describe("offline move queue ordering and compatibility", () => {
     const clock = 1_700_000_000_000;
     const action = moveAction(PLANT_1, LOC_A, LOC_B);
     const stuck: ActionOutboxEntry = {
-      ...newActionEntry(SCOPE, { key: "key-stuck-0000001", action, label: "Plant 1" }, clock),
+      ...newActionEntry(
+        SCOPE,
+        { key: "key-stuck-0000001", action, label: "Plant 1" },
+        clock,
+      ),
       status: "sending",
       attempted: true,
       heldUntil: clock - 1000,
     };
     await enqueueOutboxEntry(stuck);
-    api.submit.mockResolvedValueOnce(appliedMoveResponse("key-stuck-0000001", action));
+    api.submit.mockResolvedValueOnce(
+      appliedMoveResponse("key-stuck-0000001", action),
+    );
 
     await flushFieldOutbox(flushOptions(() => clock + 30_000));
     expect(api.submit).toHaveBeenCalledWith(
@@ -338,7 +427,11 @@ describe("offline move queue ordering and compatibility", () => {
           type: "journal_entry",
           target_kind: "plant",
           target_id: PLANT_1,
-          event: { kind: "observation", occurred_on: DAY, notes: "beta.19 note" },
+          event: {
+            kind: "observation",
+            occurred_on: DAY,
+            notes: "beta.19 note",
+          },
         },
       },
       label: "Hoya",
@@ -354,7 +447,15 @@ describe("offline move queue ordering and compatibility", () => {
     };
     await enqueueOutboxEntry(beta19Entry);
     await enqueueOutboxEntry(
-      newActionEntry(SCOPE, { key: "key-move-old-0001", action: moveAction(PLANT_1, LOC_A, LOC_B), label: "Hoya" }, clock + 10),
+      newActionEntry(
+        SCOPE,
+        {
+          key: "key-move-old-0001",
+          action: moveAction(PLANT_1, LOC_A, LOC_B),
+          label: "Hoya",
+        },
+        clock + 10,
+      ),
     );
 
     api.submit.mockResolvedValueOnce({
@@ -381,11 +482,24 @@ describe("offline move queue ordering and compatibility", () => {
   it("queues B->C instead of sending directly when A->B is already waiting", async () => {
     const clock = 1_700_000_000_000;
     await enqueueOutboxEntry(
-      newActionEntry(SCOPE, { key: "key-ab-0000000001", action: moveAction(PLANT_1, LOC_A, LOC_B), label: "Plant 1" }, clock),
+      newActionEntry(
+        SCOPE,
+        {
+          key: "key-ab-0000000001",
+          action: moveAction(PLANT_1, LOC_A, LOC_B),
+          label: "Plant 1",
+        },
+        clock,
+      ),
     );
     const saved = await saveAction(
       SCOPE,
-      { key: "key-bc-0000000002", action: moveAction(PLANT_1, LOC_B, LOC_C), label: "Plant 1", destinationLabel: "Balcony" },
+      {
+        key: "key-bc-0000000002",
+        action: moveAction(PLANT_1, LOC_B, LOC_C),
+        label: "Plant 1",
+        destinationLabel: "Balcony",
+      },
       { csrfToken: "csrf", capability, onUnauthorized: vi.fn() },
     );
     expect(saved.status).toBe("waiting");
@@ -441,10 +555,14 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
       </AuthContext>,
     );
 
-    const picker = await screen.findByRole("combobox", { name: /Target Location/i });
+    const picker = await screen.findByRole("combobox", {
+      name: /Target Location/i,
+    });
     fireEvent.click(picker);
     fireEvent.click(await screen.findByRole("option", { name: "Greenhouse" }));
-    expect(await screen.findByText(/The server checks each item's place/i)).toBeTruthy();
+    expect(
+      await screen.findByText(/The server checks each item's place/i),
+    ).toBeTruthy();
 
     const applyButton = screen.getByRole("button", { name: /Apply move/i });
     fireEvent.click(applyButton);
@@ -518,7 +636,15 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
       <AuthContext value={auth}>
         <FieldOutboxProvider>
           <MoveDialog
-            targets={[{ kind: "plant", id: PLANT_1, label: "Hoya", locationId: LOC_A, locationLabel: "Terrace" }]}
+            targets={[
+              {
+                kind: "plant",
+                id: PLANT_1,
+                label: "Hoya",
+                locationId: LOC_A,
+                locationLabel: "Terrace",
+              },
+            ]}
             onDone={vi.fn()}
           />
         </FieldOutboxProvider>
@@ -528,7 +654,9 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
     const picker = await screen.findByLabelText(/Target Location/i);
     fireEvent.change(picker, { target: { value: LOC_B } });
     fireEvent.click(screen.getByRole("button", { name: /Preview move/i }));
-    const applyButton = await screen.findByRole("button", { name: /Apply move \(1\)/i });
+    const applyButton = await screen.findByRole("button", {
+      name: /Apply move \(1\)/i,
+    });
     fireEvent.click(applyButton);
 
     await waitFor(() => {
@@ -588,7 +716,11 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
       <AuthContext value={auth}>
         <FieldOutboxProvider>
           <ul>
-            <ActionEntryCard entry={entry} status="Needs attention" canSend={true} />
+            <ActionEntryCard
+              entry={entry}
+              status="Needs attention"
+              canSend={true}
+            />
           </ul>
         </FieldOutboxProvider>
       </AuthContext>,
@@ -648,25 +780,43 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
     };
     await enqueueOutboxEntry(entry);
     api.submit.mockResolvedValueOnce(
-      appliedMoveResponse("new-key", moveAction(PLANT_1, LOC_A, LOC_C), "Balcony"),
+      appliedMoveResponse(
+        "new-key",
+        moveAction(PLANT_1, LOC_A, LOC_C),
+        "Balcony",
+      ),
     );
 
     render(
       <AuthContext value={auth}>
         <FieldOutboxProvider>
           <ul>
-            <ActionEntryCard entry={entry} status="Needs attention" canSend={true} />
+            <ActionEntryCard
+              entry={entry}
+              status="Needs attention"
+              canSend={true}
+            />
           </ul>
         </FieldOutboxProvider>
       </AuthContext>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Choose another location/i }));
-    const locDialog = await screen.findByRole("dialog", { name: /Choose another location/i });
-    const picker = await within(locDialog).findByRole("combobox", { name: /Choose another location/i });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Choose another location/i }),
+    );
+    const locDialog = await screen.findByRole("dialog", {
+      name: /Choose another location/i,
+    });
+    const picker = await within(locDialog).findByRole("combobox", {
+      name: /Choose another location/i,
+    });
     fireEvent.click(picker);
-    fireEvent.click(await within(locDialog).findByRole("option", { name: "Balcony" }));
-    fireEvent.click(within(locDialog).getByRole("button", { name: /Move here/i }));
+    fireEvent.click(
+      await within(locDialog).findByRole("option", { name: "Balcony" }),
+    );
+    fireEvent.click(
+      within(locDialog).getByRole("button", { name: /Move here/i }),
+    );
 
     await waitFor(() => {
       expect(api.submit).toHaveBeenCalledTimes(1);
@@ -770,7 +920,11 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
       <AuthContext value={auth}>
         <FieldOutboxProvider>
           <ul>
-            <ActionEntryCard entry={entry} status="Needs attention" canSend={true} />
+            <ActionEntryCard
+              entry={entry}
+              status="Needs attention"
+              canSend={true}
+            />
           </ul>
         </FieldOutboxProvider>
       </AuthContext>,

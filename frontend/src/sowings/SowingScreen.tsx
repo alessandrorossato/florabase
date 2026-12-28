@@ -2568,35 +2568,35 @@ export function SowingScreen({
                   locationLabel: effective.locationLabel,
                 },
               ]}
-          onDone={(result) => {
-            setMoveOpen(false);
-            if (!result) return;
-            const id = selected.id;
-            void getSowing(id, capability)
-              .then((sowing) => {
-                setDetail({ status: "ready", sowing });
-                setForm((current) => ({
-                  ...current,
-                  locationId: sowing.location_id ?? "",
-                }));
-                setCollection((current) =>
-                  current.status === "ready"
-                    ? {
-                        ...current,
-                        sowings: current.sowings.map((value) =>
-                          value.id === id ? sowing : value,
-                        ),
-                      }
-                    : current,
-                );
-              })
-              .catch((failure: unknown) => {
-                if (isExpectedAuthCancellation(failure)) return;
-                if (failure instanceof ApiError && failure.status === 401)
-                  sessionExpired();
-              });
-          }}
-        />
+              onDone={(result) => {
+                setMoveOpen(false);
+                if (!result) return;
+                const id = selected.id;
+                void getSowing(id, capability)
+                  .then((sowing) => {
+                    setDetail({ status: "ready", sowing });
+                    setForm((current) => ({
+                      ...current,
+                      locationId: sowing.location_id ?? "",
+                    }));
+                    setCollection((current) =>
+                      current.status === "ready"
+                        ? {
+                            ...current,
+                            sowings: current.sowings.map((value) =>
+                              value.id === id ? sowing : value,
+                            ),
+                          }
+                        : current,
+                    );
+                  })
+                  .catch((failure: unknown) => {
+                    if (isExpectedAuthCancellation(failure)) return;
+                    if (failure instanceof ApiError && failure.status === 401)
+                      sessionExpired();
+                  });
+              }}
+            />
           );
         })()}
     </section>

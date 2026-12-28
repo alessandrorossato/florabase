@@ -3331,30 +3331,33 @@ export function SeedLotScreen({
                       locationLabel: effective.locationLabel,
                     },
                   ]}
-              onDone={(result) => {
-                setMoveOpen(false);
-                if (!result) return;
-                void listSeedLots(capability)
-                  .then((lots) => {
-                    setInventory({ status: "ready", lots });
-                    const refreshed = lots.find(
-                      (item) => item.id === selected.id,
-                    );
-                    if (refreshed) {
-                      setForm((current) => ({
-                        ...current,
-                        locationId: refreshed.location_id ?? "",
-                      }));
-                    }
-                  })
-                  .catch((failure: unknown) => {
-                    if (isExpectedAuthCancellation(failure)) return;
-                    if (failure instanceof ApiError && failure.status === 401)
-                      auth.sessionExpired();
-                    else setInventory(keepAfterFailedRead);
-                  });
-              }}
-            />
+                  onDone={(result) => {
+                    setMoveOpen(false);
+                    if (!result) return;
+                    void listSeedLots(capability)
+                      .then((lots) => {
+                        setInventory({ status: "ready", lots });
+                        const refreshed = lots.find(
+                          (item) => item.id === selected.id,
+                        );
+                        if (refreshed) {
+                          setForm((current) => ({
+                            ...current,
+                            locationId: refreshed.location_id ?? "",
+                          }));
+                        }
+                      })
+                      .catch((failure: unknown) => {
+                        if (isExpectedAuthCancellation(failure)) return;
+                        if (
+                          failure instanceof ApiError &&
+                          failure.status === 401
+                        )
+                          auth.sessionExpired();
+                        else setInventory(keepAfterFailedRead);
+                      });
+                  }}
+                />
               );
             })()}
           {reidentifyOpen && selected && (

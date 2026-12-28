@@ -50,13 +50,7 @@ export function RecordLocationLink({
 }
 
 /** Inline badge for directory rows when a record has a move waiting to send. */
-export function WaitingMoveBadge({
-  kind,
-  id,
-}: {
-  kind: MoveKind;
-  id: string;
-}) {
+export function WaitingMoveBadge({ kind, id }: { kind: MoveKind; id: string }) {
   const waitingMoves = useWaitingMoves();
   const pending = waitingMoves.get(`${kind}:${id}`);
   if (pending?.status !== "waiting") return null;

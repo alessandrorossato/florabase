@@ -349,13 +349,8 @@ export async function flushFieldOutbox(
       const blockedMoveRecords = new Set<string>();
       const refusedMoveRecords = new Set<string>();
 
-      const flagDependentMoves = async (
-        source: OutboxEntry,
-      ): Promise<void> => {
-        if (
-          source.kind !== "action" ||
-          source.payload.action.type !== "move"
-        ) {
+      const flagDependentMoves = async (source: OutboxEntry): Promise<void> => {
+        if (source.kind !== "action" || source.payload.action.type !== "move") {
           return;
         }
         const dependents = dependentLaterMoves(

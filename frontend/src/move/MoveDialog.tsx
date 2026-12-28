@@ -78,8 +78,11 @@ export function MoveDialog({
   const saveMaterialAction = useMaterialActionSaver();
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
-  const allLocationsKnown = targets.every((row) => row.locationId !== undefined);
-  const offlineMode = lookOnly && saveMaterialAction !== null && allLocationsKnown;
+  const allLocationsKnown = targets.every(
+    (row) => row.locationId !== undefined,
+  );
+  const offlineMode =
+    lookOnly && saveMaterialAction !== null && allLocationsKnown;
   const [actionKey, setActionKey] = useState(newIdempotencyKey);
   const dateId = useId();
   const reasonId = useId();
@@ -166,7 +169,9 @@ export function MoveDialog({
         message: `${row.label}${row.message ? `: ${row.message}` : t("moveDialog.changedSincePreview")}`,
       })),
       ...(detail?.records ?? [])
-        .filter((row) => row.status !== "moved" && row.status !== "already_there")
+        .filter(
+          (row) => row.status !== "moved" && row.status !== "already_there",
+        )
         .map((row) => ({
           field: null,
           message:
@@ -311,9 +316,7 @@ export function MoveDialog({
     setBusy("apply");
     void saveMaterialAction({
       key: actionKey,
-      label: actionLabel(
-        targets.map((row) => row.label ?? NOUN[row.kind]),
-      ),
+      label: actionLabel(targets.map((row) => row.label ?? NOUN[row.kind])),
       destinationLabel: chosenChoice.label,
       action: {
         type: "move",
@@ -440,7 +443,10 @@ export function MoveDialog({
           pending={busy !== null}
           onSubmit={(event) => {
             event.preventDefault();
-            if (busy || !check(event.currentTarget, offlineMode || preview !== null))
+            if (
+              busy ||
+              !check(event.currentTarget, offlineMode || preview !== null)
+            )
               return;
             if (offlineMode) {
               if (occurredOn) applyOffline(occurredOn);
@@ -590,8 +596,7 @@ export function MoveDialog({
                     <strong>{row.label ?? NOUN[row.kind]}</strong>
                     <small>{NOUN[row.kind]}</small>
                     <span>
-                      {row.locationLabel ??
-                        t("moveDialog.locationNotRecorded")}{" "}
+                      {row.locationLabel ?? t("moveDialog.locationNotRecorded")}{" "}
                       → {chosenChoice.label}
                     </span>
                   </li>

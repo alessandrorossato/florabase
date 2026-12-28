@@ -471,7 +471,8 @@ export function LotPage({
                 {
                   kind: "vegetative_lot",
                   id: lot.id,
-                  label: lot.label ?? t("cuttingDetails.unlabelledVegetativeLot"),
+                  label:
+                    lot.label ?? t("cuttingDetails.unlabelledVegetativeLot"),
                   locationId: effective.locationId,
                   locationLabel: effective.locationLabel,
                 },
