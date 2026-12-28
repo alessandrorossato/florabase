@@ -3581,6 +3581,10 @@ export function PlantScreen({
             <LinkedAcquisition
               kind={selected.kind === "plant" ? "plant" : "plant_group"}
               recordId={selected.value.id}
+              recordLabel={
+                selected.value.label ??
+                selected.value.botanical_identity.display_label
+              }
               acquisition={selected.value.acquisition}
               disabled={pending}
               onChanged={() => {

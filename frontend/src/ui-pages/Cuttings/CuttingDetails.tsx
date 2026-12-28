@@ -1265,6 +1265,7 @@ function LotEditDialog({
         <LinkedAcquisition
           kind="vegetative_lot"
           recordId={lot.id}
+          recordLabel={lot.label ?? undefined}
           acquisition={lot.acquisition}
           onChanged={refresh}
         />

@@ -2572,6 +2572,9 @@ export function SeedLotScreen({
           <LinkedAcquisition
             kind="seed_lot"
             recordId={selected.id}
+            recordLabel={
+              selected.label ?? selected.botanical_identity.display_label
+            }
             acquisition={selected.acquisition}
             disabled={pending}
             onChanged={() => {

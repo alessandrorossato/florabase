@@ -62,6 +62,7 @@ describe("English message catalogs", () => {
     // Every verb use is listed by file:key; any other "record(s)" is a noun and fails.
     // Noun uses name the concrete object, or "item" on truly mixed lists.
     const verbUses = new Set([
+      "acquisitions:acquisitionForm.intro",
       "botanicalIdentities:botanicalIdentityScreen.createOrRecordFor",
       "botanicalIdentities:botanicalIdentityScreen.recordHarvest",
       "botanicalIdentities:botanicalIdentityScreen.recordHarvestFor",

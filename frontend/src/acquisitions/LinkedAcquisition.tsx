@@ -9,7 +9,7 @@ import {
  * parent shows its ancestor's acquisition read-only; a directly acquired record can link,
  * change or unlink its own.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   ApiError,
   activeCsrfToken,
@@ -18,9 +18,12 @@ import {
 import { useAuth } from "../auth/context";
 import { TaskDialog } from "../components/TaskDialog";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
+import { AcquisitionFormDialog } from "./AcquisitionFormDialog";
 import {
   accessionLabel,
   acquisitionHref,
+  acquisitionSubtitle,
+  acquisitionTitle,
   linkMaterial,
   listAcquisitions,
   materialHref,
@@ -87,23 +90,34 @@ function errorMessage(failure: unknown, fallback: string): string {
   return fallback;
 }
 
+const defaultRecordLabels: Record<MaterialKind, string> = {
+  plant: t("acquisitionsScreen.plant"),
+  plant_group: t("acquisitionsScreen.plantGroup"),
+  seed_lot: t("acquisitionsScreen.seedLot"),
+  vegetative_lot: t("acquisitionsScreen.cuttingsLot"),
+};
+
 /** Edit-form row: the linked acquisition with "Change…" and "Unlink". */
 export function LinkedAcquisition({
   kind,
   recordId,
+  recordLabel,
   acquisition,
   disabled = false,
   onChanged,
 }: {
   kind: MaterialKind;
   recordId: string;
+  recordLabel?: string;
   acquisition: MaterialAcquisition | null | undefined;
   disabled?: boolean;
   onChanged: () => void;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [choosing, setChoosing] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -153,6 +167,7 @@ export function LinkedAcquisition({
       </p>
       <div className="linked-acquisition__actions">
         <button
+          ref={triggerRef}
           type="button"
           className="button--secondary"
           disabled={disabled || busy}
@@ -179,6 +194,11 @@ export function LinkedAcquisition({
       {choosing && (
         <ChooseAcquisitionDialog
           current={acquisition?.id ?? ""}
+          returnFocusTo={triggerRef}
+          onCreateNew={() => {
+            setChoosing(false);
+            setCreating(true);
+          }}
           onCancel={() => {
             setChoosing(false);
           }}
@@ -198,6 +218,27 @@ export function LinkedAcquisition({
           }}
         />
       )}
+      {creating && (
+        <AcquisitionFormDialog
+          title={t("acquisitionsScreen.newAcquisition")}
+          initialMaterial={{
+            kind,
+            id: recordId,
+            label:
+              recordLabel && recordLabel.trim().length > 0
+                ? recordLabel.trim()
+                : defaultRecordLabels[kind],
+          }}
+          returnFocusTo={triggerRef}
+          onCancel={() => {
+            setCreating(false);
+          }}
+          onSaved={() => {
+            setCreating(false);
+            onChanged();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -206,10 +247,14 @@ export function ChooseAcquisitionDialog({
   current,
   onChoose,
   onCancel,
+  onCreateNew,
+  returnFocusTo,
 }: {
   current: string;
   onChoose: (acquisitionId: string) => Promise<void>;
   onCancel: () => void;
+  onCreateNew?: () => void;
+  returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
@@ -240,6 +285,7 @@ export function ChooseAcquisitionDialog({
     <TaskDialog
       title={t("linkedAcquisition.chooseAnAcquisition")}
       dismissOnBackdrop
+      returnFocusTo={returnFocusTo}
       onClose={() => {
         if (!busy) onCancel();
       }}
@@ -303,22 +349,26 @@ export function ChooseAcquisitionDialog({
             onChange={setValue}
             choices={choices.map((item) => ({
               id: item.id,
-              label: accessionLabel(item),
-              description: item.collector ?? undefined,
+              label: acquisitionTitle(item),
+              description: acquisitionSubtitle(item),
             }))}
-            help={
-              <>
-                {t.rich(
-                  "linkedAcquisition.createAcquisitionsOnTheAcquisitions",
-                  { a: (chunks) => <a href="#/acquisitions">{chunks}</a> },
-                )}
-              </>
-            }
           />
         ) : loadFailed ? (
           <p role="alert">{t("linkedAcquisition.couldNotLoadAcquisitions")}</p>
         ) : (
           <p role="status">{t("linkedAcquisition.loadingAcquisitions")}</p>
+        )}
+        {onCreateNew && (
+          <div className="linked-acquisition__actions">
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={busy}
+              onClick={onCreateNew}
+            >
+              {t("linkedAcquisition.newAcquisition")}
+            </button>
+          </div>
         )}
       </FormLayout>
     </TaskDialog>

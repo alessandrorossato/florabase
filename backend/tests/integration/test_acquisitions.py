@@ -19,6 +19,7 @@ from florabase.acquisitions.model import AccessionSequence, Acquisition
 from florabase.acquisitions.schemas import AcquisitionCreate, AcquisitionUpdate
 from florabase.application_settings.model import ApplicationSettings
 from florabase.botanical_identities.model import BotanicalIdentity
+from florabase.botanical_identities.schemas import format_identity_display_label
 from florabase.core.config import get_settings
 from florabase.crosses import service as crosses
 from florabase.crosses.schemas import CrossCreate
@@ -61,7 +62,9 @@ def _plant(db: Session, identity: BotanicalIdentity, label: str, **origin: Any) 
     return plant
 
 
-def _seed_lot(db: Session, identity: BotanicalIdentity, label: str, **origin: Any) -> SeedLot:
+def _seed_lot(
+    db: Session, identity: BotanicalIdentity, label: str | None, **origin: Any
+) -> SeedLot:
     lot = SeedLot(
         botanical_identity_id=identity.id,
         label=label,
@@ -469,6 +472,25 @@ def test_acceptance_wild_seed_lot_sow_and_inherit_through_api(
     assert by_collector.json()["total"] == 1
 
 
+def test_list_summaries_use_identity_label_for_unlabelled_material(db: Session) -> None:
+    identity = _identity(db)
+    unlabelled = _seed_lot(db, identity, None)
+    named = _seed_lot(db, identity, "Okra Burgundy")
+    acquisition = _acquisition(db, accession_number="SUM-1")
+    service.link(db, acquisition.id, "seed_lot", unlabelled.id)
+    service.link(db, acquisition.id, "seed_lot", named.id)
+    db.commit()
+    row = service.list_acquisitions(
+        db, query="SUM-1", provenance_type=None, offset=0, limit=10
+    ).items[0]
+    assert row.material_count == 2
+    assert row.material_counts == {"seed_lot": 2}
+    assert row.material_names == [
+        format_identity_display_label(identity.scientific_name, identity.cultivar_name),
+        "Okra Burgundy",
+    ]
+
+
 def test_acceptance_link_materials_and_refusals_through_api(
     db: Session, authenticated_browser: tuple[str, str]
 ) -> None:
@@ -500,11 +522,17 @@ def test_acceptance_link_materials_and_refusals_through_api(
         assert linked.status_code == 200, linked.text
     detail = request("GET", f"/api/v1/acquisitions/{acquisition_id}", browser=authenticated_browser)
     assert detail.json()["material_count"] == 3
+    assert detail.json()["material_counts"] == {"plant": 2, "vegetative_lot": 1}
+    assert detail.json()["material_names"] == ["First", "Second"]
     assert {item["id"] for item in detail.json()["materials"]} == {
         str(first.id),
         str(second.id),
         str(cuttings.id),
     }
+    listed = request("GET", "/api/v1/acquisitions?limit=100", browser=authenticated_browser).json()
+    row = next(item for item in listed["items"] if item["id"] == acquisition_id)
+    assert row["material_counts"] == {"plant": 2, "vegetative_lot": 1}
+    assert row["material_names"] == ["First", "Second"]
     refused = request(
         "DELETE",
         f"/api/v1/acquisitions/{acquisition_id}",

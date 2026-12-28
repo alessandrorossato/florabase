@@ -1242,9 +1242,16 @@ test("ACQUISITION-001 an optional accession on Bought records a U acquisition", 
   await chooseReference(user, "Botanical identity", "Clitoria ternatea");
   await openSection(user, "Acquisition");
   await user.click(screen.getByRole("radio", { name: "Bought" }));
+  const accessionDetails = screen
+    .getByText("Accession details")
+    .closest("details");
+  if (!accessionDetails) throw new Error("Expected Accession details");
   await user.click(screen.getByText("Accession details"));
   expect(await screen.findByPlaceholderText("Next: 2026-0003")).toBeVisible();
-  await user.selectOptions(screen.getByLabelText("ITF2 provenance type"), "U");
+  await user.selectOptions(
+    within(accessionDetails).getByLabelText("Origin"),
+    "U",
+  );
   await openSection(user, "Seed details");
   await user.click(screen.getByRole("button", { name: "Add seed lot" }));
   await screen.findByText("Seed lot was added to the collection.");

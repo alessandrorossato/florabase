@@ -2,7 +2,14 @@
  * New or edited acquisition. It opens with where the material came from, and the ITF2 type is
  * read from that answer; the terms of a botanic garden wait at the end.
  */
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type RefObject,
+  type SyntheticEvent,
+} from "react";
 import {
   ApiError,
   activeCsrfToken,
@@ -24,6 +31,8 @@ import {
   createAcquisition,
   linkMaterial,
   previewAccession,
+  provenanceTypeLabels,
+  provenanceTypes,
   updateAcquisition,
   type AcquisitionCreate,
   type AcquisitionDetail,
@@ -35,26 +44,35 @@ import { getT } from "../i18n";
 import { acquisitionsCatalog } from "../i18n/catalogs/acquisitions";
 const t = getT(acquisitionsCatalog);
 
-const answers: { type: ProvenanceType; label: string }[] = [
-  { type: "W", label: t("acquisitionForm.wild") },
-  { type: "Z", label: t("acquisitionForm.wildPropagated") },
-  { type: "G", label: t("acquisitionForm.garden") },
-  { type: "U", label: t("acquisitionForm.unknown") },
-];
+function linkFailureDetail(failure: unknown): string | null {
+  if (failure instanceof ApiError) {
+    const detail = (failure.body as { detail?: { message?: unknown } } | null)
+      ?.detail;
+    if (detail && typeof detail.message === "string" && detail.message.trim())
+      return detail.message.trim();
+  }
+  return null;
+}
 
 export function AcquisitionFormDialog({
   title,
   initial,
+  initialMaterial,
+  returnFocusTo,
   onSaved,
   onCancel,
 }: {
   title: string;
   initial?: AcquisitionDetail;
+  initialMaterial?: PickedMaterial;
+  returnFocusTo?: RefObject<HTMLElement | null>;
   onSaved: (saved: AcquisitionDetail) => void;
   onCancel: () => void;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
+  const demoReadOnly =
+    auth.state.status === "authenticated" && auth.state.session.demo_readonly;
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FormError[]>([]);
@@ -62,7 +80,9 @@ export function AcquisitionFormDialog({
   const [type, setType] = useState<ProvenanceType>(
     initial?.provenance_type ?? "U",
   );
-  const [chosen, setChosen] = useState<PickedMaterial[]>([]);
+  const [chosen, setChosen] = useState<PickedMaterial[]>(() =>
+    initialMaterial ? [initialMaterial] : [],
+  );
   const [adding, setAdding] = useState(false);
   const [edited, setEdited] = useState(false);
   // Created here while a link still failed: saving again updates it, never adds a second one.
@@ -120,12 +140,14 @@ export function AcquisitionFormDialog({
           (failure instanceof ApiError && failure.status === 401)
         )
           throw failure;
+        const serverDetail = linkFailureDetail(failure);
+        const base = t("acquisitionForm.savedButNotLinked", {
+          label: item.label,
+        });
         setErrors([
           {
             field: null,
-            message: t("acquisitionForm.savedButNotLinked", {
-              label: item.label,
-            }),
+            message: serverDetail ? `${base} ${serverDetail}` : base,
           },
         ]);
         return;
@@ -184,7 +206,7 @@ export function AcquisitionFormDialog({
 
   const { dismiss, discardDialog } = useFormDismissal({
     busy,
-    isDirty: () => edited || chosen.length > 0,
+    isDirty: () => edited,
     onClose: () => {
       // Already saved: leaving shows it instead of hiding that it exists.
       if (created.current) onSaved(created.current);
@@ -192,9 +214,32 @@ export function AcquisitionFormDialog({
     },
   });
 
+  const accessionHelp = next
+    ? demoReadOnly
+      ? t("acquisitionForm.accessionHelpNext", { next })
+      : t.rich("acquisitionForm.accessionHelpNextSettings", {
+          next,
+          a: (chunks) => <a href="#/recording-defaults">{chunks}</a>,
+        })
+    : demoReadOnly
+      ? t("acquisitionForm.accessionHelp")
+      : t.rich("acquisitionForm.accessionHelpSettings", {
+          a: (chunks) => <a href="#/recording-defaults">{chunks}</a>,
+        });
+
   return (
     <>
-      <TaskDialog title={title} dismissOnBackdrop onClose={dismiss}>
+      <TaskDialog
+        title={title}
+        className="acquisition-dialog"
+        dismissOnBackdrop
+        returnFocusTo={returnFocusTo}
+        onClose={dismiss}
+      >
+        <header className="acquisition-dialog__header">
+          <h2>{title}</h2>
+          <p>{t("acquisitionForm.intro")}</p>
+        </header>
         <FormLayout
           className="acquisition-form"
           onChangeCapture={() => {
@@ -203,12 +248,6 @@ export function AcquisitionFormDialog({
           onSubmit={submit}
           errors={errors}
           pending={busy}
-          header={
-            <>
-              <h2>{title}</h2>
-              <p>{t("acquisitionForm.intro")}</p>
-            </>
-          }
           cancel={
             <button
               type="button"
@@ -229,21 +268,23 @@ export function AcquisitionFormDialog({
         >
           <fieldset>
             <legend>{t("acquisitionForm.whereFrom")}</legend>
-            {answers.map((answer) => (
-              <label className="checkbox-label" key={answer.type}>
-                <input
-                  type="radio"
-                  name={`${id}-type`}
-                  value={answer.type}
-                  checked={type === answer.type}
-                  disabled={busy}
-                  onChange={() => {
-                    setType(answer.type);
-                  }}
-                />
-                {answer.label}
-              </label>
-            ))}
+            <div className="acquisition-form__answers">
+              {provenanceTypes.map((value) => (
+                <label className="checkbox-label" key={value}>
+                  <input
+                    type="radio"
+                    name={`${id}-type`}
+                    value={value}
+                    checked={type === value}
+                    disabled={busy}
+                    onChange={() => {
+                      setType(value);
+                    }}
+                  />
+                  {provenanceTypeLabels[value]}
+                </label>
+              ))}
+            </div>
           </fieldset>
           {/* Hidden, not removed: what was typed is back if the answer is wild again. A disabled
             group is left out of what is sent. */}
@@ -316,6 +357,7 @@ export function AcquisitionFormDialog({
                           label: item.label,
                         })}
                         onClick={() => {
+                          setEdited(true);
                           setChosen((current) =>
                             current.filter((other) => other !== item),
                           );
@@ -334,6 +376,7 @@ export function AcquisitionFormDialog({
                   value={null}
                   onChange={(item) => {
                     if (!item) return;
+                    setEdited(true);
                     setChosen((current) => [...current, item]);
                     setAdding(false);
                   }}
@@ -386,11 +429,7 @@ export function AcquisitionFormDialog({
               name="accession_number"
               id={`${id}-number`}
               label={t("acquisitionsScreen.accessionNumber")}
-              help={
-                next
-                  ? t("acquisitionForm.accessionHelpNext", { next })
-                  : t("acquisitionForm.accessionHelp")
-              }
+              help={accessionHelp}
             >
               {(control) => (
                 <input
