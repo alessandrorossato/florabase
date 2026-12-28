@@ -1564,10 +1564,10 @@ test("the guided tour finds Record and the workspaces in the rail and in the pho
     }
 });
 
-test("UI-POLISH-010: phone header starts with the decorative Florabase mark", () => {
+test("UI-POLISH-010: phone header ends with the decorative Florabase mark", () => {
   const { container } = renderShell();
-  const brand = container.querySelector(".wb-brand");
-  const mark = brand?.firstElementChild;
+  const bar = container.querySelector(".wb-mobilebar");
+  const mark = bar?.lastElementChild;
   expect(mark?.tagName).toBe("IMG");
   expect(mark).toHaveClass("wb-mobile-mark");
   expect(mark).toHaveAttribute("src", "/icons/florabase-192.png");
@@ -1575,7 +1575,7 @@ test("UI-POLISH-010: phone header starts with the decorative Florabase mark", ()
   expect(mark).toHaveAttribute("width", "28");
   expect(mark).toHaveAttribute("height", "28");
   expect(mark?.closest("a, button")).toBeNull();
-  expect(mark?.nextElementSibling?.tagName).toBe("A");
-  expect(brand?.querySelector(".wb-mobile-title")).not.toBeNull();
+  expect(mark?.previousElementSibling).toBe(bar?.querySelector(".wb-person"));
+  expect(container.querySelector(".wb-brand .wb-mobile-title")).not.toBeNull();
   expect(container.querySelector(".wb-mobilebar .wb-person")).not.toBeNull();
 });
