@@ -36,6 +36,9 @@ to know.
 - **The Schedule is quicker.** Mark an activity done with one tap, then undo it or change its details. Postpone one to
   tomorrow, in three days or next week, postpone all the late ones together, or skip one time of a routine. The week
   and the month also show the dates to expect.
+- **Easier maps on a species page.** On the **Maps** tab the mouse wheel and a trackpad pinch zoom all three maps, and on a
+  computer the tab fits the window. Native and introduced countries are in one list beside the map, which stays
+  available when the map boundaries cannot load.
 
 ### Fixed
 
