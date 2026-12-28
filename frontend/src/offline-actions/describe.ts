@@ -44,13 +44,43 @@ export function entryOf(action: OfflineAction): {
   return null;
 }
 
-export function describeAction({ payload }: ActionOutboxEntry): string {
-  const { action } = payload;
-  const entry = entryOf(action);
-  const line = entry
+export function describeAction(entry: ActionOutboxEntry): string {
+  const { action } = entry.payload;
+  if (action.type === "move") {
+    const items = t("card.moveItems", { count: action.targets.length });
+    const date = formatPartialDate(action.occurred_on);
+    return [
+      entry.destinationLabel
+        ? t("card.moveTo", { place: entry.destinationLabel })
+        : null,
+      t("card.moveSummary", { items, date }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  if (action.type === "sowing_create") {
+    return [
+      entry.destinationLabel
+        ? t("card.moveTo", { place: entry.destinationLabel })
+        : null,
+      action.sowing.sowing_date
+        ? formatPartialDate(action.sowing.sowing_date)
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  if (action.type === "germination_add") {
+    return t("card.germinationCount", {
+      count: action.newly_germinated_count,
+      date: formatPartialDate(dayOf(action.observed_on)),
+    });
+  }
+  const entryLine = entryOf(action);
+  const line = entryLine
     ? t("card.kindAndDate", {
-        kind: eventKindLabels[entry.kind],
-        date: formatPartialDate(entry.occurredOn),
+        kind: eventKindLabels[entryLine.kind],
+        date: formatPartialDate(entryLine.occurredOn),
       })
     : null;
   return [

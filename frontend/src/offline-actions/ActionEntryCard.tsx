@@ -1,5 +1,6 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
+import { useAuth } from "../auth/context";
 import { useAnnounce } from "../components/announcer/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { TaskDialog } from "../components/TaskDialog";
@@ -8,18 +9,25 @@ import { useFieldOutbox } from "../field-capture/outbox/context";
 import type { ActionOutboxEntry } from "../field-capture/outbox/types";
 import { getT } from "../i18n";
 import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
+import { listLocations, type LocationResponse } from "../locations/api";
+import { MOVE_SCOPES } from "../move/api";
 import { hasDateDraft, invalidDateControls } from "../seed-lots/dateControls";
 import type { PartialDate } from "../seed-lots/api";
-import type { OfflineAction } from "./api";
+import { ReferencePicker } from "../seed-lots/ReferencePicker";
+import type { MoveAction, MoveActionRecord, OfflineAction } from "./api";
 import { mayTryAgain } from "./answers";
 import { asJournalEntry, describeAction, entryOf } from "./describe";
+import { blockingEarlierMoves } from "./moveOrder";
 
 const t = getT(offlineActionsCatalog);
 
-const KINDS: Partial<Record<OfflineAction["type"], string>> = {
+const KINDS: Record<OfflineAction["type"], string> = {
   journal_entry: t("card.journalEntry"),
   care: t("card.care"),
   schedule_complete: t("card.completion"),
+  move: t("card.move"),
+  sowing_create: t("card.sowingCreate"),
+  germination_add: t("card.germinationAdd"),
 };
 const SKIPPED = {
   missing: t("card.skippedMissing"),
@@ -156,6 +164,136 @@ function EditDialog({
   );
 }
 
+function ChooseLocationDialog({
+  entry,
+  action,
+  onClose,
+}: {
+  entry: ActionOutboxEntry;
+  action: MoveAction;
+  onClose: () => void;
+}) {
+  const { capability } = useAuth();
+  const { replaceAction } = useFieldOutbox();
+  const [locations, setLocations] = useState<LocationResponse[] | null>(null);
+  const [targetId, setTargetId] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    void listLocations(capability, abort.signal)
+      .then((rows) => {
+        if (!abort.signal.aborted) setLocations(rows);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setError(t("queue.noConnection"));
+      });
+    return () => {
+      abort.abort();
+    };
+  }, [capability]);
+
+  const choices =
+    locations
+      ?.filter(
+        (row) =>
+          !row.retired_at &&
+          action.targets.every((ref) =>
+            row.usage_scopes.includes(MOVE_SCOPES[ref.kind]),
+          ),
+      )
+      .map((row) => ({ id: row.id, label: row.display_path })) ?? [];
+
+  async function save() {
+    if (saving || !targetId) return;
+    const chosen = choices.find((row) => row.id === targetId);
+    setSaving(true);
+    setError("");
+    try {
+      const outcome = await replaceAction(
+        entry.id,
+        { ...action, to_location_id: targetId },
+        { destinationLabel: chosen?.label },
+      );
+      if (outcome === "done") {
+        onClose();
+        return;
+      }
+      setError(
+        t(
+          outcome === "sent"
+            ? "card.sentBefore"
+            : outcome === "gone"
+              ? "card.gone"
+              : "card.unknown",
+        ),
+      );
+      setSaving(false);
+    } catch {
+      setError(t("queue.saveFailed"));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <TaskDialog title={t("card.chooseLocationTitle")} onClose={onClose}>
+      <h2>{t("card.chooseLocationTitle")}</h2>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <ReferencePicker
+          fieldName="target_location_id"
+          label={t("card.chooseAnotherPlace")}
+          value={targetId}
+          choices={choices}
+          disabled={saving || !locations}
+          required
+          onChange={setTargetId}
+        />
+        {error && <p role="alert">{error}</p>}
+        <div className="actions">
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
+            {t("card.cancel")}
+          </button>
+          <button type="submit" disabled={saving || !targetId}>
+            {t("card.chooseLocationSave")}
+          </button>
+        </div>
+      </form>
+    </TaskDialog>
+  );
+}
+
+function describeMoveRecord(record: MoveActionRecord): string | null {
+  if (record.status === "location_changed") {
+    return record.current_location
+      ? t("card.moveChanged", {
+          label: record.label,
+          place: record.current_location,
+        })
+      : t("card.moveChangedUnplaced", { label: record.label });
+  }
+  if (record.status === "missing" || record.status === "inactive") {
+    return t("card.moveNotMoved", {
+      label: record.label,
+      reason: SKIPPED[record.status],
+    });
+  }
+  if (record.status === "already_there") {
+    return t("card.moveAlreadyThere", { label: record.label });
+  }
+  return null;
+}
+
 /** One action on existing records in "Waiting to send" (OFFLINE-ACTIONS-001). */
 export function ActionEntryCard({
   entry,
@@ -168,7 +306,9 @@ export function ActionEntryCard({
 }) {
   const outbox = useFieldOutbox();
   const announce = useAnnounce();
-  const [dialog, setDialog] = useState<"edit" | "discard" | null>(null);
+  const [dialog, setDialog] = useState<
+    "edit" | "discard" | "choose-location" | null
+  >(null);
   const [mayBeSent, setMayBeSent] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -178,7 +318,28 @@ export function ActionEntryCard({
   const code = entry.lastError?.code;
   const journalEntry = refused ? asJournalEntry(action) : null;
   const skipped = entry.result?.skipped ?? [];
+  const moveRows: readonly MoveActionRecord[] =
+    entry.result?.move_records ?? entry.lastError?.records ?? [];
+  const unmovedMoveRows = moveRows.filter((row) => row.status !== "moved");
+  const changedMoveRows = moveRows.filter(
+    (row) => row.status === "location_changed",
+  );
+  const canMoveAnyway =
+    refused &&
+    action.type === "move" &&
+    changedMoveRows.length > 0 &&
+    (code === "move_conflict" || code === "move_partly_applied");
+  const canChooseLocation =
+    refused &&
+    action.type === "move" &&
+    (code === "target_location_gone" ||
+      code === "location_scope_not_supported");
+  const blockedByEarlierMove =
+    action.type === "move" &&
+    blockingEarlierMoves(outbox.entries, action.targets, entry.id).length > 0;
   const details = describeAction(entry);
+  const noteText =
+    written?.notes ?? (action.type === "move" ? action.reason : null);
 
   /** Nothing is changed before it is known whether the server already has it. */
   async function open(next: "edit" | "discard") {
@@ -232,6 +393,61 @@ export function ActionEntryCard({
     }
   }
 
+  async function moveAnyway() {
+    if (busy || action.type !== "move" || changedMoveRows.length === 0) return;
+    setBusy(true);
+    setMessage("");
+    const nextAction: MoveAction = {
+      ...action,
+      targets: changedMoveRows.map((row) => ({
+        kind: row.kind,
+        id: row.id,
+        seen_location_id: row.current_location_id ?? null,
+      })),
+    };
+    const nextLabel =
+      changedMoveRows.length === 1 ? changedMoveRows[0].label : entry.label;
+    try {
+      const outcome =
+        code === "move_partly_applied"
+          ? await outbox.resolvePartialAction(entry.id, {
+              action: nextAction,
+              label: nextLabel,
+              destinationLabel: entry.destinationLabel,
+            })
+          : await outbox.replaceAction(entry.id, nextAction, {
+              label: nextLabel,
+              destinationLabel: entry.destinationLabel,
+            });
+      if (outcome === "sent") announce(t("card.sentBefore"));
+      else if (outcome === "gone") announce(t("card.gone"));
+      else if (outcome === "unknown") setMessage(t("card.unknown"));
+    } catch {
+      setMessage(t("queue.saveFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function leaveMove() {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const outcome =
+        code === "move_partly_applied"
+          ? await outbox.resolvePartialAction(entry.id)
+          : await outbox.discardAction(entry.id, false);
+      if (outcome === "sent") announce(t("card.sentBefore"));
+      else if (outcome === "gone") announce(t("card.gone"));
+      else if (outcome === "unknown") setMessage(t("card.unknown"));
+    } catch {
+      setMessage(t("card.discardFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function copy(notes: string) {
     void navigator.clipboard.writeText(notes).then(
       () => {
@@ -260,8 +476,8 @@ export function ActionEntryCard({
           {entry.label}
         </strong>
         {details && <span className="field-help">{details}</span>}
-        {written?.notes && (
-          <p className="field-capture-draft-card__notes">{written.notes}</p>
+        {noteText && (
+          <p className="field-capture-draft-card__notes">{noteText}</p>
         )}
         {skipped.map((record) => (
           <p key={record.id} className="field-help">
@@ -271,6 +487,14 @@ export function ActionEntryCard({
             })}
           </p>
         ))}
+        {unmovedMoveRows.map((record) => {
+          const line = describeMoveRecord(record);
+          return line ? (
+            <p key={`${record.kind}:${record.id}`} className="field-help">
+              {line}
+            </p>
+          ) : null;
+        })}
       </div>
       {entry.lastError && entry.status !== "sent" && (
         <div
@@ -287,12 +511,48 @@ export function ActionEntryCard({
             <button
               type="button"
               className="button button--secondary"
-              disabled={!canSend}
+              disabled={!canSend || blockedByEarlierMove}
               onClick={() => {
                 void outbox.retryEntry(entry.id);
               }}
             >
               {t("card.tryAgain")}
+            </button>
+          )}
+          {canMoveAnyway && (
+            <>
+              <button
+                type="button"
+                className="button button--primary"
+                disabled={busy}
+                onClick={() => {
+                  void moveAnyway();
+                }}
+              >
+                {t("card.moveAnyway")}
+              </button>
+              <button
+                type="button"
+                className="button button--secondary"
+                disabled={busy}
+                onClick={() => {
+                  void leaveMove();
+                }}
+              >
+                {t("card.leaveIt")}
+              </button>
+            </>
+          )}
+          {canChooseLocation && (
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={busy}
+              onClick={() => {
+                setDialog("choose-location");
+              }}
+            >
+              {t("card.chooseAnotherPlace")}
             </button>
           )}
           {journalEntry && (
@@ -345,21 +605,32 @@ export function ActionEntryCard({
               {t("card.copyNotes")}
             </button>
           )}
-          <button
-            type="button"
-            className="button button--danger"
-            disabled={busy || entry.status === "sending"}
-            onClick={() => {
-              void open("discard");
-            }}
-          >
-            {t("card.discard")}
-          </button>
+          {code !== "move_partly_applied" && (
+            <button
+              type="button"
+              className="button button--danger"
+              disabled={busy || entry.status === "sending"}
+              onClick={() => {
+                void open("discard");
+              }}
+            >
+              {t("card.discard")}
+            </button>
+          )}
         </div>
       )}
       {dialog === "edit" && (
         <EditDialog
           entry={entry}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog === "choose-location" && action.type === "move" && (
+        <ChooseLocationDialog
+          entry={entry}
+          action={action}
           onClose={() => {
             setDialog(null);
           }}
