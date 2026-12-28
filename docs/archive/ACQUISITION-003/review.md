@@ -11,3 +11,7 @@ A subsequent review found that saving a nested acquisition also submitted the en
 The Settings link now asks before leaving an edited acquisition, then uses the record's existing departure guard. Nested form events do not dirty the outer record. A regression reproduced a duplicate discard prompt for edited cutting lots before the fix. Tests cover clean and edited seed lots and cuttings, keeping the acquisition draft and cancelling departure from the seed lot. An empty directory now offers one New acquisition button.
 
 Focused Vitest passed 228 tests across acquisitions, plants, seed lots and cuttings. The 17 acquisition tests passed again after the empty-state fix. TypeScript, ESLint and Prettier passed on the changes. The disposable PostgreSQL acquisition suite passed 16 tests and reported no residual containers, networks or volumes. Browser acceptance and the combined FULL gate remain pending.
+
+Independent review found a separate set of coded origin labels in Record. The selector now shares the acquisition labels and preserves the stored values and Unknown default. The Record, flow state and translation suites passed 31 tests. TypeScript, changed-source ESLint and Prettier passed.
+
+Firefox on the local frontend with synthetic API responses showed one create button on the empty page. The default dialog had no field scrolling at 1440×900, 1366×768 or 390×844. With notes open at 390×844 the fields scrolled by 129 px while the heading and actions stayed inside the viewport. No real phone or persistent UAT was used for this check.

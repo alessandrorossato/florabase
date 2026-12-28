@@ -8,6 +8,7 @@ import {
   type SyntheticEvent,
 } from "react";
 
+import { provenanceTypeLabels, provenanceTypes } from "../acquisitions/api";
 import {
   activeCsrfToken,
   ApiError,
@@ -1268,16 +1269,11 @@ export function AcquireFlow({
                           });
                         }}
                       >
-                        <option value="U">
-                          {t("details.provenanceUnknown")}
-                        </option>
-                        <option value="G">
-                          {t("details.provenanceGarden")}
-                        </option>
-                        <option value="W">{t("details.provenanceWild")}</option>
-                        <option value="Z">
-                          {t("details.provenanceWildDerived")}
-                        </option>
+                        {provenanceTypes.map((type) => (
+                          <option key={type} value={type}>
+                            {provenanceTypeLabels[type]}
+                          </option>
+                        ))}
                       </select>
                     )}
                   </Field>
