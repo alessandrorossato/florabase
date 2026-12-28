@@ -1914,3 +1914,127 @@ def test_enrichment_013_unplaced_wfo_recheck_branches(tmp_path: Path) -> None:
         )
     assert {item.reason_code for item in resp_wfo_only.review_items} == {"wfo_status_unplaced"}
     assert len(resp_wfo_only.review_items) == 2
+
+
+def test_enrichment_013_inactive_sources_do_not_change_other_links(tmp_path: Path) -> None:
+    from florabase.native_range_enrichment import snapshot as wcvp_snapshot
+    from florabase.native_range_enrichment.source import DEFAULT_VERSION, SourceMetadata
+    from florabase.taxonomy.schemas import TaxonomyEvidence
+
+    wfo_path = tmp_path / "wfo.sqlite"
+    taxon_id = "wfo-0000001001"
+    build_wfo_index(
+        wfo_path,
+        [
+            {"ID": ROOT, "scientificName": "Plantae", "authorship": "", "rank": "kingdom"},
+            {
+                "ID": taxon_id,
+                "scientificName": "Ficus carica",
+                "authorship": "L.",
+                "rank": "species",
+            },
+        ],
+        [
+            {"ID": ROOT, "nameID": ROOT, "parentID": CODE},
+            {"ID": taxon_id, "nameID": taxon_id, "parentID": ROOT},
+        ],
+        [],
+        WFO_META,
+    )
+    wfo = WfoSource(wfo_path)
+    now = datetime.now(UTC)
+    identity = SimpleNamespace(
+        id=uuid7(),
+        scientific_name="Ficus carica",
+        cultivar_name=None,
+        common_name=None,
+        updated_at=now,
+    )
+    nodes = wfo.hierarchy([taxon_id])
+    evidence = TaxonomyEvidence(
+        source=wfo.metadata(),
+        taxon=nodes[taxon_id],
+        classification=[nodes[ROOT], nodes[taxon_id]],
+        identity_updated_at=now,
+        identity_scientific_name=identity.scientific_name,
+        identity_cultivar_name=None,
+    ).model_dump(mode="json")
+    link = SimpleNamespace(
+        identity_id=identity.id,
+        external_id=taxon_id,
+        version=uuid7(),
+        evidence=evidence,
+        confirmed_at=now,
+        updated_at=now,
+    )
+    base = dict.fromkeys(wcvp_snapshot.NAMES_FIELDS, "") | {
+        "taxon_rank": "Species",
+        "reviewed": "Y",
+    }
+    metadata = SourceMetadata.for_release(DEFAULT_VERSION, "2026-10-09T14:48:29Z")
+    accepted_path = tmp_path / "accepted.sqlite"
+    wcvp_snapshot.build_index(
+        accepted_path,
+        [
+            base
+            | {
+                "plant_name_id": "1001",
+                "taxon_name": "Ficus carica",
+                "taxon_authors": "L.",
+                "taxon_status": "Accepted",
+                "accepted_plant_name_id": "1001",
+                "powo_id": "powo-1001",
+            }
+        ],
+        [],
+        metadata,
+    )
+    conflict_path = tmp_path / "conflict.sqlite"
+    wcvp_snapshot.build_index(
+        conflict_path,
+        [
+            base
+            | {
+                "plant_name_id": "1001",
+                "taxon_name": "Ficus carica",
+                "taxon_authors": "L.",
+                "taxon_status": "Synonym",
+                "accepted_plant_name_id": "1002",
+                "powo_id": "powo-1001",
+            },
+            base
+            | {
+                "plant_name_id": "1002",
+                "taxon_name": "Ficus other",
+                "taxon_authors": "L.",
+                "taxon_status": "Accepted",
+                "accepted_plant_name_id": "1002",
+                "powo_id": "powo-1002",
+            },
+        ],
+        [],
+        metadata,
+    )
+    accepted = WcvpSource(accepted_path, DEFAULT_VERSION, require_seal=False)
+    conflict = WcvpSource(conflict_path, DEFAULT_VERSION, require_seal=False)
+
+    def preview(
+        source: WcvpSource, disabled: set[str], excluded: set[tuple[Any, str]], linked: bool
+    ):
+        db = MagicMock(spec=Session)
+        db.execute.return_value.all.return_value = [(identity, 1)]
+        db.scalars.side_effect = [[link] if linked else [], [], []]
+        with (
+            patch.object(recheck, "_excluded_sources", return_value=excluded),
+            patch.object(recheck, "_disabled_sources", return_value=disabled),
+        ):
+            return recheck.preview_recheck(
+                db, TaxonomyRecheckPreviewRequest(scope="all"), wfo, source, None
+            )
+
+    assert preview(accepted, {"wfo"}, set(), True).counts.wcvp == 1
+    assert not preview(accepted, {"wfo"}, set(), False).actions
+    for disabled, excluded in (({"wcvp"}, set()), (set(), {(identity.id, "wcvp")})):
+        result = preview(conflict, disabled, excluded, False)
+        assert result.counts.link == 1
+        assert not result.review_items

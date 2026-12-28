@@ -689,6 +689,8 @@ def preview_recheck(
         )
     }
 
+    excluded = _excluded_sources(database, selected_ids)
+    disabled = _disabled_sources(database)
     match_inputs: list[IdentityMatchInput] = []
     for identity, retained in target_rows:
         links: dict[Literal["wfo", "wcvp", "gbif"], ExistingLinkInput] = {}
@@ -696,7 +698,11 @@ def preview_recheck(
         if wfo_row is not None:
             links["wfo"] = _wfo_link_input(wfo_row, identity)
         wcvp_row = wcvp_links.get(identity.id)
-        if wcvp_row is not None:
+        if (
+            wcvp_row is not None
+            and "wcvp" not in disabled
+            and (identity.id, "wcvp") not in excluded
+        ):
             links["wcvp"] = _wcvp_link_input(wcvp_row, identity)
         gbif_row = gbif_links.get(identity.id)
         if gbif_row is not None:
@@ -717,24 +723,37 @@ def preview_recheck(
     wfo_nodes = (
         wfo_source.hierarchy([link.external_id for link in wfo_links.values()]) if wfo_links else {}
     )
-    batch_report = discover_and_classify(
-        match_inputs,
-        wfo_source=wfo_source,
-        wcvp_v16_source=wcvp_source if wcvp_available else None,
-        include_fuzzy_advisory=True,
-        include_results=True,
-    )
-    results_by_id = {
-        res.identity.identity_id: res
-        for res in batch_report.results
-        if res.identity.identity_id is not None
-    }
+    # Inactive Kew evidence must not influence WFO decisions for this identity.
+    active_inputs = []
+    inactive_inputs = []
+    for item in match_inputs:
+        if "wcvp" in disabled or (item.identity_id, "wcvp") in excluded:
+            inactive_inputs.append(item)
+        else:
+            active_inputs.append(item)
+    results_by_id: dict[UUID, IdentityMatchResult] = {}
+    for inputs, source in (
+        (active_inputs, wcvp_source if wcvp_available else None),
+        (inactive_inputs, None),
+    ):
+        if not inputs:
+            continue
+        batch_report = discover_and_classify(
+            inputs,
+            wfo_source=wfo_source,
+            wcvp_v16_source=source,
+            include_fuzzy_advisory=True,
+            include_results=True,
+        )
+        results_by_id.update(
+            (res.identity.identity_id, res)
+            for res in batch_report.results
+            if res.identity.identity_id is not None
+        )
 
     counts = RecheckCounts(total=len(target_rows))
     actions: list[RecheckActionItem] = []
     review_items: list[RecheckReviewItem] = []
-    excluded = _excluded_sources(database, selected_ids)
-    disabled = _disabled_sources(database)
 
     def _add_review(
         identity: BotanicalIdentity,
@@ -758,16 +777,26 @@ def preview_recheck(
 
     for identity, _retained in target_rows:
         match = results_by_id[identity.id]
-        if "wfo" in disabled or (identity.id, "wfo") in excluded:
+        if (identity.id, "wfo") in excluded:
             counts.excluded += 1
             continue
         wfo_link = wfo_links.get(identity.id)
-        wcvp_link = wcvp_links.get(identity.id)
+        wcvp_link = (
+            wcvp_links.get(identity.id)
+            if "wcvp" not in disabled and (identity.id, "wcvp") not in excluded
+            else None
+        )
 
+        if wfo_link is None and "wfo" in disabled:
+            counts.excluded += 1
+            continue
         if wfo_link is not None:
             wfo_state, reason_code, reason_sentence = _evaluate_existing_wfo_link(
                 identity, wfo_link, wfo_metadata, wfo_nodes, match
             )
+            if "wfo" in disabled and wfo_state != "resolved":
+                counts.excluded += 1
+                continue
             if wfo_state == "refresh":
                 counts.refresh += 1
                 actions.append(
