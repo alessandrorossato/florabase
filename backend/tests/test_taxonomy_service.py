@@ -403,3 +403,43 @@ def test_evidence_without_name_snapshot_falls_back_to_the_linked_name(source: Wf
     # A link confirmed on purpose under another name stays valid while nothing is edited.
     other = identity("Local name")
     assert not service.link_response(linked(other, source), other).stale
+
+
+def test_owner_taxa_hierarchy_empty_and_populated(source: WfoSource) -> None:
+    empty_db = Database([])
+    empty = service.owner_taxa_hierarchy(as_session(empty_db), source)
+    assert empty.taxa == {}
+    assert empty.represented_taxa == frozenset()
+
+    first = identity("Genus species")
+    second = identity("Genus second")
+    stale_rec = identity("Genus species")
+    bad_rec = identity("Broken")
+    first_link = linked(first, source, SPECIES)
+    second_link = linked(second, source, SECOND)
+    stale_link = linked(stale_rec, source, SPECIES)
+    stale_rec.scientific_name = "Other species"
+    stale_rec.updated_at = datetime(2026, 11, 1, tzinfo=UTC)
+    bad_link = WfoLink(
+        identity_id=bad_rec.id,
+        version=uuid7(),
+        external_id=SPECIES,
+        evidence={"broken": True},
+        confirmed_at=datetime.now(UTC),
+    )
+
+    class _HierarchyDb(Database):
+        def scalars(self, _statement: object) -> Any:
+            return [first.id]
+
+    db = _HierarchyDb(
+        [(first_link, first), (second_link, second), (stale_link, stale_rec), (bad_link, bad_rec)]
+    )
+    hierarchy = service.owner_taxa_hierarchy(as_session(db), source)
+    assert FAMILY in hierarchy.taxa
+    assert hierarchy.represented_taxa >= {FAMILY}
+    assert hierarchy.identities_by_taxon[FAMILY] == [second, first]
+    assert FAMILY in hierarchy.all_linked_taxa
+    # Every valid taxon has a non-empty path ending with itself.
+    for wfo_id in hierarchy.taxa:
+        assert hierarchy.paths[wfo_id][-1].source_taxon_id == wfo_id

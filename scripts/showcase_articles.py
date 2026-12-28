@@ -29,6 +29,22 @@ LANGUAGE = "en"
 # The article under the species' name says little here, so the showcase picks the full one, as an
 # owner would with "Use a different article".
 PICKED = {"Olea europaea": "Olive"}
+# Twelve orders, families and genera frozen as full shortened articles for the showcase/demo
+# (TAXONOMY-007); the remaining taxa fall back to their saved TaxonSummary introductions.
+FEATURED_TAXA: tuple[str, ...] = (
+    "wfo-9000000496",  # Solanales
+    "wfo-7000000654",  # Solanaceae
+    "wfo-4000035688",  # Solanum
+    "wfo-4000006624",  # Capsicum
+    "wfo-9000000283",  # Lamiales
+    "wfo-7000000318",  # Lamiaceae
+    "wfo-4000033888",  # Salvia
+    "wfo-7000000422",  # Oleaceae
+    "wfo-9000000088",  # Caryophyllales
+    "wfo-7000000098",  # Cactaceae (Cactus)
+    "wfo-7000000042",  # Araceae
+    "wfo-4000024781",  # Monstera
+)
 SECTION_CHARACTERS = 1_200
 ARTICLE_CHARACTERS = 9_000
 SECONDS_BETWEEN_REQUESTS = 2.0
@@ -153,6 +169,42 @@ def patiently[T](ask: Callable[[], T]) -> T:
     return ask()
 
 
+def frozen_taxon(wfo_id: str, name: str, article: FetchedArticle) -> plan.Record:
+    record = frozen(name, None, article)
+    record.pop("wikidata_item", None)
+    return {"wfo_id": wfo_id, **record}
+
+
+def fetch_featured_taxa(client: Any, openings: list[plan.Record]) -> list[plan.Record]:
+    """Fetch frozen, shortened full articles for the featured orders, families and genera."""
+    from florabase.species_articles.fetch import fetch_article
+
+    by_id = {
+        row["wfo_id"]: row
+        for row in openings
+        if row.get("language") == LANGUAGE and row.get("title")
+    }
+    records: list[plan.Record] = []
+    for wfo_id in FEATURED_TAXA:
+        opening = by_id.get(wfo_id)
+        if not opening:
+            print(f"{wfo_id}: no Wikipedia title in openings")
+            continue
+        title = str(opening["title"])
+        article = patiently(
+            partial(
+                fetch_article,
+                client,
+                LANGUAGE,
+                title,
+                host_interval_seconds=SECONDS_BETWEEN_REQUESTS,
+            )
+        )
+        records.append(frozen_taxon(wfo_id, str(opening["scientific_name"]), article))
+        print(f"{wfo_id} ({opening['scientific_name']}): {article.title}")
+    return records
+
+
 def fetch() -> plan.Record:
     from dataclasses import asdict
 
@@ -190,12 +242,27 @@ def fetch() -> plan.Record:
         for group in groups
         for opening in patiently(partial(fetch_openings, client, group, [LANGUAGE]))
     ]
+    taxon_articles = fetch_featured_taxa(client, openings)
     return {
         "schema_version": 1,
         "retrieved_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "articles": articles,
         "taxa": openings,
+        "taxon_articles": taxon_articles,
     }
+
+
+def fetch_taxa_only() -> plan.Record:
+    """Fetch only the featured taxon articles and merge them into the existing articles.json."""
+    from florabase.core.config import get_settings
+    from florabase.enrichment_sources.online_client import OnlineHttpClient
+
+    existing: plan.Record = json.loads(
+        (plan.FIXTURES / "articles.json").read_text(encoding="utf-8")
+    )
+    client = OnlineHttpClient(get_settings(), min_request_interval_seconds=SECONDS_BETWEEN_REQUESTS)
+    existing["taxon_articles"] = fetch_featured_taxa(client, list(existing.get("taxa", ())))
+    return existing
 
 
 def import_articles(
@@ -206,6 +273,7 @@ def import_articles(
     from florabase.species_articles.lineage import TaxonOpening, save_openings
     from florabase.species_articles.parser import ArticleSection
     from florabase.species_articles.service import ArticleReader, save_article
+    from florabase.species_articles.taxa import save_taxon_article
 
     retrieved_at = datetime.fromisoformat(pack["retrieved_at"])
     for row in pack["articles"]:
@@ -228,14 +296,32 @@ def import_articles(
     save_openings(
         database, [TaxonOpening(**row) for row in pack["taxa"]], retrieved_at=retrieved_at
     )
+    for row in pack.get("taxon_articles", ()):
+        save_taxon_article(
+            database,
+            row["wfo_id"],
+            row["scientific_name"],
+            FetchedArticle(
+                language=row["language"],
+                page_id=row["page_id"],
+                title=row["title"],
+                revision_id=row["revision_id"],
+                revision_at=datetime.fromisoformat(row["revision_at"]),
+                source_url=row["source_url"],
+                lead=row["lead"],
+                sections=tuple(ArticleSection(**section) for section in row["sections"]),
+            ),
+            retrieved_at=retrieved_at,
+        )
     return len(pack["articles"])
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("action", choices=["fetch"])
-    parser.parse_args()
-    text = json.dumps(fetch(), ensure_ascii=False, indent=1) + "\n"
+    parser.add_argument("action", choices=["fetch", "fetch-taxa"])
+    args = parser.parse_args()
+    pack = fetch() if args.action == "fetch" else fetch_taxa_only()
+    text = json.dumps(pack, ensure_ascii=False, indent=1) + "\n"
     (plan.FIXTURES / "articles.json").write_text(text, encoding="utf-8")
     return 0
 

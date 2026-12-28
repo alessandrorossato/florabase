@@ -24,6 +24,7 @@ import { OutboxStatusStrip } from "../field-capture/outbox/OutboxStatusStrip";
 import type { OutboxEntry } from "../field-capture/outbox/types";
 import { handleBack } from "../mobile/backButton";
 import * as scheduleApi from "../schedule/api";
+import { localDay } from "../schedule/state";
 import { acquireTestAuth } from "../test/auth";
 import { RecordScreen } from "./RecordScreen";
 
@@ -260,6 +261,7 @@ describe("MOBILE-UX-001 slice d phone flows", () => {
               ? { kind: overdueItem.target.kind, id: overdueItem.target.id }
               : null,
             event: null,
+            completed_on: localDay(),
           },
         }),
       );

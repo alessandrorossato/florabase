@@ -335,4 +335,11 @@ describe("READ-CACHE-001 read cache", () => {
         700_000,
       );
   });
+
+  it("caches opened taxon reading pages for offline reading", () => {
+    expect(isOfflineReadable("/api/v1/taxa/wfo-7000000561")).toBe(true);
+    expect(
+      isOfflineReadable("/api/v1/taxa/wfo-7000000561/article", "PUT"),
+    ).toBe(false);
+  });
 });

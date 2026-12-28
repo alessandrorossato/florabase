@@ -12,6 +12,11 @@ ONLINE_ENRICHMENT_LANGUAGES_CHECK = (
     "AND cardinality(online_enrichment_languages) BETWEEN 1 AND 10 "
     "AND array_to_string(online_enrichment_languages, ',') ~ '^[a-z]{2,3}(,[a-z]{2,3})*$'"
 )
+GROWING_SEASON_MONTHS_CHECK = (
+    "array_position(growing_season_months, NULL) IS NULL "
+    "AND cardinality(growing_season_months) BETWEEN 1 AND 12 "
+    "AND growing_season_months <@ ARRAY[1,2,3,4,5,6,7,8,9,10,11,12]::smallint[]"
+)
 
 
 class ApplicationSettings(Base):
@@ -32,6 +37,10 @@ class ApplicationSettings(Base):
         CheckConstraint(
             "default_currency IS NULL OR default_currency ~ '^[A-Z]{3}$'",
             name="ck_application_settings_default_currency",
+        ),
+        CheckConstraint(
+            GROWING_SEASON_MONTHS_CHECK,
+            name="ck_application_settings_growing_season_months",
         ),
     )
     id: Mapped[int] = mapped_column(SmallInteger(), primary_key=True)
@@ -60,4 +69,11 @@ class ApplicationSettings(Base):
     )
     online_enrichment_languages: Mapped[list[str]] = mapped_column(
         ARRAY(String(3)), server_default=text("'{en}'"), nullable=False
+    )
+    # SCHEDULE-003: one-tap Done journal default and Growing season preset months.
+    schedule_done_records_journal: Mapped[bool] = mapped_column(
+        Boolean(), server_default=true(), nullable=False
+    )
+    growing_season_months: Mapped[list[int]] = mapped_column(
+        ARRAY(SmallInteger()), server_default=text("'{3,4,5,6,7,8,9,10}'"), nullable=False
     )

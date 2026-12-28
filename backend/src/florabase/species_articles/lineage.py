@@ -17,6 +17,7 @@ from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.enrichment_sources.online_client import OnlineHttpClient, run_async
 from florabase.species_articles.fetch import ArticleNotUsableError, article_url, parse_page_stamp
 from florabase.species_articles.model import TaxonSummary
+from florabase.species_articles.parser import without_lost_sounds
 from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.schemas import TaxonomyEvidence
 from florabase.taxonomy.source import WfoTaxon
@@ -29,12 +30,8 @@ WIKIDATA_API_URL = "https://www.wikidata.org/w/api.php"
 # Always taken after the article lock, or alone.
 _SUMMARY_LOCK = (1179406162, 10)
 
-_WFO_ID_RE = re.compile(r"^wfo-[0-9]{10}$")
+WFO_ID_RE = re.compile(r"^wfo-[0-9]{10}$")
 _ITEM_RE = re.compile(r"^Q[1-9][0-9]*$")
-# What is left of a pronunciation once Wikipedia has dropped its sounds: "( or )", "()".
-_EMPTY_BRACKETS_RE = re.compile(r"\s*\((?:\s|or|o|,|;)*\)")
-# "(, from Latin …": the extract lost a pronunciation there.
-_BRACKET_START_RE = re.compile(r"\([\s,;]+")
 _SENTENCE_END_RE = re.compile(r"(\S+)[.!?](?=\s+[^\s\W\d_]|\s*$)")
 
 
@@ -71,8 +68,7 @@ def opening_sentences(text: str) -> str:
 
     Botanical text is full of dots that end nothing: "Tourn. ex L.", "F. carica".
     """
-    clean = " ".join(_EMPTY_BRACKETS_RE.sub("", text).split())
-    clean = _BRACKET_START_RE.sub("(", clean)
+    clean = without_lost_sounds(" ".join(text.split()))
     ends: list[int] = []
     for match in _SENTENCE_END_RE.finditer(clean):
         before = clean[: match.end()]
@@ -104,7 +100,7 @@ def _claimed_wfo_ids(entity: Mapping[str, object]) -> set[str]:
     return found
 
 
-def _titles_by_taxon(
+def titles_by_taxon(
     client: OnlineHttpClient, wfo_ids: Sequence[str], languages: Sequence[str]
 ) -> dict[str, dict[str, str]]:
     """Wikipedia titles per WFO id and language; a taxon with two items has none."""
@@ -228,11 +224,11 @@ def fetch_openings(
     names = {
         taxon.source_taxon_id: taxon.scientific_name
         for taxon in taxa
-        if _WFO_ID_RE.match(taxon.source_taxon_id)
+        if WFO_ID_RE.match(taxon.source_taxon_id)
     }
     if not names:
         return []
-    titles = _titles_by_taxon(client, list(names), languages)
+    titles = titles_by_taxon(client, list(names), languages)
     result: list[TaxonOpening] = []
     for language in languages:
         wanted = {
@@ -304,13 +300,13 @@ def save_openings(
         )
 
 
-type LineageSummary = tuple[LineageRank, str, bool, list[TaxonSummary]]
+type LineageSummary = tuple[str, LineageRank, str, bool, list[TaxonSummary]]
 
 
 def lineages_with_summaries(
     database: Session, identities: Sequence[BotanicalIdentity], languages: Sequence[str]
 ) -> dict[UUID, list[LineageSummary]]:
-    """Rank, name, whether every language was asked, and the summaries in the languages' order.
+    """WFO id, rank, name, whether every language was asked, and the summaries in order.
 
     Per identity; empty when none of its taxa has a summary.
     """
@@ -337,6 +333,7 @@ def lineages_with_summaries(
     return {
         identity_id: [
             (
+                taxon.source_taxon_id,
                 cast(LineageRank, taxon.rank.casefold()),
                 taxon.scientific_name,
                 asked.get(taxon.source_taxon_id, set()).issuperset(languages),

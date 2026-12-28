@@ -388,7 +388,8 @@ def test_remaining_api_transition_adapters_translate_errors(
     monkeypatch.setattr(service, "read", lambda *_args: item)
     monkeypatch.setattr(service, "update", lambda *_args: item)
     monkeypatch.setattr(service, "cancel", lambda *_args: item)
-    monkeypatch.setattr(service, "complete", lambda *_args: item)
+    monkeypatch.setattr(service, "complete_with_outcome", lambda *_args, **_kwargs: item)
+    monkeypatch.setattr(service, "complete_response", lambda *_args, **_kwargs: item)
     assert api.read(item.id, actor, database, date(2026, 10, 10)).id == item.id
     assert (
         api.update(
@@ -425,7 +426,7 @@ def test_remaining_api_transition_adapters_translate_errors(
         ),
         ("cancel", lambda: api.cancel(item.id, version, actor, database)),
         (
-            "complete",
+            "complete_with_outcome",
             lambda: api.complete(item.id, ScheduleComplete(expected_version=1), actor, database),
         ),
     )

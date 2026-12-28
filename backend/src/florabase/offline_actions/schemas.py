@@ -71,7 +71,15 @@ class CareAction(BulkCareRecordTargets):
 class OfflineScheduleEvent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["observation", "repotting", "other"]
+    kind: Literal[
+        "observation",
+        "repotting",
+        "watering",
+        "feeding",
+        "pruning",
+        "treatment",
+        "other",
+    ]
     occurred_on: CalendarDay
     notes: str | None = Field(default=None, max_length=20_000)
 
@@ -88,6 +96,7 @@ class ScheduleCompleteAction(BaseModel):
     activity_id: UUID
     # What the phone showed. A new date or title does not matter, another record does.
     seen_target: ScheduleTarget | None
+    completed_on: CalendarDay | None = None
     event: OfflineScheduleEvent | None = None
 
 

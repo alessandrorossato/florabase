@@ -1114,7 +1114,9 @@ def completion_requests(
 
 def completion_fingerprint(request: ScheduleComplete) -> str:
     """Schedule.complete's own contract, so a change there fails every completion loudly."""
-    return hashlib.sha256(request.model_dump_json().encode()).hexdigest()
+    # The conversion check runs this script inside the beta.17 image, which has no such field.
+    exclude = {"completed_on"} if getattr(request, "completed_on", None) is None else None
+    return hashlib.sha256(request.model_dump_json(exclude=exclude).encode()).hexdigest()
 
 
 def completion_state(

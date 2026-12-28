@@ -42,6 +42,7 @@ from florabase.species_articles.lineage import fetch_openings, opening_sentences
 from florabase.species_articles.model import IdentityArticle, IdentityNotes, SpeciesArticle
 from florabase.species_articles.parser import (
     ArticleSection,
+    clean_text,
     group_for_heading,
     group_sections,
     is_dropped_heading,
@@ -1205,3 +1206,18 @@ def test_shortened_real_fr_de_es_articles_group_in_order_and_drop_links() -> Non
     assert es_by_key["uses"].health_caution is True
     assert es_by_key["features"].health_caution is True
     assert es_by_key["history"].health_caution is False
+
+
+def test_introduction_drops_what_a_lost_pronunciation_leaves() -> None:
+    lead, sections = parse_extract(
+        "Solanaceae (), or the nightshades, is a family.\n"
+        "Caryophyllales ( KARR-ee-oh) is an order (of plants).\n\n"
+        "== Name ==\nSalvia ( or ) is a genus."
+    )
+    assert lead == (
+        "Solanaceae, or the nightshades, is a family.\n"
+        "Caryophyllales (KARR-ee-oh) is an order (of plants)."
+    )
+    assert sections[0].text == "Salvia is a genus."
+    # Articles saved before this rule are cleaned when they are read.
+    assert clean_text("Solanaceae (), a family.") == "Solanaceae, a family."

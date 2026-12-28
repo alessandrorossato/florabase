@@ -118,6 +118,22 @@ species again a week later; when Wikipedia has no article, after 90 days. The sp
 to World Flora Online or GBIF, because that is how Florabase finds its article. For a species that was
 never looked up online, it also adds missing common names. It never changes the profile description,
 your notes, or which article you picked.
+
+## Reading about orders, families and genera
+
+From **Explore → Taxonomy**, selecting an order, family or genus offers **Read about \<name\>** in
+the details panel (or phone sheet). You can also open the same pages by clicking the order, family
+or genus names in **Where it belongs** on a species' **About** tab.
+
+Each page shows where the group sits in the classification, the Wikipedia article arranged by topic,
+a short explanation of that level, and the plants or subgroups you hold in it. Reading a page never
+contacts Wikipedia; the automatic round fetches articles in the background (sharing the 50-per-day
+limit with species), or you can use **Get the article from Wikipedia** when online sources are on.
+Pages you have opened stay readable offline.
+
+Open **How the levels work** from the Taxonomy menu (`…`) for a short guide to order, family, genus,
+species, cultivar, and secondary levels such as subfamily, tribe, subspecies, variety, form and
+hybrid.
 Switching off **Wikipedia** in **Settings → Data sources → Automatic sources** stops it for the whole
 collection, and excluding Wikipedia on the **Reference** tab stops it for one identity.
 

@@ -49,3 +49,27 @@ export function dayLabel(day: string): string {
     year: "numeric",
   });
 }
+
+/** Returns the 7 days shown in the week strip (starting from today by default). */
+export function weekStripDays(
+  state: { date: string; month: string },
+  today: string,
+): string[] {
+  const selected =
+    state.date || (today.startsWith(state.month) ? today : `${state.month}-01`);
+  const endDate = calendarDate(today);
+  endDate.setDate(endDate.getDate() + 6);
+  const endOfCurrentWeek = localDay(endDate);
+  const start =
+    !state.date && today.startsWith(state.month)
+      ? today
+      : selected >= today && selected <= endOfCurrentWeek
+        ? today
+        : selected;
+  const base = calendarDate(start);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(base);
+    d.setDate(d.getDate() + i);
+    return localDay(d);
+  }).filter((date) => /^(?!0000)\d{4}-/.test(date));
+}

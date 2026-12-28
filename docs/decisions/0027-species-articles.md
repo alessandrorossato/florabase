@@ -1,6 +1,6 @@
 # ADR 0027: Species articles kept apart from the profile
 
-Status: accepted (`ENRICHMENT-009`, extended by `ENRICHMENT-010`, `ENRICHMENT-012`). Extends [ADR 0024](0024-online-enrichment-sources.md).
+Status: accepted (`ENRICHMENT-009`, extended by `ENRICHMENT-010`, `ENRICHMENT-012`, `TAXONOMY-007`). Extends [ADR 0024](0024-online-enrichment-sources.md).
 
 ## Context
 
@@ -53,8 +53,17 @@ that the owner edits, with field-level provenance, so it is the wrong place for 
    nearly empty in English, while "Olive" is complete. The owner can name another article by title or
    address. Its link has no Wikidata item, which is what marks it as picked: a refresh renews it but
    never replaces it. There is no machine translation: another language is another article.
-9. **Higher taxa are shared and short.** Order, family and genus get one or two sentences and a link,
-   saved once per WFO id for every species below them. Longer texts belong on Wikipedia.
+9. **Higher taxa: summaries on About, full reading pages in Taxonomy (`TAXONOMY-007`).**
+   `taxon_summaries` continues to hold one or two sentences per WFO id and language for About's
+   "Where it belongs" section. For dedicated reading pages (`#/taxonomy/<wfo-id>`), `taxon_articles`
+   links an order, family or genus (by WFO id and language) to a shared `species_articles` row —
+   looked up strictly via Wikidata P7715 (never by name search; ambiguous or missing items mean no
+   article). `_delete_unread` keeps any `species_articles` row still referenced by either
+   `identity_articles` or `taxon_articles`. Unused taxon rows wait 7 days (`orphaned_since`) before
+   removal so correcting a WFO link does not force a re-download. Every finished non-rate-limit
+   attempt records `checked_at` and optional `last_error` without advancing `retrieved_at`, so a
+   failing taxon waits 7 days (`RETRY_AFTER`) and counts towards the shared 50-per-24h automatic
+   round limit without blocking other taxa.
 10. **Every configured language (`ENRICHMENT-010`).** The background Wikipedia run saves the article
     for every configured language that has a sitelink on the Wikidata item, not only the first. The
     first configured language still fills the empty profile description and defines the primary

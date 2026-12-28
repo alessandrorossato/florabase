@@ -155,6 +155,7 @@ FN-02, FN-04 and DOC-06, and on ENG-04, ENG-06 and FN-07 (2026-12-26).
 | UI-POLISH-009 | Production feedback and UI audit quick wins: link rows, Edit in a dialog from the detail page, no native confirm dialogs, empty states with actions, list default for Plants and Identities, picker, dialog, popover and layout polish | Registered 2026-12-14 (`best-effort`; three UI slices, no migration) |
 | UX-COPY-001 | Copy sweep: "record" only as a verb, one name per concept (Journal entry), ICU plurals and catalogued workspace-home units, matching tab labels and headings, no stray separators; no migration | Registered 2026-12-15 (`best-effort`; catalogue sweep + guard test, no migration) |
 | SCHEDULE-UX-002 | Schedule completion adds a Journal entry by default, names every Complete button after its activity, and uses plain wording and ICU count plurals | Registered 2026-12-15 (`best-effort`; no migration) |
+| SCHEDULE-003 | Recurring scheduled activities as separate routines, Routines management, quicker Schedule actions with undo, Location bulk care and schedule defaults | Moved from post-1.0 to pre-1.0 by owner decision (2026-12-27, `best-effort`); [ADR 0030](../decisions/0030-schedule-routines.md) |
 | MOBILE-NATIVE-001 | Pull to refresh in the Android app, page transitions and swipe actions on rows | Registered 2026-12-23 (`best-effort`; no migration) |
 | LABEL-002 | A record's label QR code on screen, from a button beside Actions or the menu, to scan it without printing | Registered 2026-12-19 (`best-effort`; no migration) |
 | UI-TOKENS-001 | Resolve undeclared CSS custom properties to semantic tokens, fix Field capture dark-theme contrast, and add a guard test | Registered 2026-12-13 (`best-effort`) |
@@ -171,8 +172,9 @@ FN-02, FN-04 and DOC-06, and on ENG-04, ENG-06 and FN-07 (2026-12-26).
 
 - **WF-08**, removal of duplicated post-merge CI runs. Deferred: exact-main CI evidence and the
   release safeguards do not yet justify removing the duplicate jobs.
-- **Product themes:** recurring care plans; plant health workflow; contextual entity timelines;
-  receiving and order lines; calendar export; user-provided phylogeny.
+- **Product themes:** plant health workflow; contextual entity timelines;
+  receiving and order lines; calendar export; user-provided phylogeny. Recurring care plans were
+  moved from post-1.0 to pre-1.0 by owner decision (2026-12-27) as `SCHEDULE-003` (`best-effort`).
 - **Feature entries:** PHYLOGENY-001 (source-blocked), BOTANY-004,
   EVENT-003, TUBER-001, WEATHER-001, REMINDER-001, ANALYSIS-001, TRANSFER-001, INTEGRATION-001,
   SECURITY-003, DASHBOARD-CUSTOMIZATION-001 and **GOLDEN-REFERENCE-001**.
@@ -414,6 +416,7 @@ functional batch, with these requirements:
 | 2026-12-26 | ENRICHMENT-002 | Proposed class `best-effort` instead of `post-1.0`: About fetches and refreshes articles by itself, at most 50 species a day, with pauses between requests; off with online sources off; no migration. | Owner request 2026-12-26 | Proposed (awaiting operator confirmation) |
 | 2026-12-26 | SHELL-NAV-001 | Proposed class `best-effort`: every screen is reached without the More list; Sourcing pages move into Collection, and "You and this app" (`#/you`) opens from the person button; UI only, no migration or API change. | Owner choice 2026-12-26 | Proposed (awaiting operator confirmation) |
 | 2026-12-26 | MULTIARCH-002 | Proposed class `best-effort`: releases hold `linux/amd64` and `linux/arm64` images, each built and tested natively and joined under one index. The official installation stays `linux/amd64` (decision 3). A release for `linux/amd64` alone remains possible. | Owner request for beta.19 | Proposed (awaiting operator confirmation) |
+| 2026-12-27 | TAXONOMY-007 | Proposed class `best-effort`: reading pages for each order, family and genus of the owner's identities (`#/taxonomy/<wfo-id>`) with full Wikipedia articles (via Wikidata `P7715`, migration `20261227_0069`) and a How the levels work guide (`#/taxonomy/levels`); no new navigation item. | Owner scope decision 2026-12-27 for beta.20 | Proposed (awaiting operator confirmation) |
 
 ## History
 

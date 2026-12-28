@@ -12,8 +12,13 @@ MEDIA_DEFAULTS = {
     "media_default_licence_label": None,
     "media_default_licence_url": None,
 }
-# ACQUISITION-001 / ORDER-002: omitted by older clients, so stored values are kept (None here).
-ACCESSION_DEFAULTS = {"accession_template": None, "default_currency": None}
+# ACQUISITION-001 / ORDER-002 / SCHEDULE-003: omitted by older clients, so stored values are kept.
+ACCESSION_DEFAULTS = {
+    "accession_template": None,
+    "default_currency": None,
+    "schedule_done_records_journal": True,
+    "growing_season_months": [3, 4, 5, 6, 7, 8, 9, 10],
+}
 
 
 def test_settings_persist_across_requests_and_remain_global(

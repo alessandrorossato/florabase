@@ -12,6 +12,7 @@ import {
 } from "../events/eventData";
 import { ActionIcon } from "../components/ActionIcon";
 import { activityIcons, eventIcons } from "../events/eventIcons";
+import { formatRoutineRhythm } from "../schedule/recurrence";
 import { historyHash } from "../history/state";
 import { listSchedule, type SchedulePage } from "../schedule/api";
 import {
@@ -373,6 +374,9 @@ export function RecordTimeline({
                         : item.due_on === planned.value.today
                           ? t("recordTimeline.dueToday")
                           : t("recordTimeline.planned")}
+                      {item.routine
+                        ? ` · ${formatRoutineRhythm(item.routine)}`
+                        : ""}
                     </p>
                   </div>
                 </li>

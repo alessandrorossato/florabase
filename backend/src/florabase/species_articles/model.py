@@ -102,6 +102,50 @@ class TaxonSummary(Base):
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class TaxonArticle(Base):
+    """The full Wikipedia article of an order, family or genus in one language (TAXONOMY-007).
+
+    ``retrieved_at`` is when this text (or confirmed "no article") was saved; NULL means only a
+    failed attempt has run so far. ``checked_at`` is the last finished attempt (success, no
+    article, or failure, excluding rate limits) and ``last_error`` names a failure so the round
+    waits 7 days before trying again while moving on to other taxa. ``orphaned_since`` starts a
+    grace window once no identity references the taxon.
+    """
+
+    __tablename__ = "taxon_articles"
+    __table_args__ = (
+        CheckConstraint("wfo_id ~ '^wfo-[0-9]{10}$'", name="ck_taxon_articles_wfo_id"),
+        CheckConstraint("language ~ '^[a-z]{2,3}$'", name="ck_taxon_articles_language"),
+        CheckConstraint("btrim(scientific_name) <> ''", name="ck_taxon_articles_scientific_name"),
+        CheckConstraint(
+            "retrieved_at IS NOT NULL OR last_error IS NOT NULL",
+            name="ck_taxon_articles_attempt",
+        ),
+        CheckConstraint(
+            "article_id IS NULL OR retrieved_at IS NOT NULL",
+            name="ck_taxon_articles_article_retrieved",
+        ),
+        CheckConstraint(
+            "last_error IS NULL OR btrim(last_error) <> ''",
+            name="ck_taxon_articles_last_error",
+        ),
+    )
+
+    wfo_id: Mapped[str] = mapped_column(String(14), primary_key=True)
+    language: Mapped[str] = mapped_column(String(3), primary_key=True)
+    article_id: Mapped[UUID | None] = mapped_column(
+        Uuid(),
+        ForeignKey("species_articles.id", name="fk_taxon_articles_article", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    scientific_name: Mapped[str] = mapped_column(String(1000), nullable=False)
+    retrieved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_error: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    orphaned_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class IdentityNotes(Base):
     """The owner's own text about an identity. No source and no refresh ever writes it."""
 

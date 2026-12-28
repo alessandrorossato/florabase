@@ -53,9 +53,6 @@
     align-items: center;
     gap: var(--space-2) var(--space-3);
   }
-  .journal-bar .segmented-control button {
-    min-inline-size: 7rem;
-  }
   .journal-dates {
     display: flex;
     flex-wrap: wrap;
@@ -287,11 +284,6 @@
     }
     .journal-bar__controls {
       display: contents;
-    }
-    .journal-bar .segmented-control {
-      grid-column: 1 / -1;
-      display: grid;
-      inline-size: 100%;
     }
     .journal-dates {
       grid-column: 1;

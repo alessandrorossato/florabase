@@ -20,6 +20,7 @@
   "default_currency",
   "default_label_preset",
   "disabled_enrichment_sources",
+  "growing_season_months",
   "id",
   "media_default_attribution",
   "media_default_licence_label",
@@ -28,7 +29,8 @@
   "online_enrichment_enabled",
   "online_enrichment_languages",
   "online_enrichment_prompted_at",
-  "public_qr_base_url"
+  "public_qr_base_url",
+  "schedule_done_records_journal"
  ],
  "attachments": [
   "byte_size",
@@ -603,21 +605,39 @@
   "surface",
   "updated_at"
  ],
+ "schedule_routines": [
+  "anchor_day",
+  "counts_from",
+  "created_at",
+  "ends_on",
+  "every",
+  "id",
+  "months",
+  "state",
+  "unit",
+  "updated_at",
+  "version"
+ ],
  "scheduled_activities": [
   "activity_kind",
   "botanical_identity_id",
   "cancelled_at",
   "completed_at",
+  "completed_on",
   "completion_fingerprint",
   "created_at",
   "due_on",
   "id",
+  "linked_batch_id",
   "linked_event_id",
   "location_id",
+  "next_activity_id",
   "notes",
+  "planned_for",
   "plant_group_id",
   "plant_id",
   "propagation_attempt_id",
+  "routine_id",
   "seed_lot_id",
   "sowing_id",
   "status",
@@ -713,6 +733,16 @@
   "retired_at",
   "updated_at",
   "website"
+ ],
+ "taxon_articles": [
+  "article_id",
+  "checked_at",
+  "language",
+  "last_error",
+  "orphaned_since",
+  "retrieved_at",
+  "scientific_name",
+  "wfo_id"
  ],
  "taxon_summaries": [
   "language",

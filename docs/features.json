@@ -2499,6 +2499,25 @@
       "status": "implemented"
     },
     {
+      "id": "TAXONOMY-007",
+      "category": "taxonomy",
+      "description": "Reading pages for each order, family and genus of the owner's identities (#/taxonomy/<wfo-id>) and a How the levels work guide (#/taxonomy/levels)",
+      "acceptance_criteria": [
+        "GET /api/v1/taxa/{wfo_id} serves every accepted order, family and genus on valid confirmed WFO paths of non-merged identities (sharing link validation with taxonomy/service.py), returning the path, in_collection_tree flag, the owner's groups below and beside (including genera beneath subfamilies and tribes, and families without an order), saved Wikipedia articles in configured languages, fallback taxon_summaries, and WFO provenance; reading never makes an external request, missing/preparing WFO returns 503 taxonomy_unavailable/taxonomy_preparing, and out-of-scope ids return 404 taxon_not_found",
+        "Migration 20261227_0069 adds taxon_articles linked to species_articles (with RESTRICT FK, CHECK constraints, downgrade cleanup, export registration and refreshed golden pins); _delete_unread preserves articles referenced by taxon_articles; unused taxon articles are pruned after a 7-day orphan grace period",
+        "Taxon articles are fetched strictly by Wikidata P7715 (zero or two items mean no article) through the automatic article round after due species, sharing the 50/24h budget, pauses, Retry-After, 1-day rate-limit rest and 90-day refresh, or synchronously via owner/CSRF-only PUT /api/v1/taxa/{wfo_id}/article (refused in demo mode, 409/503 semantics, never removing a saved article on failure)",
+        "The web app provides #/taxonomy/<wfo-id> and #/taxonomy/levels reusing shared article reading components with About, links from Taxonomy details and About's Where it belongs without adding a new navigation item, Show in my tree only when in_collection_tree, offline reading of opened taxon pages and always-available levels guide, and frozen showcase taxon articles with credits"
+      ],
+      "dependencies": [
+        "TAXONOMY-005",
+        "ENRICHMENT-002",
+        "ENRICHMENT-009",
+        "ENRICHMENT-010"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "IDENTITY-USAGE-001",
       "category": "taxonomy",
       "description": "Show every dependency of a BotanicalIdentity in one place, return structured delete blockers, auto-purge source-derived enrichment provenance on delete, allow opt-in cover removal on delete, and offer duplicate merge from the delete dialog",
@@ -2590,6 +2609,26 @@
       ],
       "priority": "P2",
       "status": "verified"
+    },
+    {
+      "id": "SCHEDULE-003",
+      "category": "activity",
+      "description": "Recurring scheduled activities as separate routines, Routines management, one-tap completion with undo, postpone, Location bulk care and schedule defaults",
+      "acceptance_criteria": [
+        "Separate schedule_routines table with partial unique index enforcing at most one planned activity per routine, pure next-date calculation for done/planned, month ends, leap years, season boundaries and end dates, and no background jobs",
+        "Versioned atomic transitions for complete (with water/fertilize/prune/treat Journal mapping and Location subtree bulk care), skip, single and batch postpone, pause/resume/stop, plain-cancel refusal on routines, safe undo reusing undo_bulk_care checks, and offline completed_on with device-offset fallback",
+        "Paged Routines API, bounded projected expected-occurrences API separate from real activities, and application_settings defaults (schedule_done_records_journal, growing_season_months) with omitted-field compatibility",
+        "Updated Schedule form, Agenda/Month views with expected dots, Routines page (#/routines), Settings Activity group, Today/record rhythm display and mobile 390x844 first-screen visibility",
+        "Export registry, cascade deletion routine cleanup, golden dataset pins, showcase routines, ADR 0030, migration 0070 guarded downgrade and real PostgreSQL concurrency/offline/undo/migration integration tests"
+      ],
+      "dependencies": [
+        "SCHEDULE-002",
+        "SCHEDULE-UX-002",
+        "CARE-BULK-001",
+        "OFFLINE-ACTIONS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     },
     {
       "id": "INFRA-MAINT-001",

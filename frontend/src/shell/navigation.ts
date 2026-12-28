@@ -2,6 +2,7 @@ import type { IconName } from "../components/Icon";
 import { navigationIcons } from "../components/navigationIcons";
 import { getT } from "../i18n";
 import { shellCatalog } from "../i18n/catalogs/shell";
+import { hasServerCapability } from "../mobile/capabilities";
 const t = getT(shellCatalog);
 
 /** Every routable section. Hash routes are unchanged from UI Foundation. */
@@ -15,6 +16,7 @@ export type Section =
   | "harvests"
   | "events"
   | "schedule"
+  | "routines"
   | "taxonomy"
   | "enrichment"
   | "lineage"
@@ -241,6 +243,7 @@ export const workspaces: Workspace[] = [
             pathOf(hash) === "/schedule" && param(hash, "view") === "calendar",
         },
       ]),
+      destination("routines", t("navigation.routines")),
     ],
   },
   {
@@ -333,9 +336,12 @@ export function visibleWorkspace(
   workspace: Workspace,
   demoReadOnly: boolean,
 ): Workspace {
-  if (!demoReadOnly) return workspace;
+  // A server of an earlier release has no routines, so the app does not offer their page.
+  const hidesRoutines = !hasServerCapability("schedule-routines");
+  if (!demoReadOnly && !hidesRoutines) return workspace;
   const shown = (item: Destination) =>
-    !demoHiddenSettingsSections.has(item.section);
+    !(demoReadOnly && demoHiddenSettingsSections.has(item.section)) &&
+    !(hidesRoutines && item.section === "routines");
   return {
     ...workspace,
     destinations: workspace.destinations.filter(shown),

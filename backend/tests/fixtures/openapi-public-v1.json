@@ -5430,6 +5430,8 @@
                 "media-hide",
                 "offline-actions",
                 "offline-details",
+                "taxon-pages",
+                "schedule-routines",
                 "demo-readonly"
               ],
               "type": "string"

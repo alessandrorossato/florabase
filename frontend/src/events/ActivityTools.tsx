@@ -13,6 +13,7 @@ const t = getT(eventsCatalog);
 /** Shared DirectoryTools composition for Activity screens (Journal, Schedule). */
 export function ActivityTools({
   name,
+  leading,
   query,
   onSearch,
   resetFilters,
@@ -22,6 +23,7 @@ export function ActivityTools({
   children,
 }: {
   name: "Journal" | "Schedule";
+  leading?: ReactNode;
   query: string;
   onSearch: (value: string) => void;
   resetFilters: () => void;
@@ -34,6 +36,7 @@ export function ActivityTools({
   return (
     <DirectoryTools
       name={activityPageTitles[name]}
+      leading={leading}
       search={
         <DirectorySearch
           id={`${id}-search`}

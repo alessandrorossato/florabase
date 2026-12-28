@@ -494,6 +494,26 @@ export function JournalScreen() {
       tools={
         <ActivityTools
           name="Journal"
+          leading={
+            <div
+              className="segmented-control"
+              role="group"
+              aria-label={t("journalScreen.show")}
+            >
+              {(["diary", "all"] as const).map((scope) => (
+                <button
+                  key={scope}
+                  type="button"
+                  aria-pressed={state.scope === scope}
+                  onClick={() => {
+                    if (scope !== state.scope) update(withScope(state, scope));
+                  }}
+                >
+                  {scopeLabels[scope]}
+                </button>
+              ))}
+            </div>
+          }
           primaryAction={
             <WriteOnly>
               <ActionLink
@@ -620,24 +640,6 @@ export function JournalScreen() {
 
       <div className="journal-bar">
         <div className="journal-bar__controls">
-          <div
-            className="segmented-control"
-            role="group"
-            aria-label={t("journalScreen.show")}
-          >
-            {(["diary", "all"] as const).map((scope) => (
-              <button
-                key={scope}
-                type="button"
-                aria-pressed={state.scope === scope}
-                onClick={() => {
-                  if (scope !== state.scope) update(withScope(state, scope));
-                }}
-              >
-                {scopeLabels[scope]}
-              </button>
-            ))}
-          </div>
           {hasDates && (
             <div className="journal-dates">
               <label className="sr-only" htmlFor="journal-date-preset">
