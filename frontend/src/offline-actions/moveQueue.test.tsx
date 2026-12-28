@@ -26,7 +26,11 @@ import {
 } from "../field-capture/outbox/db";
 import { FieldOutboxProvider } from "../field-capture/outbox/OutboxProvider";
 import { flushFieldOutbox } from "../field-capture/outbox/sender";
-import type { ActionOutboxEntry } from "../field-capture/outbox/types";
+import { withOutboxSenderLock } from "../field-capture/outbox/lock";
+import {
+  makeScopeKey,
+  type ActionOutboxEntry,
+} from "../field-capture/outbox/types";
 import {
   applyServerCapabilities,
   resetServerCapabilities,
@@ -176,9 +180,18 @@ beforeEach(async () => {
   ]);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   resetServerCapabilities();
+  // Sending goes on after a screen is closed: the next test starts when this one's has ended.
+  await waitFor(async () => {
+    const { acquired } = await withOutboxSenderLock(
+      makeScopeKey(SCOPE),
+      () => Promise.resolve(),
+      { forceFallback: true },
+    );
+    expect(acquired).toBe(true);
+  });
 });
 
 describe("offline move queue ordering and compatibility", () => {
@@ -555,11 +568,7 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
       </AuthContext>,
     );
 
-    const picker = await screen.findByRole("combobox", {
-      name: /Target Location/i,
-    });
-    fireEvent.click(picker);
-    fireEvent.click(await screen.findByRole("option", { name: "Greenhouse" }));
+    await choosePlace(/Target Location/i, "Greenhouse");
     expect(
       await screen.findByText(/The server checks each item's place/i),
     ).toBeTruthy();
@@ -568,12 +577,19 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
     fireEvent.click(applyButton);
     fireEvent.click(applyButton);
 
-    await waitFor(() => {
-      expect(screen.getByText(/Saved on this device/i)).toBeTruthy();
+    // Nothing is said to be saved before it is.
+    expect(screen.queryByText(/Saved on this device/i)).toBeNull();
+    await waitFor(async () => {
+      expect(await listOutboxEntries(SCOPE)).toHaveLength(1);
     });
-    expect(screen.getByText("Waiting to send")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Saved on this device. Florabase sends it as soon as it is connected.",
+      ),
+    ).toBeTruthy();
+    expect(await screen.findByText("Waiting to send")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Greenhouse" })).toBeTruthy();
-    expect((await listOutboxEntries(SCOPE)).length).toBe(1);
+    expect(await listOutboxEntries(SCOPE)).toHaveLength(1);
     expect(api.previewMove).not.toHaveBeenCalled();
     expect(api.createMove).not.toHaveBeenCalled();
   });
@@ -807,16 +823,14 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
     const locDialog = await screen.findByRole("dialog", {
       name: /Choose another location/i,
     });
-    const picker = await within(locDialog).findByRole("combobox", {
-      name: /Choose another location/i,
+    await choosePlace(/Choose another location/i, "Balcony", within(locDialog));
+    const moveHere = within(locDialog).getByRole("button", {
+      name: /Move here/i,
     });
-    fireEvent.click(picker);
-    fireEvent.click(
-      await within(locDialog).findByRole("option", { name: "Balcony" }),
-    );
-    fireEvent.click(
-      within(locDialog).getByRole("button", { name: /Move here/i }),
-    );
+    await waitFor(() => {
+      expect(moveHere).toBeEnabled();
+    });
+    fireEvent.click(moveHere);
 
     await waitFor(() => {
       expect(api.submit).toHaveBeenCalledTimes(1);
@@ -945,5 +959,525 @@ describe("MoveDialog, ActionEntryCard and waiting-move overlay", () => {
     expect(submittedPayload.action).toEqual(moveAction(PLANT_2, LOC_C, LOC_B));
     const original = await getOutboxEntry("key-partial-0001");
     expect(original?.status).toBe("sent");
+  });
+});
+
+/** The picker opens only once the places are loaded. */
+async function choosePlace(
+  picker: RegExp,
+  place: string,
+  within_: Pick<typeof screen, "findByRole"> = screen,
+) {
+  const field = await within_.findByRole("combobox", { name: picker });
+  await waitFor(() => {
+    expect(field).toBeEnabled();
+  });
+  fireEvent.click(field);
+  fireEvent.click(await within_.findByRole("option", { name: place }));
+}
+
+async function annAuth() {
+  const { auth } = await acquireTestAuth();
+  if (auth.state.status !== "authenticated") throw new Error("auth");
+  return {
+    ...auth,
+    state: {
+      ...auth.state,
+      session: { ...auth.state.session, user_id: "ann" },
+    },
+  };
+}
+function partial(targets: string[], movedIds: string[]) {
+  const action: MoveAction = {
+    type: "move",
+    targets: targets.map((id) => ({
+      kind: "plant" as const,
+      id,
+      seen_location_id: LOC_A,
+    })),
+    to_location_id: LOC_B,
+    occurred_on: DAY,
+    reason: null,
+  };
+  const result = {
+    ...appliedMoveResponse("p", action),
+    outcome: "partly_applied" as const,
+    move_records: targets.map((id) => ({
+      kind: "plant" as const,
+      id,
+      label: id.slice(-1),
+      status: movedIds.includes(id)
+        ? ("moved" as const)
+        : ("location_changed" as const),
+      current_location_id: movedIds.includes(id) ? LOC_B : LOC_C,
+      current_location: movedIds.includes(id) ? "Greenhouse" : "Balcony",
+    })),
+  };
+  return { action, result };
+}
+describe("a later move of the same items", () => {
+  it("sends Move it anyway after a partial move although a later move of the same item waits for a decision", async () => {
+    const { action, result } = partial([PLANT_1, PLANT_2], [PLANT_1]);
+    const clock = Date.now() - 60_000;
+    const first: ActionOutboxEntry = {
+      ...newActionEntry(
+        SCOPE,
+        {
+          key: "k-first-00000001",
+          action,
+          label: "2",
+          destinationLabel: "Greenhouse",
+        },
+        clock,
+      ),
+      status: "needs_attention",
+      attempted: true,
+      result,
+      lastError: {
+        kind: "conflict",
+        status: null,
+        code: "move_partly_applied",
+        message: "x",
+      },
+    };
+    const second: ActionOutboxEntry = {
+      ...newActionEntry(
+        SCOPE,
+        {
+          key: "k-second-0000001",
+          action: moveAction(PLANT_2, LOC_B, LOC_A),
+          label: "2",
+        },
+        clock + 10,
+      ),
+      status: "needs_attention",
+      lastError: {
+        kind: "conflict",
+        status: null,
+        code: "earlier_move_failed",
+        message: "x",
+      },
+    };
+    await enqueueOutboxEntry(first);
+    await enqueueOutboxEntry(second);
+    api.submit.mockImplementation((p: OfflineActionRequest, key: string) =>
+      Promise.resolve(appliedMoveResponse(key, p.action as MoveAction)),
+    );
+    render(
+      <AuthContext value={await annAuth()}>
+        <FieldOutboxProvider>
+          <ul>
+            <ActionEntryCard entry={first} status="x" canSend />
+          </ul>
+        </FieldOutboxProvider>
+      </AuthContext>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Move it anyway/i }));
+    await waitFor(() => {
+      expect(api.submit).toHaveBeenCalledTimes(1);
+    });
+  });
+  it("holds back after a partial move only what did not move", async () => {
+    const { action, result } = partial([PLANT_1, PLANT_2], [PLANT_1]);
+    const clock = 1_700_000_000_000;
+    await enqueueOutboxEntry(
+      newActionEntry(
+        SCOPE,
+        { key: "k-first-00000001", action, label: "2" },
+        clock,
+      ),
+    );
+    await enqueueOutboxEntry(
+      newActionEntry(
+        SCOPE,
+        {
+          key: "k-second-0000001",
+          action: moveAction(PLANT_1, LOC_B, LOC_C),
+          label: "1",
+        },
+        clock + 10,
+      ),
+    );
+    api.submit
+      .mockResolvedValueOnce(result)
+      .mockImplementation((p: OfflineActionRequest, key: string) =>
+        Promise.resolve(appliedMoveResponse(key, p.action as MoveAction)),
+      );
+    await flushFieldOutbox(flushOptions(() => clock + 100));
+    expect((await getOutboxEntry("k-second-0000001"))?.status).toBe("sent");
+  });
+  it("takes the waiting place as the one seen when connected behind a waiting move", async () => {
+    const e = newActionEntry(
+      SCOPE,
+      {
+        key: "k-first-00000001",
+        action: moveAction(PLANT_1, LOC_A, LOC_B),
+        label: "Hoya",
+        destinationLabel: "Greenhouse",
+      },
+      Date.now() - 1000,
+    );
+    await enqueueOutboxEntry({
+      ...e,
+      attempts: 1,
+      attempted: true,
+      nextAttemptAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+    api.previewMove.mockResolvedValue({
+      target_location_id: LOC_C,
+      target_location: "Balcony",
+      target_updated_at: "2026-12-20T00:00:00Z",
+      selected_count: 1,
+      move_count: 1,
+      unchanged_count: 0,
+      can_apply: true,
+      rows: [
+        {
+          kind: "plant",
+          id: PLANT_1,
+          label: "Hoya",
+          current_location_id: LOC_A,
+          current_location: "Terrace",
+          updated_at: "2026-12-20T00:00:00Z",
+          status: "move",
+        },
+      ],
+    });
+    render(
+      <AuthContext value={await annAuth()}>
+        <FieldOutboxProvider>
+          <MoveDialog
+            targets={[
+              {
+                kind: "plant",
+                id: PLANT_1,
+                label: "Hoya",
+                locationId: LOC_B,
+                locationLabel: "Greenhouse",
+              },
+            ]}
+            onDone={vi.fn()}
+          />
+        </FieldOutboxProvider>
+      </AuthContext>,
+    );
+    await choosePlace(/Target Location/i, "Balcony");
+    fireEvent.click(screen.getByRole("button", { name: /Preview move/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Apply move \(1\)/i }),
+    );
+    await waitFor(async () => {
+      expect((await listOutboxEntries(SCOPE)).length).toBe(2);
+    });
+    const later = (await listOutboxEntries(SCOPE))[1] as ActionOutboxEntry;
+    expect(
+      (later.payload.action as MoveAction).targets[0].seen_location_id,
+    ).toBe(LOC_B);
+  });
+  it("keeps what is known about an entry when the same key is saved twice", async () => {
+    const input = {
+      key: "k-same-000000001",
+      action: moveAction(PLANT_1, LOC_A, LOC_B),
+      label: "Hoya",
+    };
+    api.submit.mockRejectedValueOnce(new ApiError(503, null, {}));
+    const c = { csrfToken: "csrf", capability, onUnauthorized: vi.fn() };
+    await saveAction(SCOPE, input, c);
+    await saveAction(SCOPE, input, c).catch(() => undefined);
+    expect(
+      ((await getOutboxEntry("k-same-000000001")) as ActionOutboxEntry)
+        .attempted,
+    ).toBe(true);
+  });
+  it("does not say that a move behind a refused one is sent by itself", async () => {
+    await enqueueOutboxEntry({
+      ...newActionEntry(
+        SCOPE,
+        {
+          key: "k-first-00000001",
+          action: moveAction(PLANT_1, LOC_A, LOC_B),
+          label: "Hoya",
+        },
+        1,
+      ),
+      status: "needs_attention",
+    });
+    const off = {
+      ...(await annAuth()),
+      capability: {
+        isAuthorized: () => false,
+      } as unknown as ProtectedRequestCapability,
+    };
+    render(
+      <AuthContext
+        value={{
+          ...off,
+          state: { status: "offline", session: off.state.session },
+        }}
+      >
+        <FieldOutboxProvider>
+          <LookOnlyContext value={true}>
+            <MoveDialog
+              targets={[
+                {
+                  kind: "plant",
+                  id: PLANT_1,
+                  label: "Hoya",
+                  locationId: LOC_A,
+                  locationLabel: "Terrace",
+                },
+              ]}
+              onDone={vi.fn()}
+            />
+          </LookOnlyContext>
+        </FieldOutboxProvider>
+      </AuthContext>,
+    );
+    await choosePlace(/Target Location/i, "Balcony");
+    fireEvent.click(screen.getByRole("button", { name: /Apply move/i }));
+    const status = await screen.findByText(
+      /Saved on this device\. Florabase sends|decision|attention|held/i,
+    );
+    expect(status.textContent).not.toMatch(/sends it as soon as/);
+  });
+
+  it("still asks about a later move that contains both an item that moved and one that did not", async () => {
+    const { action, result } = partial([PLANT_1, PLANT_2], [PLANT_1]);
+    const clock = 1_700_000_000_000;
+    await enqueueOutboxEntry(
+      newActionEntry(
+        SCOPE,
+        { key: "k-first-00000001", action, label: "2" },
+        clock,
+      ),
+    );
+    const both: MoveAction = {
+      ...action,
+      targets: action.targets.map((row) => ({
+        ...row,
+        seen_location_id: LOC_B,
+      })),
+      to_location_id: LOC_C,
+    };
+    await enqueueOutboxEntry(
+      newActionEntry(
+        SCOPE,
+        { key: "k-second-0000001", action: both, label: "2" },
+        clock + 10,
+      ),
+    );
+    api.submit.mockResolvedValueOnce(result);
+    await flushFieldOutbox(flushOptions(() => clock + 100));
+    // The same again from what is stored, as after closing and opening the app.
+    await flushFieldOutbox(flushOptions(() => clock + 200));
+    expect(api.submit).toHaveBeenCalledTimes(1);
+    expect(await getOutboxEntry("k-second-0000001")).toMatchObject({
+      status: "needs_attention",
+      lastError: { code: "earlier_move_failed" },
+    });
+  });
+
+  it("sends a new move of an item that did move, although the rest of the earlier one waits for a decision", async () => {
+    const { action, result } = partial([PLANT_1, PLANT_2], [PLANT_1]);
+    await enqueueOutboxEntry({
+      ...newActionEntry(
+        SCOPE,
+        { key: "k-first-00000001", action, label: "2" },
+        1,
+      ),
+      status: "needs_attention",
+      result,
+    });
+    api.submit.mockImplementation((p: OfflineActionRequest, key: string) =>
+      Promise.resolve(appliedMoveResponse(key, p.action as MoveAction)),
+    );
+    const connected = {
+      csrfToken: "csrf",
+      capability,
+      onUnauthorized: vi.fn(),
+    };
+    const save = (key: string, plant: string) =>
+      saveAction(
+        SCOPE,
+        { key, action: moveAction(plant, LOC_B, LOC_C), label: "1" },
+        connected,
+      );
+    expect(await save("k-moved-00000001", PLANT_1)).toMatchObject({
+      status: "saved",
+    });
+    expect(await save("k-unmoved-000001", PLANT_2)).toEqual({
+      status: "waiting",
+      needsDecision: true,
+    });
+  });
+
+  it("offers Try again behind a partial move only for what did move", async () => {
+    const { action, result } = partial([PLANT_1, PLANT_2], [PLANT_1]);
+    await enqueueOutboxEntry({
+      ...newActionEntry(
+        SCOPE,
+        { key: "k-first-00000001", action, label: "2" },
+        Date.now() - 1000,
+      ),
+      status: "needs_attention",
+      result,
+    });
+    const later = (plant: string, key: string): ActionOutboxEntry => ({
+      ...newActionEntry(
+        SCOPE,
+        { key, action: moveAction(plant, LOC_B, LOC_C), label: key },
+        Date.now(),
+      ),
+      status: "needs_attention",
+      lastError: {
+        kind: "conflict",
+        status: null,
+        code: "earlier_move_failed",
+        message: "x",
+      },
+    });
+    const moved = later(PLANT_1, "k-moved-00000001");
+    const unmoved = later(PLANT_2, "k-unmoved-000001");
+    await enqueueOutboxEntry(moved);
+    await enqueueOutboxEntry(unmoved);
+    render(
+      <AuthContext value={await annAuth()}>
+        <FieldOutboxProvider>
+          <ul>
+            <ActionEntryCard entry={moved} status="x" canSend />
+            <ActionEntryCard entry={unmoved} status="x" canSend />
+          </ul>
+        </FieldOutboxProvider>
+      </AuthContext>,
+    );
+    const [first, second] = screen.getAllByRole("button", {
+      name: "Try again",
+    });
+    await waitFor(() => {
+      expect(second).toBeDisabled();
+    });
+    expect(first).toBeEnabled();
+  });
+
+  it("keeps the question open when this device cannot store the follow-up", async () => {
+    const { action, result } = partial([PLANT_1, PLANT_2], [PLANT_1]);
+    const entry: ActionOutboxEntry = {
+      ...newActionEntry(
+        SCOPE,
+        { key: "k-first-00000001", action, label: "2" },
+        Date.now() - 1000,
+      ),
+      status: "needs_attention",
+      attempted: true,
+      result,
+      lastError: {
+        kind: "conflict",
+        status: null,
+        code: "move_partly_applied",
+        message: "x",
+      },
+    };
+    await enqueueOutboxEntry(entry);
+    render(
+      <AuthContext value={await annAuth()}>
+        <FieldOutboxProvider>
+          <ul>
+            <ActionEntryCard entry={entry} status="x" canSend />
+          </ul>
+        </FieldOutboxProvider>
+      </AuthContext>,
+    );
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its own `this`
+    const write = IDBObjectStore.prototype.put;
+    const put = vi
+      .spyOn(IDBObjectStore.prototype, "put")
+      .mockImplementation(function (this: IDBObjectStore, value: unknown) {
+        const request = write.call(this, value);
+        // A full device says so only after the write was asked for.
+        if ((value as { status?: string }).status === "pending")
+          this.transaction.abort();
+        return request;
+      });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: /Move it anyway/i }));
+      expect(await screen.findByText(/so it is not saved/i)).toBeTruthy();
+    } finally {
+      put.mockRestore();
+    }
+    expect(await listOutboxEntries(SCOPE)).toEqual([entry]);
+    expect(api.submit).not.toHaveBeenCalled();
+
+    // With room again the same press works, and the first move stays as sent with its result.
+    api.submit.mockImplementation((p: OfflineActionRequest, key: string) =>
+      Promise.resolve(appliedMoveResponse(key, p.action as MoveAction)),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Move it anyway/i }));
+    await waitFor(() => {
+      expect(api.submit).toHaveBeenCalledTimes(1);
+    });
+    expect(await getOutboxEntry(entry.id)).toMatchObject({
+      status: "sent",
+      result,
+    });
+  });
+
+  it("can move an item back to the place the server still shows while a move away from it waits", async () => {
+    await enqueueOutboxEntry({
+      ...newActionEntry(
+        SCOPE,
+        {
+          key: "k-first-00000001",
+          action: moveAction(PLANT_1, LOC_A, LOC_B),
+          label: "Hoya",
+          destinationLabel: "Greenhouse",
+        },
+        Date.now() - 1000,
+      ),
+      attempts: 1,
+      attempted: true,
+      nextAttemptAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+    api.previewMove.mockResolvedValue({
+      target_location_id: LOC_A,
+      target_location: "Terrace",
+      target_updated_at: "2026-12-20T00:00:00Z",
+      selected_count: 1,
+      move_count: 0,
+      unchanged_count: 1,
+      can_apply: false,
+      rows: [
+        {
+          kind: "plant",
+          id: PLANT_1,
+          label: "Hoya",
+          current_location_id: LOC_A,
+          current_location: "Terrace",
+          updated_at: "2026-12-20T00:00:00Z",
+          status: "unchanged",
+        },
+      ],
+    });
+    render(
+      <AuthContext value={await annAuth()}>
+        <FieldOutboxProvider>
+          <MoveDialog
+            targets={[{ kind: "plant", id: PLANT_1 }]}
+            onDone={vi.fn()}
+          />
+        </FieldOutboxProvider>
+      </AuthContext>,
+    );
+    await choosePlace(/Target Location/i, "Terrace");
+    fireEvent.click(screen.getByRole("button", { name: /Preview move/i }));
+    expect(await screen.findByText("Greenhouse → Terrace")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Apply move \(1\)/i }));
+    await waitFor(async () => {
+      expect(await listOutboxEntries(SCOPE)).toHaveLength(2);
+    });
+    const [, back] = await listOutboxEntries(SCOPE);
+    expect((back as ActionOutboxEntry).payload.action).toMatchObject({
+      targets: [{ id: PLANT_1, seen_location_id: LOC_B }],
+      to_location_id: LOC_A,
+    });
   });
 });

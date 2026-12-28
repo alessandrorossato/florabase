@@ -25,7 +25,13 @@ import { OccurrenceDateChoice } from "../events/OccurrenceDateChoice";
 import { newIdempotencyKey } from "../field-capture/api";
 import { listLocations, type LocationResponse } from "../locations/api";
 import type { MoveActionRecord } from "../offline-actions/api";
-import { useMaterialActionSaver } from "../offline-actions/useActions";
+import { moveTargetKey } from "../offline-actions/moveOrder";
+import type { SavedAction } from "../offline-actions/save";
+import {
+  useMaterialActionSaver,
+  useWaitingMoves,
+  type WaitingMove,
+} from "../offline-actions/useActions";
 import { localDay } from "../schedule/calendar";
 import type { PartialDate } from "../seed-lots/api";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
@@ -59,6 +65,45 @@ function todayDate(): PartialDate {
   return { precision: "day", year, month, day };
 }
 
+/**
+ * The server does not know the moves that wait on this device. An item with one will be at its
+ * destination by the time this move is sent, so that is the place it moves from.
+ */
+function fromWaitingPlaces(
+  preview: MovePreview,
+  waitingMoves: ReadonlyMap<string, WaitingMove>,
+): MovePreview {
+  const rows = preview.rows.map((row) => {
+    const waiting = waitingMoves.get(moveTargetKey(row.kind, row.id));
+    if (waiting?.status !== "waiting" || row.status === "conflict") return row;
+    return {
+      ...row,
+      current_location_id: waiting.locationId,
+      current_location: waiting.locationLabel,
+      status:
+        waiting.locationId === preview.target_location_id
+          ? ("unchanged" as const)
+          : ("move" as const),
+    };
+  });
+  const moveCount = rows.filter((row) => row.status === "move").length;
+  return {
+    ...preview,
+    rows,
+    move_count: moveCount,
+    unchanged_count: rows.filter((row) => row.status === "unchanged").length,
+    can_apply: moveCount > 0 && rows.every((row) => row.status !== "conflict"),
+  };
+}
+
+function waitingText(saved: SavedAction & { status: "waiting" }): string {
+  return t(
+    saved.needsDecision
+      ? "moveDialog.savedBehindRefusedMove"
+      : "moveDialog.savedOnDevice",
+  );
+}
+
 export function MoveDialog({
   targets,
   onDone,
@@ -76,6 +121,7 @@ export function MoveDialog({
   const { capability, sessionExpired } = auth;
   const lookOnly = useLookOnly();
   const saveMaterialAction = useMaterialActionSaver();
+  const waitingMoves = useWaitingMoves();
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const allLocationsKnown = targets.every(
@@ -217,7 +263,10 @@ export function MoveDialog({
       abort.signal,
     )
       .then((value) => {
-        if (!abort.signal.aborted) setPreview(value);
+        if (!abort.signal.aborted)
+          setPreview(
+            saveMaterialAction ? fromWaitingPlaces(value, waitingMoves) : value,
+          );
       })
       .catch((failure: unknown) => {
         if (!abort.signal.aborted) showError(failure);
@@ -260,7 +309,7 @@ export function MoveDialog({
     })
       .then((saved) => {
         if (saved.status === "waiting") {
-          setWaitingNotice(t("moveDialog.savedOnDevice"));
+          setWaitingNotice(waitingText(saved));
           return;
         }
         const rows = saved.result.move_records;
@@ -330,8 +379,16 @@ export function MoveDialog({
         reason: reason.trim() || null,
       },
     })
-      .then(() => {
-        setWaitingNotice(t("moveDialog.savedOnDevice"));
+      .then((saved) => {
+        setWaitingNotice(
+          saved.status === "waiting"
+            ? waitingText(saved)
+            : tOffline(
+                saved.status === "saved"
+                  ? "card.sentBefore"
+                  : "queue.attention",
+              ),
+        );
       })
       .catch(() => {
         setErrors([{ field: null, message: tOffline("queue.saveFailed") }]);
@@ -596,7 +653,10 @@ export function MoveDialog({
                     <strong>{row.label ?? NOUN[row.kind]}</strong>
                     <small>{NOUN[row.kind]}</small>
                     <span>
-                      {row.locationLabel ?? t("moveDialog.locationNotRecorded")}{" "}
+                      {row.locationLabel ??
+                        locations?.find(({ id }) => id === row.locationId)
+                          ?.display_path ??
+                        t("moveDialog.locationNotRecorded")}{" "}
                       → {chosenChoice.label}
                     </span>
                   </li>
@@ -629,6 +689,9 @@ export function MoveDialog({
                     <small>{NOUN[row.kind]}</small>
                     <span>
                       {row.current_location ??
+                        locations?.find(
+                          ({ id }) => id === row.current_location_id,
+                        )?.display_path ??
                         t("moveDialog.locationNotRecorded")}{" "}
                       → {preview.target_location}
                     </span>

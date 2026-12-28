@@ -39,6 +39,7 @@ import {
   type UpdateOutboxEntryInput,
 } from "./context";
 import {
+  closeOutboxEntry,
   deleteOutboxEntry,
   enqueueOutboxEntry,
   getOutboxEntry,
@@ -102,6 +103,18 @@ function prefetchFieldCaptureChunksOnce(): void {
 }
 
 const tOffline = getT(offlineActionsCatalog);
+
+/** What takes over from an entry keeps its place in the queue and the time it was recorded. */
+function inPlaceOf(
+  entry: ActionOutboxEntry,
+  next: ActionOutboxEntry,
+): ActionOutboxEntry {
+  return {
+    ...next,
+    createdAt: entry.createdAt,
+    payload: { ...next.payload, recorded_at: entry.payload.recorded_at },
+  };
+}
 
 export function FieldOutboxProvider({ children }: { children: ReactNode }) {
   const auth = useAuth();
@@ -684,23 +697,22 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       meta?: { label?: string; destinationLabel?: string },
     ) => {
       const key = newIdempotencyKey();
-      const outcome = await withdraw(entryId, false, (entry) => {
-        const next = newActionEntry(
+      const outcome = await withdraw(entryId, false, (entry) =>
+        inPlaceOf(
           entry,
-          {
-            key,
-            action,
-            label: meta?.label ?? entry.label,
-            destinationLabel: meta?.destinationLabel ?? entry.destinationLabel,
-          },
-          Date.now(),
-        );
-        return {
-          ...next,
-          createdAt: entry.createdAt,
-          payload: { ...next.payload, recorded_at: entry.payload.recorded_at },
-        };
-      });
+          newActionEntry(
+            entry,
+            {
+              key,
+              action,
+              label: meta?.label ?? entry.label,
+              destinationLabel:
+                meta?.destinationLabel ?? entry.destinationLabel,
+            },
+            Date.now(),
+          ),
+        ),
+      );
       if (outcome === "done")
         void runFlush({ ignoreBackoff: true, onlyEntryId: key });
       return outcome;
@@ -720,40 +732,33 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       const entry = await ownAction(entryId);
       if (!entry) return "gone";
       if (entry.status === "sent") return "sent";
+      // Only an answered entry can be closed: anything else still has to be sent.
+      if (entry.status !== "needs_attention" || !entry.result) return "unknown";
       const now = Date.now();
-      const resolved = await updateOutboxEntry(
+      const next = followUp
+        ? inPlaceOf(
+            entry,
+            newActionEntry(
+              entry,
+              { key: newIdempotencyKey(), ...followUp },
+              now,
+            ),
+          )
+        : undefined;
+      const closed = await closeOutboxEntry(
+        entry,
         {
           ...entry,
           status: "sent",
           lastError: null,
           updatedAt: new Date(now).toISOString(),
         },
-        { onlyIf: (stored) => stored.status === entry.status },
+        next,
       );
-      if (!resolved) return "unknown";
-      let followUpKey: string | undefined;
-      if (followUp) {
-        followUpKey = newIdempotencyKey();
-        const next = newActionEntry(
-          entry,
-          {
-            key: followUpKey,
-            action: followUp.action,
-            label: followUp.label,
-            destinationLabel: followUp.destinationLabel,
-          },
-          now + 1,
-        );
-        await enqueueOutboxEntry({
-          ...next,
-          payload: { ...next.payload, recorded_at: entry.payload.recorded_at },
-        });
-      }
+      if (!closed) return "unknown";
       notifyOutboxChanged(makeScopeKey(entry));
       await refresh();
-      if (followUpKey && authRef.current.authorized) {
-        void runFlush({ ignoreBackoff: true, onlyEntryId: followUpKey });
-      }
+      if (next) void runFlush({ ignoreBackoff: true, onlyEntryId: next.id });
       return "done";
     },
     [ownAction, refresh, runFlush],
@@ -771,11 +776,7 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
         target?.kind === "action" &&
         target.payload.action.type === "move"
       ) {
-        const dependents = dependentLaterMoves(
-          before,
-          target.id,
-          target.payload.action.targets,
-        );
+        const dependents = dependentLaterMoves(before, target);
         let flagged = false;
         for (const dep of dependents) {
           if (dep.status !== "pending") continue;

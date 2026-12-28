@@ -13,7 +13,7 @@ import {
 import { requiredCapabilityForAction } from "../../offline-actions/api";
 import {
   dependentLaterMoves,
-  moveTargetKeys,
+  unsettledMoveKeys,
 } from "../../offline-actions/moveOrder";
 import {
   attachFieldCapturePhoto,
@@ -24,6 +24,7 @@ import {
 } from "../api";
 import {
   claimOutboxEntry,
+  getOutboxEntry,
   getOutboxPhotoBlob,
   listOutboxEntries,
   pruneSentEntriesForScope,
@@ -44,6 +45,7 @@ import { notifyOutboxChanged, withOutboxSenderLock } from "./lock";
 import {
   makeScopeKey,
   normalizeServerUrl,
+  type ActionOutboxEntry,
   type CaptureOutboxEntry,
   type DraftOutboxEntry,
   type OutboxEntry,
@@ -349,18 +351,13 @@ export async function flushFieldOutbox(
       const blockedMoveRecords = new Set<string>();
       const refusedMoveRecords = new Set<string>();
 
-      const flagDependentMoves = async (source: OutboxEntry): Promise<void> => {
-        if (source.kind !== "action" || source.payload.action.type !== "move") {
-          return;
-        }
-        const dependents = dependentLaterMoves(
-          entries,
-          source.id,
-          source.payload.action.targets,
-        );
+      const flagDependentMoves = async (
+        source: ActionOutboxEntry,
+      ): Promise<void> => {
+        const dependents = dependentLaterMoves(entries, source);
         let flagged = false;
         for (const dep of dependents) {
-          for (const key of moveTargetKeys(dep)) {
+          for (const key of unsettledMoveKeys(dep)) {
             blockedMoveRecords.add(key);
             refusedMoveRecords.add(key);
           }
@@ -386,17 +383,15 @@ export async function flushFieldOutbox(
       };
 
       for (const initialEntry of entries) {
-        const entryMoveKeys = moveTargetKeys(initialEntry);
+        const entryMoveKeys = unsettledMoveKeys(initialEntry);
         if (
           initialEntry.status !== "pending" &&
           initialEntry.status !== "photo_pending"
         ) {
-          if (entryMoveKeys.length > 0 && initialEntry.status !== "sent") {
-            for (const key of entryMoveKeys) {
-              blockedMoveRecords.add(key);
-              if (initialEntry.status === "needs_attention") {
-                refusedMoveRecords.add(key);
-              }
+          for (const key of entryMoveKeys) {
+            blockedMoveRecords.add(key);
+            if (initialEntry.status === "needs_attention") {
+              refusedMoveRecords.add(key);
             }
           }
           continue;
@@ -492,12 +487,17 @@ export async function flushFieldOutbox(
           });
           if (outcome === "done") {
             sentCount += 1;
-          } else if (entryMoveKeys.length > 0) {
-            for (const key of entryMoveKeys) blockedMoveRecords.add(key);
-            if (outcome === "refused" || outcome === "attention") {
-              for (const key of entryMoveKeys) refusedMoveRecords.add(key);
-              await flagDependentMoves(initialEntry);
+          } else if (outcome === "refused" || outcome === "attention") {
+            // As it is with the answer: what did move holds nothing back.
+            const stored = await getOutboxEntry(initialEntry.id);
+            const refused = stored?.kind === "action" ? stored : initialEntry;
+            for (const key of unsettledMoveKeys(refused)) {
+              blockedMoveRecords.add(key);
+              refusedMoveRecords.add(key);
             }
+            await flagDependentMoves(refused);
+          } else {
+            for (const key of entryMoveKeys) blockedMoveRecords.add(key);
           }
           if (outcome === "signed-out") {
             pausedForAuth = true;

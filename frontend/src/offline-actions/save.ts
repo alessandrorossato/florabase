@@ -4,14 +4,15 @@ import {
   createTimeoutSignal,
 } from "../field-capture/outbox/failures";
 import {
+  addOutboxEntry,
   deleteOutboxEntry,
-  enqueueOutboxEntry,
   listOutboxEntries,
   updateOutboxEntry,
 } from "../field-capture/outbox/db";
 import {
   HELD_MS,
   type ActionOutboxEntry,
+  type OutboxEntry,
   type OutboxScope,
 } from "../field-capture/outbox/types";
 import { getT } from "../i18n";
@@ -43,7 +44,8 @@ export type SavedAction =
   | { status: "saved"; result: OfflineActionResult }
   /** Saved, but words the person wrote are waiting for a decision. */
   | { status: "attention"; result: OfflineActionResult }
-  | { status: "waiting" };
+  /** `needsDecision`: an earlier move of the same items was refused, so it is not sent by itself. */
+  | { status: "waiting"; needsDecision?: true };
 
 export function newActionEntry(
   scope: OutboxScope,
@@ -73,6 +75,19 @@ export function newActionEntry(
   };
 }
 
+/** What became of an entry that was already saved under this key. */
+function savedBefore(stored: OutboxEntry): SavedAction {
+  if (stored.kind === "action" && stored.result) {
+    if (stored.status === "sent")
+      return { status: "saved", result: stored.result };
+    if (stored.status === "needs_attention")
+      return { status: "attention", result: stored.result };
+  }
+  return stored.status === "needs_attention"
+    ? { status: "waiting", needsDecision: true }
+    : { status: "waiting" };
+}
+
 /**
  * The one way an action is saved, connected or not (OFFLINE-ACTIONS-001). It is on this device
  * before it is sent, so an app that is closed halfway sends it again under the same key, and the
@@ -91,32 +106,30 @@ export async function saveAction(
   const entry = newActionEntry(scope, input, now);
   if (input.action.type === "move") {
     const existing = await listOutboxEntries(scope).catch(() => []);
-    const blockers = blockingEarlierMoves(existing, input.action.targets);
+    const blockers = blockingEarlierMoves(
+      existing,
+      input.action.targets,
+      input.key,
+    );
     if (blockers.length > 0) {
-      const hasRefusedBlocker = blockers.some(
+      const placed: ActionOutboxEntry = blockers.some(
         (item) => item.status === "needs_attention",
-      );
-      await enqueueOutboxEntry(
-        hasRefusedBlocker
-          ? {
-              ...entry,
-              status: "needs_attention",
-              lastError: {
-                kind: "conflict",
-                status: null,
-                code: "earlier_move_failed",
-                message: t("queue.earlierMoveFailed"),
-              },
-            }
-          : entry,
-      );
-      return { status: "waiting" };
+      )
+        ? {
+            ...entry,
+            status: "needs_attention",
+            lastError: {
+              kind: "conflict",
+              status: null,
+              code: "earlier_move_failed",
+              message: t("queue.earlierMoveFailed"),
+            },
+          }
+        : entry;
+      return savedBefore((await addOutboxEntry(placed)) ?? placed);
     }
   }
-  if (!connected) {
-    await enqueueOutboxEntry(entry);
-    return { status: "waiting" };
-  }
+  if (!connected) return savedBefore((await addOutboxEntry(entry)) ?? entry);
   const sending: ActionOutboxEntry = {
     ...entry,
     status: "sending",
@@ -124,10 +137,13 @@ export async function saveAction(
     heldUntil: now + HELD_MS,
   };
   // A browser without storage still saves while it is connected, as it always did.
-  const stored = await enqueueOutboxEntry(sending).then(
-    () => true,
-    () => false,
-  );
+  let stored = true;
+  try {
+    const before = await addOutboxEntry(sending);
+    if (before) return savedBefore(before);
+  } catch {
+    stored = false;
+  }
   const timeout = createTimeoutSignal(CREATE_TIMEOUT_MS);
   let result: OfflineActionResult;
   try {

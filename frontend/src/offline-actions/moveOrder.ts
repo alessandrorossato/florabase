@@ -11,39 +11,49 @@ export function moveTargetKey(
   return `${kind}:${id}`;
 }
 
-export function moveTargetKeys(entry: OutboxEntry): string[] {
-  if (entry.kind !== "action" || entry.payload.action.type !== "move") {
+/**
+ * The records of a move whose place is still open. Until the server has answered that is all of
+ * them; afterwards only the ones it did not move. A record that moved, or was already there, is
+ * where a later move expects it, so it holds nothing back. This is the one place that decides it.
+ */
+export function unsettledMoveKeys(entry: OutboxEntry): string[] {
+  if (
+    entry.kind !== "action" ||
+    entry.payload.action.type !== "move" ||
+    entry.status === "sent"
+  ) {
     return [];
   }
-  return entry.payload.action.targets.map((target) =>
-    moveTargetKey(target.kind, target.id),
+  const answer =
+    entry.status === "needs_attention"
+      ? (entry.result?.move_records ?? entry.lastError?.records ?? [])
+      : [];
+  const settled = new Set(
+    answer
+      .filter((row) => row.status === "moved" || row.status === "already_there")
+      .map((row) => moveTargetKey(row.kind, row.id)),
   );
+  return entry.payload.action.targets
+    .map((target) => moveTargetKey(target.kind, target.id))
+    .filter((key) => !settled.has(key));
 }
 
 /**
- * Earlier unsent move entries (any non-`sent` status) that touch at least one record of `targets`.
- * `entries` must be sorted oldest-first (as returned by `listOutboxEntries`).
+ * Earlier moves that still hold back a move of `targets`. `entries` must be sorted oldest first (as
+ * returned by `listOutboxEntries`); only those before `beforeEntryId` count, when it is there.
  */
 export function blockingEarlierMoves(
   entries: readonly OutboxEntry[],
   targets: readonly MoveAction["targets"][number][],
-  beforeEntryId?: string,
+  beforeEntryId: string,
 ): ActionOutboxEntry[] {
   const wanted = new Set(targets.map((t) => moveTargetKey(t.kind, t.id)));
   const blockers: ActionOutboxEntry[] = [];
   for (const entry of entries) {
-    if (beforeEntryId !== undefined && entry.id === beforeEntryId) break;
+    if (entry.id === beforeEntryId) break;
     if (
-      entry.kind !== "action" ||
-      entry.payload.action.type !== "move" ||
-      entry.status === "sent"
-    ) {
-      continue;
-    }
-    if (
-      entry.payload.action.targets.some((t) =>
-        wanted.has(moveTargetKey(t.kind, t.id)),
-      )
+      entry.kind === "action" &&
+      unsettledMoveKeys(entry).some((key) => wanted.has(key))
     ) {
       blockers.push(entry);
     }
@@ -52,33 +62,23 @@ export function blockingEarlierMoves(
 }
 
 /**
- * Transitive later unsent `move` entries after `sourceEntryId` that depend on at least one record
- * moved by `sourceTargets` (directly or through an intermediate later move).
+ * Later unsent moves that depend on a record `source` did not move, directly or through another
+ * later move.
  */
 export function dependentLaterMoves(
   entries: readonly OutboxEntry[],
-  sourceEntryId: string,
-  sourceTargets: readonly MoveAction["targets"][number][],
+  source: ActionOutboxEntry,
 ): ActionOutboxEntry[] {
-  const affected = new Set(
-    sourceTargets.map((t) => moveTargetKey(t.kind, t.id)),
-  );
+  const affected = new Set(unsettledMoveKeys(source));
   const dependents: ActionOutboxEntry[] = [];
   let passedSource = false;
   for (const entry of entries) {
-    if (entry.id === sourceEntryId) {
+    if (entry.id === source.id) {
       passedSource = true;
       continue;
     }
-    if (!passedSource) continue;
-    if (
-      entry.kind !== "action" ||
-      entry.payload.action.type !== "move" ||
-      entry.status === "sent"
-    ) {
-      continue;
-    }
-    const keys = moveTargetKeys(entry);
+    if (!passedSource || entry.kind !== "action") continue;
+    const keys = unsettledMoveKeys(entry);
     if (keys.some((key) => affected.has(key))) {
       dependents.push(entry);
       for (const key of keys) affected.add(key);
