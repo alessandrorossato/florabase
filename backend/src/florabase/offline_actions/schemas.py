@@ -144,6 +144,7 @@ class GerminationAddAction(BaseModel):
     sowing_id: UUID
     observed_on: CalendarDay
     newly_germinated_count: int = Field(ge=0)
+    expected_existing_count: int | None = Field(default=None, ge=0)
 
 
 OfflineActionPayload = Annotated[

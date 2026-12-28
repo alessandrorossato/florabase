@@ -414,6 +414,38 @@ def test_germination_add_outcomes_and_refusals(monkeypatch: pytest.MonkeyPatch) 
             expected_extra,
         )
 
+    # expected_existing_count routes to add_to_observation and preserves null fields on delete.
+    monkeypatch.setattr(service, "add_to_observation", lambda *_a, **_k: SimpleNamespace(id=obs_id))
+    added = submit(FakeDatabase(), germination_action(expected_existing_count=4))
+    assert (added.outcome, added.observation_id) == ("applied", obs_id)
+
+    monkeypatch.setattr(service, "add_to_observation", lambda *_a, **_k: None)
+    assert (
+        refusal(germination_action(expected_existing_count=4)).status,
+        refusal(germination_action(expected_existing_count=4)).code,
+    ) == (410, "sowing_gone")
+
+    def deleted_obs(*_a: object, **_k: object) -> None:
+        raise GerminationConflictError(
+            "observation_changed",
+            "Gone",
+            existing_observation_id=None,
+            existing_count=None,
+            observed_on=date(2026, 12, 20),
+        )
+
+    monkeypatch.setattr(service, "add_to_observation", deleted_obs)
+    obs_gone = refusal(germination_action(expected_existing_count=4))
+    assert (obs_gone.status, obs_gone.code, dict(obs_gone.extra)) == (
+        409,
+        "observation_changed",
+        {
+            "existing_observation_id": None,
+            "existing_count": None,
+            "observed_on": "2026-12-20",
+        },
+    )
+
 
 @pytest.mark.parametrize(
     "action",
@@ -428,6 +460,7 @@ def test_germination_add_outcomes_and_refusals(monkeypatch: pytest.MonkeyPatch) 
         move_action(targets=[{"kind": "plant", "id": str(PLANT)}]),
         sowing_action(lifecycle="reversed"),
         germination_action(newly_germinated_count=-1),
+        germination_action(expected_existing_count=-1),
         germination_action(observed_on="2026-12-20T10:00:00Z"),
     ],
 )

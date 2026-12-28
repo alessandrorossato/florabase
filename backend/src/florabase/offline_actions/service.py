@@ -39,7 +39,11 @@ from florabase.offline_actions.schemas import (
 from florabase.schedule.schemas import ScheduleComplete, ScheduleEvent
 from florabase.schedule.service import ScheduleError, complete, require_activity, target_reference
 from florabase.sowings.germination_schemas import GerminationObservationWrite
-from florabase.sowings.germination_service import GerminationConflictError, create_observation
+from florabase.sowings.germination_service import (
+    GerminationConflictError,
+    add_to_observation,
+    create_observation,
+)
 from florabase.sowings.service import (
     SowingDomainConflictError,
     SowingReferenceNotFoundError,
@@ -298,23 +302,34 @@ def _sowing_create(
 def _germination_add(
     database: Session, identifier: UUID, action: GerminationAddAction
 ) -> OfflineActionResponse:
+    write = GerminationObservationWrite(
+        observed_on=action.observed_on,
+        newly_germinated_count=action.newly_germinated_count,
+    )
     try:
-        observation = create_observation(
-            database,
-            action.sowing_id,
-            GerminationObservationWrite(
-                observed_on=action.observed_on,
-                newly_germinated_count=action.newly_germinated_count,
-            ),
-        )
+        if action.expected_existing_count is None:
+            observation = create_observation(database, action.sowing_id, write)
+        else:
+            observation = add_to_observation(
+                database,
+                action.sowing_id,
+                write,
+                expected_existing_count=action.expected_existing_count,
+            )
     except GerminationConflictError as error:
         extra: list[tuple[str, object]] = []
-        if error.existing_observation_id is not None:
-            extra.append(("existing_observation_id", str(error.existing_observation_id)))
-        if error.existing_count is not None:
+        if error.code in {"observation_date_exists", "observation_changed"}:
+            extra.append(
+                (
+                    "existing_observation_id",
+                    str(error.existing_observation_id)
+                    if error.existing_observation_id is not None
+                    else None,
+                )
+            )
             extra.append(("existing_count", error.existing_count))
-        if error.observed_on is not None:
-            extra.append(("observed_on", error.observed_on.isoformat()))
+            if error.observed_on is not None:
+                extra.append(("observed_on", error.observed_on.isoformat()))
         if error.sowing_date is not None:
             extra.append(("sowing_date", error.sowing_date.isoformat()))
         if error.exact_seed_count is not None:

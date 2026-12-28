@@ -8067,6 +8067,8 @@ export interface components {
         };
         /** GerminationAddAction */
         GerminationAddAction: {
+            /** Expected Existing Count */
+            expected_existing_count?: number | null;
             /** Newly Germinated Count */
             newly_germinated_count: number;
             /**

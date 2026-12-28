@@ -701,6 +701,140 @@ def test_out_of_range_values_return_422_without_ledger_and_allow_retry_with_same
     assert _count(database, Sowing) == 2
 
 
+def test_germination_add_together_rules_conflicts_and_replay(
+    authenticated_browser: tuple[str, str], database: Session
+) -> None:
+    identity = create_botanical_identity(
+        database, BotanicalIdentityCreate(scientific_name="Offline Add Together")
+    )
+    lot = SeedLot(botanical_identity_id=identity.id, label="AddTogether Lot")
+    database.add(lot)
+    database.flush()
+    attach_initial_identification(database, lot)
+    sowing = Sowing(
+        seed_lot_id=lot.id,
+        label="AddTogether Tray",
+        sowing_date_precision="day",
+        sowing_date_year=2026,
+        sowing_date_month=12,
+        sowing_date_day=10,
+        quantity_kind="seed_count",
+        quantity_value=Decimal(10),
+        quantity_is_approximate=False,
+    )
+    database.add(sowing)
+    database.commit()
+
+    # Initial count of 4 on 2026-12-15.
+    init_key = _key()
+    base_action: dict[str, Any] = {
+        "type": "germination_add",
+        "sowing_id": str(sowing.id),
+        "observed_on": "2026-12-15",
+        "newly_germinated_count": 4,
+    }
+    status, _, created = _send(authenticated_browser, base_action, init_key)
+    assert status == 200
+    obs_id = created["observation_id"]
+
+    # Same key first without and then with expected_existing_count -> idempotency_key_conflict.
+    status, _, key_conflict = _send(
+        authenticated_browser,
+        {**base_action, "expected_existing_count": 4},
+        init_key,
+    )
+    assert (status, key_conflict["detail"]["code"]) == (409, "idempotency_key_conflict")
+
+    # Sum above exact seed count -> 409 observations_exceed_seeds, nothing changed, no ledger row.
+    over_key = _key()
+    status, _, over = _send(
+        authenticated_browser,
+        {
+            "type": "germination_add",
+            "sowing_id": str(sowing.id),
+            "observed_on": "2026-12-15",
+            "newly_germinated_count": 7,
+            "expected_existing_count": 4,
+        },
+        over_key,
+    )
+    assert (
+        status,
+        over["detail"]["code"],
+        over["detail"]["exact_seed_count"],
+        over["detail"]["observed_cumulative_count"],
+    ) == (409, "observations_exceed_seeds", 10, 4)
+    database.expire_all()
+    stored_obs = database.get(GerminationObservation, UUID(obs_id))
+    assert stored_obs is not None
+    assert stored_obs.newly_germinated_count == 4
+
+    # Add together with matching expected_existing_count=4 (+3 -> 7), reusing over_key.
+    add_action: dict[str, Any] = {
+        "type": "germination_add",
+        "sowing_id": str(sowing.id),
+        "observed_on": "2026-12-15",
+        "newly_germinated_count": 3,
+        "expected_existing_count": 4,
+    }
+    status, headers, merged = _send(authenticated_browser, add_action, over_key)
+    assert status == 200
+    assert "idempotency-replayed" not in headers
+    assert (merged["outcome"], merged["observation_id"]) == ("applied", obs_id)
+
+    # Repeating the same key replays the stored answer without adding again.
+    status, headers, replay = _send(authenticated_browser, add_action, over_key)
+    assert (status, headers["idempotency-replayed"], replay) == (
+        200,
+        "true",
+        {**merged, "replayed": True},
+    )
+    database.expire_all()
+    stored_obs = database.get(GerminationObservation, UUID(obs_id))
+    assert stored_obs is not None
+    assert stored_obs.newly_germinated_count == 7
+
+    # Number changed meanwhile (client still expects 4, server has 7) -> 409 observation_changed.
+    status, _, stale = _send(
+        authenticated_browser,
+        {
+            "type": "germination_add",
+            "sowing_id": str(sowing.id),
+            "observed_on": "2026-12-15",
+            "newly_germinated_count": 2,
+            "expected_existing_count": 4,
+        },
+    )
+    assert (
+        status,
+        stale["detail"]["code"],
+        stale["detail"]["observed_on"],
+        stale["detail"]["existing_count"],
+        stale["detail"]["existing_observation_id"],
+    ) == (409, "observation_changed", "2026-12-15", 7, obs_id)
+
+    # Observation deleted meanwhile -> 409 observation_changed with null count and id.
+    database.execute(delete(GerminationObservation).where(GerminationObservation.id == UUID(obs_id)))
+    database.commit()
+    status, _, deleted_resp = _send(
+        authenticated_browser,
+        {
+            "type": "germination_add",
+            "sowing_id": str(sowing.id),
+            "observed_on": "2026-12-15",
+            "newly_germinated_count": 2,
+            "expected_existing_count": 7,
+        },
+    )
+    assert (
+        status,
+        deleted_resp["detail"]["code"],
+        deleted_resp["detail"]["observed_on"],
+        deleted_resp["detail"]["existing_count"],
+        deleted_resp["detail"]["existing_observation_id"],
+    ) == (409, "observation_changed", "2026-12-15", None, None)
+
+
 def test_parallel_moves_same_key_and_two_phones_germination_on_postgresql(
     database_engine: Engine,
 ) -> None:
@@ -892,6 +1026,75 @@ def test_parallel_moves_same_key_and_two_phones_germination_on_postgresql(
             )
             assert len(obs_rows) == 1
             assert obs_rows[0].newly_germinated_count == loser_count
+            existing_obs_id = obs_rows[0].id
+
+        # 5. Same key sent twice at the same moment for add-together -> sum saved once.
+        merge_key = _key()
+        merge_payload = OfflineActionRequest.model_validate(
+            {
+                "recorded_at": RECORDED,
+                "action": {
+                    "type": "germination_add",
+                    "sowing_id": str(sowing_id),
+                    "observed_on": "2026-12-15",
+                    "newly_germinated_count": 2,
+                    "expected_existing_count": loser_count,
+                },
+            }
+        )
+        barrier_merge_same = threading.Barrier(2)
+
+        def run_merge_same(_i: int) -> tuple[bool, UUID | None]:
+            with Session(database_engine) as session:
+                barrier_merge_same.wait(timeout=5)
+                ans = service.submit(session, user_id, merge_key, merge_payload)
+                session.commit()
+                return ans.replayed, ans.observation_id
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            merge_same_res = list(pool.map(run_merge_same, range(2)))
+        assert sorted(r for r, _ in merge_same_res) == [False, True]
+        assert {oid for _, oid in merge_same_res} == {existing_obs_id}
+        after_first_merge = loser_count + 2
+
+        # 6. Two phones adding together at once (different keys) -> one applied, one changed.
+        barrier_merge_race = threading.Barrier(2)
+
+        def run_merge_race(delta: int) -> tuple[str, int | None]:
+            payload = OfflineActionRequest.model_validate(
+                {
+                    "recorded_at": RECORDED,
+                    "action": {
+                        "type": "germination_add",
+                        "sowing_id": str(sowing_id),
+                        "observed_on": "2026-12-15",
+                        "newly_germinated_count": delta,
+                        "expected_existing_count": after_first_merge,
+                    },
+                }
+            )
+            with Session(database_engine) as session:
+                barrier_merge_race.wait(timeout=5)
+                try:
+                    ans = service.submit(session, user_id, _key(), payload)
+                    session.commit()
+                    return ans.outcome, None
+                except service.OfflineActionError as error:
+                    session.rollback()
+                    extra = dict(error.extra)
+                    seen_count = extra.get("existing_count")
+                    assert isinstance(seen_count, int)
+                    return error.code, seen_count
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            merge_race_res = list(pool.map(run_merge_race, [1, 4]))
+        assert sorted(code for code, _ in merge_race_res) == ["applied", "observation_changed"]
+        final_reported = next(c for code, c in merge_race_res if code == "observation_changed")
+        assert final_reported in {after_first_merge + 1, after_first_merge + 4}
+        with Session(database_engine) as check:
+            final_obs = check.get(GerminationObservation, existing_obs_id)
+            assert final_obs is not None
+            assert final_obs.newly_germinated_count == final_reported
     finally:
         with Session(database_engine) as cleanup:
             cleanup.execute(delete(OfflineAction).where(OfflineAction.user_id == user_id))

@@ -10518,6 +10518,18 @@
       "GerminationAddAction": {
         "additionalProperties": false,
         "properties": {
+          "expected_existing_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Existing Count"
+          },
           "newly_germinated_count": {
             "minimum": 0.0,
             "title": "Newly Germinated Count",
