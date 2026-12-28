@@ -25,6 +25,7 @@ import { OccurrenceDateChoice } from "../events/OccurrenceDateChoice";
 import { newIdempotencyKey } from "../field-capture/api";
 import { listLocations, type LocationResponse } from "../locations/api";
 import type { MoveActionRecord } from "../offline-actions/api";
+import { isUndecided } from "../offline-actions/answers";
 import { moveTargetKey } from "../offline-actions/moveOrder";
 import type { SavedAction } from "../offline-actions/save";
 import {
@@ -127,8 +128,11 @@ export function MoveDialog({
   const allLocationsKnown = targets.every(
     (row) => row.locationId !== undefined,
   );
-  const offlineMode =
-    lookOnly && saveMaterialAction !== null && allLocationsKnown;
+  const canMoveHere = saveMaterialAction !== null && allLocationsKnown;
+  // The connection can also go while the app is open: the first preview without an answer tells.
+  const [noAnswer, setNoAnswer] = useState(false);
+  const fromCopy = canMoveHere && lookOnly;
+  const offlineMode = fromCopy || (canMoveHere && noAnswer);
   const [actionKey, setActionKey] = useState(newIdempotencyKey);
   const dateId = useId();
   const reasonId = useId();
@@ -161,7 +165,7 @@ export function MoveDialog({
     isDirty: () => draft !== baseline || hasDateDraft(form.current),
   });
   useEffect(() => {
-    if (!authorized && !offlineMode) return;
+    if (!authorized && !fromCopy) return;
     const abort = new AbortController();
     void listLocations(capability, abort.signal)
       .then(setLocations)
@@ -175,7 +179,7 @@ export function MoveDialog({
       abort.abort();
       controller.current?.abort();
     };
-  }, [attempt, authorized, offlineMode, capability, sessionExpired]);
+  }, [attempt, authorized, fromCopy, capability, sessionExpired]);
   const choices =
     locations
       ?.filter(
@@ -187,6 +191,24 @@ export function MoveDialog({
       )
       .map((row) => ({ id: row.id, label: row.display_path })) ?? [];
   const chosenChoice = choices.find((row) => row.id === target);
+  /** What the page and this device know, for a move the server cannot preview. */
+  const knownRows = targets.map((row) => ({
+    kind: row.kind,
+    id: row.id,
+    label: row.label ?? NOUN[row.kind],
+    current_location_id: row.locationId ?? null,
+    current_location:
+      row.locationLabel ??
+      locations?.find(({ id }) => id === row.locationId)?.display_path ??
+      null,
+  }));
+  useEffect(() => {
+    // The button that was pressed is gone; the one that saves takes its place.
+    if (noAnswer)
+      form.current
+        ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+        ?.focus();
+  }, [noAnswer]);
   const token = activeCsrfToken(auth.state);
   const single = targets.length === 1;
   const showError = (failure: unknown) => {
@@ -239,6 +261,7 @@ export function MoveDialog({
         })),
     ]);
     setPreview(null);
+    setNoAnswer(false);
     setActionKey(newIdempotencyKey());
   };
   /** Shows what is missing; true when nothing is. */
@@ -269,7 +292,11 @@ export function MoveDialog({
           );
       })
       .catch((failure: unknown) => {
-        if (!abort.signal.aborted) showError(failure);
+        if (abort.signal.aborted) return;
+        if (canMoveHere && isUndecided(failure, false)) {
+          setErrors([]);
+          setNoAnswer(true);
+        } else showError(failure);
       })
       .finally(() => {
         if (!abort.signal.aborted) setBusy(null);
@@ -280,29 +307,28 @@ export function MoveDialog({
       ? labels[0]
       : tOffline("card.moveItems", { count: labels.length });
 
-  const apply = (reviewed: MovePreview, date: PartialDate) => {
+  const save = (
+    rows: readonly (Omit<(typeof knownRows)[number], "current_location"> & {
+      current_location?: string | null;
+      updated_at?: string | null;
+    })[],
+    place: { id: string; label: string },
+    date: PartialDate,
+  ) => {
+    if (!saveMaterialAction) return;
     setBusy("apply");
-    if (!saveMaterialAction) {
-      void createMove(reviewed, date, reason, token, capability)
-        .then(setResult)
-        .catch(showError)
-        .finally(() => {
-          setBusy(null);
-        });
-      return;
-    }
     void saveMaterialAction({
       key: actionKey,
-      label: actionLabel(reviewed.rows.map((row) => row.label)),
-      destinationLabel: reviewed.target_location,
+      label: actionLabel(rows.map((row) => row.label)),
+      destinationLabel: place.label,
       action: {
         type: "move",
-        targets: reviewed.rows.map((row) => ({
+        targets: rows.map((row) => ({
           kind: row.kind,
           id: row.id,
           seen_location_id: row.current_location_id ?? null,
         })),
-        to_location_id: reviewed.target_location_id,
+        to_location_id: place.id,
         occurred_on: date,
         reason: reason.trim() || null,
       },
@@ -312,14 +338,14 @@ export function MoveDialog({
           setWaitingNotice(waitingText(saved));
           return;
         }
-        const rows = saved.result.move_records;
+        const answer = saved.result.move_records;
         const byKey = new Map(
-          reviewed.rows.map((row) => [`${row.kind}:${row.id}`, row]),
+          rows.map((row) => [`${row.kind}:${row.id}`, row]),
         );
-        const movedOrSame = rows.filter(
+        const movedOrSame = answer.filter(
           (row) => row.status === "moved" || row.status === "already_there",
         );
-        const skipped = rows.filter(
+        const skipped = answer.filter(
           (row) => row.status !== "moved" && row.status !== "already_there",
         );
         setUnmovedRecords(skipped);
@@ -328,9 +354,10 @@ export function MoveDialog({
         }
         setResult({
           batch_id: saved.result.batch_id ?? saved.result.id,
-          moved_count: rows.filter((row) => row.status === "moved").length,
-          unchanged_count: rows.filter((row) => row.status === "already_there")
-            .length,
+          moved_count: answer.filter((row) => row.status === "moved").length,
+          unchanged_count: answer.filter(
+            (row) => row.status === "already_there",
+          ).length,
           results: movedOrSame.map((row) => {
             const prev = byKey.get(`${row.kind}:${row.id}`);
             return {
@@ -346,53 +373,37 @@ export function MoveDialog({
                     }
                   : null,
               to_location: {
-                id: reviewed.target_location_id,
-                display_path: reviewed.target_location,
+                id: place.id,
+                display_path: place.label,
               },
               updated_at: prev?.updated_at ?? new Date().toISOString(),
             };
           }),
         });
       })
-      .catch(showError)
+      .catch((failure: unknown) => {
+        if (offlineMode && !(failure instanceof ApiError))
+          setErrors([{ field: null, message: tOffline("queue.saveFailed") }]);
+        else showError(failure);
+      })
       .finally(() => {
         setBusy(null);
       });
   };
 
-  const applyOffline = (date: PartialDate) => {
-    if (!saveMaterialAction || !chosenChoice) return;
+  const apply = (reviewed: MovePreview, date: PartialDate) => {
+    if (saveMaterialAction) {
+      save(
+        reviewed.rows,
+        { id: reviewed.target_location_id, label: reviewed.target_location },
+        date,
+      );
+      return;
+    }
     setBusy("apply");
-    void saveMaterialAction({
-      key: actionKey,
-      label: actionLabel(targets.map((row) => row.label ?? NOUN[row.kind])),
-      destinationLabel: chosenChoice.label,
-      action: {
-        type: "move",
-        targets: targets.map((row) => ({
-          kind: row.kind,
-          id: row.id,
-          seen_location_id: row.locationId ?? null,
-        })),
-        to_location_id: chosenChoice.id,
-        occurred_on: date,
-        reason: reason.trim() || null,
-      },
-    })
-      .then((saved) => {
-        setWaitingNotice(
-          saved.status === "waiting"
-            ? waitingText(saved)
-            : tOffline(
-                saved.status === "saved"
-                  ? "card.sentBefore"
-                  : "queue.attention",
-              ),
-        );
-      })
-      .catch(() => {
-        setErrors([{ field: null, message: tOffline("queue.saveFailed") }]);
-      })
+    void createMove(reviewed, date, reason, token, capability)
+      .then(setResult)
+      .catch(showError)
       .finally(() => {
         setBusy(null);
       });
@@ -506,7 +517,8 @@ export function MoveDialog({
             )
               return;
             if (offlineMode) {
-              if (occurredOn) applyOffline(occurredOn);
+              if (occurredOn && chosenChoice)
+                save(knownRows, chosenChoice, occurredOn);
             } else if (!preview) {
               requestPreview();
             } else if (preview.can_apply && occurredOn) {
@@ -648,14 +660,12 @@ export function MoveDialog({
             >
               <p role="status">{t("moveDialog.offlineCheckWhenSent")}</p>
               <ul>
-                {targets.map((row) => (
+                {knownRows.map((row) => (
                   <li key={`${row.kind}:${row.id}`}>
-                    <strong>{row.label ?? NOUN[row.kind]}</strong>
+                    <strong>{row.label}</strong>
                     <small>{NOUN[row.kind]}</small>
                     <span>
-                      {row.locationLabel ??
-                        locations?.find(({ id }) => id === row.locationId)
-                          ?.display_path ??
+                      {row.current_location ??
                         t("moveDialog.locationNotRecorded")}{" "}
                       → {chosenChoice.label}
                     </span>

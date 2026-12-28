@@ -1480,4 +1480,80 @@ describe("a later move of the same items", () => {
       to_location_id: LOC_A,
     });
   });
+
+  it("saves on this device when the connection goes while the app is open", async () => {
+    api.previewMove.mockRejectedValue(new TypeError("Failed to fetch"));
+    api.submit.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(
+      <AuthContext value={await annAuth()}>
+        <FieldOutboxProvider>
+          <MoveDialog
+            targets={[
+              {
+                kind: "plant",
+                id: PLANT_1,
+                label: "Hoya",
+                locationId: LOC_A,
+                locationLabel: "Terrace",
+              },
+            ]}
+            onDone={vi.fn()}
+          />
+        </FieldOutboxProvider>
+      </AuthContext>,
+    );
+    await choosePlace(/Target Location/i, "Greenhouse");
+    fireEvent.click(screen.getByRole("button", { name: /Preview move/i }));
+    expect(await screen.findByText("Terrace → Greenhouse")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    const applyButton = screen.getByRole("button", {
+      name: /Apply move \(1\)/i,
+    });
+    expect(applyButton).toHaveFocus();
+    fireEvent.click(applyButton);
+    expect(
+      await screen.findByText(/^Saved on this device\. Florabase sends it/),
+    ).toBeTruthy();
+    expect(await listOutboxEntries(SCOPE)).toMatchObject([
+      {
+        status: "pending",
+        attempted: true,
+        payload: {
+          action: {
+            type: "move",
+            targets: [{ kind: "plant", id: PLANT_1, seen_location_id: LOC_A }],
+            to_location_id: LOC_B,
+          },
+        },
+      },
+    ]);
+  });
+
+  it("asks the server for a preview again when it answers after all", async () => {
+    api.previewMove.mockRejectedValue(new TypeError("Failed to fetch"));
+    api.submit.mockRejectedValue(
+      new ApiError(410, null, {
+        detail: { code: "target_location_gone", message: "Gone" },
+      }),
+    );
+    render(
+      <AuthContext value={await annAuth()}>
+        <FieldOutboxProvider>
+          <MoveDialog
+            targets={[{ kind: "plant", id: PLANT_1, locationId: LOC_A }]}
+            onDone={vi.fn()}
+          />
+        </FieldOutboxProvider>
+      </AuthContext>,
+    );
+    await choosePlace(/Target Location/i, "Greenhouse");
+    fireEvent.click(screen.getByRole("button", { name: /Preview move/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Apply move \(1\)/i }),
+    );
+    expect(
+      await screen.findByRole("button", { name: /Preview move/i }),
+    ).toBeEnabled();
+    expect(await listOutboxEntries(SCOPE)).toEqual([]);
+  });
 });
