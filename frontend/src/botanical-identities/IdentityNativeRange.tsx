@@ -137,6 +137,10 @@ export function IdentityNativeRange({ id }: { id: string }) {
       !range.source_code ||
       !nativeCodeSet.has(range.source_code),
   );
+  // The server lists the first 50 areas but every country, so the panel is often complete anyway.
+  const unlistedRanges =
+    data.total > data.ranges.length &&
+    data.territories.length + extraRecordedRanges.length < data.total;
   const query = territorySearch.trim().toLocaleLowerCase();
   const filteredNative = data.territories.filter((unit) =>
     unit.name.toLocaleLowerCase().includes(query),
@@ -322,7 +326,7 @@ export function IdentityNativeRange({ id }: { id: string }) {
                                   ))}
                                 </ul>
                               )}
-                              {data.total > data.ranges.length && (
+                              {unlistedRanges && (
                                 <p className="field-help">
                                   {t(
                                     "identityNativeRange.showingOfRecordedAreasOpen",

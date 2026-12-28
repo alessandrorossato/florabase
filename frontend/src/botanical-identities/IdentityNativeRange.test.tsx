@@ -219,3 +219,70 @@ test("MAPS-IDENTITY-001 native range enables wheel zoom, unifies lists in one pa
   expect(within(panel).getByRole("button", { name: /^Spain/ })).toBeVisible();
   expect(within(panel).queryByRole("button", { name: /Austria/ })).toBeNull();
 });
+
+const italyRange = {
+  identity: {
+    id: "id-1",
+    scientific_name: "Aloe vera",
+    display_label: "Aloe vera",
+    common_name: null,
+    representation: "living",
+    native_range_count: 1,
+    matches_filters: true,
+  },
+  territories: [
+    { id: "t-it", source_code: "IT", name: "Italy", identity_count: 1 },
+  ],
+  ranges: [
+    {
+      id: "r-it",
+      name: "Italy",
+      display_path: "World › Europe › Italy",
+      place_kind: "canonical",
+      source_code: "IT",
+      source_code_type: "iso_3166_1_alpha_2",
+    },
+  ],
+  total: 1,
+  offset: 0,
+  limit: 50,
+};
+
+test("the recorded countries stay listed when the map boundaries cannot load", async () => {
+  vi.mocked(loadGeometry).mockRejectedValue(new Error("offline"));
+  vi.mocked(getNativeSelection).mockResolvedValue(italyRange as never);
+  vi.mocked(getWcvpKewData).mockResolvedValue({ available: false });
+  render(
+    <AuthContext.Provider value={{ ...auth, state: authState }}>
+      <IdentityNativeRange id="id-1" />
+    </AuthContext.Provider>,
+  );
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Native (1)" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Italy" })).toBeVisible();
+});
+
+test.each([
+  { total: 2, shown: false },
+  { total: 3, shown: true },
+])(
+  "the partial-list notice appears only when an area is missing from the panel ($total recorded)",
+  async ({ total, shown }) => {
+    vi.mocked(getNativeSelection).mockResolvedValue({
+      ...italyRange,
+      territories: [
+        ...italyRange.territories,
+        { id: "t-gr", source_code: "GR", name: "Greece", identity_count: 1 },
+      ],
+      total,
+    } as never);
+    vi.mocked(getWcvpKewData).mockResolvedValue({ available: false });
+    render(
+      <AuthContext.Provider value={{ ...auth, state: authState }}>
+        <IdentityNativeRange id="id-1" />
+      </AuthContext.Provider>,
+    );
+    expect(await screen.findByRole("button", { name: "Greece" })).toBeVisible();
+    expect(screen.queryAllByText(/^Showing 1 of/)).toHaveLength(shown ? 1 : 0);
+  },
+);

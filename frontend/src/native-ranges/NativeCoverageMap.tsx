@@ -148,49 +148,6 @@ export function NativeCoverageMap({
       {t("nativeCoverageMap.aboutThisMapRecordedPlaces")}
     </button>
   );
-  if (!("data" in geometry))
-    return (
-      <>
-        <MapFrame label={mapLabel} footer={aboutButton}>
-          <MapMessage>
-            {geometry.status === "loading" ? (
-              <p role="status">
-                {t("nativeCoverageMap.loadingLocalMapBoundaries")}
-              </p>
-            ) : (
-              <div role="alert" className="notice notice--error">
-                <p>{t("nativeCoverageMap.mapBoundariesCouldNotLoad")}</p>
-                <button type="button" onClick={retry}>
-                  {t("nativeCoverageMap.retryMapBoundaries")}
-                </button>
-              </div>
-            )}
-          </MapMessage>
-        </MapFrame>
-        {aboutOpen && (
-          <TaskDialog
-            title={t("nativeCoverageMap.dataAndLimitations")}
-            className="native-evidence-dialog"
-            dismissOnBackdrop
-            onClose={() => {
-              setAboutOpen(false);
-            }}
-          >
-            <ActionButton
-              variant="secondary"
-              type="button"
-              onClick={() => {
-                setAboutOpen(false);
-              }}
-            >
-              {t("nativeCoverageMap.done")}
-            </ActionButton>
-            {evidence}
-          </TaskDialog>
-        )}
-      </>
-    );
-  const data = geometry.data;
   // Keep chosen territories visible even when a species/filter change removes their coverage.
   const regionNames = interfaceRegionNames();
   const introducedByCode = new Map(
@@ -226,6 +183,64 @@ export function NativeCoverageMap({
         identity_ids: [] as string[],
       })),
   ];
+  if (!("data" in geometry))
+    return (
+      <>
+        <MapFrame label={mapLabel} footer={aboutButton}>
+          <MapMessage>
+            {geometry.status === "loading" ? (
+              <p role="status">
+                {t("nativeCoverageMap.loadingLocalMapBoundaries")}
+              </p>
+            ) : (
+              <div role="alert" className="notice notice--error">
+                <p>{t("nativeCoverageMap.mapBoundariesCouldNotLoad")}</p>
+                <button type="button" onClick={retry}>
+                  {t("nativeCoverageMap.retryMapBoundaries")}
+                </button>
+              </div>
+            )}
+          </MapMessage>
+        </MapFrame>
+        {/* The recorded places do not depend on the drawn boundaries. */}
+        {renderPanel && (
+          <MapPanel>
+            <CustomPanel
+              render={renderPanel}
+              territories={displayed}
+              unavailableCodes={[]}
+              codes={inspectedCodes}
+              toggle={toggle}
+              clear={() => {
+                setInspectedCodes([]);
+              }}
+            />
+          </MapPanel>
+        )}
+        {aboutOpen && (
+          <TaskDialog
+            title={t("nativeCoverageMap.dataAndLimitations")}
+            className="native-evidence-dialog"
+            dismissOnBackdrop
+            onClose={() => {
+              setAboutOpen(false);
+            }}
+          >
+            <ActionButton
+              variant="secondary"
+              type="button"
+              onClick={() => {
+                setAboutOpen(false);
+              }}
+            >
+              {t("nativeCoverageMap.done")}
+            </ActionButton>
+            {evidence}
+          </TaskDialog>
+        )}
+      </>
+    );
+  const data = geometry.data;
   const { available, unavailable } = mapCoverage(displayed, data);
   const hasNative = available.some((unit) => unit.identity_count > 0);
   const hasIntroduced =

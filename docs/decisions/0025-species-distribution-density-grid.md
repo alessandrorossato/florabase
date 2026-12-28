@@ -54,4 +54,4 @@ Status: accepted (`MAPS-DISTRIBUTION-002`, batch 17f). Supersedes the raster til
 
 ## Note (2026-12-28, `MAPS-IDENTITY-001`)
 
-- On a botanical identity's **Maps** tab, all three maps (Collection origins, Native range and GBIF occurrences) now enable `scrollWheelZoom` (`wheelZoom: true`) as on the Geography pages, and the Maps tab fits the viewport above `48rem` width and `720px` height so the side panel scrolls inside itself while nothing below the map requires page scroll. Embedded maps elsewhere retain `scrollWheelZoom: false`, and the `maxZoom: 6` regional cap for GBIF occurrences and Native range is unchanged.
+- On a botanical identity's **Maps** tab, all three maps (Collection origins, Native range and GBIF occurrences) now enable `scrollWheelZoom` (`wheelZoom: true`) as on the Geography pages, and the Maps tab fits the viewport above `64rem` width and `720px` height (from `900px` height between `48rem` and `64rem`) so the side panel scrolls inside itself while nothing below the map requires page scroll. Embedded maps elsewhere retain `scrollWheelZoom: false`, and the `maxZoom: 6` regional cap for GBIF occurrences and Native range is unchanged.

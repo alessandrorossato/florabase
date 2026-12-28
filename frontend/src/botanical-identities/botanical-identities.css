@@ -1558,8 +1558,12 @@
       flex: none;
     }
   }
-  /* MAPS-IDENTITY-001: fit the Maps tab to the viewport above 48rem and 720px height. */
-  @media (min-width: 48.01rem) and (min-height: 720px) {
+  /*
+   * MAPS-IDENTITY-001: fit the Maps tab to the viewport from 720px of height. Up to 64rem the
+   * header wraps and the panes stack, so the page scrolls until 900px leave room for a map.
+   */
+  @media (min-width: 64.01rem) and (min-height: 720px),
+    (min-width: 48.01rem) and (min-height: 900px) {
     .application-shell:has(
       .identity-detail-stack:not(.identity-detail-stack--editing) #panel-maps
     ) {
@@ -1620,19 +1624,26 @@
       min-height: 0;
       grid-template-rows: minmax(0, 1fr);
     }
+    /* Only the map gives up height: the header and the tabs keep theirs. */
+    .identity-detail-stack:not(.identity-detail-stack--editing):has(#panel-maps)
+      > .record-detail-shell
+      > :is(.record-header, .record-tabs) {
+      flex: none;
+    }
+    /* With little height left the frame scrolls, so the legend and notes stay reachable. */
     .identity-detail-stack:not(.identity-detail-stack--editing)
       .identity-map-stage
       .maps-workspace
       > .maps-workspace__main {
       min-height: 0;
+      overflow: hidden auto;
     }
     .identity-detail-stack:not(.identity-detail-stack--editing)
       .identity-map-stage
       .maps-workspace
       .map-frame__canvas {
-      flex: 1 1 auto;
+      flex: 1 0 11rem;
       block-size: auto;
-      min-block-size: 0;
     }
     .identity-detail-stack:not(.identity-detail-stack--editing)
       .identity-map-stage
@@ -1643,7 +1654,7 @@
       overflow-y: auto;
     }
   }
-  @media (min-width: 48.01rem) and (max-width: 64rem) and (min-height: 720px) {
+  @media (min-width: 48.01rem) and (max-width: 64rem) and (min-height: 900px) {
     .identity-detail-stack:not(.identity-detail-stack--editing)
       .identity-map-stage
       .maps-workspace {
