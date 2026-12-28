@@ -8,12 +8,15 @@ import {
 } from "react";
 import { activeCsrfToken, ApiError } from "../../auth/api";
 import { useAuth } from "../../auth/context";
+import { getT } from "../../i18n";
+import { offlineActionsCatalog } from "../../i18n/catalogs/offlineActions";
 import { useServerCapability } from "../../mobile/capabilities";
 import { answered, isFinalRefusal } from "../../offline-actions/answers";
 import {
   readOfflineActionByKey,
   type OfflineAction,
 } from "../../offline-actions/api";
+import { dependentLaterMoves } from "../../offline-actions/moveOrder";
 import {
   newActionEntry,
   saveAction as saveActionNow,
@@ -98,12 +101,15 @@ function prefetchFieldCaptureChunksOnce(): void {
   ]);
 }
 
+const tOffline = getT(offlineActionsCatalog);
+
 export function FieldOutboxProvider({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const hasFieldCapture = useServerCapability("field-capture");
   const hasFieldCaptureDrafts = useServerCapability("field-capture-drafts");
   const hasOfflineActions = useServerCapability("offline-actions");
+  const hasOfflineMaterial = useServerCapability("offline-actions-material");
 
   const activeUserId =
     auth.state.status === "authenticated" || auth.state.status === "offline"
@@ -307,6 +313,7 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
     hasFieldCapture,
     hasFieldCaptureDrafts,
     hasOfflineActions,
+    hasOfflineMaterial,
     runFlush,
   ]);
 
@@ -671,12 +678,21 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
   );
 
   const replaceAction = useCallback(
-    async (entryId: string, action: OfflineAction) => {
+    async (
+      entryId: string,
+      action: OfflineAction,
+      meta?: { label?: string; destinationLabel?: string },
+    ) => {
       const key = newIdempotencyKey();
       const outcome = await withdraw(entryId, false, (entry) => {
         const next = newActionEntry(
           entry,
-          { key, action, label: entry.label },
+          {
+            key,
+            action,
+            label: meta?.label ?? entry.label,
+            destinationLabel: meta?.destinationLabel ?? entry.destinationLabel,
+          },
           Date.now(),
         );
         return {
@@ -692,9 +708,102 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
     [runFlush, withdraw],
   );
 
+  const resolvePartialAction = useCallback(
+    async (
+      entryId: string,
+      followUp?: {
+        action: OfflineAction;
+        label: string;
+        destinationLabel?: string;
+      },
+    ): Promise<ActionOutcome> => {
+      const entry = await ownAction(entryId);
+      if (!entry) return "gone";
+      if (entry.status === "sent") return "sent";
+      const now = Date.now();
+      const resolved = await updateOutboxEntry(
+        {
+          ...entry,
+          status: "sent",
+          lastError: null,
+          updatedAt: new Date(now).toISOString(),
+        },
+        { onlyIf: (stored) => stored.status === entry.status },
+      );
+      if (!resolved) return "unknown";
+      let followUpKey: string | undefined;
+      if (followUp) {
+        followUpKey = newIdempotencyKey();
+        const next = newActionEntry(
+          entry,
+          {
+            key: followUpKey,
+            action: followUp.action,
+            label: followUp.label,
+            destinationLabel: followUp.destinationLabel,
+          },
+          now + 1,
+        );
+        await enqueueOutboxEntry({
+          ...next,
+          payload: { ...next.payload, recorded_at: entry.payload.recorded_at },
+        });
+      }
+      notifyOutboxChanged(makeScopeKey(entry));
+      await refresh();
+      if (followUpKey && authRef.current.authorized) {
+        void runFlush({ ignoreBackoff: true, onlyEntryId: followUpKey });
+      }
+      return "done";
+    },
+    [ownAction, refresh, runFlush],
+  );
+
   const discardAction = useCallback(
-    (entryId: string, mayBeSent: boolean) => withdraw(entryId, mayBeSent),
-    [withdraw],
+    async (entryId: string, mayBeSent: boolean): Promise<ActionOutcome> => {
+      const active = scopeRef.current;
+      const before = active ? await listOutboxEntries(active) : [];
+      const target = before.find((item) => item.id === entryId);
+      const outcome = await withdraw(entryId, mayBeSent);
+      if (
+        outcome === "done" &&
+        active &&
+        target?.kind === "action" &&
+        target.payload.action.type === "move"
+      ) {
+        const dependents = dependentLaterMoves(
+          before,
+          target.id,
+          target.payload.action.targets,
+        );
+        let flagged = false;
+        for (const dep of dependents) {
+          if (dep.status !== "pending") continue;
+          const updated = await updateOutboxEntry(
+            {
+              ...dep,
+              status: "needs_attention",
+              nextAttemptAt: null,
+              updatedAt: new Date().toISOString(),
+              lastError: {
+                kind: "conflict",
+                status: null,
+                code: "earlier_move_discarded",
+                message: tOffline("queue.earlierMoveDiscarded"),
+              },
+            },
+            { onlyIf: (stored) => stored.status === "pending" },
+          );
+          if (updated) flagged = true;
+        }
+        if (flagged) {
+          notifyOutboxChanged(makeScopeKey(active));
+          await refresh();
+        }
+      }
+      return outcome;
+    },
+    [refresh, withdraw],
   );
 
   const discardEntry = useCallback(
@@ -803,6 +912,7 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       updateEntryForRetry,
       saveAction,
       replaceAction,
+      resolvePartialAction,
       discardAction,
       settleAction,
       discardEntry,
@@ -825,6 +935,7 @@ export function FieldOutboxProvider({ children }: { children: ReactNode }) {
       updateEntryForRetry,
       saveAction,
       replaceAction,
+      resolvePartialAction,
       discardAction,
       settleAction,
       discardEntry,

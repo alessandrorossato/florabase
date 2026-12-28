@@ -5,10 +5,16 @@ import {
 } from "../../auth/api";
 import { getT } from "../../i18n";
 import { fieldCaptureCatalog } from "../../i18n/catalogs/fieldCapture";
+import { offlineActionsCatalog } from "../../i18n/catalogs/offlineActions";
 import {
   hasServerCapability,
   type ServerCapabilityName,
 } from "../../mobile/capabilities";
+import { requiredCapabilityForAction } from "../../offline-actions/api";
+import {
+  dependentLaterMoves,
+  moveTargetKeys,
+} from "../../offline-actions/moveOrder";
 import {
   attachFieldCapturePhoto,
   createFieldCapture,
@@ -46,6 +52,7 @@ import {
 } from "./types";
 
 const t = getT(fieldCaptureCatalog);
+const tOffline = getT(offlineActionsCatalog);
 
 interface Step1Result {
   remoteId: string;
@@ -339,14 +346,68 @@ export async function flushFieldOutbox(
         options.onProgress?.();
       };
 
-      for (const initialEntry of entries) {
-        if (options.onlyEntryId && initialEntry.id !== options.onlyEntryId) {
-          continue;
+      const blockedMoveRecords = new Set<string>();
+      const refusedMoveRecords = new Set<string>();
+
+      const flagDependentMoves = async (
+        source: OutboxEntry,
+      ): Promise<void> => {
+        if (
+          source.kind !== "action" ||
+          source.payload.action.type !== "move"
+        ) {
+          return;
         }
+        const dependents = dependentLaterMoves(
+          entries,
+          source.id,
+          source.payload.action.targets,
+        );
+        let flagged = false;
+        for (const dep of dependents) {
+          for (const key of moveTargetKeys(dep)) {
+            blockedMoveRecords.add(key);
+            refusedMoveRecords.add(key);
+          }
+          if (dep.status !== "pending") continue;
+          const updated = await updateOutboxEntry(
+            {
+              ...dep,
+              status: "needs_attention",
+              nextAttemptAt: null,
+              updatedAt: new Date(now()).toISOString(),
+              lastError: {
+                kind: "conflict",
+                status: null,
+                code: "earlier_move_failed",
+                message: tOffline("queue.earlierMoveFailed"),
+              },
+            },
+            { onlyIf: (stored) => stored.status === "pending" },
+          );
+          if (updated) flagged = true;
+        }
+        if (flagged) emit();
+      };
+
+      for (const initialEntry of entries) {
+        const entryMoveKeys = moveTargetKeys(initialEntry);
         if (
           initialEntry.status !== "pending" &&
           initialEntry.status !== "photo_pending"
         ) {
+          if (entryMoveKeys.length > 0 && initialEntry.status !== "sent") {
+            for (const key of entryMoveKeys) {
+              blockedMoveRecords.add(key);
+              if (initialEntry.status === "needs_attention") {
+                refusedMoveRecords.add(key);
+              }
+            }
+          }
+          continue;
+        }
+        if (options.onlyEntryId && initialEntry.id !== options.onlyEntryId) {
+          for (const key of entryMoveKeys) blockedMoveRecords.add(key);
           continue;
         }
         // Defense-in-depth scope check before every single entry.
@@ -365,21 +426,50 @@ export async function flushFieldOutbox(
           break;
         }
 
+        if (
+          entryMoveKeys.length > 0 &&
+          entryMoveKeys.some((key) => blockedMoveRecords.has(key))
+        ) {
+          for (const key of entryMoveKeys) blockedMoveRecords.add(key);
+          if (entryMoveKeys.some((key) => refusedMoveRecords.has(key))) {
+            for (const key of entryMoveKeys) refusedMoveRecords.add(key);
+            const updated = await updateOutboxEntry(
+              {
+                ...initialEntry,
+                status: "needs_attention",
+                nextAttemptAt: null,
+                updatedAt: new Date(now()).toISOString(),
+                lastError: {
+                  kind: "conflict",
+                  status: null,
+                  code: "earlier_move_failed",
+                  message: tOffline("queue.earlierMoveFailed"),
+                },
+              },
+              { onlyIf: (stored) => stored.status === "pending" },
+            );
+            if (updated) emit();
+          }
+          continue;
+        }
+
         const nowMs = now();
         if (
           !options.ignoreBackoff &&
           nextAttemptMs(initialEntry.nextAttemptAt, nowMs) > nowMs
         ) {
+          for (const key of entryMoveKeys) blockedMoveRecords.add(key);
           continue;
         }
 
         const requiredCap: ServerCapabilityName =
           initialEntry.kind === "action"
-            ? "offline-actions"
+            ? requiredCapabilityForAction(initialEntry.payload.action)
             : initialEntry.kind === "capture"
               ? captureAdapter.requiredCapability
               : draftAdapter.requiredCapability;
         if (!checkCap(requiredCap)) {
+          for (const key of entryMoveKeys) blockedMoveRecords.add(key);
           if (initialEntry.lastError?.kind !== "capability") {
             await updateOutboxEntry({
               ...initialEntry,
@@ -405,7 +495,15 @@ export async function flushFieldOutbox(
             random,
             onProgress: emit,
           });
-          if (outcome === "done") sentCount += 1;
+          if (outcome === "done") {
+            sentCount += 1;
+          } else if (entryMoveKeys.length > 0) {
+            for (const key of entryMoveKeys) blockedMoveRecords.add(key);
+            if (outcome === "refused" || outcome === "attention") {
+              for (const key of entryMoveKeys) refusedMoveRecords.add(key);
+              await flagDependentMoves(initialEntry);
+            }
+          }
           if (outcome === "signed-out") {
             pausedForAuth = true;
             options.onUnauthorized();

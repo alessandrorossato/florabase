@@ -57,6 +57,9 @@ function outboxWith(entries: ActionOutboxEntry[] = []) {
     replaceAction: vi.fn<OutboxContextValue["replaceAction"]>(() =>
       Promise.resolve("done"),
     ),
+    resolvePartialAction: vi.fn<OutboxContextValue["resolvePartialAction"]>(
+      () => Promise.resolve("done"),
+    ),
     settleAction: vi.fn(() => Promise.resolve("not-sent" as const)),
     discardAction: vi.fn<OutboxContextValue["discardAction"]>(() =>
       Promise.resolve("done"),

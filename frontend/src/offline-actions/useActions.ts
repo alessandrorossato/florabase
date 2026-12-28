@@ -4,6 +4,7 @@ import { useOfflineCopies } from "../cache/offlineCopies";
 import { useOptionalFieldOutbox } from "../field-capture/outbox/context";
 import type { ActionOutboxEntry } from "../field-capture/outbox/types";
 import { useServerCapability } from "../mobile/capabilities";
+import { moveTargetKey } from "./moveOrder";
 import type { SaveActionInput, SavedAction } from "./save";
 
 /**
@@ -15,6 +16,64 @@ export function useActionSaver():
   const outbox = useOptionalFieldOutbox();
   const available = useServerCapability("offline-actions");
   return outbox?.scope && available ? outbox.saveAction : null;
+}
+
+/**
+ * Saves moves, new sowings and germination counts, connected or not (OFFLINE-ACTIONS-002).
+ * Null in the demo and with a server that does not announce `offline-actions-material`.
+ */
+export function useMaterialActionSaver():
+  ((input: SaveActionInput) => Promise<SavedAction>) | null {
+  const outbox = useOptionalFieldOutbox();
+  const available = useServerCapability("offline-actions-material");
+  return outbox?.scope && available ? outbox.saveAction : null;
+}
+
+export interface WaitingMove {
+  readonly locationId: string;
+  readonly locationLabel: string | null;
+  readonly status: "waiting" | "sent";
+}
+
+/**
+ * Latest effective waiting (or newly-sent) move per record (`kind:id`), in chronological order.
+ * Refused moves do not overlay the record's location; partial moves overlay only moved targets.
+ */
+export function useWaitingMoves(): ReadonlyMap<string, WaitingMove> {
+  const actions = useActionsToDraw();
+  return useMemo(() => {
+    const found = new Map<string, WaitingMove>();
+    for (const entry of actions) {
+      const { action } = entry.payload;
+      if (action.type !== "move") continue;
+      if (entry.status === "needs_attention" && !entry.result) continue;
+      const moveRecords = entry.result?.move_records;
+      const resolved = moveRecords
+        ? new Map(moveRecords.map((r) => [moveTargetKey(r.kind, r.id), r]))
+        : null;
+      for (const target of action.targets) {
+        const key = moveTargetKey(target.kind, target.id);
+        if (resolved) {
+          const row = resolved.get(key);
+          if (!row || (row.status !== "moved" && row.status !== "already_there"))
+            continue;
+          found.set(key, {
+            locationId: row.current_location_id ?? action.to_location_id,
+            locationLabel:
+              row.current_location ?? entry.destinationLabel ?? null,
+            status: "sent",
+          });
+        } else {
+          found.set(key, {
+            locationId: action.to_location_id,
+            locationLabel: entry.destinationLabel ?? null,
+            status: entry.status === "sent" ? "sent" : "waiting",
+          });
+        }
+      }
+    }
+    return found;
+  }, [actions]);
 }
 
 /**

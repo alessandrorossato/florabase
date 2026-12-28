@@ -6,6 +6,7 @@ import {
 import {
   deleteOutboxEntry,
   enqueueOutboxEntry,
+  listOutboxEntries,
   updateOutboxEntry,
 } from "../field-capture/outbox/db";
 import {
@@ -13,6 +14,8 @@ import {
   type ActionOutboxEntry,
   type OutboxScope,
 } from "../field-capture/outbox/types";
+import { getT } from "../i18n";
+import { offlineActionsCatalog } from "../i18n/catalogs/offlineActions";
 import {
   answered,
   isSignInProblem,
@@ -24,12 +27,16 @@ import {
   type OfflineAction,
   type OfflineActionResult,
 } from "./api";
+import { blockingEarlierMoves } from "./moveOrder";
+
+const t = getT(offlineActionsCatalog);
 
 export interface SaveActionInput {
   /** Made when the form opens and kept until it closes: a second press adds nothing. */
   key: string;
   action: OfflineAction;
   label: string;
+  destinationLabel?: string;
 }
 
 export type SavedAction =
@@ -40,7 +47,7 @@ export type SavedAction =
 
 export function newActionEntry(
   scope: OutboxScope,
-  { key, action, label }: SaveActionInput,
+  { key, action, label, destinationLabel }: SaveActionInput,
   now: number,
 ): ActionOutboxEntry {
   const at = new Date(now).toISOString();
@@ -53,6 +60,7 @@ export function newActionEntry(
     userId: scope.userId,
     payload: { recorded_at: at, action },
     label,
+    ...(destinationLabel !== undefined ? { destinationLabel } : {}),
     status: "pending",
     attempted: false,
     heldUntil: null,
@@ -81,6 +89,30 @@ export async function saveAction(
 ): Promise<SavedAction> {
   const now = Date.now();
   const entry = newActionEntry(scope, input, now);
+  if (input.action.type === "move") {
+    const existing = await listOutboxEntries(scope).catch(() => []);
+    const blockers = blockingEarlierMoves(existing, input.action.targets);
+    if (blockers.length > 0) {
+      const hasRefusedBlocker = blockers.some(
+        (item) => item.status === "needs_attention",
+      );
+      await enqueueOutboxEntry(
+        hasRefusedBlocker
+          ? {
+              ...entry,
+              status: "needs_attention",
+              lastError: {
+                kind: "conflict",
+                status: null,
+                code: "earlier_move_failed",
+                message: t("queue.earlierMoveFailed"),
+              },
+            }
+          : entry,
+      );
+      return { status: "waiting" };
+    }
+  }
   if (!connected) {
     await enqueueOutboxEntry(entry);
     return { status: "waiting" };

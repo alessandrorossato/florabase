@@ -24,7 +24,13 @@ export async function sendQueuedAction(
   entry: ActionOutboxEntry,
   { csrfToken, capability, now, random, onProgress }: SendOptions,
 ): Promise<
-  "done" | "refused" | "later" | "signed-out" | "no-connection" | "changed"
+  | "done"
+  | "attention"
+  | "refused"
+  | "later"
+  | "signed-out"
+  | "no-connection"
+  | "changed"
 > {
   const sending: ActionOutboxEntry = {
     ...entry,
@@ -45,8 +51,9 @@ export async function sendQueuedAction(
       capability,
       timeout.signal,
     );
-    await updateOutboxEntry(answered(sending, result, now()));
-    return "done";
+    const completed = answered(sending, result, now());
+    await updateOutboxEntry(completed);
+    return completed.status === "needs_attention" ? "attention" : "done";
   } catch (error: unknown) {
     const lastError = refusal(error);
     if (lastError) {

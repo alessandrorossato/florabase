@@ -60,6 +60,16 @@ export interface OutboxContextValue {
   replaceAction: (
     entryId: string,
     action: OfflineAction,
+    meta?: { label?: string; destinationLabel?: string },
+  ) => Promise<ActionOutcome>;
+  /** Closes an answered partial action (e.g. move_partly_applied), optionally queueing a follow-up. */
+  resolvePartialAction: (
+    entryId: string,
+    followUp?: {
+      action: OfflineAction;
+      label: string;
+      destinationLabel?: string;
+    },
   ) => Promise<ActionOutcome>;
   /** Throws a waiting action away; one that may have been sent only when the person knows that. */
   discardAction: (
