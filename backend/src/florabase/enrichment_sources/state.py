@@ -24,6 +24,9 @@ ACCEPTED_AREAS_KEY = "accepted_areas"
 INTRODUCED_RANGES_KEY = "introduced_ranges"
 SCHEDULED_PENDING_TTL_SECONDS = 300
 WIKIDATA_ITEM_RE = re.compile(r"^Q[1-9][0-9]*$")
+KEW_NAME_CHANGED_REASON = (
+    "The botanical name has changed since Kew was linked. Review the link again."
+)
 WFO_UNPLACED_KEW_USED_REASON = (
     "World Flora Online has not decided yet if this name is accepted. "
     "Florabase uses Kew's data instead."

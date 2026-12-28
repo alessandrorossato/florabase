@@ -43,6 +43,7 @@ from florabase.botanical_profiles.enrichment import (
     ProfileEnrichmentConflictError,
     apply_wcvp_origin_distribution_if_empty,
 )
+from florabase.enrichment_sources.state import KEW_NAME_CHANGED_REASON, SourceResult, record_state
 from florabase.explore.service import collection_records
 from florabase.external_botany.model import ExternalTaxonLink
 from florabase.native_range_enrichment import kew_data
@@ -616,6 +617,7 @@ def preview_recheck(
     wcvp_source: WcvpSource | None,
     actor: AuthenticatedActor | None,
     *,
+    wcvp_v15_source: WcvpSource | None = None,
     report_wcvp_review: bool = False,
     include_unplaced_wfo: bool = False,
 ) -> TaxonomyRecheckPreviewResponse:
@@ -713,6 +715,7 @@ def preview_recheck(
                 scientific_name=identity.scientific_name,
                 cultivar_name=identity.cultivar_name,
                 common_name=identity.common_name,
+                authorship=identity.authorship,
                 updated_at=identity.updated_at,
                 represented=retained > 0,
                 retained_records=retained,
@@ -742,6 +745,7 @@ def preview_recheck(
             inputs,
             wfo_source=wfo_source,
             wcvp_v16_source=source,
+            wcvp_v15_source=wcvp_v15_source if source is not None else None,
             include_fuzzy_advisory=True,
             include_results=True,
         )
@@ -884,6 +888,15 @@ def preview_recheck(
                 if include_unplaced_wfo:
                     code, sentence, hints = _wfo_review_reason(match, wfo_metadata.version)
                     _add_review(identity, code, sentence, hints)
+                elif enrichment_service.is_identity_snapshot_stale(
+                    wcvp_link.identity_snapshot, identity
+                ):
+                    _add_review(
+                        identity,
+                        "identity_name_changed",
+                        KEW_NAME_CHANGED_REASON,
+                        [],
+                    )
                 else:
                     counts.ok += 1
             elif (
@@ -1000,11 +1013,20 @@ def _count_wcvp_follow_ups(
 ) -> int:
     if not linked_pairs or wcvp_source is None or wcvp_metadata is None:
         return 0
+    if "wcvp" in _disabled_sources(database):
+        return 0
     identity_ids = [identity_id for identity_id, _ in linked_pairs]
+    excluded = _excluded_sources(database, identity_ids)
     existing_wcvp = set(
         database.scalars(select(WcvpLink.identity_id).where(WcvpLink.identity_id.in_(identity_ids)))
     )
-    candidates = [(iid, wid) for iid, wid in linked_pairs if iid not in existing_wcvp]
+    candidates = [
+        (iid, wid)
+        for iid, wid in linked_pairs
+        if iid not in existing_wcvp
+        and (iid, "wcvp") not in excluded
+        and (iid, "wfo") not in excluded
+    ]
     if not candidates:
         return 0
     wfo_ids = list(dict.fromkeys(wid for _, wid in candidates))
@@ -1083,6 +1105,22 @@ def apply_recheck_actions(
 
     selected_outcomes = set(outcomes)
     selected_ids = set(identity_ids) if identity_ids is not None else None
+    # A signed preview can outlive a change to the owner's source preferences.
+    disabled = _disabled_sources(database)
+    excluded = _excluded_sources(database, [action.identity_id for action in actions])
+
+    def inactive(action: RecheckActionItem) -> bool:
+        if (action.identity_id, "wfo") in excluded:
+            return True
+        if action.outcome != "wcvp":
+            return "wfo" in disabled
+        # A resolved WFO link remains usable when automatic WFO lookup is off.
+        return (
+            "wcvp" in disabled
+            or (action.identity_id, "wcvp") in excluded
+            or (action.expected_wfo_version is None and "wfo" in disabled)
+        )
+
     preloaded_wcvp_synonyms = None
     if wcvp_available and wcvp_source is not None and "wcvp" in selected_outcomes:
         target_wcvp_ids = [
@@ -1090,6 +1128,7 @@ def apply_recheck_actions(
             for action in actions
             if action.outcome == "wcvp"
             and action.target_wcvp_id is not None
+            and not inactive(action)
             and (selected_ids is None or action.identity_id in selected_ids)
         ]
         if target_wcvp_ids:
@@ -1104,6 +1143,16 @@ def apply_recheck_actions(
         if action.outcome not in selected_outcomes:
             continue
         if selected_ids is not None and action.identity_id not in selected_ids:
+            continue
+        if inactive(action):
+            results.append(
+                RecheckApplyEntry(
+                    identity_id=action.identity_id,
+                    outcome=action.outcome,
+                    status="skipped_changed",
+                    message="Source disabled or excluded since preview.",
+                )
+            )
             continue
 
         try:
@@ -1192,6 +1241,7 @@ def apply_recheck_actions(
                     wfo_source,
                     method="bulk_recheck",
                 )
+                record_state(database, action.identity_id, "wfo", SourceResult("linked"))
                 database.commit()
                 newly_linked.append((action.identity_id, action.target_wfo_id))
                 results.append(
@@ -1252,6 +1302,16 @@ def apply_recheck_actions(
                     ]
                     if add_place_ids:
                         proposal_id = proposal.id
+                if link is None:
+                    # Recheck and Retry Kew can bypass the WFO source runner. Replace the
+                    # previous release's review task in the same transaction as the new link.
+                    record_state(
+                        database,
+                        action.identity_id,
+                        "wfo",
+                        SourceResult("not_found", "wfo_status_unplaced"),
+                    )
+                    record_state(database, action.identity_id, "wcvp", SourceResult("linked"))
                 # Commit the link/proposal first so apply() acquires GeographicPlace locks
                 # before BotanicalIdentity in the canonical lock order (R2).
                 database.commit()
@@ -1297,6 +1357,13 @@ def apply_recheck_actions(
                     database.commit()
                 except ProfileEnrichmentConflictError:
                     database.rollback()
+                if link is None:
+                    gap = enrichment_service.range_gap(database, action.identity_id, wcvp_source)
+                    if gap:
+                        record_state(
+                            database, action.identity_id, "wcvp", SourceResult("linked", *gap)
+                        )
+                        database.commit()
                 results.append(
                     RecheckApplyEntry(
                         identity_id=action.identity_id,

@@ -490,7 +490,10 @@ def classify_provider_candidates(
     elif candidate.match_basis == "inline_cultivar_stripped":
         review_reasons.append("inline_cultivar_syntax")
 
-    if candidate.authorship_relation == "mismatch":
+    if (
+        candidate.authorship_relation == "mismatch"
+        or compare_authorship(identity.authorship, candidate.authorship) == "mismatch"
+    ):
         review_reasons.append("authorship_mismatch")
 
     rank_mismatch, rank_above = _check_rank_alignment(

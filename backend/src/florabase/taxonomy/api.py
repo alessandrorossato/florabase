@@ -288,10 +288,18 @@ def recheck_preview(
     actor: Reader,
     source: Source,
     wcvp_source: WcvpDep,
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> TaxonomyRecheckPreviewResponse:
     require_owner(actor)
     try:
-        return recheck.preview_recheck(database, payload, source, wcvp_source, actor)
+        return recheck.preview_recheck(
+            database,
+            payload,
+            source,
+            wcvp_source,
+            actor,
+            wcvp_v15_source=WcvpSource.from_settings(settings, "15"),
+        )
     except (service.TaxonomyConflictError, SourceUnavailableError) as error:
         fail(error)
 

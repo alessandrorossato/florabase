@@ -34,7 +34,7 @@ from florabase.enrichment_sources.online_sources import (
     WikipediaOnlineSource,
 )
 from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind, SourceStatus
-from florabase.enrichment_sources.state import SourceResult, disabled_keys
+from florabase.enrichment_sources.state import KEW_NAME_CHANGED_REASON, SourceResult, disabled_keys
 from florabase.native_range_enrichment import kew_data
 from florabase.native_range_enrichment import service as range_service
 from florabase.native_range_enrichment.model import WcvpLink
@@ -239,6 +239,7 @@ class WcvpLocalSource:
                 wcvp,
                 context.actor,
                 report_wcvp_review=True,
+                wcvp_v15_source=WcvpSource.from_settings(context.resolve_settings(), "15"),
             )
             if not preview.source_available:
                 return SourceResult("not_found", "taxonomy_link_missing")
@@ -265,7 +266,7 @@ class WcvpLocalSource:
                 return SourceResult(
                     "needs_review",
                     "identity_name_changed",
-                    "The botanical name has changed since Kew was linked. Review the link again.",
+                    KEW_NAME_CHANGED_REASON,
                 )
             try:
                 _fill_native_range(database, identity_id, wcvp)

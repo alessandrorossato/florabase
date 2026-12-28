@@ -19,6 +19,8 @@ from florabase.botanical_profiles.model import BotanicalProfile, BotanicalProfil
 from florabase.enrichment_sources.state import (
     WFO_UNPLACED_KEW_USED_REASON,
     WFO_UNPLACED_NO_LINK_REASON,
+    SourceResult,
+    record_state,
 )
 from florabase.external_botany.model import ExternalTaxonLink
 from florabase.geographic_places.model import GeographicPlace
@@ -525,3 +527,68 @@ def test_unplaced_wfo_respects_gbif_conflict_exclusions_manual_kew_and_owner_ran
             )
         )
         assert len(m_ranges) == 1
+
+
+def test_apply_unplaced_preview_replaces_legacy_review_and_honours_switches(
+    authenticated_browser: tuple[Any, str],
+    database_connection: Connection,
+    unplaced_sources: tuple[WfoSource, WcvpSource, Path],
+) -> None:
+    cookie, csrf = authenticated_browser
+    client = _Browser(cookie)
+    headers = {"Origin": ORIGIN, "X-CSRF-Token": csrf}
+    switch = "/api/v1/enrichment-sources/wcvp"
+    assert client.send("PUT", switch, headers=headers, json={"enabled": False}).status_code == 200
+    ident = _create_identity(client, csrf, "Persicaria odorata")["id"]
+    with Session(database_connection) as session:
+        record_state(
+            session, UUID(ident), "wfo", SourceResult("needs_review", "wfo_status_unplaced")
+        )
+        record_state(
+            session, UUID(ident), "wcvp", SourceResult("not_found", "taxonomy_link_missing")
+        )
+        session.commit()
+    assert client.send("PUT", switch, headers=headers, json={"enabled": True}).status_code == 200
+
+    def preview() -> dict[str, Any]:
+        response = client.send(
+            "POST",
+            "/api/v1/taxonomy/recheck/preview",
+            headers=headers,
+            json={"scope": "all", "identity_ids": [ident]},
+        )
+        assert response.status_code == 200
+        return cast(dict[str, Any], response.json())
+
+    data = preview()
+    assert data["counts"]["wcvp"] == 1
+    payload = {
+        "confirmation_token": data["confirmation_token"],
+        "actions": data["actions"],
+        "outcomes": ["wcvp"],
+    }
+    apply_path = "/api/v1/taxonomy/recheck/apply"
+    assert client.send("PUT", switch, headers=headers, json={"enabled": False}).status_code == 200
+    refused = client.send("POST", apply_path, headers=headers, json=payload)
+    assert refused.status_code == 200
+    assert refused.json()["skipped_changed"] == 1
+    with Session(database_connection) as session:
+        assert session.get(WcvpLink, UUID(ident)) is None
+    assert client.send("PUT", switch, headers=headers, json={"enabled": True}).status_code == 200
+    applied = client.send("POST", apply_path, headers=headers, json=payload)
+    assert applied.status_code == 200
+    assert applied.json()["applied"] == 1
+    states = _sources_by_key(client, ident)
+    assert states["wfo"]["status"] == "not_found"
+    assert states["wfo"]["reason_code"] == "wfo_status_unplaced"
+    assert states["wfo"]["reason"] == WFO_UNPLACED_KEW_USED_REASON
+    assert states["wcvp"]["status"] == "linked"
+    assert states["wcvp"]["reason_code"] != "taxonomy_link_missing"
+    assert all(
+        row["identity_id"] != ident for row in client.get("/api/v1/enrichment/review").json()
+    )
+    rows = client.get("/api/v1/enrichment/identities?q=Persicaria%20odorata").json()
+    row = next(item for item in rows if item["id"] == ident)
+    assert row["sources"]["wfo"]["status"] == "not_found"
+    assert row["sources"]["wcvp"]["status"] == "linked"
+    assert preview()["actions"] == []
