@@ -3698,6 +3698,22 @@
       "status": "implemented"
     },
     {
+      "id": "TEST-DATA-003",
+      "category": "infrastructure",
+      "description": "Rebuild the synthetic Golden test dataset from scratch as a single smoke-only profile with long/invented edge-case names and full coverage across current domain tables, retiring the legacy comprehensive profile",
+      "acceptance_criteria": [
+        "scripts/golden_plan.py and scripts/golden_dataset.py generate a single smoke-only synthetic profile (retiring comprehensive with a clear error) using deliberately invented, long, Unicode/RTL and boundary-value names without touching real prod data",
+        "The rebuilt smoke profile populates 61/62 non-session application tables (including acquisitions, vegetative cuttings, crosses, material movements, schedule routines, identity/species/taxon articles, enrichment states, occurrence grids, field capture drafts, hidden gallery media and all 18 saved-view surfaces) and pins deterministic PostgreSQL 19 digests in scripts/fixtures/golden/scenarios.json",
+        "make golden-dataset-check verifies determinism across PYTHONHASHSEED/TZ, domain invariants, projections, media checks, negative mutations, and refusal of the retired comprehensive profile",
+        "Per-worktree UAT instances (scripts/uat_instance.py, Makefile, docs), test_offline_details.py, verification-impact.json and PG 18-to-19 smoke references are updated to smoke|showcase without breaking legacy volume cleanup in workflow_cleanup.py"
+      ],
+      "dependencies": [
+        "TEST-DATA-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-DESIGN-001",
       "category": "ux",
       "description": "Documented design review of visual and interaction consistency across the delivered UI, with reusable visual rules, token additions and component changes proposed in an editable Claude Design artifact; closed as a reference baseline with no implementation approved",

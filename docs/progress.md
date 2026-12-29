@@ -34,6 +34,30 @@
   is `tooling`. Note: existing 42-species offline GBIF packs must be regenerated for all 78 species
   before `--demo-target` provisioning.
 
+## 2026-12-29 — `TEST-DATA-003`: rebuilt synthetic Golden `smoke` dataset (full modern coverage)
+
+- On `feat/test-data-003` from `main` `ea8fc056` (`v0.1.0-beta.20`; writers `antigravity-2` then `codex-dataset-751a`; no migration).
+- Rebuilt `scripts/golden_plan.py`, `scripts/golden_dataset.py`, `scripts/fixtures/golden/scenarios.json`
+  and `scripts/fixtures/golden/COVERAGE.md` from scratch as a single **`smoke`-only** synthetic profile
+  (15 RNG-isolated scenarios, 299 nodes, deliberately long/invented/Unicode/RTL/boundary names) that
+  populates **61/62** non-session application tables (only `offline_actions` empty) through owning
+  backend services, pinning deterministic PostgreSQL 19 digests (`plan_sha256` and `canonical_sha256`
+  identical across `PYTHONHASHSEED=1, TZ=UTC` and `PYTHONHASHSEED=2, TZ=Asia/Tokyo`).
+- Retired the legacy `comprehensive` profile (`golden_plan.build_plan("comprehensive")` now raises
+  `PlanError` pointing to `smoke` / `showcase`), removed `test_golden_comprehensive.py` and
+  `make golden-dataset-comprehensive-check`, updated `scripts/uat_instance.py` (`PROFILES = ("smoke", "showcase")`),
+  `test_offline_details.py`, `scripts/verification-impact.json`, `scripts/smoke-postgres-18-to-19.py`
+  and workflow docs. Retired UAT labels remain readable for controlled cleanup.
+- The Golden migration test projects material into a fresh 0050 database. Both backfills
+  check source IDs, classifications and timestamps without downgrading protected routine data.
+  UAT smoke checks the Showcase marker and detects edits on the pinned smoke profile.
+  PG18 conversion uses matching archived fixtures for beta.17 and current smoke for official.
+- Focused checks passed: both identification migration tests, 24 UAT instance tests, archived
+  beta.17 generator extraction and diff whitespace. Independent review covered all three fixes.
+- Integrate DEMO-004 first. PERF-001 still needs a replacement for its legacy benchmark
+  before G-PERF. Do not compare the smaller smoke timings to the old performance baseline.
+- Proposed release class for `TEST-DATA-003`: `tooling` (for operator review).
+
 ## 2026-12-29 — v0.1.0-beta.20 release preparation
 
 - On `docs/prepare-beta-20` from main `4ad1d7f0` (writer `gemini-beta20-rel`; no migration). Every version surface

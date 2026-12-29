@@ -161,7 +161,7 @@ need acceptance at the same time, each linked feature worktree can instead own o
 (MULTIBRANCH-UAT-001):
 
 ```bash
-make uat-instance-up [PROFILE=smoke|comprehensive|showcase]   # First use allocates a port; default smoke
+make uat-instance-up [PROFILE=smoke|showcase]        # First use allocates a port; default smoke
 make uat-instance-seed                               # Explicit golden dataset generation
 make uat-instance-status                             # Source/SHA, port, migrations, dataset manifest
 make uat-instance-validate                           # Exit 0 verified, 1 invalid/refused, 3 changed, 4 unavailable
@@ -186,7 +186,11 @@ no container (running or stopped) publishes and no other listener holds; it refu
 instance name, a full pool and, by creating and removing one uniquely named probe network, Docker
 address-pool exhaustion, all before building anything. Later starts re-prove the recorded port.
 
-**Dataset.** Startup never seeds. `seed` runs the existing TEST-DATA-001/002 golden runtime
+**Retired instances.** A recorded `comprehensive` instance remains available for status, stop
+and confirmed removal. Starting, seeding or validating it is refused. A confirmed reset must
+explicitly choose `PROFILE=smoke` or `PROFILE=showcase` and replaces the instance data.
+
+**Dataset.** Startup never seeds. For `smoke`, `seed` runs the TEST-DATA-003 golden runtime
 (`scripts/golden_dataset.py generate --profile <profile>`) in a one-off backend container with the
 scripts mounted read-only. Its target guard accepts one persistent target only: workflow mode
 `uat-instance`, a `florabase-uat-branch-*` project, development (never disposable) settings, the

@@ -54,7 +54,6 @@
     "compose.dev.yaml",
     "Makefile",
     "backend/tests/integration/test_golden_dataset.py",
-    "backend/tests/integration/test_golden_comprehensive.py",
     "backend/tests/integration/conftest.py",
     "backend/tests/conftest.py"
   ],
@@ -63,7 +62,6 @@
     "backend/tests/integration/test_model_schema_alignment.py",
     "backend/tests/test_alembic_env_models.py",
     "backend/tests/integration/test_database.py",
-    "backend/tests/integration/test_golden_comprehensive.py",
     "backend/tests/integration/test_golden_dataset.py",
     "backend/tests/integration/test_release_schema_upgrade.py",
     "backend/tests/integration/test_review_dataset_v5.py",

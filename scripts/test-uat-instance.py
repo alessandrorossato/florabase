@@ -70,12 +70,16 @@ class InstanceTests(unittest.TestCase):
         for branch in ("detached", "feat/under_score", "feat/dotted.name", "feat/" + "x" * 40):
             with self.subTest(branch=branch), self.assertRaises(WorkflowError):
                 self.make(branch=branch)
-        with self.assertRaisesRegex(WorkflowError, "PROFILE must be"):
-            self.make(profile="stress")
+        for bad_profile in ("stress", "comprehensive"):
+            with (
+                self.subTest(profile=bad_profile),
+                self.assertRaisesRegex(WorkflowError, "PROFILE must be"),
+            ):
+                self.make(profile=bad_profile)
 
     def test_environment_is_isolated_and_overlay_is_last(self) -> None:
-        instance = self.make(volumes(str(ROOT), "feat-example-001", 15181, "comprehensive"))
-        self.assertEqual((instance.port, instance.profile), (15181, "comprehensive"))
+        instance = self.make(volumes(str(ROOT), "feat-example-001", 15181, "showcase"))
+        self.assertEqual((instance.port, instance.profile), (15181, "showcase"))
         with patch.dict(os.environ, {"POSTGRES_DB": "florabase", "FRONTEND_PORT": "5173"}):
             env = instance.environment()
         self.assertEqual(env["COMPOSE_PROJECT_NAME"], instance.project)
@@ -83,7 +87,7 @@ class InstanceTests(unittest.TestCase):
         self.assertTrue(env["FLORABASE_DATABASE_URL"].endswith("@db:5432/golden_uat"))
         self.assertEqual(env["FRONTEND_PORT"], "15181")
         self.assertEqual(env["FLORABASE_ROLE"], "uat-instance")
-        self.assertEqual(env["FLORABASE_UAT_PROFILE"], "comprehensive")
+        self.assertEqual(env["FLORABASE_UAT_PROFILE"], "showcase")
         command = instance.command("ps")
         files = [command[index + 1] for index, part in enumerate(command) if part == "--file"]
         self.assertEqual(
@@ -108,7 +112,7 @@ class InstanceTests(unittest.TestCase):
                 self.make(case)
         # A different requested profile is accepted at construction (reset needs it) but up and
         # seed refuse it with the reset instruction.
-        changed = self.make(volumes(str(ROOT), "feat-a", 15180, "smoke"), profile="comprehensive")
+        changed = self.make(volumes(str(ROOT), "feat-a", 15180, "smoke"), profile="showcase")
         self.assertEqual(changed.profile, "smoke")
         for action in (changed.up, changed.seed):
             with self.subTest(action=action.__name__):
@@ -227,9 +231,32 @@ class InstanceTests(unittest.TestCase):
     def identity(branch: str) -> dict[str, str]:
         return {"source": str(ROOT), "branch": branch, "sha": "a" * 40, "dirty": "no"}
 
+    def test_retired_profile_can_be_stopped_but_never_reseeded_or_reset_implicitly(self) -> None:
+        old = volumes(str(ROOT), "feat-example-001", 15182, "comprehensive")
+        instance = self.make(old)
+        self.assertEqual(instance.profile, "comprehensive")
+        with patch.object(UATPreview, "stop") as stop:
+            instance.stop()
+            stop.assert_called_once_with(remove=False, confirm="")
+        for action in (instance.up, instance.seed, instance.validate_dataset):
+            with self.assertRaisesRegex(WorkflowError, "Retired"):
+                action()
+        with self.assertRaisesRegex(WorkflowError, "Retired"):
+            instance.reset(instance.project)
+        changed = self.make(old, profile="smoke")
+        with (
+            patch.object(changed.repository, "identity", return_value=self.identity("feat/x")),
+            patch.object(changed, "require_context"),
+            patch.object(changed, "remove_oneoffs"),
+            patch.object(UATPreview, "reset") as reset,
+        ):
+            changed.reset(changed.project)
+            reset.assert_called_once_with(changed.project)
+        self.assertEqual(changed.profile, "smoke")
+
     def test_reset_keeps_port_and_may_change_profile_only_when_confirmed(self) -> None:
         # Attached owner, pinned: CI checks out a detached merge commit.
-        instance = self.make(volumes(str(ROOT), "feat-example-001", 15182), profile="comprehensive")
+        instance = self.make(volumes(str(ROOT), "feat-example-001", 15182), profile="showcase")
         with (
             patch.object(instance.repository, "identity", return_value=self.identity("feat/x")),
             patch.object(UATPreview, "reset") as reset,
@@ -245,7 +272,7 @@ class InstanceTests(unittest.TestCase):
         context.assert_called_once()
         oneoffs.assert_called_once()
         reset.assert_called_once_with(instance.project)
-        self.assertEqual((instance.port, instance.profile), (15182, "comprehensive"))
+        self.assertEqual((instance.port, instance.profile), (15182, "showcase"))
 
     def test_showcase_profile_runs_its_own_generator_with_an_optional_photo_pack(self) -> None:
         instance = self.make(volumes(str(ROOT), "feat-example-001", 15182, "showcase"))
@@ -453,7 +480,7 @@ class InstanceTests(unittest.TestCase):
                 "-f",
                 str(ROOT / "Makefile"),
                 "uat-instance-reset",
-                "PROFILE=comprehensive",
+                "PROFILE=showcase",
                 f"CONFIRM_RESET_UAT_INSTANCE={PREFIX}feat-x",
             ],
             cwd=ROOT,
@@ -463,7 +490,7 @@ class InstanceTests(unittest.TestCase):
         )
         self.assertEqual(
             result.stdout.strip(),
-            f'python3 "{ROOT / "scripts/uat_instance.py"}" reset --profile "comprehensive"',
+            f'python3 "{ROOT / "scripts/uat_instance.py"}" reset --profile "showcase"',
         )
 
 

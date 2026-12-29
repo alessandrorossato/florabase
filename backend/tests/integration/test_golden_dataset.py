@@ -218,15 +218,14 @@ def assert_loses(name: str, *actions: str) -> None:
         assert "holds" in error
 
 
-@pytest.mark.parametrize("profile", ["smoke", "comprehensive"])
-def test_plan_is_deterministic_and_pinned(profile: str) -> None:
+def test_plan_is_deterministic_and_pinned() -> None:
     manifest = plan_module.load_manifest()
-    digest = plan_module.plan_digest(plan_module.build_plan(profile))
-    assert digest == plan_module.plan_digest(plan_module.build_plan(profile))
-    assert digest == manifest["profiles"][profile]["expected"]["plan_sha256"]
+    digest = plan_module.plan_digest(plan_module.build_plan("smoke"))
+    assert digest == plan_module.plan_digest(plan_module.build_plan("smoke"))
+    assert digest == manifest["profiles"]["smoke"]["expected"]["plan_sha256"]
     for seed in ("1", "2"):
         output = subprocess.run(
-            [sys.executable, "/review/golden_plan.py", "summary", "--profile", profile],
+            [sys.executable, "/review/golden_plan.py", "summary", "--profile", "smoke"],
             env={**os.environ, "PYTHONHASHSEED": seed},
             capture_output=True,
             text=True,
@@ -239,7 +238,7 @@ def test_scenario_randomness_is_independent_of_other_scenarios() -> None:
     manifest = plan_module.load_manifest()
     full = plan_module.build_plan("smoke", manifest=manifest)
     manifest["scenarios"] = [
-        entry for entry in manifest["scenarios"] if entry["id"] != "media-references"
+        entry for entry in manifest["scenarios"] if entry["id"] != "media-and-gallery"
     ]
     reduced = plan_module.build_plan("smoke", manifest=manifest)
     volume = [node for node in full["nodes"] if node["scenario"] == "volume-background"]
@@ -253,16 +252,12 @@ def test_manifest_contract_and_generated_coverage() -> None:
     assert len(identifiers) == len(set(identifiers))
     implemented = {e["id"] for e in manifest["scenarios"] if e["status"] == "implemented"}
     assert implemented == set(plan_module.SCENARIOS)
-    plans = {profile: plan_module.build_plan(profile) for profile in ("smoke", "comprehensive")}
-    removed = {node["payload"].get("removes") for node in plans["comprehensive"]["nodes"]}
+    smoke_plan = plan_module.build_plan("smoke")
+    removed = {node["payload"].get("removes") for node in smoke_plan["nodes"]}
+    keys = {node["key"] for node in smoke_plan["nodes"]}
     for entry in manifest["scenarios"]:
         assert entry["covers"], entry["id"]
         assert entry["status"] in {"implemented", "planned"}
-        keys = {
-            node["key"]
-            for profile in plan_module.runnable_profiles(manifest, entry)
-            for node in plans[profile]["nodes"]
-        }
         assert not removed & {invariant["key"] for invariant in entry["invariants"]}
         for invariant in entry["invariants"]:
             assert invariant["key"] in keys, invariant
@@ -274,7 +269,8 @@ def test_coverage_separates_runnable_and_planned_profiles() -> None:
     manifest = plan_module.load_manifest()
     assert {
         name for name, item in manifest["profiles"].items() if item["status"] == "implemented"
-    } == {"smoke", "comprehensive"}
+    } == {"smoke"}
+    assert manifest["profiles"]["comprehensive"]["status"] == "retired"
     rows = {
         row.split(" | ")[1].strip("`"): [cell.strip() for cell in row.split(" | ")]
         for row in plan_module.coverage_markdown(manifest).splitlines()
@@ -285,45 +281,20 @@ def test_coverage_separates_runnable_and_planned_profiles() -> None:
         status, runnable, planned = rows[entry["id"]][2:5]
         assert status == entry["status"]
         if entry["status"] == "implemented":
-            assert runnable in {"smoke", "comprehensive", "smoke, comprehensive"}, entry["id"]
+            assert runnable == "smoke", entry["id"]
             assert planned in {"—", "stress"}, entry["id"]
         else:
             assert runnable == "—", entry["id"]
     # Planned scenarios stay visible, including the one that defines the deferred profile.
     assert rows["stress-volume-mix"][2:5] == ["planned", "—", "stress"]
-    assert rows["comprehensive-volume-mix"][2:5] == ["implemented", "comprehensive", "—"]
     assert rows["volume-background"][2:5] == ["implemented", "smoke", "stress"]
     assert sum(entry["status"] == "planned" for entry in manifest["scenarios"]) == 2
 
 
-@pytest.mark.parametrize("profile", ["stress", "unknown"])
+@pytest.mark.parametrize("profile", ["comprehensive", "stress", "unknown"])
 def test_unimplemented_profiles_refuse(profile: str) -> None:
     with pytest.raises(plan_module.PlanError):
         plan_module.build_plan(profile)
-
-
-def test_the_full_suite_skips_the_comprehensive_module() -> None:
-    """CI and the canonical gate name no file, so they never pay for a COMPREHENSIVE run."""
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            "--no-cov",
-            "-m",
-            "integration",
-            "-k",
-            "golden_comprehensive",
-        ],
-        cwd="/app",
-        capture_output=True,
-        text=True,
-        timeout=180,
-        check=False,
-    )
-    assert result.returncode == 0, result.stdout
-    assert " skipped" in result.stdout, result.stdout
-    assert " passed" not in result.stdout, result.stdout
 
 
 def test_the_full_suite_skips_the_golden_dataset_module() -> None:
@@ -350,21 +321,6 @@ def test_the_full_suite_skips_the_golden_dataset_module() -> None:
     assert " passed" not in result.stdout, result.stdout
 
 
-def test_comprehensive_does_not_touch_the_smoke_plan() -> None:
-    """Pure and cheap, so the golden-dataset stage guards this without a COMPREHENSIVE run."""
-    manifest = plan_module.load_manifest()
-    smoke = plan_module.build_plan("smoke", manifest=manifest)
-    comprehensive = plan_module.build_plan("comprehensive", manifest=manifest)
-    shared = {entry["id"] for entry in manifest["scenarios"] if "smoke" in entry["profiles"]} - {
-        "volume-background"
-    }
-    assert [n for n in smoke["nodes"] if n["scenario"] in shared] == [
-        n for n in comprehensive["nodes"] if n["scenario"] in shared
-    ]
-    assert not {n["scenario"] for n in smoke["nodes"]} - shared - {"volume-background"}
-    assert "volume-background" not in {n["scenario"] for n in comprehensive["nodes"]}
-
-
 def test_independent_copies_have_identical_logical_content(first: str, second: str) -> None:
     left, right = (succeed("digest", "--copy", name) for name in (first, second))
     assert left["canonical_sha256"] == right["canonical_sha256"], {
@@ -376,7 +332,7 @@ def test_independent_copies_have_identical_logical_content(first: str, second: s
     # Stable identifiers are scenario keys; database ids stay genuine, per-copy UUIDv7 values.
     left_records, right_records = ledger(first)["records"], ledger(second)["records"]
     assert set(left_records) == set(right_records)
-    key = "seed:seed-quantity-states/unknown"
+    key = "seed:seed-lots-and-sowings/unknown-qty"
     assert left_records[key] != right_records[key]
     assert [path.read_bytes() for path in objects(first)] != []
     assert sorted(path.read_bytes() for path in objects(first)) == sorted(
@@ -397,14 +353,78 @@ def test_digest_covers_every_table_and_all_media(first: str) -> None:
     excluded = {"auth_sessions", "login_throttles", "personal_access_tokens", "app_metadata"}
     assert set(digest["tables"]) == set(actual) - excluded
     assert digest["unresolved_uuids"] == 0
+    # Rebuilt smoke covers all modern Florabase domain tables.
+    required_populated = (
+        "accession_sequences",
+        "acquisitions",
+        "botanical_identities",
+        "botanical_identity_common_names",
+        "botanical_identity_cover_images",
+        "botanical_identity_names",
+        "botanical_identity_reconciliations",
+        "botanical_profile_field_applications",
+        "botanical_profile_field_attributions",
+        "botanical_profile_native_ranges",
+        "botanical_profiles",
+        "collection_primary_photos",
+        "crosses",
+        "enrichment_source_states",
+        "event_measurement_corrections",
+        "events",
+        "external_parents",
+        "external_provider_cache",
+        "external_taxon_links",
+        "field_capture_drafts",
+        "germination_observations",
+        "harvest_items",
+        "harvest_material_dispositions",
+        "harvest_material_inventory",
+        "harvest_seed_lot_conversions",
+        "harvests",
+        "identifications",
+        "identity_articles",
+        "identity_notes",
+        "locations",
+        "material_movements",
+        "media_assets",
+        "native_range_applications",
+        "native_range_proposals",
+        "native_range_revisions",
+        "occurrence_density_grids",
+        "operation_receipts",
+        "orders",
+        "plant_groups",
+        "plants",
+        "propagation_attempts",
+        "provenance_sites",
+        "record_media_links",
+        "rooting_observations",
+        "saved_views",
+        "schedule_routines",
+        "scheduled_activities",
+        "seed_lots",
+        "sowings",
+        "species_articles",
+        "suppliers",
+        "taxon_articles",
+        "taxon_summaries",
+        "users",
+        "vegetative_lots",
+        "wcvp_links",
+        "wfo_links",
+    )
+    for table in required_populated:
+        assert digest["tables"][table]["rows"] > 0, f"expected {table} to be populated"
     assert digest["tables"]["harvest_seed_lot_conversions"]["rows"] == 2
-    assert digest["tables"]["operation_receipts"]["rows"] > 0
-    assert digest["tables"]["external_provider_cache"]["rows"] == 1
     # Canonical geography is content too, not only the custom places.
     assert digest["tables"]["geographic_places"]["rows"] == query(
         first, "SELECT count(*) FROM geographic_places"
     )
-    files = sorted(hashlib.sha256(path.read_bytes()).hexdigest() for path in objects(first))
+    files = sorted(
+        hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in (COPIES / first).rglob("*")
+        if path.is_file() and path.name != ".golden-dataset.json"
+    )
     assert digest["media_files"] == len(files) > 0
     assert digest["media_sha256"] == hashlib.sha256("\n".join(files).encode()).hexdigest()
 
@@ -415,8 +435,9 @@ def test_fresh_copies_match_the_reviewed_baseline(first: str, second: str) -> No
         assert result.returncode == 0, (
             f"{result.stdout}\n{result.stderr}\nA migration or plan change needs a reviewed "
             "update of profiles.smoke.expected.baseline in scripts/fixtures/golden/scenarios.json; "
-            "compare "
-            f"with: {run('digest', '--copy', name).stdout}"
+            "compare with: "
+            f"{run('digest', '--copy', name).stdout}\n"
+            f"validate: {run('validate', '--copy', name).stdout}"
         )
         assert json.loads(result.stdout)["state"] == "baseline-verified"
 
@@ -434,7 +455,11 @@ def test_baseline_detects_invariant_valid_modifications(copies: list[str]) -> No
         f"(SELECT location_id FROM plants WHERE id = '{plant}') ORDER BY id LIMIT 1",
     )
     prune = query(name, "SELECT id FROM events WHERE kind = 'pruning' ORDER BY id LIMIT 1")
-    seed = query(name, "SELECT id FROM seed_lots WHERE label = 'Golden — seed lost'")
+    seed = query(
+        name,
+        "SELECT id FROM seed_lots "
+        "WHERE label = 'Golden — Seed Lot Lost During Winter Bench Reorganization'",
+    )
     place = query(
         name, "SELECT id FROM geographic_places WHERE place_kind = 'canonical' ORDER BY id LIMIT 1"
     )
@@ -504,14 +529,20 @@ def test_last_refreshed_at_change_is_detected(copies: list[str]) -> None:
     succeed("generate", "--copy", name)
     assert run("verify-baseline", "--copy", name).returncode == 0
     reviewed = succeed("digest", "--copy", name)
-    original = query(name, "SELECT last_refreshed_at FROM external_taxon_links")
+    link_id = query(name, "SELECT id FROM external_taxon_links ORDER BY id LIMIT 1")
+    original = query(
+        name, f"SELECT last_refreshed_at FROM external_taxon_links WHERE id = '{link_id}'"
+    )
 
     execute(
         name,
-        "UPDATE external_taxon_links SET last_refreshed_at = :value",
+        f"UPDATE external_taxon_links SET last_refreshed_at = :value WHERE id = '{link_id}'",
         value=original - timedelta(days=30),
     )
-    assert query(name, "SELECT last_refreshed_at FROM external_taxon_links") is not None
+    assert (
+        query(name, f"SELECT last_refreshed_at FROM external_taxon_links WHERE id = '{link_id}'")
+        is not None
+    )
     assert succeed("digest", "--copy", name)["canonical_sha256"] != reviewed["canonical_sha256"]
     # Domain validation has no opinion on this value; only the baseline does.
     assert succeed("validate", "--copy", name)["baseline"] == "not-checked"
@@ -523,7 +554,11 @@ def test_last_refreshed_at_change_is_detected(copies: list[str]) -> None:
         "table external_taxon_links"
     ]
 
-    execute(name, "UPDATE external_taxon_links SET last_refreshed_at = :value", value=original)
+    execute(
+        name,
+        f"UPDATE external_taxon_links SET last_refreshed_at = :value WHERE id = '{link_id}'",
+        value=original,
+    )
     assert run("verify-baseline", "--copy", name).returncode == 0
     assert succeed("digest", "--copy", name)["canonical_sha256"] == reviewed["canonical_sha256"]
 
@@ -623,10 +658,14 @@ def test_generation_stores_only_plan_derived_timestamps(first: str) -> None:
     assert set(columns) >= WALL_CLOCK_COLUMNS
     for table, column in set(columns) - WALL_CLOCK_COLUMNS:
         value = query(first, f"SELECT max({column}) FROM {table}")
+        if (table, column) == ("field_capture_idempotency", "expires_at"):
+            assert value is not None, (table, column, value)
+            assert value <= latest + timedelta(days=90), (table, column, value)
+            continue
         assert value is None or value <= latest, (table, column, value)
     # The first node creates the owner, and each later node is strictly later.
     assert query(first, "SELECT created_at FROM users") == start
-    link = query(first, "SELECT last_refreshed_at FROM external_taxon_links")
+    link = query(first, "SELECT last_refreshed_at FROM external_taxon_links ORDER BY id LIMIT 1")
     assert start < link <= latest
 
 
@@ -644,7 +683,12 @@ def test_baseline_detects_media_modifications(copies: list[str]) -> None:
     assert report["state"] == "domain-invalid"
     assert any("media differs" in problem for problem in report["domain_problems"])
     assert any(line.startswith("media_sha256") for line in report["baseline_differences"])
-    assert succeed("digest", "--copy", name)["media_files"] == len(objects(name))
+    media_count = sum(
+        1
+        for path in (COPIES / name).rglob("*")
+        if path.is_file() and path.name != ".golden-dataset.json"
+    )
+    assert succeed("digest", "--copy", name)["media_files"] == media_count
 
     # File and row replaced together: every invariant holds, only the baseline can tell.
     replaced = original + b"x"
@@ -682,7 +726,7 @@ def test_baseline_applies_only_to_its_reviewed_identity(monkeypatch: pytest.Monk
 
 def test_completion_fingerprint_is_protected(first: str) -> None:
     """SMOKE keeps the raw value as content, and still proves it against the plan's request."""
-    key = ledger(first)["records"]["schedule:schedule-states/completed"]
+    key = ledger(first)["records"]["schedule:schedule-and-routines/complete-with-event"]
     column = "completion_fingerprint"
     original = query(first, f"SELECT {column} FROM scheduled_activities WHERE id = '{key}'")
     reviewed = succeed("digest", "--copy", first)
@@ -733,7 +777,7 @@ def test_validation_detects_damage_only_in_the_damaged_copy(copies: list[str], s
     victim.write_bytes(original)
     succeed("validate", "--copy", name)
 
-    key = ledger(name)["records"]["seed:seed-quantity-states/unknown"]
+    key = ledger(name)["records"]["seed:seed-lots-and-sowings/unknown-qty"]
     execute(name, f"UPDATE seed_lots SET label = 'Real looking label' WHERE id = '{key}'")
     failed = run("validate", "--copy", name)
     assert failed.returncode == 1
@@ -746,10 +790,11 @@ def test_validation_detects_damage_only_in_the_damaged_copy(copies: list[str], s
     failed = run("validate", "--copy", name)
     assert failed.returncode == 1
     assert "quantity_value: expected null" in failed.stderr
+    lost_key = ledger(name)["records"]["seed:seed-lots-and-sowings/lost-lot"]
     execute(
         name,
-        f"DELETE FROM identifications WHERE seed_lot_id = '{key}'; "
-        f"DELETE FROM seed_lots WHERE id = '{key}'",
+        f"DELETE FROM identifications WHERE seed_lot_id = '{lost_key}'; "
+        f"DELETE FROM seed_lots WHERE id = '{lost_key}'",
     )
     failed = run("validate", "--copy", name)
     assert failed.returncode == 1

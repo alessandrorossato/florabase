@@ -42,8 +42,13 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 from starlette.datastructures import Headers
 
+from florabase.acquisitions import service as acquisitions_service
+from florabase.acquisitions.model import Acquisition
+from florabase.acquisitions.schemas import AcquisitionCreate
+from florabase.application_settings.model import ApplicationSettings
 from florabase.attachments.model import Attachment
 from florabase.attachments.storage import AttachmentStorage
+from florabase.auth.dependencies import AuthenticatedActor
 from florabase.auth.model import User
 from florabase.auth.service import bootstrap_owner
 from florabase.botanical_identities.model import BotanicalIdentity
@@ -56,7 +61,9 @@ from florabase.botanical_identities.service import (
     list_botanical_identities,
     update_botanical_identity,
 )
+from florabase.botanical_profiles import enrichment as profile_enrichment
 from florabase.botanical_profiles.model import BotanicalProfileNativeRange
+from florabase.botanical_profiles.schemas import ProfileFieldApplyRequest
 from florabase.bulk import service as bulk
 from florabase.bulk.schemas import (
     BulkLocationApplyRequest,
@@ -75,6 +82,9 @@ from florabase.collection_photos.service import (
 )
 from florabase.collection_views.dashboard import overview
 from florabase.core.config import Environment, Settings, get_settings
+from florabase.crosses import service as crosses_service
+from florabase.crosses.model import Cross, ExternalParent
+from florabase.crosses.schemas import CrossCreate, ExternalParentWrite
 from florabase.cuttings import service as cuttings
 from florabase.cuttings.model import (
     PropagationAttempt,
@@ -84,18 +94,26 @@ from florabase.cuttings.model import (
 from florabase.cuttings.schemas import (
     AttemptCreate,
     EstablishPlant,
+    EstablishPlantGroup,
     PropagationAttemptUpdate,
     RootingObservationWrite,
     VegetativeLotCreate,
+    VegetativeLotUpdate,
 )
 from florabase.db.base import Base
 from florabase.db.session import get_engine
+from florabase.enrichment_sources import state as enrichment_state
 from florabase.events.model import Event, EventKind, MeasurementCorrection
 from florabase.events.schemas import EventUpdate, TransferCreate
 from florabase.events.service import update_event
+from florabase.external_botany import occurrence_grid
 from florabase.external_botany import service as external_botany
+from florabase.external_botany.model import ExternalTaxonLink, OccurrenceDensityGrid
 from florabase.external_botany.provider import GbifBotanicalProvider
 from florabase.external_botany.service import confirm_link
+from florabase.field_captures import service as field_captures_service
+from florabase.field_captures.model import FieldCaptureDraft
+from florabase.field_captures.schemas import FieldCaptureDraftCreate
 from florabase.harvests import conversion_service
 from florabase.harvests.conversion_model import HarvestSeedLotConversion
 from florabase.harvests.conversion_schemas import ConversionCreate
@@ -104,11 +122,15 @@ from florabase.harvests.inventory_schemas import DispositionCreate
 from florabase.harvests.inventory_service import list_inventory, record_disposition
 from florabase.history.schemas import HistoryCategory
 from florabase.history.service import list_history
+from florabase.identifications import service as identifications_service
+from florabase.identifications.model import Identification
+from florabase.identifications.schemas import IdentificationCreate
 from florabase.lineage.service import ancestry, lineage
 from florabase.locations.model import Location
 from florabase.locations.service import list_locations
 from florabase.media import copies as media_copies
-from florabase.media.schemas import AssetMetadataWrite, ExternalAssetCreate
+from florabase.media.schemas import AssetMetadataWrite, AssetUpdate, ExternalAssetCreate
+from florabase.moves import service as moves_service
 from florabase.native_range_enrichment import service as enrichment
 from florabase.native_range_enrichment.model import (
     NativeRangeApplication,
@@ -139,13 +161,20 @@ from florabase.provenance_sites.service import collection_provenance_map
 from florabase.saved_views.model import SavedView
 from florabase.saved_views.schemas import SavedViewCreate
 from florabase.saved_views.service import create_view
-from florabase.schedule.model import ScheduledActivity
+from florabase.schedule.model import ScheduledActivity, ScheduleRoutine
 from florabase.schedule.schemas import ScheduleComplete, ScheduleUpdate
 from florabase.search.schemas import SearchKind
 from florabase.search.service import SearchFilters
 from florabase.search.service import search as global_search
 from florabase.seed_lots.model import SeedLot
+from florabase.seed_lots.schemas import PartialDate
 from florabase.sowings.model import Sowing
+from florabase.species_articles import service as species_articles_service
+from florabase.species_articles import taxa as species_articles_taxa
+from florabase.species_articles.fetch import FetchedArticle
+from florabase.species_articles.model import TaxonSummary
+from florabase.species_articles.parser import ArticleSection
+from florabase.species_articles.schemas import IdentityNotesPut
 from florabase.suppliers.model import Supplier
 from florabase.taxonomy import service as taxonomy
 from florabase.taxonomy.model import WfoLink
@@ -162,10 +191,17 @@ COPY_NAME = re.compile(r"golden_[a-z0-9_]{1,40}")
 OWNER_PASSWORD = "disposable-golden-owner-password"
 MODELS: dict[str, type[Base]] = {
     **v5.MODELS,
+    "acquisition": Acquisition,
     "conversion": HarvestSeedLotConversion,
     "cover": BotanicalIdentityCoverImage,
+    "cross": Cross,
     "disposition": HarvestMaterialDisposition,
+    "external_parent": ExternalParent,
+    "field_capture_draft": FieldCaptureDraft,
+    "identification": Identification,
+    "routine": ScheduleRoutine,
     "saved_view": SavedView,
+    "taxon": ExternalTaxonLink,
     "wfo_link": WfoLink,
     "wcvp_link": WcvpLink,
     "proposal": NativeRangeProposal,
@@ -192,11 +228,13 @@ EXIT_BUSY = 75
 SYNTHETIC_LABELS: tuple[tuple[type[Any], Any], ...] = (
     (SeedLot, SeedLot.label),
     (Sowing, Sowing.label),
+    (VegetativeLot, VegetativeLot.label),
     (Plant, Plant.label),
     (PlantGroup, PlantGroup.label),
     (Supplier, Supplier.name),
     (Location, Location.name),
     (ProvenanceSite, ProvenanceSite.name),
+    (ExternalParent, ExternalParent.name),
 )
 Operation = Callable[[Session, AttachmentStorage, dict[str, Any], dict[str, Any]], Any]
 
@@ -662,11 +700,18 @@ def schedule_cancel(
 
 def saved_view(database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any) -> Any:
     owner = payload.pop("owner_id")
+
+    def stringify_uuids(value: Any) -> Any:
+        if isinstance(value, UUID):
+            return str(value)
+        if isinstance(value, list):
+            return [stringify_uuids(item) for item in value]
+        if isinstance(value, dict):
+            return {k: stringify_uuids(v) for k, v in value.items()}
+        return value
+
     # Saved state is JSON, where an API client's reference is already text.
-    payload["state"] = {
-        name: str(value) if isinstance(value, UUID) else value
-        for name, value in payload["state"].items()
-    }
+    payload["state"] = stringify_uuids(payload["state"])
     return create_view(database, owner, SavedViewCreate.model_validate(payload))
 
 
@@ -745,6 +790,310 @@ def cutting_establish(
     return row
 
 
+def cutting_establish_group(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> Plant | PlantGroup:
+    attempt_id = payload.pop("attempt_id")
+    row, _ = cuttings.establish(database, attempt_id, EstablishPlantGroup.model_validate(payload))
+    return row
+
+
+def cutting_lot_update(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> None:
+    lot_id = payload.pop("lot_id")
+    lot = cuttings.require_record(database, VegetativeLot, lot_id)
+    existing = cuttings.lot_response(lot).model_dump(
+        include={
+            "botanical_identity_id",
+            "label",
+            "material_type",
+            "source_kind",
+            "source_detail",
+            "mother_plant_id",
+            "mother_plant_group_id",
+            "supplier_id",
+            "order_id",
+            "material_provenance_place_id",
+            "provenance_site_id",
+            "location_id",
+            "taken_on",
+            "notes",
+        }
+    )
+    cuttings.update_lot(
+        database,
+        lot_id,
+        VegetativeLotUpdate.model_validate(
+            {
+                **existing,
+                **payload,
+                "expected_updated_at": lot.updated_at,
+            }
+        ),
+    )
+
+
+def settings_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> None:
+    row = database.get(ApplicationSettings, 1)
+    if row is None:
+        row = ApplicationSettings(id=1)
+        database.add(row)
+    for field, value in payload.items():
+        setattr(row, field, value)
+    database.flush()
+
+
+def acquisition_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> Acquisition:
+    return acquisitions_service.create_acquisition(
+        database, AcquisitionCreate.model_validate(payload), actor_user_id=None
+    )
+
+
+def external_parent_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> ExternalParent:
+    return crosses_service.create_external_parent(
+        database, ExternalParentWrite.model_validate(payload), actor_user_id=None
+    )
+
+
+def cross_node(database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any) -> Cross:
+    return crosses_service.create_cross(
+        database, CrossCreate.model_validate(payload), actor_user_id=None
+    )
+
+
+def reidentify_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> Any:
+    target_kind = payload.pop("target_kind")
+    target_id = payload.pop("target_id")
+    response = identifications_service.reidentify(
+        database,
+        target_kind,
+        target_id,
+        IdentificationCreate.model_validate(payload),
+        actor_user_id=None,
+    )
+    return SimpleNamespace(id=response.id)
+
+
+def move_node(database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any) -> None:
+    kind_models: dict[str, type[Any]] = {
+        "seed_lot": SeedLot,
+        "sowing": Sowing,
+        "vegetative_lot": VegetativeLot,
+        "plant": Plant,
+        "plant_group": PlantGroup,
+    }
+    targets: list[tuple[Any, UUID, datetime]] = []
+    for item in payload["targets"]:
+        row = database.get(kind_models[item["kind"]], item["id"])
+        assert row is not None
+        targets.append((item["kind"], item["id"], row.updated_at))
+    occurred = (
+        PartialDate.model_validate(payload["occurred_on"]) if payload.get("occurred_on") else None
+    )
+    moves_service.move(
+        database,
+        targets,
+        payload["to_location_id"],
+        occurred_on=occurred,
+        reason=payload.get("reason"),
+        actor_user_id=None,
+    )
+
+
+def routine_pause_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> None:
+    v4.schedule.pause_routine(database, payload["routine_id"], payload["expected_version"])
+
+
+def identity_notes_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> None:
+    identity_id = payload.pop("identity_id")
+    body = IdentityNotesPut.model_validate(payload)
+    species_articles_service.put_identity_notes(
+        database, identity_id, body.text, expected_updated_at=body.expected_updated_at
+    )
+
+
+def media_update_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> None:
+    asset_id = payload.pop("asset_id")
+    v4.media.update_asset(database, asset_id, AssetUpdate.model_validate(payload))
+
+
+def field_capture_draft_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> Any:
+    owner_id = payload.pop("owner_id")
+    idempotency_key = payload.pop("idempotency_key")
+    owner = database.get(User, owner_id)
+    assert owner is not None
+    actor = AuthenticatedActor(
+        user_id=owner.id,
+        login_name=owner.login_name,
+        display_name=owner.display_name,
+        owner=owner.owner,
+        session=None,
+    )
+    response = field_captures_service.create_field_capture_draft(
+        database,
+        FieldCaptureDraftCreate.model_validate(payload),
+        idempotency_key=idempotency_key,
+        actor=actor,
+    )
+    return SimpleNamespace(id=response.id)
+
+
+def profile_field_apply_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> None:
+    identity_id = payload["identity_id"]
+    source = wcvp_source(payload["version"])
+    link = database.get(WcvpLink, identity_id)
+    assert link is not None
+    profile_enrichment.apply_profile_field_enrichment(
+        database,
+        identity_id,
+        ProfileFieldApplyRequest(
+            field=payload["field"],
+            provider="wcvp",
+            action=payload["action"],
+            expected_current_hash=None,
+            expected_link_version=link.version,
+            expected_source_record_id=link.external_id,
+            expected_source_checksum=source.metadata().checksum,
+        ),
+        get_settings(),
+        actor_user_id=None,
+        source_override=source,
+    )
+
+
+def enrichment_state_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> None:
+    enrichment_state.record_state(
+        database,
+        payload["identity_id"],
+        payload["source_key"],
+        enrichment_state.SourceResult(
+            status=payload["status"],
+            reason_code=payload.get("reason_code"),
+            reason=payload.get("reason"),
+            details=payload.get("details"),
+        ),
+    )
+
+
+def occurrence_grid_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> None:
+    points: list[tuple[float, float]] = [(float(pt[0]), float(pt[1])) for pt in payload["points"]]
+    lats = [pt[0] for pt in points]
+    lons = [pt[1] for pt in points]
+    resolution = 256
+    xs = [max(0, min(resolution - 1, int((lon + 180.0) / 360.0 * resolution))) for _, lon in points]
+    ys = [max(0, min(resolution - 1, int((90.0 - lat) / 180.0 * resolution))) for lat, _ in points]
+    bs = [1 + (index % 3) for index in range(len(points))]
+    now = FrozenDatetime.instant
+    database.add(
+        OccurrenceDensityGrid(
+            provider=payload["provider"],
+            external_taxon_id=payload["external_taxon_id"],
+            checklist_key="synthetic-gbif-backbone",
+            taxon_scientific_name=payload["taxon_scientific_name"],
+            total_matching_records=len(points) * 12,
+            eligible_mapped_records=len(points) * 10,
+            projection="EPSG:3857",
+            grid_resolution=resolution,
+            cell_count=len(points),
+            bucket_thresholds=list(occurrence_grid.BUCKET_THRESHOLDS),
+            bounds=[min(lons), min(lats), max(lons), max(lats)],
+            cells={"x": xs, "y": ys, "b": bs},
+            fetched_at=now,
+            last_refresh_attempt_at=now,
+            refresh_error=None,
+        )
+    )
+    database.flush()
+
+
+def species_article_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> None:
+    now = FrozenDatetime.instant
+    fetched = FetchedArticle(
+        language=payload["language"],
+        page_id=payload["page_id"],
+        title=payload["title"],
+        revision_id=payload["revision_id"],
+        revision_at=now,
+        source_url=payload["source_url"],
+        lead=payload["lead"],
+        sections=[
+            ArticleSection(heading=item["heading"], level=item["level"], text=item["text"])
+            for item in payload["sections"]
+        ],
+    )
+    reader = species_articles_service.ArticleReader(
+        identity_id=payload["identity_id"],
+        scientific_name=payload["scientific_name"],
+        wikidata_item=payload.get("wikidata_item"),
+    )
+    species_articles_service.save_article(database, reader, fetched, retrieved_at=now)
+
+
+def taxon_article_node(
+    database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
+) -> None:
+    now = FrozenDatetime.instant
+    fetched = FetchedArticle(
+        language=payload["language"],
+        page_id=payload["page_id"],
+        title=payload["title"],
+        revision_id=payload["revision_id"],
+        revision_at=now,
+        source_url=payload["source_url"],
+        lead=payload["lead"],
+        sections=[
+            ArticleSection(heading=item["heading"], level=item["level"], text=item["text"])
+            for item in payload["sections"]
+        ],
+    )
+    species_articles_taxa.save_taxon_article(
+        database,
+        payload["wfo_id"],
+        payload["scientific_name"],
+        fetched,
+        retrieved_at=now,
+    )
+    if payload.get("summary_text"):
+        database.add(
+            TaxonSummary(
+                wfo_id=payload["wfo_id"],
+                language=payload["language"],
+                scientific_name=payload["scientific_name"],
+                title=payload["title"],
+                text=payload["summary_text"],
+                revision_id=payload["revision_id"],
+                source_url=payload["source_url"],
+                retrieved_at=now,
+            )
+        )
+        database.flush()
+
+
 def correct_measurement(
     database: Session, _: AttachmentStorage, payload: dict[str, Any], __: Any
 ) -> None:
@@ -770,6 +1119,21 @@ def correct_name(database: Session, _: AttachmentStorage, payload: dict[str, Any
 
 OPERATIONS: dict[str, Operation] = {
     "owner": owner_node,
+    "settings": settings_node,
+    "acquisition": acquisition_node,
+    "external_parent": external_parent_node,
+    "cross": cross_node,
+    "reidentify": reidentify_node,
+    "move": move_node,
+    "routine_pause": routine_pause_node,
+    "identity_notes": identity_notes_node,
+    "media_update": media_update_node,
+    "field_capture_draft": field_capture_draft_node,
+    "profile_field_apply": profile_field_apply_node,
+    "enrichment_state": enrichment_state_node,
+    "occurrence_grid": occurrence_grid_node,
+    "species_article": species_article_node,
+    "taxon_article": taxon_article_node,
     "generated_asset": generated_asset,
     "external_asset": external_asset,
     "taxon_link": taxon_link,
@@ -808,15 +1172,33 @@ OPERATIONS: dict[str, Operation] = {
     "media_copy_remove": media_copy_remove,
     "schedule_update": schedule_update,
     "cutting_lot": cutting_lot,
+    "cutting_lot_update": cutting_lot_update,
     "cutting_attempt": cutting_attempt,
     "cutting_observation": cutting_observation,
     "cutting_fail": cutting_fail,
     "cutting_establish": cutting_establish,
+    "cutting_establish_group": cutting_establish_group,
     "correct_measurement": correct_measurement,
     "correct_name": correct_name,
 }
 # These owning services always commit, so they run only after the atomic graph has committed.
-COMMITTING_KINDS = {"primary", "external_cover", "local_cover", "media_copy", "media_copy_remove"}
+COMMITTING_KINDS = {
+    "primary",
+    "external_cover",
+    "local_cover",
+    "media_copy",
+    "media_copy_remove",
+    "identity_notes",
+    "media_update",
+}
+
+
+ACQUISITION_LINK_KINDS: dict[str, Any] = {
+    "seed": "seed_lot",
+    "plant": "plant",
+    "group": "plant_group",
+    "cutting_lot": "vegetative_lot",
+}
 
 
 def apply_node(
@@ -831,11 +1213,27 @@ def apply_node(
         local = key.split(":", 1)[1]
         node = {**node, "extraction_event": f"event:{local}#extraction"}
         v5.apply_node(database, storage, node, refs, ledger, {})
+        if kind == "schedule" and "routine" in node["payload"]:
+            activity = database.get(ScheduledActivity, refs[key])
+            assert activity is not None and activity.routine_id is not None
+            refs["routine:" + key] = activity.routine_id
+            ledger["records"]["routine:" + key] = str(activity.routine_id)
+        if kind in ACQUISITION_LINK_KINDS and node["payload"].get("acquisition_id") is not None:
+            resolved = v5.resolve(node["payload"], refs)
+            acquisitions_service.link(
+                database, resolved["acquisition_id"], ACQUISITION_LINK_KINDS[kind], refs[key]
+            )
         return
-    row = OPERATIONS[kind](database, storage, v5.resolve(node["payload"], refs), ledger)
+    resolved = v5.resolve(node["payload"], refs)
+    acquisition_id = resolved.get("acquisition_id") if kind in ACQUISITION_LINK_KINDS else None
+    row = OPERATIONS[kind](database, storage, resolved, ledger)
     if row is not None:
         refs[key] = row.id
         ledger["records"][key] = str(row.id)
+        if acquisition_id is not None:
+            acquisitions_service.link(
+                database, acquisition_id, ACQUISITION_LINK_KINDS[kind], row.id
+            )
     # An earlier node's record that this one deliberately deletes is no longer managed.
     ledger["records"].pop(node["payload"].get("removes"), None)
 
@@ -1261,25 +1659,39 @@ def restore_sources(plan: dict[str, Any]) -> None:
             OPERATIONS[node["kind"]](None, None, dict(node["payload"]), None)  # type: ignore[arg-type]
 
 
-def comprehensive_projections(
+def smoke_projections(
     database: Session, plan: dict[str, Any], records: dict[str, Any]
 ) -> dict[str, Any]:
-    """Reads only COMPREHENSIVE can answer. Kept apart, so the reviewed SMOKE pin stays as it is."""
+    """Cross-domain read-service checks over the rebuilt smoke copy."""
     restore_sources(plan)
     tree = taxonomy.tree(database, WfoSource(source_path("wfo")))
     reasons: Counter[str] = Counter(
         identity.unresolved_reason or "resolved" for identity in tree.identities
     )
-    descendant = lineage(
-        database, ("plant", UUID(records["plant:seed-collection-produced/second-generation"]))
+    clone_key = "plant:cuttings-and-vegetative-propagation/clonal-offspring"
+    clone_ancestors = (
+        [
+            node.record.kind
+            for node in ancestry(database, ("plant", UUID(records[clone_key]))).ancestors
+        ]
+        if clone_key in records
+        else []
     )
-    clone = ancestry(
-        database, ("plant", UUID(records["plant:current-collection-history/offspring"]))
+    f1_key = "sowing:crosses-and-external-parents/f1-cross-sowing"
+    f1_ancestors = (
+        len(lineage(database, ("sowing", UUID(records[f1_key]))).ancestors)
+        if f1_key in records
+        else 0
     )
     locations = list_locations(database)
     plants = v4.plants.list_plants(database)
     groups = v4.plants.list_plant_groups(database)
     return {
+        "acquisitions": database.scalar(select(func.count()).select_from(Acquisition)),
+        "crosses": database.scalar(select(func.count()).select_from(Cross)),
+        "cutting_lots": database.scalar(select(func.count()).select_from(VegetativeLot)),
+        "cutting_attempts": database.scalar(select(func.count()).select_from(PropagationAttempt)),
+        "routines": database.scalar(select(func.count()).select_from(ScheduleRoutine)),
         "taxonomy.available": tree.source_available,
         "taxonomy.represented": tree.counts.represented,
         "taxonomy.unresolved": tree.unresolved,
@@ -1288,8 +1700,8 @@ def comprehensive_projections(
         ),
         "taxonomy.stale": reasons["Identity changed since source confirmation; review the link"],
         "taxonomy.nodes": len(tree.nodes),
-        "lineage.generation2_ancestors": len(descendant.ancestors),
-        "lineage.cutting_ancestors": [node.record.kind for node in clone.ancestors],
+        "lineage.f1_ancestors": f1_ancestors,
+        "lineage.cutting_ancestors": clone_ancestors,
         "journal.measurement_corrections": database.scalar(
             select(func.count()).select_from(MeasurementCorrection)
         ),
@@ -1298,9 +1710,9 @@ def comprehensive_projections(
         ),
         "search.golden": global_search(database, "Golden", SearchFilters()).total,
         "search.unicode": global_search(database, "植物", SearchFilters()).total,
-        "search.synonym_name": global_search(database, "Rosmarinus", SearchFilters()).total,
+        "search.synonym_name": global_search(database, "Vetustiflora", SearchFilters()).total,
         "search.retired_supplier": global_search(
-            database, "Closed-down", SearchFilters(kinds=(SearchKind.SUPPLIER,))
+            database, "Closed-Down", SearchFilters(kinds=(SearchKind.SUPPLIER,))
         ).total,
         "search.events_death": global_search(
             database, "", SearchFilters(kinds=(SearchKind.EVENT,), event_kind=EventKind.DEATH)
@@ -1317,6 +1729,11 @@ def comprehensive_projections(
             for category in HistoryCategory
         },
         "saved_views": database.scalar(select(func.count()).select_from(SavedView)),
+        "media.hidden": database.scalar(
+            select(func.count())
+            .select_from(MediaAsset)
+            .where(MediaAsset.hidden_from_gallery.is_(True))
+        ),
         "media.external_with_copy": database.scalar(
             select(func.count())
             .select_from(MediaAsset)
@@ -1329,8 +1746,8 @@ def plan_projections(
     database: Session, plan: dict[str, Any], records: dict[str, Any]
 ) -> dict[str, Any]:
     projections = read_projections(database, date.fromisoformat(plan["anchor_date"]))
-    if plan["profile"] == "comprehensive":
-        projections |= comprehensive_projections(database, plan, records)
+    if plan["profile"] == "smoke":
+        projections |= smoke_projections(database, plan, records)
     return projections
 
 
