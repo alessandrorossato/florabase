@@ -372,7 +372,7 @@ test("Gallery uploads an unlinked original and keeps failure input recoverable",
     });
   const user = userEvent.setup();
   mount(<MediaScreen />);
-  await screen.findByText(/No matching media/);
+  await screen.findByText(/No media yet\./);
   await user.click(screen.getByRole("button", { name: "Add new media" }));
   const editor = screen.getByRole("dialog", { name: "Add new media" });
   await user.upload(
@@ -1031,7 +1031,10 @@ test("Target presets compose with source/search/pagination and keep explicit sha
     screen.queryByRole("link", { name: /Supplier only/ }),
   ).not.toBeInTheDocument();
   await selectDirectoryFilter(user, "Target", "seed_lot");
-  await screen.findByText(/No matching media/);
+  await screen.findByText("No media match.");
+  expect(
+    screen.queryByText(/Add a local image or external reference/i),
+  ).not.toBeInTheDocument();
   await selectDirectoryFilter(user, "Target", "");
   await screen.findByRole("link", { name: /Supplier only/ });
   await selectDirectoryFilter(user, "Target", "supplier");
@@ -1408,7 +1411,7 @@ test("detail return preserves filters and page, restores initiating card and fal
   exists = false;
   view.unmount();
   mount(<MediaScreen />);
-  await screen.findByText(/No matching media/);
+  await screen.findByText("No media match.");
   // The empty state renders at commit; focus moves to the heading in a passive effect that may
   // flush after findByText resolves (the pattern behind the StoredMaterial race). Wait for the
   // same assertion rather than racing it. Not reproduced in isolation (M6B: 0 of 32 stressed
@@ -1492,7 +1495,7 @@ test("a deleted last page clamps to the final existing page and safely focuses t
       ),
     );
   mount(<MediaScreen />);
-  await screen.findByText(/No matching media/);
+  await screen.findByText("No media match.");
   expect(window.location.hash).toBe("#/media?kind=local");
   await waitFor(() => {
     expect(screen.getByRole("heading", { name: "Media" })).toHaveFocus();
@@ -2098,5 +2101,41 @@ describe("hiding photos from the gallery (MEDIA-HIDE-001)", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /gallery/i })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Gallery" })).toBeNull();
+  });
+
+  test("search miss never invites a first upload, offers one reset that restores assets, and distinguishes genuine empty library", async () => {
+    const existing = asset({ title: "Basil leaf close-up" });
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = requestUrl(input);
+      if (url.includes("/api/v1/media") && url.includes("nonexistent-xyz")) {
+        return Promise.resolve(json(page([], 0, 0)));
+      }
+      if (url.includes("/api/v1/media")) {
+        return Promise.resolve(json(page([existing], 1, 0)));
+      }
+      return Promise.resolve(json([]));
+    });
+    const user = userEvent.setup();
+    mount(<MediaScreen />);
+    await screen.findByRole("link", { name: /Basil leaf close-up/ });
+
+    const search = screen.getByRole("searchbox");
+    await user.type(search, "nonexistent-xyz");
+
+    expect(await screen.findByText("No media match.")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Add a local image or external reference/i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add the first media item" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Clear search and filters" }),
+    );
+    expect(
+      await screen.findByRole("link", { name: /Basil leaf close-up/ }),
+    ).toBeInTheDocument();
+    expect(search).toHaveValue("");
   });
 });

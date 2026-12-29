@@ -1264,25 +1264,35 @@ export function MediaScreen({
           {page && (
             <div className="media-directory-layout">
               <div className="media-directory-results">
-                <DirectoryResults
-                  count={page.items.length}
-                  total={page.total}
-                  actions={
-                    visibility === "shown" &&
-                    page.total > 0 &&
-                    page.hiddenTotal > 0 && (
-                      <button
-                        type="button"
-                        className="button--quiet"
-                        onClick={showHidden}
-                      >
-                        {t("mediaScreen.showHiddenPhotos", {
-                          count: page.hiddenTotal,
-                        })}
-                      </button>
-                    )
-                  }
-                />
+                {!(
+                  page.total === 0 &&
+                  !query.trim() &&
+                  !kind &&
+                  association === "all" &&
+                  !target &&
+                  visibility === "shown" &&
+                  page.hiddenTotal === 0
+                ) && (
+                  <DirectoryResults
+                    count={page.items.length}
+                    total={page.total}
+                    actions={
+                      visibility === "shown" &&
+                      page.total > 0 &&
+                      page.hiddenTotal > 0 && (
+                        <button
+                          type="button"
+                          className="button--quiet"
+                          onClick={showHidden}
+                        >
+                          {t("mediaScreen.showHiddenPhotos", {
+                            count: page.hiddenTotal,
+                          })}
+                        </button>
+                      )
+                    }
+                  />
+                )}
                 <MediaGallery
                   items={page.items}
                   byMonth={sort !== "name" && sort !== "name_desc"}
@@ -1304,7 +1314,7 @@ export function MediaScreen({
                 ) : page.total === 0 ? (
                   <EmptyState
                     action={
-                      query ||
+                      query.trim() ||
                       kind ||
                       association !== "all" ||
                       target ||
@@ -1337,7 +1347,15 @@ export function MediaScreen({
                   >
                     {visibility === "hidden"
                       ? t("mediaScreen.noHiddenPhotos")
-                      : t("mediaScreen.noMatchingMediaAddA")}
+                      : query.trim() ||
+                          kind ||
+                          association !== "all" ||
+                          target ||
+                          visibility !== "shown"
+                        ? t("mediaScreen.noMediaMatch")
+                        : canWrite
+                          ? t("mediaScreen.noMatchingMediaAddA")
+                          : t("mediaScreen.noMediaYet")}
                   </EmptyState>
                 ) : null}
                 {page.through < page.total && (
