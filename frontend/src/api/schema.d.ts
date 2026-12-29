@@ -5061,6 +5061,12 @@ export interface components {
             id: string;
             /** Material Count */
             material_count: number;
+            /** Material Counts */
+            material_counts?: {
+                [key: string]: number;
+            } | null;
+            /** Material Names */
+            material_names?: string[] | null;
             /** Materials */
             materials: components["schemas"]["AcquisitionMaterial"][];
             /** Notes */
@@ -5144,6 +5150,12 @@ export interface components {
             id: string;
             /** Material Count */
             material_count: number;
+            /** Material Counts */
+            material_counts?: {
+                [key: string]: number;
+            } | null;
+            /** Material Names */
+            material_names?: string[] | null;
             /** Notes */
             notes: string | null;
             /** Permit Reference */

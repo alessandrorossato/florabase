@@ -2,6 +2,14 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-28 — `ACQUISITION-003`: acquisitions in plain language
+
+- Acquisitions explain what arrived together and link to Orders. Rows show the accession number or material names, with origin, received year, counts and collector below. The list API computes counts and the first two names in one query per page.
+- Forms and record views share origin labels. The detail page retains the ITF2 code as a note. Records can open the same acquisition form with the record already selected. No migration.
+- Backend, frontend and integration suites passed in the implementation session (2304, 2689 and 1226 tests respectively). That session also reported format, lint, typecheck, API drift and doc-link checks passing. API contracts were regenerated after bringing the branch to main.
+- Browser review in an isolated UAT instance confirmed the empty state, an unlinked row, conditional origin fields and scrolling of the expanded form. The exact 1366×768 layout and operator visual acceptance remain to be confirmed. UAT was stopped with its data preserved.
+- `ACQUISITION-003` is proposed as `best-effort` for operator review. Canonical verification is run against the frozen tree.
+
 ## 2026-12-28 — `UI-POLISH-010`: gallery photos and the phone mark
 
 - Shared gallery cards use centred, full-bleed 4:3 photos and aligned actions. Orders use a lower icon plate.

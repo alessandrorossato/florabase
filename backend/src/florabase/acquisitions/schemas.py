@@ -146,6 +146,9 @@ class AcquisitionResponse(BaseModel):
     permit_reference: str | None
     notes: str | None
     material_count: int
+    # List summaries, so a page of rows needs no per-row query. Optional for older payloads.
+    material_counts: dict[MaterialKind, int] | None = None
+    material_names: list[str] | None = None
     created_at: datetime
     updated_at: datetime
 

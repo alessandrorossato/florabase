@@ -3094,7 +3094,12 @@ export function PlantScreen({
         formRef={formElement}
         className="seed-form plant-form collection-form"
         onClickCapture={(event) => {
-          if (!selected || !(event.target instanceof Element)) return;
+          if (
+            !selected ||
+            !(event.target instanceof Element) ||
+            !event.currentTarget.contains(event.target)
+          )
+            return;
           const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
           if (
             link &&
@@ -3581,7 +3586,18 @@ export function PlantScreen({
             <LinkedAcquisition
               kind={selected.kind === "plant" ? "plant" : "plant_group"}
               recordId={selected.value.id}
+              recordLabel={
+                selected.value.label ??
+                selected.value.botanical_identity.display_label
+              }
               acquisition={selected.value.acquisition}
+              requestDeparture={edit.requestDeparture}
+              derived={
+                selected.value.originating_sowing_id != null ||
+                selected.value.originating_propagation_attempt_id != null ||
+                (selected.kind === "plant" &&
+                  selected.value.originating_plant_group_id != null)
+              }
               disabled={pending}
               onChanged={() => {
                 void refreshEventTarget(selected.kind, selected.value.id).catch(

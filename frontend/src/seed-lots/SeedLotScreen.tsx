@@ -2228,7 +2228,12 @@ export function SeedLotScreen({
       formRef={formElement}
       className="seed-form collection-form"
       onClickCapture={(event) => {
-        if (!selected || !(event.target instanceof Element)) return;
+        if (
+          !selected ||
+          !(event.target instanceof Element) ||
+          !event.currentTarget.contains(event.target)
+        )
+          return;
         const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
         if (
           link &&
@@ -2572,7 +2577,15 @@ export function SeedLotScreen({
           <LinkedAcquisition
             kind="seed_lot"
             recordId={selected.id}
+            recordLabel={
+              selected.label ?? selected.botanical_identity.display_label
+            }
             acquisition={selected.acquisition}
+            requestDeparture={edit.requestDeparture}
+            derived={
+              selected.producer_plant_id != null ||
+              selected.producer_plant_group_id != null
+            }
             disabled={pending}
             onChanged={() => {
               void listSeedLots(capability)

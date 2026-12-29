@@ -174,6 +174,19 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     // Step 3: Details
+    await user.click(screen.getByText("More details"));
+    const origin = screen.getByRole("combobox", { name: "Origin" });
+    expect(origin).toHaveValue("U");
+    expect(
+      within(origin)
+        .getAllByRole("option")
+        .map((item) => [item.getAttribute("value"), item.textContent]),
+    ).toEqual([
+      ["W", "Collected in the wild"],
+      ["Z", "Grown from wild material"],
+      ["G", "From a garden, nursery or grower"],
+      ["U", "Unknown"],
+    ]);
     await user.type(screen.getByLabelText(/Label/i), "Packet A");
     await user.click(screen.getByRole("button", { name: "Next" }));
 

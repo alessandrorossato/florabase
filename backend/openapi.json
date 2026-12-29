@@ -560,6 +560,42 @@
             "title": "Material Count",
             "type": "integer"
           },
+          "material_counts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "plant",
+                    "plant_group",
+                    "seed_lot",
+                    "vegetative_lot"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Counts"
+          },
+          "material_names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Names"
+          },
           "materials": {
             "items": {
               "$ref": "#/components/schemas/AcquisitionMaterial"
@@ -778,6 +814,42 @@
           "material_count": {
             "title": "Material Count",
             "type": "integer"
+          },
+          "material_counts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "plant",
+                    "plant_group",
+                    "seed_lot",
+                    "vegetative_lot"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Counts"
+          },
+          "material_names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Names"
           },
           "notes": {
             "anyOf": [

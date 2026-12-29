@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../../auth/context";
 import { expectInvalidField } from "../../components/form/formTestHelpers";
 import { FieldOutboxContext } from "../../field-capture/outbox/context";
+import { answerDiscard } from "../../test/discard";
 import { acquireTestAuth } from "../../test/auth";
 import { outboxWithWaitingMove } from "../../test/waitingMove";
 import { Cuttings } from "./Cuttings";
@@ -856,6 +857,15 @@ function stubCuttings(
   const fetch = vi.fn((path: string, options?: RequestInit) => {
     if (options?.method && options.method !== "GET")
       return Promise.resolve(save());
+    if (
+      path.startsWith("/api/v1/acquisitions?") ||
+      path.startsWith("/api/v1/orders?")
+    )
+      return Promise.resolve(
+        json({ items: [], total: 0, offset: 0, limit: 100 }),
+      );
+    if (path === "/api/v1/acquisitions/accession-preview")
+      return Promise.resolve(json({ next_accession_number: null }));
     if (path === "/api/v1/vegetative-lots/lot")
       return Promise.resolve(json({ ...lot, attempts: [], ...detail }));
     if (path === "/api/v1/propagation-attempts/attempt")
@@ -1189,6 +1199,55 @@ test("a lot without a place leaves no empty location in its header", async () =>
   expect(document.querySelector(".record-header")).not.toBeNull();
   expect(document.querySelector(".record-header__location")).toBeNull();
 });
+
+test.each([false, true])(
+  "Settings asks once for each changed acquisition and cutting draft (lot edited: %s)",
+  async (dirty) => {
+    stubCuttings(
+      { lifecycle: "active", source_kind: "purchased", acquisition: null },
+      () => json({}),
+    );
+    show({ route: "lots", id: "lot" });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "Edit vegetative lot" }),
+    );
+    const editor = screen.getByRole("dialog", { name: "Edit vegetative lot" });
+    if (dirty)
+      await user.type(within(editor).getByLabelText(/label/i), " draft");
+    await user.click(
+      within(editor).getByRole("button", { name: "Link acquisition…" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "New acquisition…" }),
+    );
+    await user.click(
+      screen.getByRole("radio", { name: "From a garden, nursery or grower" }),
+    );
+    await user.click(screen.getByText("Accession number and notes"));
+    await user.click(
+      screen.getByRole("link", { name: "set a template in Settings" }),
+    );
+    const navigated = new Promise<void>((resolve) => {
+      window.addEventListener(
+        "hashchange",
+        () => {
+          resolve();
+        },
+        { once: true },
+      );
+    });
+    await answerDiscard(user, "discard");
+    if (dirty) await answerDiscard(user, "discard");
+    await waitFor(() => {
+      expect(window.location.hash).toBe("#/recording-defaults");
+    });
+    await navigated;
+    expect(
+      screen.queryByRole("dialog", { name: /^Discard unsaved/ }),
+    ).toBeNull();
+  },
+);
 
 test("UI-POLISH-010: cuttings gallery shows botanical identity covers via RecordVisual without per-card requests", async () => {
   const fetch = vi.fn((path: string) => {

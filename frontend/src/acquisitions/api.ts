@@ -18,10 +18,10 @@ export type ProvenanceType = Acquisition["provenance_type"];
 export type MaterialKind = AcquisitionMaterial["kind"];
 
 export const provenanceTypeLabels: Record<ProvenanceType, string> = {
-  W: t("api.wWildCollected"),
-  Z: t("api.zPropagatedFromWildMaterial"),
-  G: t("api.gGardenOrigin"),
-  U: t("api.uUnknown"),
+  W: t("api.wildCollected"),
+  Z: t("api.wildPropagated"),
+  G: t("api.gardenOrigin"),
+  U: t("api.unknown"),
 };
 export const provenanceTypes: ProvenanceType[] = ["W", "Z", "G", "U"];
 
@@ -30,6 +30,20 @@ export const materialKindLabels: Record<MaterialKind, string> = {
   plant_group: t("api.plantGroups"),
   seed_lot: t("api.seedLots"),
   vegetative_lot: t("api.cuttingsLots"),
+};
+
+export const materialKindOrder: MaterialKind[] = [
+  "plant",
+  "plant_group",
+  "seed_lot",
+  "vegetative_lot",
+];
+
+const materialCountLabels: Record<MaterialKind, (count: number) => string> = {
+  plant: (count) => t("api.countPlants", { count }),
+  plant_group: (count) => t("api.countPlantGroups", { count }),
+  seed_lot: (count) => t("api.countSeedLots", { count }),
+  vegetative_lot: (count) => t("api.countCuttingsLots", { count }),
 };
 
 const segments: Record<MaterialKind, string> = {
@@ -59,13 +73,90 @@ export function acquisitionHref(id: string): string {
   return `#/acquisitions/${id}`;
 }
 
-/** "2026-0001 · W", or the type alone when the acquisition has no number. */
+/** "2026-0001 · Collected in the wild", or the plain-language origin when there is no number. */
 export function accessionLabel(
   value: Pick<Acquisition, "accession_number" | "provenance_type">,
 ): string {
+  const origin = provenanceTypeLabels[value.provenance_type];
   return value.accession_number
-    ? `${value.accession_number} · ${value.provenance_type}`
-    : t("api.noAccessionNumber", { provenance_type: value.provenance_type });
+    ? `${value.accession_number} · ${origin}`
+    : origin;
+}
+
+/** Counts of each material kind in plain words, e.g. "2 seed lots" or "1 plant, 2 seed lots". */
+export function materialCountsLabel(
+  item: Pick<Acquisition, "material_count" | "material_counts">,
+): string {
+  const counts = item.material_counts;
+  if (counts) {
+    const parts = materialKindOrder
+      .map((kind) => {
+        const count = counts[kind] ?? 0;
+        return count > 0 ? materialCountLabels[kind](count) : null;
+      })
+      .filter((part): part is string => Boolean(part));
+    if (parts.length > 0) return parts.join(", ");
+  }
+  return item.material_count > 0
+    ? t("api.countItems", { count: item.material_count })
+    : "";
+}
+
+/** Recognisable row title: accession number if set, otherwise what arrived, or "Nothing linked yet". */
+export function acquisitionTitle(
+  item: Pick<
+    Acquisition,
+    "accession_number" | "material_count" | "material_counts" | "material_names"
+  >,
+): string {
+  if (item.accession_number) return item.accession_number;
+  if (item.material_count === 0) return t("api.nothingLinkedYet");
+  const names = (item.material_names ?? []).filter(
+    (name) => name.trim().length > 0,
+  );
+  if (names.length === 0)
+    return (
+      materialCountsLabel(item) ||
+      t("api.countItems", { count: item.material_count })
+    );
+  if (item.material_count === 1) return names[0];
+  const twoDistinct = names.length >= 2 && names[0] !== names[1];
+  if (item.material_count === 2) {
+    return twoDistinct
+      ? `${names[0]}, ${names[1]}`
+      : t("api.andMore", { names: names[0], count: 1 });
+  }
+  return twoDistinct
+    ? t("api.andMore", {
+        names: `${names[0]}, ${names[1]}`,
+        count: item.material_count - 2,
+      })
+    : t("api.andMore", { names: names[0], count: item.material_count - 1 });
+}
+
+/** Second line for an acquisition row: origin in words, year received, counts by kind, collector. */
+export function acquisitionSubtitle(
+  item: Pick<
+    Acquisition,
+    | "provenance_type"
+    | "received_on"
+    | "material_count"
+    | "material_counts"
+    | "collector"
+    | "collector_number"
+  >,
+): string {
+  const collector = [item.collector, item.collector_number]
+    .filter(Boolean)
+    .join(" ");
+  return [
+    provenanceTypeLabels[item.provenance_type],
+    item.received_on ? String(item.received_on.year) : null,
+    materialCountsLabel(item) || null,
+    collector || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function json(method: string, token: string, body?: unknown) {

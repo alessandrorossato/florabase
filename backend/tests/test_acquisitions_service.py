@@ -149,21 +149,33 @@ def test_responses_list_and_detail_shape() -> None:
     database = _session()
     current = _acquisition(received_on_precision=None, received_on_year=None)
     dated = _acquisition(accession_number=None, provenance_type="U")
-    database.execute.side_effect = [[(dated.id, 1)], [], [], []]
+    database.execute.return_value = [
+        (dated.id, "seed_lot", "Seeds", "Gentiana lutea", None, NOW, uuid7())
+    ]
     rows = service.responses(database, [current, dated])
     assert rows[0].received_on is None
     assert rows[1].received_on is not None
     assert rows[1].received_on.month == 5
+    assert rows[0].material_count == 0
+    assert (rows[0].material_counts, rows[0].material_names) == ({}, [])
     assert rows[1].material_count == 1
+    assert rows[1].material_counts == {"seed_lot": 1}
+    assert rows[1].material_names == ["Seeds"]
 
+    database.reset_mock()
+    assert service.responses(database, []) == []
+    database.execute.assert_not_called()
+
+    database = _session()
+    database.execute.return_value = []
     database.scalar.return_value = 1
     database.scalars.return_value.all.return_value = [current]
-    database.execute.side_effect = [[], [], [], []]
     listed = service.list_acquisitions(
         database, query=" AC ", provenance_type="W", offset=0, limit=10
     )
     assert listed.total == 1
     assert listed.items[0].id == current.id
+    assert listed.items[0].material_counts == {}
 
     identity = uuid7()
     record = uuid7()
@@ -172,15 +184,43 @@ def test_responses_list_and_detail_shape() -> None:
         [],
         [],
         [],
-        [],
-        [],
-        [],
-        [],
+        [(current.id, "plant", "Seeds", "Gentiana lutea", None, NOW, record)],
     ]
     found = service.detail(database, current)
     assert [(item.kind, item.label) for item in found.materials] == [
         (service.MATERIAL_KINDS[0], "Seeds")
     ]
+    assert found.material_counts == {"plant": 1}
+    assert found.material_names == ["Seeds"]
+
+
+def test_material_summaries_are_one_query_with_counts_and_first_two_names() -> None:
+    database = _session()
+    first = _acquisition()
+    second = _acquisition()
+    record = uuid7()
+    database.execute.return_value = [
+        (first.id, "seed_lot", None, "Gentiana lutea", None, NOW, record),
+        (first.id, "seed_lot", "Ridge seeds", "Gentiana lutea", None, NOW, record),
+        (
+            first.id,
+            "plant",
+            "Okra Burgundy",
+            "Abelmoschus esculentus",
+            "Burgundy",
+            NOW,
+            record,
+        ),
+        (second.id, "vegetative_lot", "Cutting", "Pelargonium", None, NOW, record),
+    ]
+    rows = service.responses(database, [first, second])
+    assert database.execute.call_count == 1
+    assert rows[0].material_count == 3
+    assert rows[0].material_counts == {"seed_lot": 2, "plant": 1}
+    assert rows[0].material_names == ["Gentiana lutea", "Ridge seeds"]
+    assert rows[1].material_count == 1
+    assert rows[1].material_counts == {"vegetative_lot": 1}
+    assert rows[1].material_names == ["Cutting"]
 
 
 def _record(**values: Any) -> SimpleNamespace:

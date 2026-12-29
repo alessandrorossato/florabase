@@ -1981,6 +1981,23 @@
       "status": "implemented"
     },
     {
+      "id": "ACQUISITION-003",
+      "category": "lineage",
+      "description": "Acquisitions explain themselves in plain language, list rows show what arrived, and a new acquisition can be created directly from a record",
+      "acceptance_criteria": [
+        "Acquisitions page description explains that acquisitions group plants, seeds and cuttings that arrived together and where they came from, linking Orders; empty state gives one short explanation, an example, one button, and notes acquisitions are optional",
+        "List API adds optional material_counts and material_names (first two names) computed in one query per page; list rows title by accession number or what arrived (or Nothing linked yet, never No accession number) with a second line of plain-language origin, year received, per-kind counts and collector",
+        "One shared set of plain-language origin labels (Collected in the wild, Grown from wild material, From a garden, nursery or grower, Unknown) is used in the form, list, Origin filter, detail page and record forms, with the ITF2 code shown only as a small note on the detail page",
+        "Top numbering line appears only when an accession template is set in Settings; the accession number field in the form links to Settings; the form puts the four origin answers in two columns where there is room, fits 1366x768 with number and notes closed without scrolling, and scrolls only its fields when longer",
+        "Choose an acquisition on a record adds New acquisition…, opening the same form with that record pre-selected in What arrived? and returning to the record without losing edits; no migration; backend unit and integration tests and frontend tests cover all states"
+      ],
+      "dependencies": [
+        "ACQUISITION-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "ENRICHMENT-001",
       "category": "enrichment",
       "description": "Add reviewable Kew WCVP source-backed structured native-range proposals with explicit selective Apply",

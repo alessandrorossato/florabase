@@ -172,9 +172,7 @@ export function ProvenanceQuestion({
         </p>
       ) : shown.wild ? (
         <fieldset className="provenance-question__wild">
-          <legend>
-            {t("provenanceQuestion.wildCollectionItf2ProvenanceW")}
-          </legend>
+          <legend>{t("provenanceQuestion.wildCollection")}</legend>
           {numberField}
           <Field
             name="acquisition.collector"
@@ -236,9 +234,9 @@ export function ProvenanceQuestion({
           <Field
             name="acquisition.provenance_type"
             id={`${id}-itf2`}
-            label={t("provenanceQuestion.itf2ProvenanceType")}
+            label={t("provenanceQuestion.origin")}
             help={t("provenanceQuestion.anAcquisitionIsRecordedOnly", {
-              suggestedProvenanceType: suggestedProvenanceType(answer),
+              suggested: provenanceTypeLabels[suggestedProvenanceType(answer)],
             })}
           >
             {(control) => (

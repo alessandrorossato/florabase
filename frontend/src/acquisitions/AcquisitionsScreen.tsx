@@ -39,6 +39,8 @@ import { EmptyState, ErrorState } from "../components/WorkspaceUI";
 import { getApplicationSettings } from "../settings/api";
 import {
   acquisitionHref,
+  acquisitionSubtitle,
+  acquisitionTitle,
   deleteAcquisition,
   getAcquisition,
   linkMaterial,
@@ -110,13 +112,37 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
     },
   });
 
+  const empty =
+    state.status === "ready" &&
+    !query &&
+    !type &&
+    state.value.items.length === 0;
+  const createAction = (
+    <WriteOnly>
+      <ActionButton
+        icon="add"
+        onClick={() => {
+          setCreating(true);
+        }}
+      >
+        {t("acquisitionsScreen.newAcquisition")}
+      </ActionButton>
+    </WriteOnly>
+  );
+
   return (
     <section aria-labelledby="acquisitions-title" className="workspace ui-page">
       <PageFrame
         title={t("acquisitionsScreen.acquisitions")}
         titleId="acquisitions-title"
         eyebrow={t("acquisitionsScreen.collection")}
-        description={t("acquisitionsScreen.accessionNumbersItf2ProvenanceAnd")}
+        description={
+          <p>
+            {t.rich("acquisitionsScreen.description", {
+              a: (chunks) => <a href="#/orders">{chunks}</a>,
+            })}
+          </p>
+        }
         directory
         tools={
           <DirectoryTools
@@ -136,7 +162,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
               type
                 ? [
                     {
-                      label: t("acquisitionsScreen.itf2Provenance"),
+                      label: t("acquisitionsScreen.origin"),
                       value: provenanceTypeLabels[type],
                       onRemove: () => {
                         setType("");
@@ -150,7 +176,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
             }}
             filters={
               <DirectoryFilterSelect
-                label={t("acquisitionsScreen.itf2Provenance")}
+                label={t("acquisitionsScreen.origin")}
                 value={type}
                 options={[
                   { value: "" as const, label: t("acquisitionsScreen.any") },
@@ -162,18 +188,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
                 onChange={setType}
               />
             }
-            actions={
-              <WriteOnly>
-                <ActionButton
-                  icon="add"
-                  onClick={() => {
-                    setCreating(true);
-                  }}
-                >
-                  {t("acquisitionsScreen.newAcquisition")}
-                </ActionButton>
-              </WriteOnly>
-            }
+            actions={empty ? undefined : createAction}
           />
         }
       />
@@ -194,19 +209,9 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
             ) : (
               <div className="empty-state acquisitions-empty-state">
                 <h2>{t("acquisitionsScreen.emptyHeading")}</h2>
-                <p>{t("acquisitionsScreen.noAcquisitionsYetCreateOne")}</p>
-                <WriteOnly>
-                  <div className="actions">
-                    <ActionButton
-                      icon="add"
-                      onClick={() => {
-                        setCreating(true);
-                      }}
-                    >
-                      {t("acquisitionsScreen.newAcquisition")}
-                    </ActionButton>
-                  </div>
-                </WriteOnly>
+                <p>{t("acquisitionsScreen.emptyExplanation")}</p>
+                <p>{t("acquisitionsScreen.emptyOptional")}</p>
+                <div className="actions">{createAction}</div>
               </div>
             )
           ) : (
@@ -217,21 +222,9 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
               {list.items.map((item) => (
                 <li key={item.id}>
                   <a href={acquisitionHref(item.id)}>
-                    <strong>
-                      {item.accession_number ??
-                        t("acquisitionsScreen.noAccessionNumber")}
-                    </strong>
-                    <span className="acquisition-list__type">
-                      {provenanceTypeLabels[item.provenance_type]}
-                    </span>
+                    <strong>{acquisitionTitle(item)}</strong>
                     <span className="acquisition-list__meta">
-                      {[
-                        item.collector,
-                        item.collector_number,
-                        `${String(item.material_count)} linked`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {acquisitionSubtitle(item)}
                     </span>
                   </a>
                 </li>
@@ -256,27 +249,24 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
   );
 }
 
-/** How new acquisitions are numbered, with the way to change it (ORDER-002). */
+/** Shown only when an automatic numbering template is configured in Settings. */
 function NumberingLine() {
   const { state: session } = useAuth();
   const { state } = useAsyncResource({
     resourceKey: "accession-template",
     load: getApplicationSettings,
   });
+  if (state.status !== "ready" || !state.value.accession_template) return null;
   const demoReadOnly =
     session.status === "authenticated" && session.session.demo_readonly;
   return (
     <p className="acquisitions-numbering">
-      {state.status === "ready" && (
-        <span>
-          {state.value.accession_template
-            ? t.rich("acquisitionsScreen.numbersFollow", {
-                template: state.value.accession_template,
-                code: (chunks) => <code>{chunks}</code>,
-              })
-            : t("acquisitionsScreen.numbersAreTyped")}
-        </span>
-      )}
+      <span>
+        {t.rich("acquisitionsScreen.numbersFollow", {
+          template: state.value.accession_template,
+          code: (chunks) => <code>{chunks}</code>,
+        })}
+      </span>
       {!demoReadOnly && (
         <a href="#/recording-defaults">
           {t("acquisitionsScreen.changeInSettings")}
@@ -360,7 +350,12 @@ function AcquisitionPage({ id }: { id: string }) {
         <StaleNotice onRetry={reload} pending={state.refresh === "pending"} />
       )}
       <PageFrame
-        title={detail.accession_number ?? t("acquisitionsScreen.acquisition")}
+        title={
+          detail.accession_number ??
+          (detail.material_count > 0
+            ? acquisitionTitle(detail)
+            : t("acquisitionsScreen.acquisition"))
+        }
         titleId="acquisition-title"
         eyebrow={t("acquisitionsScreen.collection")}
         actions={
@@ -401,8 +396,15 @@ function AcquisitionPage({ id }: { id: string }) {
       </p>
       {error && <p role="alert">{error}</p>}
       <dl className="acquisition-facts">
-        <dt>{t("acquisitionsScreen.itf2Provenance")}</dt>
-        <dd>{provenanceTypeLabels[detail.provenance_type]}</dd>
+        <dt>{t("acquisitionsScreen.origin")}</dt>
+        <dd>
+          {provenanceTypeLabels[detail.provenance_type]}
+          <small className="acquisition-facts__itf2">
+            {t("acquisitionsScreen.itf2Note", {
+              code: detail.provenance_type,
+            })}
+          </small>
+        </dd>
         <dt>{t("acquisitionsScreen.received")}</dt>
         <dd>{receivedLabel(detail)}</dd>
         <dt>{t("acquisitionsScreen.collector")}</dt>
