@@ -40,10 +40,11 @@ or volumes. No command automatically downgrades.
 
 ### Persistent Golden DEV
 
-DEV can hold the reviewed COMPREHENSIVE synthetic collection. Start, stop, builds and forward
-migrations preserve the PostgreSQL and attachment volumes. Golden initialization and replacement
-are explicit operator actions. See [Golden DEV operations](../dev-golden.md) for target checks,
-verification, backup locations, and interruption recovery.
+DEV holds the unified Showcase collection (`DEMO-002` / `DEMO-004`, shared with the public
+read-only demo). Start, stop, builds and forward migrations preserve the PostgreSQL and attachment
+volumes. Showcase initialization and replacement are explicit operator actions. See
+[Showcase DEV operations](../dev-golden.md) for target checks, verification, backup locations, and
+interruption recovery.
 
 See [DEV reference indexes](../dev-references.md) for the pinned WFO and WCVP cache and
 the explicit setup and verification commands.

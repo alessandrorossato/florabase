@@ -16,6 +16,7 @@ import pytest
 from PIL import Image
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
 
 from florabase.core.config import Settings, get_settings
 from florabase.external_botany.provider import EMPTY_MVT_LAYER_ERROR, GBIF_COL_XR_CHECKLIST_KEY
@@ -174,6 +175,76 @@ def test_leap_day_generation_matches_the_content(pack: Path, tmp_path: Path) -> 
     for table, kind in TABLES.items():
         assert query(f"SELECT count(*) FROM {table}") == len(content[kind]), table
     assert query("SELECT count(*) FROM seed_lots") == len(plan.index(content)["seed_lots"])
+    assert query("SELECT count(*) FROM identity_notes") == len(content["identity_notes"])
+    assert query("SELECT count(*) FROM saved_views") == len(content["saved_views"])
+    expected_material_moves = sum(
+        1
+        for row in content["moves"]
+        for target_kind, _ in row["targets"]
+        if target_kind in {"seed_lots", "sowings", "cutting_lots"}
+    )
+    assert query("SELECT count(*) FROM material_movements") == expected_material_moves
+    assert query("SELECT count(*) FROM event_measurement_corrections") == 2
+    assert query("SELECT count(*) FROM schedule_routines") >= 3
+    assert query("SELECT count(*) FROM media_assets WHERE hidden_from_gallery = true") == sum(
+        bool(photo.get("hidden_from_gallery")) for photo in photos
+    )
+    # Verify logical digest and Showcase verification states (all 4 outcomes).
+    ledger_path = MEDIA / ".golden-dataset.json"
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    assert ledger["content_sha256"]
+    ds = pytest.importorskip("showcase_dataset")
+    url = make_url(get_settings().database_url).set(database=COPY)
+    engine = create_engine(url)
+    try:
+        with Session(engine) as db:
+            # 1. Exact baseline.
+            report = ds.verify_showcase(db, MEDIA)
+            assert report["state"] == "baseline-verified", report
+
+            # 2. Invariant to owner credential updates (login, display name, password, changed_at).
+            db.execute(
+                text(
+                    "UPDATE users SET login_name = 'private-owner', display_name = 'Private', "
+                    "password_hash = 'replaced-hash', password_changed_at = now()"
+                )
+            )
+            assert ds.verify_showcase(db, MEDIA)["state"] == "baseline-verified"
+
+            # 3. Valid operator edit -> invariant-valid-baseline-modified.
+            db.execute(
+                text(
+                    "UPDATE plants SET label = 'Edited in DEV' "
+                    "WHERE id = (SELECT min(id::text)::uuid FROM plants)"
+                )
+            )
+            assert ds.verify_showcase(db, MEDIA)["state"] == "invariant-valid-baseline-modified"
+
+            # 4. Domain damage (disabled owner) -> domain-invalid.
+            db.execute(text("UPDATE users SET enabled = false"))
+            assert ds.verify_showcase(db, MEDIA)["state"] == "domain-invalid"
+            db.rollback()
+
+            # 5. Media damage (orphan file in objects/) -> domain-invalid.
+            orphan = MEDIA / "objects" / "zz" / ("0" * 32)
+            orphan.parent.mkdir(parents=True, exist_ok=True)
+            orphan.write_bytes(b"orphan")
+            try:
+                assert ds.verify_showcase(db, MEDIA)["state"] == "domain-invalid"
+            finally:
+                orphan.unlink()
+
+            # 6. Stale plan_sha256 -> baseline-unavailable.
+            original_ledger = ledger_path.read_text(encoding="utf-8")
+            try:
+                stale = dict(ledger)
+                stale["plan_sha256"] = "0" * 64
+                ledger_path.write_text(json.dumps(stale), encoding="utf-8")
+                assert ds.verify_showcase(db, MEDIA)["state"] == "baseline-unavailable"
+            finally:
+                ledger_path.write_text(original_ledger, encoding="utf-8")
+    finally:
+        engine.dispose()
     # Outcomes the application derives rather than copies.
     assert query("SELECT count(*) FROM plants WHERE lifecycle = 'dead'") == sum(
         row.get("lifecycle") == "dead" for row in content["plants"]

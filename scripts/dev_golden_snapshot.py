@@ -18,7 +18,7 @@ from disposable_workflow import compose_invocation
 from workflow_environment import WorkflowError
 from workflow_resources import Disposable, Owner
 
-PROFILE = "comprehensive"
+PROFILE = "showcase"
 COPY = "golden_dev_stage"
 STAGE_USER = "florabase_integration"
 LEDGER = ".golden-dataset.json"
@@ -102,8 +102,24 @@ class Stage:
             "--copy",
             COPY,
             "--profile",
-            PROFILE,
+            "smoke",
         )
+        report: dict[str, Any] = json.loads(output) if output else {}
+        return report
+
+    def showcase(self, *, photos: bool = False, gbif_pack: bool = False) -> dict[str, Any]:
+        arguments = [
+            "python",
+            "/review/showcase_dataset.py",
+            "generate",
+            "--copy",
+            COPY,
+        ]
+        if photos:
+            arguments += ["--photos", "/photos"]
+        if gbif_pack:
+            arguments += ["--gbif-pack", "/gbif-pack.json"]
+        output = self.app(*arguments)
         report: dict[str, Any] = json.loads(output) if output else {}
         return report
 
@@ -165,15 +181,22 @@ class Stage:
 
 
 @contextmanager
-def isolated_stage(root: Path) -> Iterator[Stage]:
+def isolated_stage(
+    root: Path, *, photos: Path | None = None, gbif_pack: Path | None = None
+) -> Iterator[Stage]:
     owner = Owner.disposable("integration", root)
     with tempfile.TemporaryDirectory(prefix="florabase-golden-compose-") as temporary:
         argv, env = compose_invocation("integration", root, owner, [], Path(temporary))
+        mounts: list[str] = []
+        if photos is not None:
+            mounts += ["--volume", f"{photos}:/photos:ro"]
+        if gbif_pack is not None:
+            mounts += ["--volume", f"{gbif_pack}:/gbif-pack.json:ro"]
         with Disposable(owner) as lifecycle:
             lifecycle.run([*argv, "up", "-d", "--wait", "--wait-timeout", "120", "db"], env=env)
             lifecycle.run([*argv, "build", "tests"], env=env)
             lifecycle.run(
-                [*argv, "run", "-d", "--no-deps", "tests", "sleep", "infinity"],
+                [*argv, "run", "-d", "--no-deps", *mounts, "tests", "sleep", "infinity"],
                 env=env,
             )
             inventory = lifecycle.resources.inventory()

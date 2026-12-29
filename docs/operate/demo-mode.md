@@ -126,14 +126,15 @@ Safety invariants enforced by `--demo-target`:
   seeding. Never expose a showcase database with `FLORABASE_DEMO_READONLY=false` on a reachable port.
 - Runs local WFO/WCVP enrichment via the real `POST /api/v1/enrichment/run` endpoint when local
   reference databases are mounted, imports the validated static GBIF pack (if supplied), and
-  pre-warms/verifies all 95 photo thumbnails before exiting `0`.
+  pre-warms/verifies all 131 photo thumbnails before exiting `0`.
 - The Wikipedia texts of the **About** tab come from `scripts/fixtures/showcase/articles.json`, with
   their credits in `CREDITS.md` beside it. The demo keeps online sources off and its notes and
   article choices are read-only, so no visitor makes it ask Wikipedia.
 - Static GBIF packs are fetched once politely from an operator workstation with
   `scripts/showcase_gbif_pack.py fetch --out gbif-grids.json` (identifying itself with the repository
   URL in `User-Agent`, recording fetch date, source, and GBIF attribution) and validated strictly
-  before import.
+  before import. Because `--demo-target` requires a complete match across all 78 Showcase species,
+  regenerate any older 42-species pack after upgrading to Showcase v2.
 
 ## Guided tour entry
 

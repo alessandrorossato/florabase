@@ -8,6 +8,7 @@ empty database and media root. Only a UAT instance or a disposable test database
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import secrets
@@ -28,13 +29,14 @@ import showcase_gbif_pack as gbif_pack_mod
 import showcase_plan as plan
 from fastapi.testclient import TestClient
 from PIL import Image
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, Engine, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from florabase.auth.dependencies import AuthenticatedActor, require_authenticated_actor
 from florabase.auth.service import bootstrap_owner
 from florabase.core.config import Settings, get_settings
+from florabase.db.base import Base
 from florabase.db.session import get_database_session, get_engine
 from florabase.field_captures.exif_strip import strip_location_metadata
 from florabase.main import app
@@ -56,6 +58,43 @@ TARGETS = {
     "attempts": "propagation_attempt",
     "locations": "location",
     "harvests": "harvest",
+}
+MOVE_PATHS = {
+    "seed_lots": "/seed-lots",
+    "sowings": "/sowings",
+    "groups": "/plant-groups",
+    "plants": "/plants",
+    "cutting_lots": "/vegetative-lots",
+}
+DIGEST_SKIP_TABLES = {
+    "auth_sessions",
+    "login_throttles",
+    "personal_access_tokens",
+    "alembic_version",
+    "app_metadata",
+    # Background local reference enrichment (WFO/WCVP) may run automatically after DEV startup.
+    "enrichment_source_states",
+    "wfo_links",
+    "wcvp_links",
+    "botanical_profiles",
+    "botanical_profile_native_ranges",
+    "botanical_profile_field_applications",
+    "botanical_profile_field_attributions",
+    "native_range_proposals",
+    "native_range_applications",
+    "native_range_revisions",
+}
+DIGEST_SKIP_COLUMNS = {
+    "users": {
+        "login_name",
+        "display_name",
+        "password_hash",
+        "password_changed_at",
+        "created_at",
+        "updated_at",
+    },
+    # Local WFO enrichment fills authorship (and bumps updated_at) automatically on DEV startup.
+    "botanical_identities": {"authorship", "updated_at"},
 }
 
 
@@ -139,9 +178,12 @@ class Builder:
         for row in self.content["harvests"]:
             self.ensure(row["key"], self.harvest)
         self.identifications()
+        self.identity_notes()
+        self.moves()
         self.journal()
         self.finish_lifecycles()
         self.schedule()
+        self.saved_views()
 
     def ensure(self, key: str, create: Callable[[Record], None]) -> str:
         """Create a record, and first whatever it comes from."""
@@ -564,6 +606,59 @@ class Builder:
                 },
             )
 
+    def identity_notes(self) -> None:
+        for row in self.content.get("identity_notes", ()):
+            self.call(
+                "PUT",
+                f"/botanical-identities/{self.ids[row['identity']]}/about/notes",
+                {"text": row["text"], "expected_updated_at": None},
+            )
+
+    def moves(self) -> None:
+        for row in self.content.get("moves", ()):
+            targets = []
+            for kind, key in row["targets"]:
+                current = self.call("GET", f"{MOVE_PATHS[kind]}/{self.ids[key]}")
+                targets.append(
+                    {
+                        "kind": TARGETS[kind],
+                        "id": self.ids[key],
+                        "expected_updated_at": current["updated_at"],
+                    }
+                )
+            self.call(
+                "POST",
+                "/moves",
+                {
+                    "targets": targets,
+                    "to_location_id": self.ids[row["to"]],
+                    "occurred_on": self.when(row["on"]),
+                    "reason": row.get("reason"),
+                },
+            )
+
+    def _resolve_refs(self, value: Any) -> Any:
+        if isinstance(value, dict):
+            if set(value.keys()) == {"$ref"} and isinstance(value["$ref"], str):
+                return self.ids[value["$ref"]]
+            return {key: self._resolve_refs(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [self._resolve_refs(item) for item in value]
+        return value
+
+    def saved_views(self) -> None:
+        for row in self.content.get("saved_views", ()):
+            self.post(
+                row,
+                "/saved-views",
+                {
+                    "name": row["name"],
+                    "surface": row["surface"],
+                    "state_version": 1,
+                    "state": self._resolve_refs(row["state"]),
+                },
+            )
+
     def journal(self) -> None:
         """Every event of the collection in calendar order, each record's ending last."""
         entries: list[tuple[date, bool, str, Record, str]] = []
@@ -592,7 +687,20 @@ class Builder:
                     "unit": "cm",
                     "is_approximate": event.get("approx", False),
                 }
-            self.call("POST", f"/{path}/{self.ids[key]}/events", body)
+            created = self.call("POST", f"/{path}/{self.ids[key]}/events", body)
+            if "corrected_height_cm" in event and "measurement" in body:
+                self.call(
+                    "PUT",
+                    f"/events/{created['id']}",
+                    {
+                        **body,
+                        "notes": event.get("corrected_notes", body.get("notes")),
+                        "measurement": {
+                            **body["measurement"],
+                            "value": event["corrected_height_cm"],
+                        },
+                    },
+                )
 
     def finish_lifecycles(self) -> None:
         for row in self.content["attempts"]:
@@ -600,10 +708,15 @@ class Builder:
                 self.update_attempt(row, row["lifecycle"])
         for row in self.content["sowings"]:
             if row["lifecycle"] != "active":
+                current = self.call("GET", f"/sowings/{self.ids[row['key']]}")
                 self.call(
                     "PUT",
                     f"/sowings/{self.ids[row['key']]}",
-                    {**self.payloads[row["key"]], "lifecycle": row["lifecycle"]},
+                    {
+                        **self.payloads[row["key"]],
+                        "location_id": current["location_id"],
+                        "lifecycle": row["lifecycle"],
+                    },
                 )
         for row in self.content["groups"]:
             if row.get("lifecycle", "active") != "active":
@@ -614,6 +727,7 @@ class Builder:
                     path,
                     {
                         **self.descendant(row),
+                        "location_id": current["location_id"],
                         "botanical_identity_id": self.ids[row["identity"]],
                         "originating_sowing_id": self.ids[row["sowing"]],
                         "quantity": current["quantity"],
@@ -670,15 +784,16 @@ class Builder:
                     {**credit, "privacy_acknowledged": True},
                 )
                 asset = cover["media_asset_id"]
-                self.call(
-                    "PATCH",
-                    f"/media-assets/{asset}",
-                    {**licence, "title": photo["caption"]},
-                )
+                patch_body: Record = {**licence, "title": photo["caption"]}
+                if photo.get("hidden_from_gallery"):
+                    patch_body["hidden_from_gallery"] = True
+                self.call("PATCH", f"/media-assets/{asset}", patch_body)
             else:
                 asset = self.call(
                     "POST", "/media-assets/external", {**credit, "title": photo["caption"]}
                 )["id"]
+                if photo.get("hidden_from_gallery"):
+                    self.call("PATCH", f"/media-assets/{asset}", {"hidden_from_gallery": True})
             if photo["id"] in pack:
                 with pack_photo(pack[photo["id"]]):
                     self.call("POST", f"/media-assets/{asset}/save-local-copy")
@@ -799,6 +914,12 @@ DEMO_COUNT_TABLES: tuple[tuple[str, str], ...] = (
 
 def _verify_database_counts(connection: Connection, content: plan.Content) -> None:
     """Compare actual database row counts against the showcase plan before commit (DEMO-003 B2)."""
+    mismatches = _count_mismatches(connection, content)
+    if mismatches:
+        raise ShowcaseError("Database row count verification failed: " + ", ".join(mismatches))
+
+
+def _count_mismatches(connection: Connection, content: plan.Content) -> list[str]:
     mismatches: list[str] = []
     for table, kind in DEMO_COUNT_TABLES:
         expected = len(content[kind])
@@ -809,8 +930,189 @@ def _verify_database_counts(connection: Connection, content: plan.Content) -> No
     actual_seed_lots = int(connection.execute(text("SELECT count(*) FROM seed_lots")).scalar_one())
     if actual_seed_lots != expected_seed_lots:
         mismatches.append(f"seed_lots={actual_seed_lots} (expected {expected_seed_lots})")
-    if mismatches:
-        raise ShowcaseError("Database row count verification failed: " + ", ".join(mismatches))
+    for table, kind in (("identity_notes", "identity_notes"), ("saved_views", "saved_views")):
+        expected = len(content.get(kind, ()))
+        actual = int(connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one())
+        if actual != expected:
+            mismatches.append(f"{table}={actual} (expected {expected})")
+    expected_material_moves = sum(
+        1
+        for row in content.get("moves", ())
+        for target_kind, _ in row["targets"]
+        if target_kind in {"seed_lots", "sowings", "cutting_lots"}
+    )
+    actual_material_moves = int(
+        connection.execute(text("SELECT count(*) FROM material_movements")).scalar_one()
+    )
+    if actual_material_moves != expected_material_moves:
+        mismatches.append(
+            f"material_movements={actual_material_moves} (expected {expected_material_moves})"
+        )
+    return mismatches
+
+
+def logical_table_digests(connection: Connection) -> dict[str, str]:
+    """Per-table deterministic digests of logical showcase rows, invariant to owner credentials."""
+    tables: dict[str, str] = {}
+    for table in sorted(Base.metadata.tables.values(), key=lambda item: item.name):
+        if table.name in DIGEST_SKIP_TABLES:
+            continue
+        skip_cols = DIGEST_SKIP_COLUMNS.get(table.name, set())
+        columns = [column for column in table.columns if column.name not in skip_cols]
+        rows = connection.execute(select(*columns)).all()
+        encoded = sorted(
+            json.dumps(
+                {column.name: value for column, value in zip(columns, row, strict=True)},
+                sort_keys=True,
+                default=str,
+            )
+            for row in rows
+        )
+        digest = hashlib.sha256()
+        for line in encoded:
+            digest.update(line.encode("utf-8"))
+            digest.update(b"\n")
+        tables[table.name] = digest.hexdigest()
+    return tables
+
+
+def logical_digest(connection: Connection) -> str:
+    """Deterministic digest of all logical showcase rows, invariant to owner credential edits."""
+    tables = logical_table_digests(connection)
+    return hashlib.sha256(json.dumps(tables, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _media_problems(connection: Connection, root: Path, *, expected_local: int | None) -> list[str]:
+    """Validate stored originals under root/objects against attachments rows and detect orphans."""
+    problems: list[str] = []
+    rows = connection.execute(
+        text(
+            "SELECT storage_key, byte_size, sha256 FROM attachments WHERE state <> 'pending_delete'"
+        )
+    ).all()
+    if expected_local is not None and len(rows) != expected_local:
+        problems.append(f"attachments={len(rows)} (expected {expected_local})")
+    objects_root = root / "objects"
+    expected_paths: set[Path] = set()
+    for storage_key, byte_size, expected_sha in rows:
+        key = Path(str(storage_key))
+        if key.is_absolute() or ".." in key.parts or key.parts[:1] != ("objects",):
+            problems.append(f"invalid storage key {storage_key}")
+            continue
+        path = root / key
+        expected_paths.add(path)
+        if path.is_symlink() or not path.is_file():
+            problems.append(f"missing original {storage_key}")
+            continue
+        if path.stat().st_size != int(byte_size):
+            problems.append(f"size mismatch for {storage_key}")
+            continue
+        actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        if actual_sha != str(expected_sha):
+            problems.append(f"checksum mismatch for {storage_key}")
+    if objects_root.exists():
+        actual_paths = {
+            item for item in objects_root.rglob("*") if item.is_file() or item.is_symlink()
+        }
+        orphans = sorted(
+            str(item.relative_to(objects_root)) for item in actual_paths - expected_paths
+        )
+        if orphans:
+            problems.append(f"orphan originals: {', '.join(orphans[:5])}")
+    return problems
+
+
+def verify_showcase(database: Session, root: Path) -> Record:
+    """Verify a promoted DEV showcase database, ledger, and stored originals against the plan."""
+    connection = database.connection()
+    db_revision = connection.execute(
+        text("SELECT version_num FROM alembic_version")
+    ).scalar_one_or_none()
+    head = golden.code_head()
+    ledger = golden.read_ledger(root)
+    if (
+        db_revision != head
+        or not ledger
+        or ledger.get("profile") != PROFILE
+        or ledger.get("dataset") != "florabase-showcase"
+        or ledger.get("state") != "ready"
+        or ledger.get("schema_revision") != head
+        or ledger.get("plan_sha256") != plan.digest()
+        or not ledger.get("content_sha256")
+    ):
+        return {
+            "state": "baseline-unavailable",
+            "profile": PROFILE,
+            "schema_revision": head,
+            "database_revision": db_revision,
+            "plan_sha256": plan.digest(),
+        }
+    content = plan.load_content()
+    actual_tables = logical_table_digests(connection)
+    actual_digest = hashlib.sha256(
+        json.dumps(actual_tables, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    if actual_digest == ledger["content_sha256"]:
+        mismatches = _count_mismatches(connection, content)
+        media_issues = _media_problems(
+            connection, root, expected_local=int(ledger.get("local_photos", 0))
+        )
+        if mismatches or media_issues:
+            return {
+                "state": "domain-invalid",
+                "profile": PROFILE,
+                "mismatches": mismatches,
+                "media_issues": media_issues,
+            }
+        return {
+            "state": "baseline-verified",
+            "profile": PROFILE,
+            "schema_revision": head,
+            "plan_sha256": plan.digest(),
+            "content_sha256": actual_digest,
+        }
+    # Content differs from the seeded baseline; distinguish valid operator edits from damage.
+    users = int(
+        connection.execute(
+            text("SELECT count(*) FROM users WHERE owner = true AND enabled = true")
+        ).scalar_one()
+    )
+    settings_rows = int(
+        connection.execute(
+            text("SELECT count(*) FROM application_settings WHERE id = 1")
+        ).scalar_one()
+    )
+    identities = int(
+        connection.execute(text("SELECT count(*) FROM botanical_identities")).scalar_one()
+    )
+    media_issues = _media_problems(connection, root, expected_local=None)
+    expected_tables = ledger.get("table_digests")
+    changed_tables = (
+        sorted(
+            name
+            for name in set(actual_tables) | set(expected_tables)
+            if actual_tables.get(name) != expected_tables.get(name)
+        )
+        if isinstance(expected_tables, dict)
+        else []
+    )
+    if users != 1 or settings_rows != 1 or identities == 0 or media_issues:
+        return {
+            "state": "domain-invalid",
+            "profile": PROFILE,
+            "reason": "missing required owner, settings, botanical identities, or valid originals",
+            "changed_tables": changed_tables,
+            "media_issues": media_issues,
+        }
+    return {
+        "state": "invariant-valid-baseline-modified",
+        "profile": PROFILE,
+        "schema_revision": head,
+        "plan_sha256": plan.digest(),
+        "expected_content_sha256": ledger["content_sha256"],
+        "actual_content_sha256": actual_digest,
+        "changed_tables": changed_tables,
+    }
 
 
 def _enrich_local_references(
@@ -996,6 +1298,11 @@ def generate(
                 if fail_at == "end":
                     raise ShowcaseError("Injected failure before completion")
             ledger["records"] = builder.ids
+            table_digests = logical_table_digests(connection)
+            ledger["table_digests"] = table_digests
+            ledger["content_sha256"] = hashlib.sha256(
+                json.dumps(table_digests, sort_keys=True).encode("utf-8")
+            ).hexdigest()
             # Last write before the commit: a ledger exists only beside a complete collection.
             golden.write_ledger(root, ledger)
     except Exception:

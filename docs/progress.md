@@ -2,6 +2,38 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md), and milestones before the `v0.1.0-beta.19` release preparation are in [archive/progress/v0.1.0-beta.19.md](archive/progress/v0.1.0-beta.19.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-29 — `DEMO-004`: Unified Showcase v2 for persistent DEV and public read-only demo
+
+- Expanded Showcase (`scripts/fixtures/showcase/content.json`, `photos.json`, `CREDITS.md`) from 42
+  to **78 real species** (preserving all 42 existing species and `TOUR-001` anchor records, plus 36
+  openly licensed Wikimedia Commons additions with invented suppliers, orders, provenance sites,
+  acquisitions, seed lots, sowings, plant groups, plants, cutting lots, propagation attempts,
+  crosses, harvests with seed-lot conversions, and identifications).
+- Added coverage in `showcase_plan.py` and `showcase_dataset.py` for `identity_notes` (8),
+  `saved_views` (8 across 8 surfaces), `moves` (6, populating `material_movements` and movement
+  events), `event_measurement_corrections` (2), `hidden_from_gallery` media assets (2), and
+  additional `schedule_routines` (all 131 Wikimedia photos are CC/PD with verified authors; 0 date
+  or reference problems across 2026–2028 including 2028-02-29).
+- Replaced persistent DEV's dataset in `dev_golden.py`, `dev_golden_snapshot.py`, and
+  `dev_golden_payload.py` with Showcase (optional `PHOTOS=` and `GBIF_PACK=` bind-mounted
+  read-only after rejecting symlinks, colons, control characters, and non-`init`/`reset` calls).
+  Added per-table logical digest (`content_sha256` / `table_digests`) invariant to owner credential
+  updates, PATs, and background local WFO/WCVP enrichment, plus `verify_showcase()` covering all
+  four outcomes (`baseline-verified`, `invariant-valid-baseline-modified`, `domain-invalid`
+  including missing/corrupt/orphan media, and `baseline-unavailable`). Also fixed `collection_state()`
+  in `dev_golden_payload.py` to accept migration `0052`'s `movement_history_started_at` metadata row
+  on freshly migrated empty DEV databases.
+- Independent infrastructure review caught media/orphan validation gaps, `password_changed_at` and
+  PAT digest invariance, `PHOTOS`/`GBIF_PACK` symlink/colon/recover checks, move target-kind
+  validation, and doc count drift; all findings were fixed and covered by tests.
+- Checks: `python3 scripts/showcase_plan.py check`, `python3 scripts/test-showcase.py` (13 tests),
+  `python3 scripts/test-dev-golden.py` (8 tests), `make workflow-check`, `make showcase-dataset-check`
+  (8 integration tests covering all 4 `verify_showcase` states), `make smoke-dev-golden`
+  (`DEV_GOLDEN_SMOKE_PASSED`), `make doc-links`, `python3 scripts/check-features.py`, and canonical
+  `make feature-verify` (tier `full`). No database migration; proposed release class for `DEMO-004`
+  is `tooling`. Note: existing 42-species offline GBIF packs must be regenerated for all 78 species
+  before `--demo-target` provisioning.
+
 ## 2026-12-29 — v0.1.0-beta.20 release preparation
 
 - On `docs/prepare-beta-20` from main `4ad1d7f0` (writer `gemini-beta20-rel`; no migration). Every version surface
