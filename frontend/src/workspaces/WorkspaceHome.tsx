@@ -680,10 +680,14 @@ function SectionTiles({
         },
       ];
   const TileHeading = workspace.groups ? "h3" : "h2";
+  const listClassName =
+    workspace.id === "collection"
+      ? "workspace-home__tiles workspace-home__tiles--rows"
+      : "workspace-home__tiles";
   return (
     <TileGroups
       label={workspace.label}
-      className="workspace-home__tiles"
+      className={listClassName}
       groups={groups}
     >
       {(item) => {

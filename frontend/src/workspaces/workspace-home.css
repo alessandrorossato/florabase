@@ -8,6 +8,55 @@
     padding: 0;
     list-style: none;
   }
+  /* Compact grouped rows pilot for Collection overview (16a). */
+  .workspace-home__tiles--rows {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .workspace-home__tiles--rows .workspace-home__tile {
+    display: grid;
+    grid-template-columns: minmax(14rem, 1.4fr) minmax(10rem, 1fr) auto;
+    grid-template-areas:
+      "heading count links"
+      "desc detail links";
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-3) var(--space-4);
+  }
+  .workspace-home__tiles--rows .workspace-home__tile :is(h2, h3) {
+    grid-area: heading;
+  }
+  .workspace-home__tiles--rows .workspace-home__description {
+    grid-area: desc;
+  }
+  .workspace-home__tiles--rows .workspace-home__count {
+    grid-area: count;
+  }
+  .workspace-home__tiles--rows .workspace-home__count strong {
+    font-size: 1.25rem;
+  }
+  .workspace-home__tiles--rows .workspace-home__detail {
+    grid-area: detail;
+  }
+  .workspace-home__tiles--rows .workspace-home__links {
+    grid-area: links;
+    justify-content: flex-end;
+    align-self: center;
+    margin-block-start: 0;
+    padding-block-start: 0;
+  }
+  @media (max-width: 48rem) {
+    .workspace-home__tiles--rows .workspace-home__tile {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-2);
+    }
+    .workspace-home__tiles--rows .workspace-home__links {
+      justify-content: flex-start;
+      align-self: stretch;
+    }
+  }
   .workspace-home__tile {
     display: flex;
     flex-direction: column;

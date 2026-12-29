@@ -405,3 +405,71 @@ test.each([
     expect(screen.queryByText("Count unavailable")).toBeNull();
   },
 );
+
+test("Collection overview uses compact grouped rows, explicit metric scopes/denominators, and zero extra fetches", async () => {
+  get.mockResolvedValue({
+    ...summary,
+    counts: {
+      active_seed_lots: 21,
+      active_sowings: 3,
+      active_plants: 44,
+      active_plant_groups: 7,
+      botanical_identities: 12,
+      events: 50,
+    },
+    overview: {
+      ...summary.overview,
+      sowings_with_germination: 2,
+      sowings_unknown_germination: 1,
+      next_seven_days: 4,
+      overdue: 2,
+    },
+  });
+  show("collection");
+  const region = await screen.findByRole("region", {
+    name: "Across Collection",
+  });
+  await waitFor(() => {
+    expect(region).toHaveTextContent("Active items75");
+  });
+  expect(region).toHaveTextContent("cuttings and harvests separate");
+  expect(region).toHaveTextContent("2 of 3 active sowings · 1 without a count");
+  expect(
+    within(region).getByRole("link", { name: "Work due this week" }),
+  ).toHaveAttribute("href", "#/schedule?window=next_seven_days");
+  expect(region).toHaveTextContent("next 7 days · 2 overdue");
+
+  // Compact grouped rows pilot on Collection only; zero extra fetches per tile.
+  const lists = screen.getAllByRole("list");
+  expect(lists).toHaveLength(3);
+  for (const list of lists) {
+    expect(list).toHaveClass("workspace-home__tiles--rows");
+  }
+  expect(get).toHaveBeenCalledTimes(1);
+  for (const read of [native, origins, suppliers, orders, spending]) {
+    expect(read).not.toHaveBeenCalled();
+  }
+  cleanup();
+
+  // True zero collection keeps grounded zeros and never invents counts for unsupported sections.
+  get.mockResolvedValue({
+    counts: {
+      active_seed_lots: 0,
+      active_sowings: 0,
+      active_plants: 0,
+      active_plant_groups: 0,
+      botanical_identities: 0,
+      events: 0,
+    },
+    recent_events: [],
+    overview: emptyOverview,
+  });
+  show("collection");
+  await waitFor(() => {
+    expect(tile("Seeds")).toHaveTextContent("0 active seed lots");
+  });
+  expect(within(tile("Cuttings")).queryByText(/\d/)).toBeNull();
+  expect(within(tile("Harvests")).queryByText(/\d/)).toBeNull();
+  expect(within(tile("Locations")).queryByText(/\d/)).toBeNull();
+  expect(within(tile("Print labels")).queryByText(/\d/)).toBeNull();
+});

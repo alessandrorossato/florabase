@@ -84,6 +84,8 @@ function germinationRecorded({
         label: t("glance.germinationRecorded"),
         value: percent(overview.sowings_with_germination, base),
         hint: t("glance.ofSowingsWithoutACount", {
+          with_germination: String(overview.sowings_with_germination),
+          total: String(base),
           sowings_unknown_germination: String(
             overview.sowings_unknown_germination,
           ),
@@ -128,10 +130,10 @@ const slots: Record<GlancePage, readonly GlanceSlot[]> = {
         label: t("glance.workDueThisWeek"),
         value: String(overview.next_seven_days),
         hint: t("glance.overdue", { overdue: String(overview.overdue) }),
-        href: "#/schedule",
+        href: "#/schedule?window=next_seven_days",
       }),
       t("glance.workDueThisWeek"),
-      "#/schedule",
+      "#/schedule?window=next_seven_days",
     ),
   ],
   activity: [
