@@ -351,6 +351,20 @@ Every page of the Settings workspace is built from the parts in `frontend/src/se
 - **Accessibility**: AA contrast, semantic heading order, visible focus (`--focus-ring-width` /
   `--focus-ring-offset`), `>= 44px` touch targets at `<= 48rem` or coarse pointers, no horizontal
   overflow at `360px`, and `prefers-reduced-motion` / `forced-colors` in `@layer utilities`.
+- **Scrolling and viewport rules (`UI-SCROLL-001`)**:
+  - **Desktop (`> 48rem`, height `>= 720px`)**: avoid unnecessary document scrolling; keep headers,
+    tabs, filters and primary buttons visible; when content is longer, scroll one clear area (the
+    list, panel or reading/form body) with no nested scrollports, no sideways document scroll, and
+    no few-pixel spillover. Long reading views (About articles, taxon pages, What's new, licences)
+    and long forms may scroll in one area while keeping Save and Cancel reachable in dialogs.
+  - **Phone (`390×844` and `320×640`)**: vertical document scrolling is normal; avoid sideways
+    document overflow except in dedicated horizontal strips (section tabs, metric strips), remove
+    inner list height caps that trap scrolling inside the page (e.g. `.taxonomy-review-list`),
+    stack narrow command-palette option details below labels (`<= 36rem`), and keep content clear
+    of the fixed header and bottom bar.
+  - **Short windows (`<= 30rem` height) and 200% browser zoom**: allow natural document scrolling
+    and release desktop height caps so nothing is cut off or unreachable; this rule takes
+    precedence over the desktop frame rules above.
 - **Directories (`final-interaction-correction`, `UI-POLISH-010`)**: normal row activation opens
   dedicated Details (bulk selection selects instead); contextual `Create or record` overflow;
   `LifecycleStatus` owns compact textual chips; no idle Quick Preview column. In gallery view,
