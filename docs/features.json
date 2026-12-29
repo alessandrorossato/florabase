@@ -5334,6 +5334,26 @@
       ],
       "priority": "P2",
       "status": "implemented"
+    },
+    {
+      "id": "DEMO-004",
+      "category": "testing",
+      "description": "Unified Showcase v2 for persistent DEV and public read-only demo: expand Showcase to 78 openly licensed species with cuttings, acquisitions, crosses, harvests, routines, moves, identity notes, saved views, measurement corrections and hidden gallery photos, and replace DEV Golden's dataset with Showcase",
+      "acceptance_criteria": [
+        "Showcase content expands to 78 real species (preserving the 42 original species and TOUR-001 anchor records plus 36 openly licensed Wikimedia Commons species with invented suppliers, orders, acquisitions, cuttings, attempts, crosses, harvests, moves, identity notes, saved views, measurement corrections and hidden gallery photos) with 0 problems across every day of 2026 to 2028",
+        "All 131 showcase photos are on upload.wikimedia.org with open licences (PD/CC0/CC BY/CC BY-SA) and verified authors, and CREDITS.md matches showcase_plan.py credits",
+        "showcase_dataset.py records a logical content digest invariant to owner credential replacement and verify_showcase distinguishes exact baseline, valid operator edits, domain damage, and stale schema/plan",
+        "dev_golden.py initializes, resets, verifies, backs up and recovers primary DEV with Showcase (accepting optional PHOTOS= and GBIF_PACK=), proven by disposable smoke-dev-golden.py and canonical verification"
+      ],
+      "dependencies": [
+        "DEMO-002",
+        "DEMO-003",
+        "DEV-GOLDEN-001",
+        "SCHEDULE-003",
+        "TAXONOMY-007"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     }
   ]
 }

@@ -53,6 +53,17 @@ class ContentTest(unittest.TestCase):
             ("sowings", "s-tom-1", "count", 5, "more seedlings than seeds"),
             ("sowings", "s-tom-1", "count", 90, "seeds sown of"),
             ("cutting_lots", "c-fig", "identity", "vine", "species differs"),
+            ("identity_notes", "n-fig", "text", "   ", "empty identity note"),
+            ("moves", "m-baobab", "to", "nowhere", "unknown move destination"),
+            ("moves", "m-baobab", "targets", [["orders", "o-veg3"]], "unknown move target"),
+            ("moves", "m-baobab", "on", "+5d", "in the future"),
+            (
+                "saved_views",
+                "sv-orders-selva",
+                "state",
+                {"supplier_id": {"$ref": "missing"}},
+                "unknown saved view ref",
+            ),
         )
         for kind, key, field, value, message in damages:
             with self.subTest(key=key, field=field, value=value):
@@ -88,7 +99,7 @@ class ContentTest(unittest.TestCase):
     def test_texts_are_short_credited_and_about_the_collection(self) -> None:
         self.assertEqual(plan.article_problems(self.content, plan.load_articles()), [])
         for field, value, message in (
-            ("scientific_name", "Welwitschia mirabilis", "an article without a species"),
+            ("scientific_name", "Ginkgo biloba", "an article without a species"),
             ("lead", "", "empty or too long"),
             ("sections", [{"text": "x" * 10_001}], "empty or too long"),
             ("source_url", "https://example.org/wiki/Acanthus", "incomplete credits"),

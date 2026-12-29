@@ -50,6 +50,7 @@ class FixtureEnvironment(Environment):
             "BACKEND_PORT": str(self.published["backend"]),
             "FRONTEND_PORT": str(self.published["frontend"]),
             "FLORABASE_CORS_ORIGINS": "[]",
+            "FLORABASE_REFERENCES_SETUP": "off",
         }
 
 
@@ -116,6 +117,7 @@ def fixture_source(repository: Repository, source: Path) -> None:
                 "*.pyc",
                 ".env",
                 ".venv",
+                ".source-cache",
                 ".coverage",
                 ".mypy_cache",
                 ".pytest_cache",

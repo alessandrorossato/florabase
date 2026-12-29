@@ -140,6 +140,18 @@ def index(content: Content) -> dict[str, dict[str, Record]]:
     return found
 
 
+def _extract_refs(value: Any) -> Iterator[str]:
+    if isinstance(value, dict):
+        if set(value.keys()) == {"$ref"} and isinstance(value["$ref"], str):
+            yield value["$ref"]
+        else:
+            for item in value.values():
+                yield from _extract_refs(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _extract_refs(item)
+
+
 def reference_problems(content: Content, photos: list[Record]) -> list[str]:
     """Anchor-independent checks: keys, quantities, origins, photos and licences."""
     found: list[str] = []
@@ -191,9 +203,31 @@ def reference_problems(content: Content, photos: list[Record]) -> list[str]:
                 found.append(f"{plant['key']}: a derived plant inherits its acquisition")
             if not (plant.get("sowing") or plant.get("group") or plant.get("attempt")):
                 found.append(f"{plant['key']}: no parent record")
+    seen_notes: set[str] = set()
+    for note in content.get("identity_notes", ()):
+        if not str(note.get("text") or "").strip():
+            found.append(f"{note['key']}: empty identity note")
+        if note["identity"] in seen_notes:
+            found.append(f"{note['key']}: duplicate note for {note['identity']}")
+        seen_notes.add(note["identity"])
+    keys = {key for rows in records.values() for key in rows}
+    for view in content.get("saved_views", ()):
+        if not str(view.get("name") or "").strip() or not str(view.get("surface") or "").strip():
+            found.append(f"{view['key']}: incomplete saved view")
+        for ref_key in _extract_refs(view.get("state") or {}):
+            if ref_key not in keys:
+                found.append(f"{view['key']}: unknown saved view ref {ref_key}")
+    movable_kinds = {"seed_lots", "sowings", "groups", "plants", "cutting_lots"}
+    for move in content.get("moves", ()):
+        if move.get("to") not in records["locations"]:
+            found.append(f"{move['key']}: unknown move destination {move.get('to')}")
+        if not move.get("targets"):
+            found.append(f"{move['key']}: move without targets")
+        for target_kind, target_key in move.get("targets", ()):
+            if target_kind not in movable_kinds or target_key not in records[target_kind]:
+                found.append(f"{move['key']}: unknown move target {target_kind}/{target_key}")
     covers = Counter(photo["identity"] for photo in photos if photo["cover"])
     found += [f"{key}: {covers[key]} covers" for key in records["identities"] if covers[key] != 1]
-    keys = {key for rows in records.values() for key in rows}
     for photo in photos:
         if not LICENCES.fullmatch(photo["licence"]):
             found.append(f"{photo['id']}: licence {photo['licence']} is not accepted")
@@ -204,6 +238,8 @@ def reference_problems(content: Content, photos: list[Record]) -> list[str]:
             found.append(f"{photo['id']}: the photo is not on {PHOTO_HOST}")
         if "@" in photo["author"] or len(photo["author"]) > 80:
             found.append(f"{photo['id']}: the author is a note, not a name")
+        if "hidden_from_gallery" in photo and not isinstance(photo["hidden_from_gallery"], bool):
+            found.append(f"{photo['id']}: hidden_from_gallery must be boolean")
         found += [
             f"{photo['id']}: unknown record {key}" for key in photo["records"] if key not in keys
         ]
@@ -275,6 +311,21 @@ def date_problems(content: Content, anchor: date) -> list[str]:
     ):
         for row in content[kind]:
             after(day(mothers[row[source]]["entry"], anchor), day(row[field], anchor), row["key"])
+    start_fields = {
+        "plants": "entry",
+        "groups": "entry",
+        "seed_lots": "acquired",
+        "sowings": "on",
+        "cutting_lots": "taken",
+    }
+    for row in content.get("moves", ()):
+        moved = day(row["on"], anchor)
+        after(date.min, moved, row["key"])
+        for target_kind, target_key in row["targets"]:
+            target_row = records[target_kind][target_key]
+            move_start_field = start_fields.get(target_kind)
+            if move_start_field and move_start_field in target_row:
+                after(day(target_row[move_start_field], anchor), moved, row["key"])
     return found
 
 

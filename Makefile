@@ -53,19 +53,23 @@ dev-golden-status: ## Show the primary DEV Golden ledger and recovery state
 	@python3 ./scripts/dev_golden.py status
 
 dev-golden-init: export CONFIRM_DEV_GOLDEN := $(CONFIRM_DEV_GOLDEN)
-dev-golden-init: ## Initialize an empty DEV collection (existing owner required)
+dev-golden-init: export PHOTOS := $(PHOTOS)
+dev-golden-init: export GBIF_PACK := $(GBIF_PACK)
+dev-golden-init: ## Initialize an empty DEV collection with Showcase (existing owner required; optional PHOTOS=, GBIF_PACK=)
 	@python3 ./scripts/dev_golden.py init
 
-dev-golden-verify: ## Check primary DEV data and original media against the reviewed baseline
+dev-golden-verify: ## Check primary DEV data and original media against the Showcase baseline
 	@python3 ./scripts/dev_golden.py verify
 
 dev-golden-reset: export CONFIRM_DEV_GOLDEN := $(CONFIRM_DEV_GOLDEN)
 dev-golden-reset: export RECOVER := $(RECOVER)
 dev-golden-reset: export BACKUP := $(BACKUP)
-dev-golden-reset: ## Replace the DEV collection after verified backup, or recover with RECOVER=1
+dev-golden-reset: export PHOTOS := $(PHOTOS)
+dev-golden-reset: export GBIF_PACK := $(GBIF_PACK)
+dev-golden-reset: ## Replace DEV with Showcase after verified backup (optional PHOTOS=, GBIF_PACK=), or recover with RECOVER=1
 	@python3 ./scripts/dev_golden.py reset
 
-smoke-dev-golden: ## Exercise Comprehensive cutover and recovery on isolated disposable DEV
+smoke-dev-golden: ## Exercise Showcase cutover and recovery on isolated disposable DEV
 	@python3 ./scripts/smoke-dev-golden.py
 
 dev-bootstrap-owner: ## Create DEV owner interactively using the primary checkout
