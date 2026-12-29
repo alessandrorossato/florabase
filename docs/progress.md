@@ -10,7 +10,9 @@
 - Creation, refresh, retry and Recheck all share the Kew linking rule. Existing range edits remain untouched.
   Source explanations reflect whether Kew is linked.
 - Focused backend tests passed (41), frontend tests passed (29), and the new PostgreSQL integration tests passed
-  (2). Ruff lint and formatting passed. The canonical verification receipt records the final product gate.
+  (2). Ruff lint and formatting passed. The first batch FULL caught two mypy errors in the Kew test.
+  Referencing the simulated identity directly fixed both. Backend mypy (612 files), targeted Ruff
+  checks and all 16 source tests passed. A fresh batch FULL is pending.
 - No migration or new scheduled job. A later WFO release can be linked through refresh or Recheck all.
   `ENRICHMENT-013` is `best-effort`; for operator review.
 

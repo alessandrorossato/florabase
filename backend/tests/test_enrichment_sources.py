@@ -144,12 +144,13 @@ def test_wfo_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     source = WcvpLocalSource()
     database = MagicMock()
+    identity = SimpleNamespace(scientific_name="Acer example", cultivar_name=None)
     links: dict[str, object | None] = {
         "WfoLink": None,
         "WcvpLink": None,
         "EnrichmentSourceState": None,
         "ApplicationSettings": None,
-        "BotanicalIdentity": SimpleNamespace(scientific_name="Acer example", cultivar_name=None),
+        "BotanicalIdentity": identity,
     }
     database.get.side_effect = lambda model, _id, **_k: links[model.__name__]
     context = _context(database)
@@ -199,7 +200,7 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert source.run(context, IDENTITY) == SourceResult("linked")
     assert filled_manual == [True]
     # A renamed identity requires review before any existing range or Kew data is changed.
-    links["BotanicalIdentity"].scientific_name = "Acer changed"
+    identity.scientific_name = "Acer changed"
     assert source.run(context, IDENTITY).status == "needs_review"
     assert filled_manual == [True]
     links["WcvpLink"] = None
@@ -235,7 +236,7 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert profile == [True]
 
     # Existing link: fill an empty native range, then the profile; a conflict asks for review.
-    links["BotanicalIdentity"].scientific_name = "Acer example"
+    identity.scientific_name = "Acer example"
     links["WcvpLink"] = SimpleNamespace(identity_snapshot={"scientific_name": "Acer example"})
     filled: list[object] = []
     monkeypatch.setattr(registry, "_fill_native_range", lambda *_a: filled.append(True))
