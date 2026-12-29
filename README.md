@@ -1,6 +1,20 @@
 <p align="center">
-  <img src="docs/assets/florabase-logo.png" alt="Florabase" width="300">
+  <img src="docs/assets/florabase-logo.png" alt="Florabase" width="180">
 </p>
+
+# Florabase
+
+Keep track of your seeds, cuttings and plants on your own server. Two packets can share a botanical
+name and still keep separate suppliers, sowing dates and descendants.
+
+**Public beta · One owner per installation · Web and Android**<br>
+Requires a Docker host (`linux/amd64` or `linux/arm64`) and an HTTPS address. The Android app
+connects to your Florabase server. There is no stable release yet; `v1.0.0` will be the first
+stable release ([v1.0.0 release scope](docs/release/scope-v1.md)).
+
+[See how it works](https://florabase.eu/#workflow) · [Install Florabase](#install) ·
+[Upgrade](#upgrade) · [First steps](docs/user-guide/README.md) ·
+[Releases and upgrade notes](https://github.com/alessandrorossato/florabase/releases)
 
 <p align="center">
   <img src="docs/assets/readme-showcase.png" alt="Florabase screens: Today, a botanical identity, native ranges, the photo library, a lineage tree, the Journal and two phone views" width="100%">
@@ -8,134 +22,112 @@
 
 <p align="center"><sub>Invented demonstration data. Photos from Wikimedia Commons under their own licences: <a href="scripts/fixtures/showcase/CREDITS.md">authors and licences</a>.</sub></p>
 
-Florabase is a self-hosted application for managing a personal botanical collection, in the browser
-and on Android. It keeps botanical reference information separate from the seeds, cuttings and
-plants you own, and preserves where each of them came from.
+## What you can do
 
-> **Status: public beta.** Florabase is usable today by one owner per installation, but there is no
-> stable release yet. The beta series (`v0.1.0-beta.N`) leads to release candidates
-> (`v1.0.0-rc.N`) and then v1.0.0, the first stable release. The
-> [v1.0.0 release scope](docs/release/scope-v1.md) defines its contents, gates and exclusions.
+### 1. Follow one seed lot
 
-[Install](docs/operate/installation.md) · [User guide](docs/user-guide/README.md) ·
-[Android app](docs/operate/mobile.md#installing-and-updating-with-obtainium) ·
-[Changelog](CHANGELOG.md) · [Roadmap](docs/product/product-roadmap.md)
+Record where seeds, cuttings or plants came from — a supplier, an order, an exchange or a wild
+capture — and follow each batch through sowings, germination counts, rooting attempts, individual
+plants or counted plant groups, locations and harvests. **Lineage** tracks the actual material
+ancestry from seed or cutting to plant, separate from the shared botanical name. Print QR labels
+for containers and export or import spreadsheets whenever you need them.
+([First hour](docs/user-guide/first-hour.md) · [Harvests](docs/features/collection/harvests.md) ·
+[Import and export](docs/features/tools/import-export.md))
 
-## What works today
+### 2. Plan the week
 
-**Every day**
+Start on **Today** to see what is due, overdue or coming up, record something in a few steps with
+**+ Record**, and review recent changes. **Schedule** and repeating **Routines** hold planned care
+as a list or month calendar; the **Journal** (**Diary** for care, observations and phenology;
+**Everything** for sowings, germination, harvests, moves and completed work) records what actually
+happened. Planning a task never writes a care entry until you complete it.
+([Daily use](docs/user-guide/daily-use.md) · [Schedule](docs/features/activity/schedule.md))
 
-- **Today**: overdue and upcoming work, recent activity, what you hold, global search and saved views
-- **+ Record**: one page to add a plant, sowing, harvest, journal entry or other item in short steps;
-  its search also finds plants by any common name, in any language
-- **Field capture**: record wild-collected material on the spot with photo and position; without a
-  connection, captures wait on the device and are sent later
-  ([guide](docs/features/collection/field-capture.md))
-- **Offline**: the Android app keeps your whole collection on the phone; without a connection you can
-  read it, write journal entries, log care, complete activities, move plants, record sowings and count
-  germinated seeds, which are sent once later
+### 3. Explore a name
 
-**Collection**
+Your local botanical identities stay yours even when incomplete, with common names in any language,
+synonyms, accepted-name history and your own photo library. Optional local World Flora Online (WFO)
+and Kew WCVP indexes fill only empty fields without overwriting your notes; online sources (GBIF,
+Wikidata, Wikipedia and Wikimedia Commons) are off by default. On **Geography**, your collection
+origins, recorded native ranges and cached GBIF observation density maps stay clearly separated:
+an observation map is never treated as a native-range fact.
+([Native-range enrichment](docs/features/explore/native-range-enrichment.md) ·
+[Media library](docs/features/explore/media-library.md) ·
+[Public API](docs/reference/public-api.md))
 
-- **Seeds, Sowings and Cuttings**: source, partial dates, quantity, storage, cultivation details,
-  germination and rooting observations (Cuttings certification for v1.0.0 is still open)
-- **Plants and Plant groups**: individual plants and counted groups, with extraction, height
-  measurements, transfers and bulk actions
-- **Harvests and Stored material**: harvests, stored inventory and conversion into new seed lots
-  ([guide](docs/features/collection/harvests.md))
-- **Locations**: a hierarchy of places, with moves of many items at once
+### 4. Take it outside
 
-**Activity**
-
-- **Journal**: one timeline by day. **Diary** shows care, observations and phenology; **Everything**
-  adds sowings, germination, harvests, moves and completed work
-- **Schedule and Calendar**: planned work as a list or a month calendar
-
-**Explore**
-
-- **Botanical identities**: profiles you can leave incomplete, names in several languages, synonyms
-  and accepted-name history; an **About** tab keeps the species' Wikipedia article on your server,
-  in the languages you choose, beside your own notes
-- **Enrichment**: fills only empty fields from local World Flora Online (WFO) and Kew WCVP reference
-  data; GBIF, Wikidata, Wikipedia and Wikimedia Commons are optional and off by default
-- **Taxonomy and Lineage**: a classification tree, and the ancestry from seed or cutting to plant
-- **Media**: a shared photo library with captions, covers and guarded deletion
-  ([guide](docs/features/explore/media-library.md))
-- **Geography**: three maps in one page layout, with a switch between them: collection origins, native
-  ranges by country, and species distribution (GBIF density areas saved on your server and refreshed
-  only when you ask), on a plain, relief or optional satellite background
-
-**Suppliers and your data**
-
-- **Suppliers, Orders and Acquisitions**: purchases, spending and provenance linked to the material
-  received; a provenance site can be placed by tapping a map, with an offline list of towns
-- **Labels**: printable QR labels that open the matching item after sign-in
-- **Import and export**: guided CSV and spreadsheet import that starts from an Excel example, CSV
-  export and a full data export
-  ([guide](docs/features/tools/import-export.md))
-- **Public API**: a declared subset of `/api/v1` with personal access tokens
-  ([reference](docs/reference/public-api.md))
-
-**On your phone**
-
-- **Android app**: the same interface, plus QR label scanning, sharing photos to Florabase, pull to
-  refresh, swipe actions on rows and optional local reminders. Signed APKs come with each GitHub
-  Release and can be updated with
-  [Obtainium](docs/operate/mobile.md#installing-and-updating-with-obtainium); update the server first
-- **Installable web app ([PWA](docs/operate/pwa.md))**: installation on physical phones is not yet
-  verified
-
-Implementation and verification status is tracked in the [feature backlog](docs/features.json) and
-its [reconciliation against the release scope](docs/release/feature-reconciliation-v1.md).
+The Android app opens your whole collection without a signal and adds QR label scanning, photo
+sharing and optional local reminders. Offline, you can save field captures, write journal entries,
+log care, complete activities, move items, record new sowings and count germinated seeds; entries
+wait on your device and sync once when you reconnect (other edits, such as deleting records or
+printing a label for an unsent sowing, require a connection). The browser
+[PWA](docs/operate/pwa.md) keeps an open session readable offline, but does not offer the same
+cold-start offline guarantees as the Android app and physical-phone installation is not yet
+verified.
+([Offline guide](docs/user-guide/daily-use.md#field-capture-and-saving-for-later) ·
+[Android app and Obtainium](docs/operate/mobile.md#installing-and-updating-with-obtainium))
 
 ## Install
 
-You need a linux/amd64 or 64-bit ARM (linux/arm64) Docker host with Engine 24+ and Compose 2.20+. Follow
-[Install Florabase](docs/operate/installation.md) with the `compose.yaml` from the latest release tag,
-not from `main`:
+Official container images are published for `linux/amd64` (certified) and `linux/arm64` (built and
+smoke-tested in CI, not yet certified on a real host; see
+[ARM hosts](docs/operate/installation.md#arm-hosts-linuxarm64) and
+[compatibility](docs/operate/versioning.md#what-1x-does-not-promise)). You need Docker Engine 24+,
+Compose 2.20+, local storage for data and backups, and an HTTPS reverse proxy or Tailscale Serve.
 
-1. Run the one-time
+1. Choose a release from [GitHub Releases](https://github.com/alessandrorossato/florabase/releases)
+   and download its `compose.yaml` (do not deploy from `main`).
+2. Run the one-time
    [folder setup block](docs/operate/installation.md#1-create-the-folders-and-set-owners-once) on the
    host **before the first deploy**.
-2. Set your folder paths, passwords and HTTPS address in `compose.yaml`, then deploy it. A new
-   installation initializes itself; no container runs as root.
-3. Put it behind an HTTPS reverse proxy, or Tailscale Serve, with your exact HTTPS origin.
+3. Set your folder paths, passwords and exact HTTPS origin in `compose.yaml`, then start the stack.
+   A new installation initializes itself; no container runs as root.
 
-**Upgrades and backups:** take a
-[paired backup](docs/operate/installation.md#paired-backup) of database and photos before each
-[upgrade](docs/operate/installation.md#upgrade). Florabase also writes a verified database dump before
-a schema upgrade, but that dump does not include your photos.
+Full instructions, digest verification and Synology/ARM notes live in
+[Install Florabase](docs/operate/installation.md).
+
+## Upgrade
+
+- **Take a [paired backup](docs/operate/installation.md#paired-backup)** of both the database and
+  your photos off the host before every upgrade. Florabase writes a verified pre-upgrade database
+  dump automatically, but that dump does **not** include photos.
+- **Check the release notes** for your starting and target versions on
+  [GitHub Releases](https://github.com/alessandrorossato/florabase/releases). For example,
+  [`v0.1.0-beta.20`](release/notes/0.1.0-beta.20.md) is the required bridge release before the
+  pre-1.0 migration squash, and installations on `beta.15` or `beta.16` must upgrade via `beta.17`
+  first.
+- **Update the server before the Android app** so new app capabilities match your server
+  ([versioning and compatibility](docs/operate/versioning.md#android-app-and-server)).
+
+Full upgrade and restore procedures live in [Upgrade](docs/operate/installation.md#upgrade).
 
 ## Architecture
 
-Florabase is a modular monolith:
+Florabase is a modular monolith: React and strict TypeScript on the frontend, FastAPI and typed
+Python on the `/api/v1` backend, PostgreSQL as the relational source of truth, Alembic as the only
+migration path, and backend-owned OpenAPI with committed TypeScript declarations. In production
+`compose.yaml`, only the frontend proxy publishes a port (`127.0.0.1:8080`); PostgreSQL and the
+backend publish no ports (see [security architecture](docs/operate/security.md#optional-container-hardening)).
 
-- React and strict TypeScript in the browser
-- FastAPI and typed Python for the versioned `/api/v1` API
-- PostgreSQL as the relational source of truth
-- Alembic as the only schema migration path
-- Docker Compose for development and self-hosting
-- backend-owned OpenAPI with committed generated TypeScript declarations
+## Development
 
-The production-oriented Compose stack publishes only the frontend proxy on `127.0.0.1`.
-PostgreSQL and the backend publish no ports (and can be isolated on a separate `internal: true`
-network via the optional hardened override in [docs/operate/security.md](docs/operate/security.md#optional-container-hardening)).
+Building from a source checkout is for development only ([source-build guide](docs/operate/deployment.md)).
+Development requires Docker Engine with Compose **2.24.4 or newer**, GNU Make, Python 3 and `curl`
+(host Node.js is needed only for the Android app).
 
-## Quick start for development
+### Quick start for development
 
-Development requires Docker Engine with Docker Compose **2.24.4 or newer** (the development overlay
-uses the `!override` [merge tag](https://docs.docker.com/reference/compose-file/merge/)), GNU Make,
-Python 3 and `curl`. Host Node.js is needed only for the Android app.
-[Building from a source checkout](docs/operate/deployment.md) is for development only.
+<details>
+<summary>Show local DEV setup commands</summary>
 
-Run this in the primary checkout:
+Run in the primary checkout:
 
 ```bash
 make setup
 ```
 
-`make setup` copies `.env.example` to the ignored `.env` file and preserves an existing
-configuration. Review the file and replace its example credentials before starting DEV.
+Review the generated `.env` file and replace the example credentials before starting DEV:
 
 ```bash
 make dev-up &&
@@ -143,43 +135,32 @@ make dev-upgrade &&
 make dev-bootstrap-owner LOGIN=owner
 ```
 
-- `make dev-up` builds and starts persistent DEV from the primary checkout. It preserves existing
-  data and leaves schema migration to the next step.
-- `make dev-upgrade` applies pending Alembic migrations to DEV and verifies that its database reaches
-  the code's migration head.
-- `make dev-bootstrap-owner LOGIN=owner` creates the initial DEV owner and prompts for the password
-  without echoing it.
+- `make dev-up` builds and starts persistent DEV while preserving existing data.
+- `make dev-upgrade` applies pending Alembic migrations and verifies the schema head.
+- `make dev-bootstrap-owner LOGIN=owner` creates the initial DEV owner without echoing the password.
 
-Open `http://localhost:5173` with the default development port.
+Open `http://localhost:5173`. Run `make check` for formatting, lint, strict Python/TypeScript
+typing, unit tests and API drift checks, and `make test-integration` for PostgreSQL integration
+tests. In a source checkout, `make backup` and `make restore` handle DEV database and photos
+together ([backup-restore.md](docs/operate/backup-restore.md)).
 
-## Development
+</details>
 
-`make check` runs formatting checks, lint, strict Python and TypeScript typing, backend and frontend
-tests, and generated API drift checks. PostgreSQL integration tests run separately with
-`make test-integration`. See [development.md](docs/develop/development.md) for focused workflows, migrations,
-code generation, and Git practices.
-
-For a source checkout, `make backup` and `make restore` handle the database and photos together.
-Restore replaces both, so read [backup-restore.md](docs/operate/backup-restore.md) first.
+See [development.md](docs/develop/development.md) for focused workflows, migrations, code
+generation and Git practices, and [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## Project information
 
-- [Documentation index](docs/README.md)
-- [v1.0.0 release scope](docs/release/scope-v1.md)
-- [End-user guide](docs/user-guide/README.md)
-- [Installation, upgrade, backup and restore](docs/operate/installation.md)
-- [Source-build deployment and upgrades](docs/operate/deployment.md) (development)
-- [Development guide](docs/develop/development.md)
-- [Domain model](docs/architecture/domain-model.md)
-- [Architecture](docs/architecture/architecture.md)
-- [Security architecture](docs/operate/security.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
-- [Third-party notices](THIRD-PARTY-NOTICES.md)
-- [Changelog](CHANGELOG.md)
-- [Versioning and compatibility](docs/operate/versioning.md)
-- [Product roadmap](docs/product/product-roadmap.md)
-- [Engineering progress](docs/progress.md)
+- [Documentation index](docs/README.md) · [End-user guide](docs/user-guide/README.md) ·
+  [Install & operate](docs/operate/installation.md)
+- [v1.0.0 release scope](docs/release/scope-v1.md) · [Feature backlog](docs/features.json) ·
+  [Feature reconciliation](docs/release/feature-reconciliation-v1.md)
+- [Domain model](docs/architecture/domain-model.md) · [Architecture](docs/architecture/architecture.md) ·
+  [Security architecture](docs/operate/security.md)
+- [Changelog](CHANGELOG.md) · [Versioning and compatibility](docs/operate/versioning.md) ·
+  [Roadmap (After 1.0)](docs/product/product-roadmap.md) · [Engineering progress](docs/progress.md)
+- [Security policy](SECURITY.md) · [Contributing](CONTRIBUTING.md) ·
+  [Third-party notices](THIRD-PARTY-NOTICES.md)
 
 ## License
 
