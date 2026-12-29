@@ -528,15 +528,32 @@ export function IdentitySourcesPanel({
     );
   }
 
+  const sources = data?.sources ?? [];
+  const wfoSource = sources.find((source) => source.key === "wfo");
+  const wcvpSource = sources.find((source) => source.key === "wcvp");
+  const wcvpLinked =
+    wcvpSource?.status === "linked" &&
+    wcvpSource.enabled &&
+    !wcvpSource.excluded;
+  const wfoUnplaced =
+    wfoSource?.enabled &&
+    !wfoSource.excluded &&
+    wfoSource.status === "not_found" &&
+    wfoSource.reason_code === "wfo_status_unplaced";
+
   function renderReason(source: IdentitySource) {
     const explanation = reasonExplanation(
       source.reason_code ??
         (source.availability !== "ready" ? source.availability : null),
       source.reason,
       source.key,
+      { status: source.status, wcvpLinked },
     );
     const nextAction = renderNextAction(source);
-    if (!explanation.headline && !nextAction) return null;
+    const showKewFallbackNote =
+      source.key === "wcvp" && wcvpLinked && wfoUnplaced;
+    if (!explanation.headline && !nextAction && !showKewFallbackNote)
+      return null;
     return (
       <div className="identity-sources__reason-block">
         {explanation.headline && (
@@ -547,12 +564,16 @@ export function IdentitySourcesPanel({
             {explanation.detail}
           </p>
         )}
+        {showKewFallbackNote && (
+          <p className="field-help identity-sources__reason">
+            {t("added.wcvpFallback")}
+          </p>
+        )}
         {nextAction}
       </div>
     );
   }
 
-  const sources = data?.sources ?? [];
   const attention = sources.filter(
     (source) =>
       !source.excluded &&
@@ -669,9 +690,16 @@ export function IdentitySourcesPanel({
                   </p>
                 ) : source.excluded ? null : source.status === "linked" &&
                   source.reason_code !== "native_range_not_listed" ? (
-                  <p className="identity-sources__reason">
-                    {addedText(source, contributions)}
-                  </p>
+                  <div className="identity-sources__reason-block">
+                    <p className="identity-sources__reason">
+                      {addedText(source, contributions)}
+                    </p>
+                    {source.key === "wcvp" && wcvpLinked && wfoUnplaced && (
+                      <p className="field-help identity-sources__reason">
+                        {t("added.wcvpFallback")}
+                      </p>
+                    )}
+                  </div>
                 ) : (
                   (renderReason(source) ?? (
                     <p className="field-help identity-sources__reason">

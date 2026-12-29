@@ -731,6 +731,7 @@ def load_collection_match_inputs(
                 scientific_name=identity.scientific_name,
                 cultivar_name=identity.cultivar_name,
                 common_name=identity.common_name,
+                authorship=identity.authorship,
                 updated_at=identity.updated_at,
                 represented=retained > 0,
                 retained_records=retained,

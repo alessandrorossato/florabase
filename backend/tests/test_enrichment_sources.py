@@ -12,7 +12,11 @@ from fastapi import BackgroundTasks, HTTPException
 from florabase.botanical_profiles.enrichment import ProfileEnrichmentConflictError
 from florabase.enrichment_sources import api, registry, service
 from florabase.enrichment_sources.registry import RunContext, WcvpLocalSource, WfoTaxonomySource
-from florabase.enrichment_sources.schemas import IdentitySourceWrite, SourceSettingWrite
+from florabase.enrichment_sources.schemas import (
+    IdentitySourceWrite,
+    SourceSetting,
+    SourceSettingWrite,
+)
 from florabase.enrichment_sources.state import SourceResult, disabled_keys
 from florabase.native_range_enrichment import kew_data
 from florabase.native_range_enrichment import service as range_service
@@ -100,12 +104,15 @@ def test_availability(source: Any, error: Exception | None, expected: str) -> No
 def test_wfo_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     source = WfoTaxonomySource()
     database = MagicMock()
+    database.get.return_value = None
     previews = iter(
         [
             _preview(["link"]),
             _preview(["link"]),
             _preview(review="homonym_ambiguity"),
             _preview(review="no_match_found"),
+            _preview(review="wfo_status_unplaced"),
+            _preview(review="wfo_status_unplaced"),
             _preview(),
             _preview(),
         ]
@@ -120,7 +127,15 @@ def test_wfo_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
         "needs_review", "homonym_ambiguity", "Plain reason."
     )
     assert source.run(context, IDENTITY).status == "not_found"
+    # Unplaced without an existing WFO link is not_found, not needs_review.
+    assert source.run(context, IDENTITY) == SourceResult(
+        "not_found", "wfo_status_unplaced", "Plain reason."
+    )
+    # Existing WFO link that became unplaced stays in needs_review.
     database.get.return_value = object()
+    assert source.run(context, IDENTITY) == SourceResult(
+        "needs_review", "wfo_status_unplaced", "Plain reason."
+    )
     assert source.run(context, IDENTITY) == SourceResult("linked")
     database.get.return_value = None
     assert source.run(context, IDENTITY) == SourceResult("not_found", "no_match_found")
@@ -129,7 +144,14 @@ def test_wfo_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     source = WcvpLocalSource()
     database = MagicMock()
-    links: dict[str, object | None] = {"WfoLink": None, "WcvpLink": None}
+    identity = SimpleNamespace(scientific_name="Acer example", cultivar_name=None)
+    links: dict[str, object | None] = {
+        "WfoLink": None,
+        "WcvpLink": None,
+        "EnrichmentSourceState": None,
+        "ApplicationSettings": None,
+        "BotanicalIdentity": identity,
+    }
     database.get.side_effect = lambda model, _id, **_k: links[model.__name__]
     context = _context(database)
     monkeypatch.setattr(range_service, "range_gap", lambda *_a: None)
@@ -141,7 +163,49 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
         lambda *_a, **_k: profile.append(True),
     )
 
+    # An excluded or disabled WFO prevents fallback without a link.
+    links["EnrichmentSourceState"] = SimpleNamespace(excluded=True)
     assert source.run(context, IDENTITY) == SourceResult("not_found", "taxonomy_link_missing")
+    links["EnrichmentSourceState"] = None
+    links["ApplicationSettings"] = SimpleNamespace(disabled_enrichment_sources=["wfo"])
+    assert source.run(context, IDENTITY) == SourceResult("not_found", "taxonomy_link_missing")
+    links["ApplicationSettings"] = None
+
+    # No WFO link, WFO dataset unavailable -> taxonomy_link_missing.
+    unavailable_preview = TaxonomyRecheckPreviewResponse(
+        scope="represented", source_available=False, counts=RecheckCounts()
+    )
+    monkeypatch.setattr(registry, "preview_recheck", lambda *_a, **_k: unavailable_preview)
+    assert source.run(context, IDENTITY) == SourceResult("not_found", "taxonomy_link_missing")
+
+    # No WFO link, WFO is unplaced and Kew accepts -> links directly without WFO.
+    monkeypatch.setattr(registry, "preview_recheck", lambda *_a, **_k: _preview(["wcvp"]))
+    monkeypatch.setattr(registry, "apply_recheck", lambda *_a, **_k: _applied())
+    assert source.run(context, IDENTITY) == SourceResult("linked")
+    assert profile == [True]
+    profile.clear()
+
+    # No WFO link, WFO unplaced + GBIF conflict -> needs_review with existing_gbif_conflict.
+    monkeypatch.setattr(
+        registry, "preview_recheck", lambda *_a, **_k: _preview(review="existing_gbif_conflict")
+    )
+    assert source.run(context, IDENTITY) == SourceResult(
+        "needs_review", "existing_gbif_conflict", "Plain reason."
+    )
+
+    # A manual WcvpLink works without a WfoLink.
+    links["WcvpLink"] = SimpleNamespace(identity_snapshot={"scientific_name": "Acer example"})
+    filled_manual: list[object] = []
+    monkeypatch.setattr(registry, "_fill_native_range", lambda *_a: filled_manual.append(True))
+    assert source.run(context, IDENTITY) == SourceResult("linked")
+    assert filled_manual == [True]
+    # A renamed identity requires review before any existing range or Kew data is changed.
+    identity.scientific_name = "Acer changed"
+    assert source.run(context, IDENTITY).status == "needs_review"
+    assert filled_manual == [True]
+    links["WcvpLink"] = None
+    profile.clear()
+
     links["WfoLink"] = object()
 
     previews = iter(
@@ -172,7 +236,8 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert profile == [True]
 
     # Existing link: fill an empty native range, then the profile; a conflict asks for review.
-    links["WcvpLink"] = object()
+    identity.scientific_name = "Acer example"
+    links["WcvpLink"] = SimpleNamespace(identity_snapshot={"scientific_name": "Acer example"})
     filled: list[object] = []
     monkeypatch.setattr(registry, "_fill_native_range", lambda *_a: filled.append(True))
     assert source.run(context, IDENTITY) == SourceResult("linked")
@@ -462,3 +527,114 @@ def test_api_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
             0.0,
         )
     assert forbidden.value.status_code == 403
+
+
+def test_enrichment_013_dynamic_wfo_unplaced_reason_and_retry_cascade(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ENRICHMENT-013: dynamic WFO unplaced wording reflects WCVP state; WFO retry cascades WCVP."""
+    from florabase.enrichment_sources.state import (
+        WFO_UNPLACED_KEW_USED_REASON,
+        WFO_UNPLACED_NO_LINK_REASON,
+    )
+
+    database = MagicMock()
+    database.get.return_value = SimpleNamespace(
+        id=IDENTITY, merged_into_id=None, cultivar_name=None
+    )
+    wfo_state = SimpleNamespace(
+        source_key="wfo",
+        excluded=False,
+        status="not_found",
+        reason_code="wfo_status_unplaced",
+        reason="Stored stale text.",
+        checked_at=datetime.now(UTC),
+        details=None,
+    )
+    wcvp_state = SimpleNamespace(
+        source_key="wcvp",
+        excluded=False,
+        status="linked",
+        reason_code=None,
+        reason=None,
+        checked_at=datetime.now(UTC),
+        details=None,
+    )
+    database.scalars.return_value = [wfo_state, wcvp_state]
+    context = _context(database)
+    monkeypatch.setattr(
+        service,
+        "source_settings",
+        lambda _ctx: [
+            SourceSetting(
+                key="wfo", kind="local", fills=["taxonomy"], enabled=True, availability="ready"
+            ),
+            SourceSetting(
+                key="wcvp",
+                kind="local",
+                fills=["native_range", "profile"],
+                enabled=True,
+                availability="ready",
+            ),
+        ],
+    )
+
+    monkeypatch.setattr(service, "disabled_keys", lambda _db: set())
+    with_kew = service.identity_sources(context, IDENTITY)
+    by_key = {s.key: s for s in with_kew.sources}
+    assert by_key["wfo"].status == "not_found"
+    assert by_key["wfo"].reason_code == "wfo_status_unplaced"
+    assert by_key["wfo"].reason == WFO_UNPLACED_KEW_USED_REASON
+
+    disabled: set[str] = set()
+    monkeypatch.setattr(service, "disabled_keys", lambda _db: disabled)
+    disabled.add("wcvp")
+    assert (
+        next(
+            s for s in service.identity_sources(context, IDENTITY).sources if s.key == "wfo"
+        ).reason
+        == WFO_UNPLACED_NO_LINK_REASON
+    )
+    disabled.clear()
+    assert (
+        next(
+            s for s in service.identity_sources(context, IDENTITY).sources if s.key == "wfo"
+        ).reason
+        == WFO_UNPLACED_KEW_USED_REASON
+    )
+
+    # If Kew is not linked (or excluded), WFO reason switches immediately to the no-link text.
+    wcvp_state.status = "not_found"
+    without_kew = service.identity_sources(context, IDENTITY)
+    assert (
+        next(s for s in without_kew.sources if s.key == "wfo").reason == WFO_UNPLACED_NO_LINK_REASON
+    )
+
+    wcvp_state.status = "linked"
+    wcvp_state.excluded = True
+    excluded_kew = service.identity_sources(context, IDENTITY)
+    assert (
+        next(s for s in excluded_kew.sources if s.key == "wfo").reason
+        == WFO_UNPLACED_NO_LINK_REASON
+    )
+
+    # Retry on WFO returning not_found/wfo_status_unplaced cascades to local WCVP.
+    ran_keys: list[tuple[str, ...]] = []
+
+    def fake_run(_ctx: Any, _id: Any, *, kinds: Any = (), only_keys: Any = None) -> dict[str, Any]:
+        ran_keys.append(tuple(only_keys or ()))
+        if only_keys == ("wfo",):
+            return {"wfo": SourceResult("not_found", "wfo_status_unplaced")}
+        return {"wcvp": SourceResult("linked")}
+
+    retry_db = MagicMock()
+    retry_db.get.side_effect = lambda model, _id, **_k: (
+        SimpleNamespace(id=IDENTITY, merged_into_id=None, cultivar_name=None)
+        if model.__name__ == "BotanicalIdentity"
+        else None
+    )
+    monkeypatch.setattr(service, "disabled_keys", lambda _db: set())
+    monkeypatch.setattr(service, "run_sources", fake_run)
+    monkeypatch.setattr(service, "identity_sources", lambda *_a, **_k: with_kew)
+    service.retry_identity_source(_context(retry_db), IDENTITY, "wfo")
+    assert ran_keys == [("wfo",), ("wcvp",)]

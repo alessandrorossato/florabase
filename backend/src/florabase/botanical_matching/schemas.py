@@ -77,6 +77,7 @@ class IdentityMatchInput(BaseModel):
 
     identity_id: UUID | None = None
     scientific_name: str = Field(min_length=1, max_length=255)
+    authorship: str | None = None
     cultivar_name: str | None = Field(default=None, max_length=120)
     common_name: str | None = Field(default=None, max_length=160)
     updated_at: datetime | None = None

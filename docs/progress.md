@@ -26,6 +26,20 @@
   (2,759 passed, 12 skipped) and the production build. Feature status is verified. Operator delivery remains pending.
 
 
+## 2026-12-28 — `ENRICHMENT-013`: Kew data for names unplaced by WFO
+
+- When every exact WFO match is unplaced and no WFO link exists, an eligible, unambiguous Kew match can supply
+  the native range and origin. Existing Kew links also work without WFO. Unplaced WFO names leave Needs review
+  unless an existing WFO link became unplaced or the matches have mixed status.
+- Creation, refresh, retry and Recheck all share the Kew linking rule. Existing range edits remain untouched.
+  Source explanations reflect whether Kew is linked.
+- Focused backend tests passed (41), frontend tests passed (29), and the new PostgreSQL integration tests passed
+  (2). Ruff lint and formatting passed. The first batch FULL caught two mypy errors in the Kew test.
+  Referencing the simulated identity directly fixed both. Backend mypy (612 files), targeted Ruff
+  checks and all 16 source tests passed. A fresh batch FULL is pending.
+- No migration or new scheduled job. A later WFO release can be linked through refresh or Recheck all.
+  `ENRICHMENT-013` is `best-effort`; for operator review.
+
 ## 2026-12-28 — Batch `beta20-e`: offline moves, sowings and counts, easier species maps
 
 - Fifth beta.20 batch from main `c63b5337`: `feat/maps-identity-001-2`, and `feat/offline-actions-germination-2`, which

@@ -73,6 +73,7 @@ from florabase.enrichment_sources.state import (
     online_enrichment_enabled,
     online_enrichment_languages,
     record_state,
+    wfo_unplaced_reason,
 )
 from florabase.native_range_enrichment.kew_data import (
     active_wcvp_synonym_sql_clause,
@@ -825,13 +826,20 @@ def retry_identity_source(
     scheduled = False
     if source.kind == "local":
         outcomes = run_sources(context, identity_id, kinds=("local",), only_keys=(key,))
-        if key == "wfo" and outcomes.get("wfo") and outcomes["wfo"].status == "linked":
+        wfo_outcome = outcomes.get("wfo") if key == "wfo" else None
+        if wfo_outcome is not None and wfo_outcome.status == "linked":
             scheduled = cascade_after_wfo_link(
                 context,
                 identity_id,
                 background_tasks=background_tasks,
                 session_factory=session_factory,
             )
+        elif (
+            wfo_outcome is not None
+            and wfo_outcome.status == "not_found"
+            and wfo_outcome.reason_code == "wfo_status_unplaced"
+        ):
+            run_sources(context, identity_id, kinds=("local",), only_keys=("wcvp",))
     else:
         if not online_enrichment_enabled(database):
             record_state(database, identity_id, key, SourceResult("unavailable", "online_disabled"))
@@ -927,11 +935,8 @@ def rerun_unavailable_for_dataset(
                     outcomes = run_sources(
                         bg_context, identity_id, kinds=("local",), only_keys=(source_key,)
                     )
-                    if (
-                        source_key == "wfo"
-                        and outcomes.get("wfo") is not None
-                        and outcomes["wfo"].status == "linked"
-                    ):
+                    wfo_outcome = outcomes.get("wfo") if source_key == "wfo" else None
+                    if wfo_outcome is not None and wfo_outcome.status == "linked":
                         run_sources(bg_context, identity_id, kinds=("local",), only_keys=("wcvp",))
                         runnable_online = runnable_online_source_keys(database, identity_id)
                         if runnable_online:
@@ -948,6 +953,12 @@ def rerun_unavailable_for_dataset(
                                 session_factory=session_factory,
                                 scheduled_keys=tuple(runnable_online),
                             )
+                    elif (
+                        wfo_outcome is not None
+                        and wfo_outcome.status == "not_found"
+                        and wfo_outcome.reason_code == "wfo_status_unplaced"
+                    ):
+                        run_sources(bg_context, identity_id, kinds=("local",), only_keys=("wcvp",))
                     processed += 1
                 except Exception:
                     database.rollback()
@@ -1153,6 +1164,11 @@ def identity_sources(
         )
     }
     now = datetime.now(UTC)
+    wcvp_state = states.get("wcvp")
+    wcvp_linked_active = bool(
+        wcvp_state is not None and wcvp_state.status == "linked" and not wcvp_state.excluded
+    )
+    disabled = disabled_keys(database)
     source_items = []
     for setting in source_settings(context):
         state = states.get(setting.key)
@@ -1161,6 +1177,13 @@ def identity_sources(
         if reason_code == "native_range_unplaced" and setting.availability == "ready":
             # The owner may have recorded the missing countries since the last refresh.
             reason_code, reason = _current_range_gap(context, identity_id, reason)
+        elif (
+            setting.key == "wfo"
+            and state is not None
+            and state.status == "not_found"
+            and reason_code == "wfo_status_unplaced"
+        ):
+            reason = wfo_unplaced_reason(wcvp_linked_active, wcvp_enabled="wcvp" not in disabled)
         excluded = bool(state and state.excluded)
         pending = (
             setting.kind == "online"
@@ -1469,6 +1492,23 @@ def list_enrichment_identities(
             )
             for registered in SOURCES
         }
+        wfo_cell = cells.get("wfo")
+        wcvp_cell = cells.get("wcvp")
+        if (
+            wfo_cell is not None
+            and wfo_cell.status == "not_found"
+            and wfo_cell.reason_code == "wfo_status_unplaced"
+        ):
+            wcvp_linked_active = bool(
+                wcvp_cell is not None and wcvp_cell.status == "linked" and not wcvp_cell.excluded
+            )
+            cells["wfo"] = wfo_cell.model_copy(
+                update={
+                    "reason": wfo_unplaced_reason(
+                        wcvp_linked_active, wcvp_enabled="wcvp" not in disabled
+                    )
+                }
+            )
         rows.append(
             EnrichmentIdentityRow(
                 id=identity_id,

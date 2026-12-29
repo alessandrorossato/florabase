@@ -82,7 +82,11 @@ to the manual proposal rule ([ADR 0016](../decisions/0016-catalog-auto-enrichmen
 When you save a new botanical identity, Florabase looks it up in every active source on its own:
 first World Flora Online (accepted name and classification), then Kew WCVP (native range and
 origin). It fills only empty fields and links only certain matches. A cultivar is linked to its
-species, and when several names match but only one is accepted, that one is used.
+species, and when several names match but only one is accepted, that one is used. When World Flora
+Online lists every exact match for a name as **unplaced** (it has not decided yet whether the name
+is accepted), Florabase does not ask you to review WFO and checks Kew WCVP directly: if Kew has
+one exact accepted match without conflicts, Florabase links Kew and fills empty native ranges,
+origin, and Kew data. A Kew link confirmed by hand is also used even without a WFO link.
 
 Anything doubtful (two accepted names, a synonym, a spelling that is close but not equal) is not
 applied: the identity appears in **Taxonomy → Needs review** with the reason in plain words. Open it

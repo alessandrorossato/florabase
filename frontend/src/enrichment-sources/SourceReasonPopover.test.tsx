@@ -42,3 +42,36 @@ it.each([
     ).toBeVisible();
   },
 );
+
+it("shows unplaced WFO message without a Review WFO link action", async () => {
+  const { auth } = await acquireTestAuth({ csrfToken: "csrf" });
+  render(
+    <SourceReasonPopover
+      identityId="id-2"
+      sourceKey="wfo"
+      cell={{
+        status: "not_found",
+        reason_code: "wfo_status_unplaced",
+        reason:
+          "World Flora Online has not decided yet if this name is accepted. Florabase uses Kew's data instead.",
+        checked_at: null,
+        excluded: false,
+        pending: false,
+      }}
+      checkedText=""
+      readOnly={false}
+      csrfToken="csrf"
+      capability={auth.capability}
+      onRetried={vi.fn()}
+    />,
+  );
+  await userEvent.setup().click(screen.getByRole("button"));
+  expect(
+    await screen.findByText(
+      "World Flora Online has not decided yet if this name is accepted. Florabase uses Kew's data instead.",
+    ),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("link", { name: "Review WFO link" }),
+  ).not.toBeInTheDocument();
+});

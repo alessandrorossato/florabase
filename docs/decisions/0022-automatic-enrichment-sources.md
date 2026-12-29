@@ -24,6 +24,14 @@ available source run, with doubtful cases collected in one place and per-record 
    name among exact homonyms (in WCVP only when its author agrees with the linked WFO taxon); WCVP
    links the classifier marks auto-eligible; empty native ranges and profile origin. Recheck all uses the same rules. Everything else is stored as `needs_review` or
    `not_found` with the classifier's plain reason, shown in Taxonomy → Needs review.
+
+   *Amendment (2026-12-28, `ENRICHMENT-013`):* When an identity has no WFO link and every exact WFO
+   match is `unplaced`, WFO is stored as `not_found` (`wfo_status_unplaced`, not `needs_review`)
+   and local Kew WCVP is consulted directly. An exact, accepted, conflict-free Kew match (including
+   a cultivar's species) is linked automatically and fills empty native ranges, profile origin, and
+   Kew data; WFO unplaced against Kew accepted is not a conflict. Any existing or manual `WcvpLink`
+   is also used directly without requiring a `WfoLink`. Existing WFO links that become unplaced and
+   WFO homonyms with at least one non-unplaced candidate remain in review.
 4. **Owner control.** Settings → Data sources has one switch per source (default on; a source
    without its dataset shows why). Each identity can exclude a source; refresh, catalogue add and
    Recheck all skip it.
