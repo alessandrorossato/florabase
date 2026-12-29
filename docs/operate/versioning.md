@@ -61,8 +61,9 @@ From 1.0.0 onward, within the 1.x series:
 - **Betas.** They carry none of the promises above; only the app and server rule below covers them. The upgrade path that v1.0.0 certifies
   from the beta series is the one recorded by its release gates (G-MIGRATE, G-UPGRADE).
 - Multi-user use, architectures other than linux/amd64 and linux/arm64, and full use without a connection. The
-  Android app reads the whole collection offline and sends journal entries, care, completed activities
-  and field captures later; everything else needs the server.
+  Android app reads your collection offline and queues selected actions to send when you reconnect; see
+  [Daily use](../user-guide/daily-use.md#field-capture-and-saving-for-later) for offline capabilities, limits
+  and conflicts.
 
 ## Android app and server
 
