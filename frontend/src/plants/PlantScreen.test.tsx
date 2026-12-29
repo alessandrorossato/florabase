@@ -1312,10 +1312,9 @@ test("ACQUISITION-001 a wild Plant reads Collected in the wild with its accessio
   expect(await screen.findByText("Collected in the wild")).toBeVisible();
   // SHELL-A11Y-001 UX-44: the plant detail outline does not skip levels.
   expectHeadingOrder();
-  expect(screen.getByRole("link", { name: "2026-0001 · W" })).toHaveAttribute(
-    "href",
-    "#/acquisitions/acq-1",
-  );
+  expect(
+    screen.getByRole("link", { name: "2026-0001 · Collected in the wild" }),
+  ).toHaveAttribute("href", "#/acquisitions/acq-1");
 });
 
 test("group count validation covers exact and approximate zero before valid atomic historical saves", async () => {

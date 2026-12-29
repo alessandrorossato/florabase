@@ -16,11 +16,13 @@ import httpx
 from sqlalchemy.orm import Session
 
 from florabase.auth.dependencies import AuthenticatedActor
+from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_profiles.enrichment import (
     ProfileEnrichmentConflictError,
     apply_wcvp_origin_distribution_if_empty,
 )
 from florabase.core.config import Settings, get_settings
+from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.online_client import (
     DEFAULT_REQUEST_DELAY_SECONDS,
     OnlineHttpClient,
@@ -32,7 +34,12 @@ from florabase.enrichment_sources.online_sources import (
     WikipediaOnlineSource,
 )
 from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind, SourceStatus
-from florabase.enrichment_sources.state import SourceResult
+from florabase.enrichment_sources.state import (
+    KEW_NAME_CHANGED_REASON,
+    SourceResult,
+    disabled_keys,
+    record_state,
+)
 from florabase.native_range_enrichment import kew_data
 from florabase.native_range_enrichment import service as range_service
 from florabase.native_range_enrichment.model import WcvpLink
@@ -123,6 +130,7 @@ def _apply(
     """Apply the preview's actions of these kinds; None when there was nothing to apply."""
     if not any(action.outcome in outcomes for action in preview.actions):
         return None
+    historical = WcvpSource.from_settings(context.resolve_settings(), "15") if wcvp else None
     if context.actor is not None:
         if preview.confirmation_token is None:
             return None
@@ -136,6 +144,7 @@ def _apply(
             context.wfo(),
             wcvp,
             context.actor,
+            wcvp_v15_source=historical,
         )
     else:
         result = apply_recheck_actions(
@@ -144,6 +153,7 @@ def _apply(
             outcomes,
             context.wfo(),
             wcvp,
+            wcvp_v15_source=historical,
         )
     failed = next((entry for entry in result.results if entry.status != "applied"), None)
     if failed is not None:
@@ -188,20 +198,23 @@ class WfoTaxonomySource:
             context.wfo(),
             None,
             context.actor,
+            include_unplaced_wfo=True,
         )
         applied = _apply(context, preview, ["link", "refresh"], None)
         if applied is not None:
             return applied
-        review = _review(preview, {"no_match_found"})
+        has_wfo_link = context.database.get(WfoLink, identity_id) is not None
+        no_match = {"no_match_found"} if has_wfo_link else {"no_match_found", "wfo_status_unplaced"}
+        review = _review(preview, no_match)
         if review is not None:
             return review
-        if context.database.get(WfoLink, identity_id) is not None:
+        if has_wfo_link:
             return SourceResult("linked")
         return SourceResult("not_found", "no_match_found")
 
 
 class WcvpLocalSource:
-    """Kew WCVP: native range and profile origin, after the WFO name is linked."""
+    """Kew WCVP: native range and profile origin, linked via WFO or when WFO is unplaced."""
 
     key = "wcvp"
     kind: SourceKind = "local"
@@ -218,10 +231,16 @@ class WcvpLocalSource:
 
     def run(self, context: RunContext, identity_id: UUID) -> SourceResult:
         database = context.database
-        if database.get(WfoLink, identity_id) is None:
-            return SourceResult("not_found", "taxonomy_link_missing")
         wcvp = context.wcvp()
-        if database.get(WcvpLink, identity_id) is None:
+        link = database.get(WcvpLink, identity_id)
+        if link is None:
+            if database.get(WfoLink, identity_id) is None:
+                wfo_state = database.get(EnrichmentSourceState, (identity_id, "wfo"))
+                if "wfo" in disabled_keys(database) or (
+                    wfo_state is not None and wfo_state.excluded
+                ):
+                    return SourceResult("not_found", "taxonomy_link_missing")
+            unplaced: set[UUID] = set()
             preview = preview_recheck(
                 database,
                 TaxonomyRecheckPreviewRequest(identity_ids=[identity_id]),
@@ -229,19 +248,43 @@ class WcvpLocalSource:
                 wcvp,
                 context.actor,
                 report_wcvp_review=True,
+                unplaced_wfo_ids=unplaced,
+                wcvp_v15_source=WcvpSource.from_settings(context.resolve_settings(), "15"),
             )
+            if not preview.source_available:
+                return SourceResult("not_found", "taxonomy_link_missing")
             applied = _apply(context, preview, ["wcvp"], wcvp)
             if applied is None:
-                wcvp_review = _review(preview, {"wcvp_no_match"}, ("wcvp_", "cross_source_"))
+                if identity_id in unplaced:
+                    record_state(
+                        database,
+                        identity_id,
+                        "wfo",
+                        SourceResult("not_found", "wfo_status_unplaced"),
+                    )
+                wcvp_review = _review(
+                    preview,
+                    {"wcvp_no_match"},
+                    ("wcvp_", "cross_source_", "existing_gbif_conflict"),
+                )
                 if wcvp_review is not None:
                     return wcvp_review
-                # The WFO link itself needs review or a refresh first; WCVP was not consulted.
+                # WFO is not linked (and not unplaced) or needs review/refresh first.
                 if preview.review_items or preview.actions:
                     return SourceResult("not_found", "taxonomy_link_missing")
                 return SourceResult("not_found", "wcvp_no_match")
             if applied.status != "linked":
                 return applied
         else:
+            identity = database.get(BotanicalIdentity, identity_id)
+            if identity is None or range_service.is_identity_snapshot_stale(
+                link.identity_snapshot, identity
+            ):
+                return SourceResult(
+                    "needs_review",
+                    "identity_name_changed",
+                    KEW_NAME_CHANGED_REASON,
+                )
             try:
                 _fill_native_range(database, identity_id, wcvp)
             except (EnrichmentConflictError, EnrichmentNotFoundError) as error:

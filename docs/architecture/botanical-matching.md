@@ -50,7 +50,12 @@ existing `WfoSource` or `WcvpSource` SQLite index schemas or seal checks.
     - Fuzzy-only matches never qualify for `auto_eligible` (`fuzzy_advisory_only`, `low` confidence).
     - Cross-source disagreements (`wfo` vs `wcvp_v16`), WCVP `v15` vs `v16` disagreements, and
       conflicts with local GBIF `ExternalTaxonLink` records downgrade any `auto_eligible` outcome to
-      `review_required` and elevate `overall_status` to `conflict`.
+      `review_required` and elevate `overall_status` to `conflict`. Exception (`ENRICHMENT-013`):
+      when there is no WFO link and every exact WFO match is `unplaced` (`wfo_all_exact_unplaced`),
+      WFO has not decided on the name, so WFO vs WCVP status/name divergence is not raised and
+      `auto_linkable_wcvp_candidate` allows automatic enrichment and Recheck all to link a single
+      exact accepted Kew WCVP match (including cultivars) provided no GBIF or WCVP-version conflict
+      exists.
 - [`discovery.py`](../../backend/src/florabase/botanical_matching/discovery.py):
   - `discover_and_classify(...)`: executes bounded batched local discovery and cross-source classification.
   - `load_collection_match_inputs(...)` / `match_collection_identities(...)`: loads active

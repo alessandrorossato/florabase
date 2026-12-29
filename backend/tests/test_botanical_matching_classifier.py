@@ -649,3 +649,201 @@ def test_search_gives_the_name_to_link_and_kew_spellings(tmp_path: Path) -> None
     assert found("Citrus x limon") == [("4", "4")]
     assert found("Raphanus raphanistrum ssp. sativus") == [("2", "2")]
     assert found("Nothing here") == []
+
+
+def test_enrichment_013_unplaced_wfo_kew_fallback_classifier(tmp_path: Path) -> None:
+    """ENRICHMENT-013: WFO unplaced + Kew accepted is not a conflict; other conflicts still stop."""
+    from florabase.botanical_matching.classifier import (
+        auto_linkable_wcvp_candidate,
+        wcvp_review_code,
+        wfo_all_exact_unplaced,
+    )
+    from florabase.taxonomy.source import WfoMetadata
+
+    wfo_path = tmp_path / "wfo-013.sqlite"
+    wfo_snapshot.build_index(
+        wfo_path,
+        [
+            {"ID": ROOT, "scientificName": "Plantae", "authorship": "", "rank": "kingdom"},
+            {
+                "ID": "wfo-0000003001",
+                "scientificName": "Persicaria odorata",
+                "authorship": "(Lour.) Soják",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000003002",
+                "scientificName": "Dual unplaced",
+                "authorship": "A.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000003003",
+                "scientificName": "Dual unplaced",
+                "authorship": "B.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000003004",
+                "scientificName": "Mixed hom",
+                "authorship": "A.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000003005",
+                "scientificName": "Mixed hom",
+                "authorship": "B.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000003006",
+                "scientificName": "Unplaced syn",
+                "authorship": "A.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000003007",
+                "scientificName": "Unplaced hom",
+                "authorship": "A.",
+                "rank": "species",
+            },
+        ],
+        [
+            {"ID": ROOT, "nameID": ROOT, "parentID": CODE},
+            {"ID": "wfo-0000003005", "nameID": "wfo-0000003005", "parentID": ROOT},
+        ],
+        [],
+        WfoMetadata(retrieved_at="2026-10-09T14:48:29Z"),
+    )
+
+    def _wcvp(
+        pid: str, name: str, status: str = "Accepted", accepted: str | None = None, author: str = ""
+    ) -> dict[str, str]:
+        return wcvp_name(pid, status, pid if accepted is None else accepted) | {
+            "taxon_name": name,
+            "taxon_authors": author,
+        }
+
+    wcvp_v16_path = tmp_path / "wcvp-v16.sqlite"
+    wcvp_snapshot.build_index(
+        wcvp_v16_path,
+        [
+            _wcvp("301", "Persicaria odorata", author="(Lour.) Soják"),
+            _wcvp("302", "Dual unplaced", author="A."),
+            _wcvp("303", "Mixed hom", author="A."),
+            _wcvp("304", "Unplaced syn", status="Synonym", accepted="305", author="A."),
+            _wcvp("305", "Target accepted", author="L."),
+            _wcvp("306", "Unplaced hom", author="A."),
+            _wcvp("307", "Unplaced hom", author="B."),
+        ],
+        [],
+        WcvpSourceMetadata.for_release("16", "2026-10-09T00:00:00Z"),
+    )
+    wcvp_v15_path = tmp_path / "wcvp-v15.sqlite"
+    wcvp_snapshot.build_index(
+        wcvp_v15_path,
+        [
+            _wcvp("301", "Persicaria odorata", status="Synonym", accepted="305", author="L."),
+            _wcvp("305", "Target accepted", author="L."),
+        ],
+        [],
+        WcvpSourceMetadata.for_release("15", "2026-10-09T00:00:00Z"),
+    )
+
+    inputs = [
+        IdentityMatchInput(scientific_name="Persicaria odorata"),
+        IdentityMatchInput(scientific_name="Persicaria odorata", cultivar_name="Red"),
+        IdentityMatchInput(scientific_name="Dual unplaced"),
+        IdentityMatchInput(scientific_name="Mixed hom"),
+        IdentityMatchInput(scientific_name="Unplaced syn"),
+        IdentityMatchInput(scientific_name="Unplaced hom"),
+        IdentityMatchInput(scientific_name="Persicaria odorata WrongAuthor"),
+        IdentityMatchInput(
+            scientific_name="Persicaria odorata",
+            common_name="gbif-conflict",
+            existing_links={
+                "gbif": ExistingLinkInput(
+                    provider="gbif",
+                    external_id="999",
+                    scientific_name="Something else",
+                    accepted_scientific_name="Something else",
+                )
+            },
+        ),
+    ]
+
+    report = discover_and_classify(
+        inputs,
+        wfo_source=WfoSource(wfo_path),
+        wcvp_v16_source=WcvpSource(wcvp_v16_path),
+        include_results=True,
+    )
+    by_key = {
+        (r.identity.scientific_name, r.identity.cultivar_name, r.identity.common_name): r
+        for r in report.results
+    }
+
+    # Unplaced + Kew accepted -> no conflict, auto_linkable_wcvp_candidate returns Kew 301.
+    plain = by_key[("Persicaria odorata", None, None)]
+    assert wfo_all_exact_unplaced(plain.wfo) is True
+    assert plain.disagreements == []
+    assert plain.wcvp_v16.outcome == "auto_eligible"
+    cand = auto_linkable_wcvp_candidate(plain, None)
+    assert cand is not None
+    assert cand.external_id == "301"
+
+    # Cultivar of unplaced species -> auto_linkable_wcvp_candidate returns Kew 301.
+    cv = by_key[("Persicaria odorata", "Red", None)]
+    assert wfo_all_exact_unplaced(cv.wfo) is True
+    assert cv.disagreements == []
+    cv_cand = auto_linkable_wcvp_candidate(cv, None)
+    assert cv_cand is not None
+    assert cv_cand.external_id == "301"
+
+    # Two exact WFO homonyms, both unplaced -> wfo_all_exact_unplaced True, Kew links 302.
+    dual = by_key[("Dual unplaced", None, None)]
+    assert wfo_all_exact_unplaced(dual.wfo) is True
+    dual_cand = auto_linkable_wcvp_candidate(dual, None)
+    assert dual_cand is not None
+    assert dual_cand.external_id == "302"
+
+    # Mixed WFO homonyms (one unplaced, one accepted) -> NOT all unplaced.
+    mixed = by_key[("Mixed hom", None, None)]
+    assert wfo_all_exact_unplaced(mixed.wfo) is False
+
+    # Kew synonym remains in review with code wcvp_synonym_ineligible.
+    syn = by_key[("Unplaced syn", None, None)]
+    assert wfo_all_exact_unplaced(syn.wfo) is True
+    assert syn.disagreements == []
+    assert auto_linkable_wcvp_candidate(syn, None) is None
+    assert wcvp_review_code(syn) == "wcvp_synonym_ineligible"
+
+    # Two Kew homonyms -> not auto-linked, review code is wcvp_homonym_ambiguity.
+    hom = by_key[("Unplaced hom", None, None)]
+    assert wfo_all_exact_unplaced(hom.wfo) is True
+    assert auto_linkable_wcvp_candidate(hom, None) is None
+    assert wcvp_review_code(hom) == "wcvp_homonym_ambiguity"
+
+    # Authorship in conflict -> not auto-linked.
+    bad_author = by_key[("Persicaria odorata WrongAuthor", None, None)]
+    assert auto_linkable_wcvp_candidate(bad_author, None) is None
+
+    # GBIF conflict still stops the automatic Kew link.
+    gbif = by_key[("Persicaria odorata", None, "gbif-conflict")]
+    assert wfo_all_exact_unplaced(gbif.wfo) is True
+    assert any(d.kind == "existing_gbif_conflict" for d in gbif.disagreements)
+    assert auto_linkable_wcvp_candidate(gbif, None) is None
+    assert wcvp_review_code(gbif) == "existing_gbif_conflict"
+
+    # WCVP v15 vs v16 disagreement still stops the automatic Kew link.
+    report_v15 = discover_and_classify(
+        [IdentityMatchInput(scientific_name="Persicaria odorata")],
+        wfo_source=WfoSource(wfo_path),
+        wcvp_v16_source=WcvpSource(wcvp_v16_path),
+        wcvp_v15_source=WcvpSource(wcvp_v15_path, version="15"),
+        include_results=True,
+    )
+    v15_res = report_v15.results[0]
+    assert any(d.kind == "wcvp_version_conflict" for d in v15_res.disagreements)
+    assert auto_linkable_wcvp_candidate(v15_res, None) is None
+    assert wcvp_review_code(v15_res) == "wcvp_version_conflict"

@@ -76,7 +76,9 @@ page is right without a refresh and without reading WCVP for each row.
 **Refresh.** A refresh fills an empty range, also one the owner emptied by hand: exclude WCVP for
 that identity to keep it empty. It also completes a range that an older crosswalk filled only in
 part, but only if every range came from WCVP, nothing was deselected, nothing changed since and the
-WCVP link is still current. A range edited by hand is never extended.
+WCVP link is still current. A range edited by hand is never extended. A confirmed WCVP link works
+even without a WFO link, and when every exact WFO match is unplaced (`ENRICHMENT-013`), automatic
+enrichment and Recheck all link an exact accepted Kew match directly.
 
 ### The twenty pairs of v2
 

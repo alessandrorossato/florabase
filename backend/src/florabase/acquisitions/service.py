@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal, cast
 from uuid import UUID, uuid7
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import func, literal, or_, select, text, union_all
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -273,6 +273,43 @@ def _linked_count(database: Session, acquisition_ids: Sequence[UUID]) -> dict[UU
     return counts
 
 
+def _material_summaries(
+    database: Session, acquisition_ids: Sequence[UUID]
+) -> tuple[dict[UUID, dict[MaterialKind, int]], dict[UUID, list[str]]]:
+    """Counts by kind and the first two material names for every acquisition in one query."""
+    if not acquisition_ids:
+        return {}, {}
+    counts: dict[UUID, dict[MaterialKind, int]] = {item: {} for item in acquisition_ids}
+    names: dict[UUID, list[str]] = {item: [] for item in acquisition_ids}
+    parts = [
+        select(
+            model.acquisition_id.label("acquisition_id"),
+            literal(kind).label("kind"),
+            model.label.label("label"),
+            BotanicalIdentity.scientific_name.label("scientific_name"),
+            BotanicalIdentity.cultivar_name.label("cultivar_name"),
+            model.created_at.label("created_at"),
+            model.id.label("id"),
+        )
+        .join(BotanicalIdentity, BotanicalIdentity.id == model.botanical_identity_id)
+        .where(model.acquisition_id.in_(acquisition_ids))
+        for kind, model in MATERIAL_MODELS.items()
+    ]
+    rows = database.execute(union_all(*parts).order_by("created_at", "id"))
+    for row in rows:
+        acquisition_id = cast(UUID, row[0])
+        kind = cast(MaterialKind, row[1])
+        label = cast(str | None, row[2])
+        scientific = cast(str, row[3])
+        cultivar = cast(str | None, row[4])
+        counts[acquisition_id][kind] = counts[acquisition_id].get(kind, 0) + 1
+        if len(names[acquisition_id]) < 2:
+            names[acquisition_id].append(
+                label or format_identity_display_label(scientific, cultivar)
+            )
+    return counts, names
+
+
 def delete_acquisition(database: Session, acquisition_id: UUID) -> None:
     acquisition = require(database, acquisition_id, lock=True)
     if _linked_count(database, [acquisition.id])[acquisition.id]:
@@ -293,7 +330,7 @@ def _received_on(acquisition: Acquisition) -> ReceivedOn | None:
 
 
 def responses(database: Session, acquisitions: Sequence[Acquisition]) -> list[AcquisitionResponse]:
-    counts = _linked_count(database, [item.id for item in acquisitions])
+    counts, names = _material_summaries(database, [item.id for item in acquisitions])
     return [
         AcquisitionResponse(
             id=item.id,
@@ -304,7 +341,9 @@ def responses(database: Session, acquisitions: Sequence[Acquisition]) -> list[Ac
             collector_number=item.collector_number,
             permit_reference=item.permit_reference,
             notes=item.notes,
-            material_count=counts.get(item.id, 0),
+            material_count=sum(counts.get(item.id, {}).values()),
+            material_counts=counts.get(item.id, {}),
+            material_names=names.get(item.id, []),
             created_at=item.created_at,
             updated_at=item.updated_at,
         )

@@ -1686,6 +1686,7 @@ export function OrderScreen({
                     <DirectoryRecords
                       view={presentation.view}
                       label={t("orderScreen.orders")}
+                      noPhotos
                       listRef={directoryList}
                     >
                       {visible.map((order) => (

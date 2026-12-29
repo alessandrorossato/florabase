@@ -1981,6 +1981,23 @@
       "status": "implemented"
     },
     {
+      "id": "ACQUISITION-003",
+      "category": "lineage",
+      "description": "Acquisitions explain themselves in plain language, list rows show what arrived, and a new acquisition can be created directly from a record",
+      "acceptance_criteria": [
+        "Acquisitions page description explains that acquisitions group plants, seeds and cuttings that arrived together and where they came from, linking Orders; empty state gives one short explanation, an example, one button, and notes acquisitions are optional",
+        "List API adds optional material_counts and material_names (first two names) computed in one query per page; list rows title by accession number or what arrived (or Nothing linked yet, never No accession number) with a second line of plain-language origin, year received, per-kind counts and collector",
+        "One shared set of plain-language origin labels (Collected in the wild, Grown from wild material, From a garden, nursery or grower, Unknown) is used in the form, list, Origin filter, detail page and record forms, with the ITF2 code shown only as a small note on the detail page",
+        "Top numbering line appears only when an accession template is set in Settings; the accession number field in the form links to Settings; the form puts the four origin answers in two columns where there is room, fits 1366x768 with number and notes closed without scrolling, and scrolls only its fields when longer",
+        "Choose an acquisition on a record adds New acquisition…, opening the same form with that record pre-selected in What arrived? and returning to the record without losing edits; no migration; backend unit and integration tests and frontend tests cover all states"
+      ],
+      "dependencies": [
+        "ACQUISITION-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "ENRICHMENT-001",
       "category": "enrichment",
       "description": "Add reviewable Kew WCVP source-backed structured native-range proposals with explicit selective Apply",
@@ -2224,6 +2241,24 @@
       ],
       "dependencies": [
         "ENRICHMENT-010"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "ENRICHMENT-013",
+      "category": "enrichment",
+      "description": "Use local Kew WCVP data when every exact World Flora Online match is unplaced, treat unplaced WFO names as not_found instead of needs_review, and honour existing WCVP links without a WFO link",
+      "acceptance_criteria": [
+        "When there is no WFO link and every exact WFO match is unplaced, local WCVP is consulted and automatically linked only for one exact accepted Kew name (including cultivar-to-species) with eligible rank, non-conflicting authorship, non-Golden evidence, and no GBIF or WCVP-version disagreements; WFO unplaced with Kew accepted is not treated as a cross-source status conflict",
+        "Identity creation, Refresh all sources, Retry on one source, and Recheck all share one rule in botanical_matching, produce the same result and reason, respect excluded and disabled WFO/WCVP sources, and never double-count an identity in Recheck all",
+        "An existing or manually confirmed WcvpLink without a WfoLink is used directly by WcvpLocalSource without returning taxonomy_link_missing, while preserving the stale-name check",
+        "Unplaced WFO matches without an existing WFO link are stored as not_found with reason wfo_status_unplaced, leave Needs review counts/lists, and show no Review WFO link button; existing WFO links that became unplaced and mixed WFO homonyms remain in needs_review",
+        "Dynamic source messages reflect the current state of both WFO and WCVP, and when WFO places the name in a later release the normal refresh or recheck links WFO while keeping the Kew link and recorded native range"
+      ],
+      "dependencies": [
+        "ENRICHMENT-005",
+        "ENRICHMENT-008"
       ],
       "priority": "P2",
       "status": "implemented"
@@ -4289,6 +4324,22 @@
       ],
       "priority": "P2",
       "status": "implemented"
+    },
+    {
+      "id": "UI-POLISH-010",
+      "category": "ui",
+      "description": "Full-bleed 4:3 cover-cropped gallery photos across Seeds, Sowings, Cuttings, Plants, Suppliers and Orders (with a lower plate where no photo exists and identity covers for Cuttings), and the Florabase mark at the top left of the phone header; no migration",
+      "acceptance_criteria": [
+        "In every gallery card across Seeds, Sowings, Cuttings, Plants, Suppliers and Orders, photos fill the full 4:3 plate edge to edge with object-fit: cover and no inner frame or padding; the record page and photo viewer remain uncropped",
+        "Gallery cards in a row share one plate height, clamp titles to at most two lines, and align their menu buttons without large empty space below text; cards without photos keep the 4:3 calm-icon plate in photo-capable directories and use a lower plate in photo-free directories (Orders)",
+        "Cuttings directory cards render their botanical identity cover through RecordVisual without per-card requests, preserving accessible names and source notes; bulk selection checkboxes remain readable over light and dark photos; dead per-directory gallery CSS overrides (photo-titles, Cuttings, uncropped mat) are removed",
+        "The phone header shows the decorative Florabase mark (florabase-192.png, 28 px, alt=\"\", not interactive) before the page title on the left, vertically centred 8 px from the edge, keeping the 52 px header height, 44 px buttons, full \"Collection\" title at 320 px, and unchanged desktop sidebar"
+      ],
+      "dependencies": [
+        "UI-POLISH-009"
+      ],
+      "priority": "P2",
+      "status": "verified"
     },
     {
       "id": "UX-COPY-001",

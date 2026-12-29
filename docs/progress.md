@@ -2,6 +2,24 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-29 — Batch `beta20-g` — Acquisitions, gallery photos and Kew native ranges
+
+- `ACQUISITION-003` lists the material received together, with counts and origin. Records share the same
+  origin labels and can create an acquisition without losing edits. The PostgreSQL acquisition suite
+  passed (16 tests). The operator approved the form after Firefox checks with simulated data at
+  1366×768 and 390×844, including scrolling the expanded fields while keeping the actions visible.
+- `UI-POLISH-010` centres gallery photos in 4:3 cards and shows the phone mark before the title on
+  the left, as accepted by the operator. On the combined UI tree, 130 Cuttings and Plants tests passed.
+  Firefox checks covered four synthetic photo shapes at 1440, 1024, 768, 390 and 320 px.
+- `ENRICHMENT-013` allows an unambiguous Kew link when every exact WFO match is unplaced and the
+  identity has no WFO link. Manual range edits survive refresh. Apply checks the evidence again,
+  and a Kew retry clears obsolete WFO review tasks. The final focused run passed 35 backend tests,
+  25 panel tests and three PostgreSQL fallback tests. Live catalogue data was not used for these tests.
+- The first FULL caught two type errors in the Kew test. After using a direct reference to the
+  simulated identity, backend mypy (612 files), targeted Ruff checks and all 16 source tests passed.
+- All three source revisions passed independent review. No database migration. The proposed release
+  class for each is `best-effort`. Real-device Android checks remain outstanding.
+
 ## 2026-12-28 — Batch `beta20-e`: offline moves, sowings and counts, easier species maps
 
 - Fifth beta.20 batch from main `c63b5337`: `feat/maps-identity-001-2`, and `feat/offline-actions-germination-2`, which

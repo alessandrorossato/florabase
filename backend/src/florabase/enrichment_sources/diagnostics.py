@@ -30,7 +30,7 @@ from florabase.enrichment_sources.schemas import (
     SourceDiagnosticItem,
     SourceStatus,
 )
-from florabase.enrichment_sources.state import disabled_keys
+from florabase.enrichment_sources.state import disabled_keys, wfo_unplaced_reason
 from florabase.external_botany import service as external_botany_service
 from florabase.taxonomy.model import WfoLink
 
@@ -271,6 +271,10 @@ def build_identity_diagnostics(
         wfo_candidates=wfo_candidates,
     )
 
+    wcvp_state = states.get("wcvp")
+    wcvp_linked_active = bool(
+        wcvp_state is not None and wcvp_state.status == "linked" and not wcvp_state.excluded
+    )
     items: list[SourceDiagnosticItem] = []
     for source in SOURCES:
         state = states.get(source.key)
@@ -280,6 +284,14 @@ def build_identity_diagnostics(
             candidates = _to_diagnostic_candidates(wfo_candidates)
         elif source.key == "wcvp":
             candidates = _to_diagnostic_candidates(wcvp_candidates)
+        reason = state.reason if state else None
+        if (
+            source.key == "wfo"
+            and state is not None
+            and state.status == "not_found"
+            and state.reason_code == "wfo_status_unplaced"
+        ):
+            reason = wfo_unplaced_reason(wcvp_linked_active, wcvp_enabled="wcvp" not in disabled)
 
         items.append(
             SourceDiagnosticItem(
@@ -290,7 +302,7 @@ def build_identity_diagnostics(
                 availability=availability,
                 status=cast(SourceStatus | None, state.status) if state else None,
                 reason_code=state.reason_code if state else None,
-                reason=state.reason if state else None,
+                reason=reason,
                 checked_at=state.checked_at if state else None,
                 matcher_input=_matcher_input_for_source(
                     source.key,

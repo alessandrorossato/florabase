@@ -273,19 +273,19 @@ export function DirectoryRecords({
   label,
   children,
   listRef,
-  photoTitles = false,
+  noPhotos = false,
 }: {
   view: DirectoryView;
   label: string;
   children: ReactNode;
   listRef?: RefObject<HTMLUListElement | null>;
-  photoTitles?: boolean;
+  noPhotos?: boolean;
 }) {
   return (
     <ul
       ref={listRef}
       tabIndex={listRef ? 0 : undefined}
-      className={`ui-directory-records ui-directory-records--${view}${photoTitles ? " ui-directory-records--photo-titles" : ""}`}
+      className={`ui-directory-records ui-directory-records--${view}${noPhotos ? " ui-directory-records--no-photos" : ""}`}
       aria-label={label}
     >
       {children}

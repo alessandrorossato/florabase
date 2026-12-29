@@ -928,6 +928,7 @@ function ApplicationShell({
         onChangeCapture={(event) => {
           if (
             event.target instanceof Element &&
+            event.currentTarget.contains(event.target) &&
             event.target.closest("form:not([role='search'])")
           )
             formChanged.current = true;
@@ -935,6 +936,7 @@ function ApplicationShell({
         onClickCapture={(event) => {
           if (
             event.target instanceof Element &&
+            event.currentTarget.contains(event.target) &&
             event.target.closest("form [role='option']")
           )
             formChanged.current = true;

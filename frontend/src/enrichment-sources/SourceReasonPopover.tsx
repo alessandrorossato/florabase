@@ -121,6 +121,7 @@ export function SourceReasonPopover({
     cell.reason_code,
     cell.reason,
     sourceKey,
+    { status: cell.status },
   );
   const action = reasonAction({
     sourceKey,

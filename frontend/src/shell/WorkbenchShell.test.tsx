@@ -1563,3 +1563,19 @@ test("the guided tour finds Record and the workspaces in the rail and in the pho
       expect(found, `${target} in ${bar}`).toHaveLength(1);
     }
 });
+
+test("UI-POLISH-010: phone header starts with the decorative Florabase mark", () => {
+  const { container } = renderShell();
+  const brand = container.querySelector(".wb-brand");
+  const mark = brand?.firstElementChild;
+  expect(mark?.tagName).toBe("IMG");
+  expect(mark).toHaveClass("wb-mobile-mark");
+  expect(mark).toHaveAttribute("src", "/icons/florabase-192.png");
+  expect(mark).toHaveAttribute("alt", "");
+  expect(mark).toHaveAttribute("width", "28");
+  expect(mark).toHaveAttribute("height", "28");
+  expect(mark?.closest("a, button")).toBeNull();
+  expect(mark?.nextElementSibling?.tagName).toBe("A");
+  expect(brand?.querySelector(".wb-mobile-title")).not.toBeNull();
+  expect(container.querySelector(".wb-mobilebar .wb-person")).not.toBeNull();
+});
