@@ -22,6 +22,7 @@ stable release ([v1.0.0 release scope](docs/release/scope-v1.md)).
 
 <p align="center"><sub>Invented demonstration data. Photos from Wikimedia Commons under their own licences: <a href="scripts/fixtures/showcase/CREDITS.md">authors and licences</a>.</sub></p>
 
+<a id="what-works-today"></a>
 ## What you can do
 
 ### 1. Follow one seed lot
@@ -40,7 +41,8 @@ Start on **Today** to see what is due, overdue or coming up, record something in
 **+ Record**, and review recent changes. **Schedule** and repeating **Routines** hold planned care
 as a list or month calendar; the **Journal** (**Diary** for care, observations and phenology;
 **Everything** for sowings, germination, harvests, moves and completed work) records what actually
-happened. Planning a task never writes a care entry until you complete it.
+happened. Completing a scheduled task marks it done; for eligible activities, recording a
+**Journal** entry is optional.
 ([Daily use](docs/user-guide/daily-use.md) · [Schedule](docs/features/activity/schedule.md))
 
 ### 3. Explore a name
@@ -60,8 +62,9 @@ an observation map is never treated as a native-range fact.
 The Android app opens your whole collection without a signal and adds QR label scanning, photo
 sharing and optional local reminders. Offline, you can save field captures, write journal entries,
 log care, complete activities, move items, record new sowings and count germinated seeds; entries
-wait on your device and sync once when you reconnect (other edits, such as deleting records or
-printing a label for an unsent sowing, require a connection). The browser
+wait on your device and sync once when you reconnect (editing or deleting already sent records
+requires a connection, and a pending sowing needs server acceptance before you can print its
+label). The browser
 [PWA](docs/operate/pwa.md) keeps an open session readable offline, but does not offer the same
 cold-start offline guarantees as the Android app and physical-phone installation is not yet
 verified.
@@ -76,8 +79,10 @@ smoke-tested in CI, not yet certified on a real host; see
 [compatibility](docs/operate/versioning.md#what-1x-does-not-promise)). You need Docker Engine 24+,
 Compose 2.20+, local storage for data and backups, and an HTTPS reverse proxy or Tailscale Serve.
 
-1. Choose a release from [GitHub Releases](https://github.com/alessandrorossato/florabase/releases)
-   and download its `compose.yaml` (do not deploy from `main`).
+1. Download `compose.yaml` from the **latest published release tag** on
+   [GitHub Releases](https://github.com/alessandrorossato/florabase/releases) (do not deploy from
+   `main`). All three images default to `:latest`; to deploy a specific release instead, follow
+   that release's instructions to pin all three `image:` lines.
 2. Run the one-time
    [folder setup block](docs/operate/installation.md#1-create-the-folders-and-set-owners-once) on the
    host **before the first deploy**.
@@ -90,8 +95,9 @@ Full instructions, digest verification and Synology/ARM notes live in
 ## Upgrade
 
 - **Take a [paired backup](docs/operate/installation.md#paired-backup)** of both the database and
-  your photos off the host before every upgrade. Florabase writes a verified pre-upgrade database
-  dump automatically, but that dump does **not** include photos.
+  your photos off the host before every upgrade. Florabase writes an additional verified
+  pre-upgrade database dump only when the database revision changes — image-only upgrades at the
+  same revision create none, and that dump does **not** include photos.
 - **Check the release notes** for your starting and target versions on
   [GitHub Releases](https://github.com/alessandrorossato/florabase/releases). For example,
   [`v0.1.0-beta.20`](release/notes/0.1.0-beta.20.md) is the required bridge release before the
