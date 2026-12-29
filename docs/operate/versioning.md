@@ -54,7 +54,8 @@ From 1.0.0 onward, within the 1.x series:
   backwards. Returning to an earlier release means restoring the paired backup taken before
   the upgrade, with the earlier release's images, into fresh paths.
 - **Other installations.** Only the release `compose.yaml` on linux/amd64 is certified. The
-  linux/arm64 images are built and tested with every release but not yet certified on a real host. Building
+  linux/arm64 images are built and tested with every release but not yet certified on a real host
+  (see [Platform availability and certification](installation.md#platform-availability-and-certification)). Building
   from source is for development. The controller bundle was withdrawn by
   [ADR 0008](../decisions/0008-self-initializing-single-compose.md).
 - **Betas.** They carry none of the promises above; only the app and server rule below covers them. The upgrade path that v1.0.0 certifies
