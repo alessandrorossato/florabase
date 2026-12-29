@@ -1368,3 +1368,23 @@ test("a taxon chosen from the path is shown again after Collapse all", async () 
   await user.click(within(path).getByRole("button", { name: "Ocimum" }));
   expect(screen.getByRole("button", { name: /^Ocimum genus/ })).toBeVisible();
 });
+
+test("UI-SCROLL-001: taxonomy review list releases max-height cap on narrow and short viewports", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync("src/taxonomy/explorer.css", "utf8");
+  const narrowBlock =
+    /@media\s*\(max-width:\s*48rem\)\s*\{[\s\S]*?\.taxonomy-review-list\s*\{([^}]*)\}/.exec(
+      css,
+    )?.[1];
+  expect(narrowBlock).toBeDefined();
+  expect(narrowBlock).toMatch(/max-height:\s*none/);
+  expect(narrowBlock).toMatch(/overflow:\s*visible/);
+
+  const shortBlock =
+    /@media\s*\(max-height:\s*30rem\)\s*\{[\s\S]*?\.taxonomy-review-list\s*\{([^}]*)\}/.exec(
+      css,
+    )?.[1];
+  expect(shortBlock).toBeDefined();
+  expect(shortBlock).toMatch(/max-height:\s*none/);
+  expect(shortBlock).toMatch(/overflow:\s*visible/);
+});
