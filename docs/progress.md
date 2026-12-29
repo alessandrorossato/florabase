@@ -2,43 +2,23 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), and milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
-## 2026-12-28 — `ACQUISITION-003`: acquisitions in plain language
+## 2026-12-29 — Batch `beta20-g` — Acquisitions, gallery photos and Kew native ranges
 
-- Acquisitions explain what arrived together and link to Orders. Rows show the accession number or material names, with origin, received year, counts and collector below. The list API computes counts and the first two names in one query per page.
-- Forms and record views share origin labels. The detail page retains the ITF2 code as a note. Records can open the same acquisition form with the record already selected. No migration.
-- Backend, frontend and integration suites passed in the implementation session (2304, 2689 and 1226 tests respectively). That session also reported format, lint, typecheck, API drift and doc-link checks passing. API contracts were regenerated after bringing the branch to main.
-- Browser review in an isolated UAT instance confirmed the empty state, an unlinked row, conditional origin fields and scrolling of the expanded form. The exact 1366×768 layout and operator visual acceptance remain to be confirmed. UAT was stopped with its data preserved.
-- `ACQUISITION-003` is proposed as `best-effort` for operator review. Canonical verification is run against the frozen tree.
-
-## 2026-12-28 — `UI-POLISH-010`: gallery photos and the phone mark
-
-- Shared gallery cards use centred, full-bleed 4:3 photos and aligned actions. Orders use a lower icon plate.
-  Cuttings use the identity cover in Gallery and retain the original list icon.
-- The phone header shows the decorative Florabase mark at the left before the page title. No migration.
-- Saved Chromium measurements cover 1440, 1024, 768, 390 and 320 px with square, wide, tall and small
-  images. The revised 320 and 390 px header was checked in Chromium in light and dark modes.
-  The 28 px mark sits 8 px from the left edge, the header is 52 px high, the controls are 44 px,
-  and Collection remains visible at 320 px. The operator accepted the appearance.
-- Focused Cuttings and shell tests passed (113 tests). Earlier logs record passing frontend, lint,
-  formatting, typing, API, documentation and workflow checks before the final UI corrections.
-  `make doc-links` passed. The isolated showcase UAT was removed after review.
-  The canonical product-frontend gate passed formatting, lint, typing, API drift, all frontend tests
-  (2,759 passed, 12 skipped) and the production build. Feature status is verified. Operator delivery remains pending.
-
-
-## 2026-12-28 — `ENRICHMENT-013`: Kew data for names unplaced by WFO
-
-- When every exact WFO match is unplaced and no WFO link exists, an eligible, unambiguous Kew match can supply
-  the native range and origin. Existing Kew links also work without WFO. Unplaced WFO names leave Needs review
-  unless an existing WFO link became unplaced or the matches have mixed status.
-- Creation, refresh, retry and Recheck all share the Kew linking rule. Existing range edits remain untouched.
-  Source explanations reflect whether Kew is linked.
-- Focused backend tests passed (41), frontend tests passed (29), and the new PostgreSQL integration tests passed
-  (2). Ruff lint and formatting passed. The first batch FULL caught two mypy errors in the Kew test.
-  Referencing the simulated identity directly fixed both. Backend mypy (612 files), targeted Ruff
-  checks and all 16 source tests passed. A fresh batch FULL is pending.
-- No migration or new scheduled job. A later WFO release can be linked through refresh or Recheck all.
-  `ENRICHMENT-013` is `best-effort`; for operator review.
+- `ACQUISITION-003` lists the material received together, with counts and origin. Records share the same
+  origin labels and can create an acquisition without losing edits. The PostgreSQL acquisition suite
+  passed (16 tests). The operator approved the form after Firefox checks with simulated data at
+  1366×768 and 390×844, including scrolling the expanded fields while keeping the actions visible.
+- `UI-POLISH-010` centres gallery photos in 4:3 cards and shows the phone mark before the title on
+  the left, as accepted by the operator. On the combined UI tree, 130 Cuttings and Plants tests passed.
+  Firefox checks covered four synthetic photo shapes at 1440, 1024, 768, 390 and 320 px.
+- `ENRICHMENT-013` allows an unambiguous Kew link when every exact WFO match is unplaced and the
+  identity has no WFO link. Manual range edits survive refresh. Apply checks the evidence again,
+  and a Kew retry clears obsolete WFO review tasks. The final focused run passed 35 backend tests,
+  25 panel tests and three PostgreSQL fallback tests. Live catalogue data was not used for these tests.
+- The first FULL caught two type errors in the Kew test. After using a direct reference to the
+  simulated identity, backend mypy (612 files), targeted Ruff checks and all 16 source tests passed.
+- All three source revisions passed independent review. No database migration. The proposed release
+  class for each is `best-effort`. Real-device Android checks remain outstanding.
 
 ## 2026-12-28 — Batch `beta20-e`: offline moves, sowings and counts, easier species maps
 

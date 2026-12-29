@@ -1,0 +1,85 @@
+{
+  "base": "c2bc352fbf51902b515fd5c2aa72ee79b9f60d60",
+  "bootstrap": "c2bc352fbf51902b515fd5c2aa72ee79b9f60d60",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta20-g",
+  "reconciliation": {
+    "docs/progress.md": "Consolidate the three milestones with final review and test evidence."
+  },
+  "sources": [
+    {
+      "base": "c2bc352fbf51902b515fd5c2aa72ee79b9f60d60",
+      "branch": "feat/ui-polish-010",
+      "claim": "e9b8f92c644c",
+      "commits": [
+        "135b610c660ccf24381000b85f5a35c806f347c5",
+        "ed8fe1af297c40cf03a2a57f1c53ab84cc8c5123",
+        "91c1351c70660cbf142566eaa083af7bd85ca409",
+        "90bc80825c18da9dd719e62623ec37d0b527fb64"
+      ],
+      "evidence": [
+        "docs/archive/UI-POLISH-010/review.md"
+      ],
+      "id": "UI-POLISH-010",
+      "merge": "4d53078e6d8f4e37b71b208c21348743d893e9e8",
+      "resolutions": [],
+      "reviewer": "codex-review-ui-polish-final",
+      "tip": "90bc80825c18da9dd719e62623ec37d0b527fb64",
+      "writer": "codex-beta20-ui"
+    },
+    {
+      "base": "c2bc352fbf51902b515fd5c2aa72ee79b9f60d60",
+      "branch": "feat/acquisition-003-2",
+      "claim": "c2eeb5886a79",
+      "commits": [
+        "3bb9f0839fa0a8ea0bc04d88fc252406665f7e16",
+        "d012cece9d55db30129709f454d85a6dabf6f7c0",
+        "4a33f9ff3d58c54e2fba8c70d1bc34609e27b177",
+        "3b8d257440f72d6a869f3b4dde6a33423219fa21",
+        "59024f6711002c06780220782ec8f11cad0e30ca",
+        "f1a4b6e5032b0f9afcefa990291c949f1b088870",
+        "135b610c660ccf24381000b85f5a35c806f347c5",
+        "ed8fe1af297c40cf03a2a57f1c53ab84cc8c5123",
+        "91c1351c70660cbf142566eaa083af7bd85ca409",
+        "90bc80825c18da9dd719e62623ec37d0b527fb64",
+        "38d2796395a7593595182d74f96cc4b2b423ba9a"
+      ],
+      "evidence": [
+        "docs/archive/ACQUISITION-003/review.md"
+      ],
+      "id": "ACQUISITION-003",
+      "merge": "295b3e73168acff5cdbd8b0f2c93ff2c6c50b3ab",
+      "resolutions": [],
+      "reviewer": "codex-sol-acq-751a",
+      "tip": "38d2796395a7593595182d74f96cc4b2b423ba9a",
+      "writer": "codex-beta20-751a"
+    },
+    {
+      "base": "c2bc352fbf51902b515fd5c2aa72ee79b9f60d60",
+      "branch": "feat/enrichment-013-codex",
+      "claim": "991170cad99d",
+      "commits": [
+        "a5242b80476576eec1b597e69bb12149d384119a",
+        "9fa9f9ced4a5af02ab1a9094604216146e40e85f",
+        "da95defd8af801930245b3aae539f39158add3ee",
+        "89df6ca24ed5ee43b5c018e811b3bdba28580055",
+        "4f25b90a4f0da6678ffd8a8a7bf8b67a64e8b17c",
+        "c440833572f3e819d4ad8f5b6cbad93c4024ee08",
+        "b3a11f2d4adefb84ceae86bfa1c60f39410a42b9"
+      ],
+      "evidence": [
+        "docs/archive/ENRICHMENT-013/review.md"
+      ],
+      "id": "ENRICHMENT-013",
+      "merge": "7ac1b7377cdd775f9d5bfdfe8127a48fb1bb8ec4",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "codex-sol-kew-g-751a",
+      "tip": "b3a11f2d4adefb84ceae86bfa1c60f39410a42b9",
+      "writer": "codex-beta20-751a"
+    }
+  ],
+  "summary": "Clearer acquisitions, gallery photos and native ranges from Kew",
+  "version": 1
+}
