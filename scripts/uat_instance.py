@@ -35,7 +35,7 @@ NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?")
 # Four slots bound networks (Docker address pools), image tags and memory; the singleton UAT
 # Preview/Review keep 15174, Sourcing 15175, Stable Preview 15173 and DEV 5173.
 PORTS = range(15180, 15184)
-PROFILES = ("smoke", "comprehensive", "showcase")
+PROFILES = ("smoke", "showcase")
 PHOTOS = "SHOWCASE_PHOTOS"  # Optional host directory with the showcase photo pack.
 DATABASE = "golden_uat"  # Accepted by golden_dataset.uat_instance_target, never by the v4 fixture.
 LEDGER = ".golden-dataset.json"
@@ -149,7 +149,7 @@ class UATInstance(UATPreview):
             not NAME.fullmatch(name)
             or not port.isdigit()
             or int(port) not in self.PORTS
-            or profile not in PROFILES
+            or profile not in (*PROFILES, "comprehensive")
             or not {item["Name"] for item in owned} <= {f"{PREFIX}{name}_{key}" for key in VOLUMES}
         ):
             raise WorkflowError("unrecognized UAT instance volume record; refused")
@@ -222,6 +222,11 @@ class UATInstance(UATPreview):
 
     def require_profile(self) -> None:
         """Only a confirmed reset changes the profile; up and seed refuse a different request."""
+        if self.profile == "comprehensive":
+            raise WorkflowError(
+                "Retired comprehensive profile: stop or remove the instance, or use "
+                f"make uat-instance-reset PROFILE=smoke {self.CONFIRM_RESET}={self.project}"
+            )
         if self.requested_profile and self.requested_profile != self.profile:
             raise WorkflowError(
                 f"{self.project} holds the {self.profile} profile; change it only with make "
@@ -437,6 +442,7 @@ class UATInstance(UATPreview):
     def validate_dataset(self) -> int:
         """0 verified, 1 domain-invalid or refused, 3 changed since seed, 4 baseline unavailable."""
         self.require_recorded()
+        self.require_profile()
         self.require_identity(running=True)
         if self.profile == "showcase":
             self.require_marker()
@@ -459,6 +465,8 @@ class UATInstance(UATPreview):
         super().up()
 
     def reset(self, confirm: str) -> None:
+        if self.profile == "comprehensive" and not self.requested_profile:
+            self.require_profile()
         if confirm == self.project and self.requested_profile:
             self.profile = self.requested_profile  # Fresh volumes carry the new profile label.
         self.require_recorded()
@@ -493,9 +501,7 @@ class UATInstance(UATPreview):
             print(f"{key.title()}: {value}")
         print(f"Project: {self.project}\nProfile: {self.profile}")
         if self.port is None:
-            print(
-                "Instance: missing; next: make uat-instance-up [PROFILE=smoke|comprehensive|showcase]"
-            )
+            print("Instance: missing; next: make uat-instance-up [PROFILE=smoke|showcase]")
             return
         print(f"URL: {self.url}")
         containers = self.containers()
@@ -598,7 +604,7 @@ ACTIONS = ("up", "seed", "status", "validate", "stop", "reset", "remove", "list"
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=ACTIONS)
-    parser.add_argument("--profile", default="", help="smoke (default), comprehensive or showcase")
+    parser.add_argument("--profile", default="", help="smoke (default) or showcase")
     args = parser.parse_args()
     try:
         if args.action == "list":

@@ -1,4 +1,4 @@
-"""TEST-DATA-001 golden dataset plan: pure, seeded and stdlib only; performs no database access."""
+"""TEST-DATA-003 golden dataset plan: pure, seeded and stdlib only; performs no database access."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from typing import Any
 
 MANIFEST = Path(__file__).resolve().parent / "fixtures" / "golden" / "scenarios.json"
 COVERAGE = MANIFEST.parent / "COVERAGE.md"
-NOTE = "Synthetic golden dataset; no real collection, provenance or botanical evidence."
+NOTE = "Synthetic golden test dataset; invented long names and no real botanical evidence."
 Payload = dict[str, Any]
 
 
@@ -36,8 +36,8 @@ def day(value: date) -> dict[str, int | str]:
     return {"precision": "day", "year": value.year, "month": value.month, "day": value.day}
 
 
-def month(year: int, value: int) -> dict[str, int | str]:
-    return {"precision": "month", "year": year, "month": value}
+def month(year_value: int, value: int) -> dict[str, int | str]:
+    return {"precision": "month", "year": year_value, "month": value}
 
 
 def year(value: int) -> dict[str, int | str]:
@@ -60,6 +60,10 @@ def group_count(value: int, *, approximate: bool = False) -> Payload:
     return {"value": value, "is_approximate": approximate}
 
 
+def cutting_qty(value: int, *, approximate: bool = False) -> Payload:
+    return {"value": value, "is_approximate": approximate}
+
+
 class Scenario:
     """Nodes of one scenario; its RNG is independent, so adding a scenario shifts no other."""
 
@@ -74,7 +78,7 @@ class Scenario:
         return f"{kind}:{self.id}/{local}"
 
     def add(self, kind: str, local: str, payload: Payload, *, record: str | None = None) -> str:
-        """`record` names the model prefix when an operation differs from what it creates; `op` has none."""
+        """`record` names the model prefix when an operation differs from what it creates."""
         key = self.key(record or kind, local)
         self.nodes.append({"key": key, "kind": kind, "scenario": self.id, "payload": payload})
         return key
@@ -94,1111 +98,74 @@ def scenario(identifier: str) -> Callable[[Callable[[Scenario], None]], Callable
     return register
 
 
-# Shared reference records; every later scenario may depend on these stable keys.
-BASE_IDENTITY = "identity:base-reference/basil"
-BASE_LAVENDER = "identity:base-reference/lavender"
-BASE_ALOE = "identity:base-reference/aloe"
-BASE_SUPPLIER = "supplier:base-reference/seller"
-BASE_LOCATION = "location:base-reference/shelf"
-BASE_BENCH = "location:base-reference/bench"
+# Shared synthetic reference records; every later scenario may depend on these stable keys.
+BASE_OWNER = "owner:base-reference/owner"
+BASE_SYNTHOFLORA = "identity:base-reference/synthoflora"
+BASE_XYLOBRYON = "identity:base-reference/xylobryon"
+BASE_PSEUDOCARPA = "identity:base-reference/pseudocarpa"
+BASE_FICTIPHYLUM = "identity:base-reference/fictiphylum"
+BASE_SUPPLIER = "supplier:base-reference/primary-nursery"
+BASE_ROOT_LOC = "location:base-reference/root"
+BASE_SHELF = "location:base-reference/seed-vault"
+BASE_BENCH = "location:base-reference/propagation-bench"
+BASE_PLACE = "place:base-reference/locality"
 BASE_SITE = "site:base-reference/mapped"
 
-
-@scenario("base-reference")
-def base_reference(s: Scenario) -> None:
-    s.add("owner", "owner", {"login_name": "golden-owner", "display_name": "Golden Owner"})
-    for local, name, common in (
-        ("basil", "Ocimum basilicum", "Golden — Basil"),
-        ("lavender", "Lavandula angustifolia", "Golden — Lavender"),
-        ("aloe", "Aloe vera", "Golden — Aloe"),
-    ):
-        s.add("identity", local, {"scientific_name": name, "common_name": common})
-    s.add("supplier", "seller", {"name": "Golden — Base seller", "kind": "seller", "notes": NOTE})
-    root = s.add("location", "root", {"name": "Golden collection", "parent_id": None})
-    s.add("location", "shelf", {"name": "Golden seed shelf", "parent_id": ref(root)})
-    s.add("location", "bench", {"name": "Golden greenhouse bench", "parent_id": ref(root)})
-    place = s.add(
-        "place",
-        "garden",
-        {
-            "name": "Golden demonstration locality",
-            "parent_id": ref("country:IT"),
-            "place_type": "locality",
-        },
-    )
-    s.add(
-        "site",
-        "mapped",
-        {
-            "name": "Golden mapped site (fabricated coordinates)",
-            "geographic_place_id": ref(place),
-            "latitude": "45.100000",
-            "longitude": "11.200000",
-            "coordinate_accuracy_m": "25",
-            "notes": NOTE,
-        },
-    )
-
-
-@scenario("identity-completeness")
-def identity_completeness(s: Scenario) -> None:
-    s.add("identity", "sparse", {"scientific_name": "Viola tricolor"})
-    s.add(
-        "identity",
-        "unicode-hybrid",
-        {"scientific_name": "Salvia × jamensis", "common_name": "Golden — Sálvia çœur 鼠尾草"},
-    )
-    s.add(
-        "identity",
-        "long-cultivar",
-        {
-            "scientific_name": "Capsicum annuum",
-            "cultivar_name": "Golden deliberately long cultivar label " + "x" * 80,
-            "common_name": "Golden — Long cultivar",
-        },
-    )
-    s.add(
-        "identity",
-        "cultivar-a",
-        {"scientific_name": "Solanum lycopersicum", "cultivar_name": "Golden A"},
-    )
-    s.add(
-        "identity",
-        "cultivar-b",
-        {"scientific_name": "Solanum lycopersicum", "cultivar_name": "Golden B"},
-    )
-
-
-@scenario("identity-reference")
-def identity_reference(s: Scenario) -> None:
-    rich = s.add(
-        "identity",
-        "rich",
-        {"scientific_name": "Chamaerops humilis", "common_name": "Golden — Rich reference"},
-    )
-    s.add(
-        "profile",
-        "rich",
-        {
-            "identity_id": ref(rich),
-            "description": f"{NOTE} Rich text for layout. " * 12,
-            "origin_distribution": "Synthetic comparison assertion; not botanical evidence.",
-        },
-    )
-    custom = s.add(
-        "place",
-        "native",
-        {
-            "name": "Golden uncharted native area with a deliberately long label",
-            "parent_id": ref("country:BR"),
-            "place_type": "other_named_area",
-        },
-    )
-    for local, place in (("broad", "country:005"), ("nested", "country:BR"), ("custom", custom)):
-        s.add("range", local, {"identity_id": ref(rich), "place_id": ref(place)})
-    s.add(
-        "taxon_link",
-        "basil",
-        {
-            "identity_id": ref(BASE_IDENTITY),
-            "external_id": "48GBK",
-            "scientific_name": "Ocimum basilicum L.",
-            "canonical_name": "Ocimum basilicum",
-            "authorship": "L.",
-            "family": "Lamiaceae",
-            "genus": "Ocimum",
-        },
-        record="external_taxon",
-    )
-
-
-@scenario("sourcing-suppliers-orders")
-def sourcing(s: Scenario) -> None:
-    for kind in ("nursery", "supermarket", "person", "exchange", "other"):
-        s.add("supplier", kind, {"name": f"Golden — {kind} supplier", "kind": kind, "notes": NOTE})
-    retired = s.add("supplier", "retired", {"name": "Golden — Retired seller", "kind": "seller"})
-    exact = s.add(
-        "order",
-        "exact",
-        {
-            "supplier_id": ref(BASE_SUPPLIER),
-            "ordered_on": day(s.anchor - timedelta(days=30)),
-            "order_reference": "Golden PO-001",
-            "total_price": "42.50",
-            "currency": "EUR",
-            "notes": NOTE,
-        },
-    )
-    s.add(
-        "order", "free", {"order_reference": "Golden gift", "total_price": "0", "currency": "USD"}
-    )
-    s.add(
-        "order",
-        "month-unknown-supplier",
-        {"ordered_on": month(2026, 3), "order_reference": "Golden month-only purchase"},
-    )
-    s.add(
-        "order",
-        "retained-retired",
-        {"supplier_id": ref(retired), "ordered_on": year(2024), "order_reference": "Golden 2024"},
-    )
-    s.add("retire_supplier", "retired", {"supplier_id": ref(retired)}, record="op")
-    for local in ("first", "second"):
-        s.add(
-            "seed",
-            local,
-            {
-                "botanical_identity_id": ref(BASE_IDENTITY),
-                "label": f"Golden — {local} packet in one order",
-                "source_kind": "purchased",
-                "supplier_id": ref(BASE_SUPPLIER),
-                "order_id": ref(exact),
-                "location_id": ref(BASE_LOCATION),
-            },
-        )
-    s.add(
-        "seed",
-        "outside-order",
-        {
-            "botanical_identity_id": ref(BASE_IDENTITY),
-            "label": "Golden — Purchased outside any Order",
-            "source_kind": "purchased",
-            "supplier_id": ref(BASE_SUPPLIER),
-        },
-    )
-
-
-@scenario("seed-quantity-states")
-def seed_quantity_states(s: Scenario) -> None:
-    identity = ref(BASE_LAVENDER)
-    cases: tuple[tuple[str, Payload], ...] = (
-        ("unknown", {"quantity": None, "source_kind": "unknown"}),
-        (
-            "approximate-year",
-            {
-                "quantity": seeds(100, approximate=True),
-                "acquisition_date": year(2025),
-                "source_kind": "gift_exchange",
-            },
-        ),
-        (
-            "exact-month",
-            {
-                "quantity": seeds(102),
-                "acquisition_date": month(2026, 9),
-                "source_kind": "self_collected",
-                "provenance_site_id": ref(BASE_SITE),
-            },
-        ),
-        ("weight-g", {"quantity": weight("4.250", "g"), "source_kind": "purchased_fruit"}),
-        ("weight-mg", {"quantity": weight("750", "mg", approximate=True), "source_kind": "other"}),
-        ("exhausted-zero", {"quantity": seeds(0), "lifecycle": "exhausted"}),
-        ("discarded", {"quantity": seeds(3), "lifecycle": "discarded"}),
-        ("lost", {"lifecycle": "lost", "expected_viability_until": year(2020)}),
-    )
-    for local, fields in cases:
-        s.add(
-            "seed",
-            local,
-            {
-                "botanical_identity_id": identity,
-                "label": f"Golden — seed {local}",
-                "notes": NOTE,
-                **fields,
-            },
-        )
-
-
-@scenario("sowing-germination-states")
-def sowing_states(s: Scenario) -> None:
-    lot = s.add(
-        "seed",
-        "source",
-        {
-            "botanical_identity_id": ref(BASE_IDENTITY),
-            "label": "Golden — sowing source",
-            "quantity": seeds(200),
-            "location_id": ref(BASE_LOCATION),
-        },
-    )
-    cases: tuple[tuple[str, Payload], ...] = (
-        ("germination-null", {"germinated_count": None}),
-        ("germination-zero", {"germinated_count": 0}),
-        ("germination-positive", {"germinated_count": 8, "quantity": seeds(12)}),
-        ("completed", {"lifecycle": "completed", "sowing_date": year(2025)}),
-        ("failed", {"lifecycle": "failed", "sowing_date": month(2026, 4), "germinated_count": 0}),
-        ("abandoned", {"lifecycle": "abandoned"}),
-        (
-            "environment",
-            {
-                "substrate": "Golden seed compost",
-                "temperature_min_c": "-2.5",
-                "temperature_max_c": "24",
-                "location_id": ref(BASE_BENCH),
-                "sowing_date": day(s.anchor - timedelta(days=40)),
-            },
-        ),
-    )
-    for local, fields in cases:
-        s.add(
-            "sowing",
-            local,
-            {"seed_lot_id": ref(lot), "label": f"Golden — sowing {local}", "notes": NOTE, **fields},
-        )
-    observed = s.key("sowing", "environment")
-    for local, offset, count in (("first", -20, 0), ("second", -15, 2)):
-        s.add(
-            "observation",
-            local,
-            {
-                "sowing_id": ref(observed),
-                "observed_on": s.relative(offset),
-                "newly_germinated_count": count,
-            },
-        )
-
-
-@scenario("propagation-operations")
-def propagation_operations(s: Scenario) -> None:
-    lot = s.add(
-        "seed",
-        "source",
-        {
-            "botanical_identity_id": ref(BASE_ALOE),
-            "label": "Golden — propagated packet",
-            "quantity": seeds(60),
-        },
-    )
-    used = s.add(
-        "seed",
-        "use-all",
-        {
-            "botanical_identity_id": ref(BASE_ALOE),
-            "label": "Golden — packet used entirely",
-            "quantity": seeds(5),
-        },
-    )
-    sowing = s.add(
-        "sow_transition",
-        "partial",
-        {
-            "seed_lot_id": ref(lot),
-            "sowing": {"label": "Golden — partial transition", "quantity": seeds(20)},
-            "source_adjustment": {"mode": "partial"},
-        },
-        record="sowing",
-    )
-    s.add(
-        "sow_transition",
-        "all",
-        {
-            "seed_lot_id": ref(used),
-            "sowing": {"label": "Golden — used-all transition", "quantity": seeds(5)},
-            "source_adjustment": {"mode": "use_all"},
-        },
-        record="sowing",
-    )
-    undone = s.add(
-        "sow_transition",
-        "undone",
-        {
-            "seed_lot_id": ref(lot),
-            "sowing": {"label": "Golden — reversed transition", "quantity": seeds(4)},
-            "source_adjustment": {"mode": "partial"},
-        },
-        record="sowing",
-    )
-    s.add(
-        "propagation_reverse",
-        "undone",
-        {"result_type": "sowing", "result_id": ref(undone)},
-        record="op",
-    )
-    s.add(
-        "plant_from_sowing",
-        "derived",
-        {
-            "sowing_id": ref(sowing),
-            "resulting_sowing_lifecycle": "active",
-            "plant": {
-                "botanical_identity_id": ref(BASE_ALOE),
-                "label": "Golden — sowing-derived plant",
-            },
-        },
-        record="plant",
-    )
-    s.add(
-        "group_from_sowing",
-        "derived",
-        {
-            "sowing_id": ref(sowing),
-            "resulting_sowing_lifecycle": "completed",
-            "plant_group": {
-                "botanical_identity_id": ref(BASE_ALOE),
-                "label": "Golden — sowing-derived group",
-                "quantity": group_count(9),
-            },
-        },
-        record="group",
-    )
-
-
-@scenario("plant-lifecycle-states")
-def plant_states(s: Scenario) -> None:
-    for lifecycle in ("active", "dead", "lost", "discarded"):
-        s.add(
-            "plant",
-            lifecycle,
-            {
-                "botanical_identity_id": ref(BASE_ALOE),
-                "label": f"Golden — direct plant {lifecycle}",
-                "direct_origin_kind": "purchased" if lifecycle == "active" else "unknown",
-                "supplier_id": ref(BASE_SUPPLIER) if lifecycle == "active" else None,
-                "lifecycle": lifecycle,
-                "location_id": ref(BASE_BENCH) if lifecycle == "active" else None,
-                "notes": NOTE,
-            },
-        )
-    s.add(
-        "plant",
-        "no-label-unknown-origin",
-        {"botanical_identity_id": ref(BASE_LAVENDER), "direct_origin_kind": "unknown"},
-    )
-    moving = s.add(
-        "plant",
-        "transferred",
-        {"botanical_identity_id": ref(BASE_ALOE), "label": "Golden — Transferred away"},
-    )
-    s.add(
-        "transfer",
-        "plant",
-        {
-            "target_type": "plant",
-            "target_id": ref(moving),
-            "occurred_on": month(2026, 5),
-            "recipient": "Golden fictitious recipient",
-        },
-        record="event",
-    )
-    for local, quantity, lifecycle in (
-        ("exact", group_count(12), "active"),
-        ("approximate", group_count(30, approximate=True), "active"),
-        ("unknown", None, "active"),
-        ("completed-zero", group_count(0), "completed"),
-    ):
-        s.add(
-            "group",
-            local,
-            {
-                "botanical_identity_id": ref(BASE_ALOE),
-                "label": f"Golden — group {local}",
-                "direct_origin_kind": "unknown",
-                "quantity": quantity,
-                "lifecycle": lifecycle,
-            },
-        )
-    source = s.key("group", "exact")
-    s.add(
-        "extract",
-        "extracted",
-        {"plant_group_id": ref(source), "label": "Golden — extracted individual"},
-        record="plant",
-    )
-    returned = s.add(
-        "extract",
-        "reintegrated",
-        {"plant_group_id": ref(source), "label": "Golden — returned individual"},
-        record="plant",
-    )
-    s.add("reintegrate", "reintegrated", {"plant_id": ref(returned)}, record="event")
-
-
-@scenario("harvest-stored-material")
-def harvest_stored_material(s: Scenario) -> None:
-    source = s.add(
-        "plant",
-        "source",
-        {"botanical_identity_id": ref(BASE_IDENTITY), "label": "Golden — harvest source"},
-    )
-    group = s.add(
-        "group",
-        "source",
-        {
-            "botanical_identity_id": ref(BASE_IDENTITY),
-            "label": "Golden — harvest group",
-            "direct_origin_kind": "unknown",
-            "quantity": group_count(3),
-        },
-    )
-    untracked = s.add(
-        "harvest",
-        "untracked",
-        {
-            "plant_id": ref(source),
-            "label": "Golden — untracked harvest",
-            "occurred_on": None,
-            "items": [{"material_kind": "leaf", "description": "Golden unmeasured leaves"}],
-        },
-    )
-    tracked = s.add(
-        "harvest",
-        "tracked",
-        {
-            "plant_id": ref(source),
-            "label": "Golden — tracked seed harvest",
-            "occurred_on": month(2026, 8),
-            "notes": NOTE,
-            "items": [{"material_kind": "seed", "quantity": items(100)}],
-        },
-    )
-    weighed = s.add(
-        "harvest",
-        "weighed",
-        {
-            "plant_group_id": ref(group),
-            "label": "Golden — group fruit by weight",
-            "occurred_on": day(s.anchor - timedelta(days=10)),
-            "items": [
-                {"material_kind": "fruit", "quantity": weight("1.5", "kg", approximate=True)}
-            ],
-        },
-    )
-    active = s.add(
-        "inventory",
-        "active",
-        {
-            "item_id": ref("item:" + tracked),
-            "state": "active",
-            "quantity": items(100),
-            "location_id": ref(BASE_LOCATION),
-        },
-    )
-    consumed = s.add(
-        "inventory",
-        "consumed",
-        {"item_id": ref("item:" + weighed), "state": "active", "quantity": weight("1.5", "kg")},
-    )
-    s.add(
-        "disposition",
-        "partial",
-        {
-            "inventory_id": ref(active),
-            "kind": "gifted",
-            "mode": "partial",
-            "quantity": items(10),
-            "occurred_on": month(2026, 9),
-        },
-    )
-    s.add(
-        "disposition",
-        "use-all",
-        {"inventory_id": ref(consumed), "kind": "consumed", "mode": "use_all"},
-    )
-    s.add(
-        "conversion",
-        "kept",
-        {
-            "inventory_id": ref(active),
-            "mode": "partial",
-            "label": "Golden — converted seed lot",
-            "quantity": seeds(20),
-        },
-    )
-    undone = s.add(
-        "conversion",
-        "undone",
-        {
-            "inventory_id": ref(active),
-            "mode": "partial",
-            "label": "Golden — converted then reversed",
-            "quantity": seeds(5),
-        },
-    )
-    s.add("conversion_reverse", "undone", {"conversion_id": ref(undone)}, record="op")
-    s.add(
-        "inventory",
-        "untracked-depleted",
-        {"item_id": ref("item:" + untracked), "state": "depleted", "quantity": None},
-    )
-
-
-@scenario("location-geography-edges")
-def location_geography(s: Scenario) -> None:
-    parent = BASE_BENCH
-    for depth in range(5):
-        parent = s.add(
-            "location",
-            f"depth-{depth}",
-            {"name": f"Golden nested level {depth}", "parent_id": ref(parent)},
-        )
-    s.add("location", "empty-root", {"name": "Golden empty root location", "parent_id": None})
-    for local, latitude, longitude in (
-        ("north-pole", "90.000000", "0.000000"),
-        ("antimeridian", "-16.500000", "-180.000000"),
-        ("null-island", "0.000000", "0.000000"),
-    ):
-        s.add(
-            "site",
-            local,
-            {
-                "name": f"Golden fabricated extreme {local}",
-                "latitude": latitude,
-                "longitude": longitude,
-                "notes": NOTE,
-            },
-        )
-    s.add("site", "no-coordinates", {"name": "Golden site without coordinates", "notes": NOTE})
-    s.add(
-        "seed",
-        "at-deep-location",
-        {
-            "botanical_identity_id": ref(BASE_ALOE),
-            "label": "Golden — stored at depth, collected at an extreme site",
-            "location_id": ref(parent),
-            "provenance_site_id": ref(s.key("site", "antimeridian")),
-            "source_kind": "self_collected",
-        },
-    )
-
-
-@scenario("media-references")
-def media_references(s: Scenario) -> None:
-    def colour() -> list[int]:
-        return [s.random.randrange(40, 230) for _ in range(3)]
-
-    target = s.add(
-        "seed",
-        "with-media",
-        {"botanical_identity_id": ref(BASE_IDENTITY), "label": "Golden — seed with media"},
-    )
-    plant = s.add(
-        "plant",
-        "with-media",
-        {"botanical_identity_id": ref(BASE_IDENTITY), "label": "Golden — plant with media"},
-    )
-    shared = s.add(
-        "generated_asset",
-        "shared",
-        {"title": "Golden shared image", "width": 96, "height": 96, "colour": colour()},
-        record="asset",
-    )
-    s.add(
-        "generated_asset",
-        "wide",
-        {"title": "Golden panorama image", "width": 480, "height": 32, "colour": colour()},
-        record="asset",
-    )
-    s.add(
-        "generated_asset",
-        "orphan",
-        {"title": None, "width": 1, "height": 1, "colour": colour()},
-        record="asset",
-    )
-    external = s.add(
-        "external_asset",
-        "reference",
-        {
-            "title": "Golden external reference (intentionally offline)",
-            "image_url": "https://example.invalid/golden/leaf.png",
-            "source_url": "https://example.invalid/golden",
-            "attribution": "Synthetic reference-only example",
-            "licence_label": "CC0-1.0",
-        },
-        record="asset",
-    )
-    links = {
-        "seed": ("seed_lot", target, shared),
-        "plant": ("plant", plant, shared),
-        "supplier": ("supplier", BASE_SUPPLIER, shared),
-        "external": ("seed_lot", target, external),
-    }
-    for local, (kind, record, asset) in links.items():
-        s.add(
-            "link",
-            local,
-            {
-                "asset_id": ref(asset),
-                "target_type": kind,
-                "target_id": ref(record),
-                "caption": f"Golden {local} caption",
-            },
-        )
-    for local in ("seed", "plant"):
-        kind, record, _ = links[local]
-        s.add(
-            "primary",
-            local,
-            {"target": kind, "target_id": ref(record), "link_id": ref(s.key("link", local))},
-            record="op",
-        )
-    s.add(
-        "external_cover",
-        "lavender",
-        {
-            "identity_id": ref(BASE_LAVENDER),
-            "image_url": "https://example.invalid/golden/cover.png",
-            "source_url": "https://example.invalid/golden/cover",
-            "attribution": "Synthetic external cover; never fetched",
-            "privacy_acknowledged": True,
-        },
-        record="cover",
-    )
-
-
-@scenario("journal-history")
-def journal_history(s: Scenario) -> None:
-    plant = s.add(
-        "plant",
-        "journaled",
-        {
-            "botanical_identity_id": ref(BASE_LAVENDER),
-            "label": "Golden — journaled plant",
-            "collection_entry_date": year(2020),
-        },
-    )
-    cases = (
-        ("observation-unknown-date", "observation", None),
-        ("flowering-year", "flowering", year(2023)),
-        ("fruiting-month", "fruiting", month(2024, 7)),
-        ("pruning-day", "pruning", day(s.anchor - timedelta(days=100))),
-        ("treatment-day", "treatment", day(s.anchor - timedelta(days=99))),
-    )
-    for local, kind, when in cases:
-        s.add(
-            "event",
-            local,
-            {"plant_id": ref(plant), "kind": kind, "occurred_on": when, "notes": NOTE},
-        )
-    s.add(
-        "event",
-        "long-notes",
-        {"plant_id": ref(plant), "kind": "observation", "notes": "Golden long note. " * 500},
-    )
-
-
-@scenario("schedule-states")
-def schedule_states(s: Scenario) -> None:
-    plant = s.add(
-        "plant",
-        "scheduled",
-        {"botanical_identity_id": ref(BASE_ALOE), "label": "Golden — scheduled plant"},
-    )
-    group = s.add(
-        "group",
-        "scheduled",
-        {
-            "botanical_identity_id": ref(BASE_ALOE),
-            "label": "Golden — scheduled group",
-            "direct_origin_kind": "unknown",
-        },
-    )
-    lot = s.add(
-        "seed",
-        "scheduled",
-        {"botanical_identity_id": ref(BASE_ALOE), "label": "Golden — scheduled seed"},
-    )
-    sowing = s.add(
-        "sowing",
-        "scheduled",
-        {"seed_lot_id": ref(lot), "label": "Golden — scheduled sowing"},
-    )
-    targets: tuple[tuple[str, str, int, str | None, str | None], ...] = (
-        ("overdue", "inspect", -3, "plant", plant),
-        ("today", "water", 0, "plant_group", group),
-        ("soon", "check_germination", 5, "sowing", sowing),
-        ("later", "follow_up", 60, "seed_lot", lot),
-        ("identity", "follow_up", 2, "botanical_identity", BASE_ALOE),
-        ("location", "move", 3, "location", BASE_BENCH),
-        ("collection", "fertilize", 1, None, None),
-        ("completed", "water", -8, "plant", plant),
-        ("completed-event", "inspect", -6, "plant", plant),
-        ("cancelled", "repot", -2, "plant", plant),
-    )
-    for local, kind, offset, target, record in targets:
-        s.add(
-            "schedule",
-            local,
-            {
-                "activity_kind": kind,
-                "title": f"Golden — {local} activity",
-                "due_on": s.relative(offset),
-                "target": {"kind": target, "id": ref(record)} if target and record else None,
-                "notes": NOTE,
-            },
-        )
-    s.add(
-        "schedule_complete",
-        "completed",
-        {"activity_id": ref(s.key("schedule", "completed")), "expected_version": 1},
-        record="op",
-    )
-    s.add(
-        "schedule_complete",
-        "completed-event",
-        {
-            "activity_id": ref(s.key("schedule", "completed-event")),
-            "expected_version": 1,
-            "event": {"kind": "observation", "occurred_on": s.relative(-6), "notes": NOTE},
-        },
-        record="op",
-    )
-    s.add(
-        "schedule_cancel",
-        "cancelled",
-        {"activity_id": ref(s.key("schedule", "cancelled")), "version": 1},
-        record="op",
-    )
-
-
-@scenario("saved-views")
-def saved_views(s: Scenario) -> None:
-    owner = ref("owner:base-reference/owner")
-    for surface, state in (
-        ("seed_lots", {"q": "Golden", "lifecycle": "history"}),
-        ("plants", {"q": "", "lifecycle": "all", "type": "group"}),
-        ("harvests", {"q": "", "material": "seed"}),
-    ):
-        s.add(
-            "saved_view",
-            surface,
-            {
-                "owner_id": owner,
-                "name": f"Golden {surface}",
-                "surface": surface,
-                "state_version": 1,
-                "state": state,
-            },
-        )
-
-
-@scenario("volume-background")
-def volume_background(s: Scenario) -> None:
-    """Seeded background mix; scale lives only in the profile, never in the coverage scenarios."""
-    species = ["Thymus vulgaris", "Rosmarinus officinalis", "Mentha spicata", "Allium cepa"]
-    for index in range(s.volume):
-        identity = s.add(
-            "identity",
-            f"{index:05d}",
-            {
-                "scientific_name": s.random.choice(species),
-                "cultivar_name": f"Golden volume {index:05d}",
-            },
-        )
-        mix = s.random.random()
-        lot = s.add(
-            "seed",
-            f"{index:05d}",
-            {
-                "botanical_identity_id": ref(identity),
-                "label": f"Golden — volume packet {index:05d}",
-                "quantity": seeds(s.random.randrange(1, 500)) if mix < 0.7 else None,
-                "location_id": ref(BASE_LOCATION) if mix < 0.5 else None,
-                "lifecycle": "active" if mix < 0.9 else "exhausted",
-            },
-        )
-        if mix < 0.6:
-            sowing = s.add(
-                "sowing",
-                f"{index:05d}",
-                {
-                    "seed_lot_id": ref(lot),
-                    "label": f"Golden — volume sowing {index:05d}",
-                    "germinated_count": s.random.randrange(0, 30),
-                    "sowing_date": day(s.anchor - timedelta(days=s.random.randrange(1, 700))),
-                },
-            )
-            if mix < 0.3:
-                plant = s.add(
-                    "plant",
-                    f"{index:05d}",
-                    {
-                        "botanical_identity_id": ref(identity),
-                        "label": f"Golden — volume plant {index:05d}",
-                        "originating_sowing_id": ref(sowing),
-                    },
-                )
-                s.add(
-                    "event",
-                    f"{index:05d}",
-                    {
-                        "plant_id": ref(plant),
-                        "kind": "observation",
-                        "occurred_on": day(s.anchor - timedelta(days=s.random.randrange(1, 300))),
-                        "notes": NOTE,
-                    },
-                )
-
-
-# COMPREHENSIVE only from here on. Real accepted names make browsing and search realistic; every
-# statement about these plants stays synthetic. (scientific name, common name, family)
-CATALOGUE: tuple[tuple[str, str, str], ...] = (
-    ("Achillea millefolium", "Yarrow", "Asteraceae"),
-    ("Aeonium arboreum", "Tree aeonium", "Crassulaceae"),
-    ("Agapanthus africanus", "African lily", "Amaryllidaceae"),
-    ("Agave americana", "Century plant", "Asparagaceae"),
-    ("Allium schoenoprasum", "Chives", "Amaryllidaceae"),
-    ("Anethum graveolens", "Dill", "Apiaceae"),
-    ("Anthurium andraeanum", "Flamingo flower", "Araceae"),
-    ("Arbutus unedo", "Strawberry tree", "Ericaceae"),
-    ("Artemisia absinthium", "Wormwood", "Asteraceae"),
-    ("Asclepias tuberosa", "Butterfly weed", "Apocynaceae"),
-    ("Begonia rex", "Painted leaf begonia", "Begoniaceae"),
-    ("Beta vulgaris", "Beet", "Amaranthaceae"),
-    ("Bougainvillea glabra", "Paper flower", "Nyctaginaceae"),
-    ("Brassica oleracea", "Wild cabbage", "Brassicaceae"),
-    ("Calendula officinalis", "Pot marigold", "Asteraceae"),
-    ("Camellia sinensis", "Tea plant", "Theaceae"),
-    ("Cereus repandus", "Peruvian apple cactus", "Cactaceae"),
-    ("Citrus limon", "Lemon", "Rutaceae"),
-    ("Coffea arabica", "Arabica coffee", "Rubiaceae"),
-    ("Coriandrum sativum", "Coriander", "Apiaceae"),
-    ("Crassula ovata", "Jade plant", "Crassulaceae"),
-    ("Cucumis sativus", "Cucumber", "Cucurbitaceae"),
-    ("Cucurbita pepo", "Courgette", "Cucurbitaceae"),
-    ("Cyclamen hederifolium", "Ivy-leaved cyclamen", "Primulaceae"),
-    ("Daucus carota", "Wild carrot", "Apiaceae"),
-    ("Dianthus caryophyllus", "Carnation", "Caryophyllaceae"),
-    ("Digitalis purpurea", "Foxglove", "Plantaginaceae"),
-    ("Dionaea muscipula", "Venus flytrap", "Droseraceae"),
-    ("Echeveria elegans", "Mexican snowball", "Crassulaceae"),
-    ("Echinacea purpurea", "Purple coneflower", "Asteraceae"),
-    ("Eschscholzia californica", "California poppy", "Papaveraceae"),
-    ("Ficus carica", "Common fig", "Moraceae"),
-    ("Foeniculum vulgare", "Fennel", "Apiaceae"),
-    ("Fragaria vesca", "Woodland strawberry", "Rosaceae"),
-    ("Helianthus annuus", "Sunflower", "Asteraceae"),
-    ("Hibiscus rosa-sinensis", "Chinese hibiscus", "Malvaceae"),
-    ("Hyssopus officinalis", "Hyssop", "Lamiaceae"),
-    ("Jasminum officinale", "Common jasmine", "Oleaceae"),
-    ("Lactuca sativa", "Lettuce", "Asteraceae"),
-    ("Laurus nobilis", "Bay laurel", "Lauraceae"),
-    ("Linum usitatissimum", "Flax", "Linaceae"),
-    ("Lithops lesliei", "Living stones", "Aizoaceae"),
-    ("Mammillaria elongata", "Ladyfinger cactus", "Cactaceae"),
-    ("Melissa officinalis", "Lemon balm", "Lamiaceae"),
-    ("Monstera deliciosa", "Swiss cheese plant", "Araceae"),
-    ("Myrtus communis", "Common myrtle", "Myrtaceae"),
-    ("Nepenthes alata", "Winged pitcher plant", "Nepenthaceae"),
-    ("Nigella damascena", "Love-in-a-mist", "Ranunculaceae"),
-    ("Olea europaea", "Olive", "Oleaceae"),
-    ("Opuntia ficus-indica", "Prickly pear", "Cactaceae"),
-    ("Origanum vulgare", "Oregano", "Lamiaceae"),
-    ("Papaver rhoeas", "Corn poppy", "Papaveraceae"),
-    ("Passiflora edulis", "Passion fruit", "Passifloraceae"),
-    ("Pelargonium graveolens", "Rose geranium", "Geraniaceae"),
-    ("Petroselinum crispum", "Parsley", "Apiaceae"),
-    ("Phaseolus vulgaris", "Common bean", "Fabaceae"),
-    ("Pisum sativum", "Pea", "Fabaceae"),
-    ("Punica granatum", "Pomegranate", "Lythraceae"),
-    ("Raphanus sativus", "Radish", "Brassicaceae"),
-    ("Rosa canina", "Dog rose", "Rosaceae"),
-    ("Ruta graveolens", "Common rue", "Rutaceae"),
-    ("Sansevieria trifasciata", "Snake plant", "Asparagaceae"),
-    ("Sarracenia purpurea", "Purple pitcher plant", "Sarraceniaceae"),
-    ("Satureja montana", "Winter savory", "Lamiaceae"),
-    ("Sedum acre", "Goldmoss stonecrop", "Crassulaceae"),
-    ("Sempervivum tectorum", "Common houseleek", "Crassulaceae"),
-    ("Spinacia oleracea", "Spinach", "Amaranthaceae"),
-    ("Tagetes erecta", "Mexican marigold", "Asteraceae"),
-    ("Tillandsia usneoides", "Spanish moss", "Bromeliaceae"),
-    ("Tropaeolum majus", "Nasturtium", "Tropaeolaceae"),
-    ("Vicia faba", "Broad bean", "Fabaceae"),
-    ("Vitis vinifera", "Grape vine", "Vitaceae"),
-    ("Yucca filamentosa", "Adam's needle", "Asparagaceae"),
-    ("Zea mays", "Maize", "Poaceae"),
-    ("Zinnia elegans", "Common zinnia", "Asteraceae"),
-)
-CULTIVARS = (
-    ("Capsicum annuum", "Golden Corno di Toro", "Sweet pepper"),
-    ("Capsicum annuum", "Golden Habanada", "Sweet habanero"),
-    ("Cucurbita pepo", "Golden Tondo di Nizza", "Round courgette"),
-    ("Helianthus annuus", "Golden Velvet Queen", "Red sunflower"),
-    ("Lactuca sativa", "Golden Lollo Rosso", "Red coral lettuce"),
-    ("Ocimum basilicum", "Golden Genovese", "Sweet basil"),
-    ("Rosa canina", "Golden Inermis", "Thornless dog rose"),
-    ("Solanum lycopersicum", "Golden San Marzano", "Plum tomato"),
-    ("Solanum lycopersicum", "Golden Cuore di Bue", "Oxheart tomato"),
-    ("Vitis vinifera", "Golden Sangiovese", "Sangiovese grape"),
-    ("Zinnia elegans", "Golden Queen Lime", "Lime zinnia"),
-)
-COUNTRIES = ("IT", "ES", "GR", "TR", "MA", "ZA", "IN", "CN", "JP", "MX", "PE", "BR", "US", "AU")
-
-
-def catalogue_key(index: int) -> str:
-    return f"identity:identity-catalogue/c{index:03d}"
-
-
-def cultivar_key(index: int) -> str:
-    return f"identity:identity-catalogue/v{index:02d}"
-
-
-def ago(s: Scenario, days: int) -> dict[str, int | str]:
-    return day(s.anchor - timedelta(days=days))
-
-
-@scenario("identity-catalogue")
-def identity_catalogue(s: Scenario) -> None:
-    for index, (name, common, family) in enumerate(CATALOGUE):
-        identity = s.add(
-            "identity", f"c{index:03d}", {"scientific_name": name, "common_name": common}
-        )
-        if index % 3:
-            continue
-        s.add(
-            "profile",
-            f"c{index:03d}",
-            {
-                "identity_id": ref(identity),
-                "description": f"{NOTE} Family {family}, synthetic description of {common}.",
-                "origin_distribution": "Synthetic comparison assertion; not botanical evidence.",
-                "cultivation": "Synthetic cultivation note." if index % 2 else None,
-                "uses": "Synthetic uses note." if index % 4 == 0 else None,
-                "warnings": "Synthetic warning; do not rely on it." if index % 5 == 0 else None,
-            },
-        )
-        for code in s.random.sample(COUNTRIES, k=1 + index % 3):
-            s.add(
-                "range",
-                f"c{index:03d}-{code}",
-                {"identity_id": ref(identity), "place_id": ref(f"country:{code}")},
-            )
-    for index, (name, cultivar, common) in enumerate(CULTIVARS):
-        s.add(
-            "identity",
-            f"v{index:02d}",
-            {"scientific_name": name, "cultivar_name": cultivar, "common_name": common},
-        )
-
-
-# Fabricated identifiers beside real names: the WFO service needs its reviewed metadata, but no
-# content of this index comes from a WFO release.
+# Fabricated WFO taxonomy hierarchy over invented synthetic taxa (zero real WFO release rows).
 WFO_ROOT, WFO_CODE = "wfo-4100001250", "wfo-9971000003"
 WFO_NAMES: tuple[tuple[str, str, str, str | None], ...] = (
-    # identifier, name, rank, accepted parent; a None parent is a synonym or unplaced name
     (WFO_ROOT, "Plantae", "kingdom", WFO_CODE),
-    ("wfo-7000000010", "Lamiaceae", "family", WFO_ROOT),
-    ("wfo-7000000020", "Asphodelaceae", "family", WFO_ROOT),
-    ("wfo-7000000030", "Solanaceae", "family", WFO_ROOT),
-    ("wfo-4000000011", "Salvia", "genus", "wfo-7000000010"),
-    ("wfo-4000000012", "Lavandula", "genus", "wfo-7000000010"),
-    ("wfo-4000000021", "Aloe", "genus", "wfo-7000000020"),
-    ("wfo-4000000031", "Solanum", "genus", "wfo-7000000030"),
-    ("wfo-5000000031", "Solanum sect. Lycopersicon", "section", "wfo-4000000031"),
-    ("wfo-0000000101", "Salvia rosmarinus", "species", "wfo-4000000011"),
-    ("wfo-0000000102", "Lavandula angustifolia", "species", "wfo-4000000012"),
-    ("wfo-0000000103", "Aloe vera", "species", "wfo-4000000021"),
-    ("wfo-0000000104", "Solanum lycopersicum", "species", "wfo-5000000031"),
-    ("wfo-0000000201", "Rosmarinus officinalis", "species", None),
-    ("wfo-0000000202", "Aloe barbadensis", "species", None),
-    ("wfo-0000000203", "Lycopersicon esculentum", "species", None),
-    ("wfo-0000000301", "Golden unplaced epithet", "species", None),
+    ("wfo-7000000110", "Synthofloraceae", "family", WFO_ROOT),
+    ("wfo-7000000120", "Xylobryaceae", "family", WFO_ROOT),
+    ("wfo-7000000130", "Pseudocarpaceae", "family", WFO_ROOT),
+    ("wfo-4000000111", "Synthoflora", "genus", "wfo-7000000110"),
+    ("wfo-4000000121", "Xylobryon", "genus", "wfo-7000000120"),
+    ("wfo-4000000131", "Pseudocarpa", "genus", "wfo-7000000130"),
+    ("wfo-5000000131", "Pseudocarpa sect. Hyperboreales", "section", "wfo-4000000131"),
+    ("wfo-0000001101", "Synthoflora longipetala", "species", "wfo-4000000111"),
+    ("wfo-0000001102", "Xylobryon quadrifoliolatum", "species", "wfo-4000000121"),
+    ("wfo-0000001103", "Pseudocarpa hyperborea", "species", "wfo-5000000131"),
+    ("wfo-0000001201", "Vetustiflora longipetala", "species", None),
+    ("wfo-0000001202", "Paleobryon quadrifoliolatum", "species", None),
+    ("wfo-0000001301", "Incertanomen unplacedensis", "species", None),
 )
 WFO_SYNONYMS = {
-    "wfo-0000000201": "wfo-0000000101",
-    "wfo-0000000202": "wfo-0000000103",
-    "wfo-0000000203": "wfo-0000000104",
+    "wfo-0000001201": "wfo-0000001101",
+    "wfo-0000001202": "wfo-0000001102",
 }
 
 
-@scenario("taxonomy-wfo-links")
-def taxonomy_wfo_links(s: Scenario) -> None:
-    s.add(
-        "taxonomy_source",
-        "index",
-        {
-            "retrieved_at": f"{s.anchor.isoformat()}T00:00:00+00:00",
-            "names": [
-                {"ID": key, "scientificName": name, "authorship": "Golden", "rank": rank}
-                for key, name, rank, _ in WFO_NAMES
-            ],
-            "concepts": [
-                {"ID": key, "nameID": key, "parentID": parent}
-                for key, _, _, parent in WFO_NAMES
-                if parent
-            ],
-            "synonyms": [
-                {"ID": f"{name}-2026-06", "nameID": name, "taxonID": accepted}
-                for name, accepted in WFO_SYNONYMS.items()
-            ],
-        },
-        record="op",
-    )
-    identities = {
-        "accepted-section": ("Solanum lycopersicum", "Golden WFO accepted"),
-        "synonym-rosemary": ("Rosmarinus officinalis", None),
-        "synonym-aloe": ("Aloe barbadensis", None),
-        "synonym-tomato": ("Lycopersicon esculentum", None),
-        "accepted-rosemary": ("Salvia rosmarinus", None),
-        "stale": ("Salvia rosmarinus", "Golden renamed after confirmation"),
-        "relinked": ("Salvia rosmarinus", "Golden relinked"),
-        "unlinked": ("Salvia rosmarinus", "Golden deliberately unlinked"),
-    }
-    for local, (name, cultivar) in identities.items():
-        identity = s.add("identity", local, {"scientific_name": name, "cultivar_name": cultivar})
-        # The tree shows represented identities only, so each needs a record to be read back.
-        s.add(
-            "seed",
-            local,
-            {"botanical_identity_id": ref(identity), "label": f"Golden — taxonomy record {local}"},
-        )
-    for local, identity, taxon in (
-        ("lavender", BASE_LAVENDER, "wfo-0000000102"),
-        ("aloe", BASE_ALOE, "wfo-0000000103"),
-        ("accepted-section", s.key("identity", "accepted-section"), "wfo-0000000104"),
-        ("synonym-rosemary", s.key("identity", "synonym-rosemary"), "wfo-0000000201"),
-        ("synonym-aloe", s.key("identity", "synonym-aloe"), "wfo-0000000202"),
-        ("synonym-tomato", s.key("identity", "synonym-tomato"), "wfo-0000000203"),
-        ("accepted-rosemary", s.key("identity", "accepted-rosemary"), "wfo-0000000101"),
-        ("stale", s.key("identity", "stale"), "wfo-0000000101"),
-        ("relinked-first", s.key("identity", "relinked"), "wfo-0000000202"),
-        ("relinked", s.key("identity", "relinked"), "wfo-0000000101"),
-        ("unlinked", s.key("identity", "unlinked"), "wfo-0000000101"),
-    ):
-        s.add("wfo_link", local, {"identity_id": ref(identity), "source_taxon_id": taxon})
-    s.add(
-        "wfo_unlink",
-        "unlinked",
-        {
-            "identity_id": ref(s.key("identity", "unlinked")),
-            "removes": s.key("wfo_link", "unlinked"),
-        },
-        record="op",
-    )
-    s.add(
-        "identity_update",
-        "stale",
-        {
-            "identity_id": ref(s.key("identity", "stale")),
-            "scientific_name": "Salvia rosmarinus",
-            "cultivar_name": "Golden renamed after confirmation (changed)",
-        },
-        record="op",
-    )
-    s.add(
-        "refused",
-        "unplaced",
-        {
-            "kind": "wfo_link",
-            "error": "TaxonomyConflictError",
-            "payload": {
-                "identity_id": ref(s.key("identity", "unlinked")),
-                "source_taxon_id": "wfo-0000000301",
-            },
-        },
-        record="op",
-    )
+ALL_SCOPES = [
+    "plants",
+    "sowings",
+    "seed_lots",
+    "harvest_inventory",
+    "vegetative_lots",
+    "propagation_attempts",
+]
 
 
 def wcvp_name(
-    identifier: str, name: str, *, status: str = "Accepted", accepted: str | None = None
+    identifier: str,
+    name: str,
+    *,
+    status: str = "Accepted",
+    accepted: str | None = None,
+    geographic_area: str = "",
+    lifeform: str = "",
+    climate: str = "",
 ) -> Payload:
     return {
         "plant_name_id": identifier,
+        "powo_id": f"urn:lsid:ipni.org:names:990{identifier}-1",
         "taxon_name": name,
-        "taxon_authors": "Golden",
+        "taxon_authors": "Synth. & Test.",
         "taxon_rank": "Species",
         "taxon_status": status,
         "accepted_plant_name_id": accepted or identifier,
+        "geographic_area": geographic_area,
+        "lifeform_description": lifeform,
+        "climate_description": climate,
     }
 
 
@@ -1216,9 +183,251 @@ def wcvp_rows(identifier: str, cases: tuple[tuple[str, str, str, str], ...]) -> 
     ]
 
 
-@scenario("enrichment-wcvp-proposals")
-def enrichment_wcvp(s: Scenario) -> None:
-    mixed = (
+@scenario("base-reference")
+def base_reference(s: Scenario) -> None:
+    s.add(
+        "owner",
+        "owner",
+        {"login_name": "golden-owner", "display_name": "Golden Synthetic Owner"},
+    )
+    s.add(
+        "settings",
+        "defaults",
+        {
+            "accession_template": "SYN-{year}-{seq:04}",
+            "default_currency": "EUR",
+            "growing_season_months": [3, 4, 5, 6, 7, 8, 9, 10],
+            "schedule_done_records_journal": True,
+        },
+        record="op",
+    )
+    for local, name, cultivar, common in (
+        (
+            "synthoflora",
+            "Synthoflora longipetala",
+            "Grandiflora Superelongata Testing Selection",
+            "Golden — Long-Petaled Synthoflora (Synthetic Reference)",
+        ),
+        (
+            "xylobryon",
+            "Xylobryon quadrifoliolatum",
+            None,
+            "Golden — Four-Leaved Woody Xylobryon",
+        ),
+        (
+            "pseudocarpa",
+            "Pseudocarpa hyperborea",
+            "Subarctic Montane Provenance Form",
+            "Golden — Hyperborean False-Fruit Shrub",
+        ),
+        (
+            "fictiphylum",
+            "Fictiphylum microcarpon",
+            None,
+            "Golden — Micro-Fruited Fictiphylum — Échantillon d'hiver",
+        ),
+    ):
+        s.add(
+            "identity",
+            local,
+            {"scientific_name": name, "cultivar_name": cultivar, "common_name": common},
+        )
+    place = s.add(
+        "place",
+        "locality",
+        {
+            "name": "Golden Synthetic Upper Alpine Testing Ridge Locality",
+            "parent_id": ref("country:IT"),
+            "place_type": "locality",
+        },
+    )
+    s.add(
+        "supplier",
+        "primary-nursery",
+        {
+            "name": "Golden — Consolidated Synthetic Botanical Propagators & Seed Collective Ltd.",
+            "kind": "seller",
+            "geographic_place_id": ref(place),
+            "website": "https://synthetic-nursery.example.invalid/catalog",
+            "notes": NOTE,
+        },
+    )
+    root = s.add(
+        "location",
+        "root",
+        {
+            "name": "Golden — Main Synthetic Botanical Research Glasshouse Complex",
+            "parent_id": None,
+        },
+    )
+    s.add(
+        "location",
+        "seed-vault",
+        {
+            "name": "Golden — Cold-Stratification Dry Seed Archive Vault Shelf 01",
+            "parent_id": ref(root),
+        },
+    )
+    s.add(
+        "location",
+        "propagation-bench",
+        {
+            "name": "Golden — Heated Mist Propagation & Overwintering Bench North-East",
+            "parent_id": ref(root),
+            "usage_scopes": ALL_SCOPES,
+        },
+    )
+    s.add(
+        "site",
+        "mapped",
+        {
+            "name": "Golden — Fabricated Reference Alpine Outcrop Station Alpha-01",
+            "geographic_place_id": ref(place),
+            "latitude": "45.100000",
+            "longitude": "11.200000",
+            "coordinate_accuracy_m": "25",
+            "notes": NOTE,
+        },
+    )
+
+
+@scenario("identities-and-boundaries")
+def identities_and_boundaries(s: Scenario) -> None:
+    s.add(
+        "identity",
+        "sparse",
+        {"scientific_name": "Nomenclatura perlongissima-verificata"},
+    )
+    hybrid = s.add(
+        "identity",
+        "hybrid-unicode",
+        {
+            "scientific_name": "Aureliopsis × grandidentata",
+            "cultivar_name": "Étoile d'Or — 植物試験標本",
+            "common_name": "Golden — Hybrid Aureliopsis — 植物試験標本 — Prüfmuster Überhang",
+        },
+    )
+    long_cultivar = s.add(
+        "identity",
+        "long-cultivar",
+        {
+            "scientific_name": "Vexillaria longicaudata",
+            "cultivar_name": (
+                "Extraordinarily Long Synthetic Cultivar Designation For UI Wrapping "
+                "And Card Overflow Verification Narrow Viewport No 01"
+            ),
+            "common_name": "Golden — Vexillaria — عينة نباتية طويلة جدا للاختبار",
+        },
+    )
+    s.add(
+        "identity",
+        "sibling-cultivar",
+        {
+            "scientific_name": "Vexillaria longicaudata",
+            "cultivar_name": "Compacta Variegata Second Sister Cultivar",
+            "common_name": "Golden — Sister Cultivar of Vexillaria longicaudata",
+        },
+    )
+    corrected = s.add(
+        "identity",
+        "corrected-taxon",
+        {
+            "scientific_name": "Obsoletiflora temporalis",
+            "common_name": "Golden — Renamed Synthetic Species Specimen",
+        },
+    )
+    s.add(
+        "correct_name",
+        "accepted-correction",
+        {
+            "identity_id": ref(corrected),
+            "scientific_name": "Testobotanica chrysanthoides",
+            "accepted_authorship": "Synth. & Verif.",
+            "source_provider": "operator",
+            "notes": (
+                "Synthetic monograph revision transferring Obsoletiflora temporalis "
+                "into Testobotanica chrysanthoides with retained former name."
+            ),
+        },
+        record="op",
+    )
+    s.add(
+        "identity_notes",
+        "synthoflora-notes",
+        {
+            "identity_id": ref(BASE_SYNTHOFLORA),
+            "text": (
+                "Synthetic cultivation & verification dossier for Synthoflora longipetala.\n\n"
+                "- Cold stratification: 6 weeks at 4 °C in damp perlite.\n"
+                "- Unicode check: Échantillon d'hiver / 植物試験 / عينة نباتية.\n"
+                f"- {NOTE}"
+            ),
+            "expected_updated_at": None,
+        },
+        record="op",
+    )
+    s.add(
+        "identity_notes",
+        "hybrid-notes",
+        {
+            "identity_id": ref(hybrid),
+            "text": "Synthetic hybrid notes confirming sterile pollen and vigorous clonal rooting.",
+            "expected_updated_at": None,
+        },
+        record="op",
+    )
+    # Give the long-cultivar identity a rich manually-authored profile + custom native range.
+    s.add(
+        "profile",
+        "long-cultivar",
+        {
+            "identity_id": ref(long_cultivar),
+            "description": (
+                f"{NOTE} Evergreen synthetic shrub with dramatically elongated bracts "
+                "used to test multiline profile layout, truncation, and RTL rendering."
+            ),
+            "origin_distribution": "Fabricated trans-meridian synthetic test range.",
+            "cultivation": "Bright filtered light, gritty synthetic mineral substrate, moderate water.",
+            "uses": "UI layout, search, export and offline-pack verification fixture.",
+            "warnings": "Synthetic warning text for testing cautionary callout rendering.",
+        },
+    )
+    s.add(
+        "range",
+        "long-cultivar-it",
+        {"identity_id": ref(long_cultivar), "place_id": ref("country:IT")},
+    )
+    s.add(
+        "range",
+        "long-cultivar-custom",
+        {"identity_id": ref(long_cultivar), "place_id": ref(BASE_PLACE)},
+    )
+
+
+@scenario("taxonomy-enrichment-and-articles")
+def taxonomy_enrichment_and_articles(s: Scenario) -> None:
+    s.add(
+        "taxonomy_source",
+        "wfo-index",
+        {
+            "retrieved_at": f"{s.anchor.isoformat()}T00:00:00+00:00",
+            "names": [
+                {"ID": key, "scientificName": name, "authorship": "Synth.", "rank": rank}
+                for key, name, rank, _ in WFO_NAMES
+            ],
+            "concepts": [
+                {"ID": key, "nameID": key, "parentID": parent}
+                for key, _, _, parent in WFO_NAMES
+                if parent
+            ],
+            "synonyms": [
+                {"ID": f"{name}-2026-06", "nameID": name, "taxonID": accepted}
+                for name, accepted in WFO_SYNONYMS.items()
+            ],
+        },
+        record="op",
+    )
+    mixed_wcvp = (
         ("BOL", "0", "0", "0"),
         ("PER", "0", "0", "0"),
         ("ITA", "0", "0", "0"),
@@ -1231,2146 +440,2671 @@ def enrichment_wcvp(s: Scenario) -> None:
     for version in ("15", "16"):
         s.add(
             "wcvp_source",
-            f"index-{version}",
+            f"wcvp-index-{version}",
             {
                 "version": version,
                 "retrieved_at": f"{s.anchor.isoformat()}T00:00:00+00:00",
                 "names": [
-                    wcvp_name("1001", "Golden enrichment accepted"),
-                    wcvp_name("1002", "Golden enrichment open"),
-                    wcvp_name("1003", "Golden enrichment stale"),
-                    wcvp_name("1004", "Golden enrichment later release"),
-                    wcvp_name("1005", "Golden old name", status="Synonym", accepted="1001"),
+                    wcvp_name(
+                        "2001",
+                        "Synthoflora longipetala",
+                        geographic_area="Bolivia, Peru, Italy to Czechia (Synthetic WCVP)",
+                        lifeform="subshrub",
+                        climate="temperate",
+                    ),
+                    wcvp_name(
+                        "2002",
+                        "Xylobryon quadrifoliolatum",
+                        geographic_area="Uruguay to Paraguay (Synthetic WCVP)",
+                        lifeform="shrub",
+                        climate="subtropical",
+                    ),
+                    wcvp_name(
+                        "2003",
+                        "Pseudocarpa hyperborea",
+                        geographic_area="Oman to Vietnam (Synthetic WCVP v16)",
+                        lifeform="perennial",
+                        climate="montane",
+                    ),
+                    wcvp_name(
+                        "2004",
+                        "Vetustiflora longipetala",
+                        status="Synonym",
+                        accepted="2001",
+                    ),
                 ],
-                "rows": wcvp_rows("1001", mixed)
-                + wcvp_rows("1002", (("URU", "0", "0", "0"), ("PAR", "0", "0", "0")))
-                + wcvp_rows("1003", (("LAO", "0", "0", "0"),))
-                + wcvp_rows("1004", (("OMA", "0", "0", "0"), ("VIE", "0", "0", "0"))),
+                "rows": (
+                    wcvp_rows("2001", mixed_wcvp)
+                    + wcvp_rows("2002", (("URU", "0", "0", "0"), ("PAR", "0", "0", "0")))
+                    + wcvp_rows("2003", (("OMA", "0", "0", "0"), ("VIE", "0", "0", "0")))
+                ),
             },
             record="op",
         )
-    identities = {
-        "applied": "Golden enrichment accepted",
-        "open": "Golden enrichment open",
-        "stale": "Golden enrichment stale",
-        "later": "Golden enrichment later release",
-    }
-    for local, name in identities.items():
-        s.add("identity", local, {"scientific_name": name})
-    applied, opened = s.key("identity", "applied"), s.key("identity", "open")
-    # A range recorded before enrichment stays CURRENT-ONLY: nothing the source says removes it.
-    s.add("profile", "applied", {"identity_id": ref(applied), "description": NOTE})
-    s.add("range", "applied-prior", {"identity_id": ref(applied), "place_id": ref("country:IT")})
-    for local, identity, external, version in (
-        ("applied", applied, "1001", "15"),
-        ("open", opened, "1002", "15"),
-        ("stale", s.key("identity", "stale"), "1003", "15"),
-        ("later", s.key("identity", "later"), "1004", "16"),
+    synonym_id = s.add(
+        "identity",
+        "synonym-vetustiflora",
+        {
+            "scientific_name": "Vetustiflora longipetala",
+            "common_name": "Golden — Former Synonym Vetustiflora",
+        },
+    )
+    stale_id = s.add(
+        "identity",
+        "stale-wfo",
+        {
+            "scientific_name": "Synthoflora longipetala",
+            "cultivar_name": "Stale After Rename Verification",
+        },
+    )
+    relinked_id = s.add(
+        "identity",
+        "relinked-wfo",
+        {
+            "scientific_name": "Synthoflora longipetala",
+            "cultivar_name": "Relinked Version Rotation Verification",
+        },
+    )
+    # Represent these identities so they appear in the taxonomy tree.
+    for local, identity in (
+        ("synonym", synonym_id),
+        ("stale", stale_id),
+        ("relinked", relinked_id),
     ):
         s.add(
-            "wcvp_link",
-            local,
-            {"identity_id": ref(identity), "external_id": external, "version": version},
+            "seed",
+            f"tax-{local}",
+            {
+                "botanical_identity_id": ref(identity),
+                "label": f"Golden — Taxonomy Representation Lot ({local})",
+            },
         )
+    for local, identity, taxon in (
+        ("synthoflora", BASE_SYNTHOFLORA, "wfo-0000001101"),
+        ("xylobryon", BASE_XYLOBRYON, "wfo-0000001102"),
+        ("pseudocarpa", BASE_PSEUDOCARPA, "wfo-0000001103"),
+        ("synonym", synonym_id, "wfo-0000001201"),
+        ("stale", stale_id, "wfo-0000001101"),
+        ("relinked-first", relinked_id, "wfo-0000001202"),
+        ("relinked", relinked_id, "wfo-0000001101"),
+    ):
+        s.add("wfo_link", local, {"identity_id": ref(identity), "source_taxon_id": taxon})
     s.add(
-        "refused",
-        "synonym-link",
+        "identity_update",
+        "make-stale",
         {
-            "kind": "wcvp_link",
-            "error": "EnrichmentConflictError",
-            "payload": {"identity_id": ref(opened), "external_id": "1005", "version": "15"},
+            "identity_id": ref(stale_id),
+            "scientific_name": "Synthoflora longipetala var. mutata-post-confirm",
         },
         record="op",
     )
-    applied_proposal = s.add(
-        "wcvp_propose", "applied", {"identity_id": ref(applied), "version": "15"}, record="proposal"
+    s.add(
+        "refused",
+        "wfo-unplaced",
+        {
+            "kind": "wfo_link",
+            "error": "TaxonomyConflictError",
+            "payload": {
+                "identity_id": ref(BASE_FICTIPHYLUM),
+                "source_taxon_id": "wfo-0000001301",
+            },
+        },
+        record="op",
     )
-    s.add("wcvp_propose", "open", {"identity_id": ref(opened), "version": "15"}, record="proposal")
-    later = s.add(
+    # WCVP links, proposals, native-range application, and profile-field provenance attribution.
+    s.add(
+        "profile",
+        "synthoflora-base",
+        {"identity_id": ref(BASE_SYNTHOFLORA), "description": NOTE},
+    )
+    s.add(
+        "range",
+        "synthoflora-prior-it",
+        {"identity_id": ref(BASE_SYNTHOFLORA), "place_id": ref("country:IT")},
+    )
+    s.add(
+        "wcvp_link",
+        "synthoflora",
+        {"identity_id": ref(BASE_SYNTHOFLORA), "external_id": "2001", "version": "15"},
+    )
+    s.add(
+        "wcvp_link",
+        "xylobryon",
+        {"identity_id": ref(BASE_XYLOBRYON), "external_id": "2002", "version": "15"},
+    )
+    s.add(
+        "wcvp_link",
+        "pseudocarpa",
+        {"identity_id": ref(BASE_PSEUDOCARPA), "external_id": "2003", "version": "16"},
+    )
+    prop_applied = s.add(
         "wcvp_propose",
-        "later",
-        {"identity_id": ref(s.key("identity", "later")), "version": "16"},
+        "synthoflora",
+        {"identity_id": ref(BASE_SYNTHOFLORA), "version": "15"},
         record="proposal",
     )
     s.add(
         "wcvp_apply",
-        "applied",
+        "synthoflora",
         {
-            "identity_id": ref(applied),
-            "proposal_id": ref(applied_proposal),
-            # Bolivia only: a reviewed subset of the two mapped additions.
-            "selected_place_ids": [ref("country:BO")],
+            "identity_id": ref(BASE_SYNTHOFLORA),
+            "proposal_id": ref(prop_applied),
+            "selected_place_ids": [ref("country:BO"), ref("country:PE")],
         },
         record="application",
     )
     s.add(
-        "wcvp_apply",
-        "later",
-        {
-            "identity_id": ref(s.key("identity", "later")),
-            "proposal_id": ref(later),
-            "selected_place_ids": [ref("country:OM"), ref("country:VN")],
-        },
-        record="application",
+        "wcvp_propose",
+        "xylobryon-open",
+        {"identity_id": ref(BASE_XYLOBRYON), "version": "15"},
+        record="proposal",
     )
     s.add(
-        "identity_update",
-        "stale",
+        "profile_field_apply",
+        "synthoflora-origin",
         {
-            "identity_id": ref(s.key("identity", "stale")),
-            "scientific_name": "Golden enrichment stale",
-            "cultivar_name": "Golden renamed after confirmation",
+            "identity_id": ref(BASE_SYNTHOFLORA),
+            "version": "15",
+            "field": "origin_distribution",
+            "action": "apply",
+        },
+        record="op",
+    )
+    # Offline GBIF external taxon links (accepted + refreshed + synonym + failed refresh).
+    s.add(
+        "taxon_link",
+        "synthoflora-gbif",
+        {
+            "identity_id": ref(BASE_SYNTHOFLORA),
+            "external_id": "99000101",
+            "scientific_name": "Synthoflora longipetala Synth.",
+            "canonical_name": "Synthoflora longipetala",
+            "authorship": "Synth.",
+            "family": "Synthofloraceae",
+            "genus": "Synthoflora",
+        },
+        record="taxon",
+    )
+    s.add(
+        "taxon_refresh",
+        "synthoflora-gbif-refresh",
+        {
+            "identity_id": ref(BASE_SYNTHOFLORA),
+            "external_id": "99000101",
+            "scientific_name": "Synthoflora longipetala Synth. & Test.",
+            "canonical_name": "Synthoflora longipetala",
+            "authorship": "Synth. & Test.",
+            "family": "Synthofloraceae",
+            "genus": "Synthoflora",
         },
         record="op",
     )
     s.add(
-        "refused",
-        "stale-proposal",
+        "taxon_link",
+        "synonym-gbif",
         {
-            "kind": "wcvp_propose",
-            "error": "EnrichmentConflictError",
-            "payload": {"identity_id": ref(s.key("identity", "stale")), "version": "15"},
+            "identity_id": ref(synonym_id),
+            "external_id": "99000201",
+            "scientific_name": "Vetustiflora longipetala Old.",
+            "canonical_name": "Vetustiflora longipetala",
+            "authorship": "Old.",
+            "family": "Synthofloraceae",
+            "genus": "Vetustiflora",
+            "status": "SYNONYM",
+            "accepted": {
+                "key": "99000101",
+                "name": "Synthoflora longipetala Synth. & Test.",
+                "canonicalName": "Synthoflora longipetala",
+                "rank": "SPECIES",
+                "status": "ACCEPTED",
+            },
+        },
+        record="taxon",
+    )
+    # Synthetic offline occurrence density grid for the confirmed GBIF link.
+    s.add(
+        "occurrence_grid",
+        "synthoflora-grid",
+        {
+            "provider": "gbif",
+            "external_taxon_id": "99000101",
+            "taxon_scientific_name": "Synthoflora longipetala",
+            "points": [
+                (45.10, 11.20),
+                (45.12, 11.24),
+                (46.05, 11.12),
+                (-16.50, -68.15),
+                (-13.52, -71.97),
+            ],
         },
         record="op",
     )
-
-
-@scenario("identity-synonyms-external")
-def identity_synonyms_external(s: Scenario) -> None:
-    def gbif(local: str, name: str, external: str, family: str, **extra: Any) -> None:
-        genus = name.split()[0]
-        identity = s.add("identity", local, {"scientific_name": name})
+    # Enrichment source states (WFO linked, WCVP linked, GBIF linked, Wikidata linked, Wikipedia linked).
+    for local, identity, key, status, reason_code, reason, details in (
+        (
+            "wfo-linked",
+            BASE_SYNTHOFLORA,
+            "wfo",
+            "linked",
+            None,
+            None,
+            {"wfo_id": "wfo-0000001101"},
+        ),
+        (
+            "wcvp-linked",
+            BASE_SYNTHOFLORA,
+            "wcvp",
+            "linked",
+            None,
+            None,
+            {"external_id": "2001", "version": "15"},
+        ),
+        (
+            "gbif-linked",
+            BASE_SYNTHOFLORA,
+            "gbif",
+            "linked",
+            None,
+            None,
+            {"external_id": "99000101"},
+        ),
+        (
+            "wikidata-linked",
+            BASE_SYNTHOFLORA,
+            "wikidata",
+            "linked",
+            None,
+            None,
+            {
+                "qid": "Q99000101",
+                "scientific_name": "Synthoflora longipetala",
+                "sitelinks": {"en": "Synthoflora longipetala"},
+            },
+        ),
+        (
+            "wfo-not-found",
+            BASE_FICTIPHYLUM,
+            "wfo",
+            "not_found",
+            "wfo_not_found",
+            "No synthetic WFO record matched Fictiphylum microcarpon.",
+            None,
+        ),
+    ):
         s.add(
-            "taxon_link",
+            "enrichment_state",
             local,
             {
                 "identity_id": ref(identity),
-                "external_id": external,
-                "scientific_name": f"{name} Golden",
-                "canonical_name": name,
-                "authorship": "Golden",
-                "family": family,
-                "genus": genus,
-                **extra,
-            },
-            record="external_taxon",
-        )
-
-    gbif("accepted", "Rosmarinus eriocalyx", "G0001", "Lamiaceae")
-    gbif(
-        "synonym",
-        "Lycopersicon pimpinellifolium",
-        "G0002",
-        "Solanaceae",
-        status="SYNONYM",
-        accepted={"key": "G0003", "name": "Solanum pimpinellifolium L."},
-    )
-    gbif("doubtful", "Golden doubtfulname", "G0004", "Asteraceae", status="DOUBTFUL")
-    gbif("refreshed", "Thymus serpyllum", "G0005", "Lamiaceae")
-    gbif("refresh-failed", "Thymus vulgaris", "G0006", "Lamiaceae")
-    gbif("unlinked", "Mentha spicata", "G0007", "Lamiaceae")
-    for local, status, family in (
-        ("refreshed", 200, "Lamiaceae (revised)"),
-        ("refresh-failed", 503, "Lamiaceae"),
-    ):
-        name = "Thymus serpyllum" if local == "refreshed" else "Thymus vulgaris"
-        s.add(
-            "taxon_refresh",
-            local,
-            {
-                "identity_id": ref(s.key("identity", local)),
-                "provider_status": status,
-                "external_id": "G0005" if local == "refreshed" else "G0006",
-                "scientific_name": f"{name} Golden",
-                "canonical_name": name,
-                "authorship": "Golden",
-                "family": family,
-                "genus": "Thymus",
+                "source_key": key,
+                "status": status,
+                "reason_code": reason_code,
+                "reason": reason,
+                "details": details,
             },
             record="op",
         )
+    # Offline synthetic Wikipedia articles (species_articles, identity_articles, taxon_articles, taxon_summaries).
     s.add(
-        "taxon_unlink",
-        "unlinked",
+        "species_article",
+        "synthoflora-en",
         {
-            "identity_id": ref(s.key("identity", "unlinked")),
-            "removes": s.key("external_taxon", "unlinked"),
+            "identity_id": ref(BASE_SYNTHOFLORA),
+            "scientific_name": "Synthoflora longipetala",
+            "wikidata_item": "Q99000101",
+            "language": "en",
+            "page_id": 99000101,
+            "title": "Synthoflora longipetala",
+            "revision_id": 123456789,
+            "source_url": "https://en.wikipedia.example.invalid/wiki/Synthoflora_longipetala",
+            "lead": (
+                "Synthoflora longipetala is a synthetic reference species created exclusively "
+                "for Florabase automated testing and branch UAT verification."
+            ),
+            "sections": [
+                {
+                    "heading": "Description",
+                    "level": 2,
+                    "text": "Elongated synthetic petals and deeply veined foliage for UI testing.",
+                },
+                {
+                    "heading": "Cultivation",
+                    "level": 2,
+                    "text": "Thrives in deterministic PostgreSQL environments with zero network.",
+                },
+            ],
+        },
+        record="op",
+    )
+    s.add(
+        "taxon_article",
+        "family-synthofloraceae",
+        {
+            "wfo_id": "wfo-7000000110",
+            "scientific_name": "Synthofloraceae",
+            "language": "en",
+            "page_id": 99000010,
+            "title": "Synthofloraceae",
+            "revision_id": 123456700,
+            "source_url": "https://en.wikipedia.example.invalid/wiki/Synthofloraceae",
+            "lead": "Synthofloraceae is a synthetic botanical test family used in Florabase Golden.",
+            "sections": [
+                {
+                    "heading": "Taxonomy",
+                    "level": 2,
+                    "text": "Contains the synthetic genus Synthoflora for taxonomy explorer checks.",
+                }
+            ],
+            "summary_text": (
+                "Synthofloraceae is a synthetic botanical family populated for offline taxon "
+                "drawer and export verification."
+            ),
         },
         record="op",
     )
 
 
-@scenario("provenance-geography-hierarchy")
-def provenance_geography(s: Scenario) -> None:
-    region = s.add(
-        "place",
-        "region",
+@scenario("locations-and-geography")
+def locations_and_geography(s: Scenario) -> None:
+    wing = s.add(
+        "location",
+        "west-wing",
         {
-            "name": "Golden Alpine region",
-            "parent_id": ref("country:IT"),
+            "name": "Golden — West Climatized Experimental Conservatory Wing",
+            "parent_id": ref(BASE_ROOT_LOC),
+            "usage_scopes": ALL_SCOPES,
+        },
+    )
+    bay = s.add(
+        "location",
+        "bay-04",
+        {
+            "name": "Golden — Bay 04 High-Humidity Subtropical Mist Enclosure",
+            "parent_id": ref(wing),
+            "usage_scopes": ALL_SCOPES,
+        },
+    )
+    rack = s.add(
+        "location",
+        "rack-c",
+        {
+            "name": "Golden — Upper Stainless Rack C-12 Near South Glazing",
+            "parent_id": ref(bay),
+            "usage_scopes": ALL_SCOPES,
+        },
+    )
+    s.add(
+        "location",
+        "tray-deep",
+        {
+            "name": "Golden — Deep Nested Propagator Tray Level 5 Overflow-Check",
+            "parent_id": ref(rack),
+        },
+    )
+    s.add(
+        "location",
+        "seed-drawer",
+        {
+            "name": "Golden — Scope-Limited Seed-Only Cold Archive Drawer A-07",
+            "parent_id": ref(BASE_SHELF),
+            "usage_scopes": ["seed_lots"],
+        },
+    )
+    s.add(
+        "location",
+        "unused-root",
+        {
+            "name": "Golden — Unused Off-Site Cold Frame Root Enclosure",
+            "parent_id": None,
+        },
+    )
+    retired_loc = s.add(
+        "location",
+        "retired-frame",
+        {
+            "name": "Golden — Decommissioned Timber Cold Frame (Retired)",
+            "parent_id": ref(BASE_ROOT_LOC),
+        },
+    )
+    historical_plant = s.add(
+        "plant",
+        "retired-loc-dead",
+        {
+            "botanical_identity_id": ref(BASE_FICTIPHYLUM),
+            "label": "Golden — Historical Plant Remaining In Retired Frame",
+            "location_id": ref(retired_loc),
+            "collection_entry_date": day(date(2025, 4, 1)),
+        },
+    )
+    s.add(
+        "event",
+        "retired-loc-death",
+        {
+            "plant_id": ref(historical_plant),
+            "kind": "death",
+            "occurred_on": day(date(2025, 11, 12)),
+            "notes": "Synthetic winter freeze before retiring the timber cold frame.",
+        },
+    )
+    s.add("retire_location", "retire-frame", {"location_id": ref(retired_loc)}, record="op")
+    # Custom places nested under canonical countries, including a retired custom place.
+    jp_place = s.add(
+        "place",
+        "jp-subalpine",
+        {
+            "name": "Golden — Synthetic Honshu Subalpine Volcanic Terrace",
+            "parent_id": ref("country:JP"),
             "place_type": "other_named_area",
         },
     )
-    town = s.add(
+    retired_place = s.add(
         "place",
-        "town",
-        {"name": "Golden Alpine town", "parent_id": ref(region), "place_type": "city_town"},
-    )
-    valley = s.add(
-        "place",
-        "valley",
-        {"name": "Golden Hidden valley", "parent_id": ref(town), "place_type": "locality"},
-    )
-    other = s.add(
-        "place",
-        "brazil",
-        {"name": "Golden Serra locality", "parent_id": ref("country:BR"), "place_type": "locality"},
-    )
-    retired = s.add(
-        "place",
-        "retired",
+        "retired-cl",
         {
-            "name": "Golden renamed former locality",
-            "parent_id": ref(region),
+            "name": "Golden — Retired Synthetic Patagonian Coastal Ridge",
+            "parent_id": ref("country:CL"),
             "place_type": "locality",
         },
     )
-    sites = {
-        "valley": (valley, "46.500001", "11.350000", "5"),
-        "town": (town, "46.498765", "11.354321", None),
-        "brazil": (other, "-22.900000", "-43.200000", "1000"),
-        "retired": (retired, "46.111111", "11.111111", "50000"),
-        "place-only": (region, None, None, None),
-    }
-    for local, (place, latitude, longitude, accuracy) in sites.items():
-        s.add(
-            "site",
-            local,
-            {
-                "name": f"Golden site {local} (fabricated)",
-                "geographic_place_id": ref(place),
-                "latitude": latitude,
-                "longitude": longitude,
-                "coordinate_accuracy_m": accuracy,
-                "notes": NOTE,
-            },
-        )
-    # Distinct provenance on one species: the same plant name must not merge these records.
-    for index, (local, fields) in enumerate(
-        (
-            ("site-coordinates", {"provenance_site_id": ref(s.key("site", "valley"))}),
-            ("site-southern", {"provenance_site_id": ref(s.key("site", "brazil"))}),
-            ("place-only", {"material_provenance_place_id": ref(valley)}),
-            ("country-only", {"material_provenance_place_id": ref("country:GR")}),
-            ("continent-only", {"material_provenance_place_id": ref("country:150")}),
-            ("site-retired-place", {"provenance_site_id": ref(s.key("site", "retired"))}),
-            ("site-without-coordinates", {"provenance_site_id": ref(s.key("site", "place-only"))}),
-        )
-    ):
-        s.add(
-            "seed",
-            local,
-            {
-                "botanical_identity_id": ref(catalogue_key(index)),
-                "label": f"Golden — provenance {local}",
-                "source_kind": "self_collected",
-                "acquisition_date": ago(s, 200 + index),
-                "quantity": seeds(30 + index),
-                **fields,
-            },
-        )
     s.add(
-        "plant",
-        "site-plant",
+        "site",
+        "pole",
         {
-            "botanical_identity_id": ref(catalogue_key(8)),
-            "label": "Golden — direct plant from a mapped site",
-            "direct_origin_kind": "other",
-            "direct_origin_detail": "Golden fictitious rescue",
-            "provenance_site_id": ref(s.key("site", "town")),
+            "name": "Golden — Fabricated North Pole Boundary Station",
+            "geographic_place_id": ref(jp_place),
+            "latitude": "90.000000",
+            "longitude": "0.000000",
+            "coordinate_accuracy_m": "100",
+            "notes": NOTE,
         },
     )
     s.add(
-        "group",
-        "place-group",
+        "site",
+        "antimeridian",
         {
-            "botanical_identity_id": ref(catalogue_key(9)),
-            "label": "Golden — direct group from a named place",
-            "direct_origin_kind": "gift_exchange",
-            "material_provenance_place_id": ref(other),
-            "quantity": group_count(4),
+            "name": "Golden — Fabricated Antimeridian Edge Station",
+            "geographic_place_id": ref(retired_place),
+            "latitude": "-41.250000",
+            "longitude": "-180.000000",
+            "coordinate_accuracy_m": "50",
+            "notes": NOTE,
         },
     )
-    # Retired with history: the place stays readable through the site and lot that used it.
-    s.add("retire_place", "retired", {"place_id": ref(retired)}, record="op")
+    s.add(
+        "site",
+        "null-island",
+        {
+            "name": "Golden — Fabricated Null Island Origin Station",
+            "geographic_place_id": ref(BASE_PLACE),
+            "latitude": "0.000000",
+            "longitude": "0.000000",
+            "notes": NOTE,
+        },
+    )
+    s.add(
+        "site",
+        "no-coords",
+        {
+            "name": "Golden — Coordinate-Less Historical Herbarium Locality",
+            "geographic_place_id": ref(BASE_PLACE),
+            "notes": "Synthetic site deliberately without latitude or longitude.",
+        },
+    )
+    s.add("retire_place", "retire-cl", {"place_id": ref(retired_place)}, record="op")
 
 
-@scenario("sourcing-acquisition-lineage")
-def sourcing_lineage(s: Scenario) -> None:
-    suppliers = {
-        "nursery": ("Golden — Vivaio Alpino", "nursery"),
-        "online": ("Golden — Online seed house", "seller"),
-        "swap": ("Golden — Seed swap circle", "exchange"),
-        "friend": ("Golden — Fictitious friend", "person"),
-        "market": ("Golden — Town market", "supermarket"),
-        "closed": ("Golden — Closed-down seller", "seller"),
-        "unused": ("Golden — Retired before any purchase", "other"),
-    }
-    for local, (name, kind) in suppliers.items():
-        s.add(
-            "supplier",
-            local,
-            {
-                "name": name,
-                "kind": kind,
-                "notes": NOTE,
-            },
-        )
-    orders: tuple[tuple[str, str | None, Any, str | None, str | None], ...] = (
-        ("spring-big", "online", ago(s, 400), "128.40", "EUR"),
-        ("autumn", "online", ago(s, 200), "18.90", "EUR"),
-        ("usd", "nursery", month(2025, 11), "9.99", "USD"),
-        ("gbp-year", "market", year(2023), "3.00", "GBP"),
-        ("free-swap", "swap", ago(s, 120), "0", "EUR"),
-        ("no-price", "friend", ago(s, 90), None, None),
-        ("closed-before", "closed", ago(s, 800), "45.00", "EUR"),
-        ("empty", "nursery", ago(s, 15), "12.00", "EUR"),
-        ("anonymous", None, None, "7.77", "EUR"),
-        ("expensive", "online", ago(s, 60), "99999.99", "JPY"),
-    )
-    for local, supplier, when, price, currency in orders:
-        s.add(
-            "order",
-            local,
-            {
-                "supplier_id": ref(s.key("supplier", supplier)) if supplier else None,
-                "ordered_on": when,
-                "order_reference": f"Golden {local}",
-                "total_price": price,
-                "currency": currency,
-                "notes": NOTE,
-            },
-        )
-    packets = (
-        ("spring-1", "spring-big", "online", 10),
-        ("spring-2", "spring-big", "online", 11),
-        ("spring-3", "spring-big", "online", 12),
-        ("autumn-1", "autumn", "online", 13),
-        ("usd-1", "usd", "nursery", 14),
-        ("swap-1", "free-swap", "swap", 15),
-        ("closed-1", "closed-before", "closed", 16),
-        ("anonymous-1", "anonymous", None, 17),
-    )
-    for local, order, supplier, species in packets:
-        s.add(
-            "seed",
-            local,
-            {
-                "botanical_identity_id": ref(catalogue_key(species)),
-                "label": f"Golden — packet {local}",
-                "source_kind": "purchased",
-                "supplier_id": ref(s.key("supplier", supplier)) if supplier else None,
-                "order_id": ref(s.key("order", order)),
-                "quantity": seeds(25 + species),
-                "expected_viability_until": year(2030),
-            },
-        )
-    s.add(
-        "seed",
-        "fruit",
+@scenario("suppliers-orders-and-acquisitions")
+def suppliers_orders_and_acquisitions(s: Scenario) -> None:
+    exchange = s.add(
+        "supplier",
+        "exchange-society",
         {
-            "botanical_identity_id": ref(catalogue_key(18)),
-            "label": "Golden — seed saved from a bought fruit",
-            "source_kind": "purchased_fruit",
-            "supplier_id": ref(s.key("supplier", "market")),
-            "harvest_date": ago(s, 70),
-            "quantity": seeds(12, approximate=True),
+            "name": "Golden — International Synthetic Seed Exchange & Index Seminum Society",
+            "kind": "exchange",
+            "geographic_place_id": ref("country:DE"),
+            "notes": NOTE,
+        },
+    )
+    garden = s.add(
+        "supplier",
+        "botanical-garden",
+        {
+            "name": "Golden — University Synthetic Botanical Nursery & Living Archive",
+            "kind": "nursery",
+            "geographic_place_id": ref("country:JP"),
+            "notes": NOTE,
         },
     )
     s.add(
-        "seed",
-        "other-detail",
+        "supplier",
+        "supermarket-source",
         {
-            "botanical_identity_id": ref(catalogue_key(19)),
-            "label": "Golden — found in a fictitious drawer",
-            "source_kind": "other",
-            "source_detail": "Golden fictitious drawer",
+            "name": "Golden — Synthetic Alpine Regional Produce & Seed Market",
+            "kind": "supermarket",
+            "geographic_place_id": ref("country:IT"),
+            "notes": NOTE,
         },
     )
     s.add(
-        "plant",
-        "bought-direct",
+        "supplier",
+        "individual-grower",
         {
-            "botanical_identity_id": ref(catalogue_key(20)),
-            "label": "Golden — potted plant bought directly",
-            "direct_origin_kind": "purchased",
-            "supplier_id": ref(s.key("supplier", "nursery")),
-            "collection_entry_date": ago(s, 300),
+            "name": "Golden — Dr. Aurelia Verificata-Longsurname (Private Breeder)",
+            "kind": "person",
+            "geographic_place_id": ref("country:FR"),
+            "notes": NOTE,
         },
     )
     s.add(
-        "group",
-        "bought-tray",
+        "supplier",
+        "other-source",
         {
-            "botanical_identity_id": ref(catalogue_key(21)),
-            "label": "Golden — tray bought directly",
-            "direct_origin_kind": "purchased",
-            "supplier_id": ref(s.key("supplier", "market")),
-            "quantity": group_count(6),
+            "name": "Golden — Municipal Synthetic Arboretum Surplus Distribution",
+            "kind": "other",
+            "notes": NOTE,
         },
     )
-    for local in ("closed", "unused"):
-        s.add("retire_supplier", local, {"supplier_id": ref(s.key("supplier", local))}, record="op")
+    retired = s.add(
+        "supplier",
+        "closed-nursery",
+        {
+            "name": "Golden — Closed-Down Historical Alpine Seed House (Retired)",
+            "kind": "seller",
+            "notes": NOTE,
+        },
+    )
+    # Orders across currencies, shipping cost, partial dates, zero/high/missing prices, empty & unknown supplier.
+    order_eur = s.add(
+        "order",
+        "eur-with-shipping",
+        {
+            "supplier_id": ref(BASE_SUPPLIER),
+            "order_reference": "SYN-ORD-2026-0001-LONG-REF",
+            "ordered_on": day(date(2026, 2, 14)),
+            "currency": "EUR",
+            "total_price": "84.50",
+            "shipping_cost": "12.90",
+            "notes": "Synthetic spring order with explicit shipping cost.",
+        },
+    )
+    s.add(
+        "order",
+        "exchange-zero",
+        {
+            "supplier_id": ref(exchange),
+            "order_reference": "SYN-EXCH-2026-ZERO",
+            "ordered_on": month(2026, 3),
+            "currency": "EUR",
+            "total_price": "0.00",
+            "shipping_cost": "0.00",
+            "notes": "Zero-cost seed exchange dispatch.",
+        },
+    )
+    s.add(
+        "order",
+        "jpy-high-price",
+        {
+            "supplier_id": ref(garden),
+            "order_reference": "SYN-JP-2025-HIGH",
+            "ordered_on": year(2025),
+            "currency": "JPY",
+            "total_price": "185000",
+            "shipping_cost": "4200",
+            "notes": "Synthetic high-value international botanical garden transfer.",
+        },
+    )
+    s.add(
+        "order",
+        "unknown-supplier-empty",
+        {
+            "supplier_id": None,
+            "order_reference": "SYN-UNK-EMPTY-004",
+            "ordered_on": day(date(2026, 1, 20)),
+            "notes": "Order with unknown supplier, missing price, and zero linked packets.",
+        },
+    )
+    s.add(
+        "order",
+        "retired-supplier-order",
+        {
+            "supplier_id": ref(retired),
+            "order_reference": "SYN-RET-2024-099",
+            "ordered_on": day(date(2024, 11, 5)),
+            "currency": "USD",
+            "total_price": "42.00",
+            "notes": "Historical order retained after supplier retirement.",
+        },
+    )
+    s.add("retire_supplier", "retire-closed", {"supplier_id": ref(retired)}, record="op")
     s.add(
         "refused",
-        "retired-supplier-unusable",
+        "order-at-retired-supplier",
         {
             "kind": "order",
             "error": "OrderError",
             "payload": {
-                "supplier_id": ref(s.key("supplier", "closed")),
-                "order_reference": "Golden refused order at a closed seller",
+                "supplier_id": ref(retired),
+                "order_reference": "SYN-REFUSED-RET",
+                "ordered_on": day(date(2026, 5, 1)),
             },
         },
         record="op",
     )
-
-
-@scenario("seed-collection-produced")
-def seed_collection_produced(s: Scenario) -> None:
-    identity = ref(catalogue_key(22))
-    mother = s.add(
-        "plant",
-        "mother",
+    # Acquisitions: auto-allocated sequence numbers (populates accession_sequences), manual override,
+    # all 4 ITF2 provenance types (W, Z, G, U), multi-material bundle + empty unlinked acquisition.
+    acq_wild = s.add(
+        "acquisition",
+        "wild-expedition",
         {
-            "botanical_identity_id": identity,
-            "label": "Golden — generation 0 mother plant",
-            "direct_origin_kind": "purchased",
+            "provenance_type": "W",
+            "received_on": day(date(2026, 4, 10)),
+            "collector": "Dr. Synthetica Montanari-Verificata",
+            "collector_number": "SMV-2026-0410-A",
+            "permit_reference": "SYN-PERMIT-ALP-2026-8841",
+            "notes": "Synthetic wild-collected alpine bundle auto-allocated via SYN-{year}-{seq:04}.",
         },
     )
-    stand = s.add(
-        "group",
-        "stand",
+    acq_ex_wild = s.add(
+        "acquisition",
+        "grown-from-wild",
         {
-            "botanical_identity_id": identity,
-            "label": "Golden — generation 0 stand",
-            "direct_origin_kind": "unknown",
-            "quantity": group_count(15),
+            "provenance_type": "Z",
+            "received_on": month(2026, 5),
+            "collector": "Synthetic Index Seminum Committee",
+            "collector_number": "SISC-Z-2026-19",
+            "notes": "Second-generation material grown from wild-origin synthetic stock.",
         },
     )
-    first = s.add(
+    acq_garden = s.add(
+        "acquisition",
+        "nursery-bundle",
+        {
+            "accession_number": "MANUAL-SYN-2026-OVERRIDE",
+            "provenance_type": "G",
+            "received_on": day(date(2026, 2, 18)),
+            "collector": "Consolidated Synthetic Propagators",
+            "notes": "Manual accession override linking mixed seed, plant and cutting arrivals.",
+        },
+    )
+    s.add(
+        "acquisition",
+        "empty-unknown",
+        {
+            "provenance_type": "U",
+            "received_on": year(2026),
+            "notes": "Unlinked acquisition with unknown provenance (covers empty-acquisition UI/pack).",
+        },
+    )
+    # Link initial seed & plant material directly to these acquisitions + orders.
+    wild_seed = s.add(
         "seed",
-        "from-plant",
+        "wild-bundle-seed",
         {
-            "botanical_identity_id": identity,
-            "label": "Golden — generation 1 lot from one plant",
-            "source_kind": "collection_produced",
-            "producer_plant_id": ref(mother),
-            "harvest_date": ago(s, 500),
-            "quantity": seeds(40),
+            "botanical_identity_id": ref(BASE_PSEUDOCARPA),
+            "label": "Golden — Wild-Collected Alpine Pseudocarpa Seed Packet",
+            "source_kind": "self_collected",
+            "acquisition_date": day(date(2026, 4, 10)),
+            "quantity": seeds(120),
+            "location_id": ref(BASE_SHELF),
+            "provenance_site_id": ref(BASE_SITE),
+            "acquisition_id": ref(acq_wild),
         },
     )
     s.add(
         "seed",
-        "from-group",
+        "nursery-order-seed-1",
         {
-            "botanical_identity_id": identity,
-            "label": "Golden — generation 1 lot from a stand",
-            "source_kind": "collection_produced",
-            "producer_plant_group_id": ref(stand),
-            "harvest_date": month(2025, 8),
-            "quantity": weight("3.5", "g"),
+            "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+            "label": "Golden — Order Packet 01 Synthoflora Longipetala Batch",
+            "source_kind": "purchased",
+            "supplier_id": ref(BASE_SUPPLIER),
+            "order_id": ref(order_eur),
+            "acquisition_date": day(date(2026, 2, 18)),
+            "quantity": seeds(200),
+            "location_id": ref(BASE_SHELF),
+            "acquisition_id": ref(acq_garden),
         },
     )
-    sowing = s.add(
-        "sow_transition",
-        "second-generation",
+    s.add(
+        "seed",
+        "nursery-order-seed-2",
         {
-            "seed_lot_id": ref(first),
-            "sowing": {"label": "Golden — generation 1 sowing", "quantity": seeds(10)},
+            "botanical_identity_id": ref(BASE_XYLOBRYON),
+            "label": "Golden — Order Packet 02 Xylobryon Quadrifoliolatum Batch",
+            "source_kind": "purchased",
+            "supplier_id": ref(BASE_SUPPLIER),
+            "order_id": ref(order_eur),
+            "acquisition_date": day(date(2026, 2, 18)),
+            "quantity": weight("1.75", "g"),
+            "location_id": ref(BASE_SHELF),
+            "acquisition_id": ref(acq_ex_wild),
+        },
+    )
+    # Direct purchased plant linked to the nursery bundle acquisition (multi-kind acquisition).
+    s.add(
+        "plant",
+        "nursery-direct-plant",
+        {
+            "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+            "label": "Golden — Direct Purchased Mother Specimen Synthoflora-01",
+            "direct_origin_kind": "purchased",
+            "supplier_id": ref(BASE_SUPPLIER),
+            "collection_entry_date": day(date(2026, 2, 18)),
+            "location_id": ref(BASE_BENCH),
+            "acquisition_id": ref(acq_garden),
+        },
+    )
+    # Keep a reference check that wild_seed exists and is linked.
+    _ = wild_seed
+
+
+@scenario("seed-lots-and-sowings")
+def seed_lots_and_sowings(s: Scenario) -> None:
+    drawer = "location:locations-and-geography/seed-drawer"
+    unknown = s.add(
+        "seed",
+        "unknown-qty",
+        {
+            "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+            "label": "Golden — Seed Lot Unknown Quantity No Location",
+            "source_kind": "purchased",
+            "acquisition_date": year(2025),
+            "notes": "Purchase outside an order, unknown quantity, no storage location.",
+        },
+    )
+    approx = s.add(
+        "seed",
+        "approx-qty",
+        {
+            "botanical_identity_id": ref(BASE_XYLOBRYON),
+            "label": "Golden — Seed Lot Approximate Count With Expired Viability",
+            "source_kind": "gift_exchange",
+            "acquisition_date": month(2024, 10),
+            "quantity": seeds(45, approximate=True),
+            "expected_viability_until": day(date(2025, 12, 31)),
+            "location_id": ref(drawer),
+        },
+    )
+    mg_lot = s.add(
+        "seed",
+        "milligram-dust",
+        {
+            "botanical_identity_id": ref(BASE_FICTIPHYLUM),
+            "label": "Golden — Fine Dust Seed Lot Measured In Milligrams",
+            "source_kind": "purchased",
+            "acquisition_date": day(date(2026, 1, 12)),
+            "quantity": weight("250", "mg"),
+            "location_id": ref(drawer),
+        },
+    )
+    s.add(
+        "seed",
+        "discarded-lot",
+        {
+            "botanical_identity_id": ref(BASE_PSEUDOCARPA),
+            "label": "Golden — Seed Lot Discarded After Mold Check",
+            "lifecycle": "discarded",
+            "quantity": seeds(18),
+            "location_id": ref(BASE_SHELF),
+        },
+    )
+    s.add(
+        "seed",
+        "lost-lot",
+        {
+            "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+            "label": "Golden — Seed Lot Lost During Winter Bench Reorganization",
+            "lifecycle": "lost",
+            "notes": "Stored until synthetic inventory audit.",
+        },
+    )
+    exact_source = s.add(
+        "seed",
+        "exact-transition-source",
+        {
+            "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+            "label": "Golden — Exact 100-Seed Lot For Partial And Reversed Sowings",
+            "source_kind": "self_collected",
+            "acquisition_date": day(date(2026, 3, 1)),
+            "quantity": seeds(100),
+            "location_id": ref(BASE_SHELF),
+        },
+    )
+    use_all_source = s.add(
+        "seed",
+        "use-all-source",
+        {
+            "botanical_identity_id": ref(BASE_XYLOBRYON),
+            "label": "Golden — Exact 25-Seed Lot Exhausted By Use-All Sowing",
+            "source_kind": "self_collected",
+            "acquisition_date": day(date(2026, 3, 2)),
+            "quantity": seeds(25),
+            "location_id": ref(BASE_SHELF),
+        },
+    )
+    # Partial transition, reversed transition restoring stock, and use-all transition exhausting stock.
+    sowing_partial = s.add(
+        "sow_transition",
+        "partial",
+        {
+            "seed_lot_id": ref(exact_source),
             "source_adjustment": {"mode": "partial"},
+            "sowing": {
+                "label": "Golden — Partial 30-Seed Sowing With Germination Curve",
+                "sowing_date": day(date(2026, 4, 1)),
+                "quantity": seeds(30),
+                "location_id": ref(BASE_BENCH),
+                "pretreatment": "42 days cold moist stratification at 4 C",
+                "substrate": "50% pumice, 30% coir, 20% sharp grit",
+                "method_container": "7x7 cm deep square propagation pot",
+                "temperature_min_c": "-2.0",
+                "temperature_max_c": "18.5",
+                "germinated_count": 21,
+            },
         },
         record="sowing",
     )
-    child = s.add(
-        "plant_from_sowing",
-        "second-generation",
+    sowing_reversed = s.add(
+        "sow_transition",
+        "to-reverse",
         {
-            "sowing_id": ref(sowing),
-            "resulting_sowing_lifecycle": "completed",
-            "plant": {
-                "botanical_identity_id": identity,
-                "label": "Golden — generation 2 plant",
+            "seed_lot_id": ref(exact_source),
+            "source_adjustment": {"mode": "partial"},
+            "sowing": {
+                "label": "Golden — Reversed Sowing Restoring 15 Seeds To Packet",
+                "sowing_date": day(date(2026, 4, 5)),
+                "quantity": seeds(15),
+                "location_id": ref(BASE_BENCH),
             },
         },
-        record="plant",
-    )
-    harvest = s.add(
-        "harvest",
-        "second-generation",
-        {
-            "plant_id": ref(child),
-            "label": "Golden — generation 2 seed harvest",
-            "occurred_on": ago(s, 120),
-            "items": [{"material_kind": "seed", "quantity": items(50)}],
-        },
-    )
-    stored = s.add(
-        "inventory",
-        "second-generation",
-        {"item_id": ref("item:" + harvest), "state": "active", "quantity": items(50)},
+        record="sowing",
     )
     s.add(
-        "conversion",
-        "third-generation",
-        {
-            "inventory_id": ref(stored),
-            "mode": "use_all",
-            "label": "Golden — generation 3 lot converted from stored seed",
-            "quantity": seeds(50),
-        },
-    )
-    s.add(
-        "refused",
-        "two-producers",
-        {
-            "kind": "seed",
-            "error": "ValidationError",
-            "payload": {
-                "botanical_identity_id": identity,
-                "label": "Golden — refused with two producers",
-                "source_kind": "collection_produced",
-                "producer_plant_id": ref(mother),
-                "producer_plant_group_id": ref(stand),
-            },
-        },
+        "propagation_reverse",
+        "reverse-sowing",
+        {"result_type": "sowing", "result_id": ref(sowing_reversed)},
         record="op",
     )
-
-
-@scenario("sowing-attempts-outcomes")
-def sowing_attempts(s: Scenario) -> None:
-    identity = ref(catalogue_key(24))
-    lot = s.add(
-        "seed",
-        "source",
+    sowing_use_all = s.add(
+        "sow_transition",
+        "use-all",
         {
-            "botanical_identity_id": identity,
-            "label": "Golden — packet with repeated attempts",
-            "quantity": seeds(100),
-            "acquisition_date": ago(s, 400),
+            "seed_lot_id": ref(use_all_source),
+            "source_adjustment": {"mode": "use_all"},
+            "sowing": {
+                "label": "Golden — Use-All Sowing Exhausting Xylobryon Packet",
+                "sowing_date": day(date(2026, 4, 10)),
+                "quantity": seeds(25),
+                "location_id": ref(BASE_BENCH),
+                "germinated_count": 14,
+            },
+        },
+        record="sowing",
+    )
+    # Dated germination observations + refused observation-before-sowing + refused over-sowing.
+    s.add(
+        "observation",
+        "germ-day-14",
+        {
+            "sowing_id": ref(sowing_partial),
+            "observed_on": "2026-04-15",
+            "newly_germinated_count": 9,
         },
     )
-    attempts: tuple[tuple[str, Payload], ...] = (
-        ("failed-cold", {"lifecycle": "failed", "germinated_count": 0, "pretreatment": "None"}),
-        (
-            "failed-damp",
-            {"lifecycle": "failed", "germinated_count": 1, "substrate": "Golden damp peat"},
-        ),
-        ("abandoned-mould", {"lifecycle": "abandoned", "environment": "Golden mouldy propagator"}),
-        (
-            "stratified",
-            {
-                "pretreatment": "Golden cold stratification",
-                "method_container": "Golden 9 cm pot",
-                "temperature_min_c": "4",
-                "temperature_max_c": "6.5",
-                "germinated_count": 18,
-                "lifecycle": "completed",
-            },
-        ),
+    s.add(
+        "observation",
+        "germ-day-28",
+        {
+            "sowing_id": ref(sowing_partial),
+            "observed_on": "2026-04-29",
+            "newly_germinated_count": 12,
+        },
     )
-    for index, (local, fields) in enumerate(attempts):
-        s.add(
-            "sow_transition",
-            local,
-            {
-                "seed_lot_id": ref(lot),
-                "sowing": {
-                    "label": f"Golden — attempt {local}",
-                    "quantity": seeds(20),
-                    "sowing_date": ago(s, 300 - index * 40),
-                    **fields,
-                },
-                "source_adjustment": {"mode": "partial"},
-            },
-            record="sowing",
-        )
-    curve = s.key("sowing", "stratified")
-    for index, (offset, count) in enumerate(((-170, 0), (-160, 3), (-150, 9), (-140, 6))):
-        s.add(
-            "observation",
-            f"curve-{index}",
-            {
-                "sowing_id": ref(curve),
-                "observed_on": s.relative(offset),
-                "newly_germinated_count": count,
-            },
-        )
     s.add(
         "refused",
-        "before-sowing",
+        "obs-before-sowing",
         {
             "kind": "observation",
             "error": "GerminationConflictError",
             "payload": {
-                "sowing_id": ref(curve),
-                "observed_on": s.relative(-399),
-                "newly_germinated_count": 1,
+                "sowing_id": ref(sowing_partial),
+                "observed_on": "2026-03-20",
+                "newly_germinated_count": 2,
             },
         },
         record="op",
     )
     s.add(
         "refused",
-        "exceed-stock",
+        "over-sow-exact",
         {
             "kind": "sow_transition",
             "error": "PropagationConflictError",
             "payload": {
-                "seed_lot_id": ref(lot),
-                "sowing": {"label": "Golden — refused over-sowing", "quantity": seeds(5000)},
+                "seed_lot_id": ref(exact_source),
                 "source_adjustment": {"mode": "partial"},
+                "sowing": {
+                    "label": "Golden — Refused Over-Sowing",
+                    "sowing_date": day(date(2026, 5, 1)),
+                    "quantity": seeds(500),
+                },
             },
         },
         record="op",
     )
-
-
-@scenario("plant-group-transitions")
-def plant_group_transitions(s: Scenario) -> None:
-    identity = ref(catalogue_key(25))
-    lot = s.add(
-        "seed",
-        "source",
+    # Additional sowing outcomes: unknown germination, zero/failed, abandoned, approx-over-sown, equal temps.
+    s.add(
+        "sowing",
+        "unknown-germ",
         {
-            "botanical_identity_id": identity,
-            "label": "Golden — transition source",
-            "quantity": seeds(80),
+            "seed_lot_id": ref(unknown),
+            "label": "Golden — Active Sowing With Unknown Germination",
+            "sowing_date": month(2026, 6),
+            "location_id": ref(BASE_BENCH),
+            "temperature_min_c": "20.0",
+            "temperature_max_c": "20.0",
         },
     )
-    sowing = s.add(
-        "sow_transition",
-        "active",
+    s.add(
+        "sowing",
+        "zero-failed",
         {
-            "seed_lot_id": ref(lot),
-            "sowing": {
-                "label": "Golden — transition sowing",
-                "quantity": seeds(40),
-                "germinated_count": 30,
-            },
-            "source_adjustment": {"mode": "partial"},
+            "seed_lot_id": ref(approx),
+            "label": "Golden — Failed Sowing With Zero Germination",
+            "sowing_date": year(2026),
+            "lifecycle": "failed",
+            "germinated_count": 0,
+            "notes": "Expired viability synthetic test lot produced zero seedlings.",
         },
-        record="sowing",
     )
-    kept = s.add(
-        "group_from_sowing",
-        "kept",
+    s.add(
+        "sowing",
+        "abandoned-germinated-over-approx",
         {
-            "sowing_id": ref(sowing),
-            "resulting_sowing_lifecycle": "active",
-            "plant_group": {
-                "botanical_identity_id": identity,
-                "label": "Golden — seedlings tray",
-                "quantity": group_count(20),
-            },
+            "seed_lot_id": ref(mg_lot),
+            "label": "Golden — Abandoned Sowing With Approximate Quantity Exceeded",
+            "sowing_date": day(date(2026, 3, 15)),
+            "quantity": seeds(10, approximate=True),
+            "germinated_count": 13,
+            "lifecycle": "abandoned",
+            "notes": "Approximate packet yielded more seedlings than estimated before abandonment.",
         },
-        record="group",
     )
-    undone = s.add(
+    # Establish a Plant and a PlantGroup from sowings.
+    s.add(
         "plant_from_sowing",
-        "undone",
+        "seedling-01",
         {
-            "sowing_id": ref(sowing),
+            "sowing_id": ref(sowing_partial),
+            "plant": {
+                "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+                "label": "Golden — Potted Individual Seedling From Partial Sowing",
+                "collection_entry_date": day(date(2026, 6, 1)),
+                "location_id": ref(BASE_BENCH),
+            },
             "resulting_sowing_lifecycle": "active",
-            "plant": {"botanical_identity_id": identity, "label": "Golden — reversed plant"},
         },
         record="plant",
     )
     s.add(
-        "propagation_reverse",
-        "undone",
-        {"result_type": "plant", "result_id": ref(undone)},
-        record="op",
-    )
-    for index in range(6):
-        s.add(
-            "extract",
-            f"pricked-{index}",
-            {
-                "plant_group_id": ref(kept),
-                "label": f"Golden — pricked out seedling {index}",
-                "collection_entry_date": ago(s, 90 - index),
-            },
-            record="plant",
-        )
-    back = s.key("plant", "pricked-5")
-    s.add("reintegrate", "pricked-5", {"plant_id": ref(back)}, record="event")
-    s.add(
-        "refused",
-        "historical-plant-cannot-die",
+        "group_from_sowing",
+        "seedling-tray",
         {
-            "kind": "event",
-            "error": "EventDomainConflictError",
-            "payload": {"plant_id": ref(back), "kind": "death"},
+            "sowing_id": ref(sowing_use_all),
+            "plant_group": {
+                "botanical_identity_id": ref(BASE_XYLOBRYON),
+                "label": "Golden — Community Tray Of 12 Xylobryon Seedlings",
+                "collection_entry_date": day(date(2026, 6, 10)),
+                "quantity": group_count(12),
+                "location_id": ref(BASE_BENCH),
+            },
+            "resulting_sowing_lifecycle": "completed",
+        },
+        record="group",
+    )
+
+
+@scenario("cuttings-and-vegetative-propagation")
+def cuttings_and_vegetative_propagation(s: Scenario) -> None:
+    mother = "plant:suppliers-orders-and-acquisitions/nursery-direct-plant"
+    acq_garden = "acquisition:suppliers-orders-and-acquisitions/nursery-bundle"
+    acq_wild = "acquisition:suppliers-orders-and-acquisitions/wild-expedition"
+    bay = "location:locations-and-geography/bay-04"
+
+    # 1. Active cutting lot taken from mother plant (2-generation cutting ancestry!).
+    stem_lot = s.add(
+        "cutting_lot",
+        "stem-from-mother",
+        {
+            "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+            "source_kind": "collection_produced",
+            "mother_plant_id": ref(mother),
+            "material_type": "stem_cutting",
+            "label": "Golden — Semi-Hardwood Stem Cuttings From Mother Specimen Synthoflora-01",
+            "taken_on": day(date(2026, 5, 10)),
+            "initial_quantity": cutting_qty(12),
+            "location_id": ref(bay),
+            "notes": "Taken cleanly from vigorous lateral shoots for clonal lineage tests.",
+        },
+    )
+    # 2. Cutting lot received via nursery acquisition bundle (leaf cuttings).
+    leaf_lot = s.add(
+        "cutting_lot",
+        "leaf-purchased",
+        {
+            "botanical_identity_id": ref(BASE_FICTIPHYLUM),
+            "material_type": "leaf_cutting",
+            "source_kind": "purchased",
+            "supplier_id": ref(BASE_SUPPLIER),
+            "acquisition_id": ref(acq_garden),
+            "label": "Golden — Purchased Leaf-Cutting Bundle Of Fictiphylum Microcarpon",
+            "taken_on": day(date(2026, 2, 18)),
+            "initial_quantity": cutting_qty(8, approximate=True),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+    # 3. Wild-collected root-cutting lot linked to wild acquisition.
+    rhizome_lot = s.add(
+        "cutting_lot",
+        "wild-rhizome",
+        {
+            "botanical_identity_id": ref(BASE_PSEUDOCARPA),
+            "material_type": "root_cutting",
+            "source_kind": "self_collected",
+            "provenance_site_id": ref(BASE_SITE),
+            "acquisition_id": ref(acq_wild),
+            "label": "Golden — Wild-Collected Alpine Pseudocarpa Root Cutting Segments",
+            "taken_on": day(date(2026, 4, 10)),
+            "initial_quantity": cutting_qty(4),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+    # 4. Discarded root-cutting lot (lifecycle coverage).
+    discarded_lot = s.add(
+        "cutting_lot",
+        "root-discarded",
+        {
+            "botanical_identity_id": ref(BASE_XYLOBRYON),
+            "material_type": "root_cutting",
+            "source_kind": "gift_exchange",
+            "label": "Golden — Root Cuttings Discarded After Dehydration",
+            "taken_on": month(2026, 3),
+            "initial_quantity": cutting_qty(6),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+    s.add(
+        "cutting_lot_update",
+        "discard-root-lot",
+        {
+            "lot_id": ref(discarded_lot),
+            "lifecycle": "discarded",
+            "quantity": cutting_qty(6),
         },
         record="op",
     )
-    gifted = s.add(
-        "group",
-        "gifted",
+    # 5. Lost stem-cutting lot (lifecycle coverage).
+    lost_lot = s.add(
+        "cutting_lot",
+        "division-lost",
         {
-            "botanical_identity_id": identity,
-            "label": "Golden — group transferred away",
-            "direct_origin_kind": "unknown",
-            "quantity": group_count(5, approximate=True),
+            "botanical_identity_id": ref(BASE_FICTIPHYLUM),
+            "material_type": "stem_cutting",
+            "source_kind": "other",
+            "source_detail": "Synthetic bench swap",
+            "label": "Golden — Stem Cutting Lot Misplaced During Bench Move",
+            "taken_on": year(2026),
+            "initial_quantity": cutting_qty(3),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+    s.add(
+        "cutting_lot_update",
+        "mark-division-lost",
+        {
+            "lot_id": ref(lost_lot),
+            "lifecycle": "lost",
+            "quantity": cutting_qty(3),
+        },
+        record="op",
+    )
+    # Propagation attempts across stages and outcomes + multiple rooting observations.
+    attempt_rooted = s.add(
+        "cutting_attempt",
+        "stem-mist-rooted",
+        {
+            "lot_id": ref(stem_lot),
+            "source_adjustment": {"mode": "partial"},
+            "propagation_attempt": {
+                "label": "Golden — Mist Dome Semi-Hardwood Stem Batch",
+                "started_on": day(date(2026, 5, 11)),
+                "quantity": cutting_qty(6),
+                "substrate": "60% perlite, 40% coarse peat-free bark",
+                "hormone_treatment": "0.3% IBA synthetic rooting gel",
+                "environment": "intermittent mist dome (85% RH)",
+                "temperature_min_c": "21.0",
+                "temperature_max_c": "24.0",
+                "location_id": ref(bay),
+                "notes": "Primary clonal propagation batch for establishing individual plant.",
+            },
+        },
+    )
+    s.add(
+        "cutting_observation",
+        "stem-obs-callus",
+        {
+            "attempt_id": ref(attempt_rooted),
+            "observed_on": day(date(2026, 5, 25)),
+            "stage": "callus",
+            "rooted_count": 2,
+            "notes": "Firm white synthetic callus on all 6 cuttings; 2 showing primary roots.",
+        },
+    )
+    s.add(
+        "cutting_observation",
+        "stem-obs-rooted",
+        {
+            "attempt_id": ref(attempt_rooted),
+            "observed_on": day(date(2026, 6, 12)),
+            "stage": "rooted",
+            "rooted_count": 5,
+            "notes": "5 of 6 well-rooted and ready for potting up.",
+        },
+    )
+    clone_plant = s.add(
+        "cutting_establish",
+        "clonal-offspring",
+        {
+            "attempt_id": ref(attempt_rooted),
+            "label": "Golden — Clonal Offspring Plant Propagated From Synthoflora-01",
+            "collection_entry_date": day(date(2026, 6, 18)),
+            "location_id": ref(BASE_BENCH),
+            "resulting_attempt_lifecycle": "completed",
+        },
+        record="plant",
+    )
+    # Second generation cutting taken from the clonal offspring!
+    s.add(
+        "cutting_lot",
+        "gen2-from-clone",
+        {
+            "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+            "source_kind": "collection_produced",
+            "mother_plant_id": ref(clone_plant),
+            "material_type": "stem_cutting",
+            "label": "Golden — Second-Generation Tip Cuttings From Clonal Offspring",
+            "taken_on": day(date(2026, 8, 2)),
+            "initial_quantity": cutting_qty(4),
+            "location_id": ref(bay),
+        },
+    )
+    # Failed attempt on leaf cuttings.
+    attempt_failed = s.add(
+        "cutting_attempt",
+        "leaf-failed",
+        {
+            "lot_id": ref(leaf_lot),
+            "source_adjustment": {
+                "mode": "partial",
+                "resulting_quantity": cutting_qty(4, approximate=True),
+            },
+            "propagation_attempt": {
+                "label": "Golden — Leaf Cutting Vermiculite Trial",
+                "started_on": day(date(2026, 3, 4)),
+                "quantity": cutting_qty(4),
+                "substrate": "fine vermiculite",
+                "location_id": ref(BASE_BENCH),
+            },
+        },
+    )
+    s.add(
+        "cutting_observation",
+        "leaf-obs-zero",
+        {
+            "attempt_id": ref(attempt_failed),
+            "observed_on": day(date(2026, 3, 28)),
+            "stage": "loss",
+            "rooted_count": 0,
+            "notes": "No adventitious buds formed; petiole bases softened.",
+        },
+    )
+    s.add(
+        "cutting_fail",
+        "fail-leaf-attempt",
+        {"attempt_id": ref(attempt_failed)},
+        record="op",
+    )
+    # Rooted attempt on wild root cuttings exhausting lot + establishing a PlantGroup.
+    attempt_rhizome = s.add(
+        "cutting_attempt",
+        "rhizome-division",
+        {
+            "lot_id": ref(rhizome_lot),
+            "source_adjustment": {"mode": "use_all"},
+            "propagation_attempt": {
+                "label": "Golden — Alpine Root Cutting Cold-Frame Batch",
+                "started_on": day(date(2026, 4, 15)),
+                "quantity": cutting_qty(4),
+                "substrate": "alpine gritty loam",
+                "location_id": ref(BASE_BENCH),
+            },
+        },
+    )
+    s.add(
+        "cutting_observation",
+        "rhizome-obs-rooted",
+        {
+            "attempt_id": ref(attempt_rhizome),
+            "observed_on": day(date(2026, 5, 20)),
+            "stage": "rooted",
+            "rooted_count": 4,
+            "notes": "All four root segments pushing fresh synthetic shoots.",
+        },
+    )
+    s.add(
+        "cutting_establish_group",
+        "rhizome-group",
+        {
+            "attempt_id": ref(attempt_rhizome),
+            "label": "Golden — Established Alpine Pseudocarpa Clonal Group",
+            "collection_entry_date": day(date(2026, 6, 5)),
+            "quantity": cutting_qty(4),
+            "location_id": ref(BASE_BENCH),
+            "resulting_attempt_lifecycle": "completed",
+        },
+        record="group",
+    )
+    # Active in-progress second batch from stem_lot (leaves 2 remaining in lot).
+    s.add(
+        "cutting_attempt",
+        "stem-active-layering",
+        {
+            "lot_id": ref(stem_lot),
+            "source_adjustment": {"mode": "partial"},
+            "propagation_attempt": {
+                "label": "Golden — Active Sphagnum Wrap Propagation Batch",
+                "started_on": day(date(2026, 8, 12)),
+                "quantity": cutting_qty(4),
+                "substrate": "moist sphagnum wrap",
+                "location_id": ref(bay),
+            },
+        },
+    )
+
+
+@scenario("plants-groups-and-identifications")
+def plants_groups_and_identifications(s: Scenario) -> None:
+    tray = "group:seed-lots-and-sowings/seedling-tray"
+    hybrid = "identity:identities-and-boundaries/hybrid-unicode"
+    long_cv = "identity:identities-and-boundaries/long-cultivar"
+    sibling_cv = "identity:identities-and-boundaries/sibling-cultivar"
+
+    # Unlabelled active plant + active long-named plant + terminal lifecycles (dead, lost, discarded, transferred).
+    s.add(
+        "plant",
+        "unlabelled",
+        {
+            "botanical_identity_id": ref(BASE_FICTIPHYLUM),
+            "label": None,
+            "collection_entry_date": month(2026, 2),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+    reid_plant = s.add(
+        "plant",
+        "reidentified-specimen",
+        {
+            "botanical_identity_id": ref(long_cv),
+            "label": "Golden — Re-Identified Long-Cultivar Specimen With Provisional History",
+            "collection_entry_date": day(date(2025, 5, 14)),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+    s.add(
+        "reidentify",
+        "plant-cf-reid",
+        {
+            "target_kind": "plant",
+            "target_id": ref(reid_plant),
+            "botanical_identity_id": ref(sibling_cv),
+            "qualifier": "cf",
+            "basis": "flowers",
+            "determined_by": "Dr. Synthetica Taxonomica",
+            "determined_on": day(date(2026, 6, 22)),
+            "verification_level": 2,
+            "remarks": "Synthetic corolla lobe proportions match sibling cultivar pending fruiting.",
+        },
+        record="identification",
+    )
+    # Re-identify a cutting lot too (multi-kind identification history).
+    s.add(
+        "reidentify",
+        "cutting-aff-reid",
+        {
+            "target_kind": "vegetative_lot",
+            "target_id": ref("cutting_lot:cuttings-and-vegetative-propagation/leaf-purchased"),
+            "botanical_identity_id": ref(hybrid),
+            "qualifier": "aff",
+            "basis": "morphology",
+            "determined_by": "Golden Curator",
+            "determined_on": day(date(2026, 7, 1)),
+            "verification_level": 1,
+            "remarks": "Variegated leaf venation suggests affinity with Aureliopsis × grandidentata.",
+        },
+        record="identification",
+    )
+    dead_plant = s.add(
+        "plant",
+        "dead-specimen",
+        {
+            "botanical_identity_id": ref(BASE_PSEUDOCARPA),
+            "label": "Golden — Deceased Specimen (Terminal Death Event)",
+            "collection_entry_date": day(date(2025, 3, 1)),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+    s.add(
+        "event",
+        "dead-specimen-end",
+        {
+            "plant_id": ref(dead_plant),
+            "kind": "death",
+            "occurred_on": day(date(2026, 1, 15)),
+            "notes": "Terminal death event for lifecycle & refusal coverage.",
+        },
+    )
+    s.add(
+        "refused",
+        "transfer-after-death",
+        {
+            "kind": "transfer",
+            "error": "EventDomainConflictError",
+            "payload": {
+                "target_type": "plant",
+                "target_id": ref(dead_plant),
+                "occurred_on": day(date(2026, 2, 1)),
+                "recipient": "Synthetic Refused Recipient",
+            },
+        },
+        record="op",
+    )
+    lost_plant = s.add(
+        "plant",
+        "lost-specimen",
+        {
+            "botanical_identity_id": ref(BASE_XYLOBRYON),
+            "label": "Golden — Lost Specimen (Terminal Loss Event)",
+            "collection_entry_date": year(2025),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+    s.add(
+        "event",
+        "lost-specimen-end",
+        {
+            "plant_id": ref(lost_plant),
+            "kind": "loss",
+            "occurred_on": day(date(2026, 2, 10)),
+            "notes": "Could not be located during synthetic glasshouse census.",
+        },
+    )
+    discarded_plant = s.add(
+        "plant",
+        "discarded-specimen",
+        {
+            "botanical_identity_id": ref(BASE_FICTIPHYLUM),
+            "label": "Golden — Discarded Specimen (Terminal Discarded Event)",
+            "collection_entry_date": day(date(2025, 8, 20)),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+    s.add(
+        "event",
+        "discarded-specimen-end",
+        {
+            "plant_id": ref(discarded_plant),
+            "kind": "discarded",
+            "occurred_on": day(date(2026, 3, 1)),
+            "notes": "Culled to keep bench space for primary test clones.",
+        },
+    )
+    transferred_plant = s.add(
+        "plant",
+        "transferred-specimen",
+        {
+            "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+            "label": "Golden — Transferred Specimen (Outward Gift)",
+            "collection_entry_date": day(date(2025, 6, 15)),
+            "location_id": ref(BASE_BENCH),
         },
     )
     s.add(
         "transfer",
-        "gifted",
+        "transfer-specimen",
         {
-            "target_type": "plant_group",
-            "target_id": ref(gifted),
-            "occurred_on": ago(s, 30),
-            "recipient": "Golden fictitious school",
-            "notes": NOTE,
+            "target_type": "plant",
+            "target_id": ref(transferred_plant),
+            "occurred_on": day(date(2026, 5, 22)),
+            "recipient": "Golden — Partner Synthetic Conservatory",
+            "notes": "Transferred outward in healthy state.",
         },
         record="event",
     )
-    for lifecycle in ("dead", "lost", "discarded", "completed"):
-        s.add(
-            "group",
-            lifecycle,
-            {
-                "botanical_identity_id": identity,
-                "label": f"Golden — direct group {lifecycle}",
-                "direct_origin_kind": "unknown",
-                "lifecycle": lifecycle,
-                "quantity": group_count(0) if lifecycle == "completed" else None,
-            },
-        )
-
-
-@scenario("journal-terminal-events")
-def journal_terminal_events(s: Scenario) -> None:
-    identity = ref(catalogue_key(26))
-    bench = ref(BASE_BENCH)
-    for kind in ("death", "loss", "discarded"):
-        plant = s.add(
-            "plant",
-            kind,
-            {
-                "botanical_identity_id": identity,
-                "label": f"Golden — plant ended by {kind}",
-                "location_id": bench,
-                "collection_entry_date": ago(s, 500),
-            },
-        )
-        s.add(
-            "event",
-            f"{kind}-before",
-            {"plant_id": ref(plant), "kind": "repotting", "occurred_on": ago(s, 200)},
-        )
-        s.add(
-            "event",
-            kind,
-            {"plant_id": ref(plant), "kind": kind, "occurred_on": ago(s, 50), "notes": NOTE},
-        )
-        group = s.add(
-            "group",
-            kind,
-            {
-                "botanical_identity_id": identity,
-                "label": f"Golden — group ended by {kind}",
-                "direct_origin_kind": "unknown",
-                "quantity": group_count(3),
-            },
-        )
-        s.add(
-            "group_event",
-            f"group-{kind}",
-            {"plant_group_id": ref(group), "kind": kind, "occurred_on": month(2026, 6)},
-            record="event",
-        )
-    survivor = s.add(
-        "plant",
-        "survivor",
-        {"botanical_identity_id": identity, "label": "Golden — long journal", "location_id": bench},
+    # PlantGroups: extraction + reintegration + approximate/unknown/zero quantities + transferred group.
+    extracted = s.add(
+        "extract",
+        "extracted-from-tray",
+        {
+            "plant_group_id": ref(tray),
+            "label": "Golden — Extracted Individual Later Reintegrated Into Tray",
+            "collection_entry_date": day(date(2026, 7, 1)),
+            "location_id": ref(BASE_BENCH),
+        },
+        record="plant",
     )
-    for index, kind in enumerate(
-        ("observation", "repotting", "flowering", "fruiting", "pruning", "treatment", "other")
-    ):
-        for year_value in (2023, 2024, 2025):
-            s.add(
-                "event",
-                f"survivor-{kind}-{year_value}",
+    s.add(
+        "reintegrate",
+        "reintegrate-extracted",
+        {
+            "plant_id": ref(extracted),
+            "occurred_on": day(date(2026, 7, 12)),
+            "notes": "Returned to seedling tray after synthetic isolation check.",
+        },
+        record="event",
+    )
+    approx_group = s.add(
+        "group",
+        "approx-group",
+        {
+            "botanical_identity_id": ref(hybrid),
+            "label": "Golden — Approximate Count Hybrid Group (Transferred)",
+            "quantity": group_count(16, approximate=True),
+            "collection_entry_date": month(2026, 4),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+    s.add(
+        "transfer",
+        "transfer-group",
+        {
+            "target_type": "plant_group",
+            "target_id": ref(approx_group),
+            "occurred_on": day(date(2026, 8, 1)),
+            "recipient": "Golden — Municipal Synthetic Arboretum",
+            "notes": "Group transferred intact.",
+        },
+        record="event",
+    )
+    s.add(
+        "group",
+        "unknown-qty-group",
+        {
+            "botanical_identity_id": ref(BASE_FICTIPHYLUM),
+            "label": "Golden — Unknown Quantity Moss-Mat Colony Group",
+            "quantity": None,
+            "collection_entry_date": year(2026),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+
+
+@scenario("crosses-and-external-parents")
+def crosses_and_external_parents(s: Scenario) -> None:
+    mother = "plant:suppliers-orders-and-acquisitions/nursery-direct-plant"
+    seedling = "plant:seed-lots-and-sowings/seedling-01"
+    tray = "group:seed-lots-and-sowings/seedling-tray"
+    hybrid = "identity:identities-and-boundaries/hybrid-unicode"
+
+    ext_linked = s.add(
+        "external_parent",
+        "botanical-pollen",
+        {
+            "name": "Golden — External Pollen Donor #01 (Synthetic Alpine Arboretum Line)",
+            "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+            "notes": "Fresh pollen mailed in silica vials from partner synthetic collection.",
+        },
+    )
+    ext_unlinked = s.add(
+        "external_parent",
+        "mystery-donor",
+        {
+            "name": "Golden — Unclassified External Breeding Line X-9900 (Long Name Test)",
+            "notes": "Unlinked external donor with deliberately long descriptive title.",
+        },
+    )
+    # 1. Collection-to-collection cross (pollinated).
+    s.add(
+        "cross",
+        "plant-x-plant",
+        {
+            "code": "SYN-X-2026-01",
+            "seed_parent": {"kind": "plant", "id": ref(mother)},
+            "pollen": {"kind": "plant", "id": ref(seedling)},
+            "occurred_on": day(date(2026, 6, 15)),
+            "status": "pollinated",
+            "notes": "Controlled hand-pollination between mother specimen and F1 seedling.",
+        },
+    )
+    # 2. Plant × external parent (set).
+    s.add(
+        "cross",
+        "plant-x-external-set",
+        {
+            "code": "SYN-X-2026-02",
+            "seed_parent": {"kind": "plant", "id": ref(mother)},
+            "pollen": {"kind": "external", "external_parent_id": ref(ext_unlinked)},
+            "occurred_on": day(date(2026, 6, 20)),
+            "status": "set",
+            "notes": "Capsules swelling cleanly; awaiting autumn maturity.",
+        },
+    )
+    # 3. PlantGroup × self/open (failed).
+    s.add(
+        "cross",
+        "group-x-open-failed",
+        {
+            "code": "SYN-X-2026-03",
+            "seed_parent": {"kind": "plant_group", "id": ref(tray)},
+            "pollen": {"kind": "open"},
+            "occurred_on": month(2026, 5),
+            "status": "failed",
+            "notes": "Open pollination trial aborted after late hailstorm.",
+        },
+    )
+    # 4. Successful cross harvested into a linked F1 SeedLot (auto-transitions cross to 'harvested'!).
+    harvested_cross = s.add(
+        "cross",
+        "harvested-f1",
+        {
+            "code": "SYN-X-2026-04-F1",
+            "seed_parent": {"kind": "plant", "id": ref(mother)},
+            "pollen": {"kind": "external", "external_parent_id": ref(ext_linked)},
+            "occurred_on": day(date(2026, 5, 2)),
+            "status": "set",
+            "notes": "Produced plump synthetic F1 seed batch.",
+        },
+    )
+    f1_seed = s.add(
+        "seed",
+        "f1-cross-seed",
+        {
+            "botanical_identity_id": ref(hybrid),
+            "label": "Golden — F1 Seed Lot Harvested From Cross SYN-X-2026-04-F1",
+            "source_kind": "collection_produced",
+            "producer_plant_id": ref(mother),
+            "cross_id": ref(harvested_cross),
+            "acquisition_date": day(date(2026, 8, 15)),
+            "quantity": seeds(48),
+            "location_id": ref(BASE_SHELF),
+        },
+    )
+    s.add(
+        "sowing",
+        "f1-cross-sowing",
+        {
+            "seed_lot_id": ref(f1_seed),
+            "label": "Golden — F1 Hybrid Evaluation Sowing Batch",
+            "sowing_date": day(date(2026, 8, 25)),
+            "quantity": seeds(20),
+            "germinated_count": 11,
+            "location_id": ref(BASE_BENCH),
+        },
+    )
+
+
+@scenario("harvests-and-stored-material")
+def harvests_and_stored_material(s: Scenario) -> None:
+    mother = "plant:suppliers-orders-and-acquisitions/nursery-direct-plant"
+    tray = "group:seed-lots-and-sowings/seedling-tray"
+    # 1. Seed harvest from Plant with inventory, partial disposition, conversion, and reversal.
+    h_seed = s.add(
+        "harvest",
+        "mother-seed-harvest",
+        {
+            "plant_id": ref(mother),
+            "occurred_on": day(date(2026, 7, 20)),
+            "notes": "Clean synthetic capsule harvest from mother specimen.",
+            "items": [
                 {
-                    "plant_id": ref(survivor),
-                    "kind": kind,
-                    "occurred_on": day(date(year_value, 3 + index, 10 + index)),
-                },
-            )
+                    "material_kind": "seed",
+                    "description": "Cleaned Synthoflora capsules",
+                    "quantity": items(160),
+                }
+            ],
+        },
+    )
+    inv_seed = s.add(
+        "inventory",
+        "mother-seed-inv",
+        {
+            "item_id": ref("item:" + h_seed),
+            "state": "active",
+            "quantity": items(160),
+            "location_id": ref(BASE_SHELF),
+        },
+    )
+    s.add(
+        "disposition",
+        "seed-given-away",
+        {
+            "inventory_id": ref(inv_seed),
+            "kind": "gifted",
+            "mode": "partial",
+            "occurred_on": day(date(2026, 7, 25)),
+            "quantity": items(40),
+            "notes": "Shared with synthetic seed exchange.",
+        },
+    )
+    # Active seed-lot conversion + second conversion that is reversed (covers reversed_at!).
+    s.add(
+        "conversion",
+        "active-conversion",
+        {
+            "inventory_id": ref(inv_seed),
+            "mode": "partial",
+            "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+            "label": "Golden — Collection-Produced Seed Lot Converted From Harvest",
+            "quantity": seeds(60),
+            "location_id": ref(BASE_SHELF),
+        },
+    )
+    rev_conv = s.add(
+        "conversion",
+        "reversed-conversion",
+        {
+            "inventory_id": ref(inv_seed),
+            "mode": "partial",
+            "botanical_identity_id": ref(BASE_SYNTHOFLORA),
+            "label": "Golden — Reversed Conversion Seed Lot",
+            "quantity": seeds(30),
+            "location_id": ref(BASE_SHELF),
+        },
+    )
+    s.add(
+        "conversion_reverse",
+        "reverse-conversion",
+        {"conversion_id": ref(rev_conv)},
+        record="op",
+    )
     s.add(
         "refused",
-        "terminal-is-final",
+        "over-limit-disposition",
         {
-            "kind": "transfer",
+            "kind": "disposition",
             "error": "EventDomainConflictError",
-            "payload": {"target_type": "plant", "target_id": ref(s.key("plant", "death"))},
+            "payload": {
+                "inventory_id": ref(inv_seed),
+                "kind": "discarded",
+                "mode": "partial",
+                "occurred_on": day(date(2026, 8, 1)),
+                "quantity": items(9999),
+            },
         },
         record="op",
     )
-
-
-@scenario("location-movement-history")
-def location_movement(s: Scenario) -> None:
-    site = s.add("location", "property", {"name": "Golden smallholding", "parent_id": None})
-    structure = {
-        "greenhouse": ("Golden greenhouse", site),
-        "bench-a": ("Golden bench A", "greenhouse"),
-        "bench-b": ("Golden bench B", "greenhouse"),
-        "shed": ("Golden potting shed", site),
-        "fridge": ("Golden seed fridge", "shed"),
-        "bed": ("Golden raised bed", site),
-        "former": ("Golden dismantled cold frame", site),
-    }
-    for local, (name, parent) in structure.items():
-        key = parent if parent == site else s.key("location", parent)
-        s.add("location", local, {"name": name, "parent_id": ref(key)})
+    # 2. Fruit weight harvest from PlantGroup depleted via consumed + processed dispositions.
+    h_fruit = s.add(
+        "harvest",
+        "tray-fruit-harvest",
+        {
+            "plant_group_id": ref(tray),
+            "occurred_on": day(date(2026, 8, 10)),
+            "items": [
+                {
+                    "material_kind": "fruit",
+                    "description": "Synthetic berries weighed fresh",
+                    "quantity": weight("450", "g"),
+                }
+            ],
+        },
+    )
+    inv_fruit = s.add(
+        "inventory",
+        "tray-fruit-inv",
+        {
+            "item_id": ref("item:" + h_fruit),
+            "state": "active",
+            "quantity": weight("450", "g"),
+            "location_id": ref(BASE_BENCH),
+        },
+    )
     s.add(
-        "location",
-        "seeds-only",
+        "disposition",
+        "fruit-consumed",
         {
-            "name": "Golden seed-only drawer",
-            "parent_id": ref(s.key("location", "fridge")),
-            "usage_scopes": ["seed_lots"],
+            "inventory_id": ref(inv_fruit),
+            "kind": "consumed",
+            "mode": "partial",
+            "occurred_on": day(date(2026, 8, 11)),
+            "quantity": weight("200", "g"),
         },
     )
-    bench_a, bench_b = s.key("location", "bench-a"), s.key("location", "bench-b")
-    bed, former = s.key("location", "bed"), s.key("location", "former")
-    identity = ref(catalogue_key(27))
-    plant = s.add(
-        "plant",
-        "traveller",
+    s.add(
+        "disposition",
+        "fruit-sold-rest",
         {
-            "botanical_identity_id": identity,
-            "label": "Golden — plant moved repeatedly",
-            "location_id": ref(bench_a),
+            "inventory_id": ref(inv_fruit),
+            "kind": "processed",
+            "mode": "use_all",
+            "occurred_on": day(date(2026, 8, 12)),
         },
     )
-    for index, destination in enumerate((bench_b, bed, former, bench_a)):
+    # 3. Untracked other harvest item.
+    s.add(
+        "harvest",
+        "untracked-foliage",
+        {
+            "plant_id": ref(mother),
+            "occurred_on": month(2026, 6),
+            "items": [
+                {
+                    "material_kind": "other",
+                    "description": "Synthetic herbarium voucher twigs (untracked)",
+                    "quantity": items(3),
+                }
+            ],
+        },
+    )
+
+
+@scenario("journal-measurements-and-moves")
+def journal_measurements_and_moves(s: Scenario) -> None:
+    mother = "plant:suppliers-orders-and-acquisitions/nursery-direct-plant"
+    seedling = "plant:seed-lots-and-sowings/seedling-01"
+    tray = "group:seed-lots-and-sowings/seedling-tray"
+    stem_lot = "cutting_lot:cuttings-and-vegetative-propagation/stem-from-mother"
+    sowing_partial = "sowing:seed-lots-and-sowings/partial"
+    seed_packet = "seed:suppliers-orders-and-acquisitions/nursery-order-seed-1"
+    wing = "location:locations-and-geography/west-wing"
+    rack = "location:locations-and-geography/rack-c"
+    seed_drawer = "location:locations-and-geography/seed-drawer"
+
+    # Mixed-unit measurement series (cm + mm) with a retained measurement correction.
+    m1 = s.add(
+        "event",
+        "height-cm-initial",
+        {
+            "plant_id": ref(mother),
+            "kind": "measurement",
+            "occurred_on": day(date(2026, 3, 15)),
+            "measurement": {"quantity": "height", "value": "42.5", "unit": "cm"},
+            "notes": "Initial spring stem measurement before correction.",
+        },
+    )
+    s.add(
+        "correct_measurement",
+        "height-cm-corrected",
+        {
+            "event_id": ref(m1),
+            "kind": "measurement",
+            "occurred_on": day(date(2026, 3, 15)),
+            "measurement": {"quantity": "height", "value": "45.0", "unit": "cm"},
+            "notes": "Re-measured from crown collar instead of pot rim.",
+        },
+        record="op",
+    )
+    s.add(
+        "event",
+        "height-mm-summer",
+        {
+            "plant_id": ref(mother),
+            "kind": "measurement",
+            "occurred_on": day(date(2026, 7, 1)),
+            "measurement": {"quantity": "height", "value": "615", "unit": "mm"},
+            "notes": "Mixed-unit height measurement in millimetres.",
+        },
+    )
+    # Phenology (exact and estimated dates) + cultivation events + boundary dates (year 1, leap day, year 9999).
+    for local, kind, occurred, extra in (
+        (
+            "flowering-onset",
+            "flowering",
+            day(date(2026, 5, 18)),
+            {
+                "phenology": {"phase": "flowering_onset", "date_is_approximate": True},
+                "notes": "First synthetic petals opened (recalled estimate).",
+            },
+        ),
+        (
+            "flowering-ongoing",
+            "flowering",
+            month(2026, 6),
+            {
+                "phenology": {"phase": "flowering_ongoing", "date_is_approximate": False},
+                "notes": "Month-precision peak bloom.",
+            },
+        ),
+        (
+            "fruiting-ripe",
+            "fruiting",
+            day(date(2026, 7, 19)),
+            {
+                "phenology": {"phase": "fruit_ripe", "date_is_approximate": False},
+                "notes": "Capsules dehiscing cleanly.",
+            },
+        ),
+        (
+            "pruning-backdated",
+            "pruning",
+            day(date(2026, 3, 2)),
+            {
+                "notes": (
+                    "Out-of-order backdated pruning with long multilingual notes: "
+                    "Élagage hivernal / 剪定記録 / تقليم شتوي."
+                )
+            },
+        ),
+        (
+            "treatment-neem",
+            "treatment",
+            day(date(2026, 6, 8)),
+            {"notes": "Preventive synthetic soap wash on lower foliage."},
+        ),
+        (
+            "repotting-spring",
+            "repotting",
+            day(date(2026, 4, 2)),
+            {"notes": "Potted on into 3 L terracotta air-pruning container."},
+        ),
+        (
+            "boundary-leap-day",
+            "observation",
+            day(date(2024, 2, 29)),
+            {"notes": "Leap-day boundary observation check."},
+        ),
+        (
+            "boundary-year-1",
+            "other",
+            year(1),
+            {"notes": "Extreme lower PartialDate boundary (year 1)."},
+        ),
+        (
+            "boundary-year-9999",
+            "other",
+            year(9999),
+            {"notes": "Extreme upper PartialDate boundary (year 9999)."},
+        ),
+    ):
         s.add(
             "event",
-            f"move-{index}",
-            {
-                "plant_id": ref(plant),
-                "kind": "movement",
-                "destination_location_id": ref(destination),
-                "occurred_on": ago(s, 400 - index * 90),
-            },
+            local,
+            {"plant_id": ref(mother), "kind": kind, "occurred_on": occurred, **extra},
         )
-    group = s.add(
-        "group",
-        "tray",
-        {
-            "botanical_identity_id": identity,
-            "label": "Golden — tray moved outdoors",
-            "direct_origin_kind": "unknown",
-            "location_id": ref(bench_b),
-            "quantity": group_count(8),
-        },
-    )
     s.add(
         "group_event",
-        "tray-move",
+        "tray-feeding",
         {
-            "plant_group_id": ref(group),
-            "kind": "movement",
-            "destination_location_id": ref(bed),
-            "occurred_on": ago(s, 20),
+            "plant_group_id": ref(tray),
+            "kind": "feeding",
+            "occurred_on": day(date(2026, 6, 25)),
+            "notes": "Half-strength balanced synthetic feed applied to community tray.",
         },
         record="event",
     )
-    lots = [
-        s.add(
-            "seed",
-            f"bulk-{index}",
-            {
-                "botanical_identity_id": identity,
-                "label": f"Golden — bulk-moved packet {index}",
-                "location_id": ref(former),
-            },
-        )
-        for index in range(4)
-    ]
-    sowing = s.add(
-        "sowing",
-        "bulk",
-        {
-            "seed_lot_id": ref(lots[0]),
-            "label": "Golden — bulk-moved sowing",
-            "location_id": ref(former),
-        },
-    )
-    bulk_plant = s.add(
-        "plant",
-        "bulk",
-        {
-            "botanical_identity_id": identity,
-            "label": "Golden — bulk-moved plant",
-            "location_id": ref(former),
-        },
-    )
-    harvest = s.add(
-        "harvest",
-        "bulk",
-        {
-            "plant_id": ref(bulk_plant),
-            "label": "Golden — stored material bulk moved",
-            "items": [{"material_kind": "seed", "quantity": items(12)}],
-        },
-    )
-    stored = s.add(
-        "inventory",
-        "bulk",
-        {
-            "item_id": ref("item:" + harvest),
-            "state": "active",
-            "quantity": items(12),
-            "location_id": ref(former),
-        },
-    )
-    dead = s.add(
-        "plant",
-        "dead-at-former",
-        {
-            "botanical_identity_id": identity,
-            "label": "Golden — dead plant remaining at a retired Location",
-            "location_id": ref(former),
-            "lifecycle": "dead",
-        },
-    )
+    # Material movements: single dated move + bulk move across all 5 movable record kinds + wrong-scope refusal.
     s.add(
-        "refused",
-        "bulk-conflict",
+        "move",
+        "move-seed-to-drawer",
         {
-            "kind": "bulk_move",
-            "error": "BulkConflictError",
-            "payload": {
-                "records": [
-                    {"kind": "seed_lot", "id": ref(lots[0])},
-                    {"kind": "plant", "id": ref(dead)},
-                ],
-                "target_location_id": ref(bench_a),
-            },
+            "targets": [{"kind": "seed_lot", "id": ref(seed_packet)}],
+            "to_location_id": ref(seed_drawer),
+            "occurred_on": day(date(2026, 3, 10)),
+            "reason": "Filed packet into scope-limited cold archive drawer.",
         },
         record="op",
     )
     s.add(
         "bulk_move",
-        "clear-former",
+        "summer-wing-relocation",
         {
+            "target_location_id": ref(wing),
             "records": [
-                *({"kind": "seed_lot", "id": ref(lot)} for lot in lots),
-                {"kind": "sowing", "id": ref(sowing)},
-                {"kind": "plant", "id": ref(bulk_plant)},
-                {"kind": "harvest_inventory", "id": ref(stored)},
-                {"kind": "plant", "id": ref(plant)},
+                {"kind": "plant", "id": ref(seedling)},
+                {"kind": "plant_group", "id": ref(tray)},
+                {"kind": "sowing", "id": ref(sowing_partial)},
+                {"kind": "vegetative_lot", "id": ref(stem_lot)},
             ],
-            "target_location_id": ref(bench_a),
+        },
+        record="op",
+    )
+    s.add(
+        "move",
+        "move-seedling-to-rack",
+        {
+            "targets": [{"kind": "plant", "id": ref(seedling)}],
+            "to_location_id": ref(rack),
+            "occurred_on": day(date(2026, 8, 20)),
+            "reason": "Moved to brighter upper rack for autumn hardening.",
         },
         record="op",
     )
     s.add(
         "refused",
-        "wrong-scope",
+        "plant-into-seed-only-drawer",
         {
-            "kind": "plant",
-            "error": "PlantDomainConflictError",
+            "kind": "bulk_move",
+            "error": "BulkConflictError",
             "payload": {
-                "botanical_identity_id": identity,
-                "label": "Golden — refused at a seed-only Location",
-                "location_id": ref(s.key("location", "seeds-only")),
+                "target_location_id": ref(seed_drawer),
+                "records": [{"kind": "plant", "id": ref(seedling)}],
             },
-        },
-        record="op",
-    )
-    s.add("retire_location", "former", {"location_id": ref(former)}, record="op")
-    s.add(
-        "refused",
-        "active-descendants",
-        {
-            "kind": "retire_location",
-            "error": "LocationHierarchyError",
-            "payload": {"location_id": ref(site)},
         },
         record="op",
     )
 
 
-@scenario("harvest-material-conversions")
-def harvest_conversions(s: Scenario) -> None:
-    identity = ref(catalogue_key(28))
-    plant = s.add(
-        "plant",
-        "source",
-        {"botanical_identity_id": identity, "label": "Golden — every-material source"},
-    )
-    group = s.add(
-        "group",
-        "source",
+@scenario("media-and-gallery")
+def media_and_gallery(s: Scenario) -> None:
+    mother = "plant:suppliers-orders-and-acquisitions/nursery-direct-plant"
+    tray = "group:seed-lots-and-sowings/seedling-tray"
+    seed_packet = "seed:suppliers-orders-and-acquisitions/nursery-order-seed-1"
+    sowing_partial = "sowing:seed-lots-and-sowings/partial"
+    stem_lot = "cutting_lot:cuttings-and-vegetative-propagation/stem-from-mother"
+
+    # Local PNG (shared across 5 record types), portrait JPEG, panoramic WEBP (hidden from gallery), minimal PNG (unlinked).
+    shared = s.add(
+        "generated_asset",
+        "shared-png",
         {
-            "botanical_identity_id": identity,
-            "label": "Golden — group harvested then ended",
-            "direct_origin_kind": "unknown",
-            "quantity": group_count(4),
+            "title": "Golden — Shared Geometric Fixture Across All Collection Kinds",
+            "width": 320,
+            "height": 240,
+            "colour": [71, 102, 58],
+            "format": "PNG",
         },
+        record="asset",
     )
-    materials = (
-        ("fruit", weight("820", "g")),
-        ("flower", items(40, approximate=True)),
-        ("leaf", weight("12.5", "g", approximate=True)),
-        ("root", None),
-        ("seed", items(300)),
-        ("stem_or_shoot", items(6)),
-        ("whole_plant", items(1)),
-        ("other", None),
-    )
-    for material, quantity in materials:
-        s.add(
-            "harvest",
-            material,
-            {
-                "plant_id": ref(plant),
-                "label": f"Golden — {material} harvest",
-                "occurred_on": ago(s, 100),
-                "items": [
-                    {
-                        "material_kind": material,
-                        "description": f"Golden {material}",
-                        "quantity": quantity,
-                    }
-                ],
-            },
-        )
-    s.add(
-        "harvest",
-        "several-lines",
+    portrait = s.add(
+        "generated_asset",
+        "portrait-jpeg",
         {
-            "plant_group_id": ref(group),
-            "label": "Golden — one harvest, several material lines",
-            "occurred_on": year(2025),
-            "items": [
-                {"material_kind": "fruit", "quantity": items(5)},
-                {"material_kind": "seed", "quantity": weight("2", "g")},
-                {"material_kind": "leaf"},
-            ],
+            "title": "Golden — Portrait Textured JPEG Fixture For Aspect-Ratio Checks",
+            "width": 120,
+            "height": 240,
+            "texture": "golden-portrait-v3",
+            "format": "JPEG",
         },
+        record="asset",
+    )
+    hidden_panoramic = s.add(
+        "generated_asset",
+        "hidden-panoramic-webp",
+        {
+            "title": "Golden — Panoramic WEBP Hidden From Main Gallery (Label Photo)",
+            "width": 360,
+            "height": 90,
+            "texture": "golden-panoramic-v3",
+            "format": "WEBP",
+        },
+        record="asset",
     )
     s.add(
-        "group_event",
-        "ended",
-        {"plant_group_id": ref(group), "kind": "death", "occurred_on": month(2026, 7)},
-        record="event",
+        "generated_asset",
+        "unlinked-minimal",
+        {
+            "title": "Golden — Unlinked Minimal 8x8 PNG Fixture",
+            "width": 8,
+            "height": 8,
+            "colour": [196, 152, 64],
+            "format": "PNG",
+        },
+        record="asset",
     )
-    tracked = {
-        material: s.add(
-            "inventory",
-            material,
-            {
-                "item_id": ref("item:" + s.key("harvest", material)),
-                "state": "active",
-                "quantity": quantity,
-                "location_id": ref(BASE_LOCATION),
-            },
-        )
-        for material, quantity in materials
-        if quantity is not None
-    }
+    # Mark panoramic asset hidden_from_gallery=True (migration 0068 coverage).
     s.add(
-        "inventory",
-        "root",
-        {"item_id": ref("item:" + s.key("harvest", "root")), "state": "active", "quantity": None},
+        "media_update",
+        "hide-panoramic",
+        {"asset_id": ref(hidden_panoramic), "hidden_from_gallery": True},
+        record="op",
     )
-    for local, material, kind, mode, quantity, resulting in (
-        ("eaten", "fruit", "consumed", "partial", weight("120", "g"), None),
-        ("dried", "flower", "processed", "partial", None, items(30, approximate=True)),
-        ("composted", "fruit", "discarded", "partial", weight("100", "g"), None),
-        ("cuttings", "stem_or_shoot", "used_for_propagation", "use_all", None, None),
-        ("whole-gift", "whole_plant", "gifted", "use_all", None, None),
+    # External asset (never fetched) + external asset with saved local copy + refreshed copy + removed copy.
+    ext_ref = s.add(
+        "external_asset",
+        "external-reference",
+        {
+            "title": "Golden — External Reference Image (Never Fetched)",
+            "image_url": "https://example.invalid/golden/reference-only.jpg",
+            "source_url": "https://example.invalid/golden/reference-only",
+            "attribution": "Synthetic external photographer",
+            "licence_label": "CC BY 4.0",
+        },
+        record="asset",
+    )
+    ext_copied = s.add(
+        "external_asset",
+        "external-copied",
+        {
+            "title": "Golden — External Asset With Saved Local Copy",
+            "image_url": "https://example.invalid/golden/copied-asset.png",
+            "source_url": "https://example.invalid/golden/copied-asset",
+            "attribution": "Synthetic external archive",
+            "licence_label": "CC0-1.0",
+        },
+        record="asset",
+    )
+    ext_removed = s.add(
+        "external_asset",
+        "external-copy-removed",
+        {
+            "title": "Golden — External Asset Whose Local Copy Was Removed",
+            "image_url": "https://example.invalid/golden/removed-copy.png",
+            "source_url": "https://example.invalid/golden/removed-copy",
+            "attribution": "Synthetic external archive",
+            "licence_label": "CC0-1.0",
+        },
+        record="asset",
+    )
+    s.add(
+        "media_copy",
+        "save-copy",
+        {
+            "asset_id": ref(ext_copied),
+            "refresh": False,
+            "width": 64,
+            "height": 48,
+            "colour": [92, 128, 76],
+            "format": "PNG",
+        },
+        record="op",
+    )
+    s.add(
+        "media_copy",
+        "refresh-copy",
+        {
+            "asset_id": ref(ext_copied),
+            "refresh": True,
+            "width": 64,
+            "height": 48,
+            "colour": [62, 118, 86],
+            "format": "PNG",
+        },
+        record="op",
+    )
+    s.add(
+        "media_copy",
+        "save-then-remove",
+        {
+            "asset_id": ref(ext_removed),
+            "refresh": False,
+            "width": 48,
+            "height": 48,
+            "colour": [130, 90, 60],
+            "format": "PNG",
+        },
+        record="op",
+    )
+    s.add("media_copy_remove", "remove-copy", {"asset_id": ref(ext_removed)}, record="op")
+    # Link shared asset across 5 record types + portrait & hidden panoramic on mother plant.
+    for local, target_type, target_id, asset_id, caption in (
+        ("mother-shared", "plant", mother, shared, "Mother specimen primary geometric plate"),
+        ("mother-portrait", "plant", mother, portrait, "Mother specimen portrait plate"),
+        ("mother-hidden-label", "plant", mother, hidden_panoramic, "Pot label hidden from gallery"),
+        ("tray-shared", "plant_group", tray, shared, "Community tray shared plate"),
+        ("seed-shared", "seed_lot", seed_packet, shared, "Seed packet shared plate"),
+        ("sowing-shared", "sowing", sowing_partial, shared, "Sowing tray shared plate"),
+        ("cutting-shared", "vegetative_lot", stem_lot, shared, "Cutting lot shared plate"),
+        ("mother-ext", "plant", mother, ext_ref, "External reference link"),
     ):
         s.add(
-            "disposition",
+            "link",
             local,
             {
-                "inventory_id": ref(tracked[material]),
-                "kind": kind,
-                "mode": mode,
-                "quantity": quantity,
-                "resulting_quantity": resulting,
-                "occurred_on": ago(s, 40),
-                "notes": NOTE,
+                "target_type": target_type,
+                "target_id": ref(target_id),
+                "asset_id": ref(asset_id),
+                "caption": caption,
             },
         )
     s.add(
         "refused",
-        "over-disposal",
+        "duplicate-media-link",
         {
-            "kind": "disposition",
-            "error": "EventDomainConflictError",
+            "kind": "link",
+            "error": "MediaError",
             "payload": {
-                "inventory_id": ref(tracked["seed"]),
-                "kind": "gifted",
-                "mode": "partial",
-                "quantity": items(99999),
+                "target_type": "plant",
+                "target_id": ref(mother),
+                "asset_id": ref(shared),
+                "caption": "Duplicate link refused",
             },
         },
         record="op",
     )
+    # Primary photos (including replacement) + local & external identity covers.
     s.add(
-        "conversion",
-        "partial",
+        "primary",
+        "mother-primary-initial",
         {
-            "inventory_id": ref(tracked["seed"]),
-            "mode": "partial",
-            "label": "Golden — stored seed partly converted",
-            "quantity": seeds(100),
-            "location_id": ref(BASE_LOCATION),
-            "expected_viability_until": year(2031),
+            "target": "plant",
+            "target_id": ref(mother),
+            "link_id": ref("link:media-and-gallery/mother-shared"),
         },
+        record="op",
     )
     s.add(
-        "conversion",
-        "other-identity",
+        "primary",
+        "mother-primary-replaced",
         {
-            "inventory_id": ref(tracked["seed"]),
-            "mode": "partial",
-            "botanical_identity_id": ref(cultivar_key(10)),
-            "label": "Golden — converted as a named selection",
-            "quantity": seeds(40),
+            "target": "plant",
+            "target_id": ref(mother),
+            "link_id": ref("link:media-and-gallery/mother-portrait"),
         },
+        record="op",
     )
-    undone = s.add(
-        "conversion",
-        "undone",
+    s.add(
+        "primary",
+        "cutting-primary",
         {
-            "inventory_id": ref(tracked["seed"]),
-            "mode": "partial",
-            "label": "Golden — conversion reversed",
-            "quantity": seeds(10),
+            "target": "vegetative_lot",
+            "target_id": ref(stem_lot),
+            "link_id": ref("link:media-and-gallery/cutting-shared"),
         },
+        record="op",
     )
-    s.add("conversion_reverse", "undone", {"conversion_id": ref(undone)}, record="op")
-
-
-@scenario("media-local-covers")
-def media_local_covers(s: Scenario) -> None:
-    for local, identity, colour in (
-        ("local", catalogue_key(30), [120, 160, 90]),
-        ("replaced", catalogue_key(31), [90, 120, 170]),
-        ("replaced", catalogue_key(31), [170, 120, 90]),
-        ("then-external", catalogue_key(32), [200, 200, 120]),
-    ):
-        suffix = "second" if colour == [170, 120, 90] else "first"
-        s.add(
-            "local_cover",
-            f"{local}-{suffix}",
-            {"identity_id": ref(identity), "width": 320, "height": 240, "colour": colour},
-            record="cover",
-        )
+    s.add(
+        "local_cover",
+        "synthoflora-cover",
+        {
+            "identity_id": ref(BASE_SYNTHOFLORA),
+            "width": 160,
+            "height": 120,
+            "colour": [74, 112, 68],
+            "format": "PNG",
+        },
+        record="cover",
+    )
     s.add(
         "external_cover",
-        "then-external",
+        "xylobryon-cover",
         {
-            "identity_id": ref(catalogue_key(32)),
-            "image_url": "https://example.invalid/golden/cover-replaced.png",
-            "source_url": "https://example.invalid/golden/cover-replaced",
-            "attribution": "Synthetic external cover replacing a local one; never fetched",
+            "identity_id": ref(BASE_XYLOBRYON),
+            "image_url": "https://example.invalid/golden/xylobryon-cover.jpg",
+            "source_url": "https://example.invalid/golden/xylobryon-cover",
+            "attribution": "Synthetic cover credit",
+            "licence_label": "CC BY-SA 4.0",
             "privacy_acknowledged": True,
         },
         record="cover",
     )
 
 
-@scenario("media-associations")
-def media_associations(s: Scenario) -> None:
-    def colour() -> list[int]:
-        return [s.random.randrange(40, 230) for _ in range(3)]
+@scenario("schedule-and-routines")
+def schedule_and_routines(s: Scenario) -> None:
+    mother = "plant:suppliers-orders-and-acquisitions/nursery-direct-plant"
+    dead_plant = "plant:plants-groups-and-identifications/dead-specimen"
+    tray = "group:seed-lots-and-sowings/seedling-tray"
+    seed_packet = "seed:suppliers-orders-and-acquisitions/nursery-order-seed-1"
+    sowing_partial = "sowing:seed-lots-and-sowings/partial"
+    stem_lot = "cutting_lot:cuttings-and-vegetative-propagation/stem-from-mother"
+    active_attempt = "cutting_attempt:cuttings-and-vegetative-propagation/stem-active-layering"
 
-    identity = ref(catalogue_key(33))
-    lot = s.add(
-        "seed", "target", {"botanical_identity_id": identity, "label": "Golden — media seed target"}
-    )
-    sowing = s.add(
-        "sowing", "target", {"seed_lot_id": ref(lot), "label": "Golden — media sowing target"}
-    )
-    plant = s.add(
-        "plant",
-        "target",
-        {"botanical_identity_id": identity, "label": "Golden — media plant target"},
-    )
-    group = s.add(
-        "group",
-        "target",
-        {
-            "botanical_identity_id": identity,
-            "label": "Golden — media group target",
-            "direct_origin_kind": "unknown",
-        },
-    )
-    event = s.add(
-        "event", "target", {"plant_id": ref(plant), "kind": "flowering", "occurred_on": ago(s, 12)}
-    )
-    harvest = s.add(
-        "harvest",
-        "target",
-        {
-            "plant_id": ref(plant),
-            "label": "Golden — media harvest target",
-            "items": [{"material_kind": "fruit"}],
-        },
-    )
-    targets = {
-        "seed_lot": lot,
-        "sowing": sowing,
-        "plant": plant,
-        "plant_group": group,
-        "event": event,
-        "harvest": harvest,
-        "supplier": BASE_SUPPLIER,
-    }
-    photos = {
-        # Real camera-sized dimensions and a gradient texture, so media cost is not understated.
-        "photo-jpeg": {"width": 1600, "height": 1200, "format": "JPEG", "texture": 1},
-        "photo-webp": {"width": 1280, "height": 960, "format": "WEBP", "texture": 2},
-        "photo-png": {"width": 800, "height": 600, "format": "PNG", "texture": 3},
-        "portrait": {"width": 600, "height": 900, "format": "JPEG", "texture": 4},
-        "tiny": {"width": 2, "height": 2, "format": "PNG"},
-    }
-    for local, fields in photos.items():
-        s.add(
-            "generated_asset",
-            local,
-            {"title": f"Golden {local}", "colour": colour(), **fields},
-            record="asset",
-        )
-    shared = s.key("asset", "photo-jpeg")
-    for target, record in targets.items():
-        s.add(
-            "link",
-            f"shared-{target}",
-            {
-                "asset_id": ref(shared),
-                "target_type": target,
-                "target_id": ref(record),
-                "caption": f"Golden shared caption on {target}",
-            },
-        )
-    for index, asset in enumerate(("photo-webp", "photo-png", "portrait", "tiny")):
-        s.add(
-            "link",
-            f"gallery-{index}",
-            {
-                "asset_id": ref(s.key("asset", asset)),
-                "target_type": "plant",
-                "target_id": ref(plant),
-                "caption": None if index % 2 else f"Golden gallery position {index}",
-            },
-        )
+    # Overdue, today, next 7 days, later, leap-day, and all target kinds + whole-collection.
     s.add(
-        "refused",
-        "duplicate-link",
+        "schedule",
+        "overdue-watering",
         {
-            "kind": "link",
-            "error": "MediaError",
-            "payload": {
-                "asset_id": ref(shared),
-                "target_type": "plant",
-                "target_id": ref(plant),
-                "caption": "Golden refused duplicate",
-            },
+            "activity_kind": "water",
+            "title": "Golden — Overdue Deep Soak For Synthoflora Mother Specimen",
+            "due_on": s.relative(-4),
+            "target": {"kind": "plant", "id": ref(mother)},
+            "notes": "Overdue relative to fixed anchor 2026-09-15.",
         },
-        record="op",
     )
-    for target in ("seed_lot", "plant_group", "harvest", "supplier"):
-        s.add(
-            "primary",
-            f"shared-{target}",
-            {
-                "target": target,
-                "target_id": ref(targets[target]),
-                "link_id": ref(s.key("link", f"shared-{target}")),
-            },
-            record="op",
-        )
-    # The later designation replaces the earlier one on the same Plant.
-    for position in ("first", "second"):
-        link = "shared-plant" if position == "first" else "gallery-1"
-        s.add(
-            "primary",
-            f"plant-{position}",
-            {"target": "plant", "target_id": ref(plant), "link_id": ref(s.key("link", link))},
-            record="op",
-        )
-
-
-@scenario("media-external-copies")
-def media_external_copies(s: Scenario) -> None:
-    identity = ref(catalogue_key(34))
-    plant = s.add(
-        "plant",
-        "target",
-        {"botanical_identity_id": identity, "label": "Golden — external media target"},
-    )
-    for local in ("kept", "refreshed", "removed", "reference-only"):
-        asset = s.add(
-            "external_asset",
-            local,
-            {
-                "title": f"Golden external {local}",
-                "image_url": f"https://example.invalid/golden/{local}.png",
-                "source_url": f"https://example.invalid/golden/{local}",
-                "attribution": "Synthetic reference; bytes come from a fixed local stand-in",
-                "licence_label": "CC-BY-4.0",
-                "licence_url": "https://creativecommons.org/licenses/by/4.0/",
-            },
-            record="asset",
-        )
-        s.add(
-            "link",
-            local,
-            {
-                "asset_id": ref(asset),
-                "target_type": "plant",
-                "target_id": ref(plant),
-                "caption": None,
-            },
-        )
-    for local, asset, refresh, colour in (
-        ("kept", "kept", False, [30, 90, 60]),
-        ("refreshed-first", "refreshed", False, [90, 30, 60]),
-        ("refreshed-second", "refreshed", True, [60, 90, 30]),
-        ("removed-first", "removed", False, [20, 20, 90]),
-    ):
-        s.add(
-            "media_copy",
-            local,
-            {
-                "asset_id": ref(s.key("asset", asset)),
-                "refresh": refresh,
-                "width": 64,
-                "height": 48,
-                "colour": colour,
-            },
-            record="op",
-        )
-    s.add("media_copy_remove", "removed", {"asset_id": ref(s.key("asset", "removed"))}, record="op")
-
-
-@scenario("schedule-history-states")
-def schedule_history(s: Scenario) -> None:
-    identity = catalogue_key(35)
-    plant = s.add(
-        "plant",
-        "target",
-        {"botanical_identity_id": ref(identity), "label": "Golden — scheduled long-term"},
-    )
-    ended = s.add(
-        "plant",
-        "ended",
+    s.add(
+        "schedule",
+        "today-inspect-cuttings",
         {
-            "botanical_identity_id": ref(identity),
-            "label": "Golden — ended with planned work",
+            "activity_kind": "check_rooting",
+            "title": "Golden — Today Check Sphagnum Moisture On Stem Cuttings",
+            "due_on": s.relative(0),
+            "target": {"kind": "propagation_attempt", "id": ref(active_attempt)},
+        },
+    )
+    s.add(
+        "schedule",
+        "soon-tray-feed",
+        {
+            "activity_kind": "fertilize",
+            "title": "Golden — Soon Liquid Feed For Xylobryon Community Tray",
+            "due_on": s.relative(3),
+            "target": {"kind": "plant_group", "id": ref(tray)},
+        },
+    )
+    s.add(
+        "schedule",
+        "soon-seed-check",
+        {
+            "activity_kind": "inspect",
+            "title": "Golden — Soon Silica Gel Desiccant Check On Seed Packet",
+            "due_on": s.relative(5),
+            "target": {"kind": "seed_lot", "id": ref(seed_packet)},
+        },
+    )
+    s.add(
+        "schedule",
+        "soon-sowing-check",
+        {
+            "activity_kind": "check_germination",
+            "title": "Golden — Soon Germination Pot Humidity Check",
+            "due_on": s.relative(6),
+            "target": {"kind": "sowing", "id": ref(sowing_partial)},
+        },
+    )
+    s.add(
+        "schedule",
+        "later-cutting-lot",
+        {
+            "activity_kind": "repot",
+            "title": "Golden — Later Pot Up Remaining Stem Cutting Lot",
+            "due_on": s.relative(21),
+            "target": {"kind": "vegetative_lot", "id": ref(stem_lot)},
+        },
+    )
+    s.add(
+        "schedule",
+        "later-location-clean",
+        {
+            "activity_kind": "follow_up",
+            "title": "Golden — Glasshouse Mist Bench Autumn Sanitization",
+            "due_on": "2028-02-29",
+            "target": {"kind": "location", "id": ref(BASE_BENCH)},
+        },
+    )
+    s.add(
+        "schedule",
+        "whole-collection-audit",
+        {
+            "activity_kind": "follow_up",
+            "title": "Golden — Whole-Collection Winter Label Inventory Audit",
+            "due_on": s.relative(45),
+        },
+    )
+    ended_with_work = s.add(
+        "plant",
+        "ended-with-planned-work",
+        {
+            "botanical_identity_id": ref(BASE_FICTIPHYLUM),
+            "label": "Golden — Specimen Ended After Scheduling Planned Work",
+            "collection_entry_date": day(date(2026, 2, 1)),
             "location_id": ref(BASE_BENCH),
         },
     )
-    kinds = (
-        "repot",
-        "water",
-        "fertilize",
-        "move",
-        "check_germination",
-        "inspect",
-        "harvest",
-        "follow_up",
-    )
-    for index, kind in enumerate(kinds):
-        s.add(
-            "schedule",
-            kind,
-            {
-                "activity_kind": kind,
-                "title": f"Golden — {kind} every kind",
-                "due_on": s.relative(index * 3 - 10),
-                "target": {"kind": "plant", "id": ref(plant)},
-            },
-        )
-    for local, offset in (("far-past", -3650), ("far-future", 3650), ("leap-boundary", None)):
-        s.add(
-            "schedule",
-            local,
-            {
-                "activity_kind": "follow_up",
-                "title": f"Golden — {local}",
-                "due_on": s.relative(offset) if offset is not None else "2028-02-29",
-                "target": None,
-            },
-        )
-    rescheduled = s.key("schedule", "repot")
     s.add(
-        "schedule_update",
-        "rescheduled",
+        "schedule",
+        "retained-on-ended-plant",
         {
-            "activity_id": ref(rescheduled),
-            "activity_kind": "repot",
-            "title": "Golden — repot rescheduled",
-            "due_on": s.relative(21),
-            "target": {"kind": "plant", "id": ref(plant)},
-            "expected_version": 1,
+            "activity_kind": "prune",
+            "title": "Golden — Planned Work Retained On Ended Specimen",
+            "due_on": s.relative(14),
+            "target": {"kind": "plant", "id": ref(ended_with_work)},
+        },
+    )
+    s.add(
+        "event",
+        "end-after-scheduling",
+        {
+            "plant_id": ref(ended_with_work),
+            "kind": "death",
+            "occurred_on": day(date(2026, 9, 10)),
+            "notes": "Specimen died after planned pruning had already been scheduled.",
+        },
+    )
+    s.add(
+        "refused",
+        "schedule-on-dead-plant",
+        {
+            "kind": "schedule",
+            "error": "ScheduleError",
+            "payload": {
+                "activity_kind": "prune",
+                "title": "Golden — Refused Work On Already-Ended Plant",
+                "due_on": s.relative(14),
+                "target": {"kind": "plant", "id": ref(dead_plant)},
+            },
         },
         record="op",
     )
+    # Completed with Event, completed without Event, rescheduled + completed, cancelled.
+    comp_with_event = s.add(
+        "schedule",
+        "complete-with-event",
+        {
+            "activity_kind": "prune",
+            "title": "Golden — Completed Pruning Recording A Journal Event",
+            "due_on": s.relative(-10),
+            "target": {"kind": "plant", "id": ref(mother)},
+        },
+    )
     s.add(
         "schedule_complete",
-        "rescheduled-done",
-        {"activity_id": ref(rescheduled), "expected_version": 2},
+        "done-with-event",
+        {
+            "activity_id": ref(comp_with_event),
+            "expected_version": 1,
+            "completed_on": s.relative(-10),
+            "event": {
+                "kind": "pruning",
+                "occurred_on": s.relative(-10),
+                "notes": "Completed cleanly with linked journal event.",
+            },
+        },
+        record="op",
+    )
+    comp_no_event = s.add(
+        "schedule",
+        "complete-no-event",
+        {
+            "activity_kind": "inspect",
+            "title": "Golden — Completed Whole-Collection Check Without Journal Event",
+            "due_on": s.relative(-7),
+        },
+    )
+    s.add(
+        "schedule_complete",
+        "done-no-event",
+        {"activity_id": ref(comp_no_event), "expected_version": 1, "completed_on": s.relative(-7)},
+        record="op",
+    )
+    rescheduled = s.add(
+        "schedule",
+        "rescheduled-task",
+        {
+            "activity_kind": "treat",
+            "title": "Golden — Rescheduled Preventive Treatment",
+            "due_on": s.relative(10),
+            "target": {"kind": "plant", "id": ref(mother)},
+        },
+    )
+    s.add(
+        "schedule_update",
+        "reschedule-move",
+        {
+            "activity_id": ref(rescheduled),
+            "expected_version": 1,
+            "activity_kind": "treat",
+            "due_on": s.relative(12),
+            "title": "Golden — Rescheduled Preventive Treatment (Moved +2d)",
+            "target": {"kind": "plant", "id": ref(mother)},
+        },
         record="op",
     )
     s.add(
         "refused",
-        "stale-version",
+        "schedule-stale-version",
         {
-            "kind": "schedule_cancel",
+            "kind": "schedule_update",
             "error": "ScheduleError",
-            "payload": {"activity_id": ref(rescheduled), "version": 1},
-        },
-        record="op",
-    )
-    moved = s.key("schedule", "move")
-    s.add(
-        "schedule_complete",
-        "move-event",
-        {
-            "activity_id": ref(moved),
-            "expected_version": 1,
-            "event": {
-                "kind": "movement",
-                "occurred_on": s.relative(-1),
-                "destination_location_id": ref(BASE_BENCH),
+            "payload": {
+                "activity_id": ref(rescheduled),
+                "expected_version": 1,
+                "activity_kind": "treat",
+                "due_on": s.relative(15),
+                "target": {"kind": "plant", "id": ref(mother)},
             },
         },
         record="op",
     )
-    # The work outlives its target: retained reference to a plant no longer active.
-    s.add(
+    cancelled = s.add(
         "schedule",
-        "on-ended",
+        "cancelled-task",
         {
-            "activity_kind": "inspect",
-            "title": "Golden — still planned on an ended plant",
-            "due_on": s.relative(4),
-            "target": {"kind": "plant", "id": ref(ended)},
+            "activity_kind": "water",
+            "title": "Golden — Cancelled Outdoor Watering (Heavy Rain)",
+            "due_on": s.relative(-2),
+            "target": {"kind": "plant", "id": ref(mother)},
         },
     )
-    s.add("event", "ended", {"plant_id": ref(ended), "kind": "death", "occurred_on": ago(s, 1)})
-
-
-@scenario("saved-views-every-surface")
-def saved_views_every_surface(s: Scenario) -> None:
-    owner = ref("owner:base-reference/owner")
-    states: tuple[tuple[str, str, Payload], ...] = (
-        ("global_search", "search", {"q": "Golden", "kind": ["plant", "seed_lot"]}),
-        ("sowings", "sowings", {"q": "attempt", "lifecycle": "all"}),
-        ("stored_material", "stored", {"state": "all", "material": "seed"}),
-        ("events", "events", {"q": "", "category": ["status"]}),
-        ("history", "history", {"q": "Golden"}),
-        ("media", "media", {"q": "photo"}),
-        ("botanical_identities", "identities", {"q": "Salvia"}),
-        ("suppliers", "suppliers", {"q": "Retired"}),
-        ("orders", "orders", {"q": "Golden"}),
-        ("locations", "retired-locations", {"state": "retired", "scope": "all"}),
-        ("geography", "sites", {"mode": "sites", "q": "fabricated"}),
-        ("species_distribution", "distribution", {"q": "Golden", "scope": "all"}),
-        ("native_ranges", "ranges", {"scope": "all", "mode": "species", "withRange": True}),
-        ("provenance_map", "map", {"seed_lots": True, "plants": False}),
+    s.add(
+        "schedule_cancel",
+        "cancel-task",
+        {"activity_id": ref(cancelled), "version": 1},
+        record="op",
     )
-    for surface, local, state in states:
+    # Schedule routines (SCHEDULE-003, migration 0070): 2 active routines + 1 paused routine!
+    s.add(
+        "schedule",
+        "routine-watering-active",
+        {
+            "activity_kind": "water",
+            "title": "Golden — Recurring 7-Day Growing-Season Watering Routine",
+            "due_on": s.relative(2),
+            "target": {"kind": "plant", "id": ref(mother)},
+            "routine": {
+                "every": 7,
+                "unit": "day",
+                "counts_from": "done",
+                "months": [3, 4, 5, 6, 7, 8, 9, 10],
+            },
+        },
+    )
+    s.add(
+        "schedule",
+        "routine-mist-weeks",
+        {
+            "activity_kind": "inspect",
+            "title": "Golden — Biweekly Mist Bench Nozzle Inspection Routine",
+            "due_on": s.relative(4),
+            "target": {"kind": "location", "id": ref(BASE_BENCH)},
+            "routine": {"every": 2, "unit": "week", "counts_from": "planned"},
+        },
+    )
+    paused_routine = s.add(
+        "schedule",
+        "routine-feed-paused",
+        {
+            "activity_kind": "fertilize",
+            "title": "Golden — Monthly Fertilizing Routine (Paused For Winter)",
+            "due_on": s.relative(25),
+            "target": {"kind": "plant_group", "id": ref(tray)},
+            "routine": {"every": 1, "unit": "month", "counts_from": "planned", "anchor_day": 15},
+        },
+    )
+    s.add(
+        "routine_pause",
+        "pause-feed-routine",
+        {"routine_id": ref("routine:" + paused_routine), "expected_version": 1},
+        record="op",
+    )
+
+
+@scenario("saved-views-and-field-captures")
+def saved_views_and_field_captures(s: Scenario) -> None:
+    retired_loc = "location:locations-and-geography/retired-frame"
+    for local, name, surface, state in (
+        ("plants-active", "Golden — Active Living Plants Filter", "plants", {"q": "Synthoflora"}),
+        (
+            "seed-lots-vault",
+            "Golden — Seed Archive View (Unicode 植物)",
+            "seed_lots",
+            {"q": "Golden"},
+        ),
+        ("sowings-view", "Golden — Germination Curve Sowings", "sowings", {"q": "Partial"}),
+        ("cuttings-view", "Golden — Active Clonal Cuttings View", "cuttings", {"q": "Stem"}),
+        ("harvests-view", "Golden — Harvests & Conversions", "harvests", {"q": "capsule"}),
+        ("stored-view", "Golden — Stored Harvest Inventory", "stored_material", {"q": "dry"}),
+        ("events-view", "Golden — Phenology & Measurements", "events", {"q": "measurement"}),
+        ("history-view", "Golden — Unified History Timeline", "history", {"q": "Golden"}),
+        ("media-view", "Golden — Gallery & Hidden Plates", "media", {"q": "Fixture"}),
+        (
+            "identities-view",
+            "Golden — Extraordinarily Long Saved View Title Testing Horizontal Ellipsis Truncation",
+            "botanical_identities",
+            {"q": "Vexillaria"},
+        ),
+        ("suppliers-view", "Golden — Active & Retired Suppliers", "suppliers", {"q": "Closed"}),
+        ("orders-view", "Golden — Orders With Shipping Costs", "orders", {"q": "SYN-ORD"}),
+        (
+            "locations-retired",
+            "Golden — Retired Location Filter",
+            "locations",
+            {"q": "Decommissioned"},
+        ),
+        ("geography-view", "Golden — Synthetic Custom Places", "geography", {"q": "Alpine"}),
+        (
+            "distribution-view",
+            "Golden — Species Distribution Filtered",
+            "species_distribution",
+            {"q": "Synthoflora", "identity": ref(BASE_SYNTHOFLORA)},
+        ),
+        (
+            "native-ranges-view",
+            "Golden — Native Ranges Overlay",
+            "native_ranges",
+            {"identity": [ref(BASE_SYNTHOFLORA), ref(BASE_XYLOBRYON)]},
+        ),
+        ("provenance-view", "Golden — Provenance Map Sites", "provenance_map", {"q": "Outcrop"}),
+        (
+            "global-search-view",
+            "Golden — Global Search Saved Query",
+            "global_search",
+            {"q": "Testobotanica"},
+        ),
+    ):
         s.add(
             "saved_view",
             local,
             {
-                "owner_id": owner,
-                "name": f"Golden view — {local}",
+                "owner_id": ref(BASE_OWNER),
+                "name": name,
                 "surface": surface,
                 "state_version": 1,
                 "state": state,
             },
         )
+    # Suppress unused variable lint while documenting why retired_loc is present in locations.
+    _ = retired_loc
+    # Open field capture drafts (populates field_capture_drafts & field_capture_idempotency).
     s.add(
-        "saved_view",
-        "stale-reference",
+        "field_capture_draft",
+        "alpine-gps-draft",
         {
-            "owner_id": owner,
-            "name": "Golden view pointing at a retired Location",
-            "surface": "stored_material",
-            "state_version": 1,
-            "state": {
-                "state": "all",
-                "location_id": ref("location:location-movement-history/former"),
+            "owner_id": ref(BASE_OWNER),
+            "idempotency_key": "golden-draft-alpine-gps-0001",
+            "captured_on": day(date(2026, 9, 14)),
+            "position": {
+                "latitude": "45.812345",
+                "longitude": "11.456789",
+                "coordinate_accuracy_m": "8.5",
             },
+            "notes": (
+                "Synthetic field-capture draft saved offline on alpine ridge "
+                "awaiting taxonomic confirmation back at base."
+            ),
         },
     )
     s.add(
-        "saved_view",
-        "identity-filter",
+        "field_capture_draft",
+        "no-gps-draft",
         {
-            "owner_id": owner,
-            "name": "Golden view — one identity " + "é" * 60,
-            "surface": "plants",
-            "state_version": 1,
-            "state": {"lifecycle": "all", "identity_id": ref(catalogue_key(25))},
-        },
-    )
-    s.add(
-        "saved_view",
-        "longest-name",
-        {
-            "owner_id": owner,
-            "name": "Golden " + "n" * 113,
-            "surface": "seed_lots",
-            "state_version": 1,
-            "state": {"q": "Golden"},
+            "owner_id": ref(BASE_OWNER),
+            "idempotency_key": "golden-draft-no-gps-0002",
+            "captured_on": day(date(2026, 9, 15)),
+            "notes": "Synthetic coordinate-less field draft with Unicode check: 採集メモ.",
         },
     )
 
 
-@scenario("boundary-states")
-def boundary_states(s: Scenario) -> None:
-    identity = ref(catalogue_key(36))
-    long_label = "Golden — " + "L" * 246
-    text = "Golden boundary ☘ مرحبا 植物 \U0001f331 " * 10
-    s.add(
-        "identity",
-        "longest",
-        {
-            "scientific_name": "Golden " + "a" * 248,
-            "cultivar_name": "b" * 120,
-            "common_name": "c" * 160,
-        },
-    )
-    s.add("location", "longest", {"name": "Golden " + "l" * 248, "parent_id": None})
-    s.add("supplier", "longest", {"name": "Golden " + "s" * 248, "kind": "other"})
-    s.add(
-        "seed",
-        "longest-label",
-        {
-            "botanical_identity_id": identity,
-            "label": long_label,
-            "notes": ("Golden maximum notes. " * 1000)[:20000],
-            "quantity": seeds(0),
-            "lifecycle": "exhausted",
-        },
-    )
-    for local, quantity, when, fields in (
-        ("largest-count", seeds(999999), year(1), {}),
-        ("smallest-weight", weight("0.001", "g"), year(9999), {}),
-        ("heavy-approximate", weight("999.999", "g", approximate=True), month(2000, 1), {}),
-        (
-            "leap-day",
-            seeds(1),
-            day(date(2024, 2, 29)),
-            {"expected_viability_until": day(date(2028, 2, 29))},
-        ),
-        ("anchor-day", seeds(1), day(s.anchor), {"harvest_date": day(s.anchor)}),
-        ("year-end", seeds(1), day(date(2025, 12, 31)), {"harvest_date": day(date(2025, 1, 1))}),
-        ("unicode", seeds(1), None, {"notes": text}),
-    ):
-        s.add(
-            "seed",
-            local,
-            {
-                "botanical_identity_id": identity,
-                "label": f"Golden — {local}",
-                "quantity": quantity,
-                "acquisition_date": when,
-                **fields,
-            },
-        )
-    lot = s.key("seed", "largest-count")
-    for local, sowing_fields in (
-        ("hottest", {"temperature_min_c": "-273", "temperature_max_c": "99.9"}),
-        ("equal-temperature", {"temperature_min_c": "21", "temperature_max_c": "21"}),
-        ("all-germinated", {"quantity": seeds(3), "germinated_count": 3}),
-        ("more-than-sown", {"quantity": seeds(3, approximate=True), "germinated_count": 4}),
-    ):
-        s.add(
-            "sowing",
-            local,
-            {"seed_lot_id": ref(lot), "label": f"Golden — sowing {local}", **sowing_fields},
-        )
-    s.add(
-        "plant",
-        "longest-label",
-        {"botanical_identity_id": identity, "label": long_label, "direct_origin_kind": "unknown"},
-    )
-    s.add(
-        "group",
-        "largest",
-        {
-            "botanical_identity_id": identity,
-            "label": "Golden — largest group",
-            "direct_origin_kind": "unknown",
-            "quantity": group_count(1000000),
-        },
-    )
-    # Refused rather than stored: these states are unreachable, and must stay so.
-    for local, kind, error, payload in (
-        (
-            "duplicate-identity",
-            "identity",
-            "BotanicalIdentityConflictError",
-            {"scientific_name": CATALOGUE[36][0]},
-        ),
-        (
-            "unknown-supplier",
-            "seed",
-            "SeedLotReferenceNotFoundError",
-            {
-                "botanical_identity_id": identity,
-                "label": "Golden — refused unknown supplier",
-                "supplier_id": "00000000-0000-7000-8000-000000000000",
-            },
-        ),
-        (
-            "impossible-date",
-            "seed",
-            "ValidationError",
-            {
-                "botanical_identity_id": identity,
-                "label": "Golden — refused impossible date",
-                "acquisition_date": {"precision": "day", "year": 2025, "month": 2, "day": 30},
-            },
-        ),
-    ):
-        s.add("refused", local, {"kind": kind, "error": error, "payload": payload}, record="op")
-
-
-COLLECTION_STAGES = (
-    ("Golden mix greenhouse", ("north bench", "south bench", "propagator", "misting tent")),
-    ("Golden mix indoors", ("windowsill", "terrarium", "seed fridge", "seed box")),
-    ("Golden mix garden", ("raised bed", "orchard row", "herb spiral", "cold frame")),
+BACKGROUND_GENERA = (
+    "Calibranta",
+    "Monographia",
+    "Speciminia",
+    "Brachytestis",
+    "Taxonoma",
+    "Verificanda",
+)
+BACKGROUND_EPITHETS = (
+    "subalpina",
+    "pseudocapsularis",
+    "multiramosa",
+    "umbellifera",
+    "pseudoreticulata",
+    "altimontana",
 )
 
 
-@scenario("comprehensive-volume-mix")
-def comprehensive_volume_mix(s: Scenario) -> None:
-    """A collection's whole life, weighted like a real one: failures and endings are common."""
-    rng = s.random
-    suppliers: list[str] = []
-    for index, kind in enumerate(
-        (
-            "seller",
-            "seller",
-            "seller",
-            "nursery",
-            "nursery",
-            "exchange",
-            "person",
-            "supermarket",
-            "other",
-        )
-    ):
-        suppliers.append(
-            s.add("supplier", f"s{index}", {"name": f"Golden mix supplier {index}", "kind": kind})
-        )
-    orders: list[tuple[str, str]] = []
-    for index in range(36):
-        supplier = suppliers[index % 5]
-        orders.append(
-            (
-                s.add(
-                    "order",
-                    f"o{index:02d}",
-                    {
-                        "supplier_id": ref(supplier),
-                        "ordered_on": ago(s, 30 + index * 25),
-                        "order_reference": f"Golden mix order {index:02d}",
-                        "total_price": f"{rng.randrange(300, 9000) / 100:.2f}",
-                        "currency": "EUR",
-                    },
-                ),
-                supplier,
-            )
-        )
-    sites = [
-        s.add(
-            "site",
-            f"site-{index}",
-            {
-                "name": f"Golden mix site {index} (fabricated)",
-                "geographic_place_id": ref(f"country:{code}"),
-                "latitude": f"{rng.uniform(-55, 65):.6f}" if index % 4 else None,
-                "longitude": f"{rng.uniform(-170, 170):.6f}" if index % 4 else None,
-            },
-        )
-        for index, code in enumerate(COUNTRIES)
-    ]
-    benches: list[str] = []
-    for index, (name, leaves) in enumerate(COLLECTION_STAGES):
-        parent = s.add("location", f"area-{index}", {"name": name, "parent_id": None})
-        for leaf in leaves:
-            local = leaf.replace(" ", "-")
-            benches.append(
-                s.add("location", local, {"name": f"Golden mix {leaf}", "parent_id": ref(parent)})
-            )
-    assets: list[str] = []
-    for index in range(18):
-        fields: Payload = (
-            {"width": 640, "height": 480, "format": "JPEG", "texture": 100 + index}
-            if index % 3 == 0
-            else {"width": 160, "height": 120}
-        )
-        colour = [rng.randrange(40, 230) for _ in range(3)]
-        assets.append(
+@scenario("volume-background")
+def volume_background(s: Scenario) -> None:
+    """Small deterministic synthetic mix scaled by `volume`; RNG isolated from other scenarios."""
+    identities: list[str] = []
+    for index in range(max(4, s.volume // 2)):
+        genus = BACKGROUND_GENERA[index % len(BACKGROUND_GENERA)]
+        epithet = BACKGROUND_EPITHETS[
+            (index // len(BACKGROUND_GENERA) + index) % len(BACKGROUND_EPITHETS)
+        ]
+        identities.append(
             s.add(
-                "generated_asset",
-                f"a{index:02d}",
-                {"title": f"Golden mix image {index:02d}", "colour": colour, **fields},
-                record="asset",
+                "identity",
+                f"bg-id-{index:02d}",
+                {
+                    "scientific_name": f"{genus} {epithet}",
+                    "cultivar_name": f"Synthetic Background Strain {index + 1:02d}",
+                    "common_name": f"Golden — Background Synthetic Specimen {genus} #{index + 1:02d}",
+                },
             )
         )
-    identities = [catalogue_key(i) for i in range(len(CATALOGUE))] + [
-        cultivar_key(i) for i in range(len(CULTIVARS))
-    ]
-
-    def bench() -> dict[str, str]:
-        return ref(rng.choice(benches))
-
-    def life(key: str, target: str, local: str, identity: str, born: int) -> None:
-        """Events, optional harvest and ending of one Plant or PlantGroup, oldest first."""
-        offset = born
-        for number in range(rng.choice((0, 1, 1, 2, 2, 3, 4, 5))):
-            offset = max(1, offset - rng.randrange(5, 60))
-            kind = rng.choice(
-                (
-                    "observation",
-                    "observation",
-                    "repotting",
-                    "movement",
-                    "flowering",
-                    "fruiting",
-                    "pruning",
-                    "treatment",
-                )
-            )
-            payload: Payload = {"kind": kind, "occurred_on": ago(s, offset)}
-            if kind == "movement":
-                payload["destination_location_id"] = bench()
-            if rng.random() < 0.25:
-                payload["notes"] = NOTE
-            if target == "plant":
-                s.add("event", f"{local}-e{number}", {"plant_id": ref(key), **payload})
-            else:
-                s.add(
-                    "group_event",
-                    f"{local}-e{number}",
-                    {"plant_group_id": ref(key), **payload},
-                    record="event",
-                )
-        if rng.random() < 0.18:
-            source = {"plant_id": ref(key)} if target == "plant" else {"plant_group_id": ref(key)}
-            material = rng.choice(("seed", "seed", "fruit", "leaf", "flower"))
-            amount = rng.randrange(5, 200)
-            harvest = s.add(
-                "harvest",
-                local,
-                {
-                    **source,
-                    "label": f"Golden mix harvest {local}",
-                    "occurred_on": ago(s, max(1, offset - 1)),
-                    "items": [{"material_kind": material, "quantity": items(amount)}],
-                },
-            )
-            if rng.random() < 0.7:
-                stored = s.add(
-                    "inventory",
-                    local,
-                    {
-                        "item_id": ref("item:" + harvest),
-                        "state": "active",
-                        "quantity": items(amount),
-                        "location_id": bench(),
-                    },
-                )
-                roll = rng.random()
-                if roll < 0.25:
-                    s.add(
-                        "disposition",
-                        local,
-                        {
-                            "inventory_id": ref(stored),
-                            "kind": rng.choice(("consumed", "processed", "gifted", "discarded")),
-                            "mode": "use_all",
-                        },
-                    )
-                elif roll < 0.45 and material == "seed":
-                    s.add(
-                        "conversion",
-                        local,
-                        {
-                            "inventory_id": ref(stored),
-                            "mode": "partial",
-                            "label": f"Golden mix saved seed {local}",
-                            "quantity": seeds(max(1, amount // 2)),
-                        },
-                    )
-        ending = rng.random()
-        if ending < 0.12:
-            kind = rng.choice(("death", "death", "loss", "discarded"))
-            if target == "plant":
-                s.add("event", f"{local}-end", {"plant_id": ref(key), "kind": kind})
-            else:
-                s.add(
-                    "group_event",
-                    f"{local}-end",
-                    {"plant_group_id": ref(key), "kind": kind},
-                    record="event",
-                )
-        elif ending < 0.16:
-            s.add(
-                "transfer",
-                f"{local}-end",
-                {
-                    "target_type": target,
-                    "target_id": ref(key),
-                    "recipient": "Golden fictitious friend",
-                },
-                record="event",
-            )
-        elif ending < 0.34:
-            task = s.add(
-                "schedule",
-                local,
-                {
-                    "activity_kind": rng.choice(
-                        ("water", "repot", "inspect", "fertilize", "follow_up")
-                    ),
-                    "title": f"Golden mix task {local}",
-                    "due_on": s.relative(rng.randrange(-30, 90)),
-                    "target": {"kind": target, "id": ref(key)},
-                },
-            )
-            outcome = rng.random()
-            if outcome < 0.35:
-                s.add(
-                    "schedule_complete",
-                    f"{local}-done",
-                    {"activity_id": ref(task), "expected_version": 1},
-                    record="op",
-                )
-            elif outcome < 0.45:
-                s.add(
-                    "schedule_cancel",
-                    f"{local}-off",
-                    {"activity_id": ref(task), "version": 1},
-                    record="op",
-                )
-        if rng.random() < 0.08:
-            s.add(
-                "link",
-                local,
-                {
-                    "asset_id": ref(rng.choice(assets)),
-                    "target_type": target,
-                    "target_id": ref(key),
-                    "caption": None,
-                },
-            )
-
     for index in range(s.volume):
-        local = f"j{index:04d}"
-        # Squared, so a few favourite species recur while the long tail stays sparse.
-        identity = identities[int(len(identities) * rng.random() ** 2)]
-        pathway = rng.random()
-        if pathway < 0.17:
-            target = "plant" if rng.random() < 0.75 else "plant_group"
-            common: Payload = {
+        identity = s.random.choice(identities)
+        offset = s.random.randint(15, 240)
+        entry_day = s.anchor - timedelta(days=offset)
+        lot = s.add(
+            "seed",
+            f"bg-seed-{index:02d}",
+            {
                 "botanical_identity_id": ref(identity),
-                "label": f"Golden mix direct {local}",
-                "direct_origin_kind": rng.choice(("purchased", "gift_exchange", "unknown")),
-                "location_id": bench(),
-                "collection_entry_date": ago(s, rng.randrange(100, 900)),
-            }
-            if common["direct_origin_kind"] == "purchased":
-                common["supplier_id"] = ref(rng.choice(suppliers))
-            if target == "plant":
-                key = s.add("plant", local, common)
-            else:
-                common["quantity"] = group_count(
-                    rng.randrange(2, 30), approximate=rng.random() < 0.3
-                )
-                key = s.add("group", local, common)
-            life(key, target, local, identity, 90)
-            continue
-        source = rng.random()
-        born = rng.randrange(120, 1000)
-        lot: Payload = {
-            "botanical_identity_id": ref(identity),
-            "label": f"Golden mix packet {local}",
-            "acquisition_date": ago(s, born),
-        }
-        if source < 0.5:
-            order, supplier = rng.choice(orders)
-            lot |= {
-                "source_kind": "purchased",
-                "order_id": ref(order),
-                "supplier_id": ref(supplier),
-            }
-        elif source < 0.62:
-            lot |= {"source_kind": "purchased", "supplier_id": ref(rng.choice(suppliers))}
-        elif source < 0.74:
-            lot |= {"source_kind": "self_collected", "provenance_site_id": ref(rng.choice(sites))}
-        elif source < 0.88:
-            lot |= {"source_kind": "gift_exchange", "supplier_id": ref(suppliers[5 + index % 2])}
-        elif source < 0.95:
-            lot |= {"source_kind": "purchased_fruit"}
-        else:
-            lot |= {"source_kind": "unknown"}
-        store = rng.random()
-        remaining = rng.randrange(20, 400)
-        if store < 0.72:
-            lot["quantity"] = seeds(remaining)
-        elif store < 0.82:
-            lot["quantity"] = seeds(remaining, approximate=True)
-            remaining = 0
-        elif store < 0.92:
-            lot["quantity"] = weight(f"{rng.randrange(1, 900) / 100:.2f}", "g")
-            remaining = 0
-        else:
-            remaining = 0
-        if rng.random() < 0.5:
-            lot["location_id"] = bench()
-        if rng.random() < 0.3:
-            lot["expected_viability_until"] = year(s.anchor.year + rng.randrange(-3, 6))
-        if pathway < 0.3:
-            ending = rng.random()
-            if ending < 0.15:
-                lot |= {"quantity": seeds(0), "lifecycle": "exhausted"}
-            elif ending < 0.25:
-                lot["lifecycle"] = "discarded"
-            elif ending < 0.3:
-                lot["lifecycle"] = "lost"
-            s.add("seed", local, lot)
-            continue
-        packet = s.add("seed", local, lot)
-        for attempt in range(rng.choice((1, 1, 1, 2, 2, 3))):
-            sown = max(40, born - rng.randrange(10, 80) - attempt * 30)
-            sowing_local = f"{local}-s{attempt}"
-            outcome = rng.random()
-            take = min(remaining, rng.randrange(5, 40))
-            attempted: Payload = {
-                "label": f"Golden mix sowing {sowing_local}",
-                "sowing_date": ago(s, sown),
-                "location_id": bench(),
-            }
-            if rng.random() < 0.3:
-                attempted |= {
-                    "substrate": "Golden seed compost",
-                    "method_container": "Golden cell tray",
-                }
-            if outcome < 0.22:
-                attempted |= {"lifecycle": "failed", "germinated_count": 0}
-            elif outcome < 0.32:
-                attempted["lifecycle"] = "abandoned"
-            germinated = 0
-            if outcome >= 0.42:
-                germinated = rng.randrange(1, max(2, take or 12))
-                attempted["germinated_count"] = germinated
-            if take:
-                remaining -= take
-                sowing = s.add(
-                    "sow_transition",
-                    sowing_local,
-                    {
-                        "seed_lot_id": ref(packet),
-                        "sowing": {**attempted, "quantity": seeds(take)},
-                        "source_adjustment": {"mode": "partial"},
-                    },
-                    record="sowing",
-                )
-            else:
-                sowing = s.add("sowing", sowing_local, {"seed_lot_id": ref(packet), **attempted})
-            if germinated:
-                seen = 0
-                for point in range(rng.choice((0, 1, 2, 3))):
-                    count = rng.randrange(0, germinated - seen + 1)
-                    seen += count
-                    s.add(
-                        "observation",
-                        f"{sowing_local}-o{point}",
-                        {
-                            "sowing_id": ref(sowing),
-                            "observed_on": s.relative(-sown + 7 + point * 7),
-                            "newly_germinated_count": count,
-                        },
-                    )
-                derived = rng.random()
-                if derived < 0.45:
-                    plant = s.add(
-                        "plant_from_sowing",
-                        sowing_local,
-                        {
-                            "sowing_id": ref(sowing),
-                            "resulting_sowing_lifecycle": "completed"
-                            if rng.random() < 0.5
-                            else "active",
-                            "plant": {
-                                "botanical_identity_id": ref(identity),
-                                "label": f"Golden mix plant {sowing_local}",
-                                "location_id": bench(),
-                            },
-                        },
-                        record="plant",
-                    )
-                    life(plant, "plant", sowing_local, identity, max(30, sown - 30))
-                elif derived < 0.8:
-                    tray = s.add(
-                        "group_from_sowing",
-                        sowing_local,
-                        {
-                            "sowing_id": ref(sowing),
-                            "resulting_sowing_lifecycle": "completed",
-                            "plant_group": {
-                                "botanical_identity_id": ref(identity),
-                                "label": f"Golden mix tray {sowing_local}",
-                                "quantity": group_count(germinated),
-                                "location_id": bench(),
-                            },
-                        },
-                        record="group",
-                    )
-                    life(tray, "plant_group", sowing_local, identity, max(30, sown - 30))
-    for index in (7, 8):
-        s.add("retire_supplier", f"s{index}", {"supplier_id": ref(suppliers[index])}, record="op")
-
-
-@scenario("current-collection-history")
-def current_collection_history(s: Scenario) -> None:
-    mother = ref("plant:seed-collection-produced/second-generation")
-    lot = s.add(
-        "cutting_lot",
-        "mother",
-        {
-            "mother_plant_id": mother,
-            "source_kind": "collection_produced",
-            "material_type": "stem_cutting",
-            "label": "Golden — second-generation stem cuttings",
-            "initial_quantity": group_count(6),
-            "taken_on": ago(s, 140),
-        },
-    )
-    for local, quantity in (("rooted", 4), ("failed", 2)):
-        attempt = s.add(
-            "cutting_attempt",
-            local,
-            {
-                "lot_id": ref(lot),
-                "propagation_attempt": {
-                    "quantity": group_count(quantity),
-                    "started_on": ago(s, 139),
-                    "substrate": "Golden — perlite and coir",
-                    "temperature_min_c": "18",
-                    "temperature_max_c": "23",
-                },
-                "source_adjustment": {"mode": "partial" if local == "rooted" else "use_all"},
+                "label": f"Golden — Background Synthetic Seed Batch {index + 1:02d}",
+                "acquisition_date": day(entry_day),
+                "quantity": seeds(s.random.randint(10, 120)),
+                "location_id": ref(BASE_SHELF),
             },
         )
-        s.add(
-            "cutting_observation",
-            local,
-            {
-                "attempt_id": ref(attempt),
-                "observed_on": ago(s, 115),
-                "stage": "rooted" if local == "rooted" else "loss",
-                "rooted_count": 3 if local == "rooted" else 0,
-            },
-        )
-        if local == "failed":
-            s.add("cutting_fail", local, {"attempt_id": ref(attempt)}, record="op")
-    offspring = s.add(
-        "cutting_establish",
-        "offspring",
-        {
-            "attempt_id": ref(s.key("cutting_attempt", "rooted")),
-            "label": "Golden — rooted cutting established as a plant",
-            "collection_entry_date": ago(s, 95),
-            "resulting_attempt_lifecycle": "completed",
-        },
-        record="plant",
-    )
-    for local, days, value, unit, approximate in (
-        ("establishment", 90, "63", "mm", False),
-        ("growth", 55, "12.50", "cm", True),
-        ("latest", 20, "18.20", "cm", False),
-    ):
-        payload: Payload = {
-            "kind": "measurement",
-            "occurred_on": ago(s, days),
-            "measurement": {
-                "quantity": "height",
-                "value": value,
-                "unit": unit,
-                "is_approximate": approximate,
-            },
-        }
-        event = s.add("event", local, {"plant_id": ref(offspring), **payload})
-        if local == "latest":
-            corrected = {**payload["measurement"], "value": "18.02"}
+        if index % 2 == 0:
             s.add(
-                "correct_measurement",
-                local,
-                {"event_id": ref(event), **payload, "measurement": corrected},
-                record="op",
+                "sowing",
+                f"bg-sow-{index:02d}",
+                {
+                    "seed_lot_id": ref(lot),
+                    "label": f"Golden — Background Synthetic Sowing {index + 1:02d}",
+                    "sowing_date": day(entry_day + timedelta(days=5)),
+                    "germinated_count": s.random.randint(0, 12),
+                    "location_id": ref(BASE_BENCH),
+                },
             )
-    for days, kind, phase in (
-        (36, "flowering", "flowering_onset"),
-        (23, "flowering", "flowering_ongoing"),
-        (4, "fruiting", "fruit_set"),
-    ):
-        s.add(
-            "event",
-            phase,
-            {
-                "plant_id": ref(offspring),
-                "kind": kind,
-                "occurred_on": ago(s, days),
-                "phenology": {"phase": phase, "date_is_approximate": days == 36},
-                "notes": NOTE,
-            },
-        )
-
-    identity = s.add(
-        "identity",
-        "operator-name",
-        {"scientific_name": "Aloe barbadensis", "cultivar_name": "Golden Name History"},
-    )
-    s.add(
-        "seed",
-        "name-history",
-        {"botanical_identity_id": ref(identity), "label": "Golden — retained former name example"},
-    )
-    s.add(
-        "correct_name",
-        "operator-name",
-        {
-            "identity_id": ref(identity),
-            "scientific_name": "Aloe vera",
-            "cultivar_name": "Golden Name History",
-            "notes": "Golden synthetic operator correction; no source evidence claimed.",
-        },
-        record="op",
-    )
+        if index % 3 == 0:
+            plant = s.add(
+                "plant",
+                f"bg-plant-{index:02d}",
+                {
+                    "botanical_identity_id": ref(identity),
+                    "label": f"Golden — Background Synthetic Plant {index + 1:02d}",
+                    "collection_entry_date": day(entry_day),
+                    "location_id": ref(BASE_BENCH),
+                },
+            )
+            s.add(
+                "event",
+                f"bg-event-{index:02d}",
+                {
+                    "plant_id": ref(plant),
+                    "kind": s.random.choice(("observation", "watering", "pruning")),
+                    "occurred_on": day(entry_day + timedelta(days=7)),
+                    "notes": f"Background synthetic routine check #{index + 1:02d}.",
+                },
+            )
+        if index % 4 == 0:
+            s.add(
+                "cutting_lot",
+                f"bg-cut-{index:02d}",
+                {
+                    "botanical_identity_id": ref(identity),
+                    "material_type": s.random.choice(
+                        ("stem_cutting", "root_cutting", "leaf_cutting")
+                    ),
+                    "label": f"Golden — Background Synthetic Cutting Batch {index + 1:02d}",
+                    "taken_on": day(entry_day),
+                    "initial_quantity": cutting_qty(s.random.randint(2, 8)),
+                    "location_id": ref(BASE_BENCH),
+                },
+            )
 
 
 def build_plan(
@@ -3382,7 +3116,10 @@ def build_plan(
     if selected is None:
         raise PlanError(f"Unknown golden profile: {profile}")
     if selected["status"] != "implemented":
-        raise PlanError(f"Golden profile {profile} is {selected['status']}; not generated yet")
+        raise PlanError(
+            f"Golden profile {profile} is {selected['status']}; use 'smoke' for synthetic "
+            "testing or 'showcase' for the realistic showcase dataset"
+        )
     anchor = date.fromisoformat(manifest["anchor_date"])
     scale = selected["volume"] if volume is None else volume
     nodes: list[Payload] = []
@@ -3432,6 +3169,10 @@ def check_plan(plan: dict[str, Any]) -> None:
         known.add(node["key"])
         if node["kind"] == "harvest":
             known.add("item:" + node["key"])
+        elif node["kind"] == "sow_transition":
+            known.add("receipt:" + node["key"])
+        elif node["kind"] == "schedule" and "routine" in node["payload"]:
+            known.add("routine:" + node["key"])
 
 
 def runnable_profiles(manifest: dict[str, Any], entry: dict[str, Any]) -> list[str]:

@@ -5,16 +5,13 @@ from typing import Any, get_args
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event, select
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 
-from florabase.acquisitions.schemas import AcquisitionCreate
-from florabase.acquisitions.service import create_acquisition, link
 from florabase.auth.dependencies import require_authenticated_actor
 from florabase.db.session import get_database_session
 from florabase.main import app
 from florabase.offline_details.schemas import DetailKind
-from florabase.seed_lots.model import SeedLot
 
 from .test_golden_dataset import copy_url, run, succeed
 
@@ -25,11 +22,10 @@ MOST_DETAIL_READS = 16
 
 @pytest.fixture(scope="module")
 def golden_copy() -> Iterator[str]:
-    """Every kind of record with its history, from the reviewed golden scenarios."""
+    """Every kind of record with its history, from the rebuilt smoke golden scenarios."""
     succeed("create-copy", "--copy", COPY)
     try:
-        # The smoke profile has no cuttings.
-        succeed("generate", "--profile", "comprehensive", "--copy", COPY)
+        succeed("generate", "--profile", "smoke", "--copy", COPY)
         yield COPY
     finally:
         assert run("retire-copy", "--copy", COPY).returncode == 0
@@ -76,22 +72,6 @@ def golden_api(golden_copy: str) -> Iterator[tuple[TestClient, list[str]]]:
             with Session(bind=connection, join_transaction_mode="create_savepoint") as session:
                 yield session
 
-        # The golden scenarios have no acquisition: one with material and one without.
-        for session in database():
-            lot = session.scalars(
-                select(SeedLot).where(
-                    SeedLot.producer_plant_id.is_(None),
-                    SeedLot.producer_plant_group_id.is_(None),
-                )
-            ).first()
-            assert lot is not None
-            for collector in ("A. Collector", None):
-                acquisition = create_acquisition(
-                    session, AcquisitionCreate(collector=collector), actor_user_id=None
-                )
-                if collector:
-                    link(session, acquisition.id, "seed_lot", lot.id)
-            session.commit()
         statements.clear()
 
         app.dependency_overrides[get_database_session] = database

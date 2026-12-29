@@ -173,13 +173,12 @@ blocks migration; no automatic downgrade or destructive ref-switch recovery occu
 and fixed disposable credentials. An EXIT trap removes only that run's containers and resources.
 No DEV or Review volumes are mounted. Feature migration-cycle testing uses another isolated project
 and applies previous-main head → feature head → previous-main head → feature head when required.
-`make golden-dataset-check` runs the [TEST-DATA-001 golden dataset](../../archive/TEST-DATA-001/test-data-001-design.md) inside that
-same disposable workflow; its copies exist only beside disposable test PostgreSQL. The default
-integration suite skips that module; the verification gate adds the `golden-dataset` stage only when
-changed paths intersect `golden_prefixes` in `scripts/verification-impact.json` or cannot be
-classified (fail-closed), while `main` push CI always runs it.
-`make golden-dataset-comprehensive-check` runs the [TEST-DATA-002 profile](../../archive/TEST-DATA-002/test-data-002-design.md) the same
-way. It is manual: the default integration suite skips that module, so CI and the canonical gate do not run it.
+`make golden-dataset-check` runs the rebuilt `smoke` golden dataset (`TEST-DATA-003`, superseding
+the retired `TEST-DATA-002` `comprehensive` profile) inside that same disposable workflow; its copies
+exist only beside disposable test PostgreSQL. The default integration suite skips that module; the
+verification gate adds the `golden-dataset` stage only when changed paths intersect `golden_prefixes`
+in `scripts/verification-impact.json` or cannot be classified (fail-closed), while `main` push CI
+always runs it.
 
 `make up`, `build`, `migrate`, `down`, `backup`, and `restore` use the explicit `florabase-prod` project.
 The `prod` stack (DEV + production override) is the source-build production topology: immutable non-root backend/frontend

@@ -100,10 +100,6 @@ showcase-photos: ## Download the credited showcase photo pack; PHOTOS=/absolute/
 	@test -n "$(PHOTOS)" || { echo "Set PHOTOS=/absolute/pack/directory" >&2; exit 2; }
 	@python3 ./scripts/showcase_photos.py "$(PHOTOS)"
 
-.PHONY: golden-dataset-comprehensive-check
-golden-dataset-comprehensive-check: ## Generate, verify and damage COMPREHENSIVE golden copies in a disposable Compose project; manual
-	./scripts/test-integration.sh backend/tests/integration/test_golden_comprehensive.py
-
 test-frontend:
 	$(DEV_COMPOSE) run --rm --no-deps frontend pnpm test
 
@@ -565,7 +561,7 @@ PROFILE ?=
 PHOTOS ?=
 
 .PHONY: uat-instance-up uat-instance-status uat-instance-seed uat-instance-validate uat-instance-stop uat-instance-reset uat-instance-remove uat-instance-list smoke-uat-instance
-uat-instance-up: ## Start/rebuild THIS worktree's own UAT instance (port 15180-15183); PROFILE=smoke|comprehensive|showcase on first use
+uat-instance-up: ## Start/rebuild THIS worktree's own UAT instance (port 15180-15183); PROFILE=smoke|showcase on first use
 	@python3 "$(UAT_INSTANCE_HELPER)" up --profile "$(PROFILE)"
 
 uat-instance-status: ## Show this worktree's instance: project, port, source/SHA, migrations, dataset manifest

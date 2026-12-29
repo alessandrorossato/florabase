@@ -207,7 +207,7 @@ def main() -> None:
             paths[letter] = worktree(source, root, branch)
             stack.callback(retire_worktree, source, paths[letter], branch)
         a = SmokeInstance(Repository(paths["a"]), "smoke", ports)
-        b = SmokeInstance(Repository(paths["b"]), "comprehensive", ports)
+        b = SmokeInstance(Repository(paths["b"]), "showcase", ports)
         require(not resources(a.project)["volumes"] and not resources(b.project)["volumes"], "new")
 
         # 1. Two different feature sources coexist with independent identity, port and state.
@@ -230,12 +230,12 @@ def main() -> None:
         )
         login(a, expected=401)
 
-        # 2. Explicit golden profiles, validated against the reviewed baselines.
+        # 2. Validate each dataset according to its own baseline contract.
         a.seed()
         a.seed()  # Idempotent repeat.
         b.seed()
         require(a.validate_dataset() == 0, "SMOKE instance is baseline-verified")
-        require(b.validate_dataset() == 0, "COMPREHENSIVE instance is baseline-verified")
+        require(b.validate_dataset() == 4, "SHOWCASE has a ready marker but no pinned baseline")
         a.status()
         b.status()
         login(a)
@@ -280,21 +280,24 @@ def main() -> None:
             before, operator_snapshot(Repository(source), operator_instances), "after refusals"
         )
 
-        # 4. A write in B is visible only in B; its validation reports the change.
-        b.compose(
-            "exec",
-            "-T",
-            "db",
-            "psql",
-            "-U",
-            "golden_uat",
-            "-d",
-            "golden_uat",
-            "-qc",
-            "UPDATE botanical_identities SET common_name = 'Smoke operator edit' "
-            "WHERE id = (SELECT id FROM botanical_identities ORDER BY id LIMIT 1);",
-        )
-        require(b.validate_dataset() in {1, 3}, "B detects the operator edit")
+        # 4. A write in B is visible only in B; its digest reports the change.
+        def edit_identity(instance: UATInstance) -> None:
+            instance.compose(
+                "exec",
+                "-T",
+                "db",
+                "psql",
+                "-U",
+                "golden_uat",
+                "-d",
+                "golden_uat",
+                "-qc",
+                "UPDATE botanical_identities SET common_name = 'Smoke operator edit' "
+                "WHERE id = (SELECT id FROM botanical_identities ORDER BY id LIMIT 1);",
+            )
+
+        edit_identity(b)
+        require(database_digest(b) != b_digest, "B contains the operator edit")
         require(a.validate_dataset() == 0 and database_digest(a) == a_digest, "A is unaffected")
 
         # 5. Stopping A preserves B; removing B preserves A exactly.
@@ -356,6 +359,9 @@ def main() -> None:
         require(database_digest(a) == stale_digest, "stale-launch up preserved A's database")
         require(a.validate_dataset() == 0 and http_ok(a), "A healthy and verified after stale up")
 
+        edit_identity(a)
+        require(a.validate_dataset() in {1, 3}, "SMOKE detects the operator edit")
+
         # Second rewrite: guarded reset recovers a stale launch cleanly without manual docker rm.
         run(["git", "-C", str(paths["a"]), "reset", "--hard", smoke_base])
         rebuilt_tip_2 = git_commit_in(paths["a"], "smoke second rebuilt branch tip")
@@ -380,7 +386,7 @@ def main() -> None:
     unchanged(before, operator_snapshot(Repository(source), operator_instances), "after cleanup")
     print(
         "REAL UAT INSTANCE SMOKE PASSED: two linked sources coexist on distinct ports/projects/"
-        "volumes; golden SMOKE and COMPREHENSIVE seeded, repeated and baseline-verified; real "
+        "volumes; SMOKE baseline and SHOWCASE marker checked; real "
         "login; capacity/ownership/port/confirmation refusals changed nothing; writes stay in their "
         "instance; stop A keeps B; remove B keeps A exactly; rebuilt branch stale launch handled "
         "by status/stop/up/guarded reset with seed/validate refused and labels updated; zero "
