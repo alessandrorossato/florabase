@@ -1,6 +1,6 @@
 # Development, Preview and production environments
 
-> Summary: Configuration resolution, persistent DEV and Golden DEV, Sourcing Preview, Stable Preview, and production boundaries.
+> Summary: Configuration resolution, persistent DEV and Showcase, Sourcing Preview, Stable Preview, and production boundaries.
 
 ## Configuration
 
@@ -38,7 +38,7 @@ volume ownership. Retrying when the DB is already at code head is safe: images a
 Alembic performs no pending migration, and ownership initialization repeats without replacing data
 or volumes. No command automatically downgrades.
 
-### Persistent Golden DEV
+### Persistent Showcase DEV
 
 DEV holds the unified Showcase collection (`DEMO-002` / `DEMO-004`, shared with the public
 read-only demo). Start, stop, builds and forward migrations preserve the PostgreSQL and attachment
