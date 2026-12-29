@@ -635,3 +635,78 @@ test("a revisit paints the last summary at once and a failed quiet re-read keeps
   expect(screen.getByRole("link", { name: "Plants: 1" })).toBeInTheDocument();
   expect(screen.queryByText(/could not load Today/i)).toBeNull();
 });
+
+test("places due-today work before a 35-item overdue backlog, caps due-today rows at three, and keeps inventory secondary", async () => {
+  get.mockResolvedValue({
+    ...withOnePlant,
+    overview: {
+      ...withOnePlant.overview,
+      today: "2026-10-11",
+      overdue: 35,
+      due_today: 1,
+      next_seven_days: 0,
+      overdue_items: [
+        activity("oldest", "2026-09-01"),
+        activity("recent-overdue", "2026-10-10"),
+      ],
+      due_today_items: [activity("due-now", "2026-10-11")],
+      next_seven_days_items: [],
+    },
+  });
+  mountOverview();
+
+  const todayRegion = await screen.findByRole("region", {
+    name: "Due today 1",
+  });
+  const overdueRegion = screen.getByRole("region", {
+    name: "Overdue 2 earliest of 35",
+  });
+  expect(
+    todayRegion.compareDocumentPosition(overdueRegion) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    within(overdueRegion).getByText("Oldest: 40 days overdue"),
+  ).toBeVisible();
+  expect(
+    within(overdueRegion).getByRole("link", {
+      name: "Overdue: all 35 in Schedule",
+    }),
+  ).toHaveAttribute("href", "#/schedule?window=overdue");
+
+  const workPanel = screen.getByRole("region", { name: "Next work" });
+  const strip = screen.getByRole("region", { name: "Collection snapshot" });
+  expect(
+    workPanel.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  cleanup();
+
+  // Many due today: caps at 3 rows and links to all 5 in Schedule.
+  get.mockResolvedValue({
+    ...withOnePlant,
+    overview: {
+      ...withOnePlant.overview,
+      today: "2026-10-11",
+      overdue: 0,
+      due_today: 5,
+      next_seven_days: 0,
+      due_today_items: [
+        activity("d1", "2026-10-11"),
+        activity("d2", "2026-10-11"),
+        activity("d3", "2026-10-11"),
+        activity("d4", "2026-10-11"),
+        activity("d5", "2026-10-11"),
+      ],
+    },
+  });
+  mountOverview();
+  const cappedToday = await screen.findByRole("region", {
+    name: "Due today 3 earliest of 5",
+  });
+  expect(within(cappedToday).getAllByRole("listitem")).toHaveLength(3);
+  expect(
+    within(cappedToday).getByRole("link", {
+      name: "Due today: all 5 in Schedule",
+    }),
+  ).toHaveAttribute("href", "#/schedule?window=today");
+});
