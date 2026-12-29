@@ -7,6 +7,26 @@ to know.
 
 ## Unreleased
 
+## v0.1.0-beta.20 — 2026-12-29
+
+Prerelease of the private beta series: changes since `v0.1.0-beta.19`. This is the last beta before the migration
+squash; later releases will require `v0.1.0-beta.20` first. The database is upgraded by itself on the first start
+(Alembic `20261226_0068` → `20261227_0070`: `20261227_0069_taxon_articles` and `20261227_0070_schedule_routines`).
+PostgreSQL stays at 19.0, with packaging revision `19.0-alpine3.25-florabase.4`. `compose.yaml` works unchanged
+(still `:latest` tags); take it from the `v0.1.0-beta.20` tag, not from `main`.
+
+**Upgrading from `v0.1.0-beta.19`:** take a [paired backup](docs/operate/installation.md#paired-backup) and copy
+it off the host. Then run an update (pull and redeploy) in your Compose manager, for all three images together.
+No new settings are required. To go back to beta.19, restore that backup: beta.19 does not open the upgraded
+database. Android: update the app from the GitHub Release (Obtainium with prereleases included), and **update
+the server first**: with an older server the new app hides what that server cannot do.
+
+**Upgrading from `v0.1.0-beta.18` or `v0.1.0-beta.17`:** you can go straight to this version. From `v0.1.0-beta.17`,
+the first start also [converts the database to PostgreSQL 19](docs/operate/installation.md#postgresql-18-to-19-automatic-conversion):
+check the free space described there and do not interrupt it. **From `v0.1.0-beta.15` or `v0.1.0-beta.16`**, install
+`v0.1.0-beta.17` first. **From an older version**, install each release in turn up to `v0.1.0-beta.17`: a release
+refuses a database it does not know and leaves it unchanged.
+
 ### Added
 
 - **Pages to read about orders, families and genera.** Every order, family and genus of your species with a confirmed
