@@ -232,8 +232,12 @@ test("empty, loading and error states are actionable", async () => {
   });
   await userEvent.click(screen.getByRole("button", { name: "Retry Orders" }));
   expect(
-    await screen.findByRole("heading", { name: "No Orders found" }),
+    await screen.findByRole("heading", { name: "No orders yet" }),
   ).toBeVisible();
+  expect(screen.queryByText(/0 total/i)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("navigation", { name: "Pagination" }),
+  ).not.toBeInTheDocument();
 });
 
 test("new Order keeps unknown date and absent price, then sends the exact supplied pair", async () => {
@@ -1294,4 +1298,65 @@ test("cuttings lots have their own tab, pages and delete guard (ORDER-002)", asy
       50,
     );
   });
+});
+
+test("filtered zero Orders shows '0 matches' without misleading collection total or empty pagination, and reset restores unfiltered results", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listOrders).mockImplementation((q) => {
+    if (q === "impossible-order-query") {
+      return Promise.resolve({ items: [], total: 0, offset: 0, limit: 20 });
+    }
+    if (q === "ORD") {
+      return Promise.resolve({
+        items: [detail],
+        total: 1,
+        offset: 0,
+        limit: 20,
+      });
+    }
+    return Promise.resolve({
+      items: [
+        detail,
+        {
+          ...detail,
+          id: "01900000-0000-7000-8000-000000000099",
+          order_reference: "ORD-2",
+        },
+      ],
+      total: 2,
+      offset: 0,
+      limit: 20,
+    });
+  });
+
+  mount();
+  await orderRow();
+  expect(screen.getByText(/· 2 total/)).toBeInTheDocument();
+
+  const search = screen.getByRole("searchbox", { name: "Search Orders" });
+  await user.type(search, "ORD");
+  await waitFor(() => {
+    expect(screen.queryByText(/total/i)).not.toBeInTheDocument();
+  });
+
+  await user.clear(search);
+  await user.type(search, "impossible-order-query");
+
+  const status = await screen.findByRole("status", { name: "0 matches" });
+  expect(status).toHaveTextContent("0 matches");
+  expect(screen.queryByText(/0 total/i)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("navigation", { name: "Pagination" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "No Orders found" }),
+  ).toBeVisible();
+
+  await user.click(
+    screen.getByRole("button", { name: "Clear search and filters" }),
+  );
+  await waitFor(() => {
+    expect(screen.getByText(/· 2 total/)).toBeInTheDocument();
+  });
+  expect(search).toHaveValue("");
 });

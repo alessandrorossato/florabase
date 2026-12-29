@@ -1592,10 +1592,17 @@ export function OrderScreen({
                     }}
                   />
                 )}
-                {page && (
+                {page && page.total > 0 && (
                   <DirectoryResults
                     count={page.total}
-                    total={page.total}
+                    total={
+                      view.state.q.trim() || view.state.supplier_id
+                        ? undefined
+                        : page.total
+                    }
+                    hideTotal={Boolean(
+                      view.state.q.trim() || view.state.supplier_id,
+                    )}
                     pagination={{
                       page:
                         pageSize === "all"
@@ -1618,6 +1625,16 @@ export function OrderScreen({
                     }}
                   />
                 )}
+                {page?.total === 0 &&
+                  Boolean(view.state.q.trim() || view.state.supplier_id) && (
+                    <p
+                      className="directory-results"
+                      role="status"
+                      aria-label={t("orderScreen.zeroMatches")}
+                    >
+                      {t("orderScreen.zeroMatches")}
+                    </p>
+                  )}
                 <section
                   className="seed-master order-master"
                   aria-labelledby="order-directory-title"
@@ -1670,9 +1687,13 @@ export function OrderScreen({
                               },
                             }
                       }
-                      title={t("orderScreen.noOrdersFound")}
+                      title={
+                        view.state.q.trim() || view.state.supplier_id
+                          ? t("orderScreen.noOrdersFound")
+                          : t("orderScreen.noOrdersYet")
+                      }
                     >
-                      {view.state.q || view.state.supplier_id
+                      {view.state.q.trim() || view.state.supplier_id
                         ? t("orderScreen.tryAnotherSearchOrSupplier")
                         : t("orderScreen.recordAPurchaseThenAdd")}
                     </EmptyState>
