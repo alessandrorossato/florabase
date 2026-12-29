@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "0.1.0-beta.20",
+      "date": "2026-12-29",
+      "highlights": [
+        {
+          "title": "Move, sow and count without a connection",
+          "body": "In the Android app, moves, new sowings and germination counts wait on the phone and are sent once when Florabase reconnects. Review any conflict under Waiting to send."
+        },
+        {
+          "title": "Activities that repeat",
+          "body": "Plan water, food, pruning or a check every few days, weeks, months or years, all year or only in certain months. Manage every repeating task on the new Routines page."
+        },
+        {
+          "title": "Pages about orders, families and genera",
+          "body": "Every order, family and genus of your species with a confirmed WFO link has its own page with classification, a Wikipedia article and what you grow from it."
+        },
+        {
+          "title": "A clearer Journal, and Today on one screen",
+          "body": "Group care given to several plants on one day into one row, limit the Journal to dates, and see Today on one desktop screen with counts, next work and recent activity."
+        },
+        {
+          "title": "Clearer acquisitions and gallery photos",
+          "body": "See what arrived together in each acquisition and create one without losing your draft. Gallery photos fill the frame, and cuttings can show the species photo."
+        },
+        {
+          "title": "Easier maps and direct updates",
+          "body": "Zoom all three species maps with the mouse wheel or trackpad pinch beside one country list. Installations from beta.17 or later can update straight to beta.20."
+        }
+      ]
+    },
+    {
       "version": "0.1.0-beta.19",
       "date": "2026-12-27",
       "highlights": [
