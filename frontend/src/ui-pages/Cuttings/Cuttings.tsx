@@ -27,6 +27,7 @@ import { DirectorySortSelect } from "../../components/DirectorySort";
 import type { DirectorySort } from "../../components/directorySort";
 
 import { Icon } from "../../components/Icon";
+import { RecordVisual } from "../../photos/RecordVisual";
 import { DirectoryResults } from "../../components/DirectoryResults";
 import {
   isPlainLinkClick,
@@ -500,7 +501,24 @@ function CuttingsDirectory({
                     const href = `#/cuttings/${surface}/${item.id}`;
                     const content = (
                       <DirectoryRecordContent
-                        visual={<Icon name="cutting" />}
+                        visual={
+                          view === "gallery" ? (
+                            <RecordVisual
+                              kind="cutting"
+                              label={label(item)}
+                              compact
+                              showSource
+                              identity={{
+                                id: item.botanical_identity_id,
+                                display_label: isLot(item)
+                                  ? label(item)
+                                  : item.botanical_display_label,
+                              }}
+                            />
+                          ) : (
+                            <Icon name="cutting" />
+                          )
+                        }
                         name={label(item)}
                         secondary={
                           <>
@@ -544,6 +562,7 @@ function CuttingsDirectory({
                         ) : (
                           <DirectoryTrigger
                             href={href}
+                            aria-label={label(item)}
                             onClick={(event) => {
                               if (!isPlainLinkClick(event)) return;
                               event.preventDefault();

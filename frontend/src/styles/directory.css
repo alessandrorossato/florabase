@@ -396,6 +396,7 @@
     z-index: var(--z-base);
     padding: var(--space-2);
     background: var(--surface);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-small);
   }
   .ui-directory-page .seed-detail-pane:has(> dialog[open]) {
@@ -628,76 +629,6 @@
       max-width: 100%;
       min-height: 100dvh;
     }
-  }
-
-  /* Photographic presentation retains domain-owned interactions and image-source captions. */
-  .ui-directory-records--photo-titles {
-    align-items: stretch;
-  }
-  .ui-directory-records--photo-titles .ui-directory-record-identity {
-    position: relative;
-  }
-  .ui-directory-records--photo-titles .record-visual:has(img)::after {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: min(75%, 7rem);
-    background: linear-gradient(
-      to bottom,
-      var(--scrim-strong),
-      var(--scrim-soft) 65%,
-      transparent
-    );
-  }
-  .ui-directory-records--photo-titles
-    .ui-directory-record-identity:has(.record-visual img)
-    .ui-directory-record-name
-    strong {
-    position: absolute;
-    top: var(--space-3);
-    left: var(--space-3);
-    right: 3.5rem;
-    color: var(--on-overlay);
-    -webkit-line-clamp: 2;
-  }
-  .ui-directory-records--photo-titles
-    .ui-directory-record-identity:has(.record-visual img)
-    .ui-directory-record-name {
-    min-height: 0;
-    padding-top: var(--space-2);
-  }
-  .ui-directory-records--photo-titles .record-visual:not(:has(img)) {
-    width: 3rem;
-    height: 3rem;
-    aspect-ratio: 1;
-    margin: var(--space-3);
-    border-radius: var(--radius-small);
-    background: var(--surface-subtle);
-  }
-  .ui-directory-records--photo-titles
-    .record-visual:not(:has(img))
-    .record-visual__source {
-    display: none;
-  }
-  .ui-directory-records--photo-titles
-    .ui-directory-card--composed
-    > .ui-directory-record-actions {
-    border-top: 0;
-    justify-content: flex-end;
-    gap: var(--space-1);
-  }
-  .ui-directory-records--photo-titles
-    .ui-directory-record-actions
-    .control-icon-button {
-    background: transparent;
-    border-color: transparent;
-    width: 2.75rem;
-    height: 2.75rem;
-  }
-  .ui-directory-records--photo-titles
-    .ui-directory-record-actions
-    .control-icon-button:hover {
-    background: var(--surface-hover);
   }
 
   /* Nonmodal directory inspection. Editors and destructive confirmations remain house dialogs. */

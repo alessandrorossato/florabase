@@ -491,23 +491,6 @@
     background: var(--danger-subtle);
   }
 
-  /* Plain photo-card identity stays in normal flow, separate from lifecycle and taxonomy. */
-  .ui-directory-records--photo-titles
-    .ui-directory-record-identity:has(.record-visual img)
-    .ui-directory-record-name
-    strong {
-    position: static;
-    color: var(--text);
-  }
-  .ui-directory-records--photo-titles .record-visual:has(img)::after {
-    content: none;
-  }
-  .ui-directory-records--photo-titles
-    .ui-directory-record-identity:has(.record-visual img)
-    .ui-directory-record-name {
-    min-block-size: auto;
-    padding-block-start: var(--space-2);
-  }
   .ui-directory-page .seed-master > .directory-status {
     flex: none;
     display: flex;
