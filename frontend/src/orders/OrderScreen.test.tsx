@@ -1352,11 +1352,189 @@ test("filtered zero Orders shows '0 matches' without misleading collection total
     screen.getByRole("heading", { name: "No Orders found" }),
   ).toBeVisible();
 
+  await user.click(screen.getByRole("button", { name: "Clear search" }));
+  await waitFor(() => {
+    expect(screen.getByText(/· 2 total/)).toBeInTheDocument();
+  });
+  expect(search).toHaveValue("");
+});
+
+test("supplier-scoped search miss clears query first while preserving supplier and sort, keeps full reset distinct, and supports supplier-only empty reset", async () => {
+  const user = userEvent.setup();
+  const otherSupplierId = "01900000-0000-7000-8000-000000000913";
+  const otherOrder: OrderDetail = {
+    ...detail,
+    id: "01900000-0000-7000-8000-000000000099",
+    supplier_id: otherSupplierId,
+    supplier: { id: otherSupplierId, name: "Seed House" },
+    order_reference: "OTHER-9",
+  };
+  vi.mocked(listSuppliers).mockResolvedValue([
+    supplier,
+    { ...supplier, id: otherSupplierId, name: "Seed House" },
+  ]);
+  vi.mocked(listOrders).mockImplementation((q, filterSupplierId) => {
+    if (q === "no-hit") {
+      return Promise.resolve({ items: [], total: 0, offset: 0, limit: 20 });
+    }
+    if (filterSupplierId === supplierId) {
+      return Promise.resolve({
+        items: [detail],
+        total: 1,
+        offset: 0,
+        limit: 20,
+      });
+    }
+    if (filterSupplierId === otherSupplierId) {
+      return Promise.resolve({ items: [], total: 0, offset: 0, limit: 20 });
+    }
+    return Promise.resolve({
+      items: [detail, otherOrder],
+      total: 2,
+      offset: 0,
+      limit: 20,
+    });
+  });
+
+  window.history.replaceState(
+    null,
+    "",
+    `#/orders?supplier_id=${supplierId}&sort=name`,
+  );
+  mount();
+  await orderRow();
+  expect(screen.queryByText(/total/i)).not.toBeInTheDocument();
+
+  const search = screen.getByRole("searchbox", { name: "Search Orders" });
+  await user.type(search, "no-hit");
+
+  expect(
+    await screen.findByRole("status", { name: "0 matches" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Clear search" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Clear search and filters" }),
+  ).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Clear search" }));
+  await orderRow();
+  expect(search).toHaveValue("");
+  expect(window.location.hash).toContain(`supplier_id=${supplierId}`);
+  expect(window.location.hash).toContain("sort=name");
+  expect(window.location.hash).not.toContain("q=");
+
+  await user.type(search, "no-hit");
+  expect(
+    await screen.findByRole("status", { name: "0 matches" }),
+  ).toBeInTheDocument();
   await user.click(
     screen.getByRole("button", { name: "Clear search and filters" }),
   );
   await waitFor(() => {
     expect(screen.getByText(/· 2 total/)).toBeInTheDocument();
   });
-  expect(search).toHaveValue("");
+  expect(window.location.hash).not.toContain("supplier_id=");
+  expect(window.location.hash).toContain("sort=name");
+
+  cleanup();
+  window.history.replaceState(
+    null,
+    "",
+    `#/orders?supplier_id=${otherSupplierId}&sort=name`,
+  );
+  mount();
+  expect(
+    await screen.findByRole("status", { name: "0 matches" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Clear search" }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Reset filters" }));
+  await waitFor(() => {
+    expect(screen.getByText(/· 2 total/)).toBeInTheDocument();
+  });
+  expect(window.location.hash).not.toContain("supplier_id=");
+  expect(window.location.hash).toContain("sort=name");
+});
+
+test("whitespace-only query uses trimmed predicate consistently and scoped Orders preserves paging, failure recovery, and detail back navigation", async () => {
+  const user = userEvent.setup();
+  let failOnce = false;
+  const pageTwoOrder: OrderDetail = {
+    ...detail,
+    id: "01900000-0000-7000-8000-000000000088",
+    order_reference: "REF-PAGE-2",
+  };
+  vi.mocked(listOrders).mockImplementation(
+    (q, filterSupplierId, offset = 0, _cap, _sig, limit = 20) => {
+      if (failOnce) {
+        failOnce = false;
+        return Promise.reject(new ApiError(500, "Orders unavailable"));
+      }
+      if (q === "   " && !filterSupplierId) {
+        return Promise.resolve({ items: [], total: 0, offset: 0, limit: 20 });
+      }
+      if (filterSupplierId === supplierId) {
+        return Promise.resolve({
+          items: [offset >= 20 ? pageTwoOrder : detail],
+          total: 25,
+          offset,
+          limit,
+        });
+      }
+      return Promise.resolve({ items: [], total: 0, offset: 0, limit: 20 });
+    },
+  );
+  vi.mocked(getOrder).mockResolvedValue(pageTwoOrder);
+
+  window.history.replaceState(null, "", "#/orders?q=%20%20%20");
+  mount();
+  expect(
+    await screen.findByRole("heading", { name: "No orders yet" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("status", { name: "0 matches" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Add the first order" }),
+  ).toBeVisible();
+
+  cleanup();
+  failOnce = true;
+  window.history.replaceState(
+    null,
+    "",
+    `#/orders?supplier_id=${supplierId}&sort=name`,
+  );
+  function RoutedOrders() {
+    const route = useHashRoute();
+    const match = /^#\/orders\/([^/?]+)/.exec(route);
+    return <OrderScreen initialId={match ? match[1] : undefined} />;
+  }
+  render(
+    <AuthContext.Provider value={auth}>
+      <RoutedOrders />
+    </AuthContext.Provider>,
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Florabase could not load Orders.",
+  );
+  await user.click(screen.getByRole("button", { name: "Retry Orders" }));
+  await orderRow();
+
+  await user.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByRole("link", { name: /REF-PAGE-2/ });
+  await user.click(screen.getByRole("link", { name: /REF-PAGE-2/ }));
+  expect(
+    await screen.findByRole("heading", { name: /REF-PAGE-2/ }),
+  ).toBeInTheDocument();
+
+  await browserBack();
+  expect(
+    await screen.findByRole("link", { name: /REF-PAGE-2/ }),
+  ).toBeInTheDocument();
+  expect(window.location.hash).toContain(`supplier_id=${supplierId}`);
+  expect(window.location.hash).toContain("sort=name");
 });

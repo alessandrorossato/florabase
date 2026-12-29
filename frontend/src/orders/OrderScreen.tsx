@@ -1465,6 +1465,25 @@ export function OrderScreen({
       </section>
     );
 
+  const hasQuery = Boolean(view.state.q.trim());
+  const hasSupplier = Boolean(view.state.supplier_id);
+  const isFiltered = hasQuery || hasSupplier;
+  const clearSearch = () => {
+    view.replace({
+      ...view.state,
+      q: "",
+    });
+    setOffset(0);
+  };
+  const clearAll = () => {
+    view.replace({
+      ...view.state,
+      q: "",
+      supplier_id: "",
+    });
+    setOffset(0);
+  };
+
   return (
     <div className="workspace orders-workspace">
       <div
@@ -1595,14 +1614,8 @@ export function OrderScreen({
                 {page && page.total > 0 && (
                   <DirectoryResults
                     count={page.total}
-                    total={
-                      view.state.q.trim() || view.state.supplier_id
-                        ? undefined
-                        : page.total
-                    }
-                    hideTotal={Boolean(
-                      view.state.q.trim() || view.state.supplier_id,
-                    )}
+                    total={isFiltered ? undefined : page.total}
+                    hideTotal={isFiltered}
                     pagination={{
                       page:
                         pageSize === "all"
@@ -1625,16 +1638,15 @@ export function OrderScreen({
                     }}
                   />
                 )}
-                {page?.total === 0 &&
-                  Boolean(view.state.q.trim() || view.state.supplier_id) && (
-                    <p
-                      className="directory-results"
-                      role="status"
-                      aria-label={t("orderScreen.zeroMatches")}
-                    >
-                      {t("orderScreen.zeroMatches")}
-                    </p>
-                  )}
+                {page?.total === 0 && isFiltered && (
+                  <p
+                    className="directory-results"
+                    role="status"
+                    aria-label={t("orderScreen.zeroMatches")}
+                  >
+                    {t("orderScreen.zeroMatches")}
+                  </p>
+                )}
                 <section
                   className="seed-master order-master"
                   aria-labelledby="order-directory-title"
@@ -1661,43 +1673,63 @@ export function OrderScreen({
                       </button>
                     </div>
                   )}
-                  {page?.total === 0 && (
-                    <EmptyState
-                      action={
-                        view.state.q || view.state.supplier_id
-                          ? {
-                              label: tComponents(
-                                "workspaceUI.clearSearchAndFilters",
-                              ),
-                              onClick: () => {
-                                view.replace({
-                                  ...view.state,
-                                  q: "",
-                                  supplier_id: "",
-                                });
-                                setOffset(0);
-                              },
-                            }
-                          : {
-                              label: t("orderScreen.addFirstOrder"),
-                              writes: true,
-                              variant: "primary",
-                              onClick: () => {
-                                startCreate();
-                              },
-                            }
-                      }
-                      title={
-                        view.state.q.trim() || view.state.supplier_id
-                          ? t("orderScreen.noOrdersFound")
-                          : t("orderScreen.noOrdersYet")
-                      }
-                    >
-                      {view.state.q.trim() || view.state.supplier_id
-                        ? t("orderScreen.tryAnotherSearchOrSupplier")
-                        : t("orderScreen.recordAPurchaseThenAdd")}
-                    </EmptyState>
-                  )}
+                  {page?.total === 0 &&
+                    (hasQuery && hasSupplier ? (
+                      <div className="ui-state ui-state--empty">
+                        <h3>{t("orderScreen.noOrdersFound")}</h3>
+                        <p>{t("orderScreen.tryAnotherSearchOrSupplier")}</p>
+                        <div className="ui-state__actions">
+                          <button
+                            type="button"
+                            className="button--secondary"
+                            onClick={clearSearch}
+                          >
+                            {t("orderScreen.clearSearch")}
+                          </button>
+                          <button
+                            type="button"
+                            className="button--quiet"
+                            onClick={clearAll}
+                          >
+                            {tComponents("workspaceUI.clearSearchAndFilters")}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <EmptyState
+                        action={
+                          hasQuery
+                            ? {
+                                label: t("orderScreen.clearSearch"),
+                                onClick: clearSearch,
+                              }
+                            : hasSupplier
+                              ? {
+                                  label: tComponents(
+                                    "directoryTools.resetFilters",
+                                  ),
+                                  onClick: clearAll,
+                                }
+                              : {
+                                  label: t("orderScreen.addFirstOrder"),
+                                  writes: true,
+                                  variant: "primary",
+                                  onClick: () => {
+                                    startCreate();
+                                  },
+                                }
+                        }
+                        title={
+                          isFiltered
+                            ? t("orderScreen.noOrdersFound")
+                            : t("orderScreen.noOrdersYet")
+                        }
+                      >
+                        {isFiltered
+                          ? t("orderScreen.tryAnotherSearchOrSupplier")
+                          : t("orderScreen.recordAPurchaseThenAdd")}
+                      </EmptyState>
+                    ))}
                   {page && page.total > 0 && page.items.length === 0 && (
                     <p className="notice" role="status">
                       {t("orderScreen.noOrdersOnThisPage")}
