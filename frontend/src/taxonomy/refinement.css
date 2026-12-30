@@ -148,6 +148,22 @@
     }
   }
 
+  /* Release the inline stage height cap on short/zoomed desktop viewports (UI-SCROLL-001)
+     so .taxonomy-review-list and the workspace scroll as one document without clipping. */
+  @media (max-height: 30rem) {
+    .taxonomy-refined
+      .task-dialog.taxonomy-stage:not(.taxonomy-stage--fullscreen) {
+      height: auto;
+      min-height: 0;
+    }
+    .taxonomy-screen.taxonomy-refined
+      .taxonomy-stage:not(.taxonomy-stage--fullscreen)
+      .taxonomy-workspace {
+      flex: none;
+      height: auto;
+    }
+  }
+
   .taxonomy-refined .taxonomy-view-switch .control-action > span {
     white-space: nowrap;
   }

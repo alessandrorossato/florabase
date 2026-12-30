@@ -256,6 +256,7 @@
     "SHELL-A11Y-001": "best-effort",
     "UI-POLISH-009": "best-effort",
     "UI-POLISH-010": "best-effort",
+    "UI-SCROLL-001": "best-effort",
     "UX-COPY-001": "best-effort",
     "UI-TOKENS-001": "best-effort",
     "UI-GUARDRAILS-001": "best-effort",

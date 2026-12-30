@@ -625,6 +625,28 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* Narrow viewports (including 320 px phones): stack the secondary detail under the action
+   label so the detail column never squeezes or clips the option name. */
+  @media (max-width: 36rem) {
+    .wb-palette .wb-palette__option {
+      grid-template-columns: 1.25rem minmax(0, 1fr);
+      row-gap: 0.125rem;
+      column-gap: var(--space-3);
+      padding-block: var(--space-2);
+    }
+    .wb-palette .wb-palette__option .control-icon {
+      grid-row: 1 / span 2;
+    }
+    .wb-palette .wb-palette__label {
+      grid-column: 2;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .wb-palette .wb-palette__detail {
+      grid-column: 2;
+      max-inline-size: none;
+    }
+  }
 
   /* Tablet: a slightly narrower rail leaves more room for content. */
   @media (min-width: 48.01rem) and (max-width: 75rem) {

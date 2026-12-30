@@ -586,7 +586,8 @@
       max-height: none;
     }
     .taxonomy-review-list {
-      max-height: 22rem;
+      max-height: none;
+      overflow: visible;
     }
     .taxonomy-mobile-jump.control-action {
       display: inline-flex;
@@ -612,6 +613,13 @@
     }
     .taxonomy-identity-link {
       min-height: var(--control-height-touch);
+    }
+  }
+  /* Release the desktop list height cap on short/zoomed viewports so the page scrolls as one document. */
+  @media (max-height: 30rem) {
+    .taxonomy-review-list {
+      max-height: none;
+      overflow: visible;
     }
   }
 }
