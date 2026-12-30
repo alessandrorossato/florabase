@@ -141,7 +141,7 @@ Each run below is its own Compose project with its own tmpfs PostgreSQL. The fir
 | Separate stacks, each verifying both copies against the pin | `baseline-verified` every time |
 | SMOKE baseline beside a COMPREHENSIVE copy | `baseline-verified` |
 
-Negative tests in [test_golden_comprehensive.py](../../../backend/tests/integration/test_golden_comprehensive.py)
+Negative tests in `backend/tests/integration/test_golden_comprehensive.py` (retired in `TEST-DATA-003` when `smoke` absorbed full coverage)
 all go through the real CLI unless noted:
 
 | Damage | Detected as |

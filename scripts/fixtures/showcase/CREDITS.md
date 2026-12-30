@@ -105,6 +105,42 @@ changed otherwise. A photo under a CC BY-SA licence stays under that licence.
 | `strawberrytree-02` | Fruits on a rainy day | Jules Verne Times Two | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Strawberry_tree_%28Arbutus_unedo%29_fruit_and_leaves_on_a_rainy_day,_Parque_Florestal_de_Monsanto,_Lisbon,_Portugal_julesvernex2.jpg) |
 | `cyclamen-01` | In flower under trees | Dominicus Johannes Bergsma | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Laatste_zonnestralen_vallen_op_een_groep_Cyclamen_hederifolium_onder_oude_bomen._Locatie,_De_Famberhorst.jpg) |
 | `cyclamen-02` | Marbled leaves | Dominicus Johannes Bergsma | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Getekend_blad_van_Cyclamen_hederifolium._30-11-2022._%28d.j.b%29_01.jpg) |
+| `africanbasil-01` | Aromatic foliage and flower spikes | Forest & Kim Starr | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Starr_030202-0053_Ocimum_gratissimum.jpg) |
+| `agastache-01` | Purple flower spikes | Stanislav Doronenko | [CC BY 2.5](https://creativecommons.org/licenses/by/2.5) | [Commons](https://commons.wikimedia.org/wiki/File:Agastache_rugosa.jpg) |
+| `amaranth_caud-01` | Drooping crimson seed plumes | Tubifex | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:3836_-_Amaranthus_caudatus_%28Zieramaranth%29.JPG) |
+| `amaranth_tri-01` | Variegated foliage | Kurt Stueber | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Amaranthus_tricolor6.jpg) |
+| `baobab-01` | Mature baobab trunks in Madagascar | Bernard Gagnon | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Adansonia_grandidieri04.jpg) |
+| `butterflypea-01` | Deep blue flower | Suyash.dwivedi | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Clitoria_ternatea_-_Asian_pigeonwings_in_Bhopal,_India_September_2025.jpg) |
+| `cheesmaniae-01` | Wild orange-yellow fruits | Kevin Gepford | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Galapagos_tomato_in_fruit_%28Solanum_galapagense%29.jpg) |
+| `cloudberry-01` | Amber ripe berry on bog foliage | Philipum | Public domain | [Commons](https://commons.wikimedia.org/wiki/File:Hjortron.jpg) |
+| `cosmos-01` | Pink ray florets | George Chernilevsky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Cosmos_bipinnatus_2026_G1.jpg) |
+| `cranberry-01` | Cranberries ripening over wet moss | Keith Weller | Public domain | [Commons](https://commons.wikimedia.org/wiki/File:Cranberry_bog.jpg) |
+| `cyclanthera-01` | Climbing stems and green fruits | Zyance | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Cyclanthera_pedata_z02.JPG) |
+| `datura-01` | Trumpet flower and spiny capsule | Taka (Wikimedia Commons) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Datura_stramonium_2_%282005_07_07%29.jpg) |
+| `dragontree-01` | Dragon tree crown | kallerna | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Dracaena_draco_Gran_Canaria_2.jpg) |
+| `glasswort-01` | Succulent jointed stems | Marco Schmidt | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5) | [Commons](https://commons.wikimedia.org/wiki/File:Salicornia_europaea_MS_0802.JPG) |
+| `iceplant-01` | Glittering bladder cells and flower | Yummifruitbat | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Unk_desert_flower_2.jpg) |
+| `jacaranda-01` | Lavender-blue panicles | Kahuroa | Public domain | [Commons](https://commons.wikimedia.org/wiki/File:Jacaranda1212.jpg) |
+| `jaltomata-01` | Small flowers and dark berries | Agnieszka Kwiecień, Nova | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Jaltomata_procumbens_Jaltomata_rozes%C5%82ana_2021-08-08_02.jpg) |
+| `kangaroopaw-01` | Velvety red and green flowers | Gnangarra | [CC BY 2.5 au](https://creativecommons.org/licenses/by/2.5/au/deed.en) | [Commons](https://commons.wikimedia.org/wiki/File:Anigozanthos_manglesii_gnangarra-1007.jpg) |
+| `lycium-01` | Scarlet berries on arching stem | Sambuca | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Lycium_chinense_marnay_25_sept_2008.jpg) |
+| `marshmallow-01` | Pale pink blossom | Pablo Alberto Salguero Quiles | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Althea_officinalis_flor.jpg) |
+| `maxsunflower-01` | Perennial yellow blooms | Jim Pisarowicz | Public domain | [Commons](https://commons.wikimedia.org/wiki/File:Helianthus_maximiliani_NPS-1.jpg) |
+| `mimosa-01` | Bipinnate leaves and pink puffball bloom | Steve Fitzgerald | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Mimosa-pudica-SF25124.jpg) |
+| `muricatum-01` | Striped fruit and violet blossom | Michael Wolf | [CC BY 2.5](https://creativecommons.org/licenses/by/2.5) | [Commons](https://commons.wikimedia.org/wiki/File:Solanum_muricatum_Flower_and_Fruit.jpg) |
+| `noni-01` | Developing syncarp fruit | Wilfredo Rodríguez (Wilfredor) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en) | [Commons](https://commons.wikimedia.org/wiki/File:Noni_fruit_%28Morinda_citrifolia%29.jpg) |
+| `paracress-01` | Flower head close up | Phyzome | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Spilanthes-closeup-large.jpg) |
+| `pericon-01` | Golden marigold blossoms | Manfred Sause | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:TagetesLucida244.JPG) |
+| `pohutukawa-01` | Crimson stamen clusters | Ed323 at English Wikipedia | Public domain | [Commons](https://commons.wikimedia.org/wiki/File:PohutukawaCornwallis.jpg) |
+| `quitoense-01` | Ripe orange naranjilla fruits | Fibonacci | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Lulo.jpg) |
+| `rocoto-01` | Ripe rocoto fruits | JoeCarrasco (English Wikipedia) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:01_rocoto_perupair.jpg) |
+| `shawo-01` | Freshly harvested radish roots | Jengod | Public domain | [Commons](https://commons.wikimedia.org/wiki/File:Radish_3371103037_4ab07db0bf_o.jpg) |
+| `strawberryblite-01` | Red berry-like fruit clusters | Derek Ramsey | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5) | [Commons](https://commons.wikimedia.org/wiki/File:Chenopodium_capitatum_Strawberry_Blite_2048px.jpg) |
+| `strelitzia-01` | Orange and blue crane-like flower | Brocken Inaglory | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Bird_of_Paradise_flower.JPG) |
+| `vietmint-01` | Marked dark-chevron leaves | Joditran | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Vietnamese_mint.jpg) |
+| `waterpepper-01` | Slender nodding flower racemes | Aroche (Wikimedia Commons) | [CC BY 2.5](https://creativecommons.org/licenses/by/2.5) | [Commons](https://commons.wikimedia.org/wiki/File:Polygonum_hydropiper1.jpg) |
+| `welwitschia-01` | Strap leaves on desert gravel | Ragnhild&Neil Crawford from Sweden | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [Commons](https://commons.wikimedia.org/wiki/File:Welwitschia_mirablis_%5E_Ragnhild-4657_-_Flickr_-_Ragnhild_%26_Neil_Crawford.jpg) |
+| `yomogi-01` | Aromatic lobed leaves | KENPEI | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Artemisia_princeps1.jpg) |
 
 ## Texts
 

@@ -1,0 +1,99 @@
+{
+  "base": "ea8fc05664169b03981099e37933ddd49fe6b789",
+  "bootstrap": "ea8fc05664169b03981099e37933ddd49fe6b789",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-lot1",
+  "correction": {
+    "paths": [
+      "docs/progress.md",
+      "scripts/smoke-postgres-18-to-19.py",
+      "scripts/test-postgres-version.py"
+    ],
+    "reason": "Allow the non-root beta.17 backend to read the archived Golden scripts under a restrictive umask after the AMD64 rehearsal failed in PR #359.",
+    "supersedes": "349dd6a347b2feaaa0d4168c29268d19de1165c3"
+  },
+  "reconciliation": {
+    "docs/develop/dev-references.md": "Distinguish the old Golden taxonomy fixture from persistent Showcase DEV.",
+    "docs/develop/workflow/environments.md": "Match the DEV heading and summary to the Showcase setup procedure.",
+    "docs/develop/workflow/worktrees-and-agents.md": "List the two supported UAT profiles after TEST-DATA-003.",
+    "docs/progress.md": "Record the batch order, the two documentation sources and remaining release work."
+  },
+  "sources": [
+    {
+      "base": "ea8fc05664169b03981099e37933ddd49fe6b789",
+      "branch": "feat/demo-004",
+      "claim": "a0db15ca49ae",
+      "commits": [
+        "eba401135a22f13e210fadd46a6ec1210a3b24ce"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "DEMO-004",
+      "merge": "b39ca9073b3b9650aa9275ab3bb1ff93cc0e775d",
+      "resolutions": [],
+      "reviewer": "terra_lotto1",
+      "tip": "eba401135a22f13e210fadd46a6ec1210a3b24ce",
+      "writer": "antigravity-1"
+    },
+    {
+      "base": "ea8fc05664169b03981099e37933ddd49fe6b789",
+      "branch": "ci/test-data-003-lot1",
+      "claim": "965d15821877",
+      "commits": [
+        "5eec57424a78d9990761fe81c9feab14fd3a9ee7",
+        "13399b03e3afe6effa7e3134020bb1b8f84d82a0"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "TEST-DATA-003",
+      "merge": "857d47c9f8a5e5d8a4624da3b194210a6dc5761e",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "terra_lotto1",
+      "tip": "13399b03e3afe6effa7e3134020bb1b8f84d82a0",
+      "writer": "codex-lotto1-751a"
+    },
+    {
+      "base": "ea8fc05664169b03981099e37933ddd49fe6b789",
+      "branch": "docs/reconcile-repository-docs",
+      "claim": "805ae3fd4868",
+      "commits": [
+        "9261560a97e9c375e7426a5d32f1591ee50eb73c",
+        "1cb59f210563af4c624f5278a6078eb5d76bcbdc"
+      ],
+      "evidence": [
+        "docs/operate/installation.md"
+      ],
+      "id": "EDITORIAL-01",
+      "merge": "d96ea8e2d198e608e712667bd0521b7e7a361471",
+      "resolutions": [],
+      "reviewer": "terra_lotto1",
+      "tip": "1cb59f210563af4c624f5278a6078eb5d76bcbdc",
+      "writer": "neon-review-20261229"
+    },
+    {
+      "base": "ea8fc05664169b03981099e37933ddd49fe6b789",
+      "branch": "docs/readme-lot1",
+      "claim": "c9258368acdd",
+      "commits": [
+        "fca4c4c583c97cbdd99f12d587985a4b6e68981d",
+        "b07f2f67729cc001e70996d87dac129c6907e926",
+        "590fb8fed2ff2be524c02fdc6c930befbe733bc3"
+      ],
+      "evidence": [
+        "docs/archive/EDITORIAL-02/review.md"
+      ],
+      "id": "EDITORIAL-02",
+      "merge": "6d911d8ea3f8e9d57b42c59f9d3038aa68e87705",
+      "resolutions": [],
+      "reviewer": "terra_lotto1",
+      "tip": "590fb8fed2ff2be524c02fdc6c930befbe733bc3",
+      "writer": "codex-lotto1-751a"
+    }
+  ],
+  "summary": "Refresh Showcase and Golden datasets and clarify the guides",
+  "version": 1
+}

@@ -53,19 +53,23 @@ dev-golden-status: ## Show the primary DEV Golden ledger and recovery state
 	@python3 ./scripts/dev_golden.py status
 
 dev-golden-init: export CONFIRM_DEV_GOLDEN := $(CONFIRM_DEV_GOLDEN)
-dev-golden-init: ## Initialize an empty DEV collection (existing owner required)
+dev-golden-init: export PHOTOS := $(PHOTOS)
+dev-golden-init: export GBIF_PACK := $(GBIF_PACK)
+dev-golden-init: ## Initialize an empty DEV collection with Showcase (existing owner required; optional PHOTOS=, GBIF_PACK=)
 	@python3 ./scripts/dev_golden.py init
 
-dev-golden-verify: ## Check primary DEV data and original media against the reviewed baseline
+dev-golden-verify: ## Check primary DEV data and original media against the Showcase baseline
 	@python3 ./scripts/dev_golden.py verify
 
 dev-golden-reset: export CONFIRM_DEV_GOLDEN := $(CONFIRM_DEV_GOLDEN)
 dev-golden-reset: export RECOVER := $(RECOVER)
 dev-golden-reset: export BACKUP := $(BACKUP)
-dev-golden-reset: ## Replace the DEV collection after verified backup, or recover with RECOVER=1
+dev-golden-reset: export PHOTOS := $(PHOTOS)
+dev-golden-reset: export GBIF_PACK := $(GBIF_PACK)
+dev-golden-reset: ## Replace DEV with Showcase after verified backup (optional PHOTOS=, GBIF_PACK=), or recover with RECOVER=1
 	@python3 ./scripts/dev_golden.py reset
 
-smoke-dev-golden: ## Exercise Comprehensive cutover and recovery on isolated disposable DEV
+smoke-dev-golden: ## Exercise Showcase cutover and recovery on isolated disposable DEV
 	@python3 ./scripts/smoke-dev-golden.py
 
 dev-bootstrap-owner: ## Create DEV owner interactively using the primary checkout
@@ -99,10 +103,6 @@ showcase-dataset-check: ## Generate the DEMO-002 showcase in a disposable Compos
 showcase-photos: ## Download the credited showcase photo pack; PHOTOS=/absolute/pack/directory
 	@test -n "$(PHOTOS)" || { echo "Set PHOTOS=/absolute/pack/directory" >&2; exit 2; }
 	@python3 ./scripts/showcase_photos.py "$(PHOTOS)"
-
-.PHONY: golden-dataset-comprehensive-check
-golden-dataset-comprehensive-check: ## Generate, verify and damage COMPREHENSIVE golden copies in a disposable Compose project; manual
-	./scripts/test-integration.sh backend/tests/integration/test_golden_comprehensive.py
 
 test-frontend:
 	$(DEV_COMPOSE) run --rm --no-deps frontend pnpm test
@@ -565,7 +565,7 @@ PROFILE ?=
 PHOTOS ?=
 
 .PHONY: uat-instance-up uat-instance-status uat-instance-seed uat-instance-validate uat-instance-stop uat-instance-reset uat-instance-remove uat-instance-list smoke-uat-instance
-uat-instance-up: ## Start/rebuild THIS worktree's own UAT instance (port 15180-15183); PROFILE=smoke|comprehensive|showcase on first use
+uat-instance-up: ## Start/rebuild THIS worktree's own UAT instance (port 15180-15183); PROFILE=smoke|showcase on first use
 	@python3 "$(UAT_INSTANCE_HELPER)" up --profile "$(PROFILE)"
 
 uat-instance-status: ## Show this worktree's instance: project, port, source/SHA, migrations, dataset manifest

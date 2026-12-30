@@ -4,7 +4,7 @@
 Starts from the published v0.1.0-beta.17 images by exact digest. Those exist for linux/amd64 only, so
 linux/arm64 uses `--origin official`: the official PostgreSQL 18.7 image with the beta.17 start scripts,
 filled by the candidate backend. That proves the conversion on arm64, not an upgrade from beta.17.
-Loads the golden comprehensive dataset, photos and collation test names, and compares full table
+Loads the origin-compatible Golden dataset, photos and collation test names, and compares full table
 content (MD5 of ordered rows), columns, normalized constraints, functions, triggers, indexes,
 encoding, collation and extensions before any post-conversion sign-in.
 """
@@ -13,11 +13,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from pathlib import Path
@@ -560,12 +563,34 @@ def list_all_identities(client: Client) -> list[dict[str, Any]]:
     return items
 
 
-def seed_beta17_golden_data(stack: DisposableStack) -> dict[str, Any]:
-    """Load the golden comprehensive dataset, extra photos, and 15 collation names on beta.17."""
+def beta17_scripts(directory: Path) -> Path:
+    """Use the archived generator with its matching backend and fixtures."""
+    archive = directory / "scripts.tar"
+    run(["git", "-C", str(ROOT), "archive", "-o", str(archive), BETA17_TAG, "scripts"])
+    with tarfile.open(archive) as source:
+        source.extractall(directory, filter="data")
+
+    # The data filter ignores directory modes. A restrictive umask can block
+    # the non-root backend from traversing the read-only /golden mount.
+    scripts = directory / "scripts"
+    if scripts.is_symlink():
+        raise ValueError("Expected a real scripts directory")
+    for root, _, files in os.walk(scripts, followlinks=False):
+        Path(root).chmod(0o755)
+        for name in files:
+            path = Path(root) / name
+            info = path.lstat()
+            if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                path.chmod(0o644 | (info.st_mode & 0o111))
+    return scripts
+
+
+def seed_origin(stack: DisposableStack, scripts: Path, profile: str) -> dict[str, Any]:
+    """Load the matching Golden dataset, extra photos, and 15 collation names on the origin stack."""
     pw = stack.db_password
     gen_cmd = (
         "python /golden/golden_dataset.py create-copy --copy golden_smoke && "
-        "python /golden/golden_dataset.py generate --copy golden_smoke --profile comprehensive && "
+        f"python /golden/golden_dataset.py generate --copy golden_smoke --profile {profile} && "
         "cp -a /tmp/florabase-golden/golden_smoke/. /var/lib/florabase/data/media/ && "
         "pg_dump --format=custom --no-owner --no-privileges "
         f"postgresql://florabase:{pw}@db:5432/golden_smoke -f /tmp/g.dump && "
@@ -579,7 +604,7 @@ def seed_beta17_golden_data(stack: DisposableStack) -> dict[str, Any]:
         "-T",
         "--no-deps",
         "-v",
-        f"{ROOT / 'scripts'}:/golden:ro",
+        f"{scripts}:/golden:ro",
         "-e",
         f"FLORABASE_DATABASE_URL=postgresql+psycopg://florabase:{pw}@db:5432/florabase",
         "-e",
@@ -835,22 +860,26 @@ def main() -> int:
         return st
 
     try:
-        # --- Build golden comprehensive beta.17 baseline ---
+        # --- Build the origin baseline ---
         t0 = time.monotonic()
         base = new_stack("beta17-base")
         base.up(owner_bootstrap=False)
-        seeded = seed_beta17_golden_data(base)
+        with tempfile.TemporaryDirectory(prefix="florabase-origin-") as directory:
+            scripts, profile = ROOT / "scripts", "smoke"
+            if args.origin == "beta17":
+                scripts, profile = beta17_scripts(Path(directory)), "comprehensive"
+            seeded = seed_origin(base, scripts, profile)
         snap18 = capture_db_snapshot(base)
         populated_tables = sum(1 for c in snap18["row_counts"].values() if c > 0)
         require(
             populated_tables >= 40,
-            f"expected golden comprehensive dataset to populate >=40 tables, got {populated_tables}",
+            f"expected golden {profile} dataset to populate >=40 tables, got {populated_tables}",
         )
         marker18 = read_marker(base)
         require(marker18.get("FLORABASE_PG_MAJOR") == "18", f"unexpected beta17 marker: {marker18}")
         base.down()
         print(
-            f"PASS baseline {args.origin} golden comprehensive seeded "
+            f"PASS baseline {args.origin} golden {profile} seeded "
             f"({populated_tables}/{len(snap18['row_counts'])} tables populated, {time.monotonic() - t0:.1f}s)",
             flush=True,
         )

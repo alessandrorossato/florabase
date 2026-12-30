@@ -11,20 +11,16 @@ from pathlib import Path
 from typing import Any
 
 import golden_dataset as golden
-import golden_plan
+import showcase_dataset as showcase
 from sqlalchemy import delete, inspect, select, text, update
 from sqlalchemy.orm import Session
 
 from florabase.application_settings.model import ApplicationSettings
-from florabase.attachments.model import Attachment
-from florabase.attachments.storage import AttachmentStorage
 from florabase.auth.model import AuthSession, LoginThrottle, User
 from florabase.auth.security import password_hasher
-from florabase.collection_photos.model import MediaAsset
 from florabase.core.config import get_settings
 from florabase.db.base import Base
 from florabase.db.session import get_engine
-from florabase.media.service import asset_thumbnail
 
 sys.path.insert(0, "/app/scripts")
 import attachment_artifacts as attachments  # noqa: E402
@@ -94,9 +90,10 @@ def collection_state(database: Session, root: Path) -> str:
     tables = inspect(database.connection()).get_table_names()
     if set(tables) - set(Base.metadata.tables) - {"alembic_version", "app_metadata"}:
         return "occupied"
-    if database.execute(text("SELECT key, value FROM app_metadata")).all() != [
-        ("schema_initialized", "true")
-    ]:
+    metadata = dict(database.execute(text("SELECT key, value FROM app_metadata")).all())
+    if metadata.get("schema_initialized") != "true" or (
+        set(metadata) - {"schema_initialized", "movement_history_started_at"}
+    ):
         return "occupied"
     if set(golden.table_counts(database)) - {"users", "application_settings"}:
         return "occupied"
@@ -118,30 +115,7 @@ def set_owner_profile(database: Session, owner: User, profile: dict[str, Any]) -
 
 
 def verify_promoted(database: Session, root: Path) -> dict[str, Any]:
-    # Normalize the two operator-facing fields in this isolated transaction only.
-    # The password is already excluded from the baseline, and the fixture UUID stays
-    # stable so ownership references still resolve.
-    owner = existing_owner(database)
-    plan = golden_plan.build_plan("comprehensive")
-    fixture = next(node["payload"] for node in plan["nodes"] if node["kind"] == "owner")
-    set_owner_profile(
-        database,
-        owner,
-        {
-            "login_name": fixture["login_name"],
-            "display_name": fixture.get("display_name"),
-        },
-    )
-    # Backups contain original objects. Rebuild only the plan's pinned derivatives in scratch.
-    records = (golden.read_ledger(root) or {}).get("records", {})
-    copied = golden.planned_copy_ids(plan, records)
-    storage = AttachmentStorage(root)
-    for asset in database.scalars(select(MediaAsset).where(MediaAsset.attachment_id.is_not(None))):
-        if str(asset.id) in copied:
-            attachment = database.get(Attachment, asset.attachment_id)
-            if attachment is not None:
-                asset_thumbnail(storage, asset, attachment)
-    return golden.verify_baseline(database, root, plan)
+    return showcase.verify_showcase(database, root)
 
 
 def main() -> None:

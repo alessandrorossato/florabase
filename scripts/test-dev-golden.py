@@ -125,6 +125,54 @@ class DevGoldenTests(unittest.TestCase):
                 accepted,
             )
 
+    def test_invalid_optional_inputs_precede_docker(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real_dir = root / "photos"
+            real_dir.mkdir()
+            real_file = root / "gbif.json"
+            real_file.write_text("{}", encoding="utf-8")
+            dir_link = root / "photos-link"
+            dir_link.symlink_to(real_dir)
+            file_link = root / "gbif-link.json"
+            file_link.symlink_to(real_file)
+            colon_dir = root / "bad:dir"
+            colon_dir.mkdir()
+
+            for env_key, bad_value in (
+                ("PHOTOS", "relative/photos"),
+                ("PHOTOS", "/nonexistent/florabase-photos-dir"),
+                ("PHOTOS", str(dir_link)),
+                ("PHOTOS", str(colon_dir)),
+                ("GBIF_PACK", "relative/gbif.json"),
+                ("GBIF_PACK", "/nonexistent/florabase-gbif.json"),
+                ("GBIF_PACK", str(file_link)),
+                ("GBIF_PACK", "/tmp/bad:file.json"),
+            ):
+                with (
+                    self.subTest(env_key=env_key, bad_value=bad_value),
+                    patch("sys.argv", ["dev_golden.py", "init"]),
+                    patch.dict(
+                        os.environ,
+                        {"CONFIRM_DEV_GOLDEN": "initialize-florabase-dev", env_key: bad_value},
+                    ),
+                    patch.object(golden, "local_docker") as docker,
+                ):
+                    self.assertEqual(golden.main(), 1)
+                    docker.assert_not_called()
+
+            # Valid paths parse cleanly for init/reset, and are refused for recover/verify.
+            with patch.dict(
+                os.environ, {"PHOTOS": str(real_dir), "GBIF_PACK": str(real_file)}, clear=False
+            ):
+                self.assertEqual(
+                    golden.optional_inputs("init"),
+                    (real_dir.resolve(), real_file.resolve()),
+                )
+                for action in ("recover", "verify", "status"):
+                    with self.assertRaises(WorkflowError):
+                        golden.optional_inputs(action)
+
     def test_foreign_volume_or_network_use_refused(self) -> None:
         for kind in ("network", "volume"):
             with (

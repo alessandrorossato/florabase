@@ -214,6 +214,7 @@
     "BETA-ACCEPTANCE-001": "record",
     "WORKFLOW-RETIRE-AUTH-001": "tooling",
     "TEST-DATA-002": "tooling",
+    "TEST-DATA-003": "tooling",
     "UI-DESIGN-001": "baseline",
     "UI-REDESIGN-EXPLORATION-001": "certify",
     "VERIFICATION-FAST-001": "tooling",
@@ -302,6 +303,7 @@
     "MOBILE-006": "best-effort",
     "POSTGRES-19-001": "release-work",
     "SHELL-NAV-001": "best-effort",
-    "SHELL-NAV-002": "best-effort"
+    "SHELL-NAV-002": "best-effort",
+    "DEMO-004": "tooling"
   }
 }

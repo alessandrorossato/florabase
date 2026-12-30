@@ -1,738 +1,427 @@
 {
   "schema_version": 1,
   "dataset": "florabase-golden",
-  "version": 1,
-  "seed": 20261102,
+  "version": 2,
+  "seed": 20261229,
   "anchor_date": "2026-09-15",
   "profiles": {
     "smoke": {
       "status": "implemented",
-      "purpose": "Small and fast; suitable for CI",
+      "purpose": "Rebuilt synthetic test dataset with invented long names and full category coverage for CI and branch UAT",
       "volume": 12,
       "expected": {
-        "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-        "nodes": 184,
+        "plan_sha256": "729eeefb9f6af8b5a2eaf182f88fc361a39013efc8df7f6bc4388de3212e49fd",
+        "nodes": 299,
         "tables": {
+          "accession_sequences": 1,
+          "acquisitions": 4,
           "application_settings": 1,
-          "attachments": 3,
-          "botanical_identities": 21,
-          "botanical_identity_common_names": 6,
-          "botanical_identity_cover_images": 1,
-          "botanical_profile_native_ranges": 3,
-          "botanical_profiles": 1,
+          "attachments": 6,
+          "botanical_identities": 18,
+          "botanical_identity_common_names": 15,
+          "botanical_identity_cover_images": 2,
+          "botanical_identity_names": 2,
+          "botanical_identity_reconciliations": 1,
+          "botanical_profile_field_applications": 1,
+          "botanical_profile_field_attributions": 1,
+          "botanical_profile_native_ranges": 5,
+          "botanical_profiles": 2,
           "collection_primary_photos": 2,
-          "events": 20,
-          "external_provider_cache": 1,
-          "external_taxon_links": 1,
-          "geographic_places": 2,
+          "crosses": 4,
+          "enrichment_source_states": 5,
+          "event_measurement_corrections": 1,
+          "events": 32,
+          "external_parents": 2,
+          "external_provider_cache": 2,
+          "external_taxon_links": 2,
+          "field_capture_drafts": 2,
+          "field_capture_idempotency": 2,
+          "geographic_places": 3,
           "germination_observations": 2,
           "harvest_items": 3,
-          "harvest_material_dispositions": 4,
-          "harvest_material_inventory": 3,
+          "harvest_material_dispositions": 5,
+          "harvest_material_inventory": 2,
           "harvest_seed_lot_conversions": 2,
           "harvests": 3,
-          "identifications": 57,
-          "locations": 9,
-          "media_assets": 5,
-          "native_range_revisions": 1,
-          "operation_receipts": 8,
-          "orders": 4,
-          "plant_groups": 7,
-          "plants": 19,
+          "identifications": 59,
+          "identity_articles": 1,
+          "identity_notes": 2,
+          "locations": 10,
+          "material_movements": 3,
+          "media_assets": 9,
+          "native_range_applications": 1,
+          "native_range_proposals": 2,
+          "native_range_revisions": 2,
+          "occurrence_density_grids": 1,
+          "operation_receipts": 14,
+          "orders": 5,
+          "plant_groups": 4,
+          "plants": 16,
+          "propagation_attempts": 4,
           "provenance_sites": 5,
-          "record_media_links": 4,
-          "saved_views": 3,
-          "scheduled_activities": 10,
-          "seed_lots": 31,
-          "sowings": 19,
+          "record_media_links": 8,
+          "rooting_observations": 4,
+          "saved_views": 18,
+          "schedule_routines": 3,
+          "scheduled_activities": 16,
+          "seed_lots": 28,
+          "sowings": 13,
+          "species_articles": 2,
           "suppliers": 7,
-          "users": 1
+          "taxon_articles": 1,
+          "taxon_summaries": 1,
+          "users": 1,
+          "vegetative_lots": 9,
+          "wcvp_links": 3,
+          "wfo_links": 6
         },
         "projections": {
-          "dashboard.overdue": 1,
+          "acquisitions": 4,
+          "crosses": 4,
+          "cutting_attempts": 4,
+          "cutting_lots": 9,
           "dashboard.due_today": 1,
-          "dashboard.next_seven_days": 4,
-          "dashboard.sowings_unknown_germination": 4,
-          "dashboard.sowings_zero_germination": 1,
+          "dashboard.next_seven_days": 5,
+          "dashboard.overdue": 1,
           "dashboard.purchase_packets_without_order": 2,
-          "identities": 21,
-          "locations": 9,
-          "seed_lots": 31,
-          "sowings": 19,
-          "plants": 19,
-          "plant_groups": 7,
+          "dashboard.sowings_unknown_germination": 1,
+          "dashboard.sowings_zero_germination": 2,
+          "groups.by_lifecycle": {
+            "active": 3,
+            "transferred": 1
+          },
           "harvests": 3,
-          "stored_material": 3,
-          "suppliers": 7,
-          "orders": 4,
-          "history": 34,
-          "media.local": 3,
-          "media.external": 2,
-          "media.unlinked": 3,
-          "schedule.planned": 7,
+          "history": 57,
+          "history.event": 29,
+          "history.germination": 2,
+          "history.harvest": 3,
+          "history.material": 6,
+          "history.propagation": 15,
+          "history.schedule": 2,
+          "identities": 18,
+          "journal.measurement_corrections": 1,
+          "journal.phenology": [
+            "flowering_ongoing",
+            "flowering_onset",
+            "fruit_ripe"
+          ],
+          "lineage.cutting_ancestors": [
+            "propagation_attempt",
+            "vegetative_lot",
+            "plant"
+          ],
+          "lineage.f1_ancestors": 2,
+          "locations": 10,
+          "locations.retired": 1,
+          "media.external": 4,
+          "media.external_with_copy": 1,
+          "media.hidden": 1,
+          "media.local": 5,
+          "media.unlinked": 5,
+          "orders": 5,
+          "plant_groups": 4,
+          "plants": 16,
+          "plants.by_lifecycle": {
+            "active": 9,
+            "dead": 3,
+            "discarded": 1,
+            "lost": 1,
+            "reintegrated": 1,
+            "transferred": 1
+          },
           "provenance.sites": 5,
-          "provenance.without_coordinates": 1
+          "provenance.without_coordinates": 1,
+          "routines": 3,
+          "saved_views": 18,
+          "schedule.planned": 12,
+          "search.events_death": 3,
+          "search.golden": 150,
+          "search.retired_supplier": 1,
+          "search.synonym_name": 2,
+          "search.unicode": 5,
+          "seed_lots": 28,
+          "sowings": 13,
+          "stored_material": 2,
+          "suppliers": 7,
+          "taxonomy.available": true,
+          "taxonomy.nodes": 11,
+          "taxonomy.represented": 13,
+          "taxonomy.stale": 1,
+          "taxonomy.synonyms": [
+            "Vetustiflora longipetala"
+          ],
+          "taxonomy.unresolved": 8
         },
         "baseline": {
           "schema_revision": "20261227_0070",
           "volume": 12,
-          "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "f64c76873ea9d893c8178474d649a5cce8b2d228647fa9a0461a559f1c183604",
-          "media_files": 3,
-          "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
-          "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
+          "plan_sha256": "729eeefb9f6af8b5a2eaf182f88fc361a39013efc8df7f6bc4388de3212e49fd",
+          "canonical_sha256": "db7cce15a8815c8593c42c534c93f1dda5ea723dbce9ca6bac56658b4612cc13",
+          "media_files": 7,
+          "media_sha256": "e9cb19a0c223c2f64a532c3ba93e329745fd5327d72a1aad37608a7876081f0b",
+          "scenario_keys_sha256": "fe563c24a9b0eda962cf0b65c5b3b33b74e45ef8bcacece8c54019fba3208040",
           "tables": {
             "accession_sequences": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 1,
+              "sha256": "f6dc818c49f635951e48f6f4a25ed5ebf4951edf52e674ec49996345ff8adca6"
             },
             "acquisitions": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 4,
+              "sha256": "feaa09fae673e001a30e95facfe3f9b6640a6633fc4654ac1cb2a60d283f5221"
             },
             "application_settings": {
               "rows": 1,
-              "sha256": "33f51af15bc7061c331a975054a4af22d8cade58c3d5dbf0bd94c631a05b7577"
+              "sha256": "129c38fb303ed0773c114d3680f56e3b27b1b161f018588c769d5ffc0ca10218"
             },
             "attachments": {
-              "rows": 3,
-              "sha256": "7a7b313adfa238a05da708ee49e2c1d26c271165c38c73cdf0db49babafcd7bc"
+              "rows": 6,
+              "sha256": "71b7b48fef88a37ddf3e1ea3fe4331d1d26669d6838a92bd997ace635b30215d"
             },
             "botanical_identities": {
-              "rows": 21,
-              "sha256": "86f4b6a8b366e2b189bf5344ecaa9d71ff9ddedc898c5a5a42958baf5cc5c84c"
+              "rows": 18,
+              "sha256": "109b35864a9db78c793c7ac395398794ee53bf4aa9f4e7ea43df74f8cb1c985b"
             },
             "botanical_identity_common_names": {
-              "rows": 6,
-              "sha256": "9eaa145b8d4cbef3ee35cba6c429f6d3c221857774eaa240e5ff0e6498ff42bb"
+              "rows": 15,
+              "sha256": "ea06cec28e327ce81f77f29613d611a4830d62351b19bb4a30ed6ca7ae7dfc2f"
             },
             "botanical_identity_cover_images": {
-              "rows": 1,
-              "sha256": "fa259d8062c975092d9dfa4694b8ad4e875076b62fc3335db1d872afc51f200e"
+              "rows": 2,
+              "sha256": "5a6aee126a1aee6d63dba169638f4a1f3c2d08f87ba1ff8e58c104fea84faa0e"
             },
             "botanical_identity_names": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 2,
+              "sha256": "d26c4e1f3a3d1d82af03022008581857a112da767dc8faff4815235cd7bdcfb3"
             },
             "botanical_identity_reconciliations": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 1,
+              "sha256": "33b3efe76318d96bfdf052fdbeced141ca1fd79c1fa51f2e77cfd10bb7c506e5"
             },
             "botanical_profile_field_applications": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 1,
+              "sha256": "177c65874d7cf85c954844071906a3e77a67c7564641c80e7fec13d2f1dc1880"
             },
             "botanical_profile_field_attributions": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 1,
+              "sha256": "546a585530aa8390d2a4a374ffdb855f1f8d56e0eb0d48677e5669e964fd2f61"
             },
             "botanical_profile_native_ranges": {
-              "rows": 3,
-              "sha256": "8291e25ea6647093300b4239cdc0fcbcce352e6477ea6484d61034db44dd5c5c"
+              "rows": 5,
+              "sha256": "ab6b158b6e9aeac052687e7f3621c5074b8e08b02d8bdb4921bdbef2dd906e9a"
             },
             "botanical_profiles": {
-              "rows": 1,
-              "sha256": "196abd817f6366f6ef74253ae5a3d2ca6e5f89e67adae3a5e1092cbd87ee073a"
+              "rows": 2,
+              "sha256": "2e9b3a2be81fff1474c2268d47686f899ea4c537a8734d933b6b9a34f95bd058"
             },
             "collection_primary_photos": {
               "rows": 2,
-              "sha256": "76728802a797ca95a07469cb3a5452addc132c4f153fd4dd00c3cc20e2aab0d0"
+              "sha256": "5b122d24997373801dd5f625f84489478078746508b62cd20c83aa3933c0fa4a"
             },
             "crosses": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 4,
+              "sha256": "fc4e29dc1ea30ded357e89f0a06bcc9b4f9d18195b25d4e919d144522c43f4e9"
             },
             "enrichment_source_states": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 5,
+              "sha256": "916ad745afcfcc7afd61a6825d612dd09e8598e003a29441cfd33e8cc023c11a"
             },
             "event_measurement_corrections": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 1,
+              "sha256": "c2cc0af93d8527afca18904d04ba3fd2fd06e0a0c0b75bf6aa4751236839d44c"
             },
             "events": {
-              "rows": 20,
-              "sha256": "3e0fccab6e723b5ea295bb34b12202d3aaac621a7b27f4593fa871655e93671d"
+              "rows": 32,
+              "sha256": "6959f37a3a21d83aa8f44456f470d8cecf49badd2b5ae1248b9ea50f03b0e067"
             },
             "external_parents": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 2,
+              "sha256": "d58d8be0c535f0cc6bc123efc8d68a5a0781b82029bc9c3c1fcf9a3abdcb9772"
             },
             "external_provider_cache": {
-              "rows": 1,
-              "sha256": "0890e5d799356fb64d2860bd041052f06357962541bf887bf9e2f4d9d565759d"
+              "rows": 2,
+              "sha256": "a0b62100c05c8030698bbc105fcd1f16ca3b8b142f6e792fc6584bf1a8de9a17"
             },
             "external_taxon_links": {
-              "rows": 1,
-              "sha256": "c2cd99d173c560b90f7beb15fcc5a54b87e2bcd6835d632d4c7a5ce995747063"
+              "rows": 2,
+              "sha256": "3a30112671cf075b79df8067e86e53464362aa1d2e6580eadd2b2f523126e898"
             },
             "field_capture_drafts": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 2,
+              "sha256": "f038bb1f052f56aaaa3805b90b948441410c50cb9b3d4e170fe7588ade5b8264"
             },
             "field_capture_idempotency": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 2,
+              "sha256": "a9ffd8ce6b85542d199675638652e6ca7d2d2cc9028a0e150d9ed7a3d0de8d80"
             },
             "geographic_places": {
-              "rows": 289,
-              "sha256": "4cffdc46a98b74f190e1f5c54508ff16c46ff6891e233a9354701caa799837a2"
+              "rows": 290,
+              "sha256": "334d97f97d6723e49f0a813a702664d74dd1a2d9b4fa81e4d91b1e39656744f1"
             },
             "germination_observations": {
               "rows": 2,
-              "sha256": "fdc14171d1eaa69361ae9fe087771941f9f6d049cb7a181deaf301c3063f7e18"
+              "sha256": "24eacefe89fcd9bc70fbd0405a149602f9d02733034b7a1b32c4c766601199a3"
             },
             "harvest_items": {
               "rows": 3,
-              "sha256": "e67d0e848c5b1f55e97e0703a8763e32a24881d50d0fc2a17ffc965c22bac5f2"
+              "sha256": "537113db4019aae52ffdce95060c23373bb4ebf44aa350e11406bd40164fa7d2"
             },
             "harvest_material_dispositions": {
-              "rows": 4,
-              "sha256": "f5fe6e8fcf3a092135f7ab66efa04a839a1b581e44a35a32047b87efdd0aebc6"
+              "rows": 5,
+              "sha256": "1af67a0d31f5400c15ca4dedb0946d80abb28344bfd9308006f5576260b6da58"
             },
             "harvest_material_inventory": {
-              "rows": 3,
-              "sha256": "64887b9dbe70975a307e7e1f010c7848e942c30ac1961c2d05193ee4ac153bfa"
+              "rows": 2,
+              "sha256": "8d43a1a6c181f0c3f9f98d3808c57e8d687dd00f7fac880adc2d4f73b286af51"
             },
             "harvest_seed_lot_conversions": {
               "rows": 2,
-              "sha256": "a8d698ed1417b60b4f9ee9833a525b31fab7343b15cc79dceefa5d44613523d3"
+              "sha256": "07c8143231228b574794473e906a509c256c524cd71d30a746467404f5b08541"
             },
             "harvests": {
               "rows": 3,
-              "sha256": "cd529a941c691209a831534019a0a01cc7b17c0fc7890066808a07049577ac81"
+              "sha256": "e57f94f0b1c7ab168b2b71d8708560558653b9233ddbd36a2aa859dc681dccc5"
             },
             "identifications": {
-              "rows": 57,
-              "sha256": "4ce613e7531265682a4379525f5dcf6b67642ebed924465940e5be8a14808801"
+              "rows": 59,
+              "sha256": "a01526d6f0734c6fb5c991d4c0542fc90f017774427fc20e99689fa98588c355"
             },
             "identity_articles": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 1,
+              "sha256": "42a363355055185c623ccb34543d5019a1f96f564c613e8efd087819f73613fc"
             },
             "identity_notes": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 2,
+              "sha256": "34f86e25d81181b0b794d4fa67f37968d871493a3687c2d6e3dfeb92271b2dd4"
             },
             "locations": {
-              "rows": 9,
-              "sha256": "15c6474d4958efbaf1a903253dc65317b0eb841c886528d59a89df83afbf1a7e"
+              "rows": 10,
+              "sha256": "59eb376af62efa2f5af7da9fa8d8be8c16cb772bbabcb1e4e22fe0534a87bb40"
             },
             "material_movements": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 3,
+              "sha256": "ca74907ba2aee71ad7a0386c1d8d0d16d133d0fa505c786e70e7844e33a75753"
             },
             "media_assets": {
-              "rows": 5,
-              "sha256": "1aec1f9690042b6ba507ef88b1b125feebbad8c503046f659683727837b463c1"
+              "rows": 9,
+              "sha256": "fe8509897ef2e5fde0d6e103a4cfc719b88247d46467953e0d183c638209a5e4"
             },
             "native_range_applications": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 1,
+              "sha256": "9aa128b38e688f9f408a5a23d6986a11fb0071205d8de46aeb4c2150e2e5a43e"
             },
             "native_range_proposals": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 2,
+              "sha256": "633151bc0f9c5ad0f3a89b5ee7d1c57818323887f74f09225afe251aadfe0673"
             },
             "native_range_revisions": {
-              "rows": 1,
-              "sha256": "c1a1d8f2d67be6a2802dddb288e40c5120154433821fd6890928023485e65efc"
+              "rows": 2,
+              "sha256": "c06211b8b900b9d8f5b5ce344df4f9ceb8754b38c0e7f7657410598e5b9d90a8"
             },
             "occurrence_density_grids": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 1,
+              "sha256": "c970c0b8751a82026073ebd4f10e11c84914d892fdce7941cd71f6a6d521b913"
             },
             "offline_actions": {
               "rows": 0,
               "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "operation_receipts": {
-              "rows": 8,
-              "sha256": "ca739f2bff4b83d725a77baa54a7a6b07d49888843e33db6986e64606a82f4e9"
+              "rows": 14,
+              "sha256": "a28b6819086c4d9f76710b12e48a3d7b4d54df312b55f6f907b94feefd155e00"
             },
             "orders": {
-              "rows": 4,
-              "sha256": "da65eb02fe5ced0c4e3923af4c863dd3ec6d0ef993127b392c36dd063906f344"
+              "rows": 5,
+              "sha256": "b10da7ff592c9fb7183611a3a2aaa8c07f9259b6edfaf79d7f980c29ee385464"
             },
             "plant_groups": {
-              "rows": 7,
-              "sha256": "bc9412bf424531d69eb6b684023757bfd81ee3f0eadc1f7a8e908b18046e4cdf"
+              "rows": 4,
+              "sha256": "a6f99b7ab2d00a4261373250bbe1fb58b49039ad40cb47e5aa9791157a64b540"
             },
             "plants": {
-              "rows": 19,
-              "sha256": "bc4c0adffbb9a9f355fc4485da48b51aa97c9423e6a68cfd99a1d44d95be095b"
+              "rows": 16,
+              "sha256": "054b220afc59858ba317b0fe0928009dcf18ddb2f5ffbe8ee8c098ed953b108c"
             },
             "propagation_attempts": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 4,
+              "sha256": "f2004eff7264db8e1415d86a5e18a9bafa18407233873999625da6bf7418f366"
             },
             "provenance_sites": {
               "rows": 5,
-              "sha256": "db87be14dc792cdfa59b1d7bcda0c836cd9bdd4d3ac104d109aa93573848a346"
+              "sha256": "1b54f8f8025537549c354cdbaf470f0ca864f07639c333ce5157bfe986507d26"
             },
             "record_media_links": {
-              "rows": 4,
-              "sha256": "8f242d0d83558346daa79e3b5b8af016f7cf620b78e2a9f5119da1ed35d06ef7"
+              "rows": 8,
+              "sha256": "041924d68cf871a7cc9b80301553f0e1fa3874e34e2d36caf467c336ad9cc265"
             },
             "rooting_observations": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 4,
+              "sha256": "02c51d311d4841ccf577310ef36d144c1f40cbd317374fd6b18753bf4b9e9174"
             },
             "saved_views": {
-              "rows": 3,
-              "sha256": "4dfc09fdc95d1ca5826195dd2c58818c940c44dd09469b322712e7ab02942db0"
+              "rows": 18,
+              "sha256": "adce8c917d67dd3de319491f691be363d08bb115917badd8126e1e6ee20a5fc6"
             },
             "schedule_routines": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 3,
+              "sha256": "2c994b39e04703489301a10b9069790bcd6b6aa1404bdb286f0a77df88cfec7c"
             },
             "scheduled_activities": {
-              "rows": 10,
-              "sha256": "3b5d69418ed676e0174d69897d82776288a3a0bb416b959535705e6b17cdb4b6"
+              "rows": 16,
+              "sha256": "25a0db27ed021489550705316a30c1243820965a1f783533e2e0951c14b95b20"
             },
             "seed_lots": {
-              "rows": 31,
-              "sha256": "78e8344d5e24f64b1c8d73c9192903613a4bb07d2e831fad2e21c517fe0c4f6e"
+              "rows": 28,
+              "sha256": "d10ce249abadc48988f30e28fd05841ec7dde394d193db5bd7a39764fe222361"
             },
             "sowings": {
-              "rows": 19,
-              "sha256": "2d7859057c056dff56d2ef4f2e0cc8dafee47d65805eff831b8fdbf2de9d9d82"
+              "rows": 13,
+              "sha256": "0974d8d4c009a8c9828b906adc1d4b6fd3c4c1d9df6c34a15fe362f651af2ee5"
             },
             "species_articles": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 2,
+              "sha256": "85a7ede8a9cc31c7667ecc14031e5cbd60743230fbd28b80141ec14931f605a5"
             },
             "suppliers": {
               "rows": 7,
-              "sha256": "703e67f3bb20aec1b8a53ad3418af4293458c9f94e16395513bba13a25c70685"
+              "sha256": "fceb2d4f3c7fc024e8d8bf6b96b94b857cbc27ad9e7408aebf8b2d6465b61ee4"
             },
             "taxon_articles": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 1,
+              "sha256": "b57ac7da449b72c25e8dcbcba1676ce076d8ab7d7b8f3528a6095b6eacef080d"
             },
             "taxon_summaries": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 1,
+              "sha256": "7ed289968bb1678e39c36d16da7aa50b718bc5e867e2a61375e3c47df3f708e4"
             },
             "users": {
               "rows": 1,
-              "sha256": "e01b9b5d814f998a2bc30ad65b9bae1950c464dc3abf0cb572ffe2ad85c05490"
+              "sha256": "1245ea98fe7d958f038ed5b12a1ea862d57a9fa257f2814045ee5e57ba864aea"
             },
             "vegetative_lots": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 9,
+              "sha256": "33589d4fd29d6913c0f6407f01dbb831bd7cd55d421913abb98216bf8e3c4d78"
             },
             "wcvp_links": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 3,
+              "sha256": "40d051168912cd0dec9a0af65f607725c70e6c6f31d3263082f7ae71022597f4"
             },
             "wfo_links": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              "rows": 6,
+              "sha256": "25b358a4f754a42e5e75a21303669d1dbd914038c8bc1529a3d38a597f2989b7"
             }
           }
         }
       }
     },
     "comprehensive": {
-      "status": "implemented",
-      "purpose": "Approximately 3,000–5,000 domain records with semantic coverage and realistic relationships; run manually, not in CI",
-      "volume": 420,
-      "expected": {
-        "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-        "nodes": 3200,
-        "tables": {
-          "application_settings": 1,
-          "attachments": 32,
-          "botanical_identities": 115,
-          "botanical_identity_common_names": 93,
-          "botanical_identity_cover_images": 4,
-          "botanical_identity_names": 3,
-          "botanical_identity_reconciliations": 1,
-          "botanical_profile_native_ranges": 32,
-          "botanical_profiles": 28,
-          "collection_primary_photos": 7,
-          "event_measurement_corrections": 1,
-          "events": 851,
-          "external_provider_cache": 7,
-          "external_taxon_links": 6,
-          "geographic_places": 7,
-          "germination_observations": 390,
-          "harvest_items": 64,
-          "harvest_material_dispositions": 26,
-          "harvest_material_inventory": 45,
-          "harvest_seed_lot_conversions": 8,
-          "harvests": 62,
-          "identifications": 780,
-          "locations": 34,
-          "material_movements": 6,
-          "media_assets": 37,
-          "native_range_applications": 2,
-          "native_range_proposals": 3,
-          "native_range_revisions": 28,
-          "operation_receipts": 653,
-          "orders": 50,
-          "plant_groups": 137,
-          "plants": 213,
-          "propagation_attempts": 2,
-          "provenance_sites": 24,
-          "record_media_links": 34,
-          "rooting_observations": 2,
-          "saved_views": 20,
-          "scheduled_activities": 69,
-          "seed_lots": 429,
-          "sowings": 538,
-          "suppliers": 24,
-          "users": 1,
-          "vegetative_lots": 1,
-          "wcvp_links": 4,
-          "wfo_links": 9
-        },
-        "projections": {
-          "dashboard.due_today": 1,
-          "dashboard.next_seven_days": 9,
-          "dashboard.overdue": 8,
-          "dashboard.purchase_packets_without_order": 76,
-          "dashboard.sowings_unknown_germination": 58,
-          "dashboard.sowings_zero_germination": 1,
-          "groups.by_lifecycle": {
-            "active": 107,
-            "completed": 2,
-            "dead": 10,
-            "discarded": 3,
-            "lost": 7,
-            "transferred": 8
-          },
-          "harvests": 62,
-          "history": 1927,
-          "history.event": 789,
-          "history.germination": 390,
-          "history.harvest": 62,
-          "history.material": 28,
-          "history.propagation": 633,
-          "history.schedule": 25,
-          "identities": 115,
-          "journal.measurement_corrections": 1,
-          "journal.phenology": [
-            "flowering_ongoing",
-            "flowering_onset",
-            "fruit_set"
-          ],
-          "lineage.cutting_ancestors": [
-            "propagation_attempt",
-            "vegetative_lot",
-            "plant",
-            "sowing",
-            "seed_lot",
-            "plant"
-          ],
-          "lineage.generation2_ancestors": 3,
-          "locations": 34,
-          "locations.retired": 1,
-          "media.external": 7,
-          "media.external_with_copy": 2,
-          "media.local": 30,
-          "media.unlinked": 16,
-          "orders": 50,
-          "plant_groups": 137,
-          "plants": 213,
-          "plants.by_lifecycle": {
-            "active": 177,
-            "dead": 11,
-            "discarded": 8,
-            "lost": 8,
-            "reintegrated": 2,
-            "reversed": 1,
-            "transferred": 6
-          },
-          "provenance.sites": 24,
-          "provenance.without_coordinates": 6,
-          "saved_views": 20,
-          "schedule.planned": 38,
-          "search.events_death": 18,
-          "search.golden": 2461,
-          "search.retired_supplier": 1,
-          "search.synonym_name": 11,
-          "search.unicode": 1,
-          "seed_lots": 429,
-          "sowings": 538,
-          "stored_material": 45,
-          "suppliers": 24,
-          "taxonomy.available": true,
-          "taxonomy.nodes": 13,
-          "taxonomy.represented": 92,
-          "taxonomy.stale": 1,
-          "taxonomy.synonyms": [
-            "Aloe barbadensis",
-            "Lycopersicon esculentum",
-            "Rosmarinus officinalis"
-          ],
-          "taxonomy.unresolved": 84
-        },
-        "baseline": {
-          "schema_revision": "20261227_0070",
-          "volume": 420,
-          "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "593fedcbd3c4ac60c9f84a935799dc2e158e090096defb5099e05a464aba7511",
-          "media_files": 34,
-          "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
-          "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
-          "tables": {
-            "accession_sequences": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "acquisitions": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "application_settings": {
-              "rows": 1,
-              "sha256": "33f51af15bc7061c331a975054a4af22d8cade58c3d5dbf0bd94c631a05b7577"
-            },
-            "attachments": {
-              "rows": 32,
-              "sha256": "51711e272d6d002c1360b135617bef9f3f924982fbc82f4d9aafa66288aa8f74"
-            },
-            "botanical_identities": {
-              "rows": 115,
-              "sha256": "a69ebbe5ad2ff47f5211d96db8d232207bd07a35e67de048783adae1df2a1fec"
-            },
-            "botanical_identity_common_names": {
-              "rows": 93,
-              "sha256": "1cfb982a0ccb903a5e72c513e12050ce0d11cb1ae989453f50ac7ee3c2179a6a"
-            },
-            "botanical_identity_cover_images": {
-              "rows": 4,
-              "sha256": "7f5f8aa6581bbf9da75e9a54e99d9ddff2714e2f11894f7067ce9cf3aeae474b"
-            },
-            "botanical_identity_names": {
-              "rows": 3,
-              "sha256": "d070a5b2b154ee473e4f385caf34b664170aa532d070313df863d0bafcbf176b"
-            },
-            "botanical_identity_reconciliations": {
-              "rows": 1,
-              "sha256": "34ff3ece7ed66981571c43f37e2104887a222e7e6b9c94def2f61bbffab068d0"
-            },
-            "botanical_profile_field_applications": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "botanical_profile_field_attributions": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "botanical_profile_native_ranges": {
-              "rows": 32,
-              "sha256": "f78e73361c6c35881c210427f64ac4cdc714e2288ca692c08888c8affb180678"
-            },
-            "botanical_profiles": {
-              "rows": 28,
-              "sha256": "751fe8c75a485b7b4b0edb1c03a040f59726e7646ac1358f375ca17605918f65"
-            },
-            "collection_primary_photos": {
-              "rows": 7,
-              "sha256": "8cb42b6aedb3db597aa8b59750d728b5a21f9fdf1c66b83c15f87d0a41567527"
-            },
-            "crosses": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "enrichment_source_states": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "event_measurement_corrections": {
-              "rows": 1,
-              "sha256": "d0d6d117d30c511668dbc1b740294f71acab245cd3171dc1e3cfe0628c54889f"
-            },
-            "events": {
-              "rows": 851,
-              "sha256": "b306d61aad04ba783f0524849b5fc7556de6bf40903af2ab2c46dac0e08ea6e9"
-            },
-            "external_parents": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "external_provider_cache": {
-              "rows": 7,
-              "sha256": "b763f1fb1cb4cbe88fc0e590db3b3b43a370e6d6478076fbbe4a3fb37d00d1e0"
-            },
-            "external_taxon_links": {
-              "rows": 6,
-              "sha256": "56fa2d1ea7b99daf8b9c10126a410cc8236984d251d5fec64c9066f1d5002e7c"
-            },
-            "field_capture_drafts": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "field_capture_idempotency": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "geographic_places": {
-              "rows": 294,
-              "sha256": "917260f66cb90fd438fdce4244694d57a15dea6e3a0eb0b55898b99e2dc9197d"
-            },
-            "germination_observations": {
-              "rows": 390,
-              "sha256": "8f50d41c5367d4b4a861e04023366e5fa2218a584df5a17e8ba5e3ebbf397857"
-            },
-            "harvest_items": {
-              "rows": 64,
-              "sha256": "a583224b439b6921f6a8c1a31b8edce8e2308e3c96ca422f3758b21eb6e91102"
-            },
-            "harvest_material_dispositions": {
-              "rows": 26,
-              "sha256": "66ad1060280c39f8415f67b5f9966bdbc14e19b8eb849f30ef481d9556566b78"
-            },
-            "harvest_material_inventory": {
-              "rows": 45,
-              "sha256": "3e1fb635797a23eee3ec37db001172e0348cde61eae813d7b036892457c64f55"
-            },
-            "harvest_seed_lot_conversions": {
-              "rows": 8,
-              "sha256": "a036362ecd35f69e863373e55a649961541d2224c390efcb92837d0e58be104e"
-            },
-            "harvests": {
-              "rows": 62,
-              "sha256": "00fe4539c8cb5dad4dfbac79c4f5e4f317b87ddaecdb6c64e276e95b24d42446"
-            },
-            "identifications": {
-              "rows": 780,
-              "sha256": "e1bd449c9e04cc5315fa4c3eac143f3351d9e6a14f87b9e95f60b6ca2d9808e8"
-            },
-            "identity_articles": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "identity_notes": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "locations": {
-              "rows": 34,
-              "sha256": "8d22e80105d53793d8147cdba5497035afb98bde34675afbd04d9eb250d660eb"
-            },
-            "material_movements": {
-              "rows": 6,
-              "sha256": "1010bfe9bfc064099c7f0a4a64b5985237bf00d3961d2fb72a04fee2ce8edba7"
-            },
-            "media_assets": {
-              "rows": 37,
-              "sha256": "1d52c728561ebcb6795c5cc8b4dfb18678f4e3e8468540444e598b4c6204e66e"
-            },
-            "native_range_applications": {
-              "rows": 2,
-              "sha256": "b7ed3869472e40d6d80cd0fef0fa806d0ea3f0f22a06b5c845e562468a4af344"
-            },
-            "native_range_proposals": {
-              "rows": 3,
-              "sha256": "90effe43048cc03b513028119e41f30f574d9f044bca25539ee25a2596399258"
-            },
-            "native_range_revisions": {
-              "rows": 28,
-              "sha256": "b2887cdc2edb6b9fdc73b4952d2e4a6ecc28cc690d665ba4b80a9bec7fd4adce"
-            },
-            "occurrence_density_grids": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "offline_actions": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "operation_receipts": {
-              "rows": 653,
-              "sha256": "75d7e1b67464b89b81c900f38516366e9b7e978bce803f3e02e5364c1e064554"
-            },
-            "orders": {
-              "rows": 50,
-              "sha256": "b9cfd01cc404daee3f691464ef463298e78dd2b9cb2abd0af55cf637bf3f0954"
-            },
-            "plant_groups": {
-              "rows": 137,
-              "sha256": "aeb41a1ea6f162f3a1a9fa9eaa3ed5f860d72389d80df75b862b9e88feed3670"
-            },
-            "plants": {
-              "rows": 213,
-              "sha256": "a3cd78434384fff0b3eee7c14ed602f729fe38b5c1455b63607352595874c09c"
-            },
-            "propagation_attempts": {
-              "rows": 2,
-              "sha256": "60145116dee384f3772af681d05859b5f51add502ece9a35e2c3e00c8519ba89"
-            },
-            "provenance_sites": {
-              "rows": 24,
-              "sha256": "a8c9d2a10c5e6864a8ec96944ed52168b6376378bd47b223254659ad11ac8eb2"
-            },
-            "record_media_links": {
-              "rows": 34,
-              "sha256": "0a2a85edfab2626b46166a8a92d28629fbf06f25c2fcd490f113aade74a2d123"
-            },
-            "rooting_observations": {
-              "rows": 2,
-              "sha256": "77db2fb268abfab04ffd33b97d754175314304a4de5141bf160c55a7734733f1"
-            },
-            "saved_views": {
-              "rows": 20,
-              "sha256": "57423349725e090ca65e01c8977896c36105ba5f8acc80711a8bc01a187ec089"
-            },
-            "schedule_routines": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "scheduled_activities": {
-              "rows": 69,
-              "sha256": "2c2ede514cce4b4b78e7c18bd34ae59bc43caaff3765cac8f1375d38e05414a9"
-            },
-            "seed_lots": {
-              "rows": 429,
-              "sha256": "2e6a1c545d539d491c1b2c966ec98d3319aa83a423a68d1c067a9a48edfb0793"
-            },
-            "sowings": {
-              "rows": 538,
-              "sha256": "b4d0fa348dc4941fecf59e97ff8091def6bf148c0d93bbce7aa6dd58c12fbfd3"
-            },
-            "species_articles": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "suppliers": {
-              "rows": 24,
-              "sha256": "fbd5178ecc8c0860421e719796e834005b6f632ab142bbe666a913064ce8802a"
-            },
-            "taxon_articles": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "taxon_summaries": {
-              "rows": 0,
-              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            },
-            "users": {
-              "rows": 1,
-              "sha256": "e01b9b5d814f998a2bc30ad65b9bae1950c464dc3abf0cb572ffe2ad85c05490"
-            },
-            "vegetative_lots": {
-              "rows": 1,
-              "sha256": "105ecee4e14b641681fed5ff340a1b21dd9d77ef1d62b1e722ef0c1b289cf825"
-            },
-            "wcvp_links": {
-              "rows": 4,
-              "sha256": "e68f07dcf31c097738014ac6005150e838af4039f9681465421755ef33facff9"
-            },
-            "wfo_links": {
-              "rows": 9,
-              "sha256": "54113eb0cdfa7a2288716fcec91f50b5fef3142f6f9dbb3d6d1ed5d7b799709b"
-            }
-          }
-        }
-      }
+      "status": "retired",
+      "purpose": "Retired in TEST-DATA-003; use smoke for synthetic testing or showcase for persistent DEV and demo",
+      "volume": 0
     },
     "stress": {
       "status": "planned",
-      "purpose": "Separately generated performance experiments; never part of FULL"
+      "purpose": "Separately generated performance experiments; never part of FULL",
+      "volume": 10000
     }
   },
   "scenarios": [
@@ -742,19 +431,18 @@
       "status": "implemented",
       "profiles": [
         "smoke",
-        "comprehensive",
         "stress"
       ],
       "covers": [
-        "single enabled owner",
-        "shared identities, supplier, Locations, mapped site"
+        "single enabled owner and application settings with accession numbering template",
+        "shared synthetic identities with invented long names, supplier with place, Locations and mapped site"
       ],
       "invariants": [
         {
           "check": "field",
-          "key": "identity:base-reference/basil",
-          "field": "scientific_name",
-          "equals": "Ocimum basilicum"
+          "key": "owner:base-reference/owner",
+          "field": "owner",
+          "equals": true
         },
         {
           "check": "field",
@@ -764,569 +452,437 @@
         },
         {
           "check": "field",
-          "key": "location:base-reference/shelf",
-          "field": "parent_id",
-          "equals_ref": "location:base-reference/root"
-        }
-      ]
-    },
-    {
-      "id": "identity-completeness",
-      "domain": "Botanical Identity",
-      "status": "implemented",
-      "profiles": [
-        "smoke",
-        "comprehensive",
-        "stress"
-      ],
-      "covers": [
-        "sparse scientific-name-only reference identity",
-        "hybrid and non-ASCII names",
-        "long cultivar label",
-        "same species with distinct cultivars"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "identity:identity-completeness/sparse",
-          "field": "common_name",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "identity:identity-completeness/cultivar-a",
+          "key": "identity:base-reference/synthoflora",
           "field": "scientific_name",
-          "equals": "Solanum lycopersicum"
-        },
-        {
-          "check": "field",
-          "key": "identity:identity-completeness/cultivar-b",
-          "field": "cultivar_name",
-          "equals": "Golden B"
+          "equals": "Synthoflora longipetala"
         }
       ]
     },
     {
-      "id": "identity-reference",
+      "id": "identities-and-boundaries",
       "domain": "Botanical Identity",
       "status": "implemented",
       "profiles": [
         "smoke",
-        "comprehensive",
         "stress"
       ],
       "covers": [
-        "rich profile",
-        "overlapping native ranges with a custom place",
-        "offline-confirmed external taxon link with no provider request"
+        "sparse scientific-name-only identity, hybrid with Unicode/CJK/German/Arabic common names, long cultivar and sister cultivars",
+        "operator-attributed accepted-name correction retaining former name in botanical_identity_names and reconciliations",
+        "identity_notes with multiline Unicode text and manually authored profile with custom native range"
       ],
       "invariants": [
         {
           "check": "field",
-          "key": "external_taxon:identity-reference/basil",
-          "field": "external_id",
-          "equals": "48GBK"
+          "key": "identity:identities-and-boundaries/corrected-taxon",
+          "field": "scientific_name",
+          "equals": "Testobotanica chrysanthoides"
         },
         {
           "check": "field",
-          "key": "external_taxon:identity-reference/basil",
-          "field": "botanical_identity_id",
-          "equals_ref": "identity:base-reference/basil"
+          "key": "identity:identities-and-boundaries/sparse",
+          "field": "cultivar_name",
+          "equals": null
         }
       ]
     },
     {
-      "id": "sourcing-suppliers-orders",
-      "domain": "Suppliers and Orders",
+      "id": "taxonomy-enrichment-and-articles",
+      "domain": "Taxonomy and Enrichment",
       "status": "implemented",
       "profiles": [
         "smoke",
-        "comprehensive",
         "stress"
       ],
       "covers": [
-        "all Supplier kinds",
-        "retired Supplier retaining an Order",
-        "exact, zero-price, month-only and year-only Orders",
-        "unknown Supplier",
-        "several packets in one Order",
-        "purchase outside an Order"
+        "offline synthetic WFO index with accepted, section-placed, synonym, stale, relinked and refused unplaced links",
+        "offline WCVP v15 and v16 proposals, applied and open native-range proposals, and profile field provenance attributions",
+        "offline GBIF accepted/refreshed/synonym links, occurrence density grid, enrichment source states, and synthetic species/taxon articles and summaries"
       ],
       "invariants": [
         {
           "check": "field",
-          "key": "supplier:sourcing-suppliers-orders/retired",
+          "key": "wfo_link:taxonomy-enrichment-and-articles/synthoflora",
+          "field": "external_id",
+          "equals": "wfo-0000001101"
+        },
+        {
+          "check": "field",
+          "key": "proposal:taxonomy-enrichment-and-articles/synthoflora",
+          "field": "identity_id",
+          "equals_ref": "identity:base-reference/synthoflora"
+        },
+        {
+          "check": "field",
+          "key": "proposal:taxonomy-enrichment-and-articles/xylobryon-open",
+          "field": "identity_id",
+          "equals_ref": "identity:base-reference/xylobryon"
+        }
+      ]
+    },
+    {
+      "id": "locations-and-geography",
+      "domain": "Locations and Geography",
+      "status": "implemented",
+      "profiles": [
+        "smoke",
+        "stress"
+      ],
+      "covers": [
+        "5-level deep Location tree, seed-only scope-limited drawer, unused root, and retired Location retaining a dead Plant",
+        "custom places under canonical countries, retired custom place, pole/antimeridian/null-island coordinates and coordinate-less site"
+      ],
+      "invariants": [
+        {
+          "check": "field",
+          "key": "location:locations-and-geography/retired-frame",
           "field": "retired_at",
           "not_null": true
         },
         {
           "check": "field",
-          "key": "order:sourcing-suppliers-orders/retained-retired",
-          "field": "supplier_id",
-          "equals_ref": "supplier:sourcing-suppliers-orders/retired"
-        },
-        {
-          "check": "field",
-          "key": "order:sourcing-suppliers-orders/month-unknown-supplier",
-          "field": "supplier_id",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "order:sourcing-suppliers-orders/free",
-          "field": "total_price",
-          "equals": "0"
-        },
-        {
-          "check": "field",
-          "key": "seed:sourcing-suppliers-orders/second",
-          "field": "order_id",
-          "equals_ref": "order:sourcing-suppliers-orders/exact"
-        },
-        {
-          "check": "field",
-          "key": "seed:sourcing-suppliers-orders/outside-order",
-          "field": "order_id",
-          "is_null": true
+          "key": "place:locations-and-geography/retired-cl",
+          "field": "retired_at",
+          "not_null": true
         }
       ]
     },
     {
-      "id": "seed-quantity-states",
-      "domain": "SeedLots",
+      "id": "suppliers-orders-and-acquisitions",
+      "domain": "Suppliers, Orders and Acquisitions",
       "status": "implemented",
       "profiles": [
         "smoke",
-        "comprehensive",
         "stress"
       ],
       "covers": [
-        "unknown, approximate, exact, weight (g, mg) and zero quantity",
-        "year-only and month-only acquisition",
-        "exhausted, discarded and lost lifecycles",
-        "expired viability",
-        "no Location"
+        "all Supplier kinds with geographic_place_id, retired Supplier retaining history and refused new Order",
+        "Orders with shipping_cost, multiple currencies, zero/high/missing prices, partial dates, empty and unknown-Supplier Orders",
+        "Acquisitions across all four ITF2 provenance origins (W/Z/G/U), auto-allocated accession_sequences, manual override, multi-material bundle and unlinked empty acquisition"
       ],
       "invariants": [
         {
           "check": "field",
-          "key": "seed:seed-quantity-states/unknown",
+          "key": "supplier:suppliers-orders-and-acquisitions/closed-nursery",
+          "field": "retired_at",
+          "not_null": true
+        },
+        {
+          "check": "field",
+          "key": "acquisition:suppliers-orders-and-acquisitions/wild-expedition",
+          "field": "accession_number",
+          "equals": "SYN-2026-0001"
+        },
+        {
+          "check": "field",
+          "key": "acquisition:suppliers-orders-and-acquisitions/nursery-bundle",
+          "field": "accession_number",
+          "equals": "MANUAL-SYN-2026-OVERRIDE"
+        },
+        {
+          "check": "field",
+          "key": "seed:suppliers-orders-and-acquisitions/wild-bundle-seed",
+          "field": "acquisition_id",
+          "equals_ref": "acquisition:suppliers-orders-and-acquisitions/wild-expedition"
+        }
+      ]
+    },
+    {
+      "id": "seed-lots-and-sowings",
+      "domain": "SeedLots and Sowings",
+      "status": "implemented",
+      "profiles": [
+        "smoke",
+        "stress"
+      ],
+      "covers": [
+        "unknown, approximate, exact, gram and milligram seed quantities, expired viability, discarded and lost lots, and purchase outside an Order",
+        "partial, reversed and use-all stock transitions with operation receipts and refused over-sowing",
+        "unknown, zero and positive germination, germination curve observations, refused pre-sowing observation, equal/negative temperatures, and sowing-derived Plant and PlantGroup"
+      ],
+      "invariants": [
+        {
+          "check": "field",
+          "key": "seed:seed-lots-and-sowings/unknown-qty",
           "field": "quantity_value",
           "is_null": true
         },
         {
           "check": "field",
-          "key": "seed:seed-quantity-states/approximate-year",
-          "field": "quantity_is_approximate",
-          "equals": true
-        },
-        {
-          "check": "field",
-          "key": "seed:seed-quantity-states/approximate-year",
-          "field": "acquisition_date_month",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "seed:seed-quantity-states/exact-month",
-          "field": "acquisition_date_day",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "seed:seed-quantity-states/exhausted-zero",
-          "field": "quantity_value",
-          "equals": "0"
-        },
-        {
-          "check": "field",
-          "key": "seed:seed-quantity-states/exhausted-zero",
+          "key": "seed:seed-lots-and-sowings/use-all-source",
           "field": "lifecycle",
           "equals": "exhausted"
         },
         {
           "check": "field",
-          "key": "seed:seed-quantity-states/weight-mg",
-          "field": "quantity_unit",
-          "equals": "mg"
+          "key": "sowing:seed-lots-and-sowings/to-reverse",
+          "field": "lifecycle",
+          "equals": "reversed"
+        },
+        {
+          "check": "field",
+          "key": "sowing:seed-lots-and-sowings/use-all",
+          "field": "lifecycle",
+          "equals": "completed"
         }
       ]
     },
     {
-      "id": "sowing-germination-states",
-      "domain": "Sowings",
+      "id": "cuttings-and-vegetative-propagation",
+      "domain": "Cuttings and Vegetative Propagation",
       "status": "implemented",
       "profiles": [
         "smoke",
-        "comprehensive",
         "stress"
       ],
       "covers": [
-        "null, zero and positive germination",
-        "completed, failed and abandoned",
-        "unknown, year, month and day dates",
-        "negative temperature bound",
-        "dated observations distinct from summary"
+        "vegetative lots across stem, leaf, rhizome, root and division material types, acquisition-linked and mother-plant-sourced, with active, discarded and lost lifecycles",
+        "propagation attempts across stem, leaf, division and air-layering methods with rooting observations, failed attempt, and established Plant and PlantGroup",
+        "multi-generation clonal cutting ancestry from mother plant through established clone to second-generation lot"
       ],
       "invariants": [
         {
           "check": "field",
-          "key": "sowing:sowing-germination-states/germination-null",
-          "field": "germinated_count",
-          "is_null": true
+          "key": "cutting_lot:cuttings-and-vegetative-propagation/root-discarded",
+          "field": "lifecycle",
+          "equals": "discarded"
         },
         {
           "check": "field",
-          "key": "sowing:sowing-germination-states/germination-zero",
-          "field": "germinated_count",
-          "equals": 0
+          "key": "cutting_lot:cuttings-and-vegetative-propagation/division-lost",
+          "field": "lifecycle",
+          "equals": "lost"
         },
         {
           "check": "field",
-          "key": "sowing:sowing-germination-states/failed",
+          "key": "cutting_attempt:cuttings-and-vegetative-propagation/stem-mist-rooted",
+          "field": "lifecycle",
+          "equals": "completed"
+        },
+        {
+          "check": "field",
+          "key": "cutting_attempt:cuttings-and-vegetative-propagation/leaf-failed",
           "field": "lifecycle",
           "equals": "failed"
         },
         {
           "check": "field",
-          "key": "observation:sowing-germination-states/second",
-          "field": "newly_germinated_count",
-          "equals": 2
+          "key": "plant:cuttings-and-vegetative-propagation/clonal-offspring",
+          "field": "originating_propagation_attempt_id",
+          "equals_ref": "cutting_attempt:cuttings-and-vegetative-propagation/stem-mist-rooted"
         }
       ]
     },
     {
-      "id": "propagation-operations",
-      "domain": "Lineage and propagation",
+      "id": "plants-groups-and-identifications",
+      "domain": "Plants, Groups and Identifications",
       "status": "implemented",
       "profiles": [
         "smoke",
-        "comprehensive",
         "stress"
       ],
       "covers": [
-        "partial and use-all stock transitions",
-        "reversed transition restoring stock",
-        "Sowing-derived Plant and PlantGroup",
-        "operation receipts"
+        "active, dead, lost, discarded, transferred and unlabelled Plants, plus refused transfer after death",
+        "PlantGroup extraction, reintegration, approximate and unknown quantities, and group transfer",
+        "explicit cf. and aff. re-identifications with verification levels, basis and remarks on Plant and Cutting lot"
       ],
       "invariants": [
         {
           "check": "field",
-          "key": "seed:propagation-operations/source",
-          "field": "quantity_value",
-          "equals": "40"
-        },
-        {
-          "check": "field",
-          "key": "seed:propagation-operations/use-all",
-          "field": "quantity_value",
-          "equals": "0"
-        },
-        {
-          "check": "field",
-          "key": "sowing:propagation-operations/undone",
+          "key": "plant:plants-groups-and-identifications/dead-specimen",
           "field": "lifecycle",
-          "equals": "reversed"
+          "equals": "dead"
         },
         {
           "check": "field",
-          "key": "plant:propagation-operations/derived",
-          "field": "originating_sowing_id",
-          "equals_ref": "sowing:propagation-operations/partial"
-        }
-      ]
-    },
-    {
-      "id": "plant-lifecycle-states",
-      "domain": "Plants and PlantGroups",
-      "status": "implemented",
-      "profiles": [
-        "smoke",
-        "comprehensive",
-        "stress"
-      ],
-      "covers": [
-        "active, dead, lost, discarded and transferred Plants",
-        "exact, approximate, unknown and zero group quantity",
-        "extraction and reintegration",
-        "unlabelled record"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "plant:plant-lifecycle-states/transferred",
-          "field": "lifecycle",
-          "equals": "transferred"
-        },
-        {
-          "check": "field",
-          "key": "plant:plant-lifecycle-states/reintegrated",
+          "key": "plant:plants-groups-and-identifications/extracted-from-tray",
           "field": "lifecycle",
           "equals": "reintegrated"
         },
         {
           "check": "field",
-          "key": "group:plant-lifecycle-states/exact",
-          "field": "quantity_value",
-          "equals": 11
-        },
-        {
-          "check": "field",
-          "key": "group:plant-lifecycle-states/unknown",
-          "field": "quantity_value",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "plant:plant-lifecycle-states/no-label-unknown-origin",
-          "field": "label",
-          "is_null": true
+          "key": "group:plants-groups-and-identifications/approx-group",
+          "field": "lifecycle",
+          "equals": "transferred"
         }
       ]
     },
     {
-      "id": "harvest-stored-material",
-      "domain": "Harvests and Stored material",
+      "id": "crosses-and-external-parents",
+      "domain": "Crosses and External Parents",
       "status": "implemented",
       "profiles": [
         "smoke",
-        "comprehensive",
         "stress"
       ],
       "covers": [
-        "untracked, count and weight items",
-        "Plant and PlantGroup sources",
-        "active and depleted inventory",
-        "partial and use-all dispositions",
-        "Seed lot conversion and its reversal"
+        "linked and unlinked external parents with long synthetic names",
+        "pollinated, set, failed and harvested crosses across Plant, PlantGroup, external and open pollen",
+        "F1 seed lot and evaluation sowing derived from a harvested controlled cross"
       ],
       "invariants": [
         {
           "check": "field",
-          "key": "inventory:harvest-stored-material/active",
-          "field": "state",
-          "equals": "active"
+          "key": "cross:crosses-and-external-parents/harvested-f1",
+          "field": "status",
+          "equals": "harvested"
         },
         {
           "check": "field",
-          "key": "inventory:harvest-stored-material/active",
-          "field": "quantity_value",
-          "equals": "70"
+          "key": "cross:crosses-and-external-parents/group-x-open-failed",
+          "field": "status",
+          "equals": "failed"
         },
         {
           "check": "field",
-          "key": "inventory:harvest-stored-material/consumed",
+          "key": "seed:crosses-and-external-parents/f1-cross-seed",
+          "field": "cross_id",
+          "equals_ref": "cross:crosses-and-external-parents/harvested-f1"
+        }
+      ]
+    },
+    {
+      "id": "harvests-and-stored-material",
+      "domain": "Harvests and Stored Material",
+      "status": "implemented",
+      "profiles": [
+        "smoke",
+        "stress"
+      ],
+      "covers": [
+        "seed, fruit and untracked harvest items from Plant and PlantGroup with count and weight quantities",
+        "active and depleted inventory, given_away/consumed/sold dispositions and refused over-limit disposal",
+        "active seed-lot conversion and reversed conversion retaining reversed_at"
+      ],
+      "invariants": [
+        {
+          "check": "field",
+          "key": "inventory:harvests-and-stored-material/tray-fruit-inv",
           "field": "state",
           "equals": "depleted"
         },
         {
           "check": "field",
-          "key": "conversion:harvest-stored-material/undone",
-          "field": "status",
-          "equals": "reversed"
-        },
-        {
-          "check": "field",
-          "key": "conversion:harvest-stored-material/kept",
-          "field": "status",
-          "equals": "applied"
+          "key": "conversion:harvests-and-stored-material/reversed-conversion",
+          "field": "reversed_at",
+          "not_null": true
         }
       ]
     },
     {
-      "id": "location-geography-edges",
-      "domain": "Locations and Geography",
+      "id": "journal-measurements-and-moves",
+      "domain": "Journal, Measurements and Moves",
       "status": "implemented",
       "profiles": [
         "smoke",
-        "comprehensive",
         "stress"
       ],
       "covers": [
-        "deep Location path",
-        "unused root Location",
-        "fabricated pole, antimeridian and null-island coordinates",
-        "site without coordinates"
+        "mixed-unit height measurements (cm and mm) and retained event_measurement_corrections",
+        "exact and approximate phenology stages, backdated multilingual notes, and year 1 / leap day / year 9999 boundaries",
+        "single dated moves and bulk moves across all five movable record kinds into material_movements, plus wrong-scope refusal"
       ],
       "invariants": [
         {
           "check": "field",
-          "key": "site:location-geography-edges/north-pole",
-          "field": "latitude",
-          "equals": "90"
+          "key": "event:journal-measurements-and-moves/height-cm-initial",
+          "field": "measurement_value",
+          "equals": "45"
         },
         {
           "check": "field",
-          "key": "site:location-geography-edges/antimeridian",
-          "field": "longitude",
-          "equals": "-180"
+          "key": "event:journal-measurements-and-moves/flowering-onset",
+          "field": "phenophase_date_is_approximate",
+          "equals": true
         },
         {
           "check": "field",
-          "key": "site:location-geography-edges/no-coordinates",
-          "field": "latitude",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "location:location-geography-edges/depth-4",
-          "field": "parent_id",
-          "equals_ref": "location:location-geography-edges/depth-3"
+          "key": "plant:seed-lots-and-sowings/seedling-01",
+          "field": "location_id",
+          "equals_ref": "location:locations-and-geography/rack-c"
         }
       ]
     },
     {
-      "id": "media-references",
-      "domain": "Media",
+      "id": "media-and-gallery",
+      "domain": "Media and Gallery",
       "status": "implemented",
       "profiles": [
         "smoke",
-        "comprehensive",
         "stress"
       ],
       "covers": [
-        "one asset shared across three record types",
-        "unlinked local asset",
-        "minimum and panoramic dimensions",
-        "external asset and external cover that are never fetched",
-        "primary photos"
+        "generated PNG, JPEG and WEBP assets across minimal, portrait and panoramic dimensions, shared across five record kinds plus unlinked asset",
+        "hidden_from_gallery media flag, external reference asset, saved/refreshed/removed local copies of external assets, and refused duplicate link",
+        "primary photo replacement and local and external botanical identity covers"
       ],
       "invariants": [
         {
           "check": "field",
-          "key": "asset:media-references/reference",
-          "field": "kind",
-          "equals": "external"
+          "key": "asset:media-and-gallery/hidden-panoramic-webp",
+          "field": "hidden_from_gallery",
+          "equals": true
         },
         {
           "check": "field",
-          "key": "asset:media-references/reference",
-          "field": "fetched_at",
-          "is_null": true
+          "key": "asset:media-and-gallery/external-copied",
+          "field": "attachment_id",
+          "not_null": true
         },
         {
           "check": "field",
-          "key": "asset:media-references/orphan",
-          "field": "kind",
-          "equals": "local"
-        },
-        {
-          "check": "field",
-          "key": "link:media-references/plant",
-          "field": "media_asset_id",
-          "equals_ref": "asset:media-references/shared"
-        },
-        {
-          "check": "field",
-          "key": "cover:media-references/lavender",
-          "field": "source_mode",
-          "equals": "external"
+          "key": "asset:media-and-gallery/external-copy-removed",
+          "field": "attachment_id",
+          "equals": null
         }
       ]
     },
     {
-      "id": "journal-history",
-      "domain": "Journal and History",
+      "id": "schedule-and-routines",
+      "domain": "Schedule and Routines",
       "status": "implemented",
       "profiles": [
         "smoke",
-        "comprehensive",
         "stress"
       ],
       "covers": [
-        "unknown, year, month and day dates",
-        "out-of-order backdating",
-        "flowering, fruiting, pruning, treatment",
-        "long notes"
+        "overdue, today, soon, later and leap-day activities across every target kind and whole-collection work",
+        "completed with and without Event, rescheduled with refused stale version, cancelled, and planned work retained on an ended Plant",
+        "active days/weeks schedule_routines and a paused monthly routine"
       ],
       "invariants": [
         {
           "check": "field",
-          "key": "event:journal-history/observation-unknown-date",
-          "field": "occurred_on_year",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "event:journal-history/fruiting-month",
-          "field": "occurred_on_day",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "event:journal-history/fruiting-month",
-          "field": "plant_id",
-          "equals_ref": "plant:journal-history/journaled"
-        }
-      ]
-    },
-    {
-      "id": "schedule-states",
-      "domain": "Schedule",
-      "status": "implemented",
-      "profiles": [
-        "smoke",
-        "comprehensive",
-        "stress"
-      ],
-      "covers": [
-        "overdue, today, soon and later relative to the fixed anchor",
-        "every target kind and whole-collection work",
-        "completed with and without an Event",
-        "cancelled"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "schedule:schedule-states/completed",
+          "key": "schedule:schedule-and-routines/complete-with-event",
           "field": "status",
           "equals": "completed"
         },
         {
           "check": "field",
-          "key": "schedule:schedule-states/completed",
-          "field": "linked_event_id",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "schedule:schedule-states/completed-event",
-          "field": "linked_event_id",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "schedule:schedule-states/cancelled",
+          "key": "schedule:schedule-and-routines/cancelled-task",
           "field": "status",
           "equals": "cancelled"
-        },
-        {
-          "check": "field",
-          "key": "schedule:schedule-states/collection",
-          "field": "plant_id",
-          "is_null": true
         }
       ]
     },
     {
-      "id": "saved-views",
-      "domain": "Saved views",
+      "id": "saved-views-and-field-captures",
+      "domain": "Saved Views and Field Captures",
       "status": "implemented",
       "profiles": [
         "smoke",
-        "comprehensive",
         "stress"
       ],
       "covers": [
-        "owner-scoped views with validated state on three surfaces"
+        "owner-scoped saved views across all 18 surfaces including cuttings, species distribution, native ranges, long names and Unicode",
+        "open field_capture_drafts with GPS coordinates and without coordinates"
       ],
       "invariants": [
         {
           "check": "field",
-          "key": "saved_view:saved-views/plants",
-          "field": "surface",
-          "equals": "plants"
+          "key": "field_capture_draft:saved-views-and-field-captures/alpine-gps-draft",
+          "field": "status",
+          "equals": "open"
         }
       ]
     },
@@ -1339,830 +895,9 @@
         "stress"
       ],
       "covers": [
-        "seeded background mix of identities, packets, Sowings, Plants and Events scaled only by the profile"
+        "seeded synthetic background mix of identities, seed lots, sowings, cutting lots, plants and events scaled only by profile volume"
       ],
       "invariants": []
-    },
-    {
-      "id": "identity-catalogue",
-      "domain": "Botanical Identity",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "a realistic catalogue across families",
-        "cultivars of one species",
-        "profiles with varied completeness",
-        "native ranges at country level"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "identity:identity-catalogue/c000",
-          "field": "scientific_name",
-          "equals": "Achillea millefolium"
-        },
-        {
-          "check": "field",
-          "key": "identity:identity-catalogue/v07",
-          "field": "cultivar_name",
-          "equals": "Golden San Marzano"
-        },
-        {
-          "check": "field",
-          "key": "profile:identity-catalogue/c000",
-          "field": "description",
-          "not_null": true
-        }
-      ]
-    },
-    {
-      "id": "taxonomy-wfo-links",
-      "domain": "Taxonomy",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "offline synthetic WFO index with real service confirmation",
-        "accepted, section-placed and synonym links",
-        "stale link after an identity rename",
-        "relinked rotating its version",
-        "unlinked",
-        "unplaced taxon refused"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "wfo_link:taxonomy-wfo-links/synonym-rosemary",
-          "field": "confirmed_at",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "wfo_link:taxonomy-wfo-links/relinked",
-          "field": "external_id",
-          "equals": "wfo-0000000101"
-        },
-        {
-          "check": "field",
-          "key": "wfo_link:taxonomy-wfo-links/synonym-tomato",
-          "field": "external_id",
-          "equals": "wfo-0000000203"
-        }
-      ]
-    },
-    {
-      "id": "enrichment-wcvp-proposals",
-      "domain": "Taxonomy",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "offline synthetic v15 and v16 indexes through the real services",
-        "applied proposal adding a reviewed subset",
-        "prior range retained as current-only",
-        "open unapplied proposal",
-        "later-release application",
-        "synonym link and stale identity refused"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "wcvp_link:enrichment-wcvp-proposals/applied",
-          "field": "external_id",
-          "equals": "1001"
-        },
-        {
-          "check": "field",
-          "key": "wcvp_link:enrichment-wcvp-proposals/later",
-          "field": "external_id",
-          "equals": "1004"
-        },
-        {
-          "check": "field",
-          "key": "proposal:enrichment-wcvp-proposals/applied",
-          "field": "identity_id",
-          "equals_ref": "identity:enrichment-wcvp-proposals/applied"
-        },
-        {
-          "check": "field",
-          "key": "application:enrichment-wcvp-proposals/applied",
-          "field": "applied_at",
-          "not_null": true
-        }
-      ]
-    },
-    {
-      "id": "identity-synonyms-external",
-      "domain": "Botanical Identity",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "offline GBIF accepted, synonym and doubtful links",
-        "accepted usage of a synonym",
-        "refreshed link with changed data",
-        "failed refresh keeping its last good data",
-        "unlinked identity"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "external_taxon:identity-synonyms-external/synonym",
-          "field": "taxonomic_status",
-          "equals": "SYNONYM"
-        },
-        {
-          "check": "field",
-          "key": "external_taxon:identity-synonyms-external/synonym",
-          "field": "accepted_external_id",
-          "equals": "G0003"
-        },
-        {
-          "check": "field",
-          "key": "external_taxon:identity-synonyms-external/refreshed",
-          "field": "family",
-          "equals": "Lamiaceae (revised)"
-        },
-        {
-          "check": "field",
-          "key": "external_taxon:identity-synonyms-external/refresh-failed",
-          "field": "refresh_error",
-          "equals": "provider_unavailable"
-        },
-        {
-          "check": "field",
-          "key": "external_taxon:identity-synonyms-external/refresh-failed",
-          "field": "family",
-          "equals": "Lamiaceae"
-        }
-      ]
-    },
-    {
-      "id": "provenance-geography-hierarchy",
-      "domain": "Locations and Geography",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "custom places nested under a canonical country",
-        "retired custom place retained through its site and lot",
-        "sites with and without coordinates",
-        "one species with distinct provenance by site, place, country and continent"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "place:provenance-geography-hierarchy/retired",
-          "field": "retired_at",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "place:provenance-geography-hierarchy/valley",
-          "field": "retired_at",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "place:provenance-geography-hierarchy/valley",
-          "field": "parent_id",
-          "equals_ref": "place:provenance-geography-hierarchy/town"
-        },
-        {
-          "check": "field",
-          "key": "seed:provenance-geography-hierarchy/site-retired-place",
-          "field": "provenance_site_id",
-          "equals_ref": "site:provenance-geography-hierarchy/retired"
-        },
-        {
-          "check": "field",
-          "key": "site:provenance-geography-hierarchy/place-only",
-          "field": "latitude",
-          "is_null": true
-        }
-      ]
-    },
-    {
-      "id": "sourcing-acquisition-lineage",
-      "domain": "Suppliers and Orders",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "several packets on one Order",
-        "Order currencies, free and very high prices, no price",
-        "empty Order",
-        "Order with unknown Supplier",
-        "seed from bought fruit",
-        "direct purchased Plant and PlantGroup",
-        "Supplier retired with and without history",
-        "new Order at a retired Supplier refused"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "supplier:sourcing-acquisition-lineage/closed",
-          "field": "retired_at",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "supplier:sourcing-acquisition-lineage/unused",
-          "field": "retired_at",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "supplier:sourcing-acquisition-lineage/nursery",
-          "field": "retired_at",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "seed:sourcing-acquisition-lineage/closed-1",
-          "field": "supplier_id",
-          "equals_ref": "supplier:sourcing-acquisition-lineage/closed"
-        },
-        {
-          "check": "field",
-          "key": "seed:sourcing-acquisition-lineage/spring-3",
-          "field": "order_id",
-          "equals_ref": "order:sourcing-acquisition-lineage/spring-big"
-        },
-        {
-          "check": "field",
-          "key": "order:sourcing-acquisition-lineage/expensive",
-          "field": "currency",
-          "equals": "JPY"
-        }
-      ]
-    },
-    {
-      "id": "seed-collection-produced",
-      "domain": "SeedLots",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "lots produced by a Plant and by a PlantGroup",
-        "three-generation lineage through sowing, harvest and conversion",
-        "two producers refused"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "seed:seed-collection-produced/from-plant",
-          "field": "producer_plant_id",
-          "equals_ref": "plant:seed-collection-produced/mother"
-        },
-        {
-          "check": "field",
-          "key": "seed:seed-collection-produced/from-group",
-          "field": "producer_plant_group_id",
-          "equals_ref": "group:seed-collection-produced/stand"
-        },
-        {
-          "check": "field",
-          "key": "plant:seed-collection-produced/second-generation",
-          "field": "originating_sowing_id",
-          "equals_ref": "sowing:seed-collection-produced/second-generation"
-        },
-        {
-          "check": "field",
-          "key": "inventory:seed-collection-produced/second-generation",
-          "field": "state",
-          "equals": "depleted"
-        }
-      ]
-    },
-    {
-      "id": "sowing-attempts-outcomes",
-      "domain": "Sowings",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "repeated attempts drawing down one packet",
-        "failed with zero and low germination",
-        "abandoned attempt",
-        "pretreatment, container and temperature detail",
-        "germination curve observations",
-        "observation before sowing and over-sowing refused"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "sowing:sowing-attempts-outcomes/failed-cold",
-          "field": "lifecycle",
-          "equals": "failed"
-        },
-        {
-          "check": "field",
-          "key": "sowing:sowing-attempts-outcomes/failed-damp",
-          "field": "germinated_count",
-          "equals": 1
-        },
-        {
-          "check": "field",
-          "key": "sowing:sowing-attempts-outcomes/abandoned-mould",
-          "field": "lifecycle",
-          "equals": "abandoned"
-        },
-        {
-          "check": "field",
-          "key": "sowing:sowing-attempts-outcomes/stratified",
-          "field": "germinated_count",
-          "equals": 18
-        },
-        {
-          "check": "field",
-          "key": "observation:sowing-attempts-outcomes/curve-2",
-          "field": "newly_germinated_count",
-          "equals": 9
-        },
-        {
-          "check": "field",
-          "key": "seed:sowing-attempts-outcomes/source",
-          "field": "quantity_value",
-          "equals": "20"
-        }
-      ]
-    },
-    {
-      "id": "plant-group-transitions",
-      "domain": "Plants and PlantGroups",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "group drawn down by repeated extraction",
-        "reintegrated Plant staying historical",
-        "reversed Plant",
-        "transferred PlantGroup",
-        "dead, lost, discarded and completed groups",
-        "terminal Event on a historical Plant refused"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "group:plant-group-transitions/gifted",
-          "field": "lifecycle",
-          "equals": "transferred"
-        },
-        {
-          "check": "field",
-          "key": "plant:plant-group-transitions/undone",
-          "field": "lifecycle",
-          "equals": "reversed"
-        },
-        {
-          "check": "field",
-          "key": "plant:plant-group-transitions/pricked-5",
-          "field": "lifecycle",
-          "equals": "reintegrated"
-        },
-        {
-          "check": "field",
-          "key": "plant:plant-group-transitions/pricked-0",
-          "field": "lifecycle",
-          "equals": "active"
-        },
-        {
-          "check": "field",
-          "key": "plant:plant-group-transitions/pricked-0",
-          "field": "originating_plant_group_id",
-          "equals_ref": "group:plant-group-transitions/kept"
-        }
-      ]
-    },
-    {
-      "id": "journal-terminal-events",
-      "domain": "Journal and History",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "death, loss and discarded on Plants and groups",
-        "every cultivation Event kind across years",
-        "transfer after an ending refused"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "plant:journal-terminal-events/death",
-          "field": "lifecycle",
-          "equals": "dead"
-        },
-        {
-          "check": "field",
-          "key": "plant:journal-terminal-events/loss",
-          "field": "lifecycle",
-          "equals": "lost"
-        },
-        {
-          "check": "field",
-          "key": "plant:journal-terminal-events/discarded",
-          "field": "lifecycle",
-          "equals": "discarded"
-        },
-        {
-          "check": "field",
-          "key": "group:journal-terminal-events/loss",
-          "field": "lifecycle",
-          "equals": "lost"
-        },
-        {
-          "check": "field",
-          "key": "event:journal-terminal-events/survivor-pruning-2024",
-          "field": "kind",
-          "equals": "pruning"
-        }
-      ]
-    },
-    {
-      "id": "location-movement-history",
-      "domain": "Locations and Geography",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "realistic Location tree with a scope-limited drawer",
-        "repeated Plant moves and a PlantGroup move",
-        "bulk move of every record type",
-        "bulk conflict moves nothing",
-        "Location retired after clearing, retaining a dead Plant",
-        "wrong scope and active descendants refused"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "location:location-movement-history/former",
-          "field": "retired_at",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "location:location-movement-history/bench-a",
-          "field": "retired_at",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "plant:location-movement-history/traveller",
-          "field": "location_id",
-          "equals_ref": "location:location-movement-history/bench-a"
-        },
-        {
-          "check": "field",
-          "key": "seed:location-movement-history/bulk-0",
-          "field": "location_id",
-          "equals_ref": "location:location-movement-history/bench-a"
-        },
-        {
-          "check": "field",
-          "key": "sowing:location-movement-history/bulk",
-          "field": "location_id",
-          "equals_ref": "location:location-movement-history/bench-a"
-        },
-        {
-          "check": "field",
-          "key": "inventory:location-movement-history/bulk",
-          "field": "location_id",
-          "equals_ref": "location:location-movement-history/bench-a"
-        },
-        {
-          "check": "field",
-          "key": "plant:location-movement-history/dead-at-former",
-          "field": "location_id",
-          "equals_ref": "location:location-movement-history/former"
-        }
-      ]
-    },
-    {
-      "id": "harvest-material-conversions",
-      "domain": "Harvests and Stored material",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "every material kind",
-        "several lines on one harvest",
-        "harvest retained after its source group ended",
-        "every disposition kind",
-        "partial and over-limit disposals",
-        "conversion under another identity and its reversal"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "inventory:harvest-material-conversions/stem_or_shoot",
-          "field": "state",
-          "equals": "depleted"
-        },
-        {
-          "check": "field",
-          "key": "inventory:harvest-material-conversions/fruit",
-          "field": "state",
-          "equals": "active"
-        },
-        {
-          "check": "field",
-          "key": "inventory:harvest-material-conversions/fruit",
-          "field": "quantity_value",
-          "equals": "600"
-        },
-        {
-          "check": "field",
-          "key": "conversion:harvest-material-conversions/undone",
-          "field": "reversed_at",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "conversion:harvest-material-conversions/partial",
-          "field": "reversed_at",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "group:harvest-material-conversions/source",
-          "field": "lifecycle",
-          "equals": "dead"
-        }
-      ]
-    },
-    {
-      "id": "media-local-covers",
-      "domain": "Media",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "local cover",
-        "cover replaced by a second local image",
-        "local cover replaced by an external one"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "cover:media-local-covers/local-first",
-          "field": "source_mode",
-          "equals": "local"
-        },
-        {
-          "check": "field",
-          "key": "cover:media-local-covers/then-external",
-          "field": "source_mode",
-          "equals": "external"
-        }
-      ]
-    },
-    {
-      "id": "media-associations",
-      "domain": "Media",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "one asset on every record type",
-        "gallery order on one record",
-        "JPEG, WebP and PNG at camera, portrait and minimal sizes",
-        "primary photo on several targets and replaced on one",
-        "duplicate link refused"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "asset:media-associations/photo-jpeg",
-          "field": "kind",
-          "equals": "local"
-        },
-        {
-          "check": "field",
-          "key": "asset:media-associations/photo-jpeg",
-          "field": "width",
-          "equals": 1600
-        },
-        {
-          "check": "field",
-          "key": "asset:media-associations/tiny",
-          "field": "width",
-          "equals": 2
-        },
-        {
-          "check": "field",
-          "key": "link:media-associations/shared-event",
-          "field": "media_asset_id",
-          "equals_ref": "asset:media-associations/photo-jpeg"
-        }
-      ]
-    },
-    {
-      "id": "media-external-copies",
-      "domain": "Media",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "saved local copy of an external asset",
-        "refreshed copy replacing bytes and thumbnail",
-        "removed copy returning to reference-only",
-        "external reference never copied"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "asset:media-external-copies/kept",
-          "field": "fetched_at",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "asset:media-external-copies/refreshed",
-          "field": "fetched_at",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "asset:media-external-copies/removed",
-          "field": "fetched_at",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "asset:media-external-copies/reference-only",
-          "field": "fetched_at",
-          "is_null": true
-        }
-      ]
-    },
-    {
-      "id": "schedule-history-states",
-      "domain": "Schedule",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "every activity kind",
-        "far past, far future and leap-day due dates",
-        "rescheduled then completed, and stale version refused",
-        "completed with a movement Event",
-        "planned work retained on an ended Plant"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "schedule:schedule-history-states/repot",
-          "field": "version",
-          "equals": 3
-        },
-        {
-          "check": "field",
-          "key": "schedule:schedule-history-states/repot",
-          "field": "completed_at",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "schedule:schedule-history-states/move",
-          "field": "completed_at",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "schedule:schedule-history-states/on-ended",
-          "field": "completed_at",
-          "is_null": true
-        },
-        {
-          "check": "field",
-          "key": "plant:schedule-history-states/ended",
-          "field": "lifecycle",
-          "equals": "dead"
-        }
-      ]
-    },
-    {
-      "id": "saved-views-every-surface",
-      "domain": "Saved views",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "a view on every remaining surface",
-        "a view pointing at a retired Location",
-        "an identity-filtered view",
-        "longest name and non-ASCII name"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "saved_view:saved-views-every-surface/search",
-          "field": "surface",
-          "equals": "global_search"
-        },
-        {
-          "check": "field",
-          "key": "saved_view:saved-views-every-surface/map",
-          "field": "surface",
-          "equals": "provenance_map"
-        }
-      ]
-    },
-    {
-      "id": "boundary-states",
-      "domain": "Boundaries",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "longest accepted names, labels and notes",
-        "year 1 and year 9999 dates, leap day, anchor day",
-        "largest and smallest quantities",
-        "non-ASCII and right-to-left text",
-        "extreme and equal temperature bounds",
-        "germination above an approximate sown count",
-        "duplicates, unknown references and impossible dates refused"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "seed:boundary-states/leap-day",
-          "field": "acquisition_date_day",
-          "equals": 29
-        },
-        {
-          "check": "field",
-          "key": "seed:boundary-states/largest-count",
-          "field": "quantity_value",
-          "equals": "999999"
-        },
-        {
-          "check": "field",
-          "key": "sowing:boundary-states/more-than-sown",
-          "field": "germinated_count",
-          "equals": 4
-        },
-        {
-          "check": "field",
-          "key": "group:boundary-states/largest",
-          "field": "quantity_value",
-          "equals": 1000000
-        }
-      ]
-    },
-    {
-      "id": "comprehensive-volume-mix",
-      "domain": "Volume",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "domain-weighted acquisition, sowing, plant, harvest and ending pathways",
-        "recurring favourite species and a sparse long tail",
-        "failures, abandonment and terminal endings at realistic rates",
-        "shared Suppliers, Orders, Locations, sites and images"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "supplier:comprehensive-volume-mix/s0",
-          "field": "kind",
-          "equals": "seller"
-        },
-        {
-          "check": "field",
-          "key": "supplier:comprehensive-volume-mix/s7",
-          "field": "retired_at",
-          "not_null": true
-        },
-        {
-          "check": "field",
-          "key": "supplier:comprehensive-volume-mix/s0",
-          "field": "retired_at",
-          "is_null": true
-        }
-      ]
     },
     {
       "id": "import-export-roundtrip",
@@ -2185,77 +920,6 @@
         "separately generated large dataset for performance experiments"
       ],
       "invariants": []
-    },
-    {
-      "id": "current-collection-history",
-      "domain": "Collection history",
-      "status": "implemented",
-      "profiles": [
-        "comprehensive"
-      ],
-      "covers": [
-        "multi-generation seed and cutting ancestry",
-        "successful and failed cutting attempts with rooting observations",
-        "mixed-unit plant height series and a retained correction",
-        "exact and estimated phenology dates",
-        "operator-attributed accepted-name correction with retained former name"
-      ],
-      "invariants": [
-        {
-          "check": "field",
-          "key": "cutting_lot:current-collection-history/mother",
-          "field": "lifecycle",
-          "equals": "exhausted"
-        },
-        {
-          "check": "field",
-          "key": "cutting_attempt:current-collection-history/rooted",
-          "field": "lifecycle",
-          "equals": "completed"
-        },
-        {
-          "check": "field",
-          "key": "cutting_attempt:current-collection-history/failed",
-          "field": "lifecycle",
-          "equals": "failed"
-        },
-        {
-          "check": "field",
-          "key": "cutting_observation:current-collection-history/rooted",
-          "field": "rooted_count",
-          "equals": 3
-        },
-        {
-          "check": "field",
-          "key": "event:current-collection-history/latest",
-          "field": "measurement_value",
-          "equals": "18.02"
-        },
-        {
-          "check": "field",
-          "key": "event:current-collection-history/flowering_onset",
-          "field": "phenophase_date_is_approximate",
-          "equals": true
-        },
-        {
-          "check": "field",
-          "key": "identity:current-collection-history/operator-name",
-          "field": "scientific_name",
-          "equals": "Aloe vera"
-        },
-        {
-          "check": "field",
-          "key": "cutting_lot:current-collection-history/mother",
-          "field": "mother_plant_id",
-          "equals_ref": "plant:seed-collection-produced/second-generation"
-        },
-        {
-          "check": "field",
-          "key": "plant:current-collection-history/offspring",
-          "field": "originating_propagation_attempt_id",
-          "equals_ref": "cutting_attempt:current-collection-history/rooted"
-        }
-      ]
     }
   ]
 }

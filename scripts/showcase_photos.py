@@ -23,7 +23,7 @@ PAUSE_SECONDS = 2
 DEFAULT_WAIT_SECONDS = 30
 LONGEST_WAIT_SECONDS = 600
 ATTEMPTS = 8
-MAX_BYTES = 10 * 1024 * 1024  # The whole pack of 95 photos is about 37 MB.
+MAX_BYTES = 10 * 1024 * 1024  # The whole pack of 131 photos is about 50 MB.
 JPEG_START, JPEG_END = b"\xff\xd8\xff", b"\xff\xd9"
 
 

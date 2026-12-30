@@ -95,10 +95,10 @@ replacement of the checkout.
 
 ## Golden taxonomy
 
-COMPREHENSIVE Golden DEV represents 92 botanical identities. Its nine WFO links record
-synthetic fixture evidence. Eight disagree with real WFO placement and one is intentionally
-stale. With WFO 2026-06 all 92 currently appear unresolved. The new configuration makes real
-sources searchable. Golden taxonomy placement still needs the real-source extension below.
+The former Golden DEV fixture used synthetic taxonomy evidence. Its match counts
+do not describe the current [Showcase DEV collection](dev-golden.md). Installing the
+reference indexes enables searches without replacing the collection or confirming
+any identity. Treat matches from the active release as suggestions until reviewed.
 
 ## Follow-up handoffs
 
@@ -124,10 +124,10 @@ resolution. Fuzzy suggestions require review, as do all links for real collectio
 uses the existing provider-specific write path. Keep local identities separate and treat provider
 IDs independently.
 
-For Golden DEV, define an opt-in versioned fixture extension with exact artifact fingerprints
+For Showcase DEV, define an opt-in versioned fixture extension with exact artifact fingerprints
 and reviewed per-identity assertions. Confirm only unique exact accepted matches with
 compatible authorship and rank, including a recorded synonym route where applicable.
-Stage the extension through the Golden generator and verification workflow with its own
-manifest and digest. Preserve the original COMPREHENSIVE profile and its reset path.
+Stage the extension through the Showcase generator and verification workflow with its own
+manifest and digest. Preserve the supported Showcase initialization and recovery path.
 Review reproducibility and stale, ambiguous and unavailable source cases before enabling
 the extension.

@@ -3,12 +3,17 @@
 
 from __future__ import annotations
 
+import os
 import re
+import runpy
+import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT / "scripts") not in sys.path:
@@ -194,6 +199,39 @@ def check_repository(root: Path) -> list[str]:
 
 
 class PostgresVersionTests(unittest.TestCase):
+    def test_beta17_scripts_are_readable_under_restrictive_umask(self) -> None:
+        smoke = runpy.run_path(str(ROOT / "scripts/smoke-postgres-18-to-19.py"))
+        with tempfile.TemporaryDirectory() as temporary:
+            parent = Path(temporary)
+            with tarfile.open(parent / "scripts.tar", "w") as archive:
+                reader = tarfile.TarInfo("scripts/fixtures/golden/reader.sh")
+                reader.mode = 0o700
+                archive.addfile(reader)
+                for name in ("scripts/golden_dataset.py", "scripts/fixtures/golden/data.json"):
+                    member = tarfile.TarInfo(name)
+                    member.mode = 0o600
+                    archive.addfile(member)
+                link = tarfile.TarInfo("scripts/parent")
+                link.type = tarfile.SYMTYPE
+                link.linkname = ".."
+                archive.addfile(link)
+
+            # Supply the archive locally so shallow checkouts need no release tags.
+            with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)):
+                previous = os.umask(0o077)
+                try:
+                    scripts = smoke["beta17_scripts"](parent)
+                finally:
+                    os.umask(previous)
+
+            self.assertEqual(stat.S_IMODE(parent.stat().st_mode), 0o700)
+            for directory in (scripts, scripts / "fixtures", scripts / "fixtures/golden"):
+                self.assertEqual(stat.S_IMODE(directory.stat().st_mode), 0o755)
+            for path in (scripts / "golden_dataset.py", scripts / "fixtures/golden/data.json"):
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644)
+            self.assertTrue((scripts / "parent").is_symlink())
+            self.assertEqual(stat.S_IMODE((parent / reader.name).stat().st_mode), 0o744)
+
     def test_repository_postgres_versions_are_consistent(self) -> None:
         errors = check_repository(ROOT)
         self.assertEqual(errors, [], "\n".join(errors))

@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid7
 
@@ -33,10 +35,8 @@ def _alembic_downgrade(engine: Engine, revision: str) -> None:
         command.downgrade(cfg, revision)
 
 
-def test_migration_0051_roundtrip_backfill_rule_and_zero_invented_dates(
-    database_engine: Engine,
-) -> None:
-    """Upgrade 0050 -> 0051 -> 0050 -> 0051 on populated data covering all four material kinds."""
+@contextmanager
+def _scratch_0050(database_engine: Engine) -> Iterator[Engine]:
     admin_url = make_url(get_settings().database_url)
     scratch_db = f"florabase_mig0051_{uuid7().hex[:10]}"
     scratch_url = admin_url.set(database=scratch_db).render_as_string(hide_password=False)
@@ -47,7 +47,26 @@ def test_migration_0051_roundtrip_backfill_rule_and_zero_invented_dates(
     scratch_engine = create_engine(scratch_url)
     try:
         _alembic_upgrade(scratch_engine, "20261125_0050")
+        yield scratch_engine
+    finally:
+        scratch_engine.dispose()
+        with database_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.execute(
+                text("""
+                    SELECT pg_terminate_backend(pid)
+                    FROM pg_stat_activity
+                    WHERE datname = :name AND pid <> pg_backend_pid()
+                """),
+                {"name": scratch_db},
+            )
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{scratch_db}"'))
 
+
+def test_migration_0051_roundtrip_backfill_rule_and_zero_invented_dates(
+    database_engine: Engine,
+) -> None:
+    """Upgrade 0050 -> 0051 -> 0050 -> 0051 on populated data covering all four material kinds."""
+    with _scratch_0050(database_engine) as scratch_engine:
         # Seed records across all 4 material tables and external vs non-external origins at 0050.
         with scratch_engine.begin() as conn:
             id_a = uuid7()
@@ -230,18 +249,6 @@ def test_migration_0051_roundtrip_backfill_rule_and_zero_invented_dates(
                 )
                 == id_b
             )
-    finally:
-        scratch_engine.dispose()
-        with database_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-            conn.execute(
-                text("""
-                    SELECT pg_terminate_backend(pid)
-                    FROM pg_stat_activity
-                    WHERE datname = :name AND pid <> pg_backend_pid()
-                """),
-                {"name": scratch_db},
-            )
-            conn.execute(text(f'DROP DATABASE IF EXISTS "{scratch_db}"'))
 
 
 def test_golden_smoke_migration_0050_to_0051_roundtrip(database_engine: Engine) -> None:
@@ -270,38 +277,15 @@ def test_golden_smoke_migration_0050_to_0051_roundtrip(database_engine: Engine) 
 
         copy_engine = create_engine(copy_url)
         try:
-            # Downgrade golden copy to 0050, then upgrade back to 0051 to test real backfill!
-            _alembic_downgrade(copy_engine, "20261125_0050")
-            _alembic_upgrade(copy_engine, "20261128_0051")
-
-            with copy_engine.connect() as conn:
-                for table, col in (
-                    ("plants", "plant_id"),
-                    ("plant_groups", "plant_group_id"),
-                    ("seed_lots", "seed_lot_id"),
-                    ("vegetative_lots", "vegetative_lot_id"),
-                ):
-                    rec_count = conn.scalar(text(f"SELECT count(*) FROM {table}"))
-                    id_count = conn.scalar(
-                        text(f"SELECT count(*) FROM identifications WHERE {col} IS NOT NULL")
-                    )
-                    assert id_count == rec_count, f"{table}: {id_count} != {rec_count}"
-                assert (
-                    conn.scalar(
-                        text("""
-                            SELECT count(*) FROM identifications
-                            WHERE determined_on_precision IS NOT NULL
-                               OR determined_on_year IS NOT NULL
-                               OR determined_by IS NOT NULL
-                               OR is_backfilled IS NOT TRUE
-                        """)
-                    )
-                    == 0
-                )
-
-            # Complete the second downgrade -> upgrade cycle cleanly.
-            _alembic_downgrade(copy_engine, "20261125_0050")
-            _alembic_upgrade(copy_engine, "20261128_0051")
+            # Modern smoke includes routines and other records that must block a
+            # downgrade. Project the inputs read by 0051 into a fresh 0050 schema.
+            with _scratch_0050(database_engine) as scratch:
+                _project_material(copy_engine, scratch)
+                for cycle in range(2):
+                    if cycle:
+                        _alembic_downgrade(scratch, "20261125_0050")
+                    _alembic_upgrade(scratch, "20261128_0051")
+                    _verify_backfill(copy_engine, scratch)
         finally:
             copy_engine.dispose()
     finally:
@@ -312,4 +296,76 @@ def test_golden_smoke_migration_0050_to_0051_roundtrip(database_engine: Engine) 
             text=True,
             timeout=120,
             check=False,
+        )
+
+
+_MATERIAL = (
+    ("plants", "plant_id", "direct_origin_kind"),
+    ("plant_groups", "plant_group_id", "direct_origin_kind"),
+    ("seed_lots", "seed_lot_id", "source_kind"),
+    ("vegetative_lots", "vegetative_lot_id", "source_kind"),
+)
+
+
+def _project_material(source: Engine, scratch: Engine) -> None:
+    with source.connect() as src, scratch.begin() as dst:
+        identities = "id, scientific_name, cultivar_name, created_at, updated_at"
+        for identity in src.execute(text(f"SELECT {identities} FROM botanical_identities")):
+            dst.execute(
+                text(
+                    f"INSERT INTO botanical_identities ({identities}) "
+                    "VALUES (:id, :scientific_name, :cultivar_name, :created_at, :updated_at)"
+                ),
+                dict(identity._mapping),
+            )
+        for table, _, origin in _MATERIAL:
+            columns = f"id, botanical_identity_id, created_at, updated_at, {origin}"
+            if table == "vegetative_lots":
+                columns += ", material_type"
+            values = ", ".join(f":{col}" for col in columns.split(", "))
+            for row in src.execute(text(f"SELECT {columns} FROM {table}")):
+                data = dict(row._mapping)
+                # Omit unrelated lineage FKs. Derived plants with no direct origin
+                # use 0050's unknown origin, preserving the non-received classification.
+                if origin == "direct_origin_kind" and data[origin] is None:
+                    data[origin] = "unknown"
+                dst.execute(
+                    text(f"INSERT INTO {table} ({columns}, lifecycle) VALUES ({values}, 'active')"),
+                    data,
+                )
+
+
+def _verify_backfill(source: Engine, scratch: Engine) -> None:
+    with source.connect() as src, scratch.connect() as dst:
+        for table, col, origin in _MATERIAL:
+            external: tuple[str, ...] = ("purchased", "gift_exchange")
+            if table == "seed_lots":
+                external += ("purchased_fruit",)
+            expected = [
+                (row.id, row.botanical_identity_id, row.created_at, row.origin in external)
+                for row in src.execute(
+                    text(
+                        f"SELECT id, botanical_identity_id, created_at, {origin} AS origin "
+                        f"FROM {table} ORDER BY id"
+                    )
+                )
+            ]
+            assert expected, table
+            actual = dst.execute(
+                text(
+                    f"SELECT {col}, botanical_identity_id, created_at, received_as "
+                    f"FROM identifications WHERE {col} IS NOT NULL ORDER BY {col}"
+                )
+            ).all()
+            assert [tuple(row) for row in actual] == expected, table
+        assert (
+            dst.scalar(
+                text("""
+                SELECT count(*) FROM identifications
+                WHERE determined_on_precision IS NOT NULL OR determined_on_year IS NOT NULL
+                   OR determined_on_month IS NOT NULL OR determined_on_day IS NOT NULL
+                   OR determined_by IS NOT NULL OR is_backfilled IS NOT TRUE
+            """)
+            )
+            == 0
         )

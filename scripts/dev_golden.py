@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Operate the persistent COMPREHENSIVE baseline on the exact primary DEV stack."""
+"""Operate the persistent Showcase baseline on the exact primary DEV stack."""
 
 from __future__ import annotations
 
@@ -13,11 +13,12 @@ import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-import golden_plan
+import showcase_plan
 from compose_stacks import dev_postgres_pgdata
 from dev_golden_snapshot import (
     ARTIFACTS,
@@ -68,6 +69,49 @@ def settings(container: dict[str, Any]) -> dict[str, str]:
 def inspect(*args: str) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = json.loads(docker(*args))
     return result
+
+
+def _validate_bind_path(raw: str, *, label: str, directory: bool) -> Path:
+    require(
+        not any(ord(ch) < 32 or ch == ":" for ch in raw),
+        f"{label} must not contain colons or control characters",
+    )
+    path = Path(raw)
+    require(
+        path.is_absolute() and not path.is_symlink(),
+        f"{label} must be an absolute non-symlink path",
+    )
+    if directory:
+        require(
+            path.is_dir(), f"{label} must be the absolute path of an existing photo pack directory"
+        )
+    else:
+        require(
+            path.is_file(), f"{label} must be the absolute path of an existing GBIF pack JSON file"
+        )
+    resolved = path.resolve(strict=True)
+    require(
+        not any(ord(ch) < 32 or ch == ":" for ch in str(resolved)),
+        f"{label} resolved path must not contain colons or control characters",
+    )
+    return resolved
+
+
+def optional_inputs(action: str) -> tuple[Path | None, Path | None]:
+    """Validate optional host photo pack and GBIF grid pack paths before touching Docker."""
+    photos_raw = os.environ.get("PHOTOS", "").strip()
+    gbif_raw = os.environ.get("GBIF_PACK", "").strip()
+    if action not in {"init", "reset"}:
+        require(
+            not photos_raw and not gbif_raw,
+            "PHOTOS and GBIF_PACK are supported only for dev-golden-init and dev-golden-reset",
+        )
+        return None, None
+    photos = _validate_bind_path(photos_raw, label="PHOTOS", directory=True) if photos_raw else None
+    gbif_pack = (
+        _validate_bind_path(gbif_raw, label="GBIF_PACK", directory=False) if gbif_raw else None
+    )
+    return photos, gbif_pack
 
 
 def local_docker() -> None:
@@ -478,12 +522,13 @@ class DevGolden:
             "DEV state initializer is still running",
         )
 
-    def pin_available(self) -> bool:
-        pin = golden_plan.load_manifest()["profiles"]["comprehensive"]["expected"]["baseline"]
-        revision: str = pin["schema_revision"]
-        digest: str = pin["plan_sha256"]
-        plan = golden_plan.build_plan("comprehensive")
-        return self.head == revision and golden_plan.plan_digest(plan) == digest
+    def showcase_ready(self) -> bool:
+        content = showcase_plan.load_content()
+        photos = showcase_plan.load_photos()
+        articles = showcase_plan.load_articles()
+        problems = showcase_plan.problems(content, photos, date.today())
+        problems += showcase_plan.article_problems(content, articles)
+        return not problems
 
     def status(self) -> None:
         if self.pending.exists():
@@ -521,6 +566,8 @@ class DevGolden:
                             "profile",
                             "schema_revision",
                             "plan_sha256",
+                            "anchor_date",
+                            "local_photos",
                             "state",
                         )
                     },
@@ -534,8 +581,8 @@ class DevGolden:
         require(not self.pending.exists(), "DEV Golden recovery is pending")
         self.validate()
         self.require_online()
-        if not self.pin_available() or self.revision(self.service("db")) != self.head:
-            print("baseline-unavailable: DEV schema, primary code and COMPREHENSIVE pin must agree")
+        if not self.showcase_ready() or self.revision(self.service("db")) != self.head:
+            print("baseline-unavailable: DEV schema, primary code and showcase plan must agree")
             return 4
         with tempfile.TemporaryDirectory(prefix="florabase-dev-golden-verify-") as temporary:
             snapshot = Path(temporary) / "collection"
@@ -645,20 +692,31 @@ class DevGolden:
         print(f"Verified recovery snapshot {operation.name}: {backup}", flush=True)
         return backup
 
-    def change(self, action: str) -> None:
+    def change(
+        self,
+        action: str,
+        *,
+        photos: Path | None = None,
+        gbif_pack: Path | None = None,
+    ) -> None:
         require(
             not self.pending.exists(),
             "DEV Golden recovery is pending; use dev-golden-reset RECOVER=1",
         )
         self.require_current()
         require(
-            self.pin_available(),
-            "COMPREHENSIVE pin is unavailable for this primary schema and plan",
+            self.showcase_ready(),
+            "Showcase plan is inconsistent for today; refusing DEV promotion",
         )
-        with isolated_stage(self.env.source) as stage:
+        with isolated_stage(self.env.source, photos=photos, gbif_pack=gbif_pack) as stage:
             stage.prepare_empty()
-            print(json.dumps(stage.golden("generate"), sort_keys=True), flush=True)
-            print(json.dumps(stage.golden("verify-baseline"), sort_keys=True), flush=True)
+            print(
+                json.dumps(
+                    stage.showcase(photos=photos is not None, gbif_pack=gbif_pack is not None),
+                    sort_keys=True,
+                ),
+                flush=True,
+            )
             with tempfile.TemporaryDirectory(prefix="florabase-dev-golden-promotion-") as temporary:
                 scratch = Path(temporary)
                 approved = scratch / "approved"
@@ -807,6 +865,7 @@ def main() -> int:
                 os.environ.get("CONFIRM_DEV_GOLDEN") == expected,
                 f"Set CONFIRM_DEV_GOLDEN={expected} for this DEV Golden operation",
             )
+        photos, gbif_pack = optional_inputs(action)
         local_docker()
         repo = Repository(Path.cwd())
         repo.require_origin()
@@ -844,7 +903,7 @@ def main() -> int:
                     else:
                         target.recover()
                 else:
-                    target.change(action)
+                    target.change(action, photos=photos, gbif_pack=gbif_pack)
     except (WorkflowError, ResourceError, OSError, ValueError, KeyError) as error:
         print(f"DEV Golden: {error}", file=sys.stderr)
         return 1

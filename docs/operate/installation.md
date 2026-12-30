@@ -52,6 +52,17 @@ capabilities can layer the optional
 - Pull access to GHCR (`ghcr.io/alessandrorossato/florabase-*`) from the Docker host.
 - Private storage, off the host, for backups and for the credentials needed to restore them.
 
+### Platform availability and certification
+
+Image availability and release certification are distinct (see [versioning and compatibility](versioning.md#what-1x-does-not-promise)):
+
+| Platform / path | Images published | Verification level | Notes |
+| --- | --- | --- | --- |
+| `linux/amd64` with release `compose.yaml` | Yes (GHCR) | **Certified** | Official self-hosted installation path. |
+| `linux/arm64` with release `compose.yaml` | Yes (GHCR) | **Built and smoke-tested in CI; not yet certified on a real host** | Same `compose.yaml`; treat ARM as new in the betas and keep off-host [paired backups](#paired-backup). See [ARM hosts](#arm-hosts-linuxarm64). |
+| 32-bit ARM and other architectures | No | Not supported | Not built. |
+| Building from source (`compose.dev.yaml`) | — | Development only | Not a supported production installation path. |
+
 ### Verify the release provenance (optional digest pinning)
 
 Every published release attests its three OCI image indexes (`backend`, `frontend`, `postgresql`)
@@ -335,6 +346,8 @@ existing `v0.1.0-beta.17` PostgreSQL 18 cluster automatically on first start wit
    folders manually to reclaim disk space.
 
 ### Going back to `v0.1.0-beta.17` (PostgreSQL 18)
+
+> **Version-specific rule:** Always check the release notes for both your starting version and your target version (for example [`release/notes/0.1.0-beta.20.md`](../../release/notes/0.1.0-beta.20.md)). Returning to an earlier release involves two separate checks: **PostgreSQL major-version conversion** (18 → 19) and **application Alembic schema compatibility**. Do not infer a rollback procedure by analogy across releases.
 
 - **If `backend` never started on `v0.1.0-beta.18`:** put the three `v0.1.0-beta.17` image lines
   above back in `compose.yaml` and start the stack; `state/installation.env` still points to

@@ -18,7 +18,7 @@ is preserved at [release/history/product-roadmap-2026-11-11.md](../release/histo
 
 Florabase uses [Semantic Versioning 2.0.0](https://semver.org/).
 
-- **`v0.1.0-beta.N`** — the existing private beta series.
+- **`v0.1.0-beta.N`** — the current public beta series (originally started as a private beta; historical acceptance record in `BETA-ACCEPTANCE-001`). Anyone can install and try the beta; `v1.0.0` will be the first stable release.
 - **`v1.0.0-rc.N`** — release candidates evaluated against the release gates.
 - **`v1.0.0`** — the first public stable release. There is no intermediate public 0.1 stable.
 
