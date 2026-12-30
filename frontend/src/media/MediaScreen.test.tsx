@@ -372,7 +372,7 @@ test("Gallery uploads an unlinked original and keeps failure input recoverable",
     });
   const user = userEvent.setup();
   mount(<MediaScreen />);
-  await screen.findByText(/No matching media/);
+  await screen.findByText(/No media yet\./);
   await user.click(screen.getByRole("button", { name: "Add new media" }));
   const editor = screen.getByRole("dialog", { name: "Add new media" });
   await user.upload(
@@ -1031,7 +1031,10 @@ test("Target presets compose with source/search/pagination and keep explicit sha
     screen.queryByRole("link", { name: /Supplier only/ }),
   ).not.toBeInTheDocument();
   await selectDirectoryFilter(user, "Target", "seed_lot");
-  await screen.findByText(/No matching media/);
+  await screen.findByText("No media match.");
+  expect(
+    screen.queryByText(/Add a local image or external reference/i),
+  ).not.toBeInTheDocument();
   await selectDirectoryFilter(user, "Target", "");
   await screen.findByRole("link", { name: /Supplier only/ });
   await selectDirectoryFilter(user, "Target", "supplier");
@@ -1408,7 +1411,7 @@ test("detail return preserves filters and page, restores initiating card and fal
   exists = false;
   view.unmount();
   mount(<MediaScreen />);
-  await screen.findByText(/No matching media/);
+  await screen.findByText("No media match.");
   // The empty state renders at commit; focus moves to the heading in a passive effect that may
   // flush after findByText resolves (the pattern behind the StoredMaterial race). Wait for the
   // same assertion rather than racing it. Not reproduced in isolation (M6B: 0 of 32 stressed
@@ -1492,7 +1495,7 @@ test("a deleted last page clamps to the final existing page and safely focuses t
       ),
     );
   mount(<MediaScreen />);
-  await screen.findByText(/No matching media/);
+  await screen.findByText("No media match.");
   expect(window.location.hash).toBe("#/media?kind=local");
   await waitFor(() => {
     expect(screen.getByRole("heading", { name: "Media" })).toHaveFocus();
@@ -2098,5 +2101,305 @@ describe("hiding photos from the gallery (MEDIA-HIDE-001)", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /gallery/i })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Gallery" })).toBeNull();
+  });
+
+  test("search miss never invites a first upload, offers one reset that restores assets, and distinguishes genuine empty library", async () => {
+    const existing = asset({ title: "Basil leaf close-up" });
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = requestUrl(input);
+      if (url.includes("/api/v1/media") && url.includes("nonexistent-xyz")) {
+        return Promise.resolve(json(page([], 0, 0)));
+      }
+      if (url.includes("/api/v1/media")) {
+        return Promise.resolve(json(page([existing], 1, 0)));
+      }
+      return Promise.resolve(json([]));
+    });
+    const user = userEvent.setup();
+    mount(<MediaScreen />);
+    await screen.findByRole("link", { name: /Basil leaf close-up/ });
+
+    const search = screen.getByRole("searchbox");
+    await user.type(search, "nonexistent-xyz");
+
+    expect(await screen.findByText("No media match.")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Add a local image or external reference/i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add the first media item" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(
+      await screen.findByRole("link", { name: /Basil leaf close-up/ }),
+    ).toBeInTheDocument();
+    expect(search).toHaveValue("");
+  });
+
+  test("scoped combined filters preserve target, kind, association, and visibility on Clear search, while Clear search and filters resets all", async () => {
+    const plantPhoto = asset({
+      title: "Scoped plant photo",
+      kind: "local",
+      collection_link_count: 1,
+      hidden_from_gallery: true,
+    });
+    const seenUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = requestUrl(input);
+      if (url.endsWith("/thumbnail") || url.endsWith("/content")) {
+        return Promise.resolve(
+          new Response(new Blob(["img"], { type: "image/png" }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url.startsWith("/api/v1/media-assets")) {
+        seenUrls.push(url);
+        const parsed = new URL(url, "http://localhost");
+        const q = parsed.searchParams.get("query") ?? "";
+        if (q.includes("miss")) {
+          return Promise.resolve(json(page([], 0, 0)));
+        }
+        return Promise.resolve(json(page([plantPhoto], 1, 0)));
+      }
+      return Promise.resolve(json([]));
+    });
+    window.history.replaceState(
+      null,
+      "",
+      "#/media?target=plant&kind=local&association=linked&visibility=all",
+    );
+    const user = userEvent.setup();
+    mount(<MediaScreen />);
+    await screen.findByRole("link", { name: /Scoped plant photo/ });
+
+    const search = screen.getByRole("searchbox");
+    await user.type(search, "miss");
+    expect(await screen.findByText("No media match.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(
+      await screen.findByRole("link", { name: /Scoped plant photo/ }),
+    ).toBeInTheDocument();
+    expect(search).toHaveValue("");
+    expect(window.location.hash).toContain("target=plant");
+    expect(window.location.hash).toContain("kind=local");
+    expect(window.location.hash).toContain("association=linked");
+    expect(window.location.hash).toContain("visibility=all");
+    const lastAfterSearchClear = seenUrls[seenUrls.length - 1];
+    expect(lastAfterSearchClear).toContain("target=plant");
+    expect(lastAfterSearchClear).toContain("kind=local");
+    expect(lastAfterSearchClear).toContain("association=linked");
+    expect(lastAfterSearchClear).toContain("visibility=all");
+    expect(lastAfterSearchClear).not.toContain("query=");
+
+    await user.type(search, "miss");
+    expect(await screen.findByText("No media match.")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Clear search and filters" }),
+    );
+    await screen.findByRole("link", { name: /Scoped plant photo/ });
+    expect(window.location.hash).not.toContain("target=");
+    expect(window.location.hash).not.toContain("kind=");
+    expect(window.location.hash).not.toContain("association=");
+    expect(window.location.hash).not.toContain("visibility=");
+  });
+
+  test("hidden media search miss clears only query and preserves visibility=hidden, while empty hidden scope offers Reset filters", async () => {
+    const hiddenPhoto = asset({
+      title: "Hidden seedling tag",
+      hidden_from_gallery: true,
+    });
+    let hasHidden = true;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = requestUrl(input);
+      if (url.endsWith("/thumbnail") || url.endsWith("/content")) {
+        return Promise.resolve(
+          new Response(new Blob(["img"], { type: "image/png" }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url.startsWith("/api/v1/media-assets")) {
+        const parsed = new URL(url, "http://localhost");
+        const q = parsed.searchParams.get("query") ?? "";
+        const vis = parsed.searchParams.get("visibility") ?? "shown";
+        if (q.includes("nope")) {
+          return Promise.resolve(json(page([], 0, 0)));
+        }
+        if (vis === "hidden") {
+          return Promise.resolve(
+            json(hasHidden ? page([hiddenPhoto], 1, 0) : page([], 0, 0)),
+          );
+        }
+        return Promise.resolve(
+          json(page([asset({ title: "Public leaf" })], 1, 0)),
+        );
+      }
+      return Promise.resolve(json([]));
+    });
+    window.history.replaceState(null, "", "#/media?visibility=hidden");
+    const user = userEvent.setup();
+    mount(<MediaScreen />);
+    await screen.findByRole("link", { name: /Hidden seedling tag/ });
+
+    const search = screen.getByRole("searchbox");
+    await user.type(search, "nope");
+    expect(
+      await screen.findByText("No matching hidden photos."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(
+      await screen.findByRole("link", { name: /Hidden seedling tag/ }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toContain("visibility=hidden");
+
+    cleanup();
+    hasHidden = false;
+    window.history.replaceState(null, "", "#/media?visibility=hidden");
+    mount(<MediaScreen />);
+    expect(
+      await screen.findByText("No matching hidden photos."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reset filters" }));
+    expect(
+      await screen.findByRole("link", { name: /Public leaf/ }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).not.toContain("visibility=hidden");
+  });
+
+  test("detail to Back preserves scoped media link and subsequent search reset keeps that scope", async () => {
+    const scopedPhoto = asset({
+      title: "Scoped cutting photo",
+      kind: "external",
+      collection_link_count: 1,
+    });
+    const scopedDetail = detail({
+      title: "Scoped cutting photo",
+      kind: "external",
+      collection_link_count: 1,
+      links: [link()],
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = requestUrl(input);
+      if (url.endsWith("/thumbnail") || url.endsWith("/content")) {
+        return Promise.resolve(
+          new Response(new Blob(["img"], { type: "image/png" }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url === `/api/v1/media-assets/${assetId}`) {
+        return Promise.resolve(json(scopedDetail));
+      }
+      if (url.startsWith("/api/v1/media-assets")) {
+        const parsed = new URL(url, "http://localhost");
+        if ((parsed.searchParams.get("query") ?? "").includes("zero")) {
+          return Promise.resolve(json(page([], 0, 0)));
+        }
+        return Promise.resolve(json(page([scopedPhoto], 1, 0)));
+      }
+      return Promise.resolve(json([]));
+    });
+    window.history.replaceState(
+      null,
+      "",
+      "#/media?target=plant&kind=external&association=linked",
+    );
+    const user = userEvent.setup();
+    const { unmount } = mount(<MediaScreen />);
+    await screen.findByRole("link", { name: /Scoped cutting photo/ });
+    unmount();
+
+    window.history.replaceState(
+      null,
+      "",
+      `#/media/${assetId}?kind=external&association=linked&target=plant`,
+    );
+    const detailRender = mount(<MediaScreen initialId={assetId} />);
+    expect(
+      await screen.findByRole("heading", { name: "Scoped cutting photo" }),
+    ).toBeInTheDocument();
+    const backLink = screen.getByRole("link", { name: "Media" });
+    const backHref = backLink.getAttribute("href") ?? "";
+    expect(backHref).toContain("#/media?");
+    expect(backHref).toContain("kind=external");
+    expect(backHref).toContain("association=linked");
+    expect(backHref).toContain("target=plant");
+    detailRender.unmount();
+
+    window.history.replaceState(null, "", backHref);
+    mount(<MediaScreen />);
+    await screen.findByRole("link", { name: /Scoped cutting photo/ });
+    await user.type(screen.getByRole("searchbox"), "zero");
+    expect(await screen.findByText("No media match.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(
+      await screen.findByRole("link", { name: /Scoped cutting photo/ }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toContain("target=plant");
+    expect(window.location.hash).toContain("kind=external");
+    expect(window.location.hash).toContain("association=linked");
+  });
+
+  test("read-only viewer sees no first-upload CTA on empty library and can still clear search on scoped miss", async () => {
+    auth = (
+      await acquireTestAuth({
+        session: {
+          user_id: recordId,
+          display_name: "Demo",
+          owner: false,
+          demo_readonly: true,
+          canonical_origin: "http://localhost:5173",
+        },
+        csrfToken: "test-csrf",
+      })
+    ).auth;
+    let emptyLibrary = true;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = requestUrl(input);
+      if (url.endsWith("/thumbnail") || url.endsWith("/content")) {
+        return Promise.resolve(
+          new Response(new Blob(["img"], { type: "image/png" }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url.startsWith("/api/v1/media-assets")) {
+        const parsed = new URL(url, "http://localhost");
+        if (
+          emptyLibrary ||
+          (parsed.searchParams.get("query") ?? "").includes("miss")
+        ) {
+          return Promise.resolve(json(page([], 0, 0)));
+        }
+        return Promise.resolve(
+          json(page([asset({ title: "Demo gallery photo" })], 1, 0)),
+        );
+      }
+      return Promise.resolve(json([]));
+    });
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "#/media");
+    mount(<MediaScreen />);
+    expect(await screen.findByText("No media yet.")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add the first media item" }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+    emptyLibrary = false;
+    window.history.replaceState(null, "", "#/media?target=plant");
+    mount(<MediaScreen />);
+    await screen.findByRole("link", { name: /Demo gallery photo/ });
+    await user.type(screen.getByRole("searchbox"), "miss");
+    expect(await screen.findByText("No media match.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(
+      await screen.findByRole("link", { name: /Demo gallery photo/ }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toContain("target=plant");
   });
 });
