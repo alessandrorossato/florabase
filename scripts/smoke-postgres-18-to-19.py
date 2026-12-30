@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -567,7 +569,20 @@ def beta17_scripts(directory: Path) -> Path:
     run(["git", "-C", str(ROOT), "archive", "-o", str(archive), BETA17_TAG, "scripts"])
     with tarfile.open(archive) as source:
         source.extractall(directory, filter="data")
-    return directory / "scripts"
+
+    # The data filter ignores directory modes. A restrictive umask can block
+    # the non-root backend from traversing the read-only /golden mount.
+    scripts = directory / "scripts"
+    if scripts.is_symlink():
+        raise ValueError("Expected a real scripts directory")
+    for root, _, files in os.walk(scripts, followlinks=False):
+        Path(root).chmod(0o755)
+        for name in files:
+            path = Path(root) / name
+            info = path.lstat()
+            if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                path.chmod(0o644 | (info.st_mode & 0o111))
+    return scripts
 
 
 def seed_origin(stack: DisposableStack, scripts: Path, profile: str) -> dict[str, Any]:

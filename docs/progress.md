@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md), and milestones before the `v0.1.0-beta.19` release preparation are in [archive/progress/v0.1.0-beta.19.md](archive/progress/v0.1.0-beta.19.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-30 — Batch lot1 · beta.17 migration fixture access
+
+- Fix the AMD64 rehearsal failure in PR #359. The tar data filter ignores directory modes,
+  so a restrictive umask can block the non-root backend from entering `/golden`. Set read
+  and traversal permissions on the extracted scripts tree before the read-only mount.
+- The regression failed before the fix and passed afterward under `umask 077`. The other
+  three PostgreSQL version tests and three conversion publication tests passed. Strict mypy
+  and Ruff formatting passed. Ruff reported the existing I001 and F841 in the smoke script.
+- The published beta.17 AMD64 backend read all 127 archived files as UID 10001, including
+  both nested Golden fixtures. The full PG 18-to-19 smoke awaits the matching candidate images.
+
 ## 2026-12-29 — Batch lot1 · DEV, test fixtures and operator guides
 
 - Integrate DEMO-004 before TEST-DATA-003. Persistent DEV uses Showcase. The disposable

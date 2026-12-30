@@ -3,6 +3,15 @@
   "bootstrap": "ea8fc05664169b03981099e37933ddd49fe6b789",
   "bootstrap_commits": [],
   "branch": "ci/batch-lot1",
+  "correction": {
+    "paths": [
+      "docs/progress.md",
+      "scripts/smoke-postgres-18-to-19.py",
+      "scripts/test-postgres-version.py"
+    ],
+    "reason": "Allow the non-root beta.17 backend to read the archived Golden scripts under a restrictive umask after the AMD64 rehearsal failed in PR #359.",
+    "supersedes": "349dd6a347b2feaaa0d4168c29268d19de1165c3"
+  },
   "reconciliation": {
     "docs/develop/dev-references.md": "Distinguish the old Golden taxonomy fixture from persistent Showcase DEV.",
     "docs/develop/workflow/environments.md": "Match the DEV heading and summary to the Showcase setup procedure.",
