@@ -659,98 +659,108 @@ export function DashboardOverview() {
                   )}
                 </header>
                 <ol className="today-work-list">
-                  {items.map((item) => (
-                    <li key={item.id} data-fit-row="true">
-                      <time dateTime={item.due_on}>{item.due_on}</time>
-                      <div>
-                        <a href={`#/schedule/${item.id}`}>{item.title}</a>
-                        <p>
-                          {item.target ? (
-                            <>
-                              <a href={targetHref(item.target)}>
-                                <ScheduleTargetLabel target={item.target} />
-                              </a>
-                              {` · ${targetLabels[item.target.kind]}`}
-                              {item.target.lifecycle &&
-                                item.target.lifecycle !== "active" &&
-                                ` · ${item.target.lifecycle}`}
-                              {item.target.kind !== "botanical_identity" &&
-                                item.target.scientific_name && (
-                                  <>
-                                    {" · "}
-                                    <i className="scientific-name">
-                                      {item.target.scientific_name}
-                                    </i>
-                                  </>
-                                )}
-                            </>
-                          ) : (
-                            t("dashboardScreen.collectionWideNotTiedTo")
-                          )}
-                          {item.routine && (
-                            <>
-                              {" · "}
-                              <span>{formatRoutineRhythm(item.routine)}</span>
-                            </>
-                          )}
-                        </p>
-                      </div>
-                      {phone &&
-                        canComplete &&
-                        !completions.has(item.id) &&
-                        item.status === "planned" &&
-                        (key === "overdue" || key === "today") && (
-                          <SwipeActions
-                            label={item.title}
-                            actions={[
-                              {
-                                label: tNative("rowActions.complete"),
-                                icon: "check",
-                                onSelect: () => {
-                                  askToComplete(item);
-                                },
-                              },
-                            ]}
-                          />
+                  {items.map((item) => {
+                    // On phones the Due today group header already names today's date/status;
+                    // omit the duplicated row date and badge unless an offline completion status applies.
+                    const omitDuplicateTodayMeta = phone && key === "today";
+                    const hasOfflineCompletion = completions.has(item.id);
+                    return (
+                      <li key={item.id} data-fit-row="true">
+                        {!omitDuplicateTodayMeta && (
+                          <time dateTime={item.due_on}>{item.due_on}</time>
                         )}
-                      <div className="today-work-row__end">
-                        {item.status === "planned" && (
-                          <StatusBadge
-                            attention={
-                              item.overdue && !completions.has(item.id)
-                            }
-                          >
-                            {completions.has(item.id)
-                              ? tOffline(
-                                  completions.get(item.id) === "sent"
-                                    ? "waiting.doneSent"
-                                    : "waiting.done",
-                                )
-                              : relativeAge(item, data.today)}
-                          </StatusBadge>
-                        )}
+                        <div>
+                          <a href={`#/schedule/${item.id}`}>{item.title}</a>
+                          <p>
+                            {item.target ? (
+                              <>
+                                <a href={targetHref(item.target)}>
+                                  <ScheduleTargetLabel target={item.target} />
+                                </a>
+                                {` · ${targetLabels[item.target.kind]}`}
+                                {item.target.lifecycle &&
+                                  item.target.lifecycle !== "active" &&
+                                  ` · ${item.target.lifecycle}`}
+                                {item.target.kind !== "botanical_identity" &&
+                                  item.target.scientific_name && (
+                                    <>
+                                      {" · "}
+                                      <i className="scientific-name">
+                                        {item.target.scientific_name}
+                                      </i>
+                                    </>
+                                  )}
+                              </>
+                            ) : (
+                              t("dashboardScreen.collectionWideNotTiedTo")
+                            )}
+                            {item.routine && (
+                              <>
+                                {" · "}
+                                <span>{formatRoutineRhythm(item.routine)}</span>
+                              </>
+                            )}
+                          </p>
+                        </div>
                         {phone &&
                           canComplete &&
-                          !completions.has(item.id) &&
+                          !hasOfflineCompletion &&
                           item.status === "planned" &&
                           (key === "overdue" || key === "today") && (
-                            <button
-                              type="button"
-                              className="button--secondary today-work__complete"
-                              aria-label={t(
-                                "dashboardScreen.completeActivityAria",
-                                { title: item.title },
-                              )}
-                              onClick={() => {
-                                askToComplete(item);
-                              }}
-                            >
-                              {t("dashboardScreen.complete")}
-                            </button>
+                            <SwipeActions
+                              label={item.title}
+                              actions={[
+                                {
+                                  label: tNative("rowActions.complete"),
+                                  icon: "check",
+                                  onSelect: () => {
+                                    askToComplete(item);
+                                  },
+                                },
+                              ]}
+                            />
                           )}
-                      </div>
-                    </li>
-                  ))}
+                        <div className="today-work-row__end">
+                          {item.status === "planned" &&
+                            (!omitDuplicateTodayMeta ||
+                              hasOfflineCompletion) && (
+                              <StatusBadge
+                                attention={
+                                  item.overdue && !hasOfflineCompletion
+                                }
+                              >
+                                {hasOfflineCompletion
+                                  ? tOffline(
+                                      completions.get(item.id) === "sent"
+                                        ? "waiting.doneSent"
+                                        : "waiting.done",
+                                    )
+                                  : relativeAge(item, data.today)}
+                              </StatusBadge>
+                            )}
+                          {phone &&
+                            canComplete &&
+                            !hasOfflineCompletion &&
+                            item.status === "planned" &&
+                            (key === "overdue" || key === "today") && (
+                              <button
+                                type="button"
+                                className="button--secondary today-work__complete"
+                                aria-label={t(
+                                  "dashboardScreen.completeActivityAria",
+                                  { title: item.title },
+                                )}
+                                onClick={() => {
+                                  askToComplete(item);
+                                }}
+                              >
+                                {t("dashboardScreen.complete")}
+                              </button>
+                            )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ol>
               </section>
             );
@@ -934,8 +944,8 @@ export function DashboardOverview() {
     </section>
   );
 
-  // DOM order is the visual order at every width: on phone (MOBILE-UX-001 slice d), work first,
-  // then pending field captures, then Record grid, then Recent activity and supporting panels.
+  // DOM order is the visual order at every width: five inventory KPIs immediately below
+  // Today's title and search, then offline status and work panels (followed by supporting panels).
   return (
     <div className="today">
       {state.status === "loading" && (
@@ -958,15 +968,16 @@ export function DashboardOverview() {
 
       {phone ? (
         <div className="today-main">
+          {stripSection}
           {isBrandNew ? startPanel : workPanel}
           <OutboxStatusStrip compact />
           {qualityPanel}
           {recordPanel}
           {!isBrandNew && recentPanel}
-          {stripSection}
         </div>
       ) : (
         <>
+          {stripSection}
           <OutboxStatusStrip compact />
           <div
             className={`today-columns${isBrandNew ? " today-columns--start" : ""}`}
@@ -984,7 +995,6 @@ export function DashboardOverview() {
               {qualityPanel}
             </div>
           </div>
-          {stripSection}
         </>
       )}
 

@@ -13,6 +13,7 @@ import { AuthContext, type AuthContextValue } from "../auth/context";
 import * as capabilities from "../mobile/capabilities";
 import { OfflineReading } from "../shell/OfflineReading";
 import { acquireTestAuth } from "../test/auth";
+import { createMediaQueryList } from "../test/mediaQuery";
 import { DashboardOverview, DashboardScreen } from "./DashboardScreen";
 import { emptyOverview, journalFixture } from "./dashboardFixtures";
 import type { DashboardResponse } from "./api";
@@ -636,8 +637,8 @@ test("a revisit paints the last summary at once and a failed quiet re-read keeps
   expect(screen.queryByText(/could not load Today/i)).toBeNull();
 });
 
-test("places due-today work before a 35-item overdue backlog, caps due-today rows at three, and keeps inventory secondary", async () => {
-  get.mockResolvedValue({
+test("places due-today work before a 35-item overdue backlog, caps due-today rows at three, and puts the 5-KPI summary before work on desktop and phone", async () => {
+  const withBacklog: DashboardResponse = {
     ...withOnePlant,
     overview: {
       ...withOnePlant.overview,
@@ -652,8 +653,9 @@ test("places due-today work before a 35-item overdue backlog, caps due-today row
       due_today_items: [activity("due-now", "2026-10-11")],
       next_seven_days_items: [],
     },
-  });
-  mountOverview();
+  };
+  get.mockResolvedValue(withBacklog);
+  mountOverview(<DashboardScreen />);
 
   const todayRegion = await screen.findByRole("region", {
     name: "Due today 1",
@@ -674,11 +676,67 @@ test("places due-today work before a 35-item overdue backlog, caps due-today row
     }),
   ).toHaveAttribute("href", "#/schedule?window=overdue");
 
-  const workPanel = screen.getByRole("region", { name: "Next work" });
+  const searchGroup = screen.getByRole("group", { name: "Collection search" });
   const strip = screen.getByRole("region", { name: "Collection snapshot" });
+  const workPanel = screen.getByRole("region", { name: "Next work" });
+  expect(within(strip).getAllByRole("link")).toHaveLength(5);
   expect(
-    workPanel.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING,
+    searchGroup.compareDocumentPosition(strip) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
+  expect(
+    strip.compareDocumentPosition(workPanel) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  cleanup();
+
+  // Phone breakpoint (<= 48rem): natural DOM order also places the 5-KPI summary after title/search and before Next work.
+  const matchMediaSpy = vi
+    .spyOn(window, "matchMedia")
+    .mockImplementation((query: string) =>
+      createMediaQueryList(query, query === "(max-width: 48rem)"),
+    );
+  try {
+    get.mockResolvedValue(withBacklog);
+    mountOverview(<DashboardScreen />);
+    const phoneStrip = await screen.findByRole("region", {
+      name: "Collection snapshot",
+    });
+    const phoneSearch = screen.getByRole("group", {
+      name: "Collection search",
+    });
+    const phoneWork = screen.getByRole("region", { name: "Next work" });
+    expect(within(phoneStrip).getAllByRole("link")).toHaveLength(5);
+    expect(
+      phoneSearch.compareDocumentPosition(phoneStrip) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      phoneStrip.compareDocumentPosition(phoneWork) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const phoneToday = screen.getByRole("region", { name: "Due today 1" });
+    const phoneOverdue = screen.getByRole("region", {
+      name: "Overdue 2 earliest of 35",
+    });
+    expect(
+      phoneToday.compareDocumentPosition(phoneOverdue) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // On phones the Due today row omits duplicated date/status text while keeping Complete;
+    // Overdue rows still show their due date and relative age.
+    const phoneDueRow = within(phoneToday).getByRole("listitem");
+    expect(within(phoneDueRow).queryByText("2026-10-11")).toBeNull();
+    expect(within(phoneDueRow).queryByText("Due today")).toBeNull();
+    expect(
+      within(phoneDueRow).getByRole("button", {
+        name: "Complete Work due-now",
+      }),
+    ).toBeVisible();
+    expect(within(phoneOverdue).getByText("2026-09-01")).toBeVisible();
+    expect(within(phoneOverdue).getByText("40 days overdue")).toBeVisible();
+  } finally {
+    matchMediaSpy.mockRestore();
+  }
   cleanup();
 
   // Many due today: caps at 3 rows and links to all 5 in Schedule.
