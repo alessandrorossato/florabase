@@ -529,6 +529,7 @@ function Glance({
   collapsibleHints?: boolean;
 }) {
   const glanceId = useId();
+  const listId = useId();
   const [showHints, setShowHints] = useState(false);
   if (kpis.length === 0) return null;
   const hasHints = kpis.some((kpi) => !kpi.pending && Boolean(kpi.hint));
@@ -542,6 +543,7 @@ function Glance({
               type="button"
               className="button--quiet workspace-home__notes-toggle"
               aria-expanded={showHints}
+              aria-controls={listId}
               onClick={() => {
                 setShowHints((open) => !open);
               }}
@@ -555,7 +557,7 @@ function Glance({
       ) : (
         <h2 id={glanceId}>{label}</h2>
       )}
-      <dl>
+      <dl id={listId}>
         {kpis.map((kpi, index) => (
           <div key={kpi.label || index} aria-hidden={!kpi.label || undefined}>
             <dt>

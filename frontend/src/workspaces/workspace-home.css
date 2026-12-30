@@ -293,8 +293,24 @@
     .workspace-home__glance
     dl
     > div {
+    position: relative;
     gap: 2px;
     padding: var(--space-2);
+  }
+  .workspace-home--compact.workspace-home--collection
+    .workspace-home__glance
+    dt
+    a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .workspace-home--compact.workspace-home--collection
+    .workspace-home__glance
+    dl
+    > div:has(> dt > a):hover {
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
   }
   .workspace-home--compact.workspace-home--collection
     .workspace-home__glance

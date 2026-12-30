@@ -356,6 +356,9 @@ test("on a phone or tablet Collection leads with compact 2x2 metrics above navig
     name: "Metric details",
   });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const listEl = acrossCollection.querySelector("dl");
+  expect(listEl?.id).toBeTruthy();
+  expect(toggle).toHaveAttribute("aria-controls", listEl?.id ?? "");
   await user.click(toggle);
   expect(
     within(acrossCollection).getByRole("button", { name: "Hide details" }),
