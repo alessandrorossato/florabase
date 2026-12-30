@@ -209,7 +209,7 @@ test("each home leads with indicators that combine its sections", async () => {
   await waitFor(() => {
     expect(region).toHaveTextContent("Active items70");
   });
-  expect(region).toHaveTextContent("Germination recorded75%");
+  expect(region).toHaveTextContent("Sowings with counts75%");
   expect(native).not.toHaveBeenCalled();
   view.unmount();
   view = show("explore");
@@ -301,9 +301,18 @@ test("only Spending reads what was spent, and its failure leaves the page usable
   expect(await screen.findByText("Lots without an order")).toBeVisible();
 });
 
-test("on a phone or tablet the links come first, by group, with one short count and nothing else", async () => {
+test("on a phone or tablet Collection leads with compact 2x2 metrics above navigation and reveals metric details on demand", async () => {
+  const user = userEvent.setup();
   compactWidth();
-  get.mockResolvedValue(summary);
+  get.mockResolvedValue({
+    ...summary,
+    overview: {
+      ...summary.overview,
+      sowings_with_germination: 2,
+      sowings_zero_germination: 1,
+      sowings_unknown_germination: 1,
+    },
+  });
   show("collection");
   expectHeadingOrder();
   const links = screen
@@ -334,12 +343,28 @@ test("on a phone or tablet the links come first, by group, with one short count 
   expect(
     screen.getByRole("list", { name: "Where it came from" }),
   ).toBeVisible();
+  const acrossCollection = screen.getByRole("region", {
+    name: "Across Collection",
+  });
+  expect(before(acrossCollection, links[0])).toBe(true);
+  expect(acrossCollection).toHaveTextContent("Sowings with counts75%");
+  // Longer definitions stay collapsed by default and open on demand.
   expect(
-    before(
-      links[links.length - 1],
-      screen.getByRole("region", { name: "Across Collection" }),
+    within(acrossCollection).queryByText(/active sowings · 1 without a count/),
+  ).toBeNull();
+  const toggle = within(acrossCollection).getByRole("button", {
+    name: "Metric details",
+  });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await user.click(toggle);
+  expect(
+    within(acrossCollection).getByRole("button", { name: "Hide details" }),
+  ).toHaveAttribute("aria-expanded", "true");
+  expect(
+    within(acrossCollection).getByText(
+      "3 of 4 active sowings · 1 without a count",
     ),
-  ).toBe(true);
+  ).toBeVisible();
 });
 
 test("Explore names its maps on a phone or tablet", async () => {
@@ -406,7 +431,7 @@ test.each([
   },
 );
 
-test("Collection overview uses compact grouped rows, explicit metric scopes/denominators, and zero extra fetches", async () => {
+test("Collection overview uses compact grouped cards, explicit metric scopes/denominators, and zero extra fetches", async () => {
   get.mockResolvedValue({
     ...summary,
     counts: {
@@ -420,6 +445,7 @@ test("Collection overview uses compact grouped rows, explicit metric scopes/deno
     overview: {
       ...summary.overview,
       sowings_with_germination: 2,
+      sowings_zero_germination: 0,
       sowings_unknown_germination: 1,
       next_seven_days: 4,
       overdue: 2,
@@ -439,11 +465,11 @@ test("Collection overview uses compact grouped rows, explicit metric scopes/deno
   ).toHaveAttribute("href", "#/schedule?window=next_seven_days");
   expect(region).toHaveTextContent("next 7 days · 2 overdue");
 
-  // Compact grouped rows pilot on Collection only; zero extra fetches per tile.
+  // Compact grouped cards grid on Collection only; zero extra fetches per tile.
   const lists = screen.getAllByRole("list");
   expect(lists).toHaveLength(3);
   for (const list of lists) {
-    expect(list).toHaveClass("workspace-home__tiles--rows");
+    expect(list).toHaveClass("workspace-home__tiles--collection");
   }
   expect(get).toHaveBeenCalledTimes(1);
   for (const read of [native, origins, suppliers, orders, spending]) {
@@ -451,7 +477,8 @@ test("Collection overview uses compact grouped rows, explicit metric scopes/deno
   }
   cleanup();
 
-  // True zero collection keeps grounded zeros and never invents counts for unsupported sections.
+  // True zero collection keeps grounded zeros, omits ungrounded germination percentage,
+  // and never invents counts for unsupported sections.
   get.mockResolvedValue({
     counts: {
       active_seed_lots: 0,
@@ -468,8 +495,40 @@ test("Collection overview uses compact grouped rows, explicit metric scopes/deno
   await waitFor(() => {
     expect(tile("Seeds")).toHaveTextContent("0 active seed lots");
   });
+  const zeroRegion = screen.getByRole("region", { name: "Across Collection" });
+  expect(within(zeroRegion).queryByText("Sowings with counts")).toBeNull();
   expect(within(tile("Cuttings")).queryByText(/\d/)).toBeNull();
   expect(within(tile("Harvests")).queryByText(/\d/)).toBeNull();
   expect(within(tile("Locations")).queryByText(/\d/)).toBeNull();
   expect(within(tile("Print labels")).queryByText(/\d/)).toBeNull();
 });
+
+test.each<[number, number, number, string, string, string]>([
+  [1, 1, 1, "67%", "2 of 3", "1 without a count"],
+  [0, 1, 0, "100%", "1 of 1", "0 without a count"],
+  [0, 0, 2, "0%", "0 of 2", "2 without a count"],
+])(
+  "counts recorded germination including explicit zero (%i positive, %i zero, %i unknown)",
+  async (positive, zero, unknown, percent, fraction, missingLabel) => {
+    get.mockResolvedValue({
+      ...summary,
+      counts: { ...summary.counts, active_sowings: positive + zero + unknown },
+      overview: {
+        ...summary.overview,
+        sowings_with_germination: positive,
+        sowings_zero_germination: zero,
+        sowings_unknown_germination: unknown,
+      },
+    });
+    show("collection");
+    const region = await screen.findByRole("region", {
+      name: "Across Collection",
+    });
+    await waitFor(() => {
+      expect(region).toHaveTextContent(`Sowings with counts${percent}`);
+      expect(region).toHaveTextContent(
+        `${fraction} active sowings · ${missingLabel}`,
+      );
+    });
+  },
+);

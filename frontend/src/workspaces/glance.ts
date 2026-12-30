@@ -77,14 +77,15 @@ function extraSlot<K extends keyof GlanceExtras>(
 function germinationRecorded({
   overview,
 }: DashboardResponse): GlanceKpi | null {
-  const base =
-    overview.sowings_with_germination + overview.sowings_unknown_germination;
+  const recorded =
+    overview.sowings_with_germination + overview.sowings_zero_germination;
+  const base = recorded + overview.sowings_unknown_germination;
   return base > 0
     ? {
         label: t("glance.germinationRecorded"),
-        value: percent(overview.sowings_with_germination, base),
+        value: percent(recorded, base),
         hint: t("glance.ofSowingsWithoutACount", {
-          with_germination: String(overview.sowings_with_germination),
+          with_germination: String(recorded),
           total: String(base),
           sowings_unknown_germination: String(
             overview.sowings_unknown_germination,
