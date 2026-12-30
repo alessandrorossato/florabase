@@ -1381,7 +1381,7 @@ test("UI-SCROLL-001: taxonomy review list releases max-height cap on narrow and 
   expect(narrowBlock).toMatch(/overflow:\s*visible/);
 
   const shortBlock =
-    /@media\s*\(max-height:\s*30rem\)\s*\{[\s\S]*?\.taxonomy-review-list\s*\{([^}]*)\}/.exec(
+    /@media\s*\(max-height:\s*30rem\)\s*\{\s*\.taxonomy-stage:not\(\.taxonomy-stage--fullscreen\)\s+\.taxonomy-review-list\s*\{([^}]*)\}/.exec(
       css,
     )?.[1];
   expect(shortBlock).toBeDefined();
@@ -1389,6 +1389,9 @@ test("UI-SCROLL-001: taxonomy review list releases max-height cap on narrow and 
   expect(shortBlock).toMatch(/overflow:\s*visible/);
 
   const refinementCss = readFileSync("src/taxonomy/refinement.css", "utf8");
+  expect(refinementCss).toMatch(
+    /\.task-dialog\.taxonomy-stage--fullscreen\s*\{[^}]*min-height:\s*0/,
+  );
   const shortStageBlock =
     /@media\s*\(max-height:\s*30rem\)\s*\{([\s\S]*?)\n {2}\}/.exec(
       refinementCss,

@@ -617,7 +617,7 @@
   }
   /* Release the desktop list height cap on short/zoomed viewports so the page scrolls as one document. */
   @media (max-height: 30rem) {
-    .taxonomy-review-list {
+    .taxonomy-stage:not(.taxonomy-stage--fullscreen) .taxonomy-review-list {
       max-height: none;
       overflow: visible;
     }

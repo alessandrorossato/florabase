@@ -67,6 +67,7 @@
     inset: 0;
     width: 100vw;
     height: 100dvh;
+    min-height: 0;
     padding: var(--space-3);
     background: var(--background);
     overflow: hidden;
