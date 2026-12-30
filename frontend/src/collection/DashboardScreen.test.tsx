@@ -20,6 +20,7 @@ import type { DashboardResponse } from "./api";
 import { clearDashboardCache } from "./api";
 import { ApiError } from "../auth/api";
 import { currentRecordScope, recordChoiceUsage } from "../record/storage";
+import * as scheduleApi from "../schedule/api";
 import type { Activity } from "../schedule/api";
 import { localDay } from "../schedule/state";
 
@@ -727,13 +728,56 @@ test("places due-today work before a 35-item overdue backlog, caps due-today row
     const phoneDueRow = within(phoneToday).getByRole("listitem");
     expect(within(phoneDueRow).queryByText("2026-10-11")).toBeNull();
     expect(within(phoneDueRow).queryByText("Due today")).toBeNull();
-    expect(
-      within(phoneDueRow).getByRole("button", {
-        name: "Complete Work due-now",
-      }),
-    ).toBeVisible();
+    const completeBtn = within(phoneDueRow).getByRole("button", {
+      name: "Complete Work due-now",
+    });
+    expect(completeBtn).toBeVisible();
     expect(within(phoneOverdue).getByText("2026-09-01")).toBeVisible();
     expect(within(phoneOverdue).getByText("40 days overdue")).toBeVisible();
+
+    // Mobile section order keeps Record before To review (aligned with desktop and MOBILE-UX-001).
+    const phoneRecord = screen.getByRole("region", { name: "Record" });
+    const phoneReview = screen.getByRole("region", { name: "To review" });
+    expect(
+      phoneWork.compareDocumentPosition(phoneRecord) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      phoneRecord.compareDocumentPosition(phoneReview) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Focus handling with ConfirmDialog / TaskDialog: Cancel returns to Complete;
+    // confirmed completion moves focus to the Next work heading after dialog unmount.
+    const user = userEvent.setup();
+    vi.spyOn(scheduleApi, "transitionActivity").mockResolvedValue({
+      ...withBacklog.overview.due_today_items[0],
+      status: "completed",
+      version: 2,
+    });
+    await user.click(completeBtn);
+    const cancelDialog = screen.getByRole("dialog", {
+      name: "Complete scheduled activity?",
+    });
+    await user.click(
+      within(cancelDialog).getByRole("button", { name: "Cancel" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(completeBtn).toHaveFocus();
+
+    await user.click(completeBtn);
+    const confirmDialog = screen.getByRole("dialog", {
+      name: "Complete scheduled activity?",
+    });
+    await user.click(
+      within(confirmDialog).getByRole("button", { name: "Mark complete" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.getByRole("heading", { name: "Next work" })).toHaveFocus();
   } finally {
     matchMediaSpy.mockRestore();
   }

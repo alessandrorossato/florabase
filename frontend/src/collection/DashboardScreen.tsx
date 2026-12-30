@@ -251,6 +251,7 @@ export function DashboardOverview() {
   const [completeError, setCompleteError] = useState<string | null>(null);
   const overdueDescId = useId();
   const workHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const focusWorkAfterConfirmRef = useRef(false);
   const workBodyRef = useRef<HTMLDivElement | null>(null);
   const recentBodyRef = useRef<HTMLDivElement | null>(null);
   const sideRef = useRef<HTMLDivElement | null>(null);
@@ -391,6 +392,13 @@ export function DashboardOverview() {
   useFitRows(recentBodyRef, desktopFit, recentDepsKey);
   useFitSide(sideRef, desktopFit, sideDepsKey);
 
+  useEffect(() => {
+    if (!confirmComplete && focusWorkAfterConfirmRef.current) {
+      focusWorkAfterConfirmRef.current = false;
+      workHeadingRef.current?.focus();
+    }
+  }, [confirmComplete]);
+
   async function handleConfirmComplete() {
     if (!confirmComplete || completing || (!csrfToken && !saveAction)) return;
     setCompleting(true);
@@ -406,9 +414,9 @@ export function DashboardOverview() {
         );
         if (status === "waiting") {
           lightHaptic();
+          focusWorkAfterConfirmRef.current = true;
           setConfirmComplete(null);
           setWaitingNotice(tOffline("queue.waiting"));
-          workHeadingRef.current?.focus();
           return;
         }
       } else
@@ -419,10 +427,11 @@ export function DashboardOverview() {
           capability,
         );
       lightHaptic();
+      focusWorkAfterConfirmRef.current = true;
       setConfirmComplete(null);
-      workHeadingRef.current?.focus();
       reload();
     } catch (error: unknown) {
+      focusWorkAfterConfirmRef.current = false;
       if (isExpectedAuthCancellation(error)) return;
       if (error instanceof ApiError && error.status === 401) {
         sessionExpired();
@@ -971,8 +980,8 @@ export function DashboardOverview() {
           {stripSection}
           {isBrandNew ? startPanel : workPanel}
           <OutboxStatusStrip compact />
-          {qualityPanel}
           {recordPanel}
+          {qualityPanel}
           {!isBrandNew && recentPanel}
         </div>
       ) : (
@@ -1008,11 +1017,15 @@ export function DashboardOverview() {
           pendingLabel={t("dashboardScreen.completing")}
           tone="primary"
           pending={completing}
+          fallbackFocusTo={workHeadingRef}
           onConfirm={() => {
             void handleConfirmComplete();
           }}
           onClose={() => {
-            if (!completing) setConfirmComplete(null);
+            if (!completing) {
+              focusWorkAfterConfirmRef.current = false;
+              setConfirmComplete(null);
+            }
           }}
         />
       )}
