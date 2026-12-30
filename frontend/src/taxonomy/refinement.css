@@ -67,6 +67,7 @@
     inset: 0;
     width: 100vw;
     height: 100dvh;
+    min-height: 0;
     padding: var(--space-3);
     background: var(--background);
     overflow: hidden;
@@ -145,6 +146,22 @@
       .taxonomy-stage--fullscreen
       .directory-search {
       flex-basis: 100%;
+    }
+  }
+
+  /* Release the inline stage height cap on short/zoomed desktop viewports (UI-SCROLL-001)
+     so .taxonomy-review-list and the workspace scroll as one document without clipping. */
+  @media (max-height: 30rem) {
+    .taxonomy-refined
+      .task-dialog.taxonomy-stage:not(.taxonomy-stage--fullscreen) {
+      height: auto;
+      min-height: 0;
+    }
+    .taxonomy-screen.taxonomy-refined
+      .taxonomy-stage:not(.taxonomy-stage--fullscreen)
+      .taxonomy-workspace {
+      flex: none;
+      height: auto;
     }
   }
 

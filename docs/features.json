@@ -4358,6 +4358,22 @@
       "status": "verified"
     },
     {
+      "id": "UI-SCROLL-001",
+      "category": "ui",
+      "description": "Audit page scrolling across desktop and phone viewports, codify the scrolling and viewport contract in ui-contract.md, stack narrow command palette labels so action names stay readable at 320 px, and remove the conflicting mobile/short-viewport height cap on the Taxonomy review list; no migration",
+      "acceptance_criteria": [
+        "docs/develop/ui-contract.md records the desktop (> 48rem, height >= 720 px), phone (390x844 and 320x640), and short-window / 200% zoom scrolling rules",
+        "At <= 36rem (including 320 px phones), command palette options stack their secondary detail below the label so action names remain readable without clipping or squeezing",
+        "The Taxonomy review list releases its fixed desktop max-height cap on narrow (<= 48rem) and short (<= 30rem) viewports so the document scrolls as a single flow without nested scrolling",
+        "Repeat all-page measurements and light/dark screenshots at desktop and phone breakpoints confirm the before/after results with no new horizontal document overflow or regressions"
+      ],
+      "dependencies": [
+        "UI-POLISH-010"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UX-COPY-001",
       "category": "ui",
       "description": "Copy sweep: \"record\" only as a verb, one name per concept (Journal entry), ICU plurals and catalogued workspace-home units, matching tab labels and headings, no stray separators; no migration",
