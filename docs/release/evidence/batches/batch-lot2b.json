@@ -1,0 +1,119 @@
+{
+  "base": "87f878210335e9781533aa9896a9db511ac51b31",
+  "bootstrap": "87f878210335e9781533aa9896a9db511ac51b31",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-lot2b",
+  "reconciliation": {
+    "docs/progress.md": "Record the reassembled lot 2b milestone while preserving the PR #361 SQLite pin entry, integrated QA summary, and pre-existing contract test finding."
+  },
+  "sources": [
+    {
+      "base": "0945380d35ee07289f60221afee5e2ef6c7f0b30",
+      "branch": "ci/lot2-scroll",
+      "claim": "67686681028b",
+      "commits": [
+        "b72005ca08c5bee1c8c76a6f1ea09fedd4fa44c1",
+        "7e80bd64be90b580d1d5db3029e517beee01b37c",
+        "7d07c1f3b87b2f02d7f779bcdcc340eb41382da6",
+        "e069231be2877d08348e7256869da0815f8da910",
+        "015b232578af4f67e919ef5f91fc06cad0e13793",
+        "e996fdddfee29b00ceab2821ccc8a4ddbb0dbd04"
+      ],
+      "evidence": [
+        "docs/develop/ui-contract.md"
+      ],
+      "id": "UI-SCROLL-001",
+      "merge": "72d5ec93764506e87d08bba8b029c6d981fa54fc",
+      "resolutions": [],
+      "reviewer": "gemini-reviewer-lot2",
+      "tip": "e996fdddfee29b00ceab2821ccc8a4ddbb0dbd04",
+      "writer": "codex-integrator-lot2-8d07"
+    },
+    {
+      "base": "0945380d35ee07289f60221afee5e2ef6c7f0b30",
+      "branch": "ci/lot2-media",
+      "claim": "99cc42349f9f",
+      "commits": [
+        "0e4dced7eb2d8720bb5f8797f036c6329f9cb609",
+        "5c4d059be4f10866b5ecda3a3961bf4714bf26fa",
+        "ecbfccc95cbad0516f7bb7688a7c37e08930f48f",
+        "231b8163acb03e6981dd6090bb98f4741489e4db",
+        "126161c259389c463abcce483f9d6a0c0994e268"
+      ],
+      "evidence": [
+        "docs/archive/LOT2-MEDIA-01/review.md"
+      ],
+      "id": "LOT2-MEDIA-01",
+      "merge": "4927b3695b49e52b2ddc200c77bca212b74dba3a",
+      "resolutions": [],
+      "reviewer": "gemini-reviewer-lot2",
+      "tip": "126161c259389c463abcce483f9d6a0c0994e268",
+      "writer": "codex-integrator-lot2-8d07"
+    },
+    {
+      "base": "0945380d35ee07289f60221afee5e2ef6c7f0b30",
+      "branch": "ci/lot2-orders",
+      "claim": "5d2d08b7fa35",
+      "commits": [
+        "8105bbe731e7b5001c32c465ab2503f9a7162770",
+        "2e630eb7ceb90b1b11a09fc7738ae0b0187cdf78",
+        "31880c1de9eecb869641560426bd5ec8d4f1ff6a",
+        "77436c310b95b25462861fbd29eec7425ae26d00",
+        "566db3210712399ceb1a75b7ee7f45469477a38d"
+      ],
+      "evidence": [
+        "docs/archive/LOT2-ORDERS-02/review.md"
+      ],
+      "id": "LOT2-ORDERS-02",
+      "merge": "81353860c422deb0ac81b831841d247061bf4365",
+      "resolutions": [],
+      "reviewer": "gemini-reviewer-lot2",
+      "tip": "566db3210712399ceb1a75b7ee7f45469477a38d",
+      "writer": "codex-integrator-lot2-8d07"
+    },
+    {
+      "base": "0945380d35ee07289f60221afee5e2ef6c7f0b30",
+      "branch": "ci/lot2-today",
+      "claim": "2fcda91e943f",
+      "commits": [
+        "308250329d020d12baf2cf4070ea2158d7d2ef21",
+        "43f576e37bbbc0b13f3e181f10168f68fa78186d",
+        "2a7ad5b81fd2e5bb9d007aac202d1eab6fa51153",
+        "249dddaf56117bbfb938441d3e22c4623fd5665a",
+        "69305a556e85f7efa5a1045283655a79ae0b0b91"
+      ],
+      "evidence": [
+        "docs/archive/LOT2-TODAY-03/review.md"
+      ],
+      "id": "LOT2-TODAY-03",
+      "merge": "1901dc6241709ddf1da32a1980d7e136398d7f4f",
+      "resolutions": [],
+      "reviewer": "gemini-reviewer-lot2",
+      "tip": "69305a556e85f7efa5a1045283655a79ae0b0b91",
+      "writer": "codex-integrator-lot2-8d07"
+    },
+    {
+      "base": "0945380d35ee07289f60221afee5e2ef6c7f0b30",
+      "branch": "ci/lot2-collection",
+      "claim": "699761532407",
+      "commits": [
+        "fccc561e692406b968bf7e25e9493585a7c77bca",
+        "d4f5900c7ab3665edcd46b17041fd9d96a194885",
+        "02e5a7d58246a43621d8489f1fca7c30392d3cb6",
+        "a900d9c8334af7f49644d83380e45dccdee0370c",
+        "0cfd5c126c9ff824dffcc2ac71951e4970961aa1"
+      ],
+      "evidence": [
+        "docs/archive/LOT2-COLLECTION-04/review.md"
+      ],
+      "id": "LOT2-COLLECTION-04",
+      "merge": "b33cebbab900f64e1f65c7983ca6618ff234cb94",
+      "resolutions": [],
+      "reviewer": "gemini-reviewer-lot2",
+      "tip": "0cfd5c126c9ff824dffcc2ac71951e4970961aa1",
+      "writer": "codex-integrator-lot2-8d07"
+    }
+  ],
+  "summary": "Improve mobile layouts, search recovery and overview metrics",
+  "version": 1
+}
