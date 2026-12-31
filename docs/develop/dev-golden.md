@@ -18,8 +18,9 @@ synthetic Golden `smoke` dataset unless an operator explicitly selects `PROFILE=
 2. Run `make dev-golden-status` from primary main. Check that the source, project `florabase`,
    database revision, durable attachment volume and loopback frontend are the expected DEV
    resources. Resolve a reported pending operation before proceeding.
-3. Choose the authorized operation. An empty, migrated DEV collection with its owner and default
-   settings can use `make dev-golden-init CONFIRM_DEV_GOLDEN=initialize-florabase-dev`.
+3. Choose the authorized operation. An empty, migrated DEV collection with its owner and only
+   default properties (or only the verified conversion provenance described below) can use
+   `make dev-golden-init CONFIRM_DEV_GOLDEN=initialize-florabase-dev`.
    An occupied DEV collection (including an earlier Golden `comprehensive` baseline) requires
    explicit replacement:
    `make dev-golden-reset CONFIRM_DEV_GOLDEN=replace-florabase-dev`.
@@ -37,21 +38,50 @@ synthetic Golden `smoke` dataset unless an operator explicitly selects `PROFILE=
 
 The commands use the workstation Docker socket and exact primary DEV resources, including
 `florabase_postgres_data`, `florabase_attachment_data` and `florabase_internal`. They refuse
-foreign source mounts, network and volume consumers, nonstandard PostgreSQL database settings,
-and incompatible code or database revisions. The maintenance transaction holds the regular DEV
-lifecycle lock and one shared heavy capacity slot (see [worktrees and agents](workflow/worktrees-and-agents.md)). It stops the identified DEV services and starts
-the exact PostgreSQL image on the validated volume without a network or published port. Keep
-direct Docker and PostgreSQL maintenance idle while using these cooperative commands.
+foreign source mounts, network and volume consumers, nonstandard PostgreSQL database properties,
+role-level setting overrides, unexpected database-level settings, and incompatible code or
+database revisions. The maintenance transaction holds the regular DEV lifecycle lock and one
+shared heavy capacity slot (see [worktrees and agents](workflow/worktrees-and-agents.md)). It
+stops the identified DEV services and starts the exact PostgreSQL image on the validated volume
+without a network or published port. Keep direct Docker and PostgreSQL maintenance idle while
+using these cooperative commands.
+
+Golden recognizes a pristine DEV volume by its `19/docker` layout and absence of conversion
+artifacts and settings. A retained `18` tree, upgrade directory, partial target or unexpected
+volume entry prevents classification as pristine. DEV uses the official PostgreSQL image and has
+no production installation marker.
+
+For converted DEV, Golden checks the private `upgrade-18-to-19/completed.env` against the
+running PG19 system identifier and the retained `18/docker` system identifier, clean shutdown
+state and latest checkpoint. The source check uses the locally available PG18 image pinned in
+`release/inputs.json` with a read-only volume and networking disabled. Keep that image available
+alongside the retained source and dump. Golden requires the single all-roles setting
+`florabase.converted_from = '18:<original system identifier>'` on `florabase`, effective in a
+fresh connection. Replacement and restore reapply the recorded setting before restoring media.
+
+The record names a private custom archive `florabase-pg18-<UTC stamp>.dump` or, on a filename
+collision, `florabase-pg18-<UTC stamp>-<PG19 system identifier>.dump`. Golden checks the
+timestamp, reads the table of contents and streams the archive through `pg_restore` without
+applying it. It checks the archive date, database name, PG18 source, PG19 dump tool and Alembic
+table data. The historical completion record contains no dump hash. These checks detect missing,
+unreadable and inconsistent artifacts. A substituted archive with matching metadata can still
+pass. Removing every trace of conversion can also leave a layout indistinguishable from pristine.
 
 ## Backup and recovery
 
 Verified pre-change snapshots are kept under
 `$(git rev-parse --git-common-dir)/info/florabase-dev-golden/<backup-id>/`. Keep `before.json` and
-the entire `before/` directory together. The manifest binds the dump, original media archive and
-Golden ledger to the local cluster and storage identities. These private files include the owner
-hash and session records. Use private storage if copying them for retention. The backup covers
-the supported single-owner DEV database and local attachment originals. Thumbnail derivatives
-regenerate from the originals.
+the entire `before/` directory together. The manifest binds the dump, original media archive,
+Golden ledger and conversion provenance to the local cluster and storage identities. The backup
+directory also contains `conversion.json` with either the verified `18:<system identifier>` origin
+or `null` for a pristine cluster. These private files include the owner hash and session records.
+Use private storage if copying them for retention. The backup covers the supported single-owner DEV
+database and local attachment originals. Thumbnail derivatives regenerate from the originals.
+
+Archived backups created before conversion provenance tracking remain restorable on pristine
+clusters. On a converted cluster they are refused with guidance: keep the legacy backup, but create
+a fresh DEV Golden backup from the current converted cluster before relying on archived restore.
+Archived restores also refuse a recorded provenance that differs from the current cluster.
 
 An interrupted operation leaves `pending.json` in the same parent directory. Keep the primary
 checkout and DEV containers at that operation's source and revision. Use:
@@ -60,16 +90,24 @@ checkout and DEV containers at that operation's source and revision. Use:
 make dev-golden-reset RECOVER=1 CONFIRM_DEV_GOLDEN=recover-florabase-dev
 ```
 
-If replacement began, recovery restores the pre-change pair and verifies the resulting database,
-originals and ledger by taking and loading another pair before starting DEV. If replacement had
-already passed validation, recovery resumes startup. If replacement never began, recovery
-restarts the preserved services. If identity or checksum validation refuses, retain the journal,
-the backup directory and Docker diagnostics for investigation.
+Recovery rejects duplicate JSON keys, including nested keys. It checks the journal against
+source, containers, storage, schema and the physical cluster. When a verified backup exists,
+it checks `before.json`, the artifact hashes and conversion metadata against the journal.
+Preflight can precede backup creation. Recovery at that point checks the preserved database
+before restarting it. Startup after replacement requires a verified pair and a matching
+effective setting on converted DEV.
+
+During replacement the database may be absent or newly created without its setting. Recovery
+checks the retained conversion evidence and restores the pre-change pair, reapplies provenance
+and verifies the database, originals and ledger by capturing and loading another pair before
+starting DEV. A legacy pending operation requires pristine provenance. If validation refuses,
+retain the pending journal, backup directory and Docker diagnostics for investigation.
 
 To return to a verified pair after a completed cutover, use the printed backup ID and the same
 DEV cluster, volumes and schema. This takes another verified pair of the current DEV before
-restoring the selected one. Archived restores retain the current private owner credentials and
-invalidate sessions from the archive:
+restoring the selected one. The archived backup's recorded conversion provenance must match the
+current cluster. Archived restores retain the current private owner credentials and invalidate
+sessions from the archive:
 
 ```bash
 make dev-golden-reset RECOVER=1 BACKUP=<backup-id> CONFIRM_DEV_GOLDEN=recover-florabase-dev
