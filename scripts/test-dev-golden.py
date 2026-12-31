@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """Fast DEV Golden command and ownership regressions. No Docker writes."""
 
+import json
 import os
+import subprocess
 import tempfile
 import unittest
 from contextlib import nullcontext
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock, patch
 
 import dev_golden as golden
 import workflow_environment as workflow
+from dev_golden_snapshot import ARTIFACTS, checksums, sha256
 from workflow_environment import WorkflowError
 
 
@@ -172,6 +176,322 @@ class DevGoldenTests(unittest.TestCase):
                 for action in ("recover", "verify", "status"):
                     with self.assertRaises(WorkflowError):
                         golden.optional_inputs(action)
+
+    def test_conversion_origin_and_completion_record(self) -> None:
+        valid = (
+            b"OLD_MAJOR=18\n"
+            b"OLD_SYSTEM_ID=1234567890123456789\n"
+            b"OLD_CHECKPOINT=0/12345678\n"
+            b"NEW_MAJOR=19\n"
+            b"NEW_SYSTEM_ID=9876543210987654321\n"
+            b"DUMP_FILE=florabase-pg18-20261231T000000Z-9876543210987654321.dump\n"
+            b"CONVERTED_AT=2026-12-31T00:00:00Z\n"
+        )
+        self.assertEqual(
+            golden.parse_conversion_origin("18:1234567890123456789"),
+            "18:1234567890123456789",
+        )
+        record = golden.parse_completion_record(valid)
+        self.assertEqual(record["OLD_SYSTEM_ID"], "1234567890123456789")
+        self.assertEqual(record["NEW_MAJOR"], "19")
+
+        for value in (
+            "19:123",
+            "18:0",
+            "18:0123",
+            "18:",
+            "18:abc",
+            "18:123456789012345678901",
+            None,
+            18,
+        ):
+            with self.subTest(origin=value), self.assertRaises(WorkflowError):
+                golden.parse_conversion_origin(value)
+
+        self.assertEqual(
+            golden.parse_completion_record(valid.replace(b"-9876543210987654321.dump", b".dump"))[
+                "NEW_MAJOR"
+            ],
+            "19",
+        )
+        bad_records = (
+            valid.replace(b"-9876543210987654321.dump", b"-888.dump"),
+            valid.replace(b"20261231T000000Z", b"x"),
+            valid.replace(b"20261231T000000Z", b"20260229T000000Z"),
+            valid.replace(b"20261231T000000Z", b"20261231T000001Z"),
+            valid.replace(b"0/12345678", b"FFFFFFFFF/FFFFFFFFF"),
+            valid.replace(b"0/12345678", b"0/123456789"),
+            valid.replace(b"OLD_MAJOR=18", b"OLD_MAJOR=17"),
+            valid.replace(b"NEW_MAJOR=19", b"NEW_MAJOR=20"),
+            valid.replace(b"OLD_CHECKPOINT=0/12345678", b"OLD_CHECKPOINT=bad"),
+            valid.replace(
+                b"CONVERTED_AT=2026-12-31T00:00:00Z", b"CONVERTED_AT=2026-13-31T00:00:00Z"
+            ),
+            valid.replace(b"DUMP_FILE=", b"DUMP_FILE=../"),
+            valid.replace(
+                b"NEW_SYSTEM_ID=9876543210987654321", b"NEW_SYSTEM_ID=1234567890123456789"
+            ),
+            valid.replace(
+                b"OLD_SYSTEM_ID=1234567890123456789", b"OLD_SYSTEM_ID=01234567890123456789"
+            ),
+            valid + b"EXTRA=value\n",
+            valid + b"OLD_MAJOR=18\n",
+            valid.replace(b"\n", b"\r\n"),
+            valid.rstrip(b"\n"),
+            valid + b"\xff",
+        )
+        for raw in bad_records:
+            with self.subTest(raw=raw[:40]), self.assertRaises(WorkflowError):
+                golden.parse_completion_record(raw)
+
+    def test_pg_settings_allow_only_one_verified_conversion_row(self) -> None:
+        def row(database: str, role: str, config: list[str]) -> str:
+            return json.dumps([{"database": database, "role": role, "config": config}])
+
+        self.assertIsNone(golden.validate_pg_settings("[]"))
+        self.assertEqual(
+            golden.validate_pg_settings(
+                row("florabase", "", ["florabase.converted_from=18:1234567890123456789"])
+            ),
+            "18:1234567890123456789",
+        )
+        bad = (
+            row("florabase", "florabase", ["florabase.converted_from=18:1234567890123456789"]),
+            row("florabase", "", ["work_mem=4MB"]),
+            row(
+                "florabase",
+                "",
+                [
+                    "florabase.converted_from=18:1234567890123456789",
+                    "work_mem=4MB",
+                ],
+            ),
+            row("postgres", "", ["florabase.converted_from=18:1234567890123456789"]),
+            row("florabase", "", ["florabase.converted_from=19:1234567890123456789"]),
+            row("florabase", "", ["florabase.converted_from=18:0123"]),
+            json.dumps(
+                [
+                    {
+                        "database": "florabase",
+                        "role": "",
+                        "config": ["florabase.converted_from=18:1"],
+                    },
+                    {
+                        "database": "florabase",
+                        "role": "",
+                        "config": ["florabase.converted_from=18:2"],
+                    },
+                ]
+            ),
+            "not-json",
+            '[{"database":"postgres","database":"florabase","role":"","config":["florabase.converted_from=18:1"]}]',
+            json.dumps({"database": "florabase"}),
+        )
+        for raw in bad:
+            with self.subTest(raw=raw[:50]), self.assertRaises(WorkflowError):
+                golden.validate_pg_settings(raw)
+
+    def test_conversion_file_and_backup_manifest_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / golden.CONVERSION_FILE
+            path.write_text(json.dumps({"version": 1, "converted_from": None}), encoding="utf-8")
+            self.assertIsNone(golden.read_conversion_file(path))
+            path.write_text(
+                json.dumps({"version": 1, "converted_from": "18:1234567890123456789"}),
+                encoding="utf-8",
+            )
+            self.assertEqual(golden.read_conversion_file(path), "18:1234567890123456789")
+            checksum = sha256(path)
+            self.assertEqual(
+                golden.recorded_snapshot_provenance(
+                    root,
+                    {"conversion": "18:1234567890123456789", "conversion_sha256": checksum},
+                ),
+                ("18:1234567890123456789", False),
+            )
+            resource = root / "legacy"
+            resource.mkdir()
+            self.assertEqual(
+                golden.recorded_snapshot_provenance(resource, {}),
+                (None, True),
+            )
+            (resource / golden.CONVERSION_FILE).write_text("{}", encoding="utf-8")
+            with self.assertRaises(WorkflowError):
+                golden.recorded_snapshot_provenance(resource, {})
+            for recorded in (
+                {"conversion": "18:1234567890123456789"},
+                {"conversion_sha256": checksum},
+                {"conversion": "18:1234567890123456789", "conversion_sha256": "0" * 64},
+            ):
+                with self.subTest(recorded=recorded), self.assertRaises(WorkflowError):
+                    golden.recorded_snapshot_provenance(root, recorded)
+            for invalid in (
+                {"version": 2, "converted_from": None},
+                {"version": True, "converted_from": None},
+                {"version": 1, "converted_from": "19:123"},
+                {"version": 1, "converted_from": None, "extra": 1},
+                {"version": 1},
+            ):
+                path.write_text(json.dumps(invalid), encoding="utf-8")
+                with self.subTest(invalid=invalid), self.assertRaises(WorkflowError):
+                    golden.read_conversion_file(path)
+            path.write_text("not-json", encoding="utf-8")
+            with self.assertRaises(WorkflowError):
+                golden.read_conversion_file(path)
+            path.unlink()
+            link = root / "link.json"
+            link.symlink_to(root / "missing.json")
+            with self.assertRaises(WorkflowError):
+                golden.read_conversion_file(link)
+
+    def test_duplicate_keys_at_all_levels(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / golden.CONVERSION_FILE
+            for raw in (
+                '{"version":1,"converted_from":"18:123","converted_from":null}',
+                '{"backup":{"collection.dump":"a","collection.dump":"b"}}',
+                '{"resources":{"postgres_data":{"Name":"a","Name":"b"}}}',
+                '{"phase":"replace","phase":"start"}',
+            ):
+                path.write_text(raw)
+                with self.subTest(raw=raw), self.assertRaisesRegex(WorkflowError, "Duplicate"):
+                    golden.read_metadata(path)
+            path.write_text('{"version":1,"converted_from":"18:123","converted_from":null}')
+            with self.assertRaisesRegex(WorkflowError, "Duplicate"):
+                golden.read_conversion_file(path)
+
+    def test_recovery_checks_all_phases_before_restart_or_restore(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target: Any = object.__new__(golden.DevGolden)
+            target.env = Mock(project="synthetic", source=root)
+            target.env.repo.git.return_value = "b" * 40
+            target.head = "schema"
+            target.resources = {"network": "fixture"}
+            target.pending = root / "pending.json"
+            target.env.dev_containers.return_value = {
+                name: {"Id": "c" * 64, "Image": "test", "State": {"Running": True}}
+                for name in golden.REQUIRED_SERVICES
+            }
+            target.helpers = Mock(return_value={})
+            target.validate = Mock()
+            target.remove_helpers = Mock()
+            target.revision = Mock(return_value=target.head)
+            target.read_provenance = Mock(return_value="18:1")
+            target.restore = Mock()
+            token = "a" * 32
+            operation = root / token
+            operation.mkdir()
+            journal = {
+                "token": token,
+                "source": str(root),
+                "project": target.project,
+                "head": target.head,
+                "source_sha": "b" * 40,
+                "resources": target.resources,
+                "system_id": "2",
+                "conversion": "18:1",
+                "phase": "preflight",
+                "containers": {name: "c" * 64 for name in golden.REQUIRED_SERVICES},
+            }
+
+            def refused(record: dict[str, Any]) -> None:
+                target.pending.write_text(json.dumps(record))
+                saved = target.pending.read_bytes()
+                with self.assertRaises(WorkflowError):
+                    target.recover()
+                self.assertEqual(target.pending.read_bytes(), saved)
+                target.env.compose.assert_not_called()
+                target.restore.assert_not_called()
+
+            refused({**journal, "phase": "start"})
+            refused({**journal, "conversion": "18:3"})
+            refused({**journal, "conversion_sha256": "bad"})
+            refused({key: value for key, value in journal.items() if key != "conversion"})
+            target.pending.write_text(json.dumps(journal))
+            target.recover()
+            target.env.compose.assert_called_once()
+            target.env.compose.reset_mock()
+            backup = operation / "before"
+            backup.mkdir()
+            for name in ARTIFACTS:
+                (backup / name).write_bytes(b"")
+            metadata = backup / golden.CONVERSION_FILE
+            metadata.write_text('{"version":1,"converted_from":"18:1"}')
+            manifest = operation / "before.json"
+            journal.update(backup=checksums(backup), conversion_sha256=sha256(metadata))
+            for phase in ("preflight", "replace", "start"):
+                with self.subTest(phase=phase):
+                    record = {**journal, "phase": phase}
+                    manifest.write_text(json.dumps({**journal, "conversion": None}))
+                    refused(record)
+                    manifest.write_text(json.dumps(journal))
+                    refused({**record, "conversion_sha256": "bad"})
+                    refused({**record, "backup": {}})
+                    refused({key: value for key, value in record.items() if key != "system_id"})
+                    refused({key: value for key, value in record.items() if key != "conversion"})
+                    refused({**record, "conversion": "18:3"})
+                    refused({**record, "system_id": "3"})
+                    manifest.write_text(json.dumps({**journal, "backup": {}}))
+                    refused(record)
+                    manifest.write_text(json.dumps(journal))
+                    (backup / ARTIFACTS[0]).write_bytes(b"tampered")
+                    refused(record)
+                    (backup / ARTIFACTS[0]).write_bytes(b"")
+            target.read_provenance.return_value = "18:3"
+            refused({**journal, "phase": "start"})
+            target.read_provenance.return_value = "18:1"
+            target.pending.write_text(json.dumps({**journal, "phase": "start"}))
+            target.recover()
+            target.env.compose.assert_called_once()
+
+    def test_replacement_between_drop_and_create_uses_maintenance_database(self) -> None:
+        target = object.__new__(golden.DevGolden)
+        with (
+            patch.object(target, "system_id", return_value="2"),
+            patch.object(target, "cluster_provenance", return_value="18:1"),
+            patch.object(target, "scalar", side_effect=["[]", "0"]) as scalar,
+        ):
+            self.assertEqual(target.read_provenance("fixture", "2", replacing=True), "18:1")
+            self.assertEqual(scalar.call_count, 2)
+            for call in scalar.call_args_list:
+                self.assertEqual(call.kwargs["database"], "postgres")
+            scalar.side_effect = ["[]"]
+            with self.assertRaises(WorkflowError):
+                target.read_provenance("fixture", "2")
+            scalar.side_effect = [
+                '[{"database":"florabase","role":"","config":["florabase.converted_from=18:3"]}]'
+            ]
+            with self.assertRaises(WorkflowError):
+                target.read_provenance("fixture", "2", replacing=True)
+
+    def test_source_control_must_match_clean_shutdown(self) -> None:
+        target = object.__new__(golden.DevGolden)
+        target.env = Mock(source=Path.cwd(), project="synthetic")
+        record = {"OLD_SYSTEM_ID": "123", "OLD_CHECKPOINT": "0/ABC"}
+        control = (
+            b"pg_control version number: 1800\nDatabase system identifier: 123\n"
+            b"Database cluster state: shut down\nLatest checkpoint location: 0/ABC\n"
+        )
+        with patch.object(subprocess, "run") as run:
+            run.return_value = Mock(stdout=control, stderr=b"", returncode=0)
+            target.verify_source(record)
+            self.assertIn("--network", run.call_args.args[0])
+            self.assertIn("--read-only", run.call_args.args[0])
+            for bad in (
+                control.replace(b"123", b"456"),
+                control.replace(b"ABC", b"DEF"),
+                control.replace(b"shut down", b"in production"),
+                b"",
+            ):
+                run.return_value.stdout = bad
+                with self.assertRaises(WorkflowError):
+                    target.verify_source(record)
+            run.return_value.stdout = control
+            run.return_value.stderr = b"warning"
+            with self.assertRaises(WorkflowError):
+                target.verify_source(record)
 
     def test_foreign_volume_or_network_use_refused(self) -> None:
         for kind in ("network", "volume"):

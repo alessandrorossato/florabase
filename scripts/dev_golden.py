@@ -7,13 +7,14 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -55,11 +56,231 @@ CONFIRMATIONS = {
 HELPER_LABEL = "io.florabase.dev-golden.operation"
 PROJECT_LABEL = "com.docker.compose.project"
 REQUIRED_SERVICES = {"db", "backend", "frontend", "dev-state-init"}
+UPGRADE_DIR = f"{PG_MOUNT}/upgrade-18-to-19"
+COMPLETION_RECORD = f"{UPGRADE_DIR}/completed.env"
+SOURCE_DIR = "/".join((PG_MOUNT, "18", "docker"))
+CONVERSION_FILE = "conversion.json"
+CONVERSION_VERSION = 1
+COMPLETION_KEYS = frozenset(
+    {
+        "OLD_MAJOR",
+        "OLD_SYSTEM_ID",
+        "OLD_CHECKPOINT",
+        "NEW_MAJOR",
+        "NEW_SYSTEM_ID",
+        "DUMP_FILE",
+        "CONVERTED_AT",
+    }
+)
+PG_SETTINGS_QUERY = """
+SELECT COALESCE(
+    json_agg(
+        json_build_object(
+            'database', COALESCE(d.datname, ''),
+            'role', COALESCE(r.rolname, ''),
+            'config', s.setconfig
+        )
+    ),
+    '[]'::json
+)::text
+FROM pg_db_role_setting s
+LEFT JOIN pg_database d ON d.oid = s.setdatabase
+LEFT JOIN pg_roles r ON r.oid = s.setrole
+"""
 
 
 def require(condition: Any, message: str) -> None:
     if not condition:
         raise WorkflowError(message)
+
+
+def validate_system_id(value: Any, *, label: str) -> str:
+    require(isinstance(value, str), f"{label} is malformed")
+    assert isinstance(value, str)
+    require(
+        re.fullmatch(r"[1-9][0-9]{0,19}", value) is not None and int(value) <= 2**64 - 1,
+        f"{label} is malformed",
+    )
+    return value
+
+
+def parse_conversion_origin(value: Any, *, label: str = "DEV conversion provenance") -> str:
+    require(isinstance(value, str), f"{label} must be 18:<system identifier>")
+    assert isinstance(value, str)
+    match = re.fullmatch(r"18:([1-9][0-9]{0,19})", value)
+    require(
+        match is not None and int(match.group(1)) <= 2**64 - 1,
+        f"{label} must be 18:<system identifier>",
+    )
+    return value
+
+
+def parse_completion_record(raw: bytes) -> dict[str, str]:
+    try:
+        text = raw.decode("ascii")
+    except UnicodeDecodeError:
+        raise WorkflowError("DEV PostgreSQL conversion record is malformed") from None
+    require(
+        text.endswith("\n") and "\r" not in text and "\x00" not in text,
+        "DEV PostgreSQL conversion record is malformed",
+    )
+    values: dict[str, str] = {}
+    for line in text[:-1].split("\n"):
+        key, separator, value = line.partition("=")
+        require(
+            separator == "="
+            and re.fullmatch(r"[A-Z_]+", key) is not None
+            and key not in values
+            and bool(value)
+            and not any(ord(ch) < 32 or ch == "\x7f" for ch in value),
+            "DEV PostgreSQL conversion record is malformed",
+        )
+        values[key] = value
+    require(set(values) == COMPLETION_KEYS, "DEV PostgreSQL conversion record is malformed")
+    require(
+        values["OLD_MAJOR"] == "18" and values["NEW_MAJOR"] == "19",
+        "DEV PostgreSQL conversion record is malformed",
+    )
+    validate_system_id(values["OLD_SYSTEM_ID"], label="Conversion record source cluster identifier")
+    validate_system_id(values["NEW_SYSTEM_ID"], label="Conversion record target cluster identifier")
+    require(
+        values["OLD_SYSTEM_ID"] != values["NEW_SYSTEM_ID"],
+        "DEV PostgreSQL conversion record is malformed",
+    )
+    require(
+        re.fullmatch(r"[0-9A-F]{1,8}/[0-9A-F]{1,8}", values["OLD_CHECKPOINT"]) is not None,
+        "DEV PostgreSQL conversion record is malformed",
+    )
+    dump = re.fullmatch(
+        r"florabase-pg18-([0-9]{8}T[0-9]{6}Z)(?:-([0-9]+))?\.dump", values["DUMP_FILE"]
+    )
+    require(
+        dump and dump[2] in (None, values["NEW_SYSTEM_ID"]),
+        "DEV PostgreSQL conversion record is malformed",
+    )
+    assert dump is not None
+    converted_at = values["CONVERTED_AT"]
+    require(
+        re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", converted_at)
+        is not None,
+        "DEV PostgreSQL conversion record is malformed",
+    )
+    try:
+        stamp = datetime.strptime(dump[1], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+        converted = datetime.fromisoformat(converted_at)
+        require(stamp <= converted, "DEV PostgreSQL conversion record is malformed")
+    except ValueError:
+        raise WorkflowError("DEV PostgreSQL conversion record is malformed") from None
+    return values
+
+
+def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        require(key not in result, "Duplicate key in DEV Golden JSON")
+        result[key] = value
+    return result
+
+
+def read_metadata(path: Path) -> dict[str, Any]:
+    require(not path.is_symlink() and path.is_file(), "Missing or untrusted DEV Golden metadata")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    except OSError, ValueError, RecursionError:
+        raise WorkflowError("Malformed DEV Golden metadata") from None
+    require(isinstance(value, dict), "Malformed DEV Golden metadata")
+    assert isinstance(value, dict)
+    return value
+
+
+def validate_pg_settings(raw: str) -> str | None:
+    try:
+        rows: Any = json.loads(raw, object_pairs_hook=unique_object)
+    except ValueError:
+        raise WorkflowError("Could not inspect DEV PostgreSQL database settings") from None
+    require(isinstance(rows, list), "DEV PostgreSQL database settings are malformed")
+    if not rows:
+        return None
+    for row in rows:
+        require(
+            isinstance(row, dict)
+            and set(row) == {"database", "role", "config"}
+            and isinstance(row["database"], str)
+            and isinstance(row["role"], str)
+            and isinstance(row["config"], list)
+            and all(isinstance(item, str) for item in row["config"]),
+            "DEV PostgreSQL database settings are malformed",
+        )
+    require(
+        all(row["role"] == "" for row in rows),
+        "DEV database has role-level PostgreSQL setting overrides",
+    )
+    require(
+        all(row["database"] == TARGET for row in rows),
+        "DEV database has unexpected PostgreSQL settings on another database",
+    )
+    require(
+        len(rows) == 1,
+        "DEV database has unexpected or ambiguous database-level PostgreSQL settings",
+    )
+    config = rows[0]["config"]
+    require(
+        len(config) == 1,
+        "DEV database has unexpected or ambiguous database-level PostgreSQL settings",
+    )
+    key, separator, value = config[0].partition("=")
+    require(
+        separator == "=" and key == "florabase.converted_from",
+        "DEV database has unexpected database-level PostgreSQL settings",
+    )
+    return parse_conversion_origin(value, label="DEV conversion provenance setting")
+
+
+def read_conversion_file(path: Path) -> str | None:
+    payload = read_metadata(path)
+    require(
+        isinstance(payload, dict)
+        and set(payload) == {"version", "converted_from"}
+        and type(payload["version"]) is int
+        and payload["version"] == CONVERSION_VERSION,
+        "DEV Golden conversion metadata is malformed",
+    )
+    converted = payload["converted_from"]
+    if converted is None:
+        return None
+    return parse_conversion_origin(converted, label="Saved DEV conversion provenance")
+
+
+def recorded_snapshot_provenance(
+    directory: Path, recorded: dict[str, Any]
+) -> tuple[str | None, bool]:
+    has_conversion = "conversion" in recorded
+    has_checksum = "conversion_sha256" in recorded
+    require(
+        has_conversion == has_checksum,
+        "DEV Golden backup manifest has incomplete conversion metadata",
+    )
+    conversion_path = directory / CONVERSION_FILE
+    if not has_conversion:
+        require(
+            not conversion_path.exists() and not conversion_path.is_symlink(),
+            "DEV Golden backup contains unbound conversion metadata",
+        )
+        return None, True
+    conversion = recorded["conversion"]
+    if conversion is not None:
+        conversion = parse_conversion_origin(conversion, label="Recorded DEV conversion provenance")
+    checksum = recorded["conversion_sha256"]
+    require(
+        isinstance(checksum, str) and re.fullmatch(r"[0-9a-f]{64}", checksum) is not None,
+        "DEV Golden backup manifest has malformed conversion provenance checksum",
+    )
+    actual = read_conversion_file(conversion_path)
+    require(
+        actual == conversion and sha256(conversion_path) == checksum,
+        "DEV Golden backup conversion metadata differs from its manifest",
+    )
+    return conversion, False
 
 
 def settings(container: dict[str, Any]) -> dict[str, str]:
@@ -338,6 +559,210 @@ class DevGolden:
         require(value.isdigit(), "Could not prove DEV PostgreSQL cluster identity")
         return value
 
+    def completion_record(self, container: str) -> bytes | None:
+        # The DEV upgrader mounts the volume one level deeper than the official server.
+        # Only the normal PG19 layout can be pristine. Include hidden and dangling entries.
+        script = f"""
+root={PG_MOUNT}
+d={UPGRADE_DIR}
+p={COMPLETION_RECORD}
+trusted_dir() {{ [ ! -L "$1" ] && [ -d "$1" ]; }}
+private() {{ [ "$(stat -c %u "$1")" = "$(stat -c %u {PGDATA})" ] &&
+    [ "$(stat -c %a "$1")" = "$2" ]; }}
+trusted_dir "$root/19" && trusted_dir {PGDATA} || exit 1
+[ "$(cat {PGDATA}/PG_VERSION)" = 19 ] || exit 1
+for entry in "$root"/* "$root"/.[!.]* "$root"/..?* "$root"/19/* "$root"/19/.[!.]* "$root"/19/..?*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    case "$entry" in
+        "$root/19"|{PGDATA}|"$root/18"|"$d") ;;
+        *) exit 1 ;;
+    esac
+done
+if [ ! -e "$d" ] && [ ! -L "$d" ] && [ ! -e "$root/18" ] && [ ! -L "$root/18" ]; then
+    printf 'PRISTINE\\n'
+    exit 0
+fi
+trusted_dir "$d" && private "$d" 700 || exit 1
+[ ! -L "$p" ] && [ -f "$p" ] && private "$p" 600 || exit 1
+for entry in "$d"/*.partial "$d"/in-progress.dump; do
+    [ ! -e "$entry" ] && [ ! -L "$entry" ] || exit 1
+done
+printf 'PRESENT\\n'
+cat "$p"
+"""
+        try:
+            output = command(["docker", "exec", container, "sh", "-ec", script])
+        except WorkflowError:
+            raise WorkflowError(
+                "DEV PostgreSQL layout or conversion record is incomplete or untrusted"
+            ) from None
+        if output == b"PRISTINE\n":
+            return None
+        require(output.startswith(b"PRESENT\n"), "DEV PostgreSQL conversion record is untrusted")
+        return output[len(b"PRESENT\n") :]
+
+    def verify_source(self, record: dict[str, str]) -> None:
+        # PG19 reports PG18 control data as untrustworthy. Use the same pinned major
+        # as the converter, without starting the retained cluster or pulling an image.
+        inputs = read_metadata(self.env.source / "release" / "inputs.json")
+        image = inputs["postgresql"]["converter"]["reference"]
+        volume = self.volume("postgres_data")
+        script = f"""
+for path in {PG_MOUNT}/18 {SOURCE_DIR} {SOURCE_DIR}/global; do
+    [ ! -L "$path" ] && [ -d "$path" ] || exit 1
+done
+for path in {SOURCE_DIR}/PG_VERSION {SOURCE_DIR}/global/pg_control; do
+    [ ! -L "$path" ] && [ -f "$path" ] || exit 1
+done
+[ "$(cat {SOURCE_DIR}/PG_VERSION)" = 18 ] || exit 1
+[ ! -e {SOURCE_DIR}/postmaster.pid ] && [ ! -L {SOURCE_DIR}/postmaster.pid ] || exit 1
+exec pg_controldata {SOURCE_DIR}
+"""
+        result = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--pull=never",
+                "--network",
+                "none",
+                "--read-only",
+                "--user",
+                "postgres",
+                "--mount",
+                f"type=volume,source={volume},target={PG_MOUNT},readonly",
+                "--entrypoint",
+                "sh",
+                image,
+                "-ec",
+                script,
+            ],
+            capture_output=True,
+            check=False,
+        )
+        require(
+            result.returncode == 0 and not result.stderr,
+            "Cannot verify retained PostgreSQL 18 control data with the pinned local image",
+        )
+        fields = dict(
+            line.split(":", 1) for line in result.stdout.decode().splitlines() if ":" in line
+        )
+        expected = {
+            "pg_control version number": "1800",
+            "Database system identifier": record["OLD_SYSTEM_ID"],
+            "Database cluster state": "shut down",
+            "Latest checkpoint location": record["OLD_CHECKPOINT"],
+        }
+        require(
+            all(fields.get(key, "").strip() == value for key, value in expected.items()),
+            "Retained PostgreSQL 18 identity, shutdown state or checkpoint differs from conversion record",
+        )
+
+    def verify_dump(self, container: str, record: dict[str, str]) -> None:
+        dump = f"{UPGRADE_DIR}/{record['DUMP_FILE']}"
+        script = f"""
+p={dump}
+[ ! -L "$p" ] && [ -f "$p" ] && [ -s "$p" ] || exit 1
+[ "$(stat -c %u "$p")" = "$(stat -c %u {PGDATA})" ] && [ "$(stat -c %a "$p")" = 600 ] || exit 1
+export TZ=UTC LC_ALL=C
+pg_restore --list "$p"
+pg_restore --exit-on-error --file=/dev/null "$p"
+"""
+        try:
+            toc = command(["docker", "exec", container, "sh", "-ec", script]).decode()
+        except WorkflowError, UnicodeDecodeError:
+            raise WorkflowError(
+                "DEV PostgreSQL conversion dump is missing, untrusted or unreadable"
+            ) from None
+        stamp = record["DUMP_FILE"].split("-")[2].split(".")[0]
+        started = datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+        created = re.search(r"^; Archive created at ([0-9-]+ [0-9:]+)", toc, re.MULTILINE)
+        require(
+            created
+            and started
+            <= datetime.fromisoformat(created[1]).replace(tzinfo=UTC)
+            <= datetime.fromisoformat(record["CONVERTED_AT"])
+            and re.search(r"^; +dbname: florabase$", toc, re.MULTILINE)
+            and re.search(r"^; +Format: CUSTOM$", toc, re.MULTILINE)
+            and re.search(r"^; +Dumped from database version: 18\.", toc, re.MULTILINE)
+            and re.search(r"^; +Dumped by pg_dump version: 19\.", toc, re.MULTILINE)
+            and re.search(r"^\d+; .* TABLE DATA public alembic_version ", toc, re.MULTILINE),
+            "DEV PostgreSQL conversion dump differs from the recorded conversion",
+        )
+
+    def cluster_provenance(self, container: str, system_id: str) -> str | None:
+        raw = self.completion_record(container)
+        if raw is None:
+            return None
+        record = parse_completion_record(raw)
+        require(
+            record["NEW_SYSTEM_ID"] == system_id,
+            "DEV PostgreSQL conversion record belongs to another cluster",
+        )
+        self.verify_source(record)
+        self.verify_dump(container, record)
+        return parse_conversion_origin(
+            f"18:{record['OLD_SYSTEM_ID']}", label="Conversion record provenance"
+        )
+
+    def read_provenance(
+        self, container: str, expected_system_id: str | None = None, *, replacing: bool = False
+    ) -> str | None:
+        system_id = self.system_id(container)
+        if expected_system_id is not None:
+            require(system_id == expected_system_id, "DEV PostgreSQL cluster identity changed")
+        # pg_db_role_setting is cluster-wide and the target may have just been dropped.
+        settings_origin = validate_pg_settings(
+            self.scalar(container, PG_SETTINGS_QUERY, database="postgres")
+        )
+        cluster_origin = self.cluster_provenance(container, system_id)
+        if replacing and settings_origin is None:
+            # A crash can leave no database, or a fresh database before ALTER DATABASE.
+            if (
+                self.scalar(
+                    container,
+                    "SELECT count(*) FROM pg_database WHERE datname = 'florabase'",
+                    database="postgres",
+                )
+                == "0"
+            ):
+                return cluster_origin
+        elif settings_origin != cluster_origin:
+            if cluster_origin is None:
+                raise WorkflowError(
+                    "DEV database has conversion provenance but this PostgreSQL cluster "
+                    "has no verified conversion record"
+                )
+            raise WorkflowError(
+                "this converted PostgreSQL cluster requires matching DEV database provenance; "
+                "refusing ambiguous state"
+            )
+        fresh = self.scalar(
+            container,
+            "SELECT COALESCE(current_setting('florabase.converted_from', true), '')",
+        )
+        require(
+            fresh == (settings_origin or ""),
+            "DEV conversion provenance is not effective in a fresh connection",
+        )
+        return cluster_origin
+
+    def write_provenance(self, container: str, origin: str | None) -> None:
+        if origin is None:
+            return
+        origin = parse_conversion_origin(origin)
+        self.database(
+            container,
+            "psql",
+            "-X",
+            "-d",
+            "postgres",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-c",
+            f"ALTER DATABASE {TARGET} SET florabase.converted_from = '{origin}'",
+        )
+
     def revision(self, container: str) -> str:
         return self.scalar(container, "SELECT version_num FROM alembic_version")
 
@@ -481,6 +906,7 @@ class DevGolden:
 
     def capture(self, container: str, directory: Path, token: str) -> None:
         directory.mkdir(mode=0o700)
+        origin = self.read_provenance(container)
         self.database(
             container,
             "pg_dump",
@@ -493,10 +919,34 @@ class DevGolden:
         )
         self.media("archive", token=token, destination=directory / ARTIFACTS[1])
         self.media("read-ledger", token=token, destination=directory / LEDGER)
+        atomic_json(
+            directory / CONVERSION_FILE,
+            {"version": CONVERSION_VERSION, "converted_from": origin},
+        )
         sync_directory(directory)
         sync_directory(directory.parent)
 
-    def restore(self, container: str, directory: Path, token: str) -> None:
+    def restore(
+        self,
+        container: str,
+        directory: Path,
+        token: str,
+        *,
+        system_id: str,
+        conversion: str | None,
+    ) -> None:
+        if conversion is not None:
+            conversion = parse_conversion_origin(conversion)
+        transaction = read_metadata(self.pending)
+        require(
+            transaction.get("phase") == "replace"
+            and transaction.get("token") == token
+            and transaction.get("system_id") == system_id,
+            "Replacement journal changed",
+        )
+        self.validate_pending(transaction)
+        self.check_cluster(container, transaction)
+        require(transaction.get("conversion") == conversion, "Replacement provenance changed")
         self.database(container, "dropdb", "--if-exists", TARGET)
         self.database(container, "createdb", "--template=template0", TARGET)
         self.database(
@@ -508,6 +958,11 @@ class DevGolden:
             "--no-owner",
             "--no-privileges",
             source=directory / ARTIFACTS[0],
+        )
+        self.write_provenance(container, conversion)
+        require(
+            self.read_provenance(container, system_id) == conversion,
+            "Restored DEV conversion provenance differs from the verified backup",
         )
         self.media("restore-media", token=token, source=directory / ARTIFACTS[1])
         self.media("write-ledger", token=token, source=directory / LEDGER)
@@ -557,7 +1012,7 @@ class DevGolden:
             ]
         )
         if raw.strip():
-            ledger = json.loads(raw)
+            ledger = json.loads(raw, object_pairs_hook=unique_object)
             print(
                 json.dumps(
                     {
@@ -592,7 +1047,9 @@ class DevGolden:
                 return 4
             with isolated_stage(self.env.source) as stage:
                 stage.load(snapshot)
-                report = json.loads(stage.helper("verify-promoted"))
+                report = json.loads(
+                    stage.helper("verify-promoted"), object_pairs_hook=unique_object
+                )
                 print(json.dumps(report, sort_keys=True))
                 return {
                     "baseline-verified": 0,
@@ -605,17 +1062,148 @@ class DevGolden:
         transaction["phase"] = phase
         atomic_json(self.pending, transaction)
 
+    def validate_manifest(self, recorded: dict[str, Any], token: str) -> Path:
+        operation = self.pending.parent / token
+        backup = operation / "before"
+        require(
+            not operation.is_symlink() and not backup.is_symlink(),
+            "DEV Golden backup paths must not be links",
+        )
+        self.validate_identity(recorded, token, pending=False)
+        digests = recorded.get("backup")
+        require(
+            isinstance(digests, dict)
+            and set(digests) == set(ARTIFACTS)
+            and all(
+                isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value)
+                for value in digests.values()
+            ),
+            "Malformed DEV Golden backup checksums",
+        )
+        for name in ARTIFACTS:
+            path = backup / name
+            require(
+                path.is_file() and not path.is_symlink(), "Missing or untrusted backup artifact"
+            )
+        require(digests == checksums(backup), "DEV Golden backup checksum changed")
+        recorded_snapshot_provenance(backup, recorded)
+        if (backup / LEDGER).stat().st_size:
+            read_metadata(backup / LEDGER)
+        return backup
+
+    def validate_identity(self, record: dict[str, Any], token: str, *, pending: bool) -> None:
+        required = {
+            "token",
+            "source",
+            "project",
+            "head",
+            "source_sha",
+            "system_id",
+            "resources",
+            "containers",
+            "phase",
+        }
+        optional = {"conversion", "conversion_sha256", "backup"}
+        require(
+            required <= record.keys() <= required | optional,
+            "Missing or unexpected DEV Golden transaction fields",
+        )
+        validate_system_id(record["system_id"], label="Recorded DEV cluster identifier")
+        require(
+            record["token"] == token
+            and re.fullmatch(r"[0-9a-f]{32}", token)
+            and record["source"] == str(self.env.source)
+            and record["project"] == self.project
+            and record["head"] == self.head
+            and record["resources"] == self.resources
+            and isinstance(record["source_sha"], str)
+            and re.fullmatch(r"[0-9a-f]{40}", record["source_sha"])
+            and isinstance(record["containers"], dict)
+            and record["containers"].keys() == REQUIRED_SERVICES
+            and all(
+                isinstance(item, str) and re.fullmatch(r"[0-9a-f]{64}", item)
+                for item in record["containers"].values()
+            ),
+            "DEV Golden transaction identity differs or is malformed",
+        )
+        if pending:
+            require(
+                record["phase"] in ("preflight", "replace", "start")
+                and record["source_sha"] == self.env.repo.git("rev-parse", "HEAD")
+                and record["containers"]
+                == {name: self.service(name) for name in REQUIRED_SERVICES},
+                "Pending operation phase, source or DEV Docker identities changed",
+            )
+        else:
+            require(record["phase"] == "preflight", "Invalid DEV Golden backup phase")
+
+    def validate_pending(self, transaction: dict[str, Any]) -> Path | None:
+        require(read_metadata(self.pending) == transaction, "DEV Golden journal changed")
+        token = transaction["token"]
+        require(
+            isinstance(token, str) and re.fullmatch(r"[0-9a-f]{32}", token),
+            "Invalid DEV Golden operation token",
+        )
+        self.validate_identity(transaction, token, pending=True)
+        operation = self.pending.parent / token
+        require(operation.is_dir() and not operation.is_symlink(), "Missing or untrusted operation")
+        manifest = operation / "before.json"
+        if "backup" not in transaction:
+            require(
+                transaction["phase"] == "preflight" and "conversion_sha256" not in transaction,
+                "Pending operation lacks a verified backup",
+            )
+            if transaction.get("conversion") is not None:
+                parse_conversion_origin(transaction["conversion"])
+            if not manifest.exists() and not manifest.is_symlink():
+                return None
+        recorded = read_metadata(manifest)
+        backup = self.validate_manifest(recorded, token)
+        if "backup" not in transaction:
+            # A crash can occur after writing before.json but before binding its hashes.
+            expected = {
+                key: value
+                for key, value in recorded.items()
+                if key not in {"backup", "conversion_sha256"}
+            }
+            require(transaction == expected, "Preflight journal differs from verified backup")
+        else:
+            require(
+                recorded == {**transaction, "phase": "preflight"},
+                "Pending journal differs from verified backup",
+            )
+        return backup
+
+    def check_cluster(self, container: str, transaction: dict[str, Any]) -> None:
+        replacing = transaction["phase"] == "replace"
+        origin = self.read_provenance(container, transaction["system_id"], replacing=replacing)
+        require(
+            origin == transaction.get("conversion"),
+            "Pending DEV Golden conversion provenance differs from the PostgreSQL cluster",
+        )
+        if not replacing:
+            require(
+                self.revision(container) == self.head, "Pending DEV schema differs from code head"
+            )
+
     def restart(self, transaction: dict[str, Any]) -> None:
         require(not self.helpers(transaction["token"]), "DEV Golden helper still exists")
         self.validate()
-        self.write_journal(transaction, "start")
+        self.validate_pending(transaction)
+        if self.services["db"]["State"]["Running"]:
+            self.check_cluster(self.service("db"), transaction)
+        else:
+            with self.offline_db(transaction) as offline:
+                self.check_cluster(offline, transaction)
+        if "backup" in transaction:
+            self.write_journal(transaction, "start")
         start = time.monotonic()
         self.env.compose("start", "--wait", "--wait-timeout", "180", "db", "backend", "frontend")
         self.pending.unlink()
         sync_directory(self.pending.parent)
         print(f"DEV healthy after {time.monotonic() - start:.1f}s at {self.env.url}")
 
-    def require_current(self) -> None:
+    def require_current(self) -> str | None:
         self.validate()
         self.require_online()
         identity = self.env.repo.identity()
@@ -634,7 +1222,6 @@ class DevGolden:
             SELECT current_db.datdba = current_user::regrole
                 AND current_db.datacl IS NULL AND current_db.datconnlimit = -1
                 AND current_db.datallowconn AND NOT current_db.datistemplate
-                AND NOT EXISTS (SELECT FROM pg_db_role_setting WHERE setdatabase = current_db.oid)
                 AND shobj_description(current_db.oid, 'pg_database') IS NULL
                 AND (current_db.encoding, current_db.datlocprovider, current_db.datcollate,
                      current_db.datctype, current_db.datlocale, current_db.dattablespace)
@@ -645,7 +1232,8 @@ class DevGolden:
             WHERE current_db.datname = current_database() AND standard_db.datname = 'template0'
         """,
         )
-        require(standard == "t", "DEV database has nonstandard database-level settings")
+        require(standard == "t", "DEV database has nonstandard properties")
+        return self.read_provenance(db)
 
     @contextmanager
     def maintenance(self) -> Iterator[tuple[str, Path, dict[str, Any]]]:
@@ -653,7 +1241,7 @@ class DevGolden:
             not self.pending.exists(),
             "DEV Golden recovery is pending; use dev-golden-reset RECOVER=1",
         )
-        self.require_current()
+        provenance = self.require_current()
         token = uuid.uuid4().hex
         self.pending.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         sync_directory(self.pending.parent.parent)
@@ -665,6 +1253,7 @@ class DevGolden:
             "source": str(self.env.source),
             "project": self.project,
             "system_id": self.system_id(self.service("db")),
+            "conversion": provenance,
             "resources": self.resources,
             "containers": {name: self.service(name) for name in REQUIRED_SERVICES},
             "head": self.head,
@@ -675,6 +1264,8 @@ class DevGolden:
             self.env.stop_dev()
             with self.offline_db(transaction) as offline:
                 yield offline, operation, transaction
+            if transaction["phase"] == "replace":
+                self.write_journal(transaction, "start")
             self.restart(transaction)
         except BaseException:
             if transaction["phase"] == "preflight":
@@ -686,9 +1277,15 @@ class DevGolden:
     ) -> Path:
         backup = operation / "before"
         self.capture(offline, backup, transaction["token"])
+        require(
+            read_conversion_file(backup / CONVERSION_FILE) == transaction["conversion"],
+            "Captured conversion provenance differs from the DEV transaction",
+        )
         stage.load(backup)
         transaction["backup"] = checksums(backup)
+        transaction["conversion_sha256"] = sha256(backup / CONVERSION_FILE)
         atomic_json(operation / "before.json", transaction)
+        self.write_journal(transaction, "preflight")
         print(f"Verified recovery snapshot {operation.name}: {backup}", flush=True)
         return backup
 
@@ -743,9 +1340,20 @@ class DevGolden:
                         checksums(backup) == transaction["backup"],
                         "Backup checksum changed",
                     )
-                    self.restore(offline, promoted, token)
+                    self.restore(
+                        offline,
+                        promoted,
+                        token,
+                        system_id=transaction["system_id"],
+                        conversion=transaction["conversion"],
+                    )
                     captured = scratch / "after"
                     self.capture(offline, captured, token)
+                    require(
+                        read_conversion_file(captured / CONVERSION_FILE)
+                        == transaction["conversion"],
+                        "Promoted DEV lost verified conversion provenance",
+                    )
                     stage.load(captured)
                     report = check_snapshot(stage, credentials)
                     require(
@@ -754,13 +1362,32 @@ class DevGolden:
                     )
                     print(json.dumps(report, sort_keys=True), flush=True)
 
-    def restore_checked(self, stage: Stage, offline: str, backup: Path, token: str) -> None:
+    def restore_checked(
+        self,
+        stage: Stage,
+        offline: str,
+        backup: Path,
+        token: str,
+        *,
+        system_id: str,
+        conversion: str | None,
+    ) -> None:
         stage.load(backup)
         database_identity = stage.database_identity()
-        self.restore(offline, backup, token)
+        self.restore(
+            offline,
+            backup,
+            token,
+            system_id=system_id,
+            conversion=conversion,
+        )
         with tempfile.TemporaryDirectory(prefix="florabase-dev-golden-recovery-") as temp:
             restored = Path(temp) / "restored"
             self.capture(offline, restored, token)
+            require(
+                read_conversion_file(restored / CONVERSION_FILE) == conversion,
+                "Recovered DEV conversion provenance differs from the verified backup",
+            )
             stage.load(restored)
             require(
                 self.revision(offline) == self.head
@@ -773,35 +1400,57 @@ class DevGolden:
     def restore_backup(self, token: str) -> None:
         require(re.fullmatch(r"[0-9a-f]{32}", token), "Invalid DEV Golden backup ID")
         require(not self.pending.exists(), "Recover the pending DEV Golden operation first")
-        self.require_current()
-        operation = self.pending.parent / token
-        backup = operation / "before"
-        recorded = json.loads((operation / "before.json").read_text())
+        current_provenance = self.require_current()
+        operation_path = self.pending.parent / token
+        recorded = read_metadata(operation_path / "before.json")
+        backup = self.validate_manifest(recorded, token)
         require(
-            recorded["token"] == token
-            and recorded["source"] == str(self.env.source)
-            and recorded["project"] == self.project
-            and recorded["head"] == self.head
-            and recorded["resources"] == self.resources
-            and recorded["system_id"] == self.system_id(self.service("db"))
-            and recorded["backup"] == checksums(backup),
-            "Backup identity or pair checksum differs from this DEV installation",
+            recorded["system_id"] == self.system_id(self.service("db")),
+            "Backup belongs to another PostgreSQL cluster",
         )
+        archived_provenance, legacy = recorded_snapshot_provenance(backup, recorded)
+        if legacy:
+            require(
+                current_provenance is None,
+                "Archived DEV Golden backup predates conversion provenance tracking and cannot "
+                "safely restore this converted PostgreSQL cluster; keep the backup and create a "
+                "fresh DEV Golden backup from the current cluster",
+            )
+        else:
+            require(
+                archived_provenance == current_provenance,
+                "Archived DEV Golden backup conversion provenance differs from this DEV cluster",
+            )
         with (
             isolated_stage(self.env.source) as stage,
             tempfile.TemporaryDirectory(prefix="florabase-dev-golden-archived-") as temporary,
         ):
             stage.load(backup)
             with self.maintenance() as (offline, operation, transaction):
+                require(
+                    transaction["conversion"] == current_provenance,
+                    "DEV conversion provenance changed during maintenance",
+                )
                 self.verified_backup(stage, offline, operation, transaction)
                 credentials = stage.helper("owner-export")
-                require(checksums(backup) == recorded["backup"], "Backup checksum changed")
+                require(
+                    read_metadata(operation_path / "before.json") == recorded,
+                    "Archived DEV Golden manifest changed",
+                )
+                self.validate_manifest(recorded, token)
                 stage.load(backup)
                 stage.helper("owner-import", data=credentials)
                 selected = Path(temporary) / "selected"
                 stage.export(selected)
                 self.write_journal(transaction, "replace")
-                self.restore_checked(stage, offline, selected, transaction["token"])
+                self.restore_checked(
+                    stage,
+                    offline,
+                    selected,
+                    transaction["token"],
+                    system_id=transaction["system_id"],
+                    conversion=transaction["conversion"],
+                )
                 require(
                     stage.helper("owner-export") == credentials,
                     "Restored DEV owner profile differs",
@@ -809,43 +1458,37 @@ class DevGolden:
         print(f"Restored verified DEV backup {token}")
 
     def recover(self) -> None:
-        require(self.pending.is_file(), "No pending DEV Golden operation")
-        transaction = json.loads(self.pending.read_text())
+        transaction = read_metadata(self.pending)
         token = transaction["token"]
         require(
-            transaction["source"] == str(self.env.source)
-            and transaction["project"] == self.project
-            and transaction["head"] == self.head
-            and transaction["source_sha"] == self.env.repo.git("rev-parse", "HEAD")
-            and transaction["phase"] in {"preflight", "replace", "start"},
-            "Pending operation belongs to another source, project or code head",
+            isinstance(token, str) and re.fullmatch(r"[0-9a-f]{32}", token),
+            "Invalid pending DEV Golden operation token",
         )
         self.services = self.env.dev_containers(self.env.containers())
         self.images = {name: item["Image"] for name, item in self.services.items()}
         helpers = self.helpers(token)
         self.validate(helpers=set(helpers.values()))
-        require(
-            self.resources == transaction["resources"]
-            and transaction["containers"]
-            == {name: self.service(name) for name in REQUIRED_SERVICES},
-            "DEV Docker identities changed during the operation",
-        )
+        backup = self.validate_pending(transaction)
         if transaction["phase"] == "replace":
             require(
                 all(not item["State"]["Running"] for item in self.services.values()),
                 "DEV writers are running during incomplete replacement; recovery refused",
             )
-            backup = self.pending.parent / token / "before"
-            require(
-                checksums(backup) == transaction["backup"],
-                "Recovery snapshot checksum changed",
-            )
+            assert backup is not None
             self.remove_helpers(token)
             with isolated_stage(self.env.source) as stage:
-                stage.load(backup)
                 with self.offline_db(transaction) as offline:
-                    self.restore_checked(stage, offline, backup, token)
+                    self.check_cluster(offline, transaction)
+                    self.restore_checked(
+                        stage,
+                        offline,
+                        backup,
+                        token,
+                        system_id=transaction["system_id"],
+                        conversion=transaction.get("conversion"),
+                    )
             print(f"Recovered previous DEV collection from {backup}", flush=True)
+            self.write_journal(transaction, "start")
         else:
             self.remove_helpers(token)
         self.restart(transaction)
