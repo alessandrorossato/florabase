@@ -8,12 +8,15 @@ const t = getT(componentsCatalog);
 export function DirectoryResults({
   count,
   total,
+  hideTotal = false,
   loadedOnly = false,
   actions,
   pagination,
 }: {
   count: number;
   total?: number;
+  /** Omit the "· N total" suffix when the API only supplies a filtered match count. */
+  hideTotal?: boolean;
   loadedOnly?: boolean;
   actions?: ReactNode;
   pagination?: {
@@ -61,10 +64,12 @@ export function DirectoryResults({
             count,
             strong: (chunks) => <strong>{chunks}</strong>,
           })}
-          <span className="directory-pagination-total">
-            {" "}
-            {t("directoryResults.total", { value: String(total ?? count) })}
-          </span>
+          {!hideTotal && (
+            <span className="directory-pagination-total">
+              {" "}
+              {t("directoryResults.total", { value: String(total ?? count) })}
+            </span>
+          )}
         </p>
         <div className="directory-pagination-controls">
           <label className="directory-pagination-size">

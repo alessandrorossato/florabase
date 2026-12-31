@@ -13,12 +13,14 @@ import { AuthContext, type AuthContextValue } from "../auth/context";
 import * as capabilities from "../mobile/capabilities";
 import { OfflineReading } from "../shell/OfflineReading";
 import { acquireTestAuth } from "../test/auth";
+import { createMediaQueryList } from "../test/mediaQuery";
 import { DashboardOverview, DashboardScreen } from "./DashboardScreen";
 import { emptyOverview, journalFixture } from "./dashboardFixtures";
 import type { DashboardResponse } from "./api";
 import { clearDashboardCache } from "./api";
 import { ApiError } from "../auth/api";
 import { currentRecordScope, recordChoiceUsage } from "../record/storage";
+import * as scheduleApi from "../schedule/api";
 import type { Activity } from "../schedule/api";
 import { localDay } from "../schedule/state";
 
@@ -634,4 +636,179 @@ test("a revisit paints the last summary at once and a failed quiet re-read keeps
   });
   expect(screen.getByRole("link", { name: "Plants: 1" })).toBeInTheDocument();
   expect(screen.queryByText(/could not load Today/i)).toBeNull();
+});
+
+test("places due-today work before a 35-item overdue backlog, caps due-today rows at three, and puts the 5-KPI summary before work on desktop and phone", async () => {
+  const withBacklog: DashboardResponse = {
+    ...withOnePlant,
+    overview: {
+      ...withOnePlant.overview,
+      today: "2026-10-11",
+      overdue: 35,
+      due_today: 1,
+      next_seven_days: 0,
+      overdue_items: [
+        activity("oldest", "2026-09-01"),
+        activity("recent-overdue", "2026-10-10"),
+      ],
+      due_today_items: [activity("due-now", "2026-10-11")],
+      next_seven_days_items: [],
+    },
+  };
+  get.mockResolvedValue(withBacklog);
+  mountOverview(<DashboardScreen />);
+
+  const todayRegion = await screen.findByRole("region", {
+    name: "Due today 1",
+  });
+  const overdueRegion = screen.getByRole("region", {
+    name: "Overdue 2 earliest of 35",
+  });
+  expect(
+    todayRegion.compareDocumentPosition(overdueRegion) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    within(overdueRegion).getByText("Oldest: 40 days overdue"),
+  ).toBeVisible();
+  expect(
+    within(overdueRegion).getByRole("link", {
+      name: "Overdue: all 35 in Schedule",
+    }),
+  ).toHaveAttribute("href", "#/schedule?window=overdue");
+
+  const searchGroup = screen.getByRole("group", { name: "Collection search" });
+  const strip = screen.getByRole("region", { name: "Collection snapshot" });
+  const workPanel = screen.getByRole("region", { name: "Next work" });
+  expect(within(strip).getAllByRole("link")).toHaveLength(5);
+  expect(
+    searchGroup.compareDocumentPosition(strip) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    strip.compareDocumentPosition(workPanel) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  cleanup();
+
+  // Phone breakpoint (<= 48rem): natural DOM order also places the 5-KPI summary after title/search and before Next work.
+  const matchMediaSpy = vi
+    .spyOn(window, "matchMedia")
+    .mockImplementation((query: string) =>
+      createMediaQueryList(query, query === "(max-width: 48rem)"),
+    );
+  try {
+    get.mockResolvedValue(withBacklog);
+    mountOverview(<DashboardScreen />);
+    const phoneStrip = await screen.findByRole("region", {
+      name: "Collection snapshot",
+    });
+    const phoneSearch = screen.getByRole("group", {
+      name: "Collection search",
+    });
+    const phoneWork = screen.getByRole("region", { name: "Next work" });
+    expect(within(phoneStrip).getAllByRole("link")).toHaveLength(5);
+    expect(
+      phoneSearch.compareDocumentPosition(phoneStrip) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      phoneStrip.compareDocumentPosition(phoneWork) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const phoneToday = screen.getByRole("region", { name: "Due today 1" });
+    const phoneOverdue = screen.getByRole("region", {
+      name: "Overdue 2 earliest of 35",
+    });
+    expect(
+      phoneToday.compareDocumentPosition(phoneOverdue) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // On phones the Due today row omits duplicated date/status text while keeping Complete;
+    // Overdue rows still show their due date and relative age.
+    const phoneDueRow = within(phoneToday).getByRole("listitem");
+    expect(within(phoneDueRow).queryByText("2026-10-11")).toBeNull();
+    expect(within(phoneDueRow).queryByText("Due today")).toBeNull();
+    const completeBtn = within(phoneDueRow).getByRole("button", {
+      name: "Complete Work due-now",
+    });
+    expect(completeBtn).toBeVisible();
+    expect(within(phoneOverdue).getByText("2026-09-01")).toBeVisible();
+    expect(within(phoneOverdue).getByText("40 days overdue")).toBeVisible();
+
+    // Mobile section order keeps Record before To review (aligned with desktop and MOBILE-UX-001).
+    const phoneRecord = screen.getByRole("region", { name: "Record" });
+    const phoneReview = screen.getByRole("region", { name: "To review" });
+    expect(
+      phoneWork.compareDocumentPosition(phoneRecord) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      phoneRecord.compareDocumentPosition(phoneReview) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Focus handling with ConfirmDialog / TaskDialog: Cancel returns to Complete;
+    // confirmed completion moves focus to the Next work heading after dialog unmount.
+    const user = userEvent.setup();
+    vi.spyOn(scheduleApi, "transitionActivity").mockResolvedValue({
+      ...withBacklog.overview.due_today_items[0],
+      status: "completed",
+      version: 2,
+    });
+    await user.click(completeBtn);
+    const cancelDialog = screen.getByRole("dialog", {
+      name: "Complete scheduled activity?",
+    });
+    await user.click(
+      within(cancelDialog).getByRole("button", { name: "Cancel" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(completeBtn).toHaveFocus();
+
+    await user.click(completeBtn);
+    const confirmDialog = screen.getByRole("dialog", {
+      name: "Complete scheduled activity?",
+    });
+    await user.click(
+      within(confirmDialog).getByRole("button", { name: "Mark complete" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.getByRole("heading", { name: "Next work" })).toHaveFocus();
+  } finally {
+    matchMediaSpy.mockRestore();
+  }
+  cleanup();
+
+  // Many due today: caps at 3 rows and links to all 5 in Schedule.
+  get.mockResolvedValue({
+    ...withOnePlant,
+    overview: {
+      ...withOnePlant.overview,
+      today: "2026-10-11",
+      overdue: 0,
+      due_today: 5,
+      next_seven_days: 0,
+      due_today_items: [
+        activity("d1", "2026-10-11"),
+        activity("d2", "2026-10-11"),
+        activity("d3", "2026-10-11"),
+        activity("d4", "2026-10-11"),
+        activity("d5", "2026-10-11"),
+      ],
+    },
+  });
+  mountOverview();
+  const cappedToday = await screen.findByRole("region", {
+    name: "Due today 3 earliest of 5",
+  });
+  expect(within(cappedToday).getAllByRole("listitem")).toHaveLength(3);
+  expect(
+    within(cappedToday).getByRole("link", {
+      name: "Due today: all 5 in Schedule",
+    }),
+  ).toHaveAttribute("href", "#/schedule?window=today");
 });

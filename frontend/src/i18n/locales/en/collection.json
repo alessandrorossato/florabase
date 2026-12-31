@@ -33,6 +33,7 @@
   "dashboardScreen.nothingIsOverdueDueToday": "Nothing is overdue, due today or due in the next 7 days. Later planned work is in Schedule.",
   "dashboardScreen.nothingPlanned": "Nothing planned",
   "dashboardScreen.nothingToReview": "Nothing to review.",
+  "dashboardScreen.oldestOverdue": "Oldest: {age}",
   "dashboardScreen.openHistory": "See everything",
   "dashboardScreen.openJournal": "Open Journal",
   "dashboardScreen.openSchedule": "Open Schedule",
