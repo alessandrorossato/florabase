@@ -2,6 +2,23 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md), and milestones before the `v0.1.0-beta.19` release preparation are in [archive/progress/v0.1.0-beta.19.md](archive/progress/v0.1.0-beta.19.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-31 — Backend runtime SQLite pin `3.54.1-r2`
+
+- Alpine `v3.25/main` metadata (`x86_64` and `aarch64`, updated `2026-12-30 16:46 UTC`) no longer
+  offers `sqlite-libs=3.54.1-r1`: the pinned base still carries `3.54.1-r0`, and `3.54.1-r2` is the
+  only repository version. Alpine commit `eb623da3` keeps the `r1` `CVE-2026-119586` fix and adds
+  the `CVE-2026-154739` and `CVE-2026-154740` FTS5 fixes. The runtime pin in `backend/Dockerfile`
+  moves to `sqlite-libs=3.54.1-r2`; the `busybox`, `busybox-binsh`, `ssl_client` and
+  `postgresql19-client` pins resolve unchanged.
+- Reproduced the old `3.54.1-r1` installation-layer failure and a cold `3.54.1-r2` installation
+  from the pinned base digest on `linux/amd64`; the installed package record reports `3.54.1-r2`,
+  and the Python `sqlite3` in-memory smoke including an FTS5 query passed. `linux/arm64` metadata
+  matches; native arm64 execution is unavailable on the development host and remains with CI.
+- Checks: `make doc-links`, `make test-beta-images`, `make test-beta-runtime`,
+  `make test-arm64-images`, `make test-postgres-version`, `make test-postgres-upgrade-revisions`,
+  `git diff --check`. Canonical `make verify-full` is the required final gate for this
+  infrastructure change. No migration, API change, feature ID or release class change.
+
 ## 2026-12-30 — Batch lot1 · beta.17 migration fixture access
 
 - Fix the AMD64 rehearsal failure in PR #359. The tar data filter ignores directory modes,
