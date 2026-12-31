@@ -85,6 +85,8 @@ const tOffline = getT(offlineActionsCatalog);
 
 /** Today's Record choices at most; useFitSide hides some of them when the height is tight. */
 const TODAY_CHOICE_LIMIT = 6;
+/** Show at most three rows due today before linking to the full filtered Schedule. */
+const DUE_TODAY_MAX_ROWS = 3;
 
 const DEFAULT_TODAY_CHOICE_IDS: readonly RecordChoiceId[] = [
   "sowed",
@@ -248,6 +250,8 @@ export function DashboardOverview() {
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const overdueDescId = useId();
+  const workHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const focusWorkAfterConfirmRef = useRef(false);
   const workBodyRef = useRef<HTMLDivElement | null>(null);
   const recentBodyRef = useRef<HTMLDivElement | null>(null);
   const sideRef = useRef<HTMLDivElement | null>(null);
@@ -299,18 +303,19 @@ export function DashboardOverview() {
     data.next_seven_days === 0 &&
     data.upcoming.length === 0;
 
+  // Put today's work first so overdue backlogs never push due-today items below the fold.
   const windows = [
+    {
+      key: "today",
+      label: t("dashboardScreen.dueTodayPlain"),
+      total: data?.due_today,
+      items: (data?.due_today_items ?? []).slice(0, DUE_TODAY_MAX_ROWS),
+    },
     {
       key: "overdue",
       label: t("dashboardScreen.overdue"),
       total: data?.overdue,
       items: data?.overdue_items ?? [],
-    },
-    {
-      key: "today",
-      label: t("dashboardScreen.dueTodayPlain"),
-      total: data?.due_today,
-      items: data?.due_today_items ?? [],
     },
     {
       key: "next_seven_days",
@@ -387,6 +392,13 @@ export function DashboardOverview() {
   useFitRows(recentBodyRef, desktopFit, recentDepsKey);
   useFitSide(sideRef, desktopFit, sideDepsKey);
 
+  useEffect(() => {
+    if (!confirmComplete && focusWorkAfterConfirmRef.current) {
+      focusWorkAfterConfirmRef.current = false;
+      workHeadingRef.current?.focus();
+    }
+  }, [confirmComplete]);
+
   async function handleConfirmComplete() {
     if (!confirmComplete || completing || (!csrfToken && !saveAction)) return;
     setCompleting(true);
@@ -402,6 +414,7 @@ export function DashboardOverview() {
         );
         if (status === "waiting") {
           lightHaptic();
+          focusWorkAfterConfirmRef.current = true;
           setConfirmComplete(null);
           setWaitingNotice(tOffline("queue.waiting"));
           return;
@@ -414,9 +427,11 @@ export function DashboardOverview() {
           capability,
         );
       lightHaptic();
+      focusWorkAfterConfirmRef.current = true;
       setConfirmComplete(null);
       reload();
     } catch (error: unknown) {
+      focusWorkAfterConfirmRef.current = false;
       if (isExpectedAuthCancellation(error)) return;
       if (error instanceof ApiError && error.status === 401) {
         sessionExpired();
@@ -553,7 +568,9 @@ export function DashboardOverview() {
       aria-labelledby="attention-title"
     >
       <header className="today-panel__header">
-        <h2 id="attention-title">{t("dashboardScreen.nextWork")}</h2>
+        <h2 id="attention-title" ref={workHeadingRef} tabIndex={-1}>
+          {t("dashboardScreen.nextWork")}
+        </h2>
         <a href="#/schedule">
           {data && windowWorkTotal > 0
             ? t("dashboardScreen.allTotalInSchedule", {
@@ -598,6 +615,14 @@ export function DashboardOverview() {
           windows.map(({ key, label, total, items }) => {
             if (items.length === 0) return null;
             const shown = shownWorkCounts[key] ?? items.length;
+            const oldest =
+              key === "overdue"
+                ? items.reduce((earliest, candidate) =>
+                    candidate.due_on < earliest.due_on ? candidate : earliest,
+                  )
+                : null;
+            const oldestAge = oldest ? relativeAge(oldest, data.today) : "";
+            const showAllLink = total !== undefined && shown < total;
             return (
               <section
                 key={key}
@@ -617,113 +642,134 @@ export function DashboardOverview() {
                         : total}
                     </span>
                   </h3>
-                  {total !== undefined && shown < total && (
-                    <a
-                      href={`#/schedule?window=${key}`}
-                      aria-label={t("dashboardScreen.allInSchedule", {
-                        label,
-                        total: String(total),
-                      })}
-                    >
-                      {t("dashboardScreen.allTotalInSchedule", {
-                        total: String(total),
-                      })}
-                    </a>
+                  {(oldestAge || showAllLink) && (
+                    <span className="today-work-group__meta">
+                      {oldestAge && (
+                        <span className="today-work-group__oldest">
+                          {t("dashboardScreen.oldestOverdue", {
+                            age: oldestAge,
+                          })}
+                        </span>
+                      )}
+                      {showAllLink && (
+                        <a
+                          href={`#/schedule?window=${key}`}
+                          aria-label={t("dashboardScreen.allInSchedule", {
+                            label,
+                            total: String(total),
+                          })}
+                        >
+                          {t("dashboardScreen.allTotalInSchedule", {
+                            total: String(total),
+                          })}
+                        </a>
+                      )}
+                    </span>
                   )}
                 </header>
                 <ol className="today-work-list">
-                  {items.map((item) => (
-                    <li key={item.id} data-fit-row="true">
-                      <time dateTime={item.due_on}>{item.due_on}</time>
-                      <div>
-                        <a href={`#/schedule/${item.id}`}>{item.title}</a>
-                        <p>
-                          {item.target ? (
-                            <>
-                              <a href={targetHref(item.target)}>
-                                <ScheduleTargetLabel target={item.target} />
-                              </a>
-                              {` · ${targetLabels[item.target.kind]}`}
-                              {item.target.lifecycle &&
-                                item.target.lifecycle !== "active" &&
-                                ` · ${item.target.lifecycle}`}
-                              {item.target.kind !== "botanical_identity" &&
-                                item.target.scientific_name && (
-                                  <>
-                                    {" · "}
-                                    <i className="scientific-name">
-                                      {item.target.scientific_name}
-                                    </i>
-                                  </>
-                                )}
-                            </>
-                          ) : (
-                            t("dashboardScreen.collectionWideNotTiedTo")
-                          )}
-                          {item.routine && (
-                            <>
-                              {" · "}
-                              <span>{formatRoutineRhythm(item.routine)}</span>
-                            </>
-                          )}
-                        </p>
-                      </div>
-                      {phone &&
-                        canComplete &&
-                        !completions.has(item.id) &&
-                        item.status === "planned" &&
-                        (key === "overdue" || key === "today") && (
-                          <SwipeActions
-                            label={item.title}
-                            actions={[
-                              {
-                                label: tNative("rowActions.complete"),
-                                icon: "check",
-                                onSelect: () => {
-                                  askToComplete(item);
-                                },
-                              },
-                            ]}
-                          />
+                  {items.map((item) => {
+                    // On phones the Due today group header already names today's date/status;
+                    // omit the duplicated row date and badge unless an offline completion status applies.
+                    const omitDuplicateTodayMeta = phone && key === "today";
+                    const hasOfflineCompletion = completions.has(item.id);
+                    return (
+                      <li key={item.id} data-fit-row="true">
+                        {!omitDuplicateTodayMeta && (
+                          <time dateTime={item.due_on}>{item.due_on}</time>
                         )}
-                      <div className="today-work-row__end">
-                        {item.status === "planned" && (
-                          <StatusBadge
-                            attention={
-                              item.overdue && !completions.has(item.id)
-                            }
-                          >
-                            {completions.has(item.id)
-                              ? tOffline(
-                                  completions.get(item.id) === "sent"
-                                    ? "waiting.doneSent"
-                                    : "waiting.done",
-                                )
-                              : relativeAge(item, data.today)}
-                          </StatusBadge>
-                        )}
+                        <div>
+                          <a href={`#/schedule/${item.id}`}>{item.title}</a>
+                          <p>
+                            {item.target ? (
+                              <>
+                                <a href={targetHref(item.target)}>
+                                  <ScheduleTargetLabel target={item.target} />
+                                </a>
+                                {` · ${targetLabels[item.target.kind]}`}
+                                {item.target.lifecycle &&
+                                  item.target.lifecycle !== "active" &&
+                                  ` · ${item.target.lifecycle}`}
+                                {item.target.kind !== "botanical_identity" &&
+                                  item.target.scientific_name && (
+                                    <>
+                                      {" · "}
+                                      <i className="scientific-name">
+                                        {item.target.scientific_name}
+                                      </i>
+                                    </>
+                                  )}
+                              </>
+                            ) : (
+                              t("dashboardScreen.collectionWideNotTiedTo")
+                            )}
+                            {item.routine && (
+                              <>
+                                {" · "}
+                                <span>{formatRoutineRhythm(item.routine)}</span>
+                              </>
+                            )}
+                          </p>
+                        </div>
                         {phone &&
                           canComplete &&
-                          !completions.has(item.id) &&
+                          !hasOfflineCompletion &&
                           item.status === "planned" &&
                           (key === "overdue" || key === "today") && (
-                            <button
-                              type="button"
-                              className="button--secondary today-work__complete"
-                              aria-label={t(
-                                "dashboardScreen.completeActivityAria",
-                                { title: item.title },
-                              )}
-                              onClick={() => {
-                                askToComplete(item);
-                              }}
-                            >
-                              {t("dashboardScreen.complete")}
-                            </button>
+                            <SwipeActions
+                              label={item.title}
+                              actions={[
+                                {
+                                  label: tNative("rowActions.complete"),
+                                  icon: "check",
+                                  onSelect: () => {
+                                    askToComplete(item);
+                                  },
+                                },
+                              ]}
+                            />
                           )}
-                      </div>
-                    </li>
-                  ))}
+                        <div className="today-work-row__end">
+                          {item.status === "planned" &&
+                            (!omitDuplicateTodayMeta ||
+                              hasOfflineCompletion) && (
+                              <StatusBadge
+                                attention={
+                                  item.overdue && !hasOfflineCompletion
+                                }
+                              >
+                                {hasOfflineCompletion
+                                  ? tOffline(
+                                      completions.get(item.id) === "sent"
+                                        ? "waiting.doneSent"
+                                        : "waiting.done",
+                                    )
+                                  : relativeAge(item, data.today)}
+                              </StatusBadge>
+                            )}
+                          {phone &&
+                            canComplete &&
+                            !hasOfflineCompletion &&
+                            item.status === "planned" &&
+                            (key === "overdue" || key === "today") && (
+                              <button
+                                type="button"
+                                className="button--secondary today-work__complete"
+                                aria-label={t(
+                                  "dashboardScreen.completeActivityAria",
+                                  { title: item.title },
+                                )}
+                                onClick={() => {
+                                  askToComplete(item);
+                                }}
+                              >
+                                {t("dashboardScreen.complete")}
+                              </button>
+                            )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ol>
               </section>
             );
@@ -907,8 +953,8 @@ export function DashboardOverview() {
     </section>
   );
 
-  // DOM order is the visual order at every width: on phone (MOBILE-UX-001 slice d), work first,
-  // then pending field captures, then Record grid, then Recent activity and supporting panels.
+  // DOM order is the visual order at every width: five inventory KPIs immediately below
+  // Today's title and search, then offline status and work panels (followed by supporting panels).
   return (
     <div className="today">
       {state.status === "loading" && (
@@ -931,17 +977,17 @@ export function DashboardOverview() {
 
       {phone ? (
         <div className="today-main">
+          {stripSection}
           {isBrandNew ? startPanel : workPanel}
           <OutboxStatusStrip compact />
           {recordPanel}
-          {!isBrandNew && recentPanel}
-          {stripSection}
           {qualityPanel}
+          {!isBrandNew && recentPanel}
         </div>
       ) : (
         <>
-          <OutboxStatusStrip compact />
           {stripSection}
+          <OutboxStatusStrip compact />
           <div
             className={`today-columns${isBrandNew ? " today-columns--start" : ""}`}
           >
@@ -971,11 +1017,15 @@ export function DashboardOverview() {
           pendingLabel={t("dashboardScreen.completing")}
           tone="primary"
           pending={completing}
+          fallbackFocusTo={workHeadingRef}
           onConfirm={() => {
             void handleConfirmComplete();
           }}
           onClose={() => {
-            if (!completing) setConfirmComplete(null);
+            if (!completing) {
+              focusWorkAfterConfirmRef.current = false;
+              setConfirmComplete(null);
+            }
           }}
         />
       )}
