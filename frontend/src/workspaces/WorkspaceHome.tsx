@@ -1,6 +1,6 @@
 import { useCanWrite } from "../auth/useCanWrite";
 import { PageFrame } from "../components/PageFrame";
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import type { ProtectedRequestCapability } from "../auth/api";
 import {
@@ -451,6 +451,7 @@ export function WorkspaceHome({
       )}
     </>
   );
+  const compactCollection = compact && id === "collection";
   const glance = (
     <Glance
       label={
@@ -459,13 +460,14 @@ export function WorkspaceHome({
           : t("workspaceHome.across", { label: workspace?.label ?? "" })
       }
       kpis={glanceKpis(id, counts, more.extras, pending)}
+      collapsibleHints={compactCollection}
     />
   );
   const shared = { counts, extras: more.extras, pending, noConnection };
   return (
     <section
       aria-labelledby={titleId}
-      className={`workspace ui-page workspace-home${compact ? " workspace-home--compact" : ""}`}
+      className={`workspace ui-page workspace-home${compact ? " workspace-home--compact" : ""}${id === "collection" ? " workspace-home--collection" : ""}`}
     >
       <PageFrame
         title={spending ? t("workspaceHome.spending") : workspace?.label}
@@ -483,15 +485,27 @@ export function WorkspaceHome({
         </p>
       )}
       {workspace && compact ? (
-        <>
-          <CompactTiles
-            label={workspace.label}
-            groups={compactGroups(workspace)}
-            {...shared}
-          />
-          {notices}
-          {glance}
-        </>
+        compactCollection ? (
+          <>
+            {notices}
+            {glance}
+            <CompactTiles
+              label={workspace.label}
+              groups={compactGroups(workspace)}
+              {...shared}
+            />
+          </>
+        ) : (
+          <>
+            <CompactTiles
+              label={workspace.label}
+              groups={compactGroups(workspace)}
+              {...shared}
+            />
+            {notices}
+            {glance}
+          </>
+        )
       ) : (
         <>
           {notices}
@@ -508,16 +522,42 @@ export function WorkspaceHome({
 function Glance({
   label,
   kpis,
+  collapsibleHints = false,
 }: {
   label: string;
   kpis: readonly GlanceKpi[];
+  collapsibleHints?: boolean;
 }) {
   const glanceId = useId();
+  const listId = useId();
+  const [showHints, setShowHints] = useState(false);
   if (kpis.length === 0) return null;
+  const hasHints = kpis.some((kpi) => !kpi.pending && Boolean(kpi.hint));
   return (
     <section className="workspace-home__glance" aria-labelledby={glanceId}>
-      <h2 id={glanceId}>{label}</h2>
-      <dl>
+      {collapsibleHints ? (
+        <div className="workspace-home__glance-header">
+          <h2 id={glanceId}>{label}</h2>
+          {hasHints && (
+            <button
+              type="button"
+              className="button--quiet workspace-home__notes-toggle"
+              aria-expanded={showHints}
+              aria-controls={listId}
+              onClick={() => {
+                setShowHints((open) => !open);
+              }}
+            >
+              {showHints
+                ? t("workspaceHome.hideMetricDetails")
+                : t("workspaceHome.metricDetails")}
+            </button>
+          )}
+        </div>
+      ) : (
+        <h2 id={glanceId}>{label}</h2>
+      )}
+      <dl id={listId}>
         {kpis.map((kpi, index) => (
           <div key={kpi.label || index} aria-hidden={!kpi.label || undefined}>
             <dt>
@@ -533,13 +573,14 @@ function Glance({
             </dt>
             <dd>
               <strong>{kpi.pending ? <SkeletonValue /> : kpi.value}</strong>
-              {kpi.pending ? (
-                <Skeleton className="workspace-home__hint">
-                  <SkeletonText />
-                </Skeleton>
-              ) : (
-                kpi.hint && <span>{kpi.hint}</span>
-              )}
+              {kpi.pending
+                ? !collapsibleHints && (
+                    <Skeleton className="workspace-home__hint">
+                      <SkeletonText />
+                    </Skeleton>
+                  )
+                : kpi.hint &&
+                  (!collapsibleHints || showHints) && <span>{kpi.hint}</span>}
             </dd>
           </div>
         ))}
@@ -680,79 +721,113 @@ function SectionTiles({
         },
       ];
   const TileHeading = workspace.groups ? "h3" : "h2";
+  const listClassName =
+    workspace.id === "collection"
+      ? "workspace-home__tiles workspace-home__tiles--collection"
+      : "workspace-home__tiles";
+  const renderTile = (item: Destination) => {
+    const tile = tiles[item.section] ?? {};
+    const action = canWrite ? tile.action : undefined;
+    const { waiting, value } = tileCount(tile, reads);
+    const detail = counts && tile.detail ? tile.detail(counts) : null;
+    const away = noConnection && !opensOffline(item.section);
+    return (
+      <li
+        key={item.section}
+        className={`workspace-home__tile${away ? " workspace-home__away" : ""}`}
+      >
+        <TileHeading>
+          <a href={`#/${item.section}`}>
+            <Icon name={item.icon} />
+            <span>{item.label}</span>
+          </a>
+        </TileHeading>
+        {away && (
+          <p className="workspace-home__count">
+            {t("workspaceHome.needsConnection")}
+          </p>
+        )}
+        {!away && waiting && (
+          <p className="workspace-home__count" aria-hidden="true">
+            <strong>
+              <SkeletonValue />
+            </strong>
+          </p>
+        )}
+        {!away && !waiting && value && (
+          <p className="workspace-home__count">
+            <strong>{value.value}</strong> {value.unit}
+          </p>
+        )}
+        {!away && !waiting && !value && tile.count && !noConnection && (
+          <p className="workspace-home__count">
+            <span className="workspace-home__placeholder">
+              {t("workspaceHome.countUnavailable")}
+            </span>
+          </p>
+        )}
+        <p className="workspace-home__description">
+          {sectionDescriptions[item.section]}
+        </p>
+        {detail && <p className="workspace-home__detail">{detail}</p>}
+        {tile.detail && pending.has("summary") && (
+          <Skeleton className="workspace-home__detail">
+            <SkeletonText />
+          </Skeleton>
+        )}
+        {(tile.links ?? action) && (
+          <p className="workspace-home__links">
+            {tile.links?.map((link) => (
+              <a key={link.href} href={link.href}>
+                {link.label}
+              </a>
+            ))}
+            {action && (
+              <a className="workspace-home__action" href={action.href}>
+                {action.label}
+              </a>
+            )}
+          </p>
+        )}
+      </li>
+    );
+  };
+  if (workspace.id === "collection" && groups.length === 3) {
+    return (
+      <>
+        <TileGroups
+          label={workspace.label}
+          className={listClassName}
+          groups={[groups[0]]}
+        >
+          {renderTile}
+        </TileGroups>
+        <div className="workspace-home__group-pair">
+          <TileGroups
+            label={workspace.label}
+            className={`${listClassName} workspace-home__tiles--pair-2`}
+            groups={[groups[1]]}
+          >
+            {renderTile}
+          </TileGroups>
+          <TileGroups
+            label={workspace.label}
+            className={`${listClassName} workspace-home__tiles--pair-4`}
+            groups={[groups[2]]}
+          >
+            {renderTile}
+          </TileGroups>
+        </div>
+      </>
+    );
+  }
   return (
     <TileGroups
       label={workspace.label}
-      className="workspace-home__tiles"
+      className={listClassName}
       groups={groups}
     >
-      {(item) => {
-        const tile = tiles[item.section] ?? {};
-        const action = canWrite ? tile.action : undefined;
-        const { waiting, value } = tileCount(tile, reads);
-        const detail = counts && tile.detail ? tile.detail(counts) : null;
-        const away = noConnection && !opensOffline(item.section);
-        return (
-          <li
-            key={item.section}
-            className={`workspace-home__tile${away ? " workspace-home__away" : ""}`}
-          >
-            <TileHeading>
-              <a href={`#/${item.section}`}>
-                <Icon name={item.icon} />
-                <span>{item.label}</span>
-              </a>
-            </TileHeading>
-            {away && (
-              <p className="workspace-home__count">
-                {t("workspaceHome.needsConnection")}
-              </p>
-            )}
-            {!away && waiting && (
-              <p className="workspace-home__count" aria-hidden="true">
-                <strong>
-                  <SkeletonValue />
-                </strong>
-              </p>
-            )}
-            {!away && !waiting && value && (
-              <p className="workspace-home__count">
-                <strong>{value.value}</strong> {value.unit}
-              </p>
-            )}
-            {!away && !waiting && !value && tile.count && !noConnection && (
-              <p className="workspace-home__count">
-                <span className="workspace-home__placeholder">
-                  {t("workspaceHome.countUnavailable")}
-                </span>
-              </p>
-            )}
-            <p className="workspace-home__description">
-              {sectionDescriptions[item.section]}
-            </p>
-            {detail && <p className="workspace-home__detail">{detail}</p>}
-            {tile.detail && pending.has("summary") && (
-              <Skeleton className="workspace-home__detail">
-                <SkeletonText />
-              </Skeleton>
-            )}
-            {(tile.links ?? action) && (
-              <p className="workspace-home__links">
-                {tile.links?.map((link) => (
-                  <a key={link.href} href={link.href}>
-                    {link.label}
-                  </a>
-                ))}
-                {action && (
-                  <a className="workspace-home__action" href={action.href}>
-                    {action.label}
-                  </a>
-                )}
-              </p>
-            )}
-          </li>
-        );
-      }}
+      {renderTile}
     </TileGroups>
   );
 }
