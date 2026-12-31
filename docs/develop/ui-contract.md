@@ -351,6 +351,21 @@ Every page of the Settings workspace is built from the parts in `frontend/src/se
 - **Accessibility**: AA contrast, semantic heading order, visible focus (`--focus-ring-width` /
   `--focus-ring-offset`), `>= 44px` touch targets at `<= 48rem` or coarse pointers, no horizontal
   overflow at `360px`, and `prefers-reduced-motion` / `forced-colors` in `@layer utilities`.
+- **Scrolling and viewport rules (`UI-SCROLL-001`)**:
+  - **Desktop (`> 48rem`, height `>= 720px`)**: avoid unnecessary document scrolling; keep headers,
+    tabs, filters and primary buttons visible; when content is longer, scroll one clear area (the
+    list, panel or reading/form body) with no nested scrollports, no sideways document scroll, and
+    no few-pixel spillover. Long reading views (About articles, taxon pages, What's new, licences)
+    and long forms may scroll in one area while keeping Save and Cancel reachable in dialogs.
+  - **Phone (`390×844` and `320×640`)**: vertical document scrolling is normal; avoid sideways
+    document overflow except in dedicated horizontal strips (section tabs, metric strips), remove
+    inner list height caps that trap scrolling inside the page (e.g. `.taxonomy-review-list`),
+    stack narrow command-palette option details below labels (`<= 36rem`), and keep content clear
+    of the fixed header and bottom bar.
+  - **Short windows (`<= 30rem` height) and 200% browser zoom**: allow natural document scrolling
+    and release desktop height caps so nothing is cut off or unreachable; this rule takes
+    precedence over the desktop frame rules above. In fullscreen, keep the Taxonomy review list
+    scrollable inside the viewport, including when the browser denies native fullscreen.
 - **Directories (`final-interaction-correction`, `UI-POLISH-010`)**: normal row activation opens
   dedicated Details (bulk selection selects instead); contextual `Create or record` overflow;
   `LifecycleStatus` owns compact textual chips; no idle Quick Preview column. In gallery view,
@@ -368,9 +383,10 @@ Every page of the Settings workspace is built from the parts in `frontend/src/se
   (`/icons/florabase-192.png`, `28px`, `alt=""`, not a link or button) at the left before the page title,
   followed by Search, Scan and the person button (`#/you`). The mark is vertically centred `8px` from
   the edge while preserving the `52px` header height and `44px` touch targets (desktop keeps the mark
-  in the sidebar only). `WorkspaceHome` puts links before totals up to 75rem and
-  totals first above it, in DOM order. The side panel starts closed from 48.01 to 75rem. The side
-  panel, `#/you` and Settings → Appearance share one System / Light / Dark segmented control; Settings
+  in the sidebar only). Collection puts its summary before the navigation groups at every width.
+  At up to 75rem, Activity and Explore put links before totals. Above 75rem, totals come first.
+  These orders apply to the DOM and the visual layout. The side panel starts closed from 48.01 to
+  75rem. The side panel, `#/you` and Settings → Appearance share one System / Light / Dark segmented control; Settings
   adds the independent Botanical / Herbarium / Mineral palette radios. The side panel shows only the
   control's icons, each with an accessible name and tooltip; the two pages add the words.
 - **Links and labels drawn as buttons** use `button-link button--primary|secondary|quiet`; `button` is

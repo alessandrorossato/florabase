@@ -1579,3 +1579,19 @@ test("UI-POLISH-010: phone header starts with the decorative Florabase mark", ()
   expect(brand?.querySelector(".wb-mobile-title")).not.toBeNull();
   expect(container.querySelector(".wb-mobilebar .wb-person")).not.toBeNull();
 });
+
+test("UI-SCROLL-001: narrow command palette stacks detail under label so action names stay readable", () => {
+  const css = readFileSync("src/shell/workbench.css", "utf8");
+  const narrowBlock =
+    /@media\s*\(max-width:\s*36rem\)\s*\{[\s\S]*?\n {2}\}/.exec(css)?.[0];
+  expect(narrowBlock).toBeDefined();
+  expect(narrowBlock).toMatch(
+    /\.wb-palette\s+\.wb-palette__option\s*\{[^}]*grid-template-columns:\s*1\.25rem\s+minmax\(0,\s*1fr\)/,
+  );
+  expect(narrowBlock).toMatch(
+    /\.wb-palette\s+\.wb-palette__label\s*\{[^}]*white-space:\s*normal/,
+  );
+  expect(narrowBlock).toMatch(
+    /\.wb-palette\s+\.wb-palette__detail\s*\{[^}]*grid-column:\s*2/,
+  );
+});
