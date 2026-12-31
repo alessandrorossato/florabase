@@ -672,6 +672,29 @@ export function MediaScreen({
     </section>
   );
 
+  const hasMediaQuery = Boolean(query.trim());
+  const hasMediaFilters = Boolean(
+    kind || association !== "all" || target || visibility !== "shown",
+  );
+  function clearMediaSearch() {
+    view.replace({
+      ...view.state,
+      q: "",
+    });
+    changeFilters();
+  }
+  function clearAllMediaFilters() {
+    view.replace({
+      ...view.state,
+      q: "",
+      kind: "",
+      association: "all",
+      target: "",
+      visibility: "shown",
+    });
+    changeFilters();
+  }
+
   return (
     <section
       className="media-workspace"
@@ -1264,25 +1287,35 @@ export function MediaScreen({
           {page && (
             <div className="media-directory-layout">
               <div className="media-directory-results">
-                <DirectoryResults
-                  count={page.items.length}
-                  total={page.total}
-                  actions={
-                    visibility === "shown" &&
-                    page.total > 0 &&
-                    page.hiddenTotal > 0 && (
-                      <button
-                        type="button"
-                        className="button--quiet"
-                        onClick={showHidden}
-                      >
-                        {t("mediaScreen.showHiddenPhotos", {
-                          count: page.hiddenTotal,
-                        })}
-                      </button>
-                    )
-                  }
-                />
+                {!(
+                  page.total === 0 &&
+                  !query.trim() &&
+                  !kind &&
+                  association === "all" &&
+                  !target &&
+                  visibility === "shown" &&
+                  page.hiddenTotal === 0
+                ) && (
+                  <DirectoryResults
+                    count={page.items.length}
+                    total={page.total}
+                    actions={
+                      visibility === "shown" &&
+                      page.total > 0 &&
+                      page.hiddenTotal > 0 && (
+                        <button
+                          type="button"
+                          className="button--quiet"
+                          onClick={showHidden}
+                        >
+                          {t("mediaScreen.showHiddenPhotos", {
+                            count: page.hiddenTotal,
+                          })}
+                        </button>
+                      )
+                    }
+                  />
+                )}
                 <MediaGallery
                   items={page.items}
                   byMonth={sort !== "name" && sort !== "name_desc"}
@@ -1301,43 +1334,60 @@ export function MediaScreen({
                   >
                     {t("mediaScreen.allMatchingAreHidden")}
                   </EmptyState>
+                ) : page.total === 0 && hasMediaQuery && hasMediaFilters ? (
+                  <div className="ui-state ui-state--empty">
+                    <p>
+                      {visibility === "hidden"
+                        ? t("mediaScreen.noHiddenPhotos")
+                        : t("mediaScreen.noMediaMatch")}
+                    </p>
+                    <div className="ui-state__actions">
+                      <button
+                        type="button"
+                        className="button--secondary"
+                        onClick={clearMediaSearch}
+                      >
+                        {t("mediaScreen.clearSearch")}
+                      </button>
+                      <button
+                        type="button"
+                        className="button--quiet"
+                        onClick={clearAllMediaFilters}
+                      >
+                        {tComponents("workspaceUI.clearSearchAndFilters")}
+                      </button>
+                    </div>
+                  </div>
                 ) : page.total === 0 ? (
                   <EmptyState
                     action={
-                      query ||
-                      kind ||
-                      association !== "all" ||
-                      target ||
-                      visibility !== "shown"
+                      hasMediaQuery
                         ? {
-                            label: tComponents(
-                              "workspaceUI.clearSearchAndFilters",
-                            ),
-                            onClick: () => {
-                              view.replace({
-                                ...view.state,
-                                q: "",
-                                kind: "",
-                                association: "all",
-                                target: "",
-                                visibility: "shown",
-                              });
-                              changeFilters();
-                            },
+                            label: t("mediaScreen.clearSearch"),
+                            onClick: clearMediaSearch,
                           }
-                        : {
-                            label: t("mediaScreen.addFirstMedia"),
-                            writes: true,
-                            variant: "primary",
-                            onClick: () => {
-                              setEditor("new");
-                            },
-                          }
+                        : hasMediaFilters
+                          ? {
+                              label: tComponents("directoryTools.resetFilters"),
+                              onClick: clearAllMediaFilters,
+                            }
+                          : {
+                              label: t("mediaScreen.addFirstMedia"),
+                              writes: true,
+                              variant: "primary",
+                              onClick: () => {
+                                setEditor("new");
+                              },
+                            }
                     }
                   >
                     {visibility === "hidden"
                       ? t("mediaScreen.noHiddenPhotos")
-                      : t("mediaScreen.noMatchingMediaAddA")}
+                      : hasMediaQuery || hasMediaFilters
+                        ? t("mediaScreen.noMediaMatch")
+                        : canWrite
+                          ? t("mediaScreen.noMatchingMediaAddA")
+                          : t("mediaScreen.noMediaYet")}
                   </EmptyState>
                 ) : null}
                 {page.through < page.total && (
