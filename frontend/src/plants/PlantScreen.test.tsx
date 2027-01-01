@@ -1592,7 +1592,10 @@ test("detail loading, detail failure, authorization, and session expiry are expl
   expect(
     await screen.findByText("Your session expired. Sign in again to continue."),
   ).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+  // The text is in the page just before its dialog opens; only then can its controls be used.
+  expect(
+    await screen.findByRole("button", { name: "Sign in" }),
+  ).toBeInTheDocument();
 });
 
 test("active group extraction is focused, updates exact quantity, opens the Plant, and keeps origin read-only", async () => {

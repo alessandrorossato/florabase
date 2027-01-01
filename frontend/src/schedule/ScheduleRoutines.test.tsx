@@ -597,7 +597,10 @@ describe("RoutinesScreen (#/routines)", () => {
     const row = (
       await screen.findByText("Water", { selector: "strong" })
     ).closest("li");
-    expect(row).toHaveFocus();
+    // The page moves focus to the row just after showing it.
+    await waitFor(() => {
+      expect(row).toHaveFocus();
+    });
     expect(api.listRoutines).toHaveBeenCalledWith(
       expect.objectContaining({ state: undefined }),
       1,

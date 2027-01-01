@@ -415,8 +415,10 @@ describe("a new sowing without a connection", () => {
     sowings = [record(SOWING, "Older tray")];
     window.history.replaceState(null, "", `#/sowings/${SOWING}`);
     await showPage({ offline: true, open: SOWING });
-    fireEvent.click(await screen.findByRole("button", { name: "Actions" }));
-    fireEvent.click(
+    // A real click focuses the button, so the later heading focus cannot close the menu.
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Actions" }));
+    await user.click(
       await screen.findByRole("menuitem", { name: "Record germination" }),
     );
     expect(
