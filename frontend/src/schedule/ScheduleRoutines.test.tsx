@@ -244,6 +244,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.resetAllMocks();
 });
@@ -502,6 +503,8 @@ describe("Schedule beta.20 (schedule-routines enabled)", () => {
   });
 
   test("the week strip and Postpone all count what other pages of the list hold", async () => {
+    // The strip combines the server's day with the browser's month: keep both on the same date.
+    vi.useFakeTimers({ now: new Date(2026, 11, 27, 12), toFake: ["Date"] });
     vi.mocked(api.listSchedule).mockResolvedValue({
       items: [makeActivity()],
       total: 60,

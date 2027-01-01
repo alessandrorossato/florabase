@@ -22,6 +22,11 @@
 - Two history integration tests expected server-dated records in 2026 and failed from 1 January 2027. They now use the UTC year of the recorded instant, as History does. Test-only change, no assertion removed.
 - The tests passed on the current date, across midnight UTC at the end of 2027 and in a time zone already in the next year. See [source verification](archive/LOT3-TESTYEAR-01/review.md). Independent review and canonical verification remain pending.
 
+## 2027-01-01 — Schedule week strip test date
+
+- The week strip test combined a fixed server day with the real browser date and would fail from 3 January 2027. Both now use the same date. Test-only change, no assertion changed.
+- The schedule tests passed on eleven dates up to June 2028. See [source verification](archive/LOT3-TESTDATE-01/review.md). Independent review and canonical verification remain pending.
+
 ## 2026-12-31 — DEV Golden preserves converted PostgreSQL provenance
 
 - On `fix/dev-golden-converted-provenance` from main `7acc4baf`. No migration, API or feature change.
