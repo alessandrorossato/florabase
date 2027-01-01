@@ -44,6 +44,7 @@ import {
   type SourceSetting,
 } from "../../enrichment-sources/api";
 import {
+  availabilityLabel,
   cellChipMeta,
   linkedRangeLabel,
   sourceName,
@@ -227,7 +228,9 @@ export function Enrichment() {
     readEnrichmentState(),
   );
   const [sources, setSources] = useState<SourceSetting[]>([]);
-  const [sourcesLoaded, setSourcesLoaded] = useState(false);
+  const [sourceStatus, setSourceStatus] = useState<
+    "loading" | "ready" | "error"
+  >("loading");
 
   const [overviewResult, setOverviewResult] = useState<
     | {
@@ -294,34 +297,38 @@ export function Enrichment() {
     };
   }, []);
 
-  const updateState = useCallback((patch: Partial<EnrichmentPageState>) => {
-    setState((current) => {
-      const next: EnrichmentPageState = { ...current, ...patch };
+  const updateState = useCallback(
+    (patch: Partial<EnrichmentPageState>) => {
+      if (isLeavingPage()) return;
+      const next = { ...state, ...patch };
       const nextHash = enrichmentHash(next);
-      if (window.location.hash !== nextHash) {
-        window.history.replaceState(null, "", nextHash);
+      if (nextHash !== window.location.hash) {
+        window.history.replaceState(window.history.state, "", nextHash);
       }
-      return next;
-    });
-    setOverviewCursors([null]);
-    setOverviewPageIndex(0);
-    setReviewCursors([null]);
-    setReviewPageIndex(0);
-    setSelectedIds(new Set());
-  }, []);
+      setState(next);
+      setOverviewCursors([null]);
+      setOverviewPageIndex(0);
+      setReviewCursors([null]);
+      setReviewPageIndex(0);
+      setSelectedIds(new Set());
+    },
+    [state],
+  );
 
   useEffect(() => {
     if (!authorized) return;
     const controller = new AbortController();
     listEnrichmentSources(capability, controller.signal)
       .then((list) => {
+        if (controller.signal.aborted) return;
         setSources(list);
-        setSourcesLoaded(true);
+        setSourceStatus("ready");
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
-        setSourcesLoaded(true);
+        setSources([]);
+        setSourceStatus("error");
       });
     return () => {
       controller.abort();
@@ -464,9 +471,30 @@ export function Enrichment() {
   ]);
 
   const hasActiveSource = useMemo(
-    () => sources.some((item) => item.enabled && item.availability === "ready"),
-    [sources],
+    () =>
+      sourceStatus === "ready" &&
+      sources.some((item) => item.enabled && item.availability === "ready"),
+    [sources, sourceStatus],
   );
+  const sourceHints =
+    sourceStatus === "error"
+      ? [t("page.sourceStatusError")]
+      : sourceStatus !== "ready"
+        ? []
+        : !sources.some((item) => item.enabled)
+          ? [t("page.reviewEmptyNoActiveSources")]
+          : sources.flatMap((source) => {
+              const label =
+                source.enabled && availabilityLabel(source.availability);
+              return label
+                ? [
+                    t("page.sourceAvailability", {
+                      name: sourceName(source.key),
+                      status: label,
+                    }),
+                  ]
+                : [];
+            });
 
   const pageItems = overviewState.status === "ready" ? overviewState.items : [];
   const selectedOnPageCount = pageItems.filter((row) =>
@@ -1021,7 +1049,42 @@ export function Enrichment() {
       );
     }
     if (reviewState.items.length === 0) {
-      return <EmptyState>{t("page.reviewEmpty")}</EmptyState>;
+      if (state.source) {
+        return (
+          <div className="enrichment-empty" role="status">
+            <EmptyState>{t("page.reviewEmptyFiltered")}</EmptyState>
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={() => {
+                updateState({ source: "" });
+                // This button goes away: keep keyboard focus on the open tab.
+                document
+                  .getElementById("tab-review")
+                  ?.focus({ preventScroll: true });
+              }}
+            >
+              {t("page.emptyClearFilters")}
+            </button>
+          </div>
+        );
+      }
+      return (
+        <div className="enrichment-empty" role="status">
+          <EmptyState>{t("page.reviewEmpty")}</EmptyState>
+          {sourceHints.length > 0 && (
+            <p className="field-help">
+              {sourceHints.join(" ")}
+              {!readOnly && (
+                <>
+                  {" "}
+                  <a href="#/data-sources">{t("page.openDataSources")}</a>
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      );
     }
     return (
       <ul
@@ -1328,9 +1391,16 @@ export function Enrichment() {
                 {t("page.runAllMatching", { count: overviewTotal })}
               </button>
             </div>
-            {sourcesLoaded && !hasActiveSource && (
+            {sourceStatus === "error" && (
+              <p role="status">{t("page.sourceStatusError")}</p>
+            )}
+            {sourceStatus === "ready" && !hasActiveSource && (
               <p className="enrichment-bulk-bar__note" role="note">
-                {t("page.noActiveSources")}{" "}
+                {t(
+                  sources.some((item) => item.enabled)
+                    ? "page.noReadySources"
+                    : "page.noActiveSources",
+                )}{" "}
                 <a href="#/data-sources">{t("page.openDataSources")}</a>
               </p>
             )}

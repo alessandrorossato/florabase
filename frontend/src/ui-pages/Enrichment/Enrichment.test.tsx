@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -94,9 +95,13 @@ async function renderEnrichment(options?: {
     csrfToken: "csrf-test-token",
   });
   return render(
-    <AuthContext.Provider value={{ ...acquired.auth, sessionExpired: vi.fn() }}>
-      <Enrichment />
-    </AuthContext.Provider>,
+    <StrictMode>
+      <AuthContext.Provider
+        value={{ ...acquired.auth, sessionExpired: vi.fn() }}
+      >
+        <Enrichment />
+      </AuthContext.Provider>
+    </StrictMode>,
   );
 }
 
@@ -486,8 +491,11 @@ describe("Enrichment page", () => {
     failIdentities = false;
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(
-      await screen.findByText("All species are up to date."),
+      await screen.findByText("No unchecked species match this filter."),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/All species are up to date/i),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText(/Quick add or CSV import start as never checked/i),
     ).toBeInTheDocument();
@@ -1150,5 +1158,324 @@ describe("Enrichment page", () => {
       expect(obs.left).not.toBe("");
       expect(obs.top).not.toBe("");
     }
+  });
+
+  it("never claims all species are up to date when the review queue is empty with no active sources", async () => {
+    const inactiveSources: SourceSetting[] = [
+      {
+        key: "wfo",
+        kind: "local",
+        fills: ["taxonomy"],
+        enabled: false,
+        availability: "dataset_missing",
+      },
+      {
+        key: "wcvp",
+        kind: "local",
+        fills: ["native_range", "profile"],
+        enabled: false,
+        availability: "dataset_missing",
+      },
+      {
+        key: "commons",
+        kind: "online",
+        fills: ["photo"],
+        enabled: false,
+        availability: "online_disabled",
+      },
+    ];
+    const row = makeRow(
+      "01960000-0000-7000-8000-000000000010",
+      "Acer palmatum",
+      {
+        wfo: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+      },
+    );
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(inactiveSources));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      return Promise.resolve(
+        jsonResponse([row], 200, { "X-Total-Count": "1" }),
+      );
+    });
+
+    await renderEnrichment({ hash: "#/enrichment?tab=review" });
+
+    expect(
+      await screen.findByText("No decisions waiting."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/All species are up to date/i),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(/No sources are active\./),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Open Data sources" }),
+    ).toHaveAttribute("href", "#/data-sources");
+
+    // Read-only visitor sees inactive explanation without owner setup link
+    cleanup();
+    await renderEnrichment({
+      owner: false,
+      demoReadOnly: true,
+      hash: "#/enrichment?tab=review",
+    });
+    expect(
+      await screen.findByText("No decisions waiting."),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/No sources are active\./),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Open Data sources" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      name: "all unavailable",
+      sources: [
+        { ...DEFAULT_SOURCES[0], availability: "dataset_missing" as const },
+        { ...DEFAULT_SOURCES[1], availability: "preparing" as const },
+        DEFAULT_SOURCES[2],
+      ],
+      hints: [
+        "Dataset not loaded",
+        "Dataset is being prepared",
+        "Online sources are off",
+      ],
+    },
+    {
+      name: "partially available",
+      sources: DEFAULT_SOURCES,
+      hints: ["Online sources are off"],
+    },
+    {
+      name: "failed source status",
+      sources: null,
+      hints: ["Could not load source status."],
+    },
+    { name: "all ready", sources: DEFAULT_SOURCES.slice(0, 2), hints: [] },
+  ])("keeps a clear queue neutral with $name", async ({ sources, hints }) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+      Promise.resolve(
+        urlOf(input).includes("/api/v1/enrichment-sources")
+          ? jsonResponse(sources, sources ? 200 : 500)
+          : jsonResponse([], 200, { "X-Total-Count": "0" }),
+      ),
+    );
+    await renderEnrichment({ hash: "#/enrichment?tab=review" });
+    expect(await screen.findByText("No decisions waiting.")).toBeVisible();
+    for (const hint of hints)
+      expect(await screen.findByText(new RegExp(hint))).toBeVisible();
+    expect(
+      screen.queryByText(/No sources are active|All species are up to date/),
+    ).toBeNull();
+    if (hints.length)
+      expect(
+        screen.getByRole("link", { name: "Open Data sources" }),
+      ).toHaveAttribute("href", "#/data-sources");
+  });
+
+  it.each([
+    {
+      name: "no identities",
+      status: null,
+      excluded: false,
+      expected: "No botanical identities yet.",
+    },
+    {
+      name: "all excluded",
+      status: "never_checked",
+      excluded: true,
+      expected: "Excluded",
+    },
+    {
+      name: "never checked",
+      status: "never_checked",
+      excluded: false,
+      expected: "Never checked",
+    },
+    {
+      name: "fully checked",
+      status: "linked",
+      excluded: false,
+      expected: "Linked",
+    },
+    {
+      name: "unavailable",
+      status: "unavailable",
+      excluded: false,
+      expected: "Not available",
+    },
+    {
+      name: "failed",
+      status: "failed",
+      excluded: false,
+      expected: "Could not run",
+    },
+  ] as const)(
+    "keeps $name in Overview and the empty decision queue neutral",
+    async ({ status, excluded, expected }) => {
+      const rows = status
+        ? [
+            makeRow("01960000-0000-7000-8000-000000000011", "Quercus robur", {
+              wfo: {
+                status,
+                excluded,
+                pending: false,
+                reason_code: null,
+                reason: null,
+                checked_at:
+                  status === "never_checked" ? null : "2026-12-13T10:00:00Z",
+              },
+            }),
+          ]
+        : [];
+      vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+        const url = urlOf(input);
+        if (url.includes("/enrichment-sources"))
+          return Promise.resolve(jsonResponse([DEFAULT_SOURCES[0]]));
+        if (url.includes("/enrichment/review"))
+          return Promise.resolve(
+            jsonResponse([], 200, { "X-Total-Count": "0" }),
+          );
+        return Promise.resolve(
+          jsonResponse(rows, 200, { "X-Total-Count": String(rows.length) }),
+        );
+      });
+      await renderEnrichment();
+      expect(await screen.findByText(expected)).toBeVisible();
+      await userEvent.click(screen.getByRole("tab", { name: "To review" }));
+      expect(await screen.findByText("No decisions waiting.")).toBeVisible();
+      expect(screen.queryByText(/All species are up to date/)).toBeNull();
+    },
+  );
+
+  it("shows a stale link as pending with its reason in Overview", async () => {
+    const row = makeRow(
+      "01960000-0000-7000-8000-000000000011",
+      "Quercus robur",
+      {
+        wcvp: {
+          status: "needs_review",
+          reason_code: "identity_name_changed",
+          reason: null,
+          excluded: false,
+          pending: false,
+          checked_at: "2026-12-13T10:00:00Z",
+        },
+      },
+    );
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/enrichment-sources"))
+        return Promise.resolve(jsonResponse([DEFAULT_SOURCES[1]]));
+      if (url.includes("/enrichment/review"))
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "1" }));
+      return Promise.resolve(
+        jsonResponse([row], 200, { "X-Total-Count": "1" }),
+      );
+    });
+    await renderEnrichment();
+    const chip = await screen.findByRole("button", {
+      name: /Kew WCVP: To review/,
+    });
+    await userEvent.click(chip);
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      /name changed/i,
+    );
+    expect(
+      within(screen.getByRole("tab", { name: "To review" })).getByText("1"),
+    ).toBeVisible();
+  });
+
+  it("offers Clear filters on a filtered empty review queue, restores pending work, and preserves filters on navigation", async () => {
+    const user = userEvent.setup();
+    const pendingItem: EnrichmentReviewItem = {
+      id: "01960000-0000-7000-8000-000000000020",
+      identity_id: "01960000-0000-7000-8000-000000000021",
+      display_label: "Fagus sylvatica",
+      scientific_name: "Fagus sylvatica",
+      source_key: "wfo",
+      reason_code: "ambiguous_match",
+      reason: "Multiple candidate names matched.",
+      checked_at: "2026-12-20T10:00:00Z",
+      photo_suggestion: null,
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        if (url.includes("source=wcvp")) {
+          return Promise.resolve(
+            jsonResponse([], 200, { "X-Total-Count": "0" }),
+          );
+        }
+        return Promise.resolve(
+          jsonResponse([pendingItem], 200, { "X-Total-Count": "1" }),
+        );
+      }
+      return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+    });
+
+    await renderEnrichment({ hash: "#/enrichment?tab=review&source=wcvp" });
+
+    expect(
+      await screen.findByText("No decisions match these filters."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/All species are up to date/i),
+    ).not.toBeInTheDocument();
+
+    // Pending badge count remains accurate while filtered
+    const reviewTab = screen.getByRole("tab", { name: "To review" });
+    expect(within(reviewTab).getByText("1")).toBeInTheDocument();
+
+    const state = { returnFocus: "review" };
+    window.history.replaceState(state, "", window.location.hash);
+    const replace = vi.spyOn(window.history, "replaceState");
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(window.history.state).toEqual(state);
+
+    expect(await screen.findByText("Fagus sylvatica")).toBeInTheDocument();
+    // The button is gone, so keyboard users continue from the open tab.
+    expect(reviewTab).toHaveFocus();
+    expect(
+      screen.getByRole("link", { name: "Open Sources panel" }),
+    ).toHaveAttribute(
+      "href",
+      "#/identities/01960000-0000-7000-8000-000000000021?tab=reference",
+    );
+    expect(window.location.hash).toBe("#/enrichment?tab=review");
+
+    // Returning via Back/hashchange restores filtered review state
+    window.history.replaceState(
+      null,
+      "",
+      "#/enrichment?tab=review&source=wcvp",
+    );
+    window.dispatchEvent(new Event("popstate"));
+    expect(
+      await screen.findByText("No decisions match these filters."),
+    ).toBeInTheDocument();
   });
 });
