@@ -12,6 +12,11 @@
 - Only the documented unavailable and preparing 503 codes on opted-in WFO reads produce local feedback. Catalogue pages keep the cursor on failure and cancel obsolete work. Name and candidate searches retain local input. Taxon pages show the reference, retry and Data sources. The request boundary checks cancellation and session validity after parsing. A successful write marks cached reads outdated even when its caller cancels while the answer is read. Retry keeps keyboard focus on the result.
 - The complete frontend suite, with the catalogue, taxonomy, name input, Quick Add and authentication tests, passed on Node 24.24.0 and pnpm 11.19.0. Browser checks with the index absent and then present covered local feedback, recovery, Retry focus, unchanged stored links and the read-only visitor. See [source verification](archive/LOT3-CATALOGUE-02/review.md). Independent review of the corrections and canonical verification remain pending.
 
+## 2026-12-31 — Botanical identity Journal
+
+- The identity collection supplies all events for one identity. Search and filters run before 25-entry pagination. Month, year and undated groups retain precision. Invalid ranges show an error. URL updates preserve unrelated parameters and history state. A result link saves the position on its own history entry. The saved position is dropped once the reader scrolls away from it, so later navigation does not reuse it. When a filter control disappears, keyboard focus moves to the entry count. A page change brings the start of the list into view and moves focus to the entry count, which is described by the page status.
+- The complete frontend suite, with the identity history and event tests, passed on Node 24.24.0 and pnpm 11.19.0. Browser checks at 1280 px and 320 px covered native Back and Forward with reading position, filters, keyboard focus, touch and identity isolation. See [source verification](archive/LOT3-JOURNAL-12/review.md). Independent review of the corrections and canonical verification remain pending.
+
 ## 2026-12-31 — DEV Golden preserves converted PostgreSQL provenance
 
 - On `fix/dev-golden-converted-provenance` from main `7acc4baf`. No migration, API or feature change.

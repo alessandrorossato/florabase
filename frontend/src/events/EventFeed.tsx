@@ -23,6 +23,7 @@ export function EventFeed({
   compact = false,
   showTargetPhoto = false,
   journal = false,
+  grouped = false,
   identityContextId,
   expandNotes = false,
 }: {
@@ -30,10 +31,12 @@ export function EventFeed({
   compact?: boolean;
   showTargetPhoto?: boolean;
   journal?: boolean;
+  grouped?: boolean;
   identityContextId?: string;
   expandNotes?: boolean;
 }) {
   const recordName = useRecordName();
+  const Heading = grouped ? "h4" : "h3";
 
   const items = events.map((event) => {
     const type =
@@ -146,7 +149,7 @@ export function EventFeed({
                 {eventSourceLabel(event) && (
                   <StatusBadge>{eventSourceLabel(event)}</StatusBadge>
                 )}
-                <h3>{eventLabels[event.kind]}</h3>
+                <Heading>{eventLabels[event.kind]}</Heading>
               </div>
               <div className="journal-subject">
                 <span>
