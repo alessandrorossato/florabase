@@ -24,6 +24,12 @@ Review found that the saved reading position was reused by later, unrelated navi
 
 Chromium checks at 1280, 1366 and 320 px, by keyboard and pointer, covered every page change forward and back, an opened entry with Back, Forward and Back again, and leaving through View all Harvests from the top and from 900 px. Leaving through the main navigation was checked at the two desktop sizes. The earlier browser checks passed again with the new focus target.
 
+## Test timing correction
+
+Batch review found that the reading position test could fail under load. A loaded run of the whole file exposed the same problem in the address reconciliation test. Both acted as soon as the Journal was on screen, just before React attached the scroll listener or corrected the address. Each now waits for React to finish first. No assertion or application code changed.
+
+With 12 copies running at once on 5 CPUs, the corrected identity history tests passed 192 of 192 runs. With React effects also forced onto a separate turn, the earlier tests failed in 6 of 96 runs for this reason and the corrected tests in none. One of those 96 corrected runs failed because the first page load took over one second, in a test that predates this change.
+
 ## Remaining checks
 
 Under heavy load at 320 px, Back sometimes landed 20 px below the saved position (3 of 20 attempts). Returning to a position of 150 px at 320 px lands at the top, as it does on the base. Touch used Chromium emulation, with no physical device or other browser engine. Independent review, integrated QA and canonical verification are pending.

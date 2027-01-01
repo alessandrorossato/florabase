@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -494,6 +495,8 @@ test("reconciles journal URLs, handles history traversal and rejects inverted pa
   );
   await vi.dynamicImportSettled();
   const panel = await screen.findByRole("tabpanel", { name: "Journal" });
+  // The Journal is on screen before it corrects the address: let React finish first.
+  await act(() => Promise.resolve());
   expect(within(panel).getByLabelText("Subject")).toHaveValue("");
   expect(within(panel).getByLabelText("Subject type")).toHaveValue("plant");
   expect(within(panel).getAllByRole("listitem")).toHaveLength(2);
@@ -598,6 +601,8 @@ test("returning from a journal entry restores its filtered page and reading posi
     "Coffee",
   );
   expect(scroll).toHaveBeenLastCalledWith(0, 638);
+  // The Journal is on screen before its scroll listener is attached: let React finish first.
+  await act(() => Promise.resolve());
   // The restoring scroll itself keeps the position, so Forward and Back still return to it.
   fireEvent.scroll(window);
   expect(window.history.state).toEqual(state);
