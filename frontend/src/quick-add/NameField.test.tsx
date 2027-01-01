@@ -2,7 +2,8 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { useState } from "react";
-import type { ProtectedRequestCapability } from "../auth/api";
+import { searchNames } from "../taxonomy/api";
+import { ApiError, type ProtectedRequestCapability } from "../auth/api";
 import type { BotanicalIdentityResponse } from "../botanical-identities/api";
 import { QuickAddNameField, type NameChoice } from "./NameField";
 
@@ -97,4 +98,25 @@ test("QuickAddNameField does not auto-open when focused on load (UX-22)", async 
 
   await user.keyboard("{ArrowDown}");
   expect(input).toHaveAttribute("aria-expanded", "true");
+});
+
+test("WFO downtime keeps the typed name and local matches available", async () => {
+  vi.mocked(searchNames).mockRejectedValueOnce(
+    new ApiError(
+      503,
+      null,
+      {
+        detail: { code: "taxonomy_preparing", message: "Preparing" },
+      },
+      "req-quick",
+    ),
+  );
+  render(<Harness initialValue="Citrus" />);
+  expect(await screen.findByText("req-quick")).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Scientific name" })).toHaveValue(
+    "Citrus",
+  );
+  expect(
+    screen.getByRole("link", { name: "Open Data sources" }),
+  ).toHaveAttribute("href", "#/data-sources");
 });

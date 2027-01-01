@@ -1,5 +1,7 @@
+import { wfoUnavailable } from "../taxonomy/wfoAvailability";
 import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
 import type { ProtectedRequestCapability } from "../auth/api";
+import { WfoSearchNotice } from "../taxonomy/WfoSearchNotice";
 import { searchNames } from "../taxonomy/api";
 
 /** Scientific-name input suggesting names from the local WFO index; free text stays valid. */
@@ -29,7 +31,11 @@ export function WfoNameInput({
       form.removeEventListener("reset", follow);
     };
   }, []);
-  const [found, setFound] = useState({ prefix: "", names: [] as string[] });
+  const [found, setFound] = useState({
+    prefix: "",
+    names: [] as string[],
+    failure: null as ReturnType<typeof wfoUnavailable>,
+  });
   const prefix = query.trim();
   useEffect(() => {
     if (prefix.length < 2) return;
@@ -39,14 +45,16 @@ export function WfoNameInput({
         .then((candidates) => {
           setFound({
             prefix,
+            failure: null,
             names: [
               ...new Set(candidates.map(({ taxon }) => taxon.scientific_name)),
             ],
           });
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           // An unavailable index only removes suggestions; typing is unaffected.
-          setFound({ prefix, names: [] });
+          if (!controller.signal.aborted)
+            setFound({ prefix, names: [], failure: wfoUnavailable(error) });
         });
     }, 250);
     return () => {
@@ -74,6 +82,9 @@ export function WfoNameInput({
           <option key={name} value={name} />
         ))}
       </datalist>
+      {found.prefix === prefix && found.failure && (
+        <WfoSearchNotice failure={found.failure} />
+      )}
     </>
   );
 }

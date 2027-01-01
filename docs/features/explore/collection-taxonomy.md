@@ -73,6 +73,11 @@ stale identity evidence, missing placement and mismatched versions stay in **Unr
 with a contextual source-link action. Optional source absence/corruption leaves the whole collection
 and identity/profile workflows usable and explains source unavailability without guessed placement.
 
+The catalogue, taxon pages and WFO name searches explain missing or preparing indexes where the
+request was made. Open **Data sources** to inspect setup and use **Retry** or repeat the search.
+Copy the error reference when one is available. If loading another catalogue page fails, retry
+that page to keep the entries already loaded. A missing index still allows free-text names.
+
 ## Hierarchy, details and navigation
 
 The page has two views of the same classification, **List** and **Tree** (`TAXONOMY-UX-001`), with the

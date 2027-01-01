@@ -411,6 +411,47 @@ test("canonical taxonomy URL excludes transient expansion state", () => {
   });
 });
 
+test("a missing WFO index leaves the local name and lets the user retry candidate search", async () => {
+  const user = userEvent.setup();
+  vi.mocked(searchCandidates)
+    .mockRejectedValueOnce(
+      new ApiError(
+        503,
+        null,
+        {
+          detail: { code: "taxonomy_unavailable", message: "Missing index" },
+        },
+        "req-candidate",
+      ),
+    )
+    .mockResolvedValueOnce([
+      { taxon: species, classification: [root, genus, species] },
+    ]);
+  render(
+    <IdentityTaxonomyPanel
+      identityId={identityId}
+      scientificName="Ocimum basilicum"
+      updatedAt="2026-10-09T00:00:00Z"
+    />,
+  );
+  expect(await screen.findByText("req-candidate")).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Open Data sources" }),
+  ).toHaveAttribute("href", "#/data-sources");
+  expect(screen.getByRole("textbox", { name: "Search WFO names" })).toHaveValue(
+    "Ocimum basilicum",
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Search taxonomy source" }),
+  );
+  expect(
+    await screen.findByRole("button", {
+      name: /Ocimum basilicum L. · species · accepted/,
+    }),
+  ).toBeVisible();
+  expect(screen.queryByText("req-candidate")).toBeNull();
+});
+
 test("explicit search, candidate inspection and confirmation preserve literal source identity", async () => {
   const user = userEvent.setup();
   vi.mocked(searchCandidates).mockResolvedValue([

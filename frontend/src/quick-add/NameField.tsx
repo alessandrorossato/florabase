@@ -1,3 +1,4 @@
+import { wfoUnavailable } from "../taxonomy/wfoAvailability";
 import { describedBy } from "../components/aria";
 import { FieldError } from "../components/form/Field";
 import { useFieldError } from "../components/form/formContext";
@@ -11,6 +12,7 @@ import {
 } from "../botanical-identities/names";
 import { FieldLabel } from "../components/FieldLabel";
 import { useDismissable } from "../components/useDismissable";
+import { WfoSearchNotice } from "../taxonomy/WfoSearchNotice";
 import { searchNames, type Candidate } from "../taxonomy/api";
 import { activeLocale, getT } from "../i18n";
 import { quickAddCatalog } from "../i18n/catalogs/quickAdd";
@@ -45,19 +47,25 @@ function useWfoNames(prefix: string, capability: ProtectedRequestCapability) {
     prefix: string;
     names: Candidate[];
     unavailable: boolean;
-  }>({ prefix: "", names: [], unavailable: false });
+    failure: ReturnType<typeof wfoUnavailable>;
+  }>({ prefix: "", names: [], unavailable: false, failure: null });
   useEffect(() => {
     if (prefix.length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       searchNames(prefix, capability, controller.signal)
         .then((names) => {
-          setFound({ prefix, names, unavailable: false });
+          setFound({ prefix, names, unavailable: false, failure: null });
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           // An unavailable index only removes suggestions; typing is unaffected.
           if (!controller.signal.aborted)
-            setFound({ prefix, names: [], unavailable: true });
+            setFound({
+              prefix,
+              names: [],
+              unavailable: true,
+              failure: wfoUnavailable(error),
+            });
         });
     }, 250);
     return () => {
@@ -280,6 +288,7 @@ export function QuickAddNameField({
       <p className="field-help" id={statusId} role="status">
         {status}
       </p>
+      {wfo?.failure && <WfoSearchNotice failure={wfo.failure} />}
       <FieldError id={error.errorId} messages={error.messages} />
     </div>
   );

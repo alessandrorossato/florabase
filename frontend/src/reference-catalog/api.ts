@@ -1,3 +1,4 @@
+import { WFO_UNAVAILABLE_CODES } from "../taxonomy/wfoAvailability";
 import type { components, operations } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
 
@@ -48,6 +49,7 @@ export function searchReferenceCatalogWfo(
   return requestJson(`/api/v1/reference-catalog/wfo/search?${query}`, {
     capability,
     signal,
+    handledServerErrorCodes: WFO_UNAVAILABLE_CODES,
   });
 }
 
@@ -62,6 +64,7 @@ export function listReferenceCatalogWfoFamilies(
   return requestJson(`/api/v1/reference-catalog/wfo/families?${query}`, {
     capability,
     signal,
+    handledServerErrorCodes: WFO_UNAVAILABLE_CODES,
   });
 }
 
@@ -76,7 +79,11 @@ export function listReferenceCatalogWfoFamilyGenera(
   if (cursor) query.set("cursor", cursor);
   return requestJson(
     `/api/v1/reference-catalog/wfo/families/${encodeURIComponent(familyId)}/genera?${query}`,
-    { capability, signal },
+    {
+      capability,
+      signal,
+      handledServerErrorCodes: WFO_UNAVAILABLE_CODES,
+    },
   );
 }
 
@@ -93,7 +100,11 @@ export function listReferenceCatalogWfoGenusTaxa(
   if (params.cursor) query.set("cursor", params.cursor);
   return requestJson(
     `/api/v1/reference-catalog/wfo/genera/${encodeURIComponent(params.genusId)}/taxa?${query}`,
-    { capability, signal },
+    {
+      capability,
+      signal,
+      handledServerErrorCodes: WFO_UNAVAILABLE_CODES,
+    },
   );
 }
 
