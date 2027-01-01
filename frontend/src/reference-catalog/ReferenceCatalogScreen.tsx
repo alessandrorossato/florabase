@@ -11,7 +11,13 @@ import { TaskDialog } from "../components/TaskDialog";
 import { getT } from "../i18n";
 import { referenceCatalogCatalog } from "../i18n/catalogs/referenceCatalog";
 import { formatNumber } from "../i18n/format";
-import { getSystemReferences, type SystemReferences } from "../settings/api";
+import {
+  getSystemReferences,
+  type ReferenceSetupIndexStatus,
+} from "../settings/api";
+import { useRetryFocus } from "../taxonomy/useRetryFocus";
+import { wfoUnavailable } from "../taxonomy/wfoAvailability";
+import { ErrorReference } from "../shell/ServerErrorNotice";
 import {
   addBotanicalIdentitiesFromCatalog,
   linkExistingIdentityToWfo,
@@ -66,14 +72,32 @@ type LoadState =
       wcvpAvailable: boolean;
       wcvpPreparing: boolean;
     }
-  | { status: "preparing"; message: string }
-  | { status: "unavailable"; message: string }
-  | { status: "error"; message: string };
+  | CatalogFailure;
 
-function apiErrorCode(error: unknown): string | null {
-  if (!(error instanceof ApiError)) return null;
-  const body = error.body as { detail?: { code?: unknown } } | null;
-  return typeof body?.detail?.code === "string" ? body.detail.code : null;
+interface CatalogFailure {
+  status: "preparing" | "unavailable" | "error";
+  message: string;
+  requestId: string | null;
+}
+
+function catalogFailure(error: unknown): CatalogFailure {
+  const availability = wfoUnavailable(error);
+  const status = !availability
+    ? "error"
+    : availability.preparing
+      ? "preparing"
+      : "unavailable";
+  const fallback =
+    status === "preparing"
+      ? t("catalogScreen.preparingDetail")
+      : status === "unavailable"
+        ? t("catalogScreen.unavailableDetail")
+        : t("catalogScreen.couldNotLoadCatalogue");
+  return {
+    status,
+    message: apiErrorMessage(error, fallback),
+    requestId: error instanceof ApiError ? error.requestId : null,
+  };
 }
 
 function apiErrorMessage(error: unknown, fallback: string): string {
@@ -93,8 +117,9 @@ export function ReferenceCatalogScreen() {
     auth.state.status === "authenticated" && capability.isAuthorized();
   const csrfToken =
     auth.state.status === "authenticated" ? auth.state.csrfToken : null;
-  const demoReadOnly =
-    auth.state.status === "authenticated" && auth.state.session.demo_readonly;
+  const readOnly =
+    auth.state.status === "authenticated" &&
+    (auth.state.session.demo_readonly || !auth.state.session.owner);
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -108,7 +133,11 @@ export function ReferenceCatalogScreen() {
     state: LoadState;
   } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [references, setReferences] = useState<SystemReferences | null>(null);
+  const [wfoStatus, setWfoStatus] = useState<ReferenceSetupIndexStatus | null>(
+    null,
+  );
+  const pageController = useRef<AbortController | null>(null);
+  const [pageError, setPageError] = useState<CatalogFailure | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [applyNativeRange, setApplyNativeRange] = useState(true);
@@ -158,6 +187,11 @@ export function ReferenceCatalogScreen() {
         : { status: "loading" },
     [loadedResult, requestKey],
   );
+  const { retried, report } = useRetryFocus(loadState);
+  const retry = () => {
+    retried();
+    setReloadToken((value) => value + 1);
+  };
 
   const fetchPage = useCallback(
     (
@@ -206,9 +240,12 @@ export function ReferenceCatalogScreen() {
     if (!isAuthenticated) return;
     const controller = new AbortController();
 
+    pageController.current = controller;
     void fetchPage(null, controller.signal)
       .then((page) => {
         if (controller.signal.aborted) return;
+        setPageError(null);
+        setWfoStatus(null);
         setLoadingMore(false);
         setLoadedResult({
           key: requestKey,
@@ -227,48 +264,15 @@ export function ReferenceCatalogScreen() {
         if (controller.signal.aborted || isExpectedAuthCancellation(caught)) {
           return;
         }
+        setPageError(null);
+        setWfoStatus(null);
         setLoadingMore(false);
-        const code = apiErrorCode(caught);
-        if (code === "taxonomy_preparing") {
-          setLoadedResult({
-            key: requestKey,
-            state: {
-              status: "preparing",
-              message: apiErrorMessage(
-                caught,
-                t("catalogScreen.preparingDetail"),
-              ),
-            },
-          });
-          return;
-        }
-        if (code === "taxonomy_unavailable") {
-          setLoadedResult({
-            key: requestKey,
-            state: {
-              status: "unavailable",
-              message: apiErrorMessage(
-                caught,
-                t("catalogScreen.unavailableDetail"),
-              ),
-            },
-          });
-          return;
-        }
-        setLoadedResult({
-          key: requestKey,
-          state: {
-            status: "error",
-            message: apiErrorMessage(
-              caught,
-              t("catalogScreen.couldNotLoadCatalogue"),
-            ),
-          },
-        });
+        setLoadedResult({ key: requestKey, state: catalogFailure(caught) });
       });
 
     return () => {
       controller.abort();
+      pageController.current = null;
     };
   }, [fetchPage, isAuthenticated, requestKey]);
 
@@ -276,29 +280,32 @@ export function ReferenceCatalogScreen() {
     if (
       !isAuthenticated ||
       (loadState.status !== "preparing" && loadState.status !== "unavailable")
-    ) {
+    )
       return;
-    }
     const controller = new AbortController();
     void getSystemReferences(capability, controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) setReferences(data);
+      .then(({ wfo }) => {
+        if (!controller.signal.aborted) setWfoStatus(wfo);
       })
       .catch(() => {
-        // Best-effort status enrichment.
+        // The catalogue response already explains the failure.
       });
     return () => {
       controller.abort();
     };
-  }, [capability, isAuthenticated, loadState.status]);
+  }, [capability, isAuthenticated, loadState]);
 
   const handleLoadMore = async () => {
     if (loadState.status !== "ready" || !loadState.nextCursor || loadingMore) {
       return;
     }
+    const signal = pageController.current?.signal;
+    if (!signal) return;
+    setPageError(null);
     setLoadingMore(true);
     try {
-      const next = await fetchPage(loadState.nextCursor);
+      const next = await fetchPage(loadState.nextCursor, signal);
+      signal.throwIfAborted();
       setLoadedResult((current) => {
         if (current?.key !== requestKey || current.state.status !== "ready") {
           return current;
@@ -322,12 +329,10 @@ export function ReferenceCatalogScreen() {
       });
     } catch (caught: unknown) {
       if (!isExpectedAuthCancellation(caught)) {
-        setSubmitError(
-          apiErrorMessage(caught, t("catalogScreen.couldNotLoadCatalogue")),
-        );
+        setPageError(catalogFailure(caught));
       }
     } finally {
-      setLoadingMore(false);
+      if (pageController.current?.signal === signal) setLoadingMore(false);
     }
   };
 
@@ -370,7 +375,7 @@ export function ReferenceCatalogScreen() {
   };
 
   const handleBulkAdd = async () => {
-    if (!csrfToken || selectedIds.size === 0 || submitting || demoReadOnly) {
+    if (!csrfToken || selectedIds.size === 0 || submitting || readOnly) {
       return;
     }
     setSubmitting(true);
@@ -410,7 +415,7 @@ export function ReferenceCatalogScreen() {
       !entry.existing_identity_id ||
       !entry.existing_identity_updated_at ||
       !entry.resolved_wfo_id ||
-      demoReadOnly
+      readOnly
     ) {
       return;
     }
@@ -641,7 +646,11 @@ export function ReferenceCatalogScreen() {
         )}
 
       {loadState.status === "ready" && (
-        <div className="reference-catalog-source-bar">
+        <div
+          ref={report}
+          tabIndex={-1}
+          className="reference-catalog-source-bar"
+        >
           <span>
             {t("catalogScreen.sourceSummary", {
               version: loadState.sourceVersion,
@@ -652,7 +661,7 @@ export function ReferenceCatalogScreen() {
       )}
 
       {loadState.status === "loading" && (
-        <p className="notice" role="status">
+        <p ref={report} tabIndex={-1} className="notice" role="status">
           {t("catalogScreen.loadingCatalogue")}
         </p>
       )}
@@ -660,13 +669,22 @@ export function ReferenceCatalogScreen() {
       {(loadState.status === "preparing" ||
         loadState.status === "unavailable") && (
         <div className="reference-catalog-unavailable" role="status">
-          <h2>
+          <h2 ref={report} tabIndex={-1}>
             {loadState.status === "preparing"
               ? t("catalogScreen.preparingHeading")
               : t("catalogScreen.unavailableHeading")}
           </h2>
-          <p>{references?.wfo.status ?? loadState.message}</p>
-          <div>
+          <p>{loadState.message}</p>
+          {wfoStatus?.state === "failed" && wfoStatus.reason && (
+            <p>{wfoStatus.reason}</p>
+          )}
+          {wfoStatus?.state === "preparing" &&
+            wfoStatus.status !== "preparing" &&
+            wfoStatus.status !== loadState.message && <p>{wfoStatus.status}</p>}
+          {loadState.requestId && (
+            <ErrorReference requestId={loadState.requestId} />
+          )}
+          <div className="actions">
             <ActionLink
               className="button--secondary"
               icon="layers"
@@ -674,19 +692,22 @@ export function ReferenceCatalogScreen() {
             >
               {t("catalogScreen.openDataSources")}
             </ActionLink>
+            <ActionButton variant="secondary" onClick={retry}>
+              {t("catalogScreen.retry")}
+            </ActionButton>
           </div>
         </div>
       )}
 
       {loadState.status === "error" && (
         <div className="notice notice--error" role="alert">
-          <p>{loadState.message}</p>
-          <ActionButton
-            variant="secondary"
-            onClick={() => {
-              setReloadToken((value) => value + 1);
-            }}
-          >
+          <p ref={report} tabIndex={-1}>
+            {loadState.message}
+          </p>
+          {loadState.requestId && (
+            <ErrorReference requestId={loadState.requestId} />
+          )}
+          <ActionButton variant="secondary" onClick={retry}>
             {t("catalogScreen.retry")}
           </ActionButton>
         </div>
@@ -694,7 +715,7 @@ export function ReferenceCatalogScreen() {
 
       {loadState.status === "ready" && (
         <>
-          {!demoReadOnly && selectablePageIds.length > 0 && (
+          {!readOnly && selectablePageIds.length > 0 && (
             <div className="reference-catalog-list-header">
               <ActionButton variant="secondary" onClick={toggleSelectPage}>
                 {allPageSelected
@@ -739,7 +760,7 @@ export function ReferenceCatalogScreen() {
                     className={`reference-catalog-row${checked ? " reference-catalog-row--selected" : ""}`}
                   >
                     <div className="reference-catalog-row__main">
-                      {!demoReadOnly && (
+                      {!readOnly && (
                         <input
                           type="checkbox"
                           className="reference-catalog-row__checkbox"
@@ -847,6 +868,19 @@ export function ReferenceCatalogScreen() {
             </ul>
           )}
 
+          {pageError && (
+            <div className="notice" role="status">
+              <p>{pageError.message}</p>
+              {pageError.status !== "error" && (
+                <a href="#/data-sources">
+                  {t("catalogScreen.openDataSources")}
+                </a>
+              )}
+              {pageError.requestId && (
+                <ErrorReference requestId={pageError.requestId} />
+              )}
+            </div>
+          )}
           {loadState.nextCursor && (
             <div className="reference-catalog-load-more">
               {loadState.partial && (
@@ -863,14 +897,16 @@ export function ReferenceCatalogScreen() {
               >
                 {loadingMore
                   ? t("catalogScreen.loadingMore")
-                  : t("catalogScreen.loadMore")}
+                  : pageError
+                    ? t("catalogScreen.retry")
+                    : t("catalogScreen.loadMore")}
               </ActionButton>
             </div>
           )}
         </>
       )}
 
-      {!demoReadOnly && selectedIds.size > 0 && (
+      {!readOnly && selectedIds.size > 0 && (
         <aside
           aria-label={t("catalogScreen.selectionTrayLabel")}
           className="reference-catalog-tray"
@@ -1017,7 +1053,7 @@ export function ReferenceCatalogScreen() {
                           {t("catalogScreen.openIdentity")}
                         </ActionLink>
                       )}
-                      {!demoReadOnly &&
+                      {!readOnly &&
                         entry.status === "conflict" &&
                         entry.existing_identity_id &&
                         entry.existing_identity_updated_at &&

@@ -1,3 +1,4 @@
+import { WFO_UNAVAILABLE_CODES } from "./wfoAvailability";
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
 
@@ -24,7 +25,11 @@ export function getTaxon(
   capability: ProtectedRequestCapability,
   signal?: AbortSignal,
 ): Promise<TaxonDetail> {
-  return requestJson(taxonPath(wfoId), { capability, signal });
+  return requestJson(taxonPath(wfoId), {
+    capability,
+    signal,
+    handledServerErrorCodes: WFO_UNAVAILABLE_CODES,
+  });
 }
 
 export function putTaxonArticle(

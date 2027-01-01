@@ -1,3 +1,5 @@
+import { wfoUnavailable } from "./wfoAvailability";
+import { WfoSearchNotice } from "./WfoSearchNotice";
 import { useCanWrite } from "../auth/useCanWrite";
 import { FieldLabel } from "../components/FieldLabel";
 import { useEffect, useRef, useState } from "react";
@@ -64,7 +66,10 @@ export function IdentityTaxonomyPanel({
   onIdentityRefreshed?: (identity: BotanicalIdentityResponse) => void;
 }) {
   const auth = useAuth();
-  const canWrite = useCanWrite();
+  const canWrite =
+    useCanWrite() &&
+    auth.state.status === "authenticated" &&
+    auth.state.session.owner;
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -97,7 +102,9 @@ export function IdentityTaxonomyPanel({
     if (candidateId && focusReview.current) reviewHeadingRef.current?.focus();
     focusReview.current = false;
   }, [candidateId]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    string | ReturnType<typeof wfoUnavailable>
+  >(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -187,7 +194,12 @@ export function IdentityTaxonomyPanel({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setError(t("identityTaxonomyPanel.couldNotSearchTheLocal"));
+        else {
+          const failure = wfoUnavailable(error);
+          setError(
+            failure ?? t("identityTaxonomyPanel.couldNotSearchTheLocal"),
+          );
+        }
       });
     return () => {
       controller.abort();
@@ -637,7 +649,11 @@ export function IdentityTaxonomyPanel({
           {valid && <Related data={data} />}
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      {typeof error === "string" ? (
+        <p role="alert">{error}</p>
+      ) : (
+        error && <WfoSearchNotice failure={error} />
+      )}
       {notice && <p role="status">{notice}</p>}
     </section>
   );

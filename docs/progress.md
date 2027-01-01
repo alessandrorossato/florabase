@@ -7,6 +7,11 @@
 - An empty queue reports pending decisions only. The source settings distinguish disabled providers, missing datasets, preparation and disabled online access. A failed settings read reports unknown status. A filtered miss offers Clear filters and keeps the unfiltered badge. Clear filters in the review queue moves keyboard focus to the open tab, because the button disappears.
 - The 26 Enrichment tests and the complete frontend suite passed on Node 24.24.0 and pnpm 11.19.0. Browser checks at 1280 px and 320 px covered filter recovery, keyboard focus, setup and identity return, and the read-only visitor. See [source verification](archive/LOT3-ENRICHMENT-01/review.md). Independent review and canonical verification remain pending.
 
+## 2026-12-31 — Local WFO availability
+
+- Only the documented unavailable and preparing 503 codes on opted-in WFO reads produce local feedback. Catalogue pages keep the cursor on failure and cancel obsolete work. Name and candidate searches retain local input. Taxon pages show the reference, retry and Data sources. The request boundary checks cancellation and session validity after parsing. A successful write marks cached reads outdated even when its caller cancels while the answer is read. Retry keeps keyboard focus on the result.
+- The complete frontend suite, with the catalogue, taxonomy, name input, Quick Add and authentication tests, passed on Node 24.24.0 and pnpm 11.19.0. Browser checks with the index absent and then present covered local feedback, recovery, Retry focus, unchanged stored links and the read-only visitor. See [source verification](archive/LOT3-CATALOGUE-02/review.md). Independent review of the corrections and canonical verification remain pending.
+
 ## 2026-12-31 — DEV Golden preserves converted PostgreSQL provenance
 
 - On `fix/dev-golden-converted-provenance` from main `7acc4baf`. No migration, API or feature change.

@@ -223,6 +223,8 @@ export interface ProtectedRequestInit extends RequestInit {
   onResponseHeaders?: (headers: Headers) => void;
   /** For the phone's copy of the collection: no saved answer, and not while something is saved. */
   fromServerOnly?: boolean;
+  /** Documented 503 domain error codes handled inline by the caller instead of the global server banner. */
+  handledServerErrorCodes?: readonly string[];
 }
 
 export interface ProtectedBlobResult {
@@ -758,7 +760,7 @@ async function executeProtectedFetch<T>(
   defaultAccept: string,
   parseSuccess: (response: Response) => Promise<T>,
 ): Promise<T> {
-  const { capability, ...requestInit } = init;
+  const { capability, handledServerErrorCodes, ...requestInit } = init;
   const offlineOwner = offlineCapabilityOwners.get(capability);
   if (offlineOwner !== undefined) {
     // Writes, files and pictures need the server: nothing is sent, and nothing is queued.
@@ -797,7 +799,17 @@ async function executeProtectedFetch<T>(
     epoch: originatingEpoch,
   });
 
+  const checkCurrent = () => {
+    if (externalSignal?.aborted) {
+      throw new DOMException(
+        t("authProvider.theOperationWasAborted"),
+        "AbortError",
+      );
+    }
+    if (!isCurrentContext()) throw new StaleAuthEpochError();
+  };
   const writes = (requestInit.method ?? "GET").toUpperCase() !== "GET";
+  let saved = false;
   if (writes) writeStarted();
   try {
     const headers = new Headers(requestInit.headers);
@@ -812,13 +824,8 @@ async function executeProtectedFetch<T>(
         signal: epochController.signal,
       }),
     );
-    if (externalSignal?.aborted) {
-      throw new DOMException(
-        t("authProvider.theOperationWasAborted"),
-        "AbortError",
-      );
-    }
-    if (!isCurrentContext()) throw new StaleAuthEpochError();
+    saved = writes && response.ok;
+    checkCurrent();
     if (!response.ok) {
       let body: unknown;
       try {
@@ -826,7 +833,7 @@ async function executeProtectedFetch<T>(
       } catch {
         body = undefined;
       }
-      if (!isCurrentContext()) throw new StaleAuthEpochError();
+      checkCurrent();
       if (response.status === 401) {
         gate.onUnauthorized?.(originatingEpoch, originatingProviderId);
       }
@@ -837,7 +844,19 @@ async function executeProtectedFetch<T>(
         }
       }
       const requestId = extractRequestId(response.headers, body);
-      if (response.status >= 500 && requestId) {
+      const serverErrorCode =
+        typeof body === "object" &&
+        body !== null &&
+        typeof (body as { detail?: { code?: unknown } }).detail?.code ===
+          "string"
+          ? (body as { detail: { code: string } }).detail.code
+          : null;
+      const handledLocally =
+        !writes &&
+        response.status === 503 &&
+        serverErrorCode !== null &&
+        (handledServerErrorCodes?.includes(serverErrorCode) ?? false);
+      if (response.status >= 500 && requestId && !handledLocally) {
         notifyServerError(requestId);
       }
       throw new ApiError(
@@ -848,14 +867,7 @@ async function executeProtectedFetch<T>(
       );
     }
     const parsed = await parseSuccess(response);
-    if (!isCurrentContext()) throw new StaleAuthEpochError();
-    // READ-CACHE-001 & KPI-NO-REMOUNT-001: a successful write makes cached reads and overviews stale.
-    if (writes) {
-      markReadCacheOutdated();
-      clearDashboardCache();
-      clearWorkspaceExtrasCache();
-      clearDetailCountCaches();
-    }
+    checkCurrent();
     return parsed;
   } catch (error: unknown) {
     if (
@@ -868,6 +880,14 @@ async function executeProtectedFetch<T>(
     }
     throw error;
   } finally {
+    // READ-CACHE-001 & KPI-NO-REMOUNT-001: a successful write makes cached reads and overviews
+    // stale, also when its caller stopped waiting for the answer.
+    if (saved && isCurrentContext()) {
+      markReadCacheOutdated();
+      clearDashboardCache();
+      clearWorkspaceExtrasCache();
+      clearDetailCountCaches();
+    }
     if (writes) writeEnded();
     inFlightProtectedControllers.delete(epochController);
     externalSignal?.removeEventListener("abort", onExternalAbort);

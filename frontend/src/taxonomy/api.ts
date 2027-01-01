@@ -1,3 +1,4 @@
+import { WFO_UNAVAILABLE_CODES } from "./wfoAvailability";
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
 import type { TaxonomyState } from "./state";
@@ -46,7 +47,7 @@ export function searchCandidates(
 ): Promise<Candidate[]> {
   return requestJson(
     `${endpoint(id)}/candidates?${new URLSearchParams({ q })}`,
-    { capability, signal },
+    { capability, signal, handledServerErrorCodes: WFO_UNAVAILABLE_CODES },
   );
 }
 export function confirmLink(
@@ -80,7 +81,7 @@ export function searchNames(
 ): Promise<Candidate[]> {
   return requestJson(
     `/api/v1/explore/taxonomy/candidates?${new URLSearchParams({ q })}`,
-    { capability, signal },
+    { capability, signal, handledServerErrorCodes: WFO_UNAVAILABLE_CODES },
   );
 }
 export function previewTaxonomyRecheck(

@@ -51,7 +51,14 @@ test("suggests unique WFO names for a two-character prefix and survives an unava
     "/api/v1/explore/taxonomy/candidates?q=Fi",
   );
 
-  fetch.mockResolvedValueOnce(new Response("{}", { status: 503 }));
+  fetch.mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({
+        detail: { code: "taxonomy_unavailable", message: "Missing index" },
+      }),
+      { status: 503, headers: { "X-Request-ID": "req-names" } },
+    ),
+  );
   await user.type(input, "c");
   await waitFor(() => {
     expect(
@@ -59,6 +66,10 @@ test("suggests unique WFO names for a two-character prefix and survives an unava
     ).toHaveLength(0);
   });
   expect(input).toHaveValue("Fic");
+  expect(await screen.findByText("req-names")).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Open Data sources" }),
+  ).toHaveAttribute("href", "#/data-sources");
 });
 
 test("a form reset clears suggestions that no longer match the field", async () => {
