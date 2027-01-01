@@ -112,6 +112,17 @@ Try recording three entries in a row on the same plant or group:
 All three appear in the record's **Journal** tab (and in **Activity** → **Journal** across your
 whole collection), clearly showing each entry's exact, partial, or unknown date.
 
+### Read the Journal for one botanical identity
+
+Open a botanical identity and choose **Journal**. Search all recorded entries for its plants and
+groups, or filter by dates, activity type, subject type and individual subject. The count covers
+all matching entries across pages. Choose **Oldest first** to reverse the order. Partial dates
+match a range when their recorded period overlaps it. **Reset filters** restores the full list.
+
+Open a record from an entry and use **Back** to return to the same filters, page and reading
+position. **View all Sowings** includes germination records. **View all Harvests** stays within
+the identity. **View Schedule (all identities)** opens the collection-wide schedule.
+
 ### Read and act on the Journal across your collection
 
 Open **Activity** → **Journal** to read your entries day by day, newest first. Your note is the main

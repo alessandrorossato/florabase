@@ -116,6 +116,8 @@ import { getIdentityTaxonomy, type IdentityTaxonomy } from "../taxonomy/api";
 import { taxonomyReturnHash } from "../taxonomy/state";
 import { IdentitySourcesPanel } from "../enrichment-sources/IdentitySourcesPanel";
 import { ExternalBotanicalDataPanel } from "./ExternalBotanicalDataPanel";
+import { IdentityJournal } from "./IdentityJournal";
+import { journalReturnTop } from "./journalNavigation";
 import { IdentityReconciliationPanel } from "./IdentityReconciliationPanel";
 import {
   IdentityCardContext,
@@ -249,8 +251,8 @@ function IdentityDetails({
     // The guided tour opens this page under its own card and keeps the reader there.
     if (document.activeElement?.closest("[data-keeps-focus]")) return;
     titleRef.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0 });
-  }, []);
+    if (journalReturnTop(identity.id) === null) window.scrollTo({ top: 0 });
+  }, [identity.id]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [synonymRows, setSynonymRows] = useState<
     IdentityHistoricalNameResponse[]
@@ -517,12 +519,15 @@ function IdentityDetails({
     : "";
   const selectTab = (next: IdentityTab) => {
     setTab(next);
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(window.location.hash.split("?", 2)[1]);
     if (next !== "overview") params.set("tab", next);
-    if (taxonomyReturn) params.set("taxonomy_return", taxonomyReturn);
+    else params.delete("tab");
+    for (const key of Array.from(params.keys())) {
+      if (key.startsWith("journal_")) params.delete(key);
+    }
     const query = params.toString();
     window.history.replaceState(
-      null,
+      window.history.state,
       "",
       `#/identities/${identity.id}${query ? `?${query}` : ""}`,
     );
@@ -1777,19 +1782,14 @@ function IdentityDetails({
                   <a href={identityDirectory("harvests", identity.id)}>
                     {t("botanicalIdentityScreen.viewAllHarvests")}
                   </a>
+                  <a href="#/schedule">
+                    {t("botanicalIdentityScreen.viewSchedule")}
+                  </a>
                 </div>
-                {counts.events.length ? (
-                  <EventFeed
-                    journal
-                    identityContextId={identity.id}
-                    expandNotes
-                    events={counts.events}
-                  />
-                ) : (
-                  <div className="detail-empty-message">
-                    <p>{t("botanicalIdentityScreen.noEventsBelongToPlants")}</p>
-                  </div>
-                )}
+                <IdentityJournal
+                  identityId={identity.id}
+                  events={counts.events}
+                />
               </div>
             )}
           </>
