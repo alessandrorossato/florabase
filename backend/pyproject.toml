@@ -11,11 +11,11 @@ license = "AGPL-3.0-or-later"
 requires-python = ">=3.14,<3.15"
 dependencies = [
   "alembic==1.20.1",
-  "fastapi==0.168.4",
+  "fastapi==0.168.5",
   "httpx==0.29.0",
   "openpyxl==3.1.5",
   "pillow==13.0.0",
-  "psycopg[binary]==3.3.10",
+  "psycopg[binary]==3.3.11",
   "pwdlib[argon2]==0.4.2",
   "pydantic-settings==2.16.4",
   "python-multipart==0.0.37",
