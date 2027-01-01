@@ -212,6 +212,11 @@ including species added through Quick add or CSV import (which start as **Never 
   **Sources** panel and to **Taxonomy → Needs review** for WFO items, and **Add as photo** /
   **Dismiss** buttons for Wikimedia Commons photo suggestions.
 
+**No decisions waiting** means the queue is empty. Check **Overview** for the last result of each
+source, including unchecked or excluded identities. If a source is enabled but unavailable, the
+queue shows the reason when known. If a filter hides all pending decisions, use **Clear filters**
+to see them again.
+
 ## Upgrading the local Kew WCVP index (`BOTANY-003`)
 
 To store `geographic_area`, `lifeform_description`, and `climate_description`, Florabase extends

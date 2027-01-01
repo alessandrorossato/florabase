@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import {
   ArticleContentsList,
@@ -21,7 +21,9 @@ import { getT, languageName } from "../i18n";
 import { identityAboutCatalog } from "../i18n/catalogs/identityAbout";
 import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
 import { useServerCapability } from "../mobile/capabilities";
+import { ErrorReference } from "../shell/ServerErrorNotice";
 import { taxonomyHash } from "./state";
+import { useRetryFocus } from "./useRetryFocus";
 import {
   getTaxon,
   putTaxonArticle,
@@ -614,6 +616,12 @@ export function TaxonScreen({ wfoId }: { wfoId: string }) {
     enabled: hasTaxonPages,
     load: (capability, signal) => getTaxon(wfoId, capability, signal),
   });
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const { retried, report } = useRetryFocus(state, titleRef);
+  const retry = () => {
+    retried();
+    reload();
+  };
 
   const detail = state.status === "ready" ? state.value : undefined;
   const apiError =
@@ -656,6 +664,7 @@ export function TaxonScreen({ wfoId }: { wfoId: string }) {
         )
       }
       keepMobileTitle
+      headingRef={titleRef}
       actions={
         treeHref ? (
           <ActionLink variant="secondary" href={treeHref}>
@@ -680,26 +689,43 @@ export function TaxonScreen({ wfoId }: { wfoId: string }) {
             {t("taxonPage.backToTaxonomy")}
           </ActionLink>
         </section>
-      ) : isPreparing ? (
+      ) : isPreparing || isUnavailable ? (
         <section className="taxon-page__state">
-          <h2>{t("taxonPage.wfoPreparing.title")}</h2>
-          <p>{t("taxonPage.wfoPreparing.body")}</p>
-          <ActionButton variant="secondary" onClick={reload}>
-            {t("taxonPage.retry")}
-          </ActionButton>
-        </section>
-      ) : isUnavailable ? (
-        <section className="taxon-page__state">
-          <h2>{t("taxonPage.wfoUnavailable.title")}</h2>
-          <p>{t("taxonPage.wfoUnavailable.body")}</p>
-          <ActionLink variant="secondary" href="#/taxonomy">
-            {t("taxonPage.backToTaxonomy")}
-          </ActionLink>
+          <h2 ref={report} tabIndex={-1}>
+            {t(
+              isPreparing
+                ? "taxonPage.wfoPreparing.title"
+                : "taxonPage.wfoUnavailable.title",
+            )}
+          </h2>
+          <p>
+            {t(
+              isPreparing
+                ? "taxonPage.wfoPreparing.body"
+                : "taxonPage.wfoUnavailable.body",
+            )}
+          </p>
+          {apiError.requestId && (
+            <ErrorReference requestId={apiError.requestId} />
+          )}
+          <div className="actions">
+            <ActionButton variant="secondary" onClick={retry}>
+              {t("taxonPage.retry")}
+            </ActionButton>
+            <ActionLink variant="secondary" href="#/data-sources">
+              {t("taxonPage.openDataSources")}
+            </ActionLink>
+            {isUnavailable && (
+              <ActionLink variant="secondary" href="#/taxonomy">
+                {t("taxonPage.backToTaxonomy")}
+              </ActionLink>
+            )}
+          </div>
         </section>
       ) : (
         <AsyncBoundary
           state={state}
-          onRetry={reload}
+          onRetry={retry}
           loadingLabel={t("taxonPage.loading")}
           skeleton={
             <Skeleton className="taxon-page__skeleton">

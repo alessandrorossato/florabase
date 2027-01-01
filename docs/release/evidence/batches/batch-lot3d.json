@@ -1,0 +1,107 @@
+{
+  "base": "f53e573ea5d7df49d68de203f9bc5823d79991ed",
+  "bootstrap": "f53e573ea5d7df49d68de203f9bc5823d79991ed",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-lot3d",
+  "reconciliation": {
+    "docs/progress.md": "Add the batch lot3d milestone with combined checks, source review and QA results, the test corrections and known issues above the five preserved source entries."
+  },
+  "sources": [
+    {
+      "base": "f53e573ea5d7df49d68de203f9bc5823d79991ed",
+      "branch": "ci/lot3-enrichment",
+      "claim": "cfd227eb203c",
+      "commits": [
+        "0e21014ab4bea3290195bc90d803a545b3aac79d"
+      ],
+      "evidence": [
+        "docs/archive/LOT3-ENRICHMENT-01/review.md"
+      ],
+      "id": "LOT3-ENRICHMENT-01",
+      "merge": "594e93d3fd9c0d5d92fc1ef0f5368419155c1f67",
+      "resolutions": [],
+      "reviewer": "reviewer-lot3-02-6b1e",
+      "tip": "0e21014ab4bea3290195bc90d803a545b3aac79d",
+      "writer": "claude-lot3-01-9f42"
+    },
+    {
+      "base": "f53e573ea5d7df49d68de203f9bc5823d79991ed",
+      "branch": "ci/lot3-catalogue",
+      "claim": "c03143c0573b",
+      "commits": [
+        "d94b0f5abcace8ad541137ce8268ac8c01494758"
+      ],
+      "evidence": [
+        "docs/archive/LOT3-CATALOGUE-02/review.md"
+      ],
+      "id": "LOT3-CATALOGUE-02",
+      "merge": "14daf511872067e2991b203d9dc4c8e121699b9d",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "reviewer-lot3-02-6b1e",
+      "tip": "d94b0f5abcace8ad541137ce8268ac8c01494758",
+      "writer": "claude-lot3-01-9f42"
+    },
+    {
+      "base": "f53e573ea5d7df49d68de203f9bc5823d79991ed",
+      "branch": "ci/lot3-journal",
+      "claim": "3d054c5254c9",
+      "commits": [
+        "032954f63b1417fd31b711f22d8d96473498e538",
+        "03cfdff44242dd4c60a0be08d83b315f9a67edd3"
+      ],
+      "evidence": [
+        "docs/archive/LOT3-JOURNAL-12/review.md"
+      ],
+      "id": "LOT3-JOURNAL-12",
+      "merge": "395468070e1baa69d512fd80e9a1bfa9a2047e69",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "reviewer-lot3-05-0f5b",
+      "tip": "03cfdff44242dd4c60a0be08d83b315f9a67edd3",
+      "writer": "claude-lot3-01-9f42"
+    },
+    {
+      "base": "f53e573ea5d7df49d68de203f9bc5823d79991ed",
+      "branch": "fix/history-test-year",
+      "claim": "d3fc1ed9f4d2",
+      "commits": [
+        "bfef4a82e6e979296b571f0a9058e05034e869a4"
+      ],
+      "evidence": [
+        "docs/archive/LOT3-TESTYEAR-01/review.md"
+      ],
+      "id": "LOT3-TESTYEAR-01",
+      "merge": "3b100d70dff8a0d8170a5eea68363f2cadf4d804",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "reviewer-lot3-05-0f5b",
+      "tip": "bfef4a82e6e979296b571f0a9058e05034e869a4",
+      "writer": "claude-lot3-01-9f42"
+    },
+    {
+      "base": "f53e573ea5d7df49d68de203f9bc5823d79991ed",
+      "branch": "fix/schedule-test-date",
+      "claim": "31bdb9f2a51d",
+      "commits": [
+        "c1568d0dc0da92590e5f814528ba774770c228a8"
+      ],
+      "evidence": [
+        "docs/archive/LOT3-TESTDATE-01/review.md"
+      ],
+      "id": "LOT3-TESTDATE-01",
+      "merge": "6bc5abad39c4650dd3033d3efe5cc11259ecd88c",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "reviewer-lot3-05-0f5b",
+      "tip": "c1568d0dc0da92590e5f814528ba774770c228a8",
+      "writer": "claude-lot3-01-9f42"
+    }
+  ],
+  "summary": "Clearer review queue, local WFO outages and searchable Journal",
+  "version": 1
+}

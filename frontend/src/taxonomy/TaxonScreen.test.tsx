@@ -464,25 +464,83 @@ test("shows 404 not-found, WFO unavailable, and WFO preparing states", async () 
 
   cleanup();
   vi.mocked(getTaxon).mockRejectedValueOnce(
-    new ApiError(503, null, {
-      detail: { code: "taxonomy_unavailable", message: "Unavailable" },
-    }),
+    new ApiError(
+      503,
+      null,
+      {
+        detail: { code: "taxonomy_unavailable", message: "Unavailable" },
+      },
+      "req-unavailable",
+    ),
   );
   renderWithAuth("wfo-7000000561");
   expect(
     await screen.findByText("World Flora Online is not installed."),
   ).toBeInTheDocument();
+  expect(screen.getByText("req-unavailable")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Open Data sources" }),
+  ).toHaveAttribute("href", "#/data-sources");
 
   cleanup();
   vi.mocked(getTaxon).mockRejectedValueOnce(
-    new ApiError(503, null, {
-      detail: { code: "taxonomy_preparing", message: "Preparing" },
-    }),
+    new ApiError(
+      503,
+      null,
+      {
+        detail: { code: "taxonomy_preparing", message: "Preparing" },
+      },
+      "req-preparing",
+    ),
   );
   renderWithAuth("wfo-7000000561");
   expect(
     await screen.findByText("World Flora Online is being prepared."),
   ).toBeInTheDocument();
+  expect(screen.getByText("req-preparing")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Open Data sources" }),
+  ).toHaveAttribute("href", "#/data-sources");
+});
+
+test("keyboard focus follows Retry to the same failure, another one and the taxon", async () => {
+  const user = userEvent.setup();
+  const fail = (code: string, status = 503) =>
+    new ApiError(status, null, { detail: { code, message: code } });
+  vi.mocked(getTaxon)
+    .mockRejectedValueOnce(fail("taxonomy_unavailable"))
+    .mockRejectedValueOnce(fail("taxonomy_unavailable"))
+    .mockRejectedValueOnce(fail("taxonomy_preparing"))
+    .mockRejectedValueOnce(fail("boom", 500))
+    .mockResolvedValueOnce(makeDetail());
+  renderWithAuth("wfo-7000000561");
+  const retry = async () => {
+    (await screen.findByRole("button", { name: "Retry" })).focus();
+    await user.keyboard("{Enter}");
+  };
+  const unavailable = "World Flora Online is not installed.";
+  expect(await screen.findByText(unavailable)).not.toHaveFocus();
+  for (const message of [
+    unavailable,
+    "World Flora Online is being prepared.",
+  ]) {
+    await retry();
+    await waitFor(() => {
+      expect(screen.getByText(message)).toHaveFocus();
+    });
+  }
+  await retry();
+  await screen.findByRole("alert");
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  await retry();
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Solanaceae",
+    }),
+  ).toHaveFocus();
 });
 
 test("native shell without taxon-pages capability does not call /api/v1/taxa and explains server needs an update", async () => {

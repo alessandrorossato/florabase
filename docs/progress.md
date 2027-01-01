@@ -2,6 +2,43 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), milestones before the `v0.1.0-beta.14` release preparation are in [archive/progress/v0.1.0-beta.14.md](archive/progress/v0.1.0-beta.14.md), milestones before the `v0.1.0-beta.15` release preparation are in [archive/progress/v0.1.0-beta.15.md](archive/progress/v0.1.0-beta.15.md), milestones before the `v0.1.0-beta.16` release preparation are in [archive/progress/v0.1.0-beta.16.md](archive/progress/v0.1.0-beta.16.md), milestones before the `v0.1.0-beta.17` release preparation are in [archive/progress/v0.1.0-beta.17.md](archive/progress/v0.1.0-beta.17.md), milestones before the `v0.1.0-beta.18` release preparation are in [archive/progress/v0.1.0-beta.18.md](archive/progress/v0.1.0-beta.18.md), and milestones before the `v0.1.0-beta.19` release preparation are in [archive/progress/v0.1.0-beta.19.md](archive/progress/v0.1.0-beta.19.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2027-01-01 — Batch lot3d · review queue, local WFO outages and identity Journal
+
+- Combines three frontend sources and two test corrections on `f53e573e`: `LOT3-ENRICHMENT-01` (`ci/lot3-enrichment`), `LOT3-CATALOGUE-02` (`ci/lot3-catalogue`), `LOT3-JOURNAL-12` (`ci/lot3-journal`), `LOT3-TESTYEAR-01` (`fix/history-test-year`) and `LOT3-TESTDATE-01` (`fix/schedule-test-date`). Their entries follow. No migration, backend product code, API or dependency change.
+- The sources share only this file, where every entry is kept. All other files match the source commits.
+- On the combined tree, type checking, ESLint, Stylelint, Prettier, the production frontend build and the complete frontend suite passed (2832 passed, 12 skipped).
+- The reviews of the three frontend sources and of the history test correction, described as pending below, have passed. Review of the schedule test correction is pending. An earlier assembly of these sources passed integrated taxonomy and enrichment QA. Its review found no blocking application defect, but two new identity Journal tests could fail under load. `LOT3-JOURNAL-12` now waits for React in both tests. Application code is unchanged since that QA.
+- An earlier canonical `FULL` of the three frontend sources stopped at two history integration tests that fail on `main` since 1 January 2027. `LOT3-TESTYEAR-01` corrects them.
+- `LOT3-TESTDATE-01` corrects the schedule week strip test, which would fail from 3 January 2027, on `main` too.
+- Not corrected here: one test in `test_field_captures.py` adds a year to the current date and fails only on 29 February, next in 2028.
+- Known, without data impact: in a rare sequence of page and filter changes, Back in the identity Journal can still return to an old position. Load more, and Retry after a failed later catalogue page, drop keyboard focus. On a slow phone, Back can land slightly off the saved position.
+- Not tested: physical devices, the Android app, other browser engines, screen readers and live providers. Review of the exact batch commit, and canonical `FULL` remain pending.
+
+## 2026-12-31 — Enrichment review queue
+
+- An empty queue reports pending decisions only. The source settings distinguish disabled providers, missing datasets, preparation and disabled online access. A failed settings read reports unknown status. A filtered miss offers Clear filters and keeps the unfiltered badge. Clear filters in the review queue moves keyboard focus to the open tab, because the button disappears.
+- The 26 Enrichment tests and the complete frontend suite passed on Node 24.24.0 and pnpm 11.19.0. Browser checks at 1280 px and 320 px covered filter recovery, keyboard focus, setup and identity return, and the read-only visitor. See [source verification](archive/LOT3-ENRICHMENT-01/review.md). Independent review and canonical verification remain pending.
+
+## 2026-12-31 — Local WFO availability
+
+- Only the documented unavailable and preparing 503 codes on opted-in WFO reads produce local feedback. Catalogue pages keep the cursor on failure and cancel obsolete work. Name and candidate searches retain local input. Taxon pages show the reference, retry and Data sources. The request boundary checks cancellation and session validity after parsing. A successful write marks cached reads outdated even when its caller cancels while the answer is read. Retry keeps keyboard focus on the result.
+- The complete frontend suite, with the catalogue, taxonomy, name input, Quick Add and authentication tests, passed on Node 24.24.0 and pnpm 11.19.0. Browser checks with the index absent and then present covered local feedback, recovery, Retry focus, unchanged stored links and the read-only visitor. See [source verification](archive/LOT3-CATALOGUE-02/review.md). Independent review of the corrections and canonical verification remain pending.
+
+## 2026-12-31 — Botanical identity Journal
+
+- The identity collection supplies all events for one identity. Search and filters run before 25-entry pagination. Month, year and undated groups retain precision. Invalid ranges show an error. URL updates preserve unrelated parameters and history state. A result link saves the position on its own history entry. The saved position is dropped once the reader scrolls away from it, so later navigation does not reuse it. When a filter control disappears, keyboard focus moves to the entry count. A page change brings the start of the list into view and moves focus to the entry count, which is described by the page status.
+- The complete frontend suite, with the identity history and event tests, passed on Node 24.24.0 and pnpm 11.19.0. Browser checks at 1280 px and 320 px covered native Back and Forward with reading position, filters, keyboard focus, touch and identity isolation. See [source verification](archive/LOT3-JOURNAL-12/review.md). Independent review of the corrections and canonical verification remain pending.
+
+## 2027-01-01 — History tests across calendar years
+
+- Two history integration tests expected server-dated records in 2026 and failed from 1 January 2027. They now use the UTC year of the recorded instant, as History does. Test-only change, no assertion removed.
+- The tests passed on the current date, across midnight UTC at the end of 2027 and in a time zone already in the next year. See [source verification](archive/LOT3-TESTYEAR-01/review.md). Independent review and canonical verification remain pending.
+
+## 2027-01-01 — Schedule week strip test date
+
+- The week strip test combined a fixed server day with the real browser date and would fail from 3 January 2027. Both now use the same date. Test-only change, no assertion changed.
+- The schedule tests passed on eleven dates up to June 2028. See [source verification](archive/LOT3-TESTDATE-01/review.md). Independent review and canonical verification remain pending.
+
 ## 2026-12-31 — DEV Golden preserves converted PostgreSQL provenance
 
 - On `fix/dev-golden-converted-provenance` from main `7acc4baf`. No migration, API or feature change.
