@@ -168,7 +168,24 @@ describe.skipIf(!OFFLINE_CONTRACT_URL)(
         .toISOString()
         .slice(0, 10);
       const history = "/api/v1/history?offset=0";
-      const lot = rows("vegetative-lots")[0];
+      const lots = rows("vegetative-lots");
+      const plants = new Set(rows("plants").map(({ id }) => id));
+      const propagated = new Set(
+        rows("propagation-attempts").map((row) => row.vegetative_lot_id),
+      );
+      // A mother is optional: filter by one that is in the data, for both lists.
+      const linked = lots.find(
+        ({ id, mother_plant_id }) =>
+          plants.has(mother_plant_id as string) && propagated.has(id),
+      );
+      if (!linked)
+        throw new Error(
+          "The data needs a vegetative lot with a mother plant and a propagation attempt.",
+        );
+      expect(
+        lots.some((row) => !row.mother_plant_id && !row.mother_plant_group_id),
+        "The data needs a vegetative lot without a known mother.",
+      ).toBe(true);
       const sorts = ["name", "name_desc", "newest", "oldest"];
       await compare([
         ...[
@@ -245,9 +262,13 @@ describe.skipIf(!OFFLINE_CONTRACT_URL)(
           ...sorts.map(
             (sort) => `/api/v1/${name}?q=&limit=50&offset=0&sort=${sort}`,
           ),
-          `/api/v1/${name}?q=&limit=50&offset=0&botanical_identity_id=${String(lot.botanical_identity_id)}`,
-          `/api/v1/${name}?q=&limit=50&offset=0&mother_plant_id=${String(lot.mother_plant_id)}`,
+          `/api/v1/${name}?q=&limit=50&offset=0&botanical_identity_id=${String(linked.botanical_identity_id)}`,
+          `/api/v1/${name}?q=&limit=50&offset=0&mother_plant_id=${String(linked.mother_plant_id)}`,
         ]),
+        ...["true", "false"].map(
+          (known) =>
+            `/api/v1/vegetative-lots?q=&limit=50&offset=0&has_known_mother=${known}`,
+        ),
         history,
         "/api/v1/history?scope=diary&offset=0",
         "/api/v1/history?scope=diary&offset=100",
