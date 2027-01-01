@@ -17,6 +17,11 @@
 - The identity collection supplies all events for one identity. Search and filters run before 25-entry pagination. Month, year and undated groups retain precision. Invalid ranges show an error. URL updates preserve unrelated parameters and history state. A result link saves the position on its own history entry. The saved position is dropped once the reader scrolls away from it, so later navigation does not reuse it. When a filter control disappears, keyboard focus moves to the entry count. A page change brings the start of the list into view and moves focus to the entry count, which is described by the page status.
 - The complete frontend suite, with the identity history and event tests, passed on Node 24.24.0 and pnpm 11.19.0. Browser checks at 1280 px and 320 px covered native Back and Forward with reading position, filters, keyboard focus, touch and identity isolation. See [source verification](archive/LOT3-JOURNAL-12/review.md). Independent review of the corrections and canonical verification remain pending.
 
+## 2027-01-01 — History tests across calendar years
+
+- Two history integration tests expected server-dated records in 2026 and failed from 1 January 2027. They now use the UTC year of the recorded instant, as History does. Test-only change, no assertion removed.
+- The tests passed on the current date, across midnight UTC at the end of 2027 and in a time zone already in the next year. See [source verification](archive/LOT3-TESTYEAR-01/review.md). Independent review and canonical verification remain pending.
+
 ## 2026-12-31 — DEV Golden preserves converted PostgreSQL provenance
 
 - On `fix/dev-golden-converted-provenance` from main `7acc4baf`. No migration, API or feature change.

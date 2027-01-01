@@ -715,6 +715,11 @@ def test_search_finds_rooting_stages_and_the_parents_of_a_destination(db: Sessio
 
 def test_primary_record_multiselect_combines_with_fact_search_year_and_paging(db: Session) -> None:
     _, sowing, plant = propagation(db)
+    # The server dates the plant's creation. History files it under the UTC year of its receipt.
+    receipt = db.scalars(
+        select(OperationReceipt).where(OperationReceipt.plant_id == plant.id)
+    ).one()
+    year = receipt.created_at.astimezone(UTC).year
     plant.label = "Multi history needle"
     create_event(
         db,
@@ -724,7 +729,7 @@ def test_primary_record_multiselect_combines_with_fact_search_year_and_paging(db
             {
                 "kind": "observation",
                 "notes": "Multi history needle",
-                "occurred_on": {"precision": "year", "year": 2026},
+                "occurred_on": {"precision": "year", "year": year},
             }
         ),
     )
@@ -735,7 +740,7 @@ def test_primary_record_multiselect_combines_with_fact_search_year_and_paging(db
         categories=(Category.EVENT, Category.PROPAGATION),
         subject_kind=(Subject.PLANT, Subject.SOWING),
         q="Multi history needle",
-        year=2026,
+        year=year,
         limit=1,
     )
     assert page.total == 2
@@ -746,7 +751,7 @@ def test_primary_record_multiselect_combines_with_fact_search_year_and_paging(db
             categories=(Category.EVENT,),
             subject_kind=(Subject.SOWING,),
             q="Multi history needle",
-            year=2026,
+            year=year,
         ).total
         == 0
     )

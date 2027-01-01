@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from threading import Barrier
 from typing import Any
 from uuid import uuid7
@@ -270,7 +271,7 @@ def test_failed_attempt_history_explore_schedule_and_media(
         "target": {"kind": "propagation_attempt", "id": attempt_id},
     }
     schedule = _write(browser, "POST", "/api/v1/schedule", work)
-    _write(
+    completed = _write(
         browser,
         "POST",
         f"/api/v1/schedule/{schedule['id']}/complete",
@@ -331,6 +332,9 @@ def test_failed_attempt_history_explore_schedule_and_media(
         item["primary"]["id"] == attempt_id and item["source_kind"] == "rooting_observation"
         for item in history["items"]
     )
+    # The server dates the completion. History files it under the UTC year of that instant.
+    completed_at = datetime.fromisoformat(completed["completed_at"]).astimezone(UTC)
+    history = _read(browser, f"/api/v1/history?year={completed_at.year}")
     assert any(
         item["source_id"] == schedule["id"] and item["related"][0]["id"] == attempt_id
         for item in history["items"]
